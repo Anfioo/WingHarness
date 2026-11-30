@@ -45,6 +45,8 @@ pub struct Config {
     pub file_preview: FilePreviewConfig,
     /// Codeg（开发）—— how the app launches and embeds the Codeg app.
     pub codeg: CodegConfig,
+    /// The credential vault's idle-lock timeout.
+    pub vault: VaultConfig,
     /// Whether the app runs in networked mode.
     ///
     /// Standalone (the default) hides the sidebar's account menu; networked
@@ -195,6 +197,32 @@ impl CodegConfig {
     }
 }
 
+/// The credential vault's settings.
+///
+/// Only the idle timeout lives here; the vault file and its password stay in
+/// `<data dir>/vault` and the OS keychain. A value of `0` means "never lock
+/// automatically".
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct VaultConfig {
+    /// Minutes of inactivity before the vault locks; `0` never locks.
+    pub auto_lock_minutes: u64,
+}
+
+/// The default idle timeout, in minutes.
+pub const DEFAULT_AUTO_LOCK_MINUTES: u64 = 10;
+
+/// The largest idle timeout the settings page offers, in minutes.
+pub const MAX_AUTO_LOCK_MINUTES: u64 = 1440;
+
+impl Default for VaultConfig {
+    fn default() -> Self {
+        Self {
+            auto_lock_minutes: DEFAULT_AUTO_LOCK_MINUTES,
+        }
+    }
+}
+
 /// Names reqwest and most command-line tools read to find a proxy. Both cases
 /// are written because tools differ in which one they look at.
 const PROXY_VARS: [&str; 6] = [
@@ -248,6 +276,12 @@ impl Config {
         }
         if self.codeg.port == 0 {
             self.codeg.port = DEFAULT_CODEG_PORT;
+        }
+
+        // The vault accepts `0` (never) or 1–1440 minutes. Anything else falls
+        // back to the default instead of silently meaning "never".
+        if self.vault.auto_lock_minutes > MAX_AUTO_LOCK_MINUTES {
+            self.vault.auto_lock_minutes = DEFAULT_AUTO_LOCK_MINUTES;
         }
     }
 }
@@ -665,6 +699,39 @@ mod tests {
                 .unwrap();
         explicit.normalize();
         assert_eq!(explicit.proxy.mode, Some(ProxyMode::None));
+    }
+
+    /// The vault timeout keeps "never" (0) and the offered range, and falls
+    /// back to the default for anything larger. The key is camelCase on the
+    /// wire like the rest of the config.
+    #[test]
+    fn vault_auto_lock_minutes_are_normalized() {
+        let mut config = Config::default();
+        assert_eq!(config.vault.auto_lock_minutes, DEFAULT_AUTO_LOCK_MINUTES);
+
+        config.vault.auto_lock_minutes = 0;
+        config.normalize();
+        assert_eq!(config.vault.auto_lock_minutes, 0);
+
+        config.vault.auto_lock_minutes = MAX_AUTO_LOCK_MINUTES;
+        config.normalize();
+        assert_eq!(config.vault.auto_lock_minutes, MAX_AUTO_LOCK_MINUTES);
+
+        config.vault.auto_lock_minutes = MAX_AUTO_LOCK_MINUTES + 1;
+        config.normalize();
+        assert_eq!(config.vault.auto_lock_minutes, DEFAULT_AUTO_LOCK_MINUTES);
+    }
+
+    /// An older `config.json` has no `vault` section at all; it must read as the
+    /// default timeout rather than "never", and it must round-trip as
+    /// `autoLockMinutes`.
+    #[test]
+    fn a_missing_vault_section_uses_the_default_timeout() {
+        let config: Config = serde_json::from_str(r#"{"networked":true}"#).unwrap();
+        assert_eq!(config.vault.auto_lock_minutes, DEFAULT_AUTO_LOCK_MINUTES);
+
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(json.contains("\"autoLockMinutes\""), "{json}");
     }
 
     #[test]

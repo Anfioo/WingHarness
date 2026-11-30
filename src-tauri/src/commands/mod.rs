@@ -26,3 +26,4 @@ pub mod theme;
 pub mod tray;
 pub mod tray_apps;
 pub mod updater;
+pub mod vault;

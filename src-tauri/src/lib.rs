@@ -11,7 +11,7 @@ pub mod proc;
 pub mod projects;
 mod sidebar;
 mod theme;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 // The three development plugins are referenced only in debug builds, so Cargo's
 // unused-dependency lint reports them in a release build. Naming them here
@@ -49,6 +49,35 @@ pub fn run() {
             // `config::dir()/.mcphub` on demand — no separate init.
             if let Ok(dir) = app.path().app_config_dir() {
                 config::init(dir);
+                // The credential vault keeps `vault.whv` under
+                // `<data dir>/vault`. It must be initialized before any module
+                // state: the server, mail, database and FRP engines read their
+                // secrets through its global handle. The idle timeout passed
+                // here is only the startup fallback; the status command reads
+                // the current value from `config.json` on every call.
+                vault_core::engine::init(
+                    config::dir().join("vault"),
+                    config::load().vault.auto_lock_minutes,
+                );
+                // The idle-lock task is the only timer: every 30 seconds it asks
+                // the engine whether the configured timeout has elapsed. The
+                // config is re-read each tick so a settings change applies
+                // without a restart. The engine reports `false` while locked.
+                let lock_app = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                        let minutes = config::load().vault.auto_lock_minutes;
+                        if let Some(engine) = vault_core::engine::try_global() {
+                            if engine.idle_check(minutes).unwrap_or(false) {
+                                let _ = lock_app.emit(
+                                    "vault:locked",
+                                    serde_json::json!({ "reason": "idle" }),
+                                );
+                            }
+                        }
+                    }
+                });
                 // The task manager keeps `settings.json` under `<data dir>/argus`,
                 // so the whole feature moves with the data directory like the
                 // others. The state owns the sampler thread; exit stops it.
@@ -109,7 +138,7 @@ pub fn run() {
                 // between machines as a unit, like the features above.
                 let _ = systools_core::paths::CONFIG_DIR.set(config::dir().join("systools"));
                 // The server manager keeps its profiles and known-host records
-                // under `<data dir>/server`; credentials go to the OS keychain
+                // under `<data dir>/server`; credentials go to the vault
                 // instead, so this directory is safe to copy between machines.
                 let _ = server_core::paths::CONFIG_DIR.set(config::dir().join("server"));
                 // The FRP console keeps `frp.json`, one generated `frpc.toml`
@@ -286,6 +315,13 @@ pub fn run() {
             // the port it holds would fail the next start.
             if app.try_state::<codeg::server::CodegState>().is_some() {
                 codeg::server::shutdown(app);
+            }
+            // The vault holds the derived key and the decrypted entries in
+            // memory. Clearing them on the way out keeps the process from
+            // exiting with them resident; the remembered key in the OS keychain
+            // is deliberately kept.
+            if let Some(vault) = vault_core::engine::try_global() {
+                let _ = vault.lock(false);
             }
         }
     });

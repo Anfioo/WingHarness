@@ -27,6 +27,7 @@ members = [
     "ports-core",
     "moin-core",
     "one-mail-core",
+    "vault-core",
     "argus-core",
     "argus-service",
 ]
@@ -104,6 +105,9 @@ moin-core = { path = "moin-core" }
 # aggregation and compose. The mail protocol crates stay inside it, so the root
 # crate never links a second protocol stack.
 one-mail-core = { path = "one-mail-core" }
+# The credential vault: the encrypted store behind the /vault page and the
+# secrets the server, mail, database and FRP modules read.
+vault-core = { path = "vault-core" }
 # The task manager's sampling and process-control engine (Windows only).
 argus-core = { path = "argus-core" }
 # The optional privileged service that enables system-process operations and
