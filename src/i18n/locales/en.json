@@ -1273,7 +1273,7 @@
     },
     "empty": {
       "title": "No data sources yet",
-      "description": "A data source is one server or one SQLite file. Its settings stay in the data directory; the password is only stored when you ask for it.",
+      "description": "A data source is one server or one SQLite file. Its settings stay in the data directory; a saved password goes to the encrypted vault.",
       "action": "Add your first data source"
     },
     "toast": {
@@ -1573,7 +1573,7 @@
     "form": {
       "createTitle": "Add data source",
       "editTitle": "Edit data source",
-      "description": "The settings are stored in the data directory. The password is only stored when you ask for it.",
+      "description": "The settings are stored in the data directory. A saved password goes to the encrypted vault.",
       "name": "Name",
       "namePlaceholder": "Local shop database",
       "driver": "Driver",
@@ -1701,7 +1701,7 @@
   },
   "servers": {
     "title": "Servers",
-    "subtitle": "SSH profiles stored on this machine. Credentials go to the system keychain; private keys are referenced by path.",
+    "subtitle": "SSH profiles stored on this machine. Credentials are kept in this machine's encrypted vault; the profile list shows only whether they exist.",
     "empty": {
       "title": "No servers yet",
       "description": "Add a server to open its terminal and XFTP panes in the server manager window. Everything is stored locally.",
