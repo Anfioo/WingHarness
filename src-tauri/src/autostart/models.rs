@@ -125,6 +125,49 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_module_list_is_the_orchestration_order() {
+        assert_eq!(MODULES, ["clash", "frp", "mail", "plugins", "codeg"]);
+    }
+
+    #[test]
+    fn the_system_state_serializes_camel_case() {
+        let system = SystemRegistration {
+            run_registered: false,
+            run_exists: true,
+            task_registered: false,
+            task_exists: false,
+            expected: "none".to_string(),
+            pending: true,
+        };
+
+        let json = serde_json::to_value(&system).unwrap();
+        assert_eq!(json["runRegistered"], false);
+        assert_eq!(json["runExists"], true);
+        assert_eq!(json["taskRegistered"], false);
+        assert_eq!(json["taskExists"], false);
+        assert_eq!(json["expected"], "none");
+        assert_eq!(json["pending"], true);
+    }
+
+    #[test]
+    fn a_module_reason_is_null_when_the_module_is_available() {
+        let available = ModuleState {
+            available: true,
+            reason: None,
+        };
+        let unavailable = ModuleState {
+            available: false,
+            reason: Some("codeg-not-installed".to_string()),
+        };
+
+        assert!(serde_json::to_value(&available).unwrap()["reason"].is_null());
+        assert_eq!(
+            serde_json::to_value(&unavailable).unwrap()["reason"],
+            "codeg-not-installed"
+        );
+    }
+
+    #[test]
     fn error_serializes_with_a_kebab_case_code() {
         let error = AutostartError {
             code: AutostartErrorCode::NotSupported,

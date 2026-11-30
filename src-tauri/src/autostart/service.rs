@@ -4,6 +4,8 @@
 //! only call through here, so B1 and B2 can replace a module without touching
 //! the command surface.
 
+use std::collections::HashSet;
+
 use tauri::AppHandle;
 
 use crate::autostart::orchestrator::{self, RunTrigger};
@@ -45,11 +47,11 @@ pub async fn set(
     // Only plugins that are installed and enabled can start with the app. The
     // filter runs on every save so an uninstalled plugin cannot linger in the
     // list, and the orchestrator takes the same intersection again at startup.
-    let enabled: std::collections::HashSet<String> = crate::plugins::registry::enabled()
+    let enabled: HashSet<String> = crate::plugins::registry::enabled()
         .into_iter()
         .map(|plugin| plugin.manifest.id)
         .collect();
-    next.modules.plugins.retain(|id| enabled.contains(id));
+    next.modules.plugins = prune_plugins(next.modules.plugins, &enabled);
 
     let previous = config::load();
     let registration_changed = previous.autostart.launch_at_login != next.launch_at_login
@@ -137,6 +139,15 @@ fn any_module_enabled(config: &AutostartConfig) -> bool {
         || !config.modules.plugins.is_empty()
 }
 
+/// Keeps only the plugins that are still installed and enabled, in the order
+/// the user picked them.
+fn prune_plugins(plugins: Vec<String>, enabled: &HashSet<String>) -> Vec<String> {
+    plugins
+        .into_iter()
+        .filter(|id| enabled.contains(id))
+        .collect()
+}
+
 /// Releases the orchestration slot even if the run panics.
 struct RunGuard;
 
@@ -164,5 +175,25 @@ mod tests {
         let mut config = AutostartConfig::default();
         config.modules.plugins.push("notes".to_string());
         assert!(any_module_enabled(&config));
+    }
+
+    #[test]
+    fn pruning_keeps_enabled_ids_in_the_saved_order() {
+        let enabled: HashSet<String> = ["alpha", "beta"].iter().map(|id| id.to_string()).collect();
+
+        let pruned = prune_plugins(
+            vec!["beta".to_string(), "gone".to_string(), "alpha".to_string()],
+            &enabled,
+        );
+
+        assert_eq!(pruned, vec!["beta".to_string(), "alpha".to_string()]);
+    }
+
+    #[test]
+    fn pruning_an_empty_selection_or_no_match_leaves_nothing() {
+        let enabled: HashSet<String> = ["alpha".to_string()].into_iter().collect();
+
+        assert!(prune_plugins(Vec::new(), &enabled).is_empty());
+        assert!(prune_plugins(vec!["gone".to_string()], &enabled).is_empty());
     }
 }

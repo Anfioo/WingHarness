@@ -45,6 +45,24 @@ mod tests {
         assert!(config.modules.plugins.is_empty());
     }
 
+    /// A `config.json` written before this feature has no `autostart` block, and
+    /// `Config`'s `#[serde(default)]` has to read it as everything off.
+    #[test]
+    fn an_old_config_without_the_block_reads_as_off() {
+        let config: crate::config::Config = serde_json::from_str(r#"{"networked":true}"#).unwrap();
+        assert_eq!(config.autostart, AutostartConfig::default());
+    }
+
+    #[test]
+    fn field_names_are_camel_case_on_the_wire() {
+        let json = serde_json::to_value(AutostartConfig::default()).unwrap();
+
+        assert!(json.get("launchAtLogin").is_some());
+        assert!(json.get("runAsAdmin").is_some());
+        assert!(json.get("launch_at_login").is_none());
+        assert!(json["modules"].get("plugins").is_some());
+    }
+
     #[test]
     fn round_trips_through_camel_case_json() {
         let config = AutostartConfig {

@@ -87,4 +87,16 @@ mod tests {
         );
         assert_eq!(parse_restart_wait_pid(&args(&["--autostart"])), None);
     }
+
+    #[test]
+    fn both_startup_flags_can_appear_together() {
+        let argv = args(&["app.exe", "--autostart", "--restart-wait-pid=777"]);
+
+        assert!(args_request_autostart(&argv));
+        assert_eq!(parse_restart_wait_pid(&argv), Some(777));
+
+        let invalid_pid = args(&["--autostart", "--restart-wait-pid=abc"]);
+        assert!(args_request_autostart(&invalid_pid));
+        assert_eq!(parse_restart_wait_pid(&invalid_pid), None);
+    }
 }
