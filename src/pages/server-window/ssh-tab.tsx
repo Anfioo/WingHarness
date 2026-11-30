@@ -26,6 +26,7 @@ import {
 } from "@/components/terminal/xterm-host";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
 import { cn } from "@/lib/utils";
 import type { TerminalPrefs } from "@/pages/local-terminal/prefs";
@@ -210,7 +211,9 @@ export function SshTab({
       patchTab(tabId, { status: "connecting", error: null, reason: null });
 
       try {
-        const outcome = await serverConnect(profileId, handle.term.cols, handle.term.rows, false);
+        const outcome = await withVaultUnlock(() =>
+          serverConnect(profileId, handle.term.cols, handle.term.rows, false)
+        );
         if (
           disposedRef.current ||
           epoch !== epochRef.current ||
