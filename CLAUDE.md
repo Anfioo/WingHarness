@@ -19,6 +19,7 @@ example of each platform feature are done; what the app is *for* is yours to add
 | Mail <!-- one-mail --> | `src-tauri/one-mail-core/`, `src/pages/one-mail/` | Rust/React | IMAP/SMTP accounts, sync, conversations, sanitized reading, compose and outbox | [ONE_MAIL.md](./docs/features/ONE_MAIL.md) |
 | Task manager <!-- argus --> | `src-tauri/argus-core/`, `src-tauri/argus-service/`, `src/pages/task-manager/` | Rust/React | Process sampling and actions, performance charts, optional privileged service | [TASK_MANAGER.md](./docs/features/TASK_MANAGER.md) |
 | Environment <!-- mise --> | `src-tauri/mise-core/`, `src/pages/mise/` | Rust/React | mise runtime probing, tools, project coverage and config editing | [MISE.md](./docs/features/MISE.md) |
+| Vault <!-- vault --> | `src-tauri/vault-core/`, `src-tauri/src/commands/vault.rs`, `src/pages/vault/`, `src/components/vault/` | Rust/React | Encrypted credential vault for servers, mail, database and FRP, with unlock, lock, remember, reveal and first migration | [VAULT.md](./docs/features/VAULT.md) |
 | Documentation | `docs/` | Markdown | Cross-cutting guides at the root; one guide per feature under `docs/features/` | — |
 
 Both module guides are loaded automatically when working inside those
@@ -169,3 +170,4 @@ Features — one per directory under `docs/features/`, each with a `.zh-CN.md`:
 - [TERMINAL.md](./docs/features/TERMINAL.md) — the pseudo-console page
 - [THIRD_PARTY_LICENSES.md](./docs/features/THIRD_PARTY_LICENSES.md) — the About window's third-party licence dialog
 - [TRAY_MENU.md](./docs/features/TRAY_MENU.md) — the tray popup, its apps' second-level menu and the Scoop tab that curates it
+- [VAULT.md](./docs/features/VAULT.md) — the encrypted credential vault, its file format, locking and first migration

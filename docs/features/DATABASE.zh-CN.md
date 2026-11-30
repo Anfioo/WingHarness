@@ -45,8 +45,10 @@ id 本身走查询串，因为 `main.tsx` 只按 `pathname` 路由，查询串�
 拒绝项目数据源。同一个 id 的项目数据源优先于全局的。
 
 **密码不进数据源文件，也不进 DTO。** 密码只通过 `db_set_password` 传递：内存里留一份
-会话副本，需要时再写一份已保存副本。列表只报告 `hasSavedPassword`，没有任何命令能把
-密码读回来。
+会话副本，需要保存时写入保险库条目（`database:<数据源 id>:password`）。列表只报告
+`hasSavedPassword`，它来自保险库；没有任何命令能把密码读回来。锁定时返回
+`vault-locked`，窗口通过全局解锁对话框取得保险库密码后重试。保存 URL-only 数据源时，
+URL 里的 `user:password` 会移入保险库，URL 被改写成不含密码。
 
 **供应商预设。** 驱动下拉框上面还有一层供应商列表（`vendors.ts`）：PostgreSQL、
 MySQL，以及它们周围协议兼容的服务器（Aurora、CockroachDB、MariaDB、Neon、Supabase、
@@ -64,16 +66,19 @@ TimescaleDB、TiDB 等）。预设只填驱动、端口、SSL 要求和 URL 协�
 <data dir>/db/
 ├── data-sources.toml                        # 全局数据源
 ├── projects/<slug>-<hash>/data-sources.toml # 每个项目根目录一个
-├── secrets.json                             # 已保存的密码，明文
+├── secrets.json                             # 遗留明文；只有迁移会读取
 ├── history.json                             # 查询历史，按数据源 id
 ├── query/<源名> <n>.sql                     # 查询文件，纯 UTF-8
 ├── windows.json                             # 每个窗口的页签
 └── settings.json                            # 行数上限与页大小
 ```
 
-`secrets.json` **没有**加密，也不在系统钥匙串里——这是相对上游的有意分歧，对话框的
-勾选框也这么写。`<slug>-<hash>` 目录名让路径 slug 相同的项目互不覆盖
-（`c:\work\app` 和 `d:\work\app` 是两个目录）。
+**已保存的密码在凭据保险库中**（`database` 模块，按数据源 id 索引）。`secrets.json`
+是遗留文件：迁移读取它、把每个值复制进保险库，然后删除它。`db/` 里没有加密内容，
+但也已经没有密码。URL-only 数据源的 `user:password` 同样进入保险库；首次保存或迁移
+之后，URL 会被改写成不含密码（用户名保留，它不是秘密，连接还需要它）。
+`<slug>-<hash>` 目录名让路径 slug 相同的项目互不覆盖（`c:\work\app` 和
+`d:\work\app` 是两个目录）。
 
 项目面板自己的存储是 `<项目根>/.wh/db`，布局相同，见[项目作用域](#项目作用域)。
 
@@ -106,7 +111,7 @@ TimescaleDB、TiDB 等）。预设只填驱动、端口、SSL 要求和 URL 协�
 | --- | --- | --- |
 | 数据源列表 | `<data dir>/db/data-sources.toml`，以及页面可以拥有的项目级数据源所在的 `<data dir>/db/projects/<slug>-<hash>/` | `<项目根>/.wh/db/data-sources.toml` |
 | 查询文件、历史、设置 | `<data dir>/db/…` | `<项目根>/.wh/db/…` |
-| 已保存的密码 | `<data dir>/db/secrets.json` | 同一个文件，按 `whp-` id 索引 |
+| 已保存的密码 | 凭据保险库（`database` 模块） | 同一批保险库条目，按 `whp-` id 索引 |
 | 引擎 | `DbState::app` | `DbState::projects[root]`，按根目录创建，应用运行期间复用 |
 
 **作用域由 id 决定。** 面板创建的每个 id 都以 `whp-` 开头（`PROJECT_ID_PREFIX`），
@@ -116,9 +121,8 @@ TimescaleDB、TiDB 等）。预设只填驱动、端口、SSL 要求和 URL 协�
 活动项目，相对路径的 SQLite 源据此解析，id 也据此决定落到哪个引擎。没有新增任何
 命令名，所以四张 ACL 清单没有变化。
 
-**密码绝不进入项目目录。** 面板的数据源和应用级的一样，把密码写进应用数据目录下的
-`secrets.json`；`.wh` 里只有数据源定义。错误消息也不会回显密码——它只转述驱动自己的
-错误。
+**密码绝不进入项目目录。** 面板的数据源和应用级的一样，把密码写进数据目录下的
+保险库；`.wh` 里只有数据源定义。错误消息也不会回显密码——它只转述驱动自己的错误。
 
 **重启后不恢复任何页签。** 面板的页签只在内存里，不写 `windows.json`；持久化的只有
 查询文件、数据源列表、查询历史和行数限制。离开页面会销毁页签，但连接保持打开，回来
@@ -338,7 +342,8 @@ SQLite 不能重命名视图，依此类推。原因写在该项自己的提示�
 ## 错误
 
 被拒绝的命令返回 `DbError { code, message }`；前端按 `code` 分支（`not-found`、
-`invalid`、`auth-failed`、`unreachable`、`cancelled`、`protocol`、`internal`）。
+`invalid`、`auth-failed`、`unreachable`、`cancelled`、`protocol`、`vault-locked`、
+`internal`）。
 `message` 是英文，且**绝不能包含密码**——`parse_url` 和连接错误的写法都遵循这条规则，
 列表里显示的 URL 也先做了掩码。查询文件的错误只带文件名、不引用正文，因为脚本里可能
 有字面量凭据。

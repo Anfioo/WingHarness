@@ -46,8 +46,13 @@
 一个档案对应一条 `frps` 连接：地址、端口、可选 Token、运行时策略、重连开关和
 备注。每个档案独占一个 `frpc` 子进程，启动某一个不会影响其他档案。
 
-- Token 明文保存在数据目录中（与服务器管理模块一致），界面默认掩码、可显隐，
-  配置预览与 verify 输出中会被替换为 `***`。
+- Token 与隧道密钥保存在凭据保险库（`frp` 模块，`token` 按档案 id、`secretKey`
+  按隧道 id 索引）。`frp.json` 与列表响应只有 `hasToken` / `hasSecretKey`；
+  界面把两者都掩码，配置预览与 verify 输出会替换为 `***`。锁定时启动、校验与导入
+  返回 `vault-locked`，页面弹出解锁对话框。删除档案或隧道会清理其条目。
+- 生成的 `frpc.toml` 永远不含秘密：`token` 与 `secretKey` 写成
+  `{{ .Envs.WH_FRP_TOKEN }}` / `{{ .Envs.WH_FRP_SECRET_<n> }}`，校验与启动时通过
+  子进程环境传入值。
 - 任何影响生成配置的修改都会递增 `configRevision`；运行中的档案随后显示
   「需重启」，直到手动重启。
 - 删除档案时先停止子进程，再级联删除其隧道、生成的配置、pid 记录与日志目录。
@@ -132,10 +137,10 @@ options 形态必须与类型匹配：表单、存储层与 TOML 生成共用同
 ```
 
 `frp.json` 采用临时文件 + rename 原子写入；无法解析的文件会被改名为
-`frp.json.bak-<unix>` 后用空工作区继续，页面不会因此打不开。
-
-Token 与隧道密钥是明文存储，请把该目录视为敏感数据：不要提交到仓库，也不要
-放进公开同步目录。
+`frp.json.bak-<unix>` 后用空工作区继续，页面不会因此打不开。文件里没有凭据：
+token 与隧道密钥在保险库中，`frpc.toml` 通过环境变量模板引用它们。不支持模板的
+`frpc`（0.51 以前）会在 `frpc verify` 时以 `config-invalid` 拒绝该文件并带回原始
+输出；应用不会退回把秘密写进磁盘。
 
 ## 命令
 
@@ -153,7 +158,8 @@ Token 与隧道密钥是明文存储，请把该目录视为敏感数据：不�
 
 错误统一序列化为 `{ code, message, detail? }`，`code` 取值：`not-found`、
 `invalid-input`、`conflict`、`runtime-missing`、`runtime-in-use`、
-`config-invalid`、`spawn-failed`、`not-implemented`、`internal`。页面把错误码
+`config-invalid`、`spawn-failed`、`vault-locked`、`not-implemented`、`internal`。
+页面把错误码
 映射为 i18n 文案，并在其后附上引擎的原始消息。
 
 ## 常见问题

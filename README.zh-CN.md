@@ -180,6 +180,7 @@ pnpm dlx shadcn@latest add button
 | [TERMINAL.zh-CN.md](./docs/features/TERMINAL.zh-CN.md) | 伪终端页面 |
 | [THIRD_PARTY_LICENSES.zh-CN.md](./docs/features/THIRD_PARTY_LICENSES.zh-CN.md) | 关于窗口中的第三方许可对话框 |
 | [TRAY_MENU.zh-CN.md](./docs/features/TRAY_MENU.zh-CN.md) | 托盘弹窗、它的应用二级菜单，以及挑选这些应用的 Scoop 页签 |
+| [VAULT.zh-CN.md](./docs/features/VAULT.zh-CN.md) | 凭据保险库：用一份加密文件保存服务器、邮件、数据库与 FRP 的秘密，解锁 / 锁定 / 记住本机、首次迁移与修复脚本 |
 
 ## 发布与自动更新
 

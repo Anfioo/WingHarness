@@ -49,6 +49,7 @@ its own; `all_commands!` in `src/invoke.rs` is the authoritative total):
 | `commands/tray.rs` | `quit_app`, `tray_menu_set_expanded`, `update_tray_menu` | 3 |
 | `commands/tray_apps.rs` | `tray_apps_list`, `tray_apps_save` — the Scoop shortcuts behind the tray's apps menu, and the user's pin, hide and order lists | 2 |
 | `commands/updater.rs` | `cancel_update_download`, `check_for_update`, `download_and_install_update`, `is_update_download_active` | 4 |
+| `commands/vault.rs` | `vault_change_password`, `vault_init`, `vault_list`, `vault_lock`, `vault_migrate`, `vault_migration_status`, `vault_remove`, `vault_reveal`, `vault_set`, `vault_status`, `vault_touch`, `vault_unlock` — the credential vault page, its events and the one-shot migration of the four module crates | 12 |
 
 `commands/fs_guard.rs` is not a command module: it is the path guard every
 frontend-supplied path goes through, so neither the notes store nor the project
@@ -191,6 +192,15 @@ exit. The crate is adapted from
 [OneMail](https://github.com/zhihui-hu/one-mail) (AGPL-3.0-only);
 `one-mail-core/UPSTREAM.md` records what differs. See
 [../docs/features/ONE_MAIL.md](../docs/features/ONE_MAIL.md).
+
+`vault-core/` is a workspace member: the credential vault behind `/vault` and
+the four module crates. It owns `vault.whv` (Argon2id, XChaCha20-Poly1305,
+authenticated header, atomic writes and `.bak` rotation), the process-wide
+unlocked state and the optional Windows-keychain "remember this device" entry.
+It has no Tauri dependency and no state of its own in the root crate: `lib.rs`
+calls `vault_core::engine::init` in setup, and the server, mail, database and
+FRP crates read secrets through its free functions. See
+[../docs/features/VAULT.md](../docs/features/VAULT.md).
 
 `commands/tray_apps.rs` reads Scoop's Start Menu shortcuts for the tray's
 second-level apps menu and keeps `<data dir>/tray.json`. See

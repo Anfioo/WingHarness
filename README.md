@@ -185,6 +185,7 @@ repository yet.
 | [TERMINAL.md](./docs/features/TERMINAL.md) | The pseudo-console page |
 | [THIRD_PARTY_LICENSES.md](./docs/features/THIRD_PARTY_LICENSES.md) | The About window's third-party licence dialog |
 | [TRAY_MENU.md](./docs/features/TRAY_MENU.md) | The tray popup, its apps' second-level menu, and the Scoop tab that curates it |
+| [VAULT.md](./docs/features/VAULT.md) | Credential vault: one encrypted file for server, mail, database and FRP secrets, unlock / lock / remember, first migration and the repair script |
 
 ## Release & Auto-Update
 
