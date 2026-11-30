@@ -629,6 +629,76 @@ mod tests {
         }
     }
 
+    /// The uninstall hook must remove exactly what the manifest writes: one
+    /// `DeleteRegKey` per owned key tree and one `DeleteRegValue` per
+    /// `OpenWithProgids` value.
+    #[test]
+    fn uninstall_hook_mirrors_the_manifest() {
+        use std::collections::BTreeSet;
+
+        let hook = include_str!("../../windows/installer-hooks.nsh");
+        let classes = r"Software\Classes\";
+
+        let mut deleted_keys = BTreeSet::new();
+        let mut deleted_values = BTreeSet::new();
+        for line in hook.lines() {
+            let line = line.trim();
+            if line.starts_with(';') || line.starts_with('!') || line.is_empty() {
+                continue;
+            }
+            let (kind, rest) = line
+                .split_once(' ')
+                .expect("the hook only holds directives");
+            let quoted: Vec<&str> = rest
+                .split('"')
+                .skip(1)
+                .step_by(2)
+                .collect();
+            match kind {
+                "DeleteRegKey" => {
+                    assert_eq!(quoted.len(), 1, "unexpected DeleteRegKey line: {line}");
+                    deleted_keys.insert(
+                        quoted[0]
+                            .strip_prefix(classes)
+                            .unwrap_or_else(|| panic!("key outside Software\\Classes: {line}"))
+                            .to_string(),
+                    );
+                }
+                "DeleteRegValue" => {
+                    assert_eq!(quoted.len(), 2, "unexpected DeleteRegValue line: {line}");
+                    deleted_values.insert((
+                        quoted[0]
+                            .strip_prefix(classes)
+                            .unwrap_or_else(|| panic!("key outside Software\\Classes: {line}"))
+                            .to_string(),
+                        quoted[1].to_string(),
+                    ));
+                }
+                other => panic!("unexpected directive {other} in the uninstall hook"),
+            }
+        }
+
+        let mut expected_keys = BTreeSet::new();
+        let mut expected_values = BTreeSet::new();
+        for (key, name, _) in entries() {
+            if key.ends_with("\\OpenWithProgids") {
+                expected_values.insert((key, name));
+            } else if key.starts_with(PROGID) {
+                expected_keys.insert(PROGID.to_string());
+            } else if key.starts_with(APPLICATION_KEY) {
+                expected_keys.insert(APPLICATION_KEY.to_string());
+            } else {
+                // Verb entries come twice (the key's values and its `\command`
+                // child); the hook removes the whole verb subtree once.
+                let verb_key = key.strip_suffix("\\command").unwrap_or(&key);
+                expected_keys.insert(verb_key.to_string());
+            }
+        }
+
+        assert_eq!(deleted_keys, expected_keys);
+        assert_eq!(deleted_values, expected_values);
+    }
+
     /// Writes and removes the real HKCU keys and the real settings file. Run
     /// manually on a Windows desktop, never in CI:
     /// `cargo test -p archive-core -- --ignored registry_round_trip`.
