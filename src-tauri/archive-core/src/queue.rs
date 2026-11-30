@@ -1524,7 +1524,9 @@ mod tests {
         let temp = TempDir::new();
         let queue = ArchiveQueue::for_test();
         queue.set_test_executor(Some(Arc::new(|_task: &mut TaskRuntime| {
-            std::thread::sleep(Duration::from_millis(300));
+            // Hold the slot long enough for the test to observe a saturated
+            // scheduler before it cancels the remaining queued task.
+            std::thread::sleep(Duration::from_millis(1000));
             Ok(())
         })));
 
@@ -1544,18 +1546,33 @@ mod tests {
         }
 
         queue.start(ids.clone()).unwrap();
+
+        // Wait until both concurrency slots are taken. A task still pending at
+        // that point cannot be picked up until a running task finishes, so the
+        // snapshot-to-cancel window no longer races with the worker.
         let deadline = Instant::now() + Duration::from_secs(5);
-        let pending = loop {
-            let snapshot = queue.snapshot();
-            if let Some(task) = snapshot
+        loop {
+            let running = queue
+                .snapshot()
                 .iter()
-                .find(|task| task.status == ArchiveTaskStatus::Pending)
-            {
-                break task.id.clone();
+                .filter(|task| task.status == ArchiveTaskStatus::Running)
+                .count();
+            if running >= 2 {
+                break;
             }
-            assert!(Instant::now() < deadline, "no queued task appeared");
+            assert!(
+                Instant::now() < deadline,
+                "the concurrency limit was not reached"
+            );
             std::thread::sleep(Duration::from_millis(10));
-        };
+        }
+
+        let pending = queue
+            .snapshot()
+            .into_iter()
+            .find(|task| task.status == ArchiveTaskStatus::Pending)
+            .expect("one task should still be queued")
+            .id;
 
         queue.cancel(&pending).unwrap();
         let cancelled = queue
