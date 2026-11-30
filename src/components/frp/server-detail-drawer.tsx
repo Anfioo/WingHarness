@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/sheet";
 import { isActiveProcessState, StateBadge } from "@/components/frp/state-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { formatEndpoint, formatLatency, formatVersion, frpFailureKey } from "@/lib/frp/format";
 import { cn } from "@/lib/utils";
 
@@ -134,7 +135,9 @@ export function ServerDetailDrawer({
     setVerifyResult(null);
     setVerifyError(null);
 
-    frpConfigPreview(profileId)
+    // Previewing a profile with a token reads it from the vault, so a locked
+    // vault asks for the password instead of showing an error.
+    withVaultUnlock(() => frpConfigPreview(profileId))
       .then((result) => {
         if (!cancelled) setPreview(result);
       })
@@ -169,7 +172,7 @@ export function ServerDetailDrawer({
     setVerifyResult(null);
     setVerifyError(null);
     try {
-      setVerifyResult(await frpConfigVerify(profileId));
+      setVerifyResult(await withVaultUnlock(() => frpConfigVerify(profileId)));
     } catch (failure) {
       const rawOutput =
         isFrpError(failure) && failure.detail && typeof failure.detail.rawOutput === "string"
@@ -259,7 +262,7 @@ export function ServerDetailDrawer({
             <div className="bg-muted/40 flex flex-col gap-1.5 rounded-lg p-3">
               <InfoRow label={t("frp.serverForm.name")}>{profile?.name ?? "—"}</InfoRow>
               <InfoRow label={t("frp.serverForm.token")}>
-                <span className="font-mono">{profile?.token ? "••••••" : "—"}</span>
+                <span className="font-mono">{profile?.hasToken ? "••••••" : "—"}</span>
               </InfoRow>
               <InfoRow label={t("frp.serverForm.reconnect")}>
                 {profile?.reconnectEnabled ? t("frp.common.enabled") : t("frp.common.disabled")}
@@ -325,6 +328,12 @@ export function ServerDetailDrawer({
                 <pre className="font-mono text-xs whitespace-pre">{preview?.content ?? ""}</pre>
               )}
             </div>
+            <p className="text-muted-foreground text-xs">
+              {t("frp.serverDetail.vaultConfigHint", {
+                defaultValue:
+                  "The real token and secret keys stay in the vault; the generated frpc.toml references them through environment-variable templates.",
+              })}
+            </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"

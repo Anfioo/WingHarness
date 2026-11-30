@@ -33,6 +33,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { frpFailureKey } from "@/lib/frp/format";
 
 const DEFAULT_LOCAL_IP = "127.0.0.1";
@@ -179,9 +180,13 @@ function FieldError({ message }: { message?: string }) {
  * Create / edit dialog for a tunnel.
  *
  * The fields follow the selected type: port for TCP/UDP, domains for
- * HTTP/HTTPS, and a shared secret plus role for STCP/XTCP. Validation mirrors
- * `frp-core/src/tunnels.rs`; when the engine still rejects an input, its
- * `detail.field` decides which field shows the message.
+ * HTTP/HTTPS, and a shared secret plus role for STCP/XTCP. An STCP/XTCP secret
+ * key lives in the credential vault, so editing starts with an empty field:
+ * leaving it empty keeps the stored key and a typed value replaces it. The
+ * engine has no clear operation for a key that stays on the secret type, so
+ * there is no clear button. Validation mirrors `frp-core/src/tunnels.rs`; when
+ * the engine still rejects an input, its `detail.field` decides which field
+ * shows the message.
  */
 export function TunnelFormDialog({
   open,
@@ -234,7 +239,8 @@ export function TunnelFormDialog({
     setLocations(
       active && active.options.kind === "domain" ? active.options.locations.join("\n") : ""
     );
-    setSecretKey(active && active.options.kind === "secret" ? active.options.secretKey : "");
+    // The vault holds the key; the dialog never receives its value.
+    setSecretKey("");
     setShowSecret(false);
     setRole(active && active.options.kind === "secret" ? active.options.role : "server");
     setServerName(
@@ -253,6 +259,9 @@ export function TunnelFormDialog({
     if (!key) return message || String(error);
     return message ? `${t(key)}: ${message}` : t(key);
   };
+
+  const editing = tunnel !== null;
+  const keepsStoredSecret = editing && (tunnel?.hasSecretKey ?? false) && isSecretType(type);
 
   const validate = (): boolean => {
     const next: FieldErrors = {};
@@ -291,7 +300,7 @@ export function TunnelFormDialog({
         next.domains = t(FIELD_VALIDATION_KEYS.domains);
       }
     } else {
-      if (!secretKey.trim()) {
+      if (!secretKey.trim() && !keepsStoredSecret) {
         next.secretKey = t(FIELD_VALIDATION_KEYS.secretKey);
       }
       if (role === "visitor" && !serverName.trim()) {
@@ -333,7 +342,9 @@ export function TunnelFormDialog({
 
     setBusy(true);
     try {
-      const saved = tunnel ? await frpTunnelUpdate(tunnel.id, input) : await frpTunnelCreate(input);
+      const saved = await withVaultUnlock(() =>
+        tunnel ? frpTunnelUpdate(tunnel.id, input) : frpTunnelCreate(input)
+      );
       onSaved(saved);
       onOpenChange(false);
     } catch (error) {
@@ -355,7 +366,6 @@ export function TunnelFormDialog({
     }
   };
 
-  const editing = tunnel !== null;
   const visitor = isSecretType(type) && role === "visitor";
   const localIpLabel = visitor ? t("frp.tunnelForm.bindIp") : t("frp.tunnelForm.localIp");
   const localPortLabel = visitor ? t("frp.tunnelForm.bindPort") : t("frp.tunnelForm.localPort");
@@ -516,6 +526,7 @@ export function TunnelFormDialog({
                     autoComplete="new-password"
                     className="pr-10"
                     aria-invalid={errors.secretKey ? true : undefined}
+                    placeholder={keepsStoredSecret ? "••••••" : undefined}
                     onChange={(event) => setSecretKey(event.target.value)}
                   />
                   <Button
@@ -535,6 +546,13 @@ export function TunnelFormDialog({
                   </Button>
                 </div>
                 <FieldError message={errors.secretKey} />
+                {keepsStoredSecret && (
+                  <p className="text-muted-foreground text-xs">
+                    {t("frp.tunnelForm.secretKeepHint", {
+                      defaultValue: "In vault; leave blank to keep the stored key.",
+                    })}
+                  </p>
+                )}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Eye, EyeOff, Loader2, Save } from "lucide-react";
+import { Eye, EyeOff, Loader2, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { frpProfileCreate, frpProfileUpdate } from "@/commands/services/frp";
 import {
@@ -10,6 +10,7 @@ import {
   type RuntimePolicy,
   type RuntimeView,
 } from "@/commands/services/frp/types";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -30,6 +31,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { formatVersion, frpFailureKey } from "@/lib/frp/format";
 import { cn } from "@/lib/utils";
 
@@ -91,10 +93,12 @@ function FieldError({ message }: { message?: string }) {
 /**
  * Create / edit dialog for a server profile.
  *
- * The token is stored in plain text in `frp.json` (plan §5.2), so the field is
- * a password input with a reveal button rather than a secret store. Validation
- * mirrors the engine's rules; when the engine still rejects an input, its
- * `detail.field` decides which field shows the message.
+ * The auth token lives in the credential vault, so this form only knows whether
+ * one exists (`hasToken`). Editing starts with an empty token field: leaving it
+ * empty keeps the stored token, a typed value replaces it, and the clear button
+ * sends an empty string to remove it. Validation mirrors the engine's rules;
+ * when the engine still rejects an input, its `detail.field` decides which field
+ * shows the message.
  */
 export function ServerFormDialog({
   open,
@@ -110,6 +114,7 @@ export function ServerFormDialog({
   const [serverPort, setServerPort] = useState(String(DEFAULT_PORT));
   const [token, setToken] = useState("");
   const [showToken, setShowToken] = useState(false);
+  const [clearedToken, setClearedToken] = useState(false);
   const [runtimePolicy, setRuntimePolicy] = useState<RuntimePolicy>("recommended");
   const [runtimeId, setRuntimeId] = useState<string | null>(null);
   const [reconnectEnabled, setReconnectEnabled] = useState(true);
@@ -124,8 +129,9 @@ export function ServerFormDialog({
     setName(profile?.name ?? "");
     setServerAddr(profile?.serverAddr ?? "");
     setServerPort(String(profile?.serverPort ?? DEFAULT_PORT));
-    setToken(profile?.token ?? "");
+    setToken("");
     setShowToken(false);
+    setClearedToken(false);
     setRuntimePolicy(profile?.runtimePolicy ?? "recommended");
     setRuntimeId(profile?.runtimeId ?? null);
     setReconnectEnabled(profile?.reconnectEnabled ?? true);
@@ -183,7 +189,8 @@ export function ServerFormDialog({
       name: name.trim(),
       serverAddr: serverAddr.trim(),
       serverPort: Number(serverPort.trim()),
-      token: token.trim() ? token : null,
+      // null keeps the stored token, "" clears it, a value replaces it.
+      token: token.trim() ? token : clearedToken ? "" : null,
       runtimePolicy,
       runtimeId: runtimePolicy === "pinned" ? runtimeId : null,
       reconnectEnabled,
@@ -192,9 +199,9 @@ export function ServerFormDialog({
 
     setBusy(true);
     try {
-      const saved = profile
-        ? await frpProfileUpdate(profile.id, input)
-        : await frpProfileCreate(input);
+      const saved = await withVaultUnlock(() =>
+        profile ? frpProfileUpdate(profile.id, input) : frpProfileCreate(input)
+      );
       setBusy(false);
       onSaved(saved);
       onOpenChange(false);
@@ -217,6 +224,7 @@ export function ServerFormDialog({
   };
 
   const editing = profile !== null;
+  const hasToken = (profile?.hasToken ?? false) && !clearedToken;
 
   const changeRuntimePolicy = (value: RuntimePolicy) => {
     setRuntimePolicy(value);
@@ -273,7 +281,33 @@ export function ServerFormDialog({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="frp-profile-token">{t("frp.serverForm.token")}</Label>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Label htmlFor="frp-profile-token">{t("frp.serverForm.token")}</Label>
+                {hasToken && (
+                  <Badge variant="outline" className="gap-1 text-[11px]">
+                    <ShieldCheck />
+                    {t("frp.serverForm.inVault", { defaultValue: "In vault" })}
+                  </Badge>
+                )}
+              </div>
+              {hasToken && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={busy}
+                  onClick={() => {
+                    setClearedToken(true);
+                    setToken("");
+                    setShowToken(false);
+                  }}
+                >
+                  <Trash2 />
+                  {t("frp.serverForm.clearToken", { defaultValue: "Clear token" })}
+                </Button>
+              )}
+            </div>
             <div className="relative">
               <Input
                 id="frp-profile-token"
@@ -282,6 +316,7 @@ export function ServerFormDialog({
                 autoComplete="new-password"
                 className="pr-10"
                 aria-invalid={errors.token ? true : undefined}
+                placeholder={hasToken ? "••••••" : undefined}
                 onChange={(event) => setToken(event.target.value)}
               />
               <Button
@@ -298,6 +333,19 @@ export function ServerFormDialog({
                 {showToken ? <EyeOff /> : <Eye />}
               </Button>
             </div>
+            {clearedToken && !token.trim() ? (
+              <p className="text-muted-foreground text-xs">
+                {t("frp.serverForm.tokenWillClear", {
+                  defaultValue: "The saved token is removed when you save.",
+                })}
+              </p>
+            ) : hasToken ? (
+              <p className="text-muted-foreground text-xs">
+                {t("frp.serverForm.secretKeepHint", {
+                  defaultValue: "Leave blank to keep the stored token.",
+                })}
+              </p>
+            ) : null}
             <FieldError message={errors.token} />
           </div>
 

@@ -18,6 +18,7 @@ import { isActiveProcessState } from "@/components/frp/state-badge";
 import { Button } from "@/components/ui/button";
 import type { FrpWorkspace } from "@/hooks/use-frp-workspace";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { formatVersion, frpErrorOutput, frpFailureKey } from "@/lib/frp/format";
 
 export type OverviewTabProps = {
@@ -121,7 +122,7 @@ export function OverviewTab({ workspace, onOpenRuntime, onOpenLogs }: OverviewTa
   const runProfileAction = async (profileId: string, action: () => Promise<unknown>) => {
     setBusyId(profileId);
     try {
-      await runAction(action);
+      await runAction(() => withVaultUnlock(action));
       await reload();
     } catch {
       // `runAction` already wrote the failure to the page-level error banner.
@@ -179,7 +180,7 @@ export function OverviewTab({ workspace, onOpenRuntime, onOpenLogs }: OverviewTa
 
     setBusyId(target.id);
     try {
-      await runAction(() => frpProfileDelete(target.id));
+      await runAction(() => withVaultUnlock(() => frpProfileDelete(target.id)));
       await reload();
       setDeleteId(null);
       if (detailId === target.id) setDetailId(null);

@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { FrpWorkspace } from "@/hooks/use-frp-workspace";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { formatEndpoint, formatLatency, formatVersion } from "@/lib/frp/format";
 import { cn } from "@/lib/utils";
 
@@ -118,7 +119,7 @@ export function ServersTab({ workspace, onOpenLogs, onOpenRuntime }: ServersTabP
   const runProfileAction = async (profileId: string, action: () => Promise<unknown>) => {
     setBusyId(profileId);
     try {
-      await runAction(action);
+      await runAction(() => withVaultUnlock(action));
       await reload();
     } catch {
       // `runAction` already wrote the failure to the page-level error banner.
@@ -164,17 +165,20 @@ export function ServersTab({ workspace, onOpenLogs, onOpenRuntime }: ServersTabP
 
     setBusyId(profile.id);
     try {
+      // The token stays in the vault; a duplicate is created without one
+      // because `FrpProfileInput` has no `copySecretsFrom` counterpart.
       await runAction(() =>
-        frpProfileCreate({
-          name,
-          serverAddr: profile.serverAddr,
-          serverPort: profile.serverPort,
-          token: profile.token,
-          runtimePolicy: profile.runtimePolicy,
-          runtimeId: profile.runtimeId,
-          reconnectEnabled: profile.reconnectEnabled,
-          note: profile.note,
-        })
+        withVaultUnlock(() =>
+          frpProfileCreate({
+            name,
+            serverAddr: profile.serverAddr,
+            serverPort: profile.serverPort,
+            runtimePolicy: profile.runtimePolicy,
+            runtimeId: profile.runtimeId,
+            reconnectEnabled: profile.reconnectEnabled,
+            note: profile.note,
+          })
+        )
       );
       await reload();
       toast.success(t("frp.servers.duplicated"));
@@ -194,7 +198,7 @@ export function ServersTab({ workspace, onOpenLogs, onOpenRuntime }: ServersTabP
 
     setBusyId(target.id);
     try {
-      await runAction(() => frpProfileDelete(target.id));
+      await runAction(() => withVaultUnlock(() => frpProfileDelete(target.id)));
       await reload();
       setDeleteId(null);
       if (detailId === target.id) setDetailId(null);

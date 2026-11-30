@@ -35,6 +35,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import {
   formatEndpoint,
   formatPublicAddress,
@@ -241,14 +242,22 @@ export function ConfigImportDialog({
     setError(null);
     setRuntimeMissing(false);
     try {
-      const result = await frpConfigImport({
-        source: currentSource,
-        name: name.trim(),
-        applyToken,
-        runtimePolicy,
-        runtimeId: runtimePolicy === "pinned" ? runtimeId : null,
-      });
-      toast.success(t("frp.import.success", { count: result.tunnelCount }));
+      const result = await withVaultUnlock(() =>
+        frpConfigImport({
+          source: currentSource,
+          name: name.trim(),
+          applyToken,
+          runtimePolicy,
+          runtimeId: runtimePolicy === "pinned" ? runtimeId : null,
+        })
+      );
+      toast.success(
+        t("frp.import.successVault", {
+          count: result.tunnelCount,
+          defaultValue:
+            "Imported {{count}} tunnels. The token is stored in the vault; the source file was not deleted.",
+        })
+      );
       onImported(result);
       onOpenChange(false);
     } catch (failure) {
