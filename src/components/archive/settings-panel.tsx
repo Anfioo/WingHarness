@@ -384,7 +384,7 @@ export function ArchiveSettingsPanel() {
                       min={MIN_THREADS}
                       max={MAX_THREADS}
                       value={draft.threads}
-                      placeholder={t("archive.settings.autoDetect")}
+                      placeholder={t("archive.compress.threadsHint")}
                       onChange={(event) => update({ threads: event.target.value })}
                       className="w-24"
                     />
@@ -401,7 +401,7 @@ export function ArchiveSettingsPanel() {
 
         <SheetFooter className="border-t">
           <Button type="button" disabled={!draft || saving} onClick={() => void onSave()}>
-            {t("data.save")}
+            {t("archive.settings.save")}
           </Button>
         </SheetFooter>
       </SheetContent>

@@ -1,7 +1,4 @@
 const archive = {
-  title: "Archive",
-  subtitle:
-    "Extract and compress files on this machine: task queue, nested extraction, six compression formats, and Explorer context-menu and open-with integration.",
   tool: {
     ready: "7-Zip is ready",
     missing: "7-Zip was not found",
@@ -35,7 +32,6 @@ const archive = {
     password: "Password",
     unlock: "Unlock",
     viewLogs: "View logs",
-    selectAll: "Select all",
     cancelAll: "Cancel all",
     status: {
       pending: "Pending",
@@ -60,6 +56,9 @@ const archive = {
     threads: "Threads",
     password: "Password",
     passwordHint: "Optional. Only 7Z and ZIP support encryption.",
+    confirmPassword: "Confirm password",
+    passwordMismatch: "The passwords do not match.",
+    threadsHint: "Leave empty to use one thread per CPU core.",
     output: "Output",
     submit: "Compress",
     addFiles: "Add files",
@@ -102,6 +101,7 @@ const archive = {
     integrationHint:
       "Adds classic context-menu entries and an Open with entry. Turn it off to remove them.",
     saved: "Settings saved.",
+    save: "Save",
     openDefaultApps: "Open default apps",
   },
   errors: {
@@ -118,14 +118,8 @@ const archive = {
   },
   toast: {
     added: "Added {{count}} task(s).",
-    started: "Tasks started.",
-    completed: "The task finished.",
-    failed: "The task failed.",
     integrationOn: "Explorer integration is on.",
     integrationOff: "Explorer integration is off.",
-  },
-  launch: {
-    destinationPrompt: "Choose where this archive should be extracted.",
   },
 };
 

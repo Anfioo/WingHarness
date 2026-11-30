@@ -177,7 +177,7 @@ function CompressForm() {
         : passwordUnsupported
           ? t("archive.compress.passwordUnsupported")
           : passwordMismatch
-            ? t("vault.error.mismatch")
+            ? t("archive.compress.passwordMismatch")
             : null;
 
   const canSubmit =
@@ -356,7 +356,7 @@ function CompressForm() {
             min={MIN_THREADS}
             max={MAX_THREADS}
             value={threads}
-            placeholder={t("archive.settings.autoDetect")}
+            placeholder={t("archive.compress.threadsHint")}
             onChange={(event) => setThreads(event.target.value)}
           />
         </div>
@@ -375,7 +375,7 @@ function CompressForm() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor={confirmId}>{t("vault.setup.confirm")}</Label>
+            <Label htmlFor={confirmId}>{t("archive.compress.confirmPassword")}</Label>
             <Input
               id={confirmId}
               type="password"

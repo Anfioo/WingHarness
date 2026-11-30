@@ -1,7 +1,4 @@
 const archive = {
-  title: "归档",
-  subtitle:
-    "解压与压缩本机归档：任务队列、嵌套解压、六种压缩格式，以及资源管理器右键与打开方式集成。",
   tool: {
     ready: "7-Zip 已就绪",
     missing: "未找到 7-Zip",
@@ -34,7 +31,6 @@ const archive = {
     password: "密码",
     unlock: "解锁",
     viewLogs: "查看日志",
-    selectAll: "全选",
     cancelAll: "全部取消",
     status: {
       pending: "等待中",
@@ -59,6 +55,9 @@ const archive = {
     threads: "线程数",
     password: "密码",
     passwordHint: "可选。只有 7Z 与 ZIP 支持加密。",
+    confirmPassword: "确认密码",
+    passwordMismatch: "两次输入的密码不一致。",
+    threadsHint: "留空表示每个 CPU 核心一个线程。",
     output: "输出路径",
     submit: "压缩",
     addFiles: "添加文件",
@@ -99,6 +98,7 @@ const archive = {
     integration: "资源管理器集成",
     integrationHint: "添加经典右键菜单项与打开方式条目；关闭即移除。",
     saved: "设置已保存。",
+    save: "保存",
     openDefaultApps: "打开默认应用设置",
   },
   errors: {
@@ -115,14 +115,8 @@ const archive = {
   },
   toast: {
     added: "已添加 {{count}} 个任务。",
-    started: "任务已开始。",
-    completed: "任务已完成。",
-    failed: "任务失败。",
     integrationOn: "资源管理器集成已开启。",
     integrationOff: "资源管理器集成已关闭。",
-  },
-  launch: {
-    destinationPrompt: "选择这个归档的解压目录。",
   },
 };
 
