@@ -1,9 +1,9 @@
 // DTOs and error discrimination for the FRP console.
 //
 // Mirrors `frp-core/src/models.rs` and `frp-core/src/error.rs`. Every field is
-// camelCase on the wire. `token` and a tunnel's `secretKey` are plain text by
-// explicit user decision: the engine stores them in `frp.json`, and the UI
-// masks them unless the user reveals them.
+// camelCase on the wire. A profile token and a tunnel's secret key live in the
+// credential vault: the saved shapes carry `hasToken` / `hasSecretKey`, and the
+// write-only input fields replace the stored values.
 
 /** Stable error codes returned by every `frp_*` command. */
 export type FrpErrorCode =
@@ -14,6 +14,7 @@ export type FrpErrorCode =
   | "runtime-in-use"
   | "config-invalid"
   | "spawn-failed"
+  | "vault-locked"
   | "not-implemented"
   | "internal";
 
@@ -32,6 +33,7 @@ const FRP_ERROR_CODES = new Set<string>([
   "runtime-in-use",
   "config-invalid",
   "spawn-failed",
+  "vault-locked",
   "not-implemented",
   "internal",
 ]);
@@ -56,8 +58,8 @@ export type FrpProfile = {
   name: string;
   serverAddr: string;
   serverPort: number;
-  /** Plain text as stored in `frp.json`; mask it in the UI by default. */
-  token: string | null;
+  /** Whether the vault holds a token for this profile. */
+  hasToken: boolean;
   runtimePolicy: RuntimePolicy;
   runtimeId: string | null;
   reconnectEnabled: boolean;
@@ -74,7 +76,8 @@ export type FrpProfileInput = {
   name: string;
   serverAddr: string;
   serverPort: number;
-  token: string | null;
+  /** Secret write field; omitted or null keeps the stored token. */
+  token?: string | null;
   runtimePolicy: RuntimePolicy;
   runtimeId: string | null;
   reconnectEnabled: boolean;
@@ -105,6 +108,8 @@ export type Tunnel = {
   localIp: string;
   localPort: number;
   options: TunnelOptions;
+  /** Whether the vault holds the secret key of an STCP/XTCP tunnel. */
+  hasSecretKey: boolean;
   createdAt: number;
   updatedAt: number;
 };

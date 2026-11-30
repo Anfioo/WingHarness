@@ -328,7 +328,7 @@ mod tests {
             name: format!("profile-{id}"),
             server_addr: "frps.example.com".to_string(),
             server_port: 7000,
-            token: None,
+            has_token: false,
             runtime_policy: policy,
             runtime_id: runtime_id.map(str::to_string),
             reconnect_enabled: true,

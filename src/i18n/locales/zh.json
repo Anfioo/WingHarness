@@ -32,6 +32,13 @@
     "en": "English",
     "zh": "中文"
   },
+  "memory": {
+    "hint": "WingHarness 及其子进程占用的内存",
+    "clean": "清理内存",
+    "freed": "已释放 {{size}}。",
+    "nothingToFree": "没有可释放的内存。",
+    "failed": "清理内存失败。"
+  },
   "windowMenu": {
     "copy": "复制",
     "selectAll": "全选",
@@ -422,7 +429,10 @@
     "modeStandalone": "单机",
     "modeNetworked": "联网",
     "modeSaved": "运行模式已保存。",
-    "modeSaveFailed": "保存运行模式失败。"
+    "modeSaveFailed": "保存运行模式失败。",
+    "vaultLabel": "凭据保险库",
+    "vaultHint": "服务器、邮件、数据库与 FRP 的密码和密钥加密保存在同一个文件中。",
+    "openVault": "打开保险库"
   },
   "plugins": {
     "title": "插件",
@@ -1264,7 +1274,7 @@
     },
     "empty": {
       "title": "还没有数据源",
-      "description": "一个数据源是一台服务器或一个 SQLite 文件。设置保存在数据目录里，只有你明确要求时才会保存密码。",
+      "description": "一个数据源是一台服务器或一个 SQLite 文件。设置保存在数据目录里；保存的密码存入加密保险库。",
       "action": "添加第一个数据源"
     },
     "toast": {
@@ -1564,7 +1574,7 @@
     "form": {
       "createTitle": "添加数据源",
       "editTitle": "编辑数据源",
-      "description": "设置保存在数据目录里，只有你明确要求时才会保存密码。",
+      "description": "设置保存在数据目录里；保存的密码存入加密保险库。",
       "name": "名称",
       "namePlaceholder": "本地商城库",
       "driver": "驱动",
@@ -1578,6 +1588,7 @@
       "urlOnly": "用 URL 连接",
       "url": "URL",
       "urlPlaceholder": "postgres://user:password@host:5432/database",
+      "urlCredentialHint": "URL 中的 user:password 会在保存时移入保险库，并从 URL 中移除。",
       "host": "主机",
       "port": "端口",
       "database": "数据库",
@@ -1691,7 +1702,7 @@
   },
   "servers": {
     "title": "服务器管理",
-    "subtitle": "在本机保存 SSH 服务器档案；凭据存入系统凭据管理器，私钥只记录路径。",
+    "subtitle": "在本机保存 SSH 服务器档案；凭据保存在本机加密保险库中，列表只显示是否已保存。",
     "empty": {
       "title": "还没有服务器",
       "description": "新增一台服务器后，就可以在服务器管理窗口里打开终端与 XFTP。所有配置只保存在本机。",
@@ -1714,7 +1725,14 @@
       "password": "密码",
       "privateKey": "私钥",
       "passphrase": "私钥口令",
-      "testHint": "凭据以明文保存在 servers.json 中，可在此处显示。",
+      "description": "凭据保存在本机加密保险库中。",
+      "inVault": "已存入保险库",
+      "vaultHint": "秘密保存在加密保险库中；留空表示保留。",
+      "secretKeepHint": "留空表示保留已保存的私钥。",
+      "privateKeyPlaceholder": "-----BEGIN OPENSSH PRIVATE KEY-----",
+      "privateKeyWillClear": "保存后将删除已保存的私钥。",
+      "clearSecret": "清除",
+      "secretCleared": "已删除保存的秘密。",
       "showSecret": "显示凭据",
       "hideSecret": "隐藏凭据",
       "save": "保存",
@@ -1727,6 +1745,9 @@
         "passwordRequired": "请输入密码。",
         "privateKeyRequired": "请粘贴或选择私钥内容。"
       }
+    },
+    "list": {
+      "vaultBadge": "已存入保险库"
     },
     "hostKey": {
       "title": "确认主机密钥",
@@ -1942,6 +1963,10 @@
       "serverAddr": "服务端地址",
       "serverPort": "端口",
       "token": "Token",
+      "inVault": "已存入保险库",
+      "clearToken": "清除 token",
+      "tokenWillClear": "保存后将删除已保存的 token。",
+      "secretKeepHint": "留空表示保留已保存的 token。",
       "runtimePolicy": "运行时",
       "runtime": "运行时版本",
       "runtimeRecommended": "自动选择最新",
@@ -1993,7 +2018,7 @@
       "notStarted": "导入只会新建一个服务器，不会自动启动；导入后可继续用表单编辑。",
       "confirm": "导入",
       "importing": "导入中…",
-      "success": "已导入 {{count}} 条隧道。",
+      "successVault": "已导入 {{count}} 条隧道。Token 已存入保险库，源文件未删除。",
       "openRuntime": "前往运行时",
       "col": {
         "name": "名称",
@@ -2012,6 +2037,7 @@
       "title": "服务器详情",
       "basic": "基本信息",
       "configPreview": "配置预览",
+      "vaultConfigHint": "真实的 token 与密钥保存在保险库中；生成的 frpc.toml 通过环境变量模板引用它们。",
       "configLoading": "正在加载配置…",
       "tunnels": "隧道",
       "runtime": "运行时",
@@ -2080,6 +2106,7 @@
       "subdomain": "子域名",
       "locations": "路径前缀",
       "secretKey": "密钥",
+      "secretKeepHint": "已存入保险库；留空表示保留已保存的密钥。",
       "role": "角色",
       "serverRole": "服务端",
       "visitorRole": "访问端",

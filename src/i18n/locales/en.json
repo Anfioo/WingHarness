@@ -32,6 +32,13 @@
     "en": "English",
     "zh": "中文"
   },
+  "memory": {
+    "hint": "Memory used by WingHarness and its child processes",
+    "clean": "Clean memory",
+    "freed": "Released {{size}}.",
+    "nothingToFree": "Nothing could be released.",
+    "failed": "Memory cleanup failed."
+  },
   "windowMenu": {
     "copy": "Copy",
     "selectAll": "Select All",
@@ -424,7 +431,10 @@
     "modeStandalone": "Standalone",
     "modeNetworked": "Networked",
     "modeSaved": "Run mode saved.",
-    "modeSaveFailed": "Failed to save the run mode."
+    "modeSaveFailed": "Failed to save the run mode.",
+    "vaultLabel": "Credential vault",
+    "vaultHint": "Server, mail, database and FRP passwords and keys are kept in one encrypted file.",
+    "openVault": "Open vault"
   },
   "plugins": {
     "title": "Plugins",
@@ -1266,7 +1276,7 @@
     },
     "empty": {
       "title": "No data sources yet",
-      "description": "A data source is one server or one SQLite file. Its settings stay in the data directory; the password is only stored when you ask for it.",
+      "description": "A data source is one server or one SQLite file. Its settings stay in the data directory; a saved password goes to the encrypted vault.",
       "action": "Add your first data source"
     },
     "toast": {
@@ -1566,7 +1576,7 @@
     "form": {
       "createTitle": "Add data source",
       "editTitle": "Edit data source",
-      "description": "The settings are stored in the data directory. The password is only stored when you ask for it.",
+      "description": "The settings are stored in the data directory. A saved password goes to the encrypted vault.",
       "name": "Name",
       "namePlaceholder": "Local shop database",
       "driver": "Driver",
@@ -1580,6 +1590,7 @@
       "urlOnly": "Connect with a URL",
       "url": "URL",
       "urlPlaceholder": "postgres://user:password@host:5432/database",
+      "urlCredentialHint": "A user:password in the URL is moved into the password vault when the source is saved and removed from the URL.",
       "host": "Host",
       "port": "Port",
       "database": "Database",
@@ -1693,7 +1704,7 @@
   },
   "servers": {
     "title": "Servers",
-    "subtitle": "SSH profiles stored on this machine. Credentials go to the system keychain; private keys are referenced by path.",
+    "subtitle": "SSH profiles stored on this machine. Credentials are kept in this machine's encrypted vault; the profile list shows only whether they exist.",
     "empty": {
       "title": "No servers yet",
       "description": "Add a server to open its terminal and XFTP panes in the server manager window. Everything is stored locally.",
@@ -1716,7 +1727,14 @@
       "password": "Password",
       "privateKey": "Private key",
       "passphrase": "Passphrase",
-      "testHint": "Credentials are stored in plain text in servers.json and can be revealed here.",
+      "description": "Credentials are stored in this machine's encrypted vault.",
+      "inVault": "In vault",
+      "vaultHint": "The secret is stored in the encrypted vault; leave blank to keep it.",
+      "secretKeepHint": "Leave blank to keep the saved private key.",
+      "privateKeyPlaceholder": "-----BEGIN OPENSSH PRIVATE KEY-----",
+      "privateKeyWillClear": "The saved private key is removed when you save.",
+      "clearSecret": "Clear",
+      "secretCleared": "The stored secret was removed.",
       "showSecret": "Show secret",
       "hideSecret": "Hide secret",
       "save": "Save",
@@ -1729,6 +1747,9 @@
         "passwordRequired": "Enter the password.",
         "privateKeyRequired": "Paste or load a private key."
       }
+    },
+    "list": {
+      "vaultBadge": "In vault"
     },
     "hostKey": {
       "title": "Confirm host key",
@@ -1944,6 +1965,10 @@
       "serverAddr": "Server address",
       "serverPort": "Port",
       "token": "Token",
+      "inVault": "In vault",
+      "clearToken": "Clear token",
+      "tokenWillClear": "The saved token is removed when you save.",
+      "secretKeepHint": "Leave blank to keep the stored token.",
       "runtimePolicy": "Runtime",
       "runtime": "Runtime version",
       "runtimeRecommended": "Latest available",
@@ -1995,7 +2020,7 @@
       "notStarted": "Importing only creates a server profile; it never starts frpc. You can keep editing it in the form afterwards.",
       "confirm": "Import",
       "importing": "Importing…",
-      "success": "Imported {{count}} tunnels.",
+      "successVault": "Imported {{count}} tunnels. The token is stored in the vault; the source file was not deleted.",
       "openRuntime": "Go to runtimes",
       "col": {
         "name": "Name",
@@ -2014,6 +2039,7 @@
       "title": "Server details",
       "basic": "Basic information",
       "configPreview": "Configuration preview",
+      "vaultConfigHint": "The real token and secret keys stay in the vault; the generated frpc.toml references them through environment-variable templates.",
       "configLoading": "Loading configuration…",
       "tunnels": "Tunnels",
       "runtime": "Runtime",
@@ -2082,6 +2108,7 @@
       "subdomain": "Subdomain",
       "locations": "Locations",
       "secretKey": "Secret key",
+      "secretKeepHint": "In vault; leave blank to keep the stored key.",
       "role": "Role",
       "serverRole": "Server",
       "visitorRole": "Visitor",

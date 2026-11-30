@@ -2,6 +2,7 @@ import { Moon, Sun, Info, Settings } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { createWindow } from "@/lib/window";
 import { TitleBar } from "@/components/title-bar";
+import { MemoryMeter } from "@/components/memory-meter";
 import { LanguageToggle } from "@/components/toggle/language-toggle";
 import { useTranslation } from "react-i18next";
 import { useUpdater } from "@/hooks/use-updater";
@@ -52,6 +53,7 @@ export function MainTitleBar() {
   return (
     <TitleBar
       title={t("app.title")}
+      leftActions={<MemoryMeter />}
       rightActions={
         <>
           <button

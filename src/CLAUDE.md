@@ -26,7 +26,8 @@ CSS v4 + shadcn/ui.
   conversations, compose and outbox at `/one-mail`), `scoop` (install, apps,
   buckets and the tray menu settings at `/scoop`), `task-manager` (the process
   table, performance charts and the optional privileged service at
-  `/task-manager`)
+  `/task-manager`), `vault` (the standalone credential vault window at
+  `/vault-window`)
 - **Windows** (`windows/`): `about`, `settings`, `tray-menu`, `update`
 - **Chrome** (`components/`): `app-shell.tsx` (sidebar + header, shared by every
   main-window page), `app-sidebar.tsx`, `window-frame.tsx`, `title-bar.tsx`,
@@ -71,24 +72,25 @@ As above, plus:
 domain under `commands/services/`, and `commands/index.ts` re-exports their
 functions and types — it is the only thing components import:
 
-| Domain | What it covers |
-|--------|----------------|
-| `config` | the config file and the data directory — no project |
-| `database` | data sources, connections, transactions, multi-statement queries, query files and persisted window tabs, execution plans, table paging and row editing, DDL, completion and history. Ids prefixed `whp-` route to the project-scoped engine, the list / query-file / settings commands take an optional `scope`, and every project-reaching command sends the caller's active `root` |
-| `devtools` | opening the webview inspector |
-| `file-preview` | metadata and raw bytes for the preview page, read from the `root` the caller passes |
-| `fonts` | enumerating installed font families |
-| `local-shell` | the terminal's pseudo-console, and its font list |
-| `moin` | 29 commands for HTTP downloads, queue actions, categories, settings, aria2 detection and extension RPC |
-| `notes` | the Markdown store |
-| `one-mail` | 32 commands for accounts and folders, conversation and message reading, sync, compose / outbox and settings |
-| `project-fs` | the confined project file tree and its read/write/delete, rooted at the `root` the caller passes |
-| `space-preview` | the space preview engine's `sp_*` commands: file inspection and ranged reads, text write-back, preferences, the standalone window, system icons and the Windows space agent |
-| `task-manager` | the twenty-eight `argus_*` commands: the snapshot channel, process details and actions, settings and background monitoring, the optional privileged service, the services list and control, startup items, connections and recorded history |
-| `projects` | the recent-project list, the active project, and remember / forget / set-active |
-| `theme` | the CSS for a theme preset's web fonts |
-| `tray` | quitting, expanding the tray popup for a flyout, updating the tray menu labels, and the apps behind the tray's second-level menu |
-| `updater` | update download and install |
+| Domain          | What it covers                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `config`        | the config file and the data directory — no project                                                                                                                                                                                                                                                                                                                                  |
+| `database`      | data sources, connections, transactions, multi-statement queries, query files and persisted window tabs, execution plans, table paging and row editing, DDL, completion and history. Ids prefixed `whp-` route to the project-scoped engine, the list / query-file / settings commands take an optional `scope`, and every project-reaching command sends the caller's active `root` |
+| `devtools`      | opening the webview inspector                                                                                                                                                                                                                                                                                                                                                        |
+| `file-preview`  | metadata and raw bytes for the preview page, read from the `root` the caller passes                                                                                                                                                                                                                                                                                                  |
+| `fonts`         | enumerating installed font families                                                                                                                                                                                                                                                                                                                                                  |
+| `local-shell`   | the terminal's pseudo-console, and its font list                                                                                                                                                                                                                                                                                                                                     |
+| `memory`        | the title bar's process-tree memory figure and its working-set cleanup                                                                                                                                                                                                                                                                                                               |
+| `moin`          | 29 commands for HTTP downloads, queue actions, categories, settings, aria2 detection and extension RPC                                                                                                                                                                                                                                                                               |
+| `notes`         | the Markdown store                                                                                                                                                                                                                                                                                                                                                                   |
+| `one-mail`      | 32 commands for accounts and folders, conversation and message reading, sync, compose / outbox and settings                                                                                                                                                                                                                                                                          |
+| `project-fs`    | the confined project file tree and its read/write/delete, rooted at the `root` the caller passes                                                                                                                                                                                                                                                                                     |
+| `space-preview` | the space preview engine's `sp_*` commands: file inspection and ranged reads, text write-back, preferences, the standalone window, system icons and the Windows space agent                                                                                                                                                                                                          |
+| `task-manager`  | the twenty-eight `argus_*` commands: the snapshot channel, process details and actions, settings and background monitoring, the optional privileged service, the services list and control, startup items, connections and recorded history                                                                                                                                          |
+| `projects`      | the recent-project list, the active project, and remember / forget / set-active                                                                                                                                                                                                                                                                                                      |
+| `theme`         | the CSS for a theme preset's web fonts                                                                                                                                                                                                                                                                                                                                               |
+| `tray`          | quitting, expanding the tray popup for a flyout, updating the tray menu labels, and the apps behind the tray's second-level menu                                                                                                                                                                                                                                                     |
+| `updater`       | update download and install                                                                                                                                                                                                                                                                                                                                                          |
 
 ```typescript
 import { getConfig, projectTree } from "@/commands";
@@ -115,7 +117,7 @@ project command from a page that has no root in play.
 - `hooks/` — `use-app-translation` (use this one, not `useTranslation`
   directly: it also listens for the cross-window language change event),
   `use-config-draft`, `use-maximized`, `use-mobile`,
-  `use-updater`, and the "*show home*" listeners (`use-project-home`,
+  `use-updater`, and the "_show home_" listeners (`use-project-home`,
   `use-git-home`, `use-svn-home`)
 - `components/ui/` — shadcn/ui primitives; leave these as generated
 - `i18n/index.ts` — i18next configuration

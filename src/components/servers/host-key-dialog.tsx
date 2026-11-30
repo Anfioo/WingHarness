@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { isVaultLocked, withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
 
 /** What the engine reported about the host key that needs a decision. */
@@ -82,6 +83,7 @@ export function HostKeyDialog({
   }, [request?.profileId, request?.fingerprint, request?.mode]);
 
   const describeFailure = (failure: unknown) => {
+    if (isVaultLocked(failure)) return t("vault.error.locked");
     const key = serverErrorCodeKey(failure);
     return key ? t(key, { defaultValue: errorText(failure) }) : errorText(failure);
   };
@@ -92,11 +94,8 @@ export function HostKeyDialog({
     setError(null);
     try {
       await serverHostKeyTrustPending(request.profileId, request.fingerprint);
-      const outcome = await serverConnect(
-        request.profileId,
-        request.cols ?? 80,
-        request.rows ?? 24,
-        true
+      const outcome = await withVaultUnlock(() =>
+        serverConnect(request.profileId, request.cols ?? 80, request.rows ?? 24, true)
       );
       onTrusted?.(outcome);
       onOpenChange(false);

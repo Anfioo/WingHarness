@@ -32,6 +32,7 @@ import {
   type DataSourceView,
   type DbSettings,
 } from "@/commands";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import {
   asSource,
   clamp,
@@ -315,7 +316,7 @@ export const useProjectDb = create<ProjectDbState>((set, get) => {
       const next = get()
         .sources.filter((source) => source.id !== sourceId)
         .map(asSource);
-      await dbProjectSourceSave(next);
+      await withVaultUnlock(() => dbProjectSourceSave(next));
       for (const tab of get().tabs.filter((entry) => entry.sourceId === sourceId)) {
         get().close(tab.id);
       }
@@ -345,8 +346,10 @@ export const useProjectDb = create<ProjectDbState>((set, get) => {
       };
       setConnection(sourceId, { status: "connecting", error: null, needsPassword: false });
       try {
-        if (password) await dbSourceSetPassword(sourceId, password, false);
-        await dbConnect(sourceId);
+        await withVaultUnlock(async () => {
+          if (password) await dbSourceSetPassword(sourceId, password, false);
+          await dbConnect(sourceId);
+        });
         const targets = await dbConnectedTargets();
         if (!targets.includes(sourceId)) {
           return finish({

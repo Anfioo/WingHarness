@@ -27,6 +27,7 @@ members = [
     "ports-core",
     "moin-core",
     "one-mail-core",
+    "vault-core",
     "argus-core",
     "argus-service",
 ]
@@ -104,6 +105,9 @@ moin-core = { path = "moin-core" }
 # aggregation and compose. The mail protocol crates stay inside it, so the root
 # crate never links a second protocol stack.
 one-mail-core = { path = "one-mail-core" }
+# The credential vault: the encrypted store behind the /vault page and the
+# secrets the server, mail, database and FRP modules read.
+vault-core = { path = "vault-core" }
 # The task manager's sampling and process-control engine (Windows only).
 argus-core = { path = "argus-core" }
 # The optional privileged service that enables system-process operations and
@@ -121,6 +125,15 @@ tauri-plugin-process = "2.3.1"
 # Download-complete notifications for the moin engine. Registered in `lib.rs`
 # and allowed in `capabilities/default.json` (`notification:default`).
 tauri-plugin-notification = "2"
+# Development-only instrumentation, registered under `#[cfg(debug_assertions)]`
+# in `lib.rs`: the resource monitor (devdeck), CrabNebula DevTools and the
+# tauri-pilot UI-testing bridge. The dependency is unconditional so the plugin
+# permissions stay resolvable in every profile; release builds never reference
+# the plugins, so the linker drops their code and the shipped binary is
+# unchanged.
+tauri-plugin-devdeck = "1.0.0"
+tauri-plugin-devtools = "2.2.3"
+tauri-plugin-pilot = "0.8.2"
 serde = { version = "1", features = ["derive"] }
 # preserve_order keeps insertion order (via indexmap) when rewriting JSON configs.
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -166,8 +179,16 @@ once_cell = "1"
 # settings is a registry lookup, not another process.
 windows-registry = "0.6"
 # The Scoop diagnostics read the volume a folder sits on: Scoop needs NTFS, and
-# the filesystem name only comes from the Win32 volume API.
-windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem"] }
+# the filesystem name only comes from the Win32 volume API. The title bar's
+# memory pill walks the process tree and trims working sets, which needs the
+# tool-help, process-status and threading APIs.
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"

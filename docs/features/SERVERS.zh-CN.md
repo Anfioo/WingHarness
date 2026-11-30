@@ -127,14 +127,18 @@ server_transfer_start { profileId, direction, sources, targetDir, conflictPolicy
 └── known_hosts.json   # { version: 1, records: { <profileId>: HostKeyRecord } }
 ```
 
-> ⚠ **密码、口令与私钥以明文存放在 `servers.json` 中。** 文件采用原子写入
-> （`servers.json.tmp`、`sync_all`、在进程级锁下 rename），无法解析的文件会被
-> 移到 `servers.json.bak-<unix>` 并替换为默认值，但内容并未加密，且界面可以显示
-> 它们。OS 钥匙串**仅**用于在向 v2 格式的一次性迁移中读取 v1 密钥。
+`servers.json` 不保存任何秘密。密码、口令与内嵌私钥保存在凭据保险库
+（`servers` 模块，按档案 id 索引），档案上只有 `hasPassword` / `hasPassphrase` /
+`hasPrivateKey`。界面把字段掩码；编辑档案时留空表示保留已保存值，输入表示替换，
+也可以显式清除。列表响应与文件都不含秘密。连接、复制档案或写秘密需要保险库时，通过
+全局对话框解锁；锁定时返回 `vault-locked`，调用方在解锁后重试一次。删除档案会一并
+清理它的保险库条目。
 
-当前代码中仍有若干字符串声称相反——`lib.rs` 里的 setup 注释、路由描述与
-`servers.subtitle` 翻译都说凭据进入系统钥匙串。移植时修正或删除它们；不要把这一
-说法带进新应用。
+OS 钥匙串只在一次性的 v1 迁移中读取：v1 条目移入保险库后从钥匙串删除。v1 的
+`privateKeyPath` 文件会被读进保险库，但留在磁盘上。
+
+文件采用原子写入（`servers.json.tmp`、`sync_all`、在进程级锁下 rename）；无法解析的
+文件会被移到 `servers.json.bak-<unix>` 并替换为默认值。
 
 主机密钥是按档案的首次使用即信任记录：`SHA256:<base64>` 加上算法、主机、端口与
 信任时间。

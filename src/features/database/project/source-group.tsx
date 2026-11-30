@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Copy,
   FolderOpen,
+  KeyRound,
   Loader2,
   MoreHorizontal,
   Pencil,
@@ -46,6 +47,7 @@ import { cn } from "@/lib/utils";
 import { ObjectTree, type ObjectTreeHandle } from "@/pages/database/object-tree";
 import { QuickDoc } from "@/pages/database/quick-doc";
 import type { DbObjectRef } from "@/pages/database/object-sql";
+import { errorText } from "@/pages/database/model";
 import { connectionOf, isSqlTab, useProjectDb } from "@/features/database/project/view-store";
 import { sourceColorDot, sourceSummary } from "@/features/database/project/source-actions";
 
@@ -59,11 +61,6 @@ export type SourceGroupProps = {
   onNewQuery(): void;
   onOpenQuery(): void;
 };
-
-/** A failure as text: the backend's message is already localized where it has a code. */
-function failureText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 export function SourceGroup(props: SourceGroupProps): ReactNode {
   const { source, expanded, onToggle, onEdit, onDuplicate, onDelete, onNewQuery, onOpenQuery } =
@@ -104,7 +101,7 @@ export function SourceGroup(props: SourceGroupProps): ReactNode {
   useEffect(() => {
     if (!expanded) return;
     if (connection.status !== "idle") return;
-    connect(source.id).catch((error: unknown) => toast.error(failureText(error)));
+    connect(source.id).catch((error: unknown) => toast.error(errorText(error)));
     // `connection.status` is read at expand time on purpose; the store notifies
     // through the same subscription the panel already holds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -118,7 +115,7 @@ export function SourceGroup(props: SourceGroupProps): ReactNode {
       state.select(open.id);
       return;
     }
-    state.openQuery(source.id).catch((error: unknown) => toast.error(failureText(error)));
+    state.openQuery(source.id).catch((error: unknown) => toast.error(errorText(error)));
   };
 
   const toggleConnection = () => {
@@ -130,14 +127,14 @@ export function SourceGroup(props: SourceGroupProps): ReactNode {
             setPasswordOpen(true);
           }
         });
-    action.catch((error: unknown) => toast.error(failureText(error)));
+    action.catch((error: unknown) => toast.error(errorText(error)));
   };
 
   const submitPassword = () => {
     const typed = password;
     setPasswordOpen(false);
     setPassword("");
-    connect(source.id, typed).catch((error: unknown) => toast.error(failureText(error)));
+    connect(source.id, typed).catch((error: unknown) => toast.error(errorText(error)));
   };
 
   const status = connected
@@ -176,6 +173,15 @@ export function SourceGroup(props: SourceGroupProps): ReactNode {
           <span className="bg-muted text-muted-foreground shrink-0 rounded px-1 py-0.5 text-[10px]">
             {t(`database.driver.${source.driver}`)}
           </span>
+          {source.hasSavedPassword && (
+            <span
+              className="text-muted-foreground/80 shrink-0"
+              title={t("database.form.passwordSaved")}
+              aria-label={t("database.form.passwordSaved")}
+            >
+              <KeyRound className="size-3" aria-hidden />
+            </span>
+          )}
           <span
             className={cn(
               "size-1.5 shrink-0 rounded-full",
@@ -256,13 +262,13 @@ export function SourceGroup(props: SourceGroupProps): ReactNode {
             showHeader={false}
             onInsertSelect={(target, sql) => {
               const sourceId = target.split(":")[0];
-              appendSql(sourceId, sql).catch((error: unknown) => toast.error(failureText(error)));
+              appendSql(sourceId, sql).catch((error: unknown) => toast.error(errorText(error)));
             }}
             onOpenTable={(target, schema, table) => {
               openTable(target.split(":")[0], target, schema, table);
             }}
             onDisconnect={() => {
-              disconnect(source.id).catch((error: unknown) => toast.error(failureText(error)));
+              disconnect(source.id).catch((error: unknown) => toast.error(errorText(error)));
             }}
             onShowDdl={(target, _schema, object) => setQuickDoc({ target, object })}
             onQuickDoc={(target, object) => setQuickDoc({ target, object })}

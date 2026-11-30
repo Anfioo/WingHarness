@@ -25,6 +25,8 @@ export function oneMailErrorKey(code: OneMailErrorCode | "unknown"): string {
       return "oneMail.errors.busy";
     case "not-configured":
       return "oneMail.errors.notConfigured";
+    case "vault-locked":
+      return "vault.error.locked";
     case "not-implemented":
       return "oneMail.errors.notImplemented";
     default:

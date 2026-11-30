@@ -24,6 +24,9 @@ pub enum DbErrorCode {
     Cancelled,
     /// The server answered with something unexpected.
     Protocol,
+    /// The credential vault is locked; the frontend asks for its password and
+    /// retries the command.
+    VaultLocked,
     Internal,
 }
 
@@ -65,6 +68,12 @@ impl DbError {
         Self::new(DbErrorCode::Cancelled, "Query cancelled")
     }
 
+    /// The credential vault refused an operation because it is locked; the
+    /// frontend asks for the vault password and retries.
+    pub fn vault_locked() -> Self {
+        Self::new(DbErrorCode::VaultLocked, "The credential vault is locked.")
+    }
+
     pub fn is_cancelled(&self) -> bool {
         self.code == DbErrorCode::Cancelled
     }
@@ -88,3 +97,19 @@ impl fmt::Display for DbError {
 }
 
 impl std::error::Error for DbError {}
+
+impl From<vault_core::VaultError> for DbError {
+    fn from(error: vault_core::VaultError) -> Self {
+        match error.code {
+            vault_core::VaultErrorCode::Locked | vault_core::VaultErrorCode::NotInitialized => {
+                DbError::vault_locked()
+            }
+            code => {
+                // The vault messages never carry a secret value, only the shape
+                // of the failure, so the code and message are safe to log.
+                log::warn!("db_vault_failed code={code:?} message={}", error.message);
+                DbError::internal("The credential vault operation failed.")
+            }
+        }
+    }
+}

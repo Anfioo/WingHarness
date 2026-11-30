@@ -396,6 +396,7 @@ mod tests {
             reconnect_enabled: true,
             server_endpoint: "127.0.0.1:7000".into(),
             config_revision: 0,
+            env: std::collections::BTreeMap::new(),
         }
     }
 

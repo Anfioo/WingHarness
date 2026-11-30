@@ -19,6 +19,7 @@ const ERROR_KEYS: Record<FrpErrorCode, string> = {
   "runtime-in-use": "frp.error.runtimeInUse",
   "config-invalid": "frp.error.configInvalid",
   "spawn-failed": "frp.error.spawnFailed",
+  "vault-locked": "vault.error.locked",
   "not-implemented": "frp.error.notImplemented",
   internal: "frp.error.internal",
 };

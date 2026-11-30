@@ -1,8 +1,8 @@
 //! DTOs shared by the engine, the commands and the frontend.
 //!
-//! Everything serializes as camelCase JSON. Timestamps are Unix seconds. Token
-//! and `secretKey` values are stored in plain text in `frp.json` by explicit
-//! user decision; the UI masks them and logs/redact them on the way out.
+//! Everything serializes as camelCase JSON. Timestamps are Unix seconds. The
+//! profile token and every tunnel `secretKey` live in the credential vault;
+//! `frp.json` and the list responses carry only the `has*` flags.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,9 +27,9 @@ pub struct FrpProfile {
     pub name: String,
     pub server_addr: String,
     pub server_port: u16,
-    /// Plain text, as stored in `frp.json`; the UI masks it by default.
+    /// Whether the vault holds this profile's auth token.
     #[serde(default)]
-    pub token: Option<String>,
+    pub has_token: bool,
     #[serde(default)]
     pub runtime_policy: RuntimePolicy,
     #[serde(default)]
@@ -133,6 +133,9 @@ pub struct Tunnel {
     pub local_ip: String,
     pub local_port: u16,
     pub options: TunnelOptions,
+    /// Whether the vault holds the secret key of an STCP/XTCP tunnel.
+    #[serde(default)]
+    pub has_secret_key: bool,
     pub created_at: i64,
     #[serde(default)]
     pub updated_at: i64,
@@ -538,7 +541,7 @@ mod tests {
         }))
         .expect("deserialize");
 
-        assert_eq!(profile.token, None);
+        assert!(!profile.has_token);
         assert_eq!(profile.runtime_policy, RuntimePolicy::Recommended);
         assert_eq!(profile.runtime_id, None);
         assert!(!profile.reconnect_enabled);

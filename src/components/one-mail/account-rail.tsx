@@ -28,9 +28,11 @@ import {
 } from "@/components/ui/context-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { getProviderLabelKey, normalizeProviderKey } from "@/lib/one-mail/provider-metadata";
 import { cn } from "@/lib/utils";
 import { useOneMailPageContext } from "@/pages/one-mail/context";
+import { ensureVaultUnlocked } from "./vault-guard";
 import ProviderIcon from "./provider-icon";
 
 const STATUS_DOT: Record<AccountStatus, string> = {
@@ -90,7 +92,7 @@ export default function AccountRail() {
 
   const removeAccount = async (account: AccountSummary) => {
     try {
-      await oneMailAccountRemove(account.accountId);
+      await withVaultUnlock(() => oneMailAccountRemove(account.accountId));
       if (page.selectedAccountId === account.accountId) page.selectAccount(null);
       await page.reloadAccounts();
       toast.success(t("oneMail.accounts.removed", { email: account.email }));
@@ -100,6 +102,13 @@ export default function AccountRail() {
     } finally {
       setRemoving(null);
     }
+  };
+
+  // The page's sync settles its own failure, so the unlock prompt has to come
+  // first; a cancelled prompt leaves the mailbox as it was.
+  const syncAccount = async (accountId: number) => {
+    if (!(await ensureVaultUnlocked())) return;
+    await page.syncNow(accountId);
   };
 
   return (
@@ -148,7 +157,7 @@ export default function AccountRail() {
                               (page.syncing && page.syncProgress?.accountId === account.accountId)
                             }
                             onSelect={() => page.selectAccount(account.accountId)}
-                            onRefresh={() => void page.syncNow(account.accountId)}
+                            onRefresh={() => void syncAccount(account.accountId)}
                             onEdit={() => page.accountDialog.openEdit(account)}
                             onRemove={() => setRemoving(account)}
                           />

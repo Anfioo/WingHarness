@@ -1,8 +1,9 @@
 // DTOs and error discrimination for the server manager.
 //
 // Mirrors `server-core/src/models.rs` and `server-core/src/error.rs`. Every field
-// is camelCase on the wire. Credentials are plain text in this DTO by explicit
-// user request: the engine reads and writes them straight from `servers.json`.
+// is camelCase on the wire. Credentials live in the credential vault: a profile
+// carries only `has*` flags, and the write-only input fields replace or clear
+// the stored entries.
 
 /** Stable error codes returned by every `server_*` command. */
 export type ServerErrorCode =
@@ -17,6 +18,7 @@ export type ServerErrorCode =
   | "permission-denied"
   | "transfer-not-found"
   | "conflict-requires-choice"
+  | "vault-locked"
   | "not-implemented"
   | "internal";
 
@@ -39,6 +41,7 @@ const SERVER_ERROR_CODES = new Set<string>([
   "permission-denied",
   "transfer-not-found",
   "conflict-requires-choice",
+  "vault-locked",
   "not-implemented",
   "internal",
 ]);
@@ -69,8 +72,7 @@ export type TransferState = "pending" | "running" | "paused" | "done" | "failed"
 
 export type ConnectionState = "idle" | "connecting" | "ready" | "failed";
 
-/** A saved server. `password`, `passphrase` and `privateKey` hold plain text as
- * stored in `servers.json`; the UI masks the password fields by default. */
+/** A saved server; credentials are not part of this shape. */
 export type ServerProfile = {
   id: string;
   name: string;
@@ -78,9 +80,12 @@ export type ServerProfile = {
   port: number;
   username: string;
   authKind: AuthKind;
-  privateKey: string | null;
-  password: string | null;
-  passphrase: string | null;
+  /** Whether the vault holds a private key for this profile. */
+  hasPrivateKey: boolean;
+  /** Whether the vault holds a password for this profile. */
+  hasPassword: boolean;
+  /** Whether the vault holds a passphrase for this profile. */
+  hasPassphrase: boolean;
   terminalType: string;
   note: string;
   color: string;
@@ -96,9 +101,12 @@ export type ServerProfileInput = {
   port: number;
   username: string;
   authKind: AuthKind;
-  privateKey: string | null;
-  password: string | null;
-  passphrase: string | null;
+  /** Secret write fields; omitted or null keeps the stored value. */
+  privateKey?: string | null;
+  password?: string | null;
+  passphrase?: string | null;
+  /** Duplicate an existing profile's secrets in the backend. */
+  copySecretsFrom?: string | null;
   terminalType?: string | null;
   note?: string | null;
   color?: string | null;

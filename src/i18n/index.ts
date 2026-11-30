@@ -33,6 +33,8 @@ import oneMailEn from "./locales/one-mail/en";
 import oneMailZh from "./locales/one-mail/zh";
 import taskManagerEn from "./locales/task-manager/en";
 import taskManagerZh from "./locales/task-manager/zh";
+import vaultEn from "./locales/vault/en";
+import vaultZh from "./locales/vault/zh";
 
 i18n
   .use(LanguageDetector)
@@ -57,6 +59,7 @@ i18n
           codeg: codegEn,
           oneMail: oneMailEn,
           taskManager: taskManagerEn,
+          vault: vaultEn,
         },
       },
       zh: {
@@ -77,6 +80,7 @@ i18n
           codeg: codegZh,
           oneMail: oneMailZh,
           taskManager: taskManagerZh,
+          vault: vaultZh,
         },
       },
     },

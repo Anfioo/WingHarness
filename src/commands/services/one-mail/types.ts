@@ -130,6 +130,8 @@ export interface AccountUpdateInput {
 }
 
 export interface AccountTestInput {
+  /** Present when testing an existing account; an empty password then reads the vault entry. */
+  accountId?: number | null;
   providerKey: string;
   email: string;
   authType: AuthKind;
@@ -507,6 +509,7 @@ export type OneMailErrorCode =
   | "database"
   | "busy"
   | "not-configured"
+  | "vault-locked"
   | "not-implemented"
   | "internal";
 
@@ -526,6 +529,7 @@ const ONE_MAIL_ERROR_CODES: OneMailErrorCode[] = [
   "database",
   "busy",
   "not-configured",
+  "vault-locked",
   "not-implemented",
   "internal",
 ];

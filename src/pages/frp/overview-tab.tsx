@@ -10,6 +10,7 @@ import {
   frpStopAll,
 } from "@/commands/services/frp";
 import type { FrpProfile, RuntimeView } from "@/commands/services/frp/types";
+import { vaultStatus } from "@/commands/services/vault";
 import { ConnectionCard } from "@/components/frp/connection-card";
 import { ServerDeleteDialog, ServerDetailDrawer } from "@/components/frp/server-detail-drawer";
 import { ServerFormDialog } from "@/components/frp/server-form-dialog";
@@ -18,6 +19,7 @@ import { isActiveProcessState } from "@/components/frp/state-badge";
 import { Button } from "@/components/ui/button";
 import type { FrpWorkspace } from "@/hooks/use-frp-workspace";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { requestVaultUnlock, withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { formatVersion, frpErrorOutput, frpFailureKey } from "@/lib/frp/format";
 
 export type OverviewTabProps = {
@@ -121,7 +123,7 @@ export function OverviewTab({ workspace, onOpenRuntime, onOpenLogs }: OverviewTa
   const runProfileAction = async (profileId: string, action: () => Promise<unknown>) => {
     setBusyId(profileId);
     try {
-      await runAction(action);
+      await runAction(() => withVaultUnlock(action));
       await reload();
     } catch {
       // `runAction` already wrote the failure to the page-level error banner.
@@ -133,6 +135,24 @@ export function OverviewTab({ workspace, onOpenRuntime, onOpenLogs }: OverviewTa
   const runBatch = async (mode: "start" | "stop") => {
     setBatchBusy(mode);
     try {
+      if (mode === "start") {
+        // A batch cannot retry per profile once the vault refuses each launch:
+        // ask for the password up front when any profile actually needs it.
+        const needsVault =
+          profiles.some((profile) => profile.hasToken) ||
+          tunnels.some((tunnel) => tunnel.hasSecretKey);
+        if (needsVault) {
+          try {
+            const status = await vaultStatus();
+            if (status.initialized && !status.unlocked && !(await requestVaultUnlock())) {
+              return;
+            }
+          } catch {
+            // Without a status the batch can still run and report each
+            // profile's `vault-locked`; do not fail the page over it.
+          }
+        }
+      }
       const result = await runAction(() => (mode === "start" ? frpStartAll() : frpStopAll()));
       for (const failure of result.failed) {
         const profile = profiles.find((entry) => entry.id === failure.profileId);
@@ -179,7 +199,7 @@ export function OverviewTab({ workspace, onOpenRuntime, onOpenLogs }: OverviewTa
 
     setBusyId(target.id);
     try {
-      await runAction(() => frpProfileDelete(target.id));
+      await runAction(() => withVaultUnlock(() => frpProfileDelete(target.id)));
       await reload();
       setDeleteId(null);
       if (detailId === target.id) setDetailId(null);

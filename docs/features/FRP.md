@@ -51,9 +51,15 @@ A profile is one `frps` connection: address, port, optional token, runtime
 policy, reconnect toggle and a free-form note. Every profile gets its own
 `frpc` child process — starting one profile never affects another.
 
-- Tokens are stored in plain text inside the data directory (same rule as the
-  server manager), masked in the UI with a reveal toggle, and redacted from
-  config previews.
+- Tokens and tunnel secret keys live in the credential vault (`frp` module,
+  keyed by the profile id for `token` and the tunnel id for `secretKey`).
+  `frp.json` and the list responses carry only `hasToken` / `hasSecretKey`; the
+  UI masks both and config previews / verify output are redacted. A locked vault
+  makes start, verify and import return `vault-locked`, which the page answers
+  with the unlock dialog. Deleting a profile or tunnel removes its entries.
+- The generated `frpc.toml` never contains a secret: `token` and `secretKey` are
+  `{{ .Envs.WH_FRP_TOKEN }}` / `{{ .Envs.WH_FRP_SECRET_<n> }}`, and the values
+  are passed in the child process environment at verify and start.
 - Changing anything that affects the generated config bumps the profile's
   `configRevision`. A running profile then shows **需重启** (restart required)
   until it is restarted.
@@ -151,10 +157,11 @@ configurable in Settings; moving it takes effect after a restart):
 
 `frp.json` is written atomically (temp file + rename). A file that cannot be
 parsed is moved to `frp.json.bak-<unix>` and replaced with an empty workspace
-instead of blocking the page.
-
-Because tokens and tunnel secrets are stored in clear text, treat this
-directory as sensitive — do not commit it or drop it in a synced public folder.
+instead of blocking the page. It contains no credential: the token and the
+tunnel secret keys are in the vault, and `frpc.toml` references them through
+environment-variable templates. A `frpc` without template support (older than
+0.51) rejects that file at `frpc verify` with `config-invalid` and the original
+output; the app never writes the secret back to disk as a fallback.
 
 ## Commands
 
@@ -172,7 +179,8 @@ All commands are prefixed `frp_` and registered in `invoke.rs`, `build.rs` and
 
 Errors are `{ code, message, detail? }` with one of these codes: `not-found`,
 `invalid-input`, `conflict`, `runtime-missing`, `runtime-in-use`,
-`config-invalid`, `spawn-failed`, `not-implemented`, `internal`. The page
+`config-invalid`, `spawn-failed`, `vault-locked`, `not-implemented`, `internal`.
+The page
 maps them to i18n strings and falls back to the engine message.
 
 ## Troubleshooting

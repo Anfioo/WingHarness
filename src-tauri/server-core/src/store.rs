@@ -6,9 +6,10 @@
 //! gets the defaults, so the feature starts clean instead of writing over
 //! whatever the user had.
 //!
-//! Credentials are stored in this file as plain text, by explicit user request.
-//! `version` records whether the one-shot keychain migration has run: a file
-//! read as version 1 still has to pull its secrets out of the OS keychain.
+//! Credentials are not part of this file any more: they live in the credential
+//! vault and the profiles carry `has_*` flags only. `version` records whether
+//! the one-shot v1 keychain migration has run: a file read as version 1 still
+//! has to pull its secrets out of the OS keychain.
 
 use std::collections::HashMap;
 use std::io::Write as _;
@@ -16,10 +17,14 @@ use std::path::PathBuf;
 use std::sync::Mutex; // std Mutex: every operation here is synchronous file IO.
 
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
 
 use crate::error::{ServerError, ServerResult};
-use crate::models::{SecretKind, ServerPrefs, ServerProfile, ServerProfileInput, ServerProfilesView};
+use crate::models::{
+    AuthKind, SecretKind, ServerPrefs, ServerProfile, ServerProfileInput, ServerProfilesView,
+};
 use crate::paths;
+use crate::vault_secrets::{self, Owner};
 
 const VERSION: u32 = 2;
 const SERVERS_FILE: &str = "servers.json";
@@ -29,8 +34,6 @@ pub(crate) const DEFAULT_TERMINAL_TYPE: &str = "xterm-256color";
 pub(crate) const DEFAULT_COLOR: &str = "#4f8cff";
 const DEFAULT_PORT: u16 = 22;
 const MAX_CONCURRENT_TRANSFERS: u32 = 10;
-/// Largest legacy key file the v1 -> v2 migration will inline.
-const LEGACY_KEY_MAX_BYTES: u64 = 1024 * 1024;
 
 /// Serialises the read-modify-write cycle of every JSON file in the data
 /// directory, so two commands cannot lose each other's write.
@@ -86,7 +89,7 @@ impl Store {
     }
 
     #[cfg(test)]
-    fn at(root: PathBuf) -> Self {
+    pub(crate) fn at(root: PathBuf) -> Self {
         Self { root }
     }
 
@@ -115,49 +118,121 @@ impl Store {
         Ok(self.read().profiles.into_iter().find(|p| p.id == id))
     }
 
+    /// Create a profile and its vault entries.
+    ///
+    /// The vault is written first and the file second, so a failing credential
+    /// write leaves `servers.json` untouched. A new profile is the only owner
+    /// of its fresh id, so a partial failure removes whatever was written.
     pub(crate) fn create(&self, input: &ServerProfileInput) -> ServerResult<ServerProfile> {
+        let now = unix_now();
+        let mut profile = normalize_profile(ServerProfile {
+            id: uuid::Uuid::new_v4().to_string(),
+            name: input.name.clone(),
+            host: input.host.clone(),
+            port: input.port,
+            username: input.username.clone(),
+            auth_kind: input.auth_kind,
+            has_private_key: false,
+            has_password: false,
+            has_passphrase: false,
+            terminal_type: input.terminal_type.clone().unwrap_or_default(),
+            note: input.note.clone().unwrap_or_default(),
+            color: input.color.clone().unwrap_or_default(),
+            created_at: now,
+            updated_at: now,
+            last_connected_at: None,
+        });
+        let owner = Owner {
+            id: &profile.id,
+            label: &profile.name,
+            username: &profile.username,
+        };
+
+        let mut writes = Self::requested_secrets(input);
+        let copied = self.copy_from_source(input, &writes)?;
+        writes.extend(copied);
+
+        profile.has_private_key = writes.iter().any(|(field, _)| *field == vault_secrets::PRIVATE_KEY);
+        profile.has_password = writes.iter().any(|(field, _)| *field == vault_secrets::PASSWORD);
+        profile.has_passphrase = writes.iter().any(|(field, _)| *field == vault_secrets::PASSPHRASE);
+        require_private_key(profile.auth_kind, profile.has_private_key)?;
+
+        for (field, value) in &writes {
+            if let Err(error) = vault_secrets::write(&owner, field, value) {
+                let _ = vault_secrets::clear_owner(&profile.id);
+                return Err(error);
+            }
+        }
+
+        let stored = profile.clone();
         self.mutate(|file| {
-            let now = unix_now();
-            let profile = normalize_profile(ServerProfile {
-                id: uuid::Uuid::new_v4().to_string(),
-                name: input.name.clone(),
-                host: input.host.clone(),
-                port: input.port,
-                username: input.username.clone(),
-                auth_kind: input.auth_kind,
-                private_key: input.private_key.clone(),
-                password: input.password.clone(),
-                passphrase: input.passphrase.clone(),
-                terminal_type: input.terminal_type.clone().unwrap_or_default(),
-                note: input.note.clone().unwrap_or_default(),
-                color: input.color.clone().unwrap_or_default(),
-                created_at: now,
-                updated_at: now,
-                last_connected_at: None,
-            });
-            file.profiles.push(profile.clone());
-            Ok(profile)
+            file.profiles.push(stored.clone());
+            Ok(())
         })
+        .map_err(|error| {
+            // The profile never reached the file; its entries must not outlive it.
+            let _ = vault_secrets::clear_owner(&profile.id);
+            error
+        })?;
+        Ok(profile)
     }
 
+    /// Update a profile and the vault entries its input names.
+    ///
+    /// `None` keeps a credential, an empty string clears it and a value replaces
+    /// it. The new state is validated before anything is written.
     pub(crate) fn update(&self, id: &str, input: &ServerProfileInput) -> ServerResult<ServerProfile> {
+        let existing = self.profile(id)?.ok_or_else(|| ServerError::not_found(id))?;
+        let owner = Owner {
+            id,
+            label: input.name.trim(),
+            username: input.username.trim(),
+        };
+
+        let changes = [
+            (vault_secrets::PRIVATE_KEY, input.private_key.as_deref()),
+            (vault_secrets::PASSWORD, input.password.as_deref()),
+            (vault_secrets::PASSPHRASE, input.passphrase.as_deref()),
+        ];
+        let mut has_private_key = existing.has_private_key;
+        let mut has_password = existing.has_password;
+        let mut has_passphrase = existing.has_passphrase;
+        for (field, value) in changes {
+            let Some(value) = value else { continue };
+            let present = !value.is_empty();
+            match field {
+                vault_secrets::PRIVATE_KEY => has_private_key = present,
+                vault_secrets::PASSWORD => has_password = present,
+                _ => has_passphrase = present,
+            }
+        }
+        require_private_key(input.auth_kind, has_private_key)?;
+
+        for (field, value) in changes {
+            let Some(value) = value else { continue };
+            if value.is_empty() {
+                vault_secrets::clear(&owner, field)?;
+            } else {
+                vault_secrets::write(&owner, field, value)?;
+            }
+        }
+
         self.mutate(|file| {
             let index = file
                 .profiles
                 .iter()
                 .position(|profile| profile.id == id)
                 .ok_or_else(|| ServerError::not_found(id))?;
-            let existing = file.profiles[index].clone();
             let profile = normalize_profile(ServerProfile {
-                id: existing.id,
+                id: id.to_string(),
                 name: input.name.clone(),
                 host: input.host.clone(),
                 port: input.port,
                 username: input.username.clone(),
                 auth_kind: input.auth_kind,
-                private_key: input.private_key.clone(),
-                password: input.password.clone(),
-                passphrase: input.passphrase.clone(),
+                has_private_key,
+                has_password,
+                has_passphrase,
                 terminal_type: input.terminal_type.clone().unwrap_or_default(),
                 note: input.note.clone().unwrap_or_default(),
                 color: input.color.clone().unwrap_or_default(),
@@ -170,8 +245,61 @@ impl Store {
         })
     }
 
-    /// Remove one profile; `Ok(false)` means it was already gone.
+    /// The vault entries requested by a create input, in a fixed order.
+    fn requested_secrets(input: &ServerProfileInput) -> Vec<(&'static str, Zeroizing<String>)> {
+        [
+            (vault_secrets::PRIVATE_KEY, &input.private_key),
+            (vault_secrets::PASSWORD, &input.password),
+            (vault_secrets::PASSPHRASE, &input.passphrase),
+        ]
+        .into_iter()
+        .filter_map(|(field, value)| {
+            value
+                .as_deref()
+                .filter(|value| !value.is_empty())
+                .map(|value| (field, Zeroizing::new(value.to_string())))
+        })
+        .collect()
+    }
+
+    /// Entries `copy_secrets_from` contributes; fields the input already covers
+    /// and fields the source does not hold are skipped.
+    fn copy_from_source(
+        &self,
+        input: &ServerProfileInput,
+        requested: &[(&'static str, Zeroizing<String>)],
+    ) -> ServerResult<Vec<(&'static str, Zeroizing<String>)>> {
+        let Some(source) = input
+            .copy_secrets_from
+            .as_deref()
+            .map(str::trim)
+            .filter(|source| !source.is_empty())
+        else {
+            return Ok(Vec::new());
+        };
+        if self.profile(source)?.is_none() {
+            return Err(ServerError::not_found(source));
+        }
+
+        let mut copied = Vec::new();
+        for field in vault_secrets::FIELDS {
+            if requested.iter().any(|(name, _)| *name == field) {
+                continue;
+            }
+            if let Some(value) = vault_secrets::read(source, field)? {
+                copied.push((field, value));
+            }
+        }
+        Ok(copied)
+    }
+
+    /// Remove one profile and its vault entries; `Ok(false)` means it was
+    /// already gone.
+    ///
+    /// The vault is cleared first so a locked vault leaves the profile in
+    /// place: the caller can unlock and retry, and no entry is orphaned.
     pub(crate) fn delete(&self, id: &str) -> ServerResult<bool> {
+        vault_secrets::clear_owner(id)?;
         self.mutate(|file| {
             let before = file.profiles.len();
             file.profiles.retain(|profile| profile.id != id);
@@ -222,26 +350,37 @@ impl Store {
         self.read().version < VERSION
     }
 
-    /// Write one credential into the profile's plaintext field. An empty value
-    /// clears the field instead of storing a blank credential.
+    /// Write one credential into the vault and record its flag. An empty value
+    /// clears the entry instead of storing a blank credential.
     pub(crate) fn set_secret(&self, id: &str, kind: SecretKind, value: &str) -> ServerResult<()> {
-        self.mutate(|file| {
-            let profile = file
-                .profiles
-                .iter_mut()
-                .find(|profile| profile.id == id)
-                .ok_or_else(|| ServerError::not_found(id))?;
-            let value = non_empty(Some(value.to_string()));
-            match kind {
-                SecretKind::Password => profile.password = value,
-                SecretKind::Passphrase => profile.passphrase = value,
-            }
-            profile.updated_at = unix_now();
-            Ok(())
-        })
+        let profile = self.profile(id)?.ok_or_else(|| ServerError::not_found(id))?;
+        let owner = Owner {
+            id,
+            label: &profile.name,
+            username: &profile.username,
+        };
+        let field = vault_secrets::field(kind);
+        let present = !value.is_empty();
+        if present {
+            vault_secrets::write(&owner, field, value)?;
+        } else {
+            vault_secrets::clear(&owner, field)?;
+        }
+        self.set_secret_flag(id, kind, present)
     }
 
     pub(crate) fn clear_secret(&self, id: &str, kind: SecretKind) -> ServerResult<()> {
+        let profile = self.profile(id)?.ok_or_else(|| ServerError::not_found(id))?;
+        let owner = Owner {
+            id,
+            label: &profile.name,
+            username: &profile.username,
+        };
+        vault_secrets::clear(&owner, vault_secrets::field(kind))?;
+        self.set_secret_flag(id, kind, false)
+    }
+
+    fn set_secret_flag(&self, id: &str, kind: SecretKind, present: bool) -> ServerResult<()> {
         self.mutate(|file| {
             let profile = file
                 .profiles
@@ -249,9 +388,10 @@ impl Store {
                 .find(|profile| profile.id == id)
                 .ok_or_else(|| ServerError::not_found(id))?;
             match kind {
-                SecretKind::Password => profile.password = None,
-                SecretKind::Passphrase => profile.passphrase = None,
+                SecretKind::Password => profile.has_password = present,
+                SecretKind::Passphrase => profile.has_passphrase = present,
             }
+            profile.updated_at = unix_now();
             Ok(())
         })
     }
@@ -260,6 +400,44 @@ impl Store {
     pub(crate) fn mark_migrated(&self) -> ServerResult<()> {
         self.mutate(|file| {
             file.version = VERSION;
+            Ok(())
+        })
+    }
+
+    /// The file as it is on disk, including the fields the current schema
+    /// ignores. The one-shot plaintext migration reads them from here.
+    pub(crate) fn raw(&self) -> Option<serde_json::Value> {
+        let bytes = std::fs::read(self.path()).ok()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    /// Recompute every `has_*` flag from the vault.
+    ///
+    /// The rewrite is what drops the plaintext fields older files carried: the
+    /// parsed profile has no place for them, so they are gone once written. The
+    /// file version is left alone; only the v1 keychain migration marks it.
+    pub(crate) fn sync_secret_flags(&self) -> ServerResult<()> {
+        let mut state: HashMap<String, (bool, bool, bool)> = HashMap::new();
+        for profile in self.profiles()? {
+            let mut flags = (false, false, false);
+            for field in vault_secrets::FIELDS {
+                let present = vault_secrets::read(&profile.id, field)?.is_some();
+                match field {
+                    vault_secrets::PRIVATE_KEY => flags.0 = present,
+                    vault_secrets::PASSWORD => flags.1 = present,
+                    _ => flags.2 = present,
+                }
+            }
+            state.insert(profile.id, flags);
+        }
+        self.mutate(|file| {
+            for profile in &mut file.profiles {
+                if let Some((private_key, password, passphrase)) = state.get(&profile.id) {
+                    profile.has_private_key = *private_key;
+                    profile.has_password = *password;
+                    profile.has_passphrase = *passphrase;
+                }
+            }
             Ok(())
         })
     }
@@ -384,21 +562,11 @@ impl ServersFile {
 
         if let Some(rows) = value.get("profiles").and_then(|rows| rows.as_array()) {
             for (index, row) in rows.iter().enumerate() {
-                // v1 kept only the path of the key file; read its content now so
-                // the next write drops the field.
-                let legacy_key_path = row
-                    .get("privateKeyPath")
-                    .and_then(serde_json::Value::as_str)
-                    .map(str::trim)
-                    .filter(|path| !path.is_empty());
-
                 match serde_json::from_value::<ServerProfile>(row.clone()) {
-                    Ok(mut profile) if !profile.id.trim().is_empty() => {
-                        if profile.private_key.is_none() {
-                            if let Some(path) = legacy_key_path {
-                                profile.private_key = read_legacy_key(path);
-                            }
-                        }
+                    Ok(profile) if !profile.id.trim().is_empty() => {
+                        // Unknown fields, including the plaintext credentials
+                        // of older files, are ignored here; `migrate` reads them
+                        // and moves them into the vault.
                         file.profiles.push(normalize_profile(profile))
                     }
                     Ok(_) => log::warn!("server_store_profile_invalid index={index} reason=empty-id"),
@@ -414,44 +582,11 @@ impl ServersFile {
     }
 }
 
-/// Read a v1 private key path into the plaintext field. Any failure keeps the
-/// profile and only leaves the key unset, so no row is lost to a moved file.
-fn read_legacy_key(path: &str) -> Option<String> {
-    let metadata = match std::fs::metadata(path) {
-        Ok(metadata) => metadata,
-        Err(error) => {
-            log::warn!("server_store_legacy_key_stat_failed path={path} error={error}");
-            return None;
-        }
-    };
-    if !metadata.is_file() {
-        log::warn!("server_store_legacy_key_not_a_file path={path}");
-        return None;
-    }
-    if metadata.len() > LEGACY_KEY_MAX_BYTES {
-        log::warn!(
-            "server_store_legacy_key_too_large path={path} size={}",
-            metadata.len()
-        );
-        return None;
-    }
-    match std::fs::read_to_string(path) {
-        Ok(text) => Some(text),
-        Err(error) => {
-            log::warn!("server_store_legacy_key_read_failed path={path} error={error}");
-            None
-        }
-    }
-}
-
 fn normalize_profile(mut profile: ServerProfile) -> ServerProfile {
     profile.name = profile.name.trim().to_string();
     profile.host = profile.host.trim().to_string();
     profile.username = profile.username.trim().to_string();
     profile.note = profile.note.trim().to_string();
-    profile.private_key = non_empty(profile.private_key);
-    profile.password = non_empty(profile.password);
-    profile.passphrase = non_empty(profile.passphrase);
     if profile.port == 0 {
         profile.port = DEFAULT_PORT;
     }
@@ -468,6 +603,18 @@ fn normalize_profile(mut profile: ServerProfile) -> ServerProfile {
     profile
 }
 
+/// Key authentication needs a private key in the vault, whether it came from
+/// the input, a copied profile or an earlier save.
+fn require_private_key(auth_kind: AuthKind, has_private_key: bool) -> ServerResult<()> {
+    if auth_kind == AuthKind::PrivateKey && !has_private_key {
+        return Err(ServerError::internal(
+            "A private key is required for key authentication.",
+        )
+        .with_detail(serde_json::json!({ "code": "invalid-input" })));
+    }
+    Ok(())
+}
+
 fn sanitize_prefs(mut prefs: ServerPrefs) -> ServerPrefs {
     prefs.local_pane_path = trimmed(prefs.local_pane_path);
     prefs.max_concurrent_transfers = prefs
@@ -480,13 +627,6 @@ fn trimmed(value: Option<String>) -> Option<String> {
     value
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
-}
-
-/// Only an empty string means "unset". Passwords and private keys may contain
-/// leading/trailing whitespace and their trailing newlines are significant, so
-/// credentials are never trimmed.
-fn non_empty(value: Option<String>) -> Option<String> {
-    value.filter(|value| !value.is_empty())
 }
 
 /// Move a file that cannot be parsed out of the way, keeping the bytes for
@@ -538,6 +678,7 @@ pub(crate) fn lock_for_write() -> ServerResult<std::sync::MutexGuard<'static, ()
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::ServerErrorCode;
     use crate::models::AuthKind;
 
     struct Scratch(PathBuf);
@@ -555,11 +696,33 @@ mod tests {
         fn store(&self) -> Store {
             Store::at(self.0.clone())
         }
+
+        fn text(&self) -> String {
+            std::fs::read_to_string(self.0.join(SERVERS_FILE)).expect("read servers.json")
+        }
     }
 
     impl Drop for Scratch {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// Run a test body against an isolated vault engine whose files live in
+    /// their own scratch directory.
+    fn with_vault<R>(label: &str, run: impl FnOnce() -> R) -> R {
+        let vault_dir = std::env::temp_dir().join(format!(
+            "server-core-store-vault-{label}-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&vault_dir).expect("vault directory");
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            vault_core::engine::test_support::with_engine(vault_dir.clone(), "test-password", run)
+        }));
+        let _ = std::fs::remove_dir_all(&vault_dir);
+        match outcome {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
         }
     }
 
@@ -573,6 +736,7 @@ mod tests {
             private_key: None,
             password: None,
             passphrase: None,
+            copy_secrets_from: None,
             terminal_type: None,
             note: None,
             color: None,
@@ -593,113 +757,206 @@ mod tests {
 
     #[test]
     fn create_update_delete_round_trip() {
-        let scratch = Scratch::new("crud");
-        let store = scratch.store();
+        with_vault("crud", || {
+            let scratch = Scratch::new("crud");
+            let store = scratch.store();
 
-        let mut create = input("Production");
-        create.password = Some("  pass with spaces  ".to_string());
-        create.passphrase = Some("key passphrase".to_string());
-        create.private_key = Some(
-            "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n"
-                .to_string(),
-        );
-        let created = store.create(&create).expect("create");
-        assert_eq!(created.name, "Production");
-        assert_eq!(created.terminal_type, DEFAULT_TERMINAL_TYPE);
-        assert_eq!(created.color, DEFAULT_COLOR);
-        assert_eq!(store.profiles().expect("list").len(), 1);
+            let mut create = input("Production");
+            create.password = Some("  pass with spaces  ".to_string());
+            create.passphrase = Some("key passphrase".to_string());
+            create.private_key = Some(
+                "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n"
+                    .to_string(),
+            );
+            let created = store.create(&create).expect("create");
+            assert_eq!(created.name, "Production");
+            assert_eq!(created.terminal_type, DEFAULT_TERMINAL_TYPE);
+            assert_eq!(created.color, DEFAULT_COLOR);
+            assert!(created.has_password);
+            assert!(created.has_passphrase);
+            assert!(created.has_private_key);
+            assert_eq!(store.profiles().expect("list").len(), 1);
 
-        let reloaded = store
-            .profile(&created.id)
-            .expect("read")
-            .expect("profile present");
-        assert_eq!(reloaded.password, create.password);
-        assert_eq!(reloaded.passphrase, create.passphrase);
-        assert_eq!(reloaded.private_key, create.private_key);
+            let reloaded = store
+                .profile(&created.id)
+                .expect("read")
+                .expect("profile present");
+            assert!(reloaded.has_password);
+            assert!(reloaded.has_private_key);
+            let password =
+                vault_secrets::read(&created.id, vault_secrets::PASSWORD).expect("vault read");
+            assert_eq!(
+                password.as_deref().map(String::as_str),
+                Some("  pass with spaces  ")
+            );
 
-        let mut edited = input("Production Web");
-        edited.port = 2222;
-        let updated = store.update(&created.id, &edited).expect("update");
-        assert_eq!(updated.id, created.id);
-        assert_eq!(updated.name, "Production Web");
-        assert_eq!(updated.port, 2222);
-        assert_eq!(updated.created_at, created.created_at);
+            // The file holds the flags and nothing else.
+            let text = scratch.text();
+            assert!(!text.contains("pass with spaces"));
+            assert!(!text.contains("BEGIN OPENSSH PRIVATE KEY"));
 
-        assert!(store.delete(&created.id).expect("delete"));
-        assert!(!store.delete(&created.id).expect("delete again"));
-        assert!(store.profiles().expect("list").is_empty());
-    }
+            // A form that leaves the credentials out keeps them.
+            let mut edited = input("Production Web");
+            edited.port = 2222;
+            let updated = store.update(&created.id, &edited).expect("update");
+            assert_eq!(updated.id, created.id);
+            assert_eq!(updated.name, "Production Web");
+            assert_eq!(updated.port, 2222);
+            assert_eq!(updated.created_at, created.created_at);
+            assert!(updated.has_password);
+            assert!(updated.has_passphrase);
+            assert!(updated.has_private_key);
 
-    #[test]
-    fn plaintext_secrets_round_trip() {
-        let scratch = Scratch::new("secrets");
-        let store = scratch.store();
+            // An empty string clears.
+            let mut cleared = input("Production Web");
+            cleared.port = 2222;
+            cleared.password = Some(String::new());
+            cleared.passphrase = Some(String::new());
+            cleared.private_key = Some(String::new());
+            let updated = store.update(&created.id, &cleared).expect("update");
+            assert!(!updated.has_password);
+            assert!(!updated.has_passphrase);
+            assert!(!updated.has_private_key);
+            for field in vault_secrets::FIELDS {
+                assert!(
+                    vault_secrets::read(&created.id, field).expect("read").is_none(),
+                    "{field} must be gone"
+                );
+            }
 
-        let mut create = input("Secrets");
-        create.password = Some("pa ss".to_string());
-        create.passphrase = Some("phrase value".to_string());
-        create.private_key = Some(
-            "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n"
-                .to_string(),
-        );
-        let created = store.create(&create).expect("create");
-
-        let text = std::fs::read_to_string(scratch.0.join(SERVERS_FILE)).expect("read");
-        assert!(text.contains("pa ss"), "the password must be stored verbatim");
-        assert!(text.contains("phrase value"));
-        assert!(text.contains("BEGIN OPENSSH PRIVATE KEY"));
-
-        let mut edit = input("Secrets");
-        edit.password = Some(String::new());
-        edit.passphrase = Some(String::new());
-        edit.private_key = Some(String::new());
-        let updated = store.update(&created.id, &edit).expect("update");
-        assert_eq!(updated.password, None);
-        assert_eq!(updated.passphrase, None);
-        assert_eq!(updated.private_key, None);
-
-        let text = std::fs::read_to_string(scratch.0.join(SERVERS_FILE)).expect("read");
-        assert!(text.contains("\"password\": null"));
-        assert!(text.contains("\"passphrase\": null"));
-        assert!(text.contains("\"privateKey\": null"));
-    }
-
-    #[test]
-    fn legacy_private_key_path_is_migrated() {
-        let scratch = Scratch::new("legacy-key");
-        let key_path = scratch.0.join("id_ed25519");
-        let key_text = "-----BEGIN OPENSSH PRIVATE KEY-----\nlegacy\n-----END OPENSSH PRIVATE KEY-----\n";
-        std::fs::write(&key_path, key_text).expect("write key");
-
-        let json = serde_json::json!({
-            "version": 1,
-            "profiles": [{
-                "id": "legacy", "name": "old", "host": "h", "port": 22, "username": "u",
-                "authKind": "privateKey",
-                "privateKeyPath": key_path.to_string_lossy(),
-                "terminalType": "xterm-256color", "note": "", "color": "#fff",
-                "createdAt": 1, "updatedAt": 1, "lastConnectedAt": null
-            }]
+            assert!(store.delete(&created.id).expect("delete"));
+            assert!(!store.delete(&created.id).expect("delete again"));
+            assert!(store.profiles().expect("list").is_empty());
+            assert!(
+                vault_secrets::read(&created.id, vault_secrets::PASSWORD)
+                    .expect("read")
+                    .is_none(),
+                "delete must clear the vault entries"
+            );
         });
-        std::fs::write(
-            scratch.0.join(SERVERS_FILE),
-            serde_json::to_vec(&json).expect("encode"),
-        )
-        .expect("write");
+    }
 
-        let store = scratch.store();
-        assert!(store.needs_secret_migration());
-        let snapshot = store.snapshot().expect("snapshot");
-        assert_eq!(snapshot.profiles.len(), 1);
-        assert_eq!(snapshot.profiles[0].private_key.as_deref(), Some(key_text));
+    #[test]
+    fn the_list_response_carries_no_secret_value() {
+        with_vault("list-json", || {
+            let scratch = Scratch::new("list-json");
+            let store = scratch.store();
 
-        store.set_prefs(&ServerPrefs::default()).expect("write");
-        let text = std::fs::read_to_string(scratch.0.join(SERVERS_FILE)).expect("read");
-        assert!(!text.contains("privateKeyPath"), "the legacy path must disappear");
-        assert!(text.contains("legacy"));
+            let mut create = input("Hidden");
+            create.password = Some("list-secret-password".to_string());
+            create.passphrase = Some("list-secret-passphrase".to_string());
+            create.private_key = Some("list-secret-private-key".to_string());
+            let created = store.create(&create).expect("create");
 
-        store.mark_migrated().expect("mark migrated");
-        assert!(!store.needs_secret_migration());
+            let json = serde_json::to_string(&store.snapshot().expect("snapshot")).expect("json");
+            assert!(!json.contains("list-secret"), "{json}");
+            assert!(json.contains("\"hasPassword\":true"), "{json}");
+            assert!(json.contains("\"hasPassphrase\":true"), "{json}");
+            assert!(json.contains("\"hasPrivateKey\":true"), "{json}");
+            assert_eq!(
+                vault_secrets::read(&created.id, vault_secrets::PRIVATE_KEY)
+                    .expect("read")
+                    .as_deref()
+                    .map(String::as_str),
+                Some("list-secret-private-key")
+            );
+        });
+    }
+
+    #[test]
+    fn secret_set_and_clear_follow_the_flags() {
+        with_vault("secret-set", || {
+            let scratch = Scratch::new("secret-set");
+            let store = scratch.store();
+            let created = store.create(&input("Secrets")).expect("create");
+            assert!(!created.has_password);
+
+            store
+                .set_secret(&created.id, SecretKind::Password, "pa ss")
+                .expect("set");
+            assert!(
+                store
+                    .profile(&created.id)
+                    .expect("read")
+                    .expect("present")
+                    .has_password
+            );
+            assert_eq!(
+                vault_secrets::read(&created.id, vault_secrets::PASSWORD)
+                    .expect("read")
+                    .as_deref()
+                    .map(String::as_str),
+                Some("pa ss")
+            );
+
+            store
+                .clear_secret(&created.id, SecretKind::Password)
+                .expect("clear");
+            assert!(
+                !store
+                    .profile(&created.id)
+                    .expect("read")
+                    .expect("present")
+                    .has_password
+            );
+            assert!(vault_secrets::read(&created.id, vault_secrets::PASSWORD)
+                .expect("read")
+                .is_none());
+        });
+    }
+
+    #[test]
+    fn copy_secrets_from_duplicates_the_entries() {
+        with_vault("copy", || {
+            let scratch = Scratch::new("copy");
+            let store = scratch.store();
+            let mut source = input("Source");
+            source.password = Some("source-pass".to_string());
+            source.private_key = Some("-----BEGIN KEY-----".to_string());
+            let source = store.create(&source).expect("create source");
+
+            let mut copy = input("Copy");
+            copy.copy_secrets_from = Some(source.id.clone());
+            let copy = store.create(&copy).expect("create copy");
+            assert!(copy.has_password);
+            assert!(copy.has_private_key);
+            assert_eq!(
+                vault_secrets::read(&copy.id, vault_secrets::PASSWORD)
+                    .expect("read")
+                    .as_deref()
+                    .map(String::as_str),
+                Some("source-pass")
+            );
+            // The source keeps its own entries.
+            assert!(vault_secrets::read(&source.id, vault_secrets::PASSWORD)
+                .expect("read")
+                .is_some());
+
+            // A value in the input wins over the copied one.
+            let mut override_input = input("Override");
+            override_input.copy_secrets_from = Some(source.id.clone());
+            override_input.password = Some("own-pass".to_string());
+            let override_profile = store.create(&override_input).expect("create override");
+            assert_eq!(
+                vault_secrets::read(&override_profile.id, vault_secrets::PASSWORD)
+                    .expect("read")
+                    .as_deref()
+                    .map(String::as_str),
+                Some("own-pass")
+            );
+        });
+    }
+
+    #[test]
+    fn a_locked_vault_refuses_to_store_a_secret() {
+        // No isolated engine is injected here, so the thread falls back to the
+        // process-wide engine, which no test initialises: the vault reports
+        // itself locked and the module maps that to `vault-locked`.
+        let scratch = Scratch::new("locked");
+        let mut create = input("Locked");
+        create.password = Some("pw".to_string());
+        let error = scratch.store().create(&create).expect_err("must fail");
+        assert_eq!(error.code, ServerErrorCode::VaultLocked);
     }
 
     #[test]

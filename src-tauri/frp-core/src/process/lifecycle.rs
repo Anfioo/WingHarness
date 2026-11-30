@@ -41,6 +41,14 @@ impl ProcessRegistry {
             .arg("-c")
             .arg(&launch.config_path)
             .current_dir(&launch.work_dir)
+            // The generated file only carries templates; the values live here
+            // for the lifetime of the child and never touch the disk.
+            .envs(
+                launch
+                    .env
+                    .iter()
+                    .map(|(name, value)| (name.as_str(), value.as_str())),
+            )
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()

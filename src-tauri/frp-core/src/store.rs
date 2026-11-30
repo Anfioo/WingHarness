@@ -101,15 +101,47 @@ pub(crate) fn sort(workspace: &mut Workspace) {
         .sort_by(|left, right| left.created_at.cmp(&right.created_at).then_with(|| left.name.cmp(&right.name)));
 }
 
+/// The parsed file exactly as it is on disk, for the one-shot plaintext
+/// migration: the current schema ignores the profile `token` of older files, so
+/// only the raw JSON can still see it.
+pub(crate) fn raw_at(root: &Path) -> FrpResult<Option<serde_json::Value>> {
+    let path = workspace_file(root);
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            log::warn!("frp_store_raw_read_failed path={} error={error}", path.display());
+            return Err(FrpError::internal("The FRP workspace could not be read."));
+        }
+    };
+    match serde_json::from_slice(&bytes) {
+        Ok(value) => Ok(Some(value)),
+        // The parsed load already moves a broken file aside; there is nothing
+        // for the migration to read here.
+        Err(_) => Ok(None),
+    }
+}
+
 fn workspace_file(root: &Path) -> PathBuf {
     root.join(WORKSPACE_FILE)
+}
+
+/// Never keep a secret in the in-memory workspace: an older file may still
+/// carry a tunnel's `secretKey` inline, and every list response is built from
+/// this copy. The one-shot migration reads the value from the raw JSON.
+fn scrub_secrets(workspace: &mut Workspace) {
+    for tunnel in &mut workspace.tunnels {
+        if let crate::models::TunnelOptions::Secret { secret_key, .. } = &mut tunnel.options {
+            secret_key.clear();
+        }
+    }
 }
 
 fn temp_file(root: &Path) -> PathBuf {
     root.join(format!("{WORKSPACE_FILE}.tmp"))
 }
 
-fn load_at(root: &Path) -> FrpResult<Workspace> {
+pub(crate) fn load_at(root: &Path) -> FrpResult<Workspace> {
     let path = workspace_file(root);
     let bytes = match std::fs::read(&path) {
         Ok(bytes) => bytes,
@@ -132,6 +164,7 @@ fn load_at(root: &Path) -> FrpResult<Workspace> {
     match serde_json::from_slice::<Workspace>(&bytes) {
         Ok(mut workspace) => {
             sort(&mut workspace);
+            scrub_secrets(&mut workspace);
             Ok(workspace)
         }
         Err(error) => {
@@ -145,7 +178,7 @@ fn load_at(root: &Path) -> FrpResult<Workspace> {
     }
 }
 
-fn save_at(root: &Path, workspace: &Workspace) -> FrpResult<()> {
+pub(crate) fn save_at(root: &Path, workspace: &Workspace) -> FrpResult<()> {
     let bytes = serde_json::to_vec_pretty(workspace).map_err(|error| {
         log::warn!("frp_store_encode_failed error={error}");
         FrpError::internal("The FRP workspace could not be saved.")
@@ -242,7 +275,7 @@ mod tests {
             name: format!("profile-{id}"),
             server_addr: "frps.example.com".to_string(),
             server_port: 7000,
-            token: None,
+            has_token: false,
             runtime_policy: RuntimePolicy::Recommended,
             runtime_id: None,
             reconnect_enabled: true,
@@ -264,6 +297,7 @@ mod tests {
             local_ip: "127.0.0.1".to_string(),
             local_port: 22,
             options: TunnelOptions::Port { remote_port: 6000 },
+            has_secret_key: false,
             created_at,
             updated_at: created_at,
         }

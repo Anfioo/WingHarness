@@ -9,6 +9,8 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use url::Url;
+use zeroize::Zeroizing;
 
 use crate::error::{DbError, DbResult};
 
@@ -376,12 +378,53 @@ impl DataSource {
     }
 
     /// The password written in the URL of a [`DataSource::url_only`] data source.
+    ///
+    /// Kept as the fallback for a URL that was never through
+    /// [`sanitize_url`]: after the migration, and after every save, the URL no
+    /// longer carries one.
     pub fn url_password(&self) -> Option<String> {
         if !self.url_only {
             return None;
         }
         parse_url(&self.url).ok()?.password
     }
+}
+
+/// Split the password out of a URL-only data source's URL.
+///
+/// Returns the URL with the password removed and the password itself. The
+/// username stays: it is not a secret and the connection needs it. A URL with
+/// no password, an unparseable one, or a SQLite path comes back unchanged with
+/// `None`, so the caller never loses a value it could not read.
+pub fn sanitize_url(raw: &str) -> DbResult<(String, Option<Zeroizing<String>>)> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok((raw.to_string(), None));
+    }
+    // `url::Url` does not know JDBC's prefix; keep it for the rewrite.
+    let (prefix, body) = match trimmed
+        .strip_prefix("jdbc:")
+        .or_else(|| trimmed.strip_prefix("JDBC:"))
+    {
+        Some(rest) => ("jdbc:", rest),
+        None => ("", trimmed),
+    };
+    let Ok(mut url) = Url::parse(body) else {
+        return Ok((raw.to_string(), None));
+    };
+    if matches!(url.scheme(), "sqlite" | "sqlite3") {
+        return Ok((raw.to_string(), None));
+    }
+    let Some(password) = url.password() else {
+        return Ok((raw.to_string(), None));
+    };
+    // `password()` returns the percent-encoded form; the connection uses the
+    // decoded value, so that is what the vault has to hold.
+    let password = Zeroizing::new(percent_decode(password));
+    if url.set_password(None).is_err() {
+        return Ok((raw.to_string(), None));
+    }
+    Ok((format!("{prefix}{url}"), Some(password)))
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -570,5 +613,43 @@ mod tests {
         assert_eq!(secure.resolved().unwrap().ssl, DbSslMode::VerifyFull);
         let error = parse_url("clickhouse://reader:secret@db.example:invalid/default").unwrap_err();
         assert!(!error.message.contains("secret"));
+    }
+
+    #[test]
+    fn sanitize_url_moves_the_password_out_and_keeps_the_username() {
+        let (url, password) = sanitize_url("postgres://ann:s%40cret@db.local:6543/app?sslmode=require")
+            .unwrap();
+        assert_eq!(url, "postgres://ann@db.local:6543/app?sslmode=require");
+        assert_eq!(password.as_deref().map(String::as_str), Some("s@cret"));
+        // The sanitized URL still resolves the fields the connection needs.
+        let source = DataSource {
+            driver: DbDriver::Postgres,
+            url_only: true,
+            url,
+            ..Default::default()
+        };
+        let resolved = source.resolved().unwrap();
+        assert_eq!((resolved.user.as_str(), resolved.host.as_str()), ("ann", "db.local"));
+        assert_eq!(source.url_password(), None);
+    }
+
+    #[test]
+    fn sanitize_url_handles_jdbc_and_leaves_other_urls_alone() {
+        let (url, password) =
+            sanitize_url("jdbc:mysql://root:pw@db.local:3306/app").unwrap();
+        assert_eq!(url, "jdbc:mysql://root@db.local:3306/app");
+        assert_eq!(password.as_deref().map(String::as_str), Some("pw"));
+
+        // Nothing to split: the input comes back byte for byte.
+        for raw in [
+            "postgres://db.local/app",
+            "sqlite:///tmp/app.db",
+            "not a url with a password",
+            "",
+        ] {
+            let (url, password) = sanitize_url(raw).unwrap();
+            assert_eq!(url, raw);
+            assert_eq!(password, None);
+        }
     }
 }

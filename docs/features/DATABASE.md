@@ -50,9 +50,13 @@ the dialog keeps the switch on app-wide and the engine rejects a project source
 with `invalid`. A project data source wins over a global one of the same id.
 
 **Passwords never enter the data-source files or the DTOs.** They go through
-`db_set_password`, which keeps a session copy in memory and, when asked, writes
-the saved copy. The list only reports `hasSavedPassword`; there is no command
-that reads a password back.
+`db_set_password`, which keeps a session copy in memory and writes the vault
+entry (`database:<source id>:password`) when asked to save. The list only
+reports `hasSavedPassword`, which is read from the vault; there is no command
+that reads a password back. A locked vault returns `vault-locked`, and the
+window asks for the vault password through the global unlock dialog before
+retrying. Saving a URL-only source moves a `user:password` from its URL into the
+vault and rewrites the URL.
 
 **Vendor presets.** The driver select has a vendor list above it (`vendors.ts`):
 PostgreSQL, MySQL and the wire-compatible servers around them (Aurora,
@@ -74,17 +78,22 @@ moves the feature:
 <data dir>/db/
 ├── data-sources.toml                        # the app-wide data sources
 ├── projects/<slug>-<hash>/data-sources.toml # one directory per project root
-├── secrets.json                             # saved passwords, plain text
+├── secrets.json                             # legacy plaintext; only read by the migration
 ├── history.json                             # query history, by data source id
 ├── query/<source name> <n>.sql              # query files, plain UTF-8
 ├── windows.json                             # the tabs of every window
 └── settings.json                            # row limit and page size
 ```
 
-`secrets.json` is **not** encrypted and is not in the OS keychain — that is a
-deliberate divergence from upstream, and the dialog's checkbox says so. The
-`<slug>-<hash>` folder name keeps projects whose paths slug the same apart
-(`c:\work\app` and `d:\work\app` are different folders).
+**Saved passwords live in the credential vault** (`database` module, keyed by
+the data source id). `secrets.json` is a legacy file: the migration reads it,
+copies every value into the vault and deletes it. Nothing in `db/` is encrypted,
+but nothing in it is a password either. A URL-only data source keeps its
+`user:password` in the vault as well; after the first save or migration the URL
+is rewritten without the password (the user name stays, because it is not a
+secret and the connection needs it). The `<slug>-<hash>` folder name keeps
+projects whose paths slug the same apart (`c:\work\app` and `d:\work\app` are
+different folders).
 
 The project panel's own storage is `<project root>/.wh/db`, laid out the same
 way and described in [Project scope](#project-scope).
@@ -126,7 +135,7 @@ app. The widgets are the same; nothing else is.
 | --- | --- | --- |
 | Source list | `<data dir>/db/data-sources.toml`, plus `<data dir>/db/projects/<slug>-<hash>/` for the project sources the page can own | `<project root>/.wh/db/data-sources.toml` |
 | Query files, history, settings | `<data dir>/db/…` | `<project root>/.wh/db/…` |
-| Saved passwords | `<data dir>/db/secrets.json` | the same file, keyed by the `whp-` id |
+| Saved passwords | the credential vault (`database` module) | the same vault entries, keyed by the `whp-` id |
 | Engine | `DbState::app` | `DbState::projects[root]`, created per root and reused while the app runs |
 
 **The id carries the scope.** Every id the panel creates starts with `whp-`
@@ -139,9 +148,9 @@ project, which is how a relative SQLite path resolves and which engine an id
 addresses. No command name was added, so the four ACL lists did not change.
 
 **A password never enters the project directory.** The panel's sources save to
-`secrets.json` under the app's data directory, exactly as the app-wide ones do;
-`.wh` only ever holds the source definitions. A failure message never repeats a
-password — it names the driver's own error.
+the vault under the data directory, exactly as the app-wide ones do; `.wh` only
+ever holds the source definitions. A failure message never repeats a password —
+it names the driver's own error.
 
 **Nothing is restored across a restart.** The panel keeps its tabs in memory and
 does not write `windows.json`; only the query files, the source list, the history
@@ -423,11 +432,11 @@ fails the build when the handler list and its own `COMMANDS` disagree.
 
 A rejected command returns `DbError { code, message }`; `code` is what the
 frontend branches on (`not-found`, `invalid`, `auth-failed`, `unreachable`,
-`cancelled`, `protocol`, `internal`). `message` is English and **must never
-contain a password** — `parse_url` and the connection errors are written with
-that rule in mind, and the URL shown in the list is masked before display.
-Query-file errors name the file and never quote its text, because a script may
-contain a literal credential.
+`cancelled`, `protocol`, `vault-locked`, `internal`). `message` is English and
+**must never contain a password** — `parse_url` and the connection errors are
+written with that rule in mind, and the URL shown in the list is masked before
+display. Query-file errors name the file and never quote its text, because a
+script may contain a literal credential.
 
 ## Not ported yet
 

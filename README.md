@@ -167,6 +167,7 @@ repository yet.
 | [GIT.md](./docs/features/GIT.md) | Local Git client, one window per repository |
 | [MCP_HUB.md](./docs/features/MCP_HUB.md) | One local endpoint in front of the local MCP servers |
 | [MD_EDITOR.md](./docs/features/MD_EDITOR.md) | Multi-tab Markdown editor over files left in place |
+| [MEMORY.md](./docs/features/MEMORY.md) | The title bar's app-memory figure and its working-set cleanup |
 | [MISE.md](./docs/features/MISE.md) | The mise runtime, installed tools and versions, project coverage, and editing the global and project mise configuration |
 | [MOIN.md](./docs/features/MOIN.md) | HTTP/HTTPS downloads, segmented resume, queues, categories and aria2 |
 | [MOIN_EXTENSION.md](./docs/features/MOIN_EXTENSION.md) | Browser download capture, pairing, permissions and privacy |
@@ -184,6 +185,7 @@ repository yet.
 | [TERMINAL.md](./docs/features/TERMINAL.md) | The pseudo-console page |
 | [THIRD_PARTY_LICENSES.md](./docs/features/THIRD_PARTY_LICENSES.md) | The About window's third-party licence dialog |
 | [TRAY_MENU.md](./docs/features/TRAY_MENU.md) | The tray popup, its apps' second-level menu, and the Scoop tab that curates it |
+| [VAULT.md](./docs/features/VAULT.md) | Credential vault: one encrypted file for server, mail, database and FRP secrets, unlock / lock / remember, first migration and the repair script |
 
 ## Release & Auto-Update
 

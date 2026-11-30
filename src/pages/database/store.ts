@@ -31,6 +31,7 @@ import {
   type DbSettings,
   type TabRecord,
 } from "@/commands";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import {
   clamp,
   CONSOLE_ROWS_MAX,
@@ -408,8 +409,10 @@ export function createDatabaseStore(sourceId: string): StoreApi<DatabaseState> {
         if (get().connection.status === "connecting") return;
         set({ connection: { status: "connecting", error: null, needsPassword: false } });
         try {
-          if (password) await dbSourceSetPassword(sourceId, password, false);
-          await dbConnect(sourceId);
+          await withVaultUnlock(async () => {
+            if (password) await dbSourceSetPassword(sourceId, password, false);
+            await dbConnect(sourceId);
+          });
           const targets = await dbConnectedTargets();
           if (!targets.includes(sourceId)) {
             set({

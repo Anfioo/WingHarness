@@ -14,10 +14,10 @@ The mail engine is a Rust workspace crate, `src-tauri/one-mail-core`. Protocols
 stay inside that crate; the page only talks to the 32 `one_mail_*` commands
 wrapped by `src/commands/services/one-mail/`.
 
-> **The data directory contains mailbox passwords in clear text.**
-> `<data dir>/one-mail/onemail.db` stores each account's IMAP / SMTP password or
-> app password verbatim. Do not copy, back up or sync this directory anywhere
-> you would not put the passwords themselves. See [Security](#security).
+> **Mailbox passwords live in the credential vault, not in `onemail.db`.**
+> The account's IMAP / SMTP password or app password is stored under the
+> vault's `mail` module, keyed by the account id; `accounts.password` stays in
+> the schema as an empty string. See [Security](#security).
 
 ## Feature overview
 
@@ -277,12 +277,16 @@ Events: `one-mail:sync-progress`, `one-mail:new-mail`,
 
 ## Security
 
-- **Clear-text passwords.** `accounts.password` is stored verbatim in
-  `onemail.db`; the UI masks the field and only shows a placeholder once saved.
+- **Vault-backed passwords.** `accounts.password` is always empty;
+  the value lives in the credential vault (`mail:<account id>:password`).
   `AccountSummary` never carries the password, transport errors name only the
   host, port and stage, and the stored `last_error` is run through a `***`
-  replacement of the password. Do not share or sync the `one-mail` data
-  directory.
+  replacement of the password. Creating or updating an account writes the
+  vault; an empty password in the edit form keeps the stored value, and testing
+  an existing account with an empty field reads it from the vault. Deleting an
+  account removes its vault entry. A locked vault returns `vault-locked`, which
+  the page answers with the global unlock dialog and one retry; automatic sync
+  is wrapped the same way.
 - **Local-only state.** Read / star flags, folder selection and message copies
   are local. Deleting, moving or marking read on the server is out of scope,
   which also means the server and this app can disagree until the next sync.

@@ -12,8 +12,15 @@ export interface AppConfig {
   filePreview: FilePreviewConfig;
   /** How the app launches and embeds the Codeg app. */
   codeg: CodegConfig;
+  /** The credential vault's idle-lock timeout. */
+  vault: VaultConfig;
   /** Networked mode shows the sidebar's account menu; standalone hides it. */
   networked: boolean;
+}
+
+/** The credential vault's settings; `0` minutes means never lock automatically. */
+export interface VaultConfig {
+  autoLockMinutes: number;
 }
 
 /**

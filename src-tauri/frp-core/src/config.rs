@@ -5,6 +5,7 @@
 //! would actually run, so an invalid combination is caught before a process
 //! ever starts and enters its reconnect loop.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
@@ -95,26 +96,62 @@ pub struct VerifyOutcome {
     /// True when `frpc.toml` was replaced, so the caller must bump the
     /// profile's `configRevision`.
     pub config_changed: bool,
+    /// Values consumed by the templates in the generated file.
+    pub env: BTreeMap<String, zeroize::Zeroizing<String>>,
 }
 
-/// Build the TOML for one profile from its enabled tunnels.
-///
-/// `redact` blanks the server token and every `secretKey`, so the same function
-/// serves the read-only preview and the file that is written to disk.
-pub fn generate(profile: &FrpProfile, tunnels: &[Tunnel], redact: bool) -> FrpResult<String> {
-    let token = if redact {
-        REDACTED.to_string()
-    } else {
-        profile.token.clone().unwrap_or_default()
+/// Environment variable names used by the generated templates.
+const TOKEN_ENV: &str = "WH_FRP_TOKEN";
+const TOKEN_TEMPLATE: &str = "{{ .Envs.WH_FRP_TOKEN }}";
+
+#[derive(Debug, Clone, Copy)]
+enum SecretMode {
+    Redacted,
+    Runtime,
+}
+
+/// Build the redacted config the detail drawer shows. The real token and
+/// `secretKey` values never reach it; [`generate_runtime`] is the form `frpc`
+/// itself runs, and it carries env templates instead.
+pub fn preview_toml(profile: &FrpProfile, tunnels: &[Tunnel]) -> FrpResult<String> {
+    generate_with(profile, tunnels, SecretMode::Redacted).map(|(content, _)| content)
+}
+
+/// Build the runtime config and the environment values its templates consume.
+pub fn generate_runtime(
+    profile: &FrpProfile,
+    tunnels: &[Tunnel],
+) -> FrpResult<(String, BTreeMap<String, zeroize::Zeroizing<String>>)> {
+    generate_with(profile, tunnels, SecretMode::Runtime)
+}
+
+fn generate_with(
+    profile: &FrpProfile,
+    tunnels: &[Tunnel],
+    mode: SecretMode,
+) -> FrpResult<(String, BTreeMap<String, zeroize::Zeroizing<String>>)> {
+    let mut env = BTreeMap::new();
+    let token = match mode {
+        SecretMode::Redacted => REDACTED.to_string(),
+        SecretMode::Runtime if profile.has_token => {
+            let value = crate::secrets::required(
+                crate::secrets::token(&profile.id)?,
+                "token",
+            )?;
+            env.insert(TOKEN_ENV.to_string(), value);
+            TOKEN_TEMPLATE.to_string()
+        }
+        SecretMode::Runtime => String::new(),
     };
 
     let mut proxies = Vec::new();
     let mut visitors = Vec::new();
+    let mut secret_index = 0usize;
     for tunnel in tunnels
         .iter()
         .filter(|tunnel| tunnel.profile_id == profile.id && tunnel.enabled)
     {
-        match to_entry(tunnel, redact)? {
+        match to_entry(tunnel, mode, &mut secret_index, &mut env)? {
             FrpcEntry::Proxy(proxy) => proxies.push(proxy),
             FrpcEntry::Visitor(visitor) => visitors.push(visitor),
         }
@@ -123,18 +160,15 @@ pub fn generate(profile: &FrpProfile, tunnels: &[Tunnel], redact: bool) -> FrpRe
     let file = FrpcFile {
         server_addr: profile.server_addr.clone(),
         server_port: profile.server_port,
-        auth: FrpcAuth {
-            method: "token",
-            token,
-        },
+        auth: FrpcAuth { method: "token", token },
         proxies,
         visitors,
     };
-
-    toml::to_string_pretty(&file).map_err(|error| {
+    let content = toml::to_string_pretty(&file).map_err(|error| {
         log::warn!("frp_config_serialize_failed profile={} error={error}", profile.id);
         FrpError::internal("The frpc configuration could not be serialized.")
-    })
+    })?;
+    Ok((content, env))
 }
 
 /// The redacted TOML the detail drawer shows.
@@ -147,7 +181,7 @@ pub fn preview(workspace: &Workspace, profile_id: &str) -> FrpResult<ConfigPrevi
 
     Ok(ConfigPreview {
         profile_id: profile_id.to_string(),
-        content: generate(profile, &workspace.tunnels, true)?,
+        content: preview_toml(profile, &workspace.tunnels)?,
         redacted: true,
         tunnel_count: enabled_tunnel_count(workspace, profile_id),
     })
@@ -166,7 +200,7 @@ pub fn verify_and_save(workspace: &Workspace, profile_id: &str) -> FrpResult<Ver
         .find(|profile| profile.id == profile_id)
         .ok_or_else(|| FrpError::not_found("profile", profile_id))?;
     let runtime = crate::runtimes::resolve_for_profile(profile, workspace)?;
-    let content = generate(profile, &workspace.tunnels, false)?;
+    let (content, env) = generate_runtime(profile, &workspace.tunnels)?;
 
     let directory = paths::ensure_profile_dir(profile_id)?;
     let temp_path = directory.join(format!("frpc.verify.{}.toml", uuid::Uuid::new_v4()));
@@ -180,7 +214,7 @@ pub fn verify_and_save(workspace: &Workspace, profile_id: &str) -> FrpResult<Ver
         ));
     }
 
-    let verified = match verify_file(Path::new(&runtime.path), &temp_path) {
+    let verified = match verify_file(Path::new(&runtime.path), &temp_path, &env) {
         Ok(verified) => verified,
         Err(error) => {
             let _ = std::fs::remove_file(&temp_path);
@@ -223,6 +257,7 @@ pub fn verify_and_save(workspace: &Workspace, profile_id: &str) -> FrpResult<Ver
             sha256: sha256_hex(content.as_bytes()),
         },
         config_changed,
+        env,
     })
 }
 
@@ -234,7 +269,12 @@ fn enabled_tunnel_count(workspace: &Workspace, profile_id: &str) -> u32 {
         .count() as u32
 }
 
-fn to_entry(tunnel: &Tunnel, redact: bool) -> FrpResult<FrpcEntry> {
+fn to_entry(
+    tunnel: &Tunnel,
+    mode: SecretMode,
+    secret_index: &mut usize,
+    env: &mut BTreeMap<String, zeroize::Zeroizing<String>>,
+) -> FrpResult<FrpcEntry> {
     let options = tunnels::normalize_options(tunnel.tunnel_type, &tunnel.options).map_err(
         |mut error| {
             error.message = format!("Tunnel '{}' is invalid: {}", tunnel.name, error.message);
@@ -255,11 +295,22 @@ fn to_entry(tunnel: &Tunnel, redact: bool) -> FrpResult<FrpcEntry> {
         secret_key: None,
     };
 
-    let secret_key = |key: String| {
-        if redact {
-            REDACTED.to_string()
-        } else {
-            key
+    // The secret itself never reaches the file: the preview masks it and the
+    // runtime file carries an env template whose value rides in `env`.
+    let mut secret_key = |tunnel_id: &str| -> FrpResult<String> {
+        match mode {
+            SecretMode::Redacted => Ok(REDACTED.to_string()),
+            SecretMode::Runtime => {
+                let index = *secret_index;
+                *secret_index += 1;
+                let name = secret_env_name(index);
+                let value = crate::secrets::required(
+                    crate::secrets::secret_key(tunnel_id)?,
+                    "secretKey",
+                )?;
+                env.insert(name.clone(), value);
+                Ok(format!("{{{{ .Envs.{name} }}}}"))
+            }
         }
     };
 
@@ -281,10 +332,11 @@ fn to_entry(tunnel: &Tunnel, redact: bool) -> FrpResult<FrpcEntry> {
             proxy.locations = non_empty_list(locations);
         }
         TunnelOptions::Secret {
-            secret_key: key,
+            secret_key: _,
             role,
             server_name,
         } => {
+            let key = secret_key(&tunnel.id)?;
             if role == SecretRole::Visitor {
                 // A visitor binds a local port and dials the server tunnel by
                 // name; it does not expose anything itself.
@@ -292,18 +344,24 @@ fn to_entry(tunnel: &Tunnel, redact: bool) -> FrpResult<FrpcEntry> {
                     name: tunnel.name.clone(),
                     visitor_type: tunnels::type_name(tunnel.tunnel_type),
                     server_name: server_name.unwrap_or_default(),
-                    secret_key: Some(secret_key(key)),
+                    secret_key: Some(key),
                     bind_addr: tunnel.local_ip.clone(),
                     bind_port: tunnel.local_port,
                 }));
             }
-            proxy.secret_key = Some(secret_key(key));
+            proxy.secret_key = Some(key);
             proxy.local_ip = Some(tunnel.local_ip.clone());
             proxy.local_port = Some(tunnel.local_port);
         }
     }
 
     Ok(FrpcEntry::Proxy(proxy))
+}
+
+/// The env name of the `index`-th enabled secret tunnel; the generator and the
+/// env builder share it, so the two can never drift apart.
+pub(crate) fn secret_env_name(index: usize) -> String {
+    format!("WH_FRP_SECRET_{index}")
 }
 
 fn non_empty_list(values: Vec<String>) -> Option<Vec<String>> {
@@ -320,7 +378,11 @@ struct VerifyOutput {
     raw_output: String,
 }
 
-fn verify_file(runtime_path: &Path, config_path: &Path) -> FrpResult<VerifyOutput> {
+fn verify_file(
+    runtime_path: &Path,
+    config_path: &Path,
+    env: &BTreeMap<String, zeroize::Zeroizing<String>>,
+) -> FrpResult<VerifyOutput> {
     if !runtime_path.is_file() {
         return Err(FrpError::runtime_missing(
             "The selected frpc binary no longer exists.",
@@ -336,6 +398,9 @@ fn verify_file(runtime_path: &Path, config_path: &Path) -> FrpResult<VerifyOutpu
         .arg("verify")
         .arg("-c")
         .arg(config_path)
+        // The templates in the file are resolved from these values; `frpc`
+        // itself never sees a secret written to disk.
+        .envs(env.iter().map(|(name, value)| (name.as_str(), value.as_str())))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -421,13 +486,25 @@ mod tests {
     use super::*;
     use crate::models::{RuntimePolicy, RuntimeRecord, SecretRole, TunnelType};
 
+    fn with_vault<R>(label: &str, run: impl FnOnce() -> R) -> R {
+        let directory = crate::store::test_support::scratch(label);
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            vault_core::engine::test_support::with_engine(directory.clone(), "test-password", run)
+        }));
+        let _ = std::fs::remove_dir_all(&directory);
+        match outcome {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
     fn profile() -> FrpProfile {
         FrpProfile {
             id: "p1".to_string(),
             name: "Home".to_string(),
             server_addr: "frps.example.com".to_string(),
             server_port: 7000,
-            token: Some("super-secret-token".to_string()),
+            has_token: true,
             runtime_policy: RuntimePolicy::Recommended,
             runtime_id: None,
             reconnect_enabled: true,
@@ -449,6 +526,7 @@ mod tests {
             local_ip: "127.0.0.1".to_string(),
             local_port: 22,
             options,
+            has_secret_key: false,
             created_at: 1,
             updated_at: 1,
         }
@@ -459,19 +537,55 @@ mod tests {
     }
 
     #[test]
-    fn generates_tcp_and_redacts_the_token() {
-        let raw = generate(&profile(), &[port_tunnel("ssh", 6000)], false).expect("generate");
-        assert!(raw.contains("serverAddr = \"frps.example.com\""));
-        assert!(raw.contains("serverPort = 7000"));
-        assert!(raw.contains("[auth]"));
-        assert!(raw.contains("method = \"token\""));
-        assert!(raw.contains("super-secret-token"));
-        assert!(raw.contains("remotePort = 6000"));
-        assert!(raw.contains("localIP = \"127.0.0.1\""));
-
-        let redacted = generate(&profile(), &[port_tunnel("ssh", 6000)], true).expect("generate");
+    fn previews_redact_the_token() {
+        let redacted =
+            preview_toml(&profile(), &[port_tunnel("ssh", 6000)]).expect("generate");
+        assert!(redacted.contains("serverAddr = \"frps.example.com\""));
+        assert!(redacted.contains("serverPort = 7000"));
+        assert!(redacted.contains("[auth]"));
+        assert!(redacted.contains("method = \"token\""));
         assert!(redacted.contains("token = \"***\""));
+        assert!(redacted.contains("remotePort = 6000"));
+        assert!(redacted.contains("localIP = \"127.0.0.1\""));
         assert!(!redacted.contains("super-secret-token"));
+    }
+
+    #[test]
+    fn runtime_config_uses_env_templates() {
+        with_vault("frp-config-runtime", || {
+            crate::secrets::save_token(&profile(), "super-secret-token").expect("seed token");
+
+            let (content, env) =
+                generate_runtime(&profile(), &[port_tunnel("ssh", 6000)]).expect("generate");
+            assert!(content.contains("token = \"{{ .Envs.WH_FRP_TOKEN }}\""));
+            assert!(!content.contains("super-secret-token"));
+            assert_eq!(
+                env.get(super::TOKEN_ENV).map(|value| value.as_str()),
+                Some("super-secret-token")
+            );
+        });
+    }
+
+    #[test]
+    fn runtime_config_of_a_locked_vault_reports_vault_locked() {
+        // The profile claims a token and no isolated engine is injected, so the
+        // vault is locked and the launch must fail instead of running without
+        // credentials.
+        let error = generate_runtime(&profile(), &[]).expect_err("locked vault");
+        assert_eq!(error.code, crate::error::FrpErrorCode::VaultLocked);
+    }
+
+    #[test]
+    fn runtime_config_of_a_missing_entry_reports_the_field() {
+        with_vault("frp-config-missing", || {
+            // The flag says a token exists but nothing was stored.
+            let error = generate_runtime(&profile(), &[]).expect_err("missing token");
+            assert_eq!(error.code, crate::error::FrpErrorCode::InvalidInput);
+            assert_eq!(
+                error.detail.as_ref().and_then(|detail| detail.get("field")),
+                Some(&serde_json::json!("token"))
+            );
+        });
     }
 
     #[test]
@@ -479,7 +593,7 @@ mod tests {
         let mut udp = port_tunnel("dns", 5353);
         udp.tunnel_type = TunnelType::Udp;
 
-        let raw = generate(&profile(), &[udp], true).expect("generate");
+        let raw = preview_toml(&profile(), &[udp]).expect("generate");
         assert!(raw.contains("type = \"udp\""));
         assert!(raw.contains("remotePort = 5353"));
         assert!(raw.contains("localPort = 22"));
@@ -491,7 +605,11 @@ mod tests {
         let config = directory.join("frpc.toml");
         std::fs::write(&config, b"serverAddr = \"x\"\n").expect("write config");
 
-        let error = match verify_file(&directory.join("frpc.exe"), &config) {
+        let error = match verify_file(
+            &directory.join("frpc.exe"),
+            &config,
+            &BTreeMap::new(),
+        ) {
             Err(error) => error,
             Ok(_) => panic!("a missing binary must not verify"),
         };
@@ -510,7 +628,7 @@ mod tests {
                     locations: vec!["/api".to_string()],
                 },
             );
-            let raw = generate(&profile(), &[tunnel], true).expect("generate");
+            let raw = preview_toml(&profile(), &[tunnel]).expect("generate");
             assert!(raw.contains(&format!("type = \"{}\"", tunnels::type_name(tunnel_type))));
             assert!(raw.contains("customDomains"));
             assert!(raw.contains("app.example.com"));
@@ -521,91 +639,107 @@ mod tests {
 
     #[test]
     fn generates_stcp_server_and_visitor() {
-        let server = tunnel(
-            "secret_ssh",
-            TunnelType::Stcp,
-            TunnelOptions::Secret {
-                secret_key: "shared-key".to_string(),
-                role: SecretRole::Server,
-                server_name: None,
-            },
-        );
-        let mut visitor = tunnel(
-            "secret_ssh_visitor",
-            TunnelType::Stcp,
-            TunnelOptions::Secret {
-                secret_key: "shared-key".to_string(),
-                role: SecretRole::Visitor,
-                server_name: Some("secret_ssh".to_string()),
-            },
-        );
-        visitor.local_port = 9001;
+        with_vault("frp-config-secret", || {
+            crate::secrets::save_token(&profile(), "home-token").expect("seed token");
+            let server = tunnel(
+                "secret_ssh",
+                TunnelType::Stcp,
+                TunnelOptions::Secret {
+                    secret_key: String::new(),
+                    role: SecretRole::Server,
+                    server_name: None,
+                },
+            );
+            let mut visitor = tunnel(
+                "secret_ssh_visitor",
+                TunnelType::Stcp,
+                TunnelOptions::Secret {
+                    secret_key: String::new(),
+                    role: SecretRole::Visitor,
+                    server_name: Some("secret_ssh".to_string()),
+                },
+            );
+            visitor.local_port = 9001;
+            for entry in [&server, &visitor] {
+                crate::secrets::save_secret_key(&entry.id, &entry.name, "Home", "shared-key")
+                    .expect("seed key");
+            }
 
-        let raw = generate(&profile(), &[server, visitor], false).expect("generate");
-        assert!(!raw.contains("role ="));
+            let (raw, env) = generate_runtime(&profile(), &[server, visitor]).expect("generate");
+            assert!(!raw.contains("role ="));
+            assert!(!raw.contains("shared-key"));
+            assert_eq!(
+                env.get(&super::secret_env_name(0)).map(|value| value.as_str()),
+                Some("shared-key")
+            );
+            assert_eq!(
+                env.get(&super::secret_env_name(1)).map(|value| value.as_str()),
+                Some("shared-key")
+            );
 
-        let value: toml::Value = toml::from_str(&raw).expect("valid TOML");
-        let proxies = value
-            .get("proxies")
-            .and_then(toml::Value::as_array)
-            .expect("proxies table");
-        let visitors = value
-            .get("visitors")
-            .and_then(toml::Value::as_array)
-            .expect("visitors table");
-        assert_eq!(proxies.len(), 1);
-        assert_eq!(visitors.len(), 1);
+            let value: toml::Value = toml::from_str(&raw).expect("valid TOML");
+            let proxies = value
+                .get("proxies")
+                .and_then(toml::Value::as_array)
+                .expect("proxies table");
+            let visitors = value
+                .get("visitors")
+                .and_then(toml::Value::as_array)
+                .expect("visitors table");
+            assert_eq!(proxies.len(), 1);
+            assert_eq!(visitors.len(), 1);
 
-        let provider = &proxies[0];
-        assert_eq!(
-            provider.get("name").and_then(toml::Value::as_str),
-            Some("secret_ssh")
-        );
-        assert_eq!(
-            provider.get("type").and_then(toml::Value::as_str),
-            Some("stcp")
-        );
-        assert_eq!(
-            provider.get("secretKey").and_then(toml::Value::as_str),
-            Some("shared-key")
-        );
-        assert!(provider.get("serverName").is_none());
-        assert!(provider.get("bindPort").is_none());
+            let provider = &proxies[0];
+            assert_eq!(
+                provider.get("name").and_then(toml::Value::as_str),
+                Some("secret_ssh")
+            );
+            assert_eq!(
+                provider.get("type").and_then(toml::Value::as_str),
+                Some("stcp")
+            );
+            assert_eq!(
+                provider.get("secretKey").and_then(toml::Value::as_str),
+                Some("{{ .Envs.WH_FRP_SECRET_0 }}")
+            );
+            assert!(provider.get("serverName").is_none());
+            assert!(provider.get("bindPort").is_none());
 
-        let dialer = &visitors[0];
-        assert_eq!(
-            dialer.get("name").and_then(toml::Value::as_str),
-            Some("secret_ssh_visitor")
-        );
-        assert_eq!(
-            dialer.get("serverName").and_then(toml::Value::as_str),
-            Some("secret_ssh")
-        );
-        assert_eq!(
-            dialer.get("secretKey").and_then(toml::Value::as_str),
-            Some("shared-key")
-        );
-        assert_eq!(
-            dialer.get("bindAddr").and_then(toml::Value::as_str),
-            Some("127.0.0.1")
-        );
-        assert_eq!(
-            dialer.get("bindPort").and_then(toml::Value::as_integer),
-            Some(9001)
-        );
+            let dialer = &visitors[0];
+            assert_eq!(
+                dialer.get("name").and_then(toml::Value::as_str),
+                Some("secret_ssh_visitor")
+            );
+            assert_eq!(
+                dialer.get("serverName").and_then(toml::Value::as_str),
+                Some("secret_ssh")
+            );
+            assert_eq!(
+                dialer.get("secretKey").and_then(toml::Value::as_str),
+                Some("{{ .Envs.WH_FRP_SECRET_1 }}")
+            );
+            assert_eq!(
+                dialer.get("bindAddr").and_then(toml::Value::as_str),
+                Some("127.0.0.1")
+            );
+            assert_eq!(
+                dialer.get("bindPort").and_then(toml::Value::as_integer),
+                Some(9001)
+            );
+        });
 
-        let redacted = generate(
+        let redacted = preview_toml(
             &profile(),
             &[tunnel(
                 "secret_ssh",
                 TunnelType::Xtcp,
                 TunnelOptions::Secret {
-                    secret_key: "shared-key".to_string(),
+                    secret_key: String::new(),
                     role: SecretRole::Server,
                     server_name: None,
                 },
             )],
-            true,
+
         )
         .expect("generate");
         assert!(redacted.contains("secretKey = \"***\""));
@@ -616,7 +750,7 @@ mod tests {
     fn disabled_tunnels_are_left_out() {
         let mut disabled = port_tunnel("ssh", 6000);
         disabled.enabled = false;
-        let raw = generate(&profile(), &[disabled], true).expect("generate");
+        let raw = preview_toml(&profile(), &[disabled]).expect("generate");
         assert!(!raw.contains("[[proxies]]"));
         assert!(!raw.contains("remotePort"));
     }
@@ -625,7 +759,7 @@ mod tests {
     fn tunnels_of_other_profiles_are_left_out() {
         let mut foreign = port_tunnel("other", 6001);
         foreign.profile_id = "p2".to_string();
-        let raw = generate(&profile(), &[foreign], true).expect("generate");
+        let raw = preview_toml(&profile(), &[foreign]).expect("generate");
         assert!(!raw.contains("6001"));
     }
 
@@ -643,7 +777,7 @@ mod tests {
                 },
             ),
         ];
-        let raw = generate(&profile(), &tunnels, true).expect("generate");
+        let raw = preview_toml(&profile(), &tunnels).expect("generate");
 
         let value: toml::Value = toml::from_str(&raw).expect("valid TOML");
         assert_eq!(
@@ -670,7 +804,7 @@ mod tests {
                 locations: Vec::new(),
             },
         );
-        let error = generate(&profile(), &[broken], true).expect_err("reject");
+        let error = preview_toml(&profile(), &[broken]).expect_err("reject");
         assert!(error.message.contains("web"));
     }
 

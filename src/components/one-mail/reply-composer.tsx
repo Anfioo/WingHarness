@@ -35,6 +35,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { oneMailErrorKey } from "@/lib/one-mail/error-key";
 import { markdownToEmail } from "@/lib/one-mail/mail-markdown";
 import { useOneMailPageContext } from "@/pages/one-mail/context";
@@ -160,31 +161,35 @@ export default function ReplyComposer({
           target.messageId,
           replyAll ? "reply_all" : "reply"
         );
-        result = await oneMailComposeSend({
-          ...draft,
-          to: recipients,
-          cc: edited.cc,
-          subject: derived.subject,
-          bodyText: parts.text,
-          bodyHtml: parts.html,
-          attachments: [],
-        });
+        result = await withVaultUnlock(() =>
+          oneMailComposeSend({
+            ...draft,
+            to: recipients,
+            cc: edited.cc,
+            subject: derived.subject,
+            bodyText: parts.text,
+            bodyHtml: parts.html,
+            attachments: [],
+          })
+        );
       } else {
-        result = await oneMailComposeSend({
-          outboxId: null,
-          accountId,
-          composeKind: "new",
-          relatedMessageId: null,
-          to: recipients,
-          cc: edited.cc,
-          bcc: [],
-          subject: subject.trim(),
-          bodyText: parts.text,
-          bodyHtml: parts.html,
-          attachments: [],
-          inReplyTo: null,
-          referencesHeader: null,
-        });
+        result = await withVaultUnlock(() =>
+          oneMailComposeSend({
+            outboxId: null,
+            accountId,
+            composeKind: "new",
+            relatedMessageId: null,
+            to: recipients,
+            cc: edited.cc,
+            bcc: [],
+            subject: subject.trim(),
+            bodyText: parts.text,
+            bodyHtml: parts.html,
+            attachments: [],
+            inReplyTo: null,
+            referencesHeader: null,
+          })
+        );
       }
 
       if (result.status === "failed") {
