@@ -434,7 +434,10 @@
     "modeSaveFailed": "Failed to save the run mode.",
     "vaultLabel": "Credential vault",
     "vaultHint": "Server, mail, database and FRP passwords and keys are kept in one encrypted file.",
-    "openVault": "Open vault"
+    "openVault": "Open vault",
+    "backupLabel": "Backup & restore",
+    "backupHint": "Create an encrypted archive of this app's data, or restore one after a restart.",
+    "openBackup": "Open backup"
   },
   "plugins": {
     "title": "Plugins",
