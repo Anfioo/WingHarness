@@ -250,7 +250,7 @@ const oneMail = {
     syncWindowDays: "同步窗口（天）",
     notifyOnNewMail: "新邮件通知",
     dataDirHint: "邮件数据保存在 {{path}}。",
-    dataDirWarning: "该目录包含明文邮箱密码，请勿复制或同步到其他地方。",
+    vaultNotice: "邮箱密码保存在保险库中。",
     saveFailed: "保存邮件设置失败。",
   },
   notifications: {

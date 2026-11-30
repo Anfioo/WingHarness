@@ -252,8 +252,7 @@ const oneMail = {
     syncWindowDays: "Sync window (days)",
     notifyOnNewMail: "Notify about new mail",
     dataDirHint: "Mail data is stored in {{path}}.",
-    dataDirWarning:
-      "This folder contains mailbox passwords in clear text. Do not copy or sync it anywhere.",
+    vaultNotice: "Mail passwords are stored in the password vault.",
     saveFailed: "Could not save the mail settings.",
   },
   notifications: {
