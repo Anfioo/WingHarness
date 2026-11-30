@@ -42,8 +42,10 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { WindowFrame } from "@/components/window-frame";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { useRouter } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { errorText } from "./model";
 import { ObjectTree, type ObjectTreeHandle } from "./object-tree";
 import type { DbObjectRef } from "./object-sql";
 import { QuickDoc } from "./quick-doc";
@@ -65,11 +67,6 @@ function rootFromUrl(search: string) {
   return new URLSearchParams(search).get("root") ?? "";
 }
 
-/** The text of a rejected command, whatever shape it arrived in. */
-function failureText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** True while the caret sits in a field or a code editor, which own Ctrl+T/W. */
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -87,7 +84,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 function useNewQuery() {
   const openQuery = useDatabaseStore((state) => state.openQuery);
   return useCallback(() => {
-    openQuery().catch((error: unknown) => toast.error(failureText(error)));
+    openQuery().catch((error: unknown) => toast.error(errorText(error)));
   }, [openQuery]);
 }
 
@@ -122,7 +119,7 @@ function ConnectionBar() {
       .then(() =>
         toast.success(commit ? t("database.window.committed") : t("database.window.rolledBack"))
       )
-      .catch((error: unknown) => toast.error(failureText(error)));
+      .catch((error: unknown) => toast.error(errorText(error)));
   };
 
   return (
@@ -178,7 +175,7 @@ function ConnectionBar() {
         aria-label={t("database.form.manualCommit")}
         title={t("database.form.manualCommit")}
         onCheckedChange={(manual) => {
-          setManualCommit(manual).catch((error: unknown) => toast.error(failureText(error)));
+          setManualCommit(manual).catch((error: unknown) => toast.error(errorText(error)));
         }}
       />
 
@@ -348,7 +345,7 @@ function TabBody({
           table={tab.table}
           pageSize={pageSize}
           onPageSizeChange={(size) => {
-            setTablePageSize(size).catch((error: unknown) => toast.error(failureText(error)));
+            setTablePageSize(size).catch((error: unknown) => toast.error(errorText(error)));
           }}
         />
       )}
@@ -431,15 +428,19 @@ function DatabaseWorkspace({ sourceId, root }: { sourceId: string; root: string 
       try {
         const stored = (await dbSourceList()).map(asSource);
         const exists = stored.some((entry) => entry.id === next.id);
-        await dbSourceSave(
-          exists ? stored.map((entry) => (entry.id === next.id ? next : entry)) : [...stored, next]
-        );
-        if (password) {
-          await dbSourceSetPassword(next.id, password, next.savePassword);
-        }
+        await withVaultUnlock(async () => {
+          await dbSourceSave(
+            exists
+              ? stored.map((entry) => (entry.id === next.id ? next : entry))
+              : [...stored, next]
+          );
+          if (password) {
+            await dbSourceSetPassword(next.id, password, next.savePassword);
+          }
+        });
         await loadSources();
       } catch (failure) {
-        toast.error(failureText(failure));
+        toast.error(errorText(failure));
         throw failure;
       }
     },
@@ -493,7 +494,7 @@ function DatabaseWorkspace({ sourceId, root }: { sourceId: string; root: string 
       setPendingInsert(sql);
       openQueryFile().catch((failure: unknown) => {
         setPendingInsert(null);
-        toast.error(failureText(failure));
+        toast.error(errorText(failure));
       });
     },
     [openQueryFile, sourceId, t]
@@ -582,8 +583,9 @@ function DatabaseWorkspace({ sourceId, root }: { sourceId: string; root: string 
       {source && (
         <SourceDialog
           open={propertiesOpen}
-          source={source}
+          source={source ? asSource(source) : null}
           hasProject={hasProject}
+          hasSavedPassword={source?.hasSavedPassword ?? false}
           onOpenChange={setPropertiesOpen}
           onSaved={saveSource}
         />

@@ -8,7 +8,8 @@
 
 import { dbProjectSourceSave, dbSourceSetPassword, newProjectSourceId } from "@/commands";
 import type { DataSource, DataSourceView } from "@/commands";
-import { asSource } from "@/pages/database/model";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
+import { asSource, urlWithoutPassword } from "@/pages/database/model";
 
 /** The dot colours the database page uses for the same field. */
 const COLOR_DOTS = {
@@ -43,10 +44,14 @@ export async function saveProjectSource(
 ): Promise<void> {
   const stored = list.map(asSource);
   const exists = stored.some((entry) => entry.id === source.id);
-  await dbProjectSourceSave(
-    exists ? stored.map((entry) => (entry.id === source.id ? source : entry)) : [...stored, source]
-  );
-  if (password) await dbSourceSetPassword(source.id, password, source.savePassword);
+  await withVaultUnlock(async () => {
+    await dbProjectSourceSave(
+      exists
+        ? stored.map((entry) => (entry.id === source.id ? source : entry))
+        : [...stored, source]
+    );
+    if (password) await dbSourceSetPassword(source.id, password, source.savePassword);
+  });
 }
 
 /** Adds a copy under a new `whp-` id; the password is deliberately not carried over. */
@@ -55,10 +60,18 @@ export async function duplicateProjectSource(
   source: DataSourceView,
   name: string
 ): Promise<void> {
-  const copy: DataSource = { ...asSource(source), id: newProjectSourceId(), name };
-  await dbProjectSourceSave([...list.map(asSource), copy]);
+  const copy: DataSource = {
+    ...asSource(source),
+    id: newProjectSourceId(),
+    name,
+    // A URL-only URL is copied without its credential, matching the password rule.
+    url: urlWithoutPassword(source.url),
+  };
+  await withVaultUnlock(() => dbProjectSourceSave([...list.map(asSource), copy]));
 }
 
 export async function deleteProjectSource(list: DataSourceView[], sourceId: string): Promise<void> {
-  await dbProjectSourceSave(list.filter((entry) => entry.id !== sourceId).map(asSource));
+  await withVaultUnlock(() =>
+    dbProjectSourceSave(list.filter((entry) => entry.id !== sourceId).map(asSource))
+  );
 }

@@ -34,7 +34,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { openDatabaseWindow } from "@/lib/database-windows";
+import { databaseErrorKey, urlWithoutPassword } from "./model";
 import { SourceDialog, asSource } from "./source-dialog";
 
 const COLOR_DOTS: Record<DbColor, string> = {
@@ -72,6 +74,7 @@ export default function DatabasePage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<DataSource | null>(null);
+  const [editingHasPassword, setEditingHasPassword] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<DataSourceView | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -79,7 +82,7 @@ export default function DatabasePage() {
     (failure: unknown) => {
       const code = databaseErrorCode(failure);
       if (code) {
-        return t(`database.error.${code}`, {
+        return t(databaseErrorKey(code), {
           defaultValue: (failure as { message: string }).message,
         });
       }
@@ -152,10 +155,12 @@ export default function DatabasePage() {
       ? list.map((entry) => (entry.id === source.id ? source : asSource(entry)))
       : [...list.map(asSource), source];
     try {
-      await dbSourceSave(next);
-      if (password) {
-        await dbSourceSetPassword(source.id, password, source.savePassword);
-      }
+      await withVaultUnlock(async () => {
+        await dbSourceSave(next);
+        if (password) {
+          await dbSourceSetPassword(source.id, password, source.savePassword);
+        }
+      });
       await load();
     } catch (failure) {
       toast.error(
@@ -175,9 +180,12 @@ export default function DatabasePage() {
       name: t("database.form.duplicateName", {
         name: source.name,
       }),
+      // The credential is not carried over: a URL-only URL is copied without
+      // its password.
+      url: urlWithoutPassword(source.url),
     };
     try {
-      await dbSourceSave([...list.map(asSource), copy]);
+      await withVaultUnlock(() => dbSourceSave([...list.map(asSource), copy]));
       await load();
     } catch (failure) {
       toast.error(
@@ -193,7 +201,7 @@ export default function DatabasePage() {
   const handleTest = async (source: DataSourceView) => {
     setBusyId(source.id);
     try {
-      const version = await dbSourceTest(asSource(source), null);
+      const version = await withVaultUnlock(() => dbSourceTest(asSource(source), null));
       toast.success(t("database.test.success", { version }));
     } catch (failure) {
       toast.error(
@@ -210,7 +218,9 @@ export default function DatabasePage() {
     if (!pendingDelete || deleting) return;
     setDeleting(true);
     try {
-      await dbSourceSave(list.filter((entry) => entry.id !== pendingDelete.id).map(asSource));
+      await withVaultUnlock(() =>
+        dbSourceSave(list.filter((entry) => entry.id !== pendingDelete.id).map(asSource))
+      );
       toast.success(t("database.toast.deleted", { name: pendingDelete.name }));
       setPendingDelete(null);
       await load();
@@ -227,11 +237,13 @@ export default function DatabasePage() {
 
   const handleEdit = (source: DataSourceView) => {
     setEditing(asSource(source));
+    setEditingHasPassword(source.hasSavedPassword);
     setFormOpen(true);
   };
 
   const handleCreate = () => {
     setEditing(null);
+    setEditingHasPassword(false);
     setFormOpen(true);
   };
 
@@ -347,6 +359,9 @@ export default function DatabasePage() {
                     {source.global ? t("database.list.global") : t("database.list.project")}
                   </Badge>
                   {source.connected && <Badge>{t("database.list.connected")}</Badge>}
+                  {source.hasSavedPassword && (
+                    <Badge variant="outline">{t("database.form.passwordSaved")}</Badge>
+                  )}
                 </div>
                 <div className="text-muted-foreground truncate font-mono text-xs">
                   {maskedTarget(source)}
@@ -411,6 +426,7 @@ export default function DatabasePage() {
         open={formOpen}
         source={editing}
         hasProject={projectRoot.trim().length > 0}
+        hasSavedPassword={editingHasPassword}
         onOpenChange={setFormOpen}
         onSaved={handleSaved}
       />

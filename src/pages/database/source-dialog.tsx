@@ -33,7 +33,9 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { cn } from "@/lib/utils";
+import { databaseErrorKey, urlWithoutPassword } from "./model";
 import { vendorById, vendorOptions, vendorUrlPrefix } from "./vendors";
 
 const DRIVERS: DbDriver[] = ["sqlite", "postgres", "mysql", "sqlServer", "clickhouse", "oracle"];
@@ -63,6 +65,8 @@ export type SourceDialogProps = {
    * user choose, as the database windows do.
    */
   scope?: "app" | "project";
+  /** Whether a password for this source is stored in the vault. */
+  hasSavedPassword?: boolean;
   onOpenChange: (open: boolean) => void;
   /**
    * Saves the edited data source and the password typed, if any. It rejects
@@ -97,6 +101,7 @@ export function SourceDialog({
   source,
   hasProject,
   scope,
+  hasSavedPassword = false,
   onOpenChange,
   onSaved,
 }: SourceDialogProps) {
@@ -109,6 +114,7 @@ export function SourceDialog({
   const [draft, setDraft] = useState<DataSource>(() => emptyDataSource());
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [urlTouched, setUrlTouched] = useState(false);
   const [portText, setPortText] = useState("");
   const [timeoutText, setTimeoutText] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -133,6 +139,7 @@ export function SourceDialog({
     setDraft(next);
     setPassword("");
     setShowPassword(false);
+    setUrlTouched(false);
     setPortText(next.port === null ? "" : String(next.port));
     setTimeoutText(propertyValue(next, CONNECT_TIMEOUT));
     setAdvancedOpen(false);
@@ -189,8 +196,7 @@ export function SourceDialog({
   const describeFailure = (failure: unknown) => {
     const code = databaseErrorCode(failure);
     if (code) {
-      const key = `database.error.${code}`;
-      return t(key, { defaultValue: (failure as { message: string }).message });
+      return t(databaseErrorKey(code), { defaultValue: (failure as { message: string }).message });
     }
     return failure instanceof Error ? failure.message : String(failure);
   };
@@ -259,7 +265,7 @@ export function SourceDialog({
     if (!candidate || testing) return;
     setTesting(true);
     try {
-      const version = await dbSourceTest(candidate, password || null);
+      const version = await withVaultUnlock(() => dbSourceTest(candidate, password || null));
       toast.success(t("database.test.success", { version }));
     } catch (failure) {
       toast.error(t("database.test.failed", { error: describeFailure(failure) }));
@@ -423,12 +429,20 @@ export function SourceDialog({
                     id="database-form-url"
                     rows={3}
                     className="font-mono text-xs"
-                    value={draft.url}
+                    // A stored password is never shown; the untouched field
+                    // keeps the saved URL, which the backend cleans on save.
+                    value={urlTouched ? draft.url : urlWithoutPassword(draft.url)}
                     aria-invalid={errors.url ? true : undefined}
-                    onChange={(event) => update({ url: event.target.value })}
+                    onChange={(event) => {
+                      setUrlTouched(true);
+                      update({ url: event.target.value });
+                    }}
                     placeholder={t("database.form.urlPlaceholder")}
                     spellCheck={false}
                   />
+                  <p className="text-muted-foreground text-xs">
+                    {t("database.form.urlCredentialHint")}
+                  </p>
                   <FieldError message={errors.url} />
                 </div>
               ) : (
@@ -491,7 +505,11 @@ export function SourceDialog({
                     autoComplete="new-password"
                     className="pr-10"
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder={draft.savePassword ? t("database.form.passwordSaved") : undefined}
+                    placeholder={
+                      draft.savePassword || (editing && hasSavedPassword)
+                        ? t("database.form.passwordSaved")
+                        : undefined
+                    }
                   />
                   <Button
                     type="button"

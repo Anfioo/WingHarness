@@ -40,11 +40,7 @@ import {
 import { SourceGroup } from "@/features/database/project/source-group";
 import { OpenQueryDialog } from "@/pages/database/tree-toolbar";
 import { SourceDialog } from "@/pages/database/source-dialog";
-import { asSource } from "@/pages/database/model";
-
-function failureText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+import { asSource, errorText } from "@/pages/database/model";
 
 export function ProjectDatabaseSidebar(): ReactNode {
   const { t } = useAppTranslation();
@@ -59,6 +55,7 @@ export function ProjectDatabaseSidebar(): ReactNode {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<DataSource | null>(null);
+  const [editingHasPassword, setEditingHasPassword] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<DataSourceView | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [openQueryFor, setOpenQueryFor] = useState<string | null>(null);
@@ -78,11 +75,13 @@ export function ProjectDatabaseSidebar(): ReactNode {
 
   const createSource = () => {
     setEditing(null);
+    setEditingHasPassword(false);
     setFormOpen(true);
   };
 
   const editSource = (source: DataSourceView) => {
     setEditing(asSource(source));
+    setEditingHasPassword(source.hasSavedPassword);
     setFormOpen(true);
   };
 
@@ -92,7 +91,7 @@ export function ProjectDatabaseSidebar(): ReactNode {
         await saveProjectSource(useProjectDb.getState().sources, source, password);
         await loadSources();
       } catch (failure) {
-        toast.error(t("projectDb.error.saveSources", { error: failureText(failure) }));
+        toast.error(t("projectDb.error.saveSources", { error: errorText(failure) }));
         throw failure;
       }
     },
@@ -108,7 +107,7 @@ export function ProjectDatabaseSidebar(): ReactNode {
       );
       await loadSources();
     } catch (failure) {
-      toast.error(t("projectDb.error.saveSources", { error: failureText(failure) }));
+      toast.error(t("projectDb.error.saveSources", { error: errorText(failure) }));
     }
   };
 
@@ -127,14 +126,14 @@ export function ProjectDatabaseSidebar(): ReactNode {
       });
       await loadSources();
     } catch (failure) {
-      toast.error(t("projectDb.error.saveSources", { error: failureText(failure) }));
+      toast.error(t("projectDb.error.saveSources", { error: errorText(failure) }));
     } finally {
       setDeleting(false);
     }
   };
 
   const newQuery = (sourceId: string) => {
-    openQuery(sourceId).catch((failure: unknown) => toast.error(failureText(failure)));
+    openQuery(sourceId).catch((failure: unknown) => toast.error(errorText(failure)));
   };
 
   const chooseQuery = async (sourceId: string, name: string) => {
@@ -253,6 +252,7 @@ export function ProjectDatabaseSidebar(): ReactNode {
         source={editing}
         hasProject
         scope="project"
+        hasSavedPassword={editingHasPassword}
         onOpenChange={setFormOpen}
         onSaved={saved}
       />
