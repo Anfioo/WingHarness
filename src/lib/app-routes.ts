@@ -1,5 +1,6 @@
 import {
   Activity,
+  Archive,
   Blocks,
   Bot,
   Boxes,
@@ -57,6 +58,7 @@ export type AppRouteId =
   | "gitRepo"
   | "svnWorkspace"
   | "apiClient"
+  | "archive"
   | "database"
   | "systools"
   | "servers"
@@ -149,6 +151,18 @@ const routeTable: AppRoute[] = [
     icon: Send,
     scope: "侧边栏页面 + 一窗口一工作区",
     items: ["导入 OpenAPI / Swagger", "集合与请求树", "请求编辑与发送", "响应查看"],
+  },
+  {
+    id: "archive",
+    group: "workspace",
+    path: "/archive",
+    title: "归档",
+    navLabel: "归档",
+    description:
+      "解压与压缩本机归档：任务队列、嵌套解压、六种压缩格式，以及资源管理器右键与打开方式集成。",
+    icon: Archive,
+    scope: "本机归档",
+    items: ["解压队列", "深度嵌套", "六种格式压缩", "资源管理器集成"],
   },
   {
     id: "database",
