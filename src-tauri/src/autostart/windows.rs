@@ -106,9 +106,13 @@ fn current_exe_string() -> Result<String, String> {
 
 #[cfg(windows)]
 mod platform {
+    use std::time::{Duration, Instant};
+
     use tauri::AppHandle;
-    use windows::core::{BSTR, Interface};
-    use windows::Win32::Foundation::{CloseHandle, HANDLE, RPC_E_CHANGED_MODE};
+    use windows::core::{BSTR, Interface, PCWSTR};
+    use windows::Win32::Foundation::{
+        CloseHandle, GetLastError, ERROR_CANCELLED, HANDLE, RPC_E_CHANGED_MODE, WAIT_OBJECT_0,
+    };
     use windows::Win32::Security::{
         GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY,
     };
@@ -120,12 +124,18 @@ mod platform {
         IExecAction, ILogonTrigger, ITaskFolder, ITaskService, TaskScheduler, TASK_ACTION_EXEC,
         TASK_CREATE_OR_UPDATE, TASK_LOGON_GROUP, TASK_RUNLEVEL_HIGHEST, TASK_TRIGGER_LOGON,
     };
-    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    use windows::Win32::System::Threading::{
+        GetCurrentProcess, OpenProcess, OpenProcessToken, WaitForSingleObject, PROCESS_SYNCHRONIZE,
+    };
     use windows::Win32::System::Variant::VARIANT;
+    use windows::Win32::UI::Shell::{
+        ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{GetShellWindow, SW_SHOWNORMAL};
     use windows_registry::{Type, CURRENT_USER};
 
     use crate::autostart::models::{AutostartError, AutostartErrorCode};
-    use crate::autostart::AUTOSTART_FLAG;
+    use crate::autostart::{AUTOSTART_FLAG, RESTART_WAIT_PID_PREFIX};
 
     use super::{
         current_exe_string, normalize_exe_path, run_command_matches, startup_approved_blob_enabled,
@@ -443,19 +453,89 @@ mod platform {
         }
     }
 
-    pub fn restart_as_admin(_app: &AppHandle) -> Result<(), AutostartError> {
-        Err(AutostartError {
-            code: AutostartErrorCode::NotSupported,
-            message: "Restarting as administrator is not implemented yet.".to_string(),
-        })
+    fn wide(value: &str) -> Vec<u16> {
+        value.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
-    pub fn wait_for_pid(_pid: u32, _max_ms: u64) -> bool {
-        true
+    pub fn restart_as_admin(app: &AppHandle) -> Result<(), AutostartError> {
+        if is_admin() {
+            return Ok(());
+        }
+
+        let exe = current_exe_string().map_err(|message| AutostartError {
+            code: AutostartErrorCode::Internal,
+            message,
+        })?;
+        let parameters = format!("{RESTART_WAIT_PID_PREFIX}{}", std::process::id());
+
+        let verb = wide("runas");
+        let file = wide(&exe);
+        let arguments = wide(&parameters);
+        let mut execution = SHELLEXECUTEINFOW {
+            cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+            fMask: SEE_MASK_NOCLOSEPROCESS,
+            lpVerb: PCWSTR::from_raw(verb.as_ptr()),
+            lpFile: PCWSTR::from_raw(file.as_ptr()),
+            lpParameters: PCWSTR::from_raw(arguments.as_ptr()),
+            nShow: SW_SHOWNORMAL.0,
+            ..Default::default()
+        };
+
+        if let Err(error) = unsafe { ShellExecuteExW(&mut execution) } {
+            if unsafe { GetLastError() } == ERROR_CANCELLED {
+                return Err(AutostartError {
+                    code: AutostartErrorCode::Cancelled,
+                    message: "The elevation request was cancelled.".to_string(),
+                });
+            }
+            return Err(AutostartError {
+                code: AutostartErrorCode::Internal,
+                message: format!("Could not start the elevated process: {error}"),
+            });
+        }
+
+        if !execution.hProcess.is_invalid() {
+            let _ = unsafe { CloseHandle(execution.hProcess) };
+        }
+        app.exit(0);
+        Ok(())
     }
 
-    pub fn wait_for_desktop_ready(_max_ms: u64) -> bool {
-        true
+    pub fn wait_for_pid(pid: u32, max_ms: u64) -> bool {
+        let start = Instant::now();
+        loop {
+            let handle = match unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) } {
+                Ok(handle) => handle,
+                Err(_) => return true,
+            };
+            let wait = unsafe { WaitForSingleObject(handle, 100) };
+            let _ = unsafe { CloseHandle(handle) };
+            if wait == WAIT_OBJECT_0 {
+                return true;
+            }
+            if start.elapsed().as_millis() as u64 >= max_ms {
+                return false;
+            }
+        }
+    }
+
+    pub fn wait_for_desktop_ready(max_ms: u64) -> bool {
+        // COM is initialized for WebView2, which the wait precedes. Failure is
+        // only logged: the shell can still become ready without it.
+        if let Err(error) = ComGuard::initialize() {
+            eprintln!("autostart_com_initialize_failed error={error}");
+        }
+
+        let start = Instant::now();
+        loop {
+            if !unsafe { GetShellWindow() }.is_invalid() {
+                return true;
+            }
+            if start.elapsed().as_millis() as u64 >= max_ms {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
     }
 }
 
