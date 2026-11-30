@@ -5,7 +5,6 @@ const autostart = {
   loading: "Loading startup settings…",
   loadFailed: "Could not load the startup settings.",
   retry: "Retry",
-  saveFailed: "Could not save the startup settings.",
   devBuildHint: "A development build never registers a system startup entry.",
   app: {
     title: "Application startup",
@@ -60,7 +59,6 @@ const autostart = {
       "Syncs accounts in the background at the interval from the mail settings. Skipped while the vault is locked.",
     plugins: "Plugins",
     pluginsHint: "Starts the plugins you pick below.",
-    pluginsEmpty: "No installed plugin is enabled, so there is nothing to start.",
     codeg: "Codeg",
     codegHint: "Starts Codeg in its installed mode only; a development checkout stays manual.",
   },

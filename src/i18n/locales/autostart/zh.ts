@@ -5,7 +5,6 @@ const autostart = {
   loading: "正在加载启动设置…",
   loadFailed: "无法加载启动设置。",
   retry: "重试",
-  saveFailed: "无法保存启动设置。",
   devBuildHint: "开发构建不会注册系统启动项。",
   app: {
     title: "应用启动",
@@ -53,7 +52,6 @@ const autostart = {
     mailHint: "按邮件设置中的刷新间隔在后台同步账号；保险库锁定时跳过。",
     plugins: "插件",
     pluginsHint: "启动下方勾选的插件。",
-    pluginsEmpty: "没有已启用的已安装插件，暂无可启动项。",
     codeg: "Codeg",
     codegHint: "仅以已安装模式启动 Codeg；开发模式保持手动。",
   },
