@@ -320,7 +320,9 @@ mod tests {
 
             let text = std::fs::read_to_string(scratch.0.join("servers.json")).expect("read");
             assert!(!text.contains("spaced"));
-            assert!(!text.contains("phrase"));
+            // `hasPassphrase` contains the substring "phrase"; match the JSON
+            // value instead of the bare word.
+            assert!(!text.contains("\"phrase\""));
 
             let profile = scratch
                 .store()

@@ -561,6 +561,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_names_within_a_profile() {
+        with_vault("frp-tunnels-duplicate-names", || {
         let (mut workspace, profile_id) = workspace();
         create(&mut workspace, &port_input(&profile_id, "ssh", 6000)).expect("create");
 
@@ -596,6 +597,7 @@ mod tests {
         let edit = port_input(&profile_id, "ssh", 6002);
         let updated = update(&mut workspace, &tunnel_id, &edit).expect("update");
         assert_eq!(updated.options, TunnelOptions::Port { remote_port: 6002 });
+        });
     }
 
     #[test]
@@ -678,6 +680,7 @@ mod tests {
 
     #[test]
     fn moving_a_tunnel_bumps_both_profiles() {
+        with_vault("frp-tunnels-move", || {
         let (mut workspace, profile_id) = workspace();
         let other = crate::profiles::create(
             &mut workspace,
@@ -704,6 +707,7 @@ mod tests {
 
         assert_eq!(profile_revision(&workspace, &profile_id), before.0 + 1);
         assert_eq!(profile_revision(&workspace, &other.id), before.1 + 1);
+        });
     }
 
     #[test]

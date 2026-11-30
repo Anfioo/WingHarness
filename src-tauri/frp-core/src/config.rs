@@ -640,6 +640,7 @@ mod tests {
     #[test]
     fn generates_stcp_server_and_visitor() {
         with_vault("frp-config-secret", || {
+            crate::secrets::save_token(&profile(), "home-token").expect("seed token");
             let server = tunnel(
                 "secret_ssh",
                 TunnelType::Stcp,
