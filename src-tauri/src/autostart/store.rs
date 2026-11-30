@@ -108,18 +108,27 @@ fn save_at(target: &Path, state: &AutostartState) -> Result<(), String> {
 
 /// Records that a saved change is waiting for administrator rights.
 pub fn set_pending(pending: bool) {
-    let mut state = load();
-    state.registration_pending = pending;
-    if let Err(error) = save(&state) {
-        eprintln!("autostart_state_write_failed error={error}");
-    }
+    update(|state| state.registration_pending = pending);
 }
 
 /// Keeps the outcome of the latest orchestrated run.
 pub fn set_last_run(record: AutostartRunRecord) {
+    update(|state| state.last_run = Some(record));
+}
+
+/// Reads, changes and writes the state under one lock, so a `set_pending` and a
+/// `set_last_run` that land together cannot lose each other's change. The lock
+/// covers the read as well as the write: two writers that both read the old
+/// file before either writes would otherwise overwrite each other.
+fn update(mutate: impl FnOnce(&mut AutostartState)) {
+    let _guard = match SAVE_LOCK.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+
     let mut state = load();
-    state.last_run = Some(record);
-    if let Err(error) = save(&state) {
+    mutate(&mut state);
+    if let Err(error) = save_at(&path(), &state) {
         eprintln!("autostart_state_write_failed error={error}");
     }
 }
