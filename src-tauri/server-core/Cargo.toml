@@ -22,6 +22,11 @@ russh-sftp = "3.0"
 # never touch the keychain. The feature set matches git-core so the app links a
 # single keyring 3 build.
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+# Credentials live in the process-wide vault from W1 on. The `test-support`
+# feature only exists so this crate's tests can inject an isolated engine
+# instead of the global one; production code uses the plain free functions.
+vault-core = { path = "../vault-core", features = ["test-support"] }
+zeroize = "1"
 ring = "0.17"
 base64 = "0.22"
 uuid = { version = "1", features = ["v4"] }

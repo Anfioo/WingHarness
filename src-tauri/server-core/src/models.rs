@@ -8,7 +8,10 @@ pub enum AuthKind {
     PrivateKey,
 }
 
-/// Which secret a keychain entry holds. The value is the entry suffix.
+/// Which password-like secret a keychain entry or a form field names.
+///
+/// The value is the vault's entry suffix and the v1 keychain entry suffix; the
+/// private key has no form field of its own and only travels with a profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SecretKind {
@@ -27,10 +30,9 @@ impl SecretKind {
 
 /// A saved server, as the frontend sees it.
 ///
-/// Carries its credentials in plain text by explicit user request: `password`,
-/// `passphrase` and `private_key` are persisted verbatim in `servers.json`, and
-/// that file is not encrypted. The UI masks the password fields by default but
-/// can reveal them.
+/// Credentials are not part of this shape any more: they live in the credential
+/// vault, and the `has_*` flags say which ones exist. `servers.json` therefore
+/// carries no secret, and a list response can be logged and cached safely.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerProfile {
@@ -40,12 +42,15 @@ pub struct ServerProfile {
     pub port: u16,
     pub username: String,
     pub auth_kind: AuthKind,
+    /// Whether the vault holds a private key for this profile.
     #[serde(default)]
-    pub private_key: Option<String>,
+    pub has_private_key: bool,
+    /// Whether the vault holds a password for this profile.
     #[serde(default)]
-    pub password: Option<String>,
+    pub has_password: bool,
+    /// Whether the vault holds a key passphrase for this profile.
     #[serde(default)]
-    pub passphrase: Option<String>,
+    pub has_passphrase: bool,
     pub terminal_type: String,
     pub note: String,
     pub color: String,
@@ -56,7 +61,10 @@ pub struct ServerProfile {
 
 /// The editable half of a profile: what the create/update form sends.
 ///
-/// The three credential fields travel in plain text, like they are stored.
+/// The three credential fields are write-only. `None` keeps what the vault
+/// already holds, an empty string clears it, and a value replaces it; on create
+/// they are new entries. `copy_secrets_from` duplicates another profile's
+/// entries into the new one for the fields this input leaves `None`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerProfileInput {
@@ -71,6 +79,9 @@ pub struct ServerProfileInput {
     pub password: Option<String>,
     #[serde(default)]
     pub passphrase: Option<String>,
+    /// Profile whose vault entries are copied on create.
+    #[serde(default)]
+    pub copy_secrets_from: Option<String>,
     pub terminal_type: Option<String>,
     pub note: Option<String>,
     pub color: Option<String>,

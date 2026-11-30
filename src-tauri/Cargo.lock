@@ -2673,6 +2673,8 @@ dependencies = [
  "tauri",
  "toml 0.8.23",
  "uuid",
+ "vault-core",
+ "zeroize",
 ]
 
 [[package]]
@@ -7462,6 +7464,8 @@ dependencies = [
  "tauri",
  "tokio",
  "uuid",
+ "vault-core",
+ "zeroize",
 ]
 
 [[package]]

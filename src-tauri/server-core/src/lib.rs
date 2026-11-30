@@ -12,12 +12,14 @@ pub mod events;
 pub mod host_keys;
 pub mod legacy_secrets;
 pub mod local_fs;
+pub mod migrate;
 pub mod models;
 pub mod monitor;
 pub mod paths;
 pub mod sftp;
 pub mod ssh;
 pub mod store;
+pub mod vault_secrets;
 
 pub use commands::*;
 pub use error::{ServerError, ServerErrorCode, ServerResult};

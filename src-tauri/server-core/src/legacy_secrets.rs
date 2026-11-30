@@ -1,8 +1,8 @@
 //! Read-only access to the keychain entries of the v1 format.
 //!
 //! This module exists only for the one-shot migration that moves credentials
-//! from the OS keychain into `servers.json`. New credentials always go to the
-//! store as plain text; nothing here ever writes a keychain entry.
+//! from the OS keychain into the credential vault. New credentials always go
+//! to the vault; nothing here ever writes a keychain entry.
 //!
 //! Every keyring call runs on the blocking pool (the Windows credential API
 //! can block for seconds), and no error or log line ever carries the secret.
