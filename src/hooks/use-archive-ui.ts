@@ -1,6 +1,11 @@
-// The archive page's dialog and panel switches. Local UI state only.
+// The archive page's dialog and panel switches.
+//
+// One module-level zustand store, like the task store: the toolbar, the drop
+// zone, the task cards and the panel/dialog components mounted by the page
+// shell are separate trees, so component-local state would make an "open"
+// click invisible to the component that owns the surface.
 
-import { useCallback, useState } from "react";
+import { create } from "zustand";
 
 export type ArchiveUiState = {
   compressOpen: boolean;
@@ -13,30 +18,19 @@ export type ArchiveUiState = {
   setConsoleOpen(open: boolean): void;
 };
 
+export const useArchiveUiStore = create<ArchiveUiState>((set) => ({
+  compressOpen: false,
+  settingsOpen: false,
+  consoleOpen: false,
+  compressPaths: [],
+
+  openCompress: (paths) => set({ compressPaths: paths, compressOpen: true }),
+  closeCompress: () => set({ compressOpen: false, compressPaths: [] }),
+  setSettingsOpen: (open) => set({ settingsOpen: open }),
+  setConsoleOpen: (open) => set({ consoleOpen: open }),
+}));
+
+/** The archive page's shared dialog and panel switches. */
 export function useArchiveUi(): ArchiveUiState {
-  const [compressOpen, setCompressOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [consoleOpen, setConsoleOpen] = useState(false);
-  const [compressPaths, setCompressPaths] = useState<string[]>([]);
-
-  const openCompress = useCallback((paths: string[]) => {
-    setCompressPaths(paths);
-    setCompressOpen(true);
-  }, []);
-
-  const closeCompress = useCallback(() => {
-    setCompressOpen(false);
-    setCompressPaths([]);
-  }, []);
-
-  return {
-    compressOpen,
-    settingsOpen,
-    consoleOpen,
-    compressPaths,
-    openCompress,
-    closeCompress,
-    setSettingsOpen,
-    setConsoleOpen,
-  };
+  return useArchiveUiStore();
 }
