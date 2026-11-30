@@ -188,6 +188,25 @@ impl VaultEngine {
         })
     }
 
+    /// Status with an explicit idle timeout.
+    ///
+    /// The root crate reads the current timeout from `config.json`, so the
+    /// returned `autoLockMinutes` and `idleDeadline` always describe the same
+    /// setting even after the user changes it without a restart.
+    pub fn status_with_minutes(&self, auto_lock_minutes: u64) -> VaultResult<VaultStatus> {
+        let mut status = self.status()?;
+        status.auto_lock_minutes = auto_lock_minutes;
+        status.idle_deadline = if status.unlocked && auto_lock_minutes > 0 {
+            Some(
+                self.last_activity.load(Ordering::Relaxed)
+                    + auto_lock_minutes as i64 * MINUTE_MILLIS,
+            )
+        } else {
+            None
+        };
+        Ok(status)
+    }
+
     // ------------------------------------------------------------- open/lock
 
     pub fn init_vault(&self, password: &str, remember: bool) -> VaultResult<VaultStatus> {
@@ -948,6 +967,33 @@ mod tests {
 
         let status = engine.unlock(PASSWORD, false).expect("unlock");
         assert!(status.unlocked);
+    }
+
+    #[test]
+    fn status_with_minutes_recomputes_the_deadline() {
+        let (_scratch, engine) = engine("status-minutes");
+        engine.init_vault(PASSWORD, false).expect("init");
+
+        let ten = engine.status_with_minutes(10).expect("status");
+        assert_eq!(ten.auto_lock_minutes, 10);
+        let ten_deadline = ten.idle_deadline.expect("deadline");
+
+        let thirty = engine.status_with_minutes(30).expect("status");
+        assert_eq!(thirty.auto_lock_minutes, 30);
+        assert_eq!(
+            thirty.idle_deadline.expect("deadline"),
+            ten_deadline + 20 * MINUTE_MILLIS
+        );
+
+        let never = engine.status_with_minutes(0).expect("status");
+        assert_eq!(never.auto_lock_minutes, 0);
+        assert_eq!(never.idle_deadline, None);
+
+        engine.lock(false).expect("lock");
+        assert_eq!(
+            engine.status_with_minutes(10).expect("status").idle_deadline,
+            None
+        );
     }
 
     #[test]

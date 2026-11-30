@@ -69,12 +69,11 @@ fn emit_changed(app: &AppHandle) {
 
 #[tauri::command]
 pub fn vault_status() -> VaultResult<VaultStatus> {
-    let mut status = engine::global()?.status()?;
     // The settings page writes `config.json`; reading it here is what makes a
     // changed timeout take effect without restarting the app. The engine's own
-    // value is only the startup fallback.
-    status.auto_lock_minutes = crate::config::load().vault.auto_lock_minutes;
-    Ok(status)
+    // value is only the startup fallback, and the deadline is recomputed from
+    // the same value so the two fields never disagree.
+    engine::global()?.status_with_minutes(crate::config::load().vault.auto_lock_minutes)
 }
 
 #[tauri::command]
