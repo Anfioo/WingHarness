@@ -142,9 +142,14 @@ export function OverviewTab({ workspace, onOpenRuntime, onOpenLogs }: OverviewTa
           profiles.some((profile) => profile.hasToken) ||
           tunnels.some((tunnel) => tunnel.hasSecretKey);
         if (needsVault) {
-          const status = await vaultStatus();
-          if (status.initialized && !status.unlocked && !(await requestVaultUnlock())) {
-            return;
+          try {
+            const status = await vaultStatus();
+            if (status.initialized && !status.unlocked && !(await requestVaultUnlock())) {
+              return;
+            }
+          } catch {
+            // Without a status the batch can still run and report each
+            // profile's `vault-locked`; do not fail the page over it.
           }
         }
       }
