@@ -223,8 +223,9 @@ function toUpdateInput(form: AccountForm, accountId: number): AccountUpdateInput
   };
 }
 
-function toTestInput(form: AccountForm): AccountTestInput {
+function toTestInput(form: AccountForm, accountId: number | null): AccountTestInput {
   return {
+    accountId,
     providerKey: form.providerKey,
     email: form.email.trim(),
     authType: form.authType,
@@ -390,7 +391,9 @@ export default function AccountDialog() {
     setBusy("test");
     setFormError(null);
     try {
-      const result = await withVaultUnlock(() => oneMailAccountTest(toTestInput(form)));
+      const result = await withVaultUnlock(() =>
+        oneMailAccountTest(toTestInput(form, editing?.accountId ?? null))
+      );
       setTestResult(result);
       if (!result.imapOk) setCandidates([]);
     } catch (failure) {
@@ -481,8 +484,7 @@ export default function AccountDialog() {
   };
 
   const disabled = busy !== null;
-  const passwordRequiredForTest = editing !== null && form.password === "";
-  const testDisabled = disabled || passwordRequiredForTest || providersLoading;
+  const testDisabled = disabled || providersLoading;
   const discoveryReady = !disabled && Boolean(testResult?.imapOk);
   const folderCount = candidates.length;
 
@@ -739,11 +741,6 @@ export default function AccountDialog() {
                   size="sm"
                   variant="outline"
                   disabled={testDisabled}
-                  title={
-                    passwordRequiredForTest
-                      ? t("oneMail.accountForm.validation.passwordRequired")
-                      : undefined
-                  }
                   onClick={() => void runTest()}
                 >
                   {busy === "test" ? <Loader2 className="animate-spin" /> : <Check />}
@@ -761,11 +758,6 @@ export default function AccountDialog() {
                     ? t("oneMail.accounts.discovering")
                     : t("oneMail.accounts.discover")}
                 </Button>
-                {passwordRequiredForTest && (
-                  <span className="text-muted-foreground text-[11px]">
-                    {t("oneMail.accountForm.validation.passwordRequired")}
-                  </span>
-                )}
               </div>
 
               {testResult && (
