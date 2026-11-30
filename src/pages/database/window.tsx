@@ -29,6 +29,7 @@ import {
 } from "@/commands";
 import { TitleBar } from "@/components/title-bar";
 import { Button } from "@/components/ui/button";
+import { VaultUnlockDialog } from "@/components/vault/vault-unlock-dialog";
 import {
   Dialog,
   DialogContent,
@@ -663,6 +664,9 @@ export default function DatabaseWindow() {
           <p className="max-w-md text-xs">{t("database.window.missingDescription")}</p>
         </div>
       )}
+      {/* The window draws its own frame, so it needs its own unlock prompt for
+          the module commands that read the vault. */}
+      <VaultUnlockDialog />
     </WindowFrame>
   );
 }
