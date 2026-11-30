@@ -1,18 +1,66 @@
 //! The twelve vault commands.
 //!
-//! Thin shells over `vault_core::engine`: the root crate owns only the event
-//! emission and the config override of the idle timeout. A0 freezes this
-//! surface; until B1 lands the engine every operation returns `not-implemented`
-//! and the migration pair keeps returning it until W2-C wires the modules in.
+//! Thin shells over `vault_core::engine`: the root crate owns the event
+//! emission, the config override of the idle timeout and the wiring of the four
+//! modules into the migration pair.
+
+use std::path::PathBuf;
 
 use tauri::{AppHandle, Emitter};
 
 use vault_core::engine;
-use vault_core::error::{VaultError, VaultResult};
+use vault_core::error::{VaultError, VaultErrorCode, VaultResult};
 use vault_core::models::{
-    VaultEntryView, VaultMigrationReport, VaultMigrationStatus, VaultReveal, VaultSetInput,
-    VaultStatus,
+    ModuleScan, VaultEntryView, VaultMigrationReport, VaultMigrationStatus, VaultModule,
+    VaultReveal, VaultSetInput, VaultStatus,
 };
+
+/// The directory the database module keeps its data sources under.
+fn database_dir() -> PathBuf {
+    crate::config::dir().join("db")
+}
+
+/// Carries a module failure across the crate boundary.
+///
+/// The module crates report a locked vault as their own `vault-locked` code; on
+/// this surface the same state is `locked`. Anything else is an internal
+/// failure of the migration, and its message never carries a secret value.
+fn module_error(message: String, locked: bool) -> VaultError {
+    let code = if locked {
+        VaultErrorCode::Locked
+    } else {
+        VaultErrorCode::Internal
+    };
+    VaultError::new(code, message)
+}
+
+fn server_module_error(error: server_core::ServerError) -> VaultError {
+    module_error(
+        error.message,
+        error.code == server_core::ServerErrorCode::VaultLocked,
+    )
+}
+
+fn mail_module_error(error: one_mail_core::OneMailError) -> VaultError {
+    module_error(
+        error.message,
+        error.code == one_mail_core::OneMailErrorCode::VaultLocked,
+    )
+}
+
+fn database_module_error(error: db_core::DbError) -> VaultError {
+    module_error(
+        error.message,
+        error.code == db_core::DbErrorCode::VaultLocked,
+    )
+}
+
+fn frp_module_error(error: frp_core::FrpError) -> VaultError {
+    module_error(
+        error.message,
+        error.code == frp_core::FrpErrorCode::VaultLocked,
+    )
+}
 
 /// Emitted after any operation that changed the stored entries.
 fn emit_changed(app: &AppHandle) {
@@ -110,11 +158,66 @@ pub fn vault_touch() -> VaultResult<()> {
 }
 
 #[tauri::command]
-pub fn vault_migration_status() -> VaultResult<VaultMigrationStatus> {
-    Err(VaultError::not_implemented())
+pub async fn vault_migration_status() -> VaultResult<VaultMigrationStatus> {
+    let initialized = engine::global()?.status()?.initialized;
+
+    let servers = server_core::migrate::scan().map_err(server_module_error)?;
+    let mail = one_mail_core::migrate::scan()
+        .await
+        .map_err(mail_module_error)?;
+    let database = db_core::migrate::scan(&database_dir()).map_err(database_module_error)?;
+    let frp = frp_core::migrate::scan().map_err(frp_module_error)?;
+
+    let modules = vec![
+        servers,
+        ModuleScan {
+            module: VaultModule::Mail,
+            count: mail,
+        },
+        ModuleScan {
+            module: VaultModule::Database,
+            count: database,
+        },
+        frp,
+    ];
+    let needed = modules.iter().any(|scan| scan.count > 0);
+
+    Ok(VaultMigrationStatus {
+        initialized,
+        needed,
+        modules,
+    })
 }
 
 #[tauri::command]
-pub fn vault_migrate(_app: AppHandle) -> VaultResult<VaultMigrationReport> {
-    Err(VaultError::not_implemented())
+pub async fn vault_migrate(app: AppHandle) -> VaultResult<VaultMigrationReport> {
+    // A module whose plaintext is already gone reports `found = 0`; leaving it
+    // out of the report keeps the dialog to the modules that actually moved.
+    let mut modules = Vec::new();
+
+    let servers = server_core::migrate::migrate_to_vault().map_err(server_module_error)?;
+    if servers.found > 0 {
+        modules.push(servers);
+    }
+
+    let mail = one_mail_core::migrate::migrate_to_vault()
+        .await
+        .map_err(mail_module_error)?;
+    if mail.found > 0 {
+        modules.push(mail);
+    }
+
+    let database =
+        db_core::migrate::migrate_to_vault(&database_dir()).map_err(database_module_error)?;
+    if database.found > 0 {
+        modules.push(database);
+    }
+
+    let frp = frp_core::migrate::migrate_to_vault().map_err(frp_module_error)?;
+    if frp.found > 0 {
+        modules.push(frp);
+    }
+
+    emit_changed(&app);
+    Ok(VaultMigrationReport { modules })
 }
