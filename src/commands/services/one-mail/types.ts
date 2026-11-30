@@ -507,6 +507,7 @@ export type OneMailErrorCode =
   | "database"
   | "busy"
   | "not-configured"
+  | "vault-locked"
   | "not-implemented"
   | "internal";
 
@@ -526,6 +527,7 @@ const ONE_MAIL_ERROR_CODES: OneMailErrorCode[] = [
   "database",
   "busy",
   "not-configured",
+  "vault-locked",
   "not-implemented",
   "internal",
 ];

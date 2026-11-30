@@ -14,6 +14,7 @@ export type FrpErrorCode =
   | "runtime-in-use"
   | "config-invalid"
   | "spawn-failed"
+  | "vault-locked"
   | "not-implemented"
   | "internal";
 
@@ -32,6 +33,7 @@ const FRP_ERROR_CODES = new Set<string>([
   "runtime-in-use",
   "config-invalid",
   "spawn-failed",
+  "vault-locked",
   "not-implemented",
   "internal",
 ]);
@@ -56,8 +58,13 @@ export type FrpProfile = {
   name: string;
   serverAddr: string;
   serverPort: number;
-  /** Plain text as stored in `frp.json`; mask it in the UI by default. */
-  token: string | null;
+  /**
+   * @deprecated The vault stores the token; `hasToken` says whether one exists.
+   * Kept optional until F2 switches the form.
+   */
+  token?: string | null;
+  /** Whether the vault holds a token for this profile. */
+  hasToken: boolean;
   runtimePolicy: RuntimePolicy;
   runtimeId: string | null;
   reconnectEnabled: boolean;
@@ -74,7 +81,8 @@ export type FrpProfileInput = {
   name: string;
   serverAddr: string;
   serverPort: number;
-  token: string | null;
+  /** Secret write field; omitted or null keeps the stored token. */
+  token?: string | null;
   runtimePolicy: RuntimePolicy;
   runtimeId: string | null;
   reconnectEnabled: boolean;
@@ -105,6 +113,8 @@ export type Tunnel = {
   localIp: string;
   localPort: number;
   options: TunnelOptions;
+  /** Whether the vault holds the secret key of an STCP/XTCP tunnel. */
+  hasSecretKey: boolean;
   createdAt: number;
   updatedAt: number;
 };

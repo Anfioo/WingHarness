@@ -17,6 +17,7 @@ export type ServerErrorCode =
   | "permission-denied"
   | "transfer-not-found"
   | "conflict-requires-choice"
+  | "vault-locked"
   | "not-implemented"
   | "internal";
 
@@ -39,6 +40,7 @@ const SERVER_ERROR_CODES = new Set<string>([
   "permission-denied",
   "transfer-not-found",
   "conflict-requires-choice",
+  "vault-locked",
   "not-implemented",
   "internal",
 ]);
@@ -69,8 +71,8 @@ export type TransferState = "pending" | "running" | "paused" | "done" | "failed"
 
 export type ConnectionState = "idle" | "connecting" | "ready" | "failed";
 
-/** A saved server. `password`, `passphrase` and `privateKey` hold plain text as
- * stored in `servers.json`; the UI masks the password fields by default. */
+/** A saved server. The credential fields are moving into the vault; until F2
+ * switches the form the plain-text fields stay readable and optional. */
 export type ServerProfile = {
   id: string;
   name: string;
@@ -78,9 +80,21 @@ export type ServerProfile = {
   port: number;
   username: string;
   authKind: AuthKind;
-  privateKey: string | null;
-  password: string | null;
-  passphrase: string | null;
+  /**
+   * @deprecated The vault stores the private key; `hasPrivateKey` says whether
+   * one exists. Kept optional until F2 switches the form.
+   */
+  privateKey?: string | null;
+  /** @deprecated The vault stores the password; see `hasPassword`. */
+  password?: string | null;
+  /** @deprecated The vault stores the passphrase; see `hasPassphrase`. */
+  passphrase?: string | null;
+  /** Whether the vault holds a private key for this profile. */
+  hasPrivateKey: boolean;
+  /** Whether the vault holds a password for this profile. */
+  hasPassword: boolean;
+  /** Whether the vault holds a passphrase for this profile. */
+  hasPassphrase: boolean;
   terminalType: string;
   note: string;
   color: string;
@@ -96,9 +110,12 @@ export type ServerProfileInput = {
   port: number;
   username: string;
   authKind: AuthKind;
-  privateKey: string | null;
-  password: string | null;
-  passphrase: string | null;
+  /** Secret write fields; omitted or null keeps the stored value. */
+  privateKey?: string | null;
+  password?: string | null;
+  passphrase?: string | null;
+  /** Duplicate an existing profile's secrets in the backend. */
+  copySecretsFrom?: string | null;
   terminalType?: string | null;
   note?: string | null;
   color?: string | null;

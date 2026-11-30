@@ -35,6 +35,7 @@ const pageMap = {
   "/api-client": lazy(() => import("./pages/api-client/index")),
   "/api-client-window": lazy(() => import("./pages/api-client/window")),
   "/systools": lazy(() => import("./pages/systools/index")),
+  "/vault": lazy(() => import("./pages/vault/index")),
   "/systools-window": lazy(() => import("./pages/systools/window")),
   "/servers": lazy(() => import("./pages/servers/index")),
   "/ports": lazy(() => import("./pages/ports/index")),

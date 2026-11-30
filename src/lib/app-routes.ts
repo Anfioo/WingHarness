@@ -21,6 +21,7 @@ import {
   Plug,
   Send,
   Server,
+  ShieldCheck,
   Sparkles,
   SquareTerminal,
   Wrench,
@@ -82,7 +83,8 @@ export type AppRouteId =
   | "moin"
   | "mise"
   | "codeg"
-  | "codegDev";
+  | "codegDev"
+  | "vault";
 
 export type AppRoute = {
   id: AppRouteId;
@@ -173,6 +175,17 @@ const routeTable: AppRoute[] = [
     icon: Wrench,
     scope: "Windows 系统工具 / 六个页签",
     items: ["启动项", "卸载与残留", "系统优化", "磁盘分析", "重复文件", "大文件"],
+  },
+  {
+    id: "vault",
+    group: "workspace",
+    path: "/vault",
+    title: "Vault",
+    navLabel: "Vault",
+    description: "保险库：服务器、邮件、数据库与 FRP 的密码/私钥在本机加密保存，解锁后才能查看。",
+    icon: ShieldCheck,
+    scope: "安全 / 凭据",
+    items: ["解锁", "查看与复制", "编辑与删除"],
   },
   {
     id: "ports",

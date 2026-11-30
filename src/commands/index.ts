@@ -124,6 +124,7 @@ export type {
   ProxyConfig,
   ProxyMode,
   ProxyStatus,
+  VaultConfig,
 } from "./services/config/types";
 export {
   CODEG_STATUS_EVENT,
@@ -1400,3 +1401,33 @@ export type {
   MiseVersionInfo,
 } from "./services/mise/types";
 export { isMiseError, miseErrorCode } from "./services/mise/types";
+export {
+  isVaultError,
+  isVaultLocked,
+  vaultChangePassword,
+  vaultInit,
+  vaultList,
+  vaultLock,
+  vaultMigrate,
+  vaultMigrationStatus,
+  vaultRemove,
+  vaultReveal,
+  vaultSet,
+  vaultStatus,
+  vaultTouch,
+  vaultUnlock,
+} from "./services/vault";
+export type {
+  ModuleMigration,
+  ModuleScan,
+  VaultEntryView,
+  VaultError,
+  VaultErrorCode,
+  VaultKind,
+  VaultMigrationReport,
+  VaultMigrationStatus,
+  VaultModule,
+  VaultReveal,
+  VaultSetInput,
+  VaultStatus,
+} from "./services/vault/types";
