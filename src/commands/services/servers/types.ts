@@ -1,8 +1,9 @@
 // DTOs and error discrimination for the server manager.
 //
 // Mirrors `server-core/src/models.rs` and `server-core/src/error.rs`. Every field
-// is camelCase on the wire. Credentials are plain text in this DTO by explicit
-// user request: the engine reads and writes them straight from `servers.json`.
+// is camelCase on the wire. Credentials live in the credential vault: a profile
+// carries only `has*` flags, and the write-only input fields replace or clear
+// the stored entries.
 
 /** Stable error codes returned by every `server_*` command. */
 export type ServerErrorCode =
@@ -71,8 +72,7 @@ export type TransferState = "pending" | "running" | "paused" | "done" | "failed"
 
 export type ConnectionState = "idle" | "connecting" | "ready" | "failed";
 
-/** A saved server. The credential fields are moving into the vault; until F2
- * switches the form the plain-text fields stay readable and optional. */
+/** A saved server; credentials are not part of this shape. */
 export type ServerProfile = {
   id: string;
   name: string;
@@ -80,15 +80,6 @@ export type ServerProfile = {
   port: number;
   username: string;
   authKind: AuthKind;
-  /**
-   * @deprecated The vault stores the private key; `hasPrivateKey` says whether
-   * one exists. Kept optional until F2 switches the form.
-   */
-  privateKey?: string | null;
-  /** @deprecated The vault stores the password; see `hasPassword`. */
-  password?: string | null;
-  /** @deprecated The vault stores the passphrase; see `hasPassphrase`. */
-  passphrase?: string | null;
   /** Whether the vault holds a private key for this profile. */
   hasPrivateKey: boolean;
   /** Whether the vault holds a password for this profile. */

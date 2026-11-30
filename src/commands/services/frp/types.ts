@@ -1,9 +1,9 @@
 // DTOs and error discrimination for the FRP console.
 //
 // Mirrors `frp-core/src/models.rs` and `frp-core/src/error.rs`. Every field is
-// camelCase on the wire. `token` and a tunnel's `secretKey` are plain text by
-// explicit user decision: the engine stores them in `frp.json`, and the UI
-// masks them unless the user reveals them.
+// camelCase on the wire. A profile token and a tunnel's secret key live in the
+// credential vault: the saved shapes carry `hasToken` / `hasSecretKey`, and the
+// write-only input fields replace the stored values.
 
 /** Stable error codes returned by every `frp_*` command. */
 export type FrpErrorCode =
@@ -58,11 +58,6 @@ export type FrpProfile = {
   name: string;
   serverAddr: string;
   serverPort: number;
-  /**
-   * @deprecated The vault stores the token; `hasToken` says whether one exists.
-   * Kept optional until F2 switches the form.
-   */
-  token?: string | null;
   /** Whether the vault holds a token for this profile. */
   hasToken: boolean;
   runtimePolicy: RuntimePolicy;
