@@ -12,6 +12,8 @@ use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
+pub mod autostart;
+
 /// Identifier of the packaged build; matches `identifier` in `tauri.conf.json`.
 ///
 /// Only the `%APPDATA%` fallback goes through here. A dev build overrides the
@@ -47,6 +49,8 @@ pub struct Config {
     pub codeg: CodegConfig,
     /// The credential vault's idle-lock timeout.
     pub vault: VaultConfig,
+    /// Login launch, elevation and which modules start with the app.
+    pub autostart: autostart::AutostartConfig,
     /// Whether the app runs in networked mode.
     ///
     /// Standalone (the default) hides the sidebar's account menu; networked

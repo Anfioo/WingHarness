@@ -18,5 +18,20 @@ fn main() {
         std::process::exit(code);
     }
 
+    // An elevated restart starts the new process before the old one is gone.
+    // Waiting here keeps the new copy from finding the old copy's ports, files
+    // and child processes still busy. The wait is bounded: a hung exit must not
+    // leave the user with no window at all.
+    if let Some(pid) = wingharness_lib::autostart::restart_wait_pid() {
+        wingharness_lib::autostart::windows::wait_for_pid(pid, 10_000);
+    }
+
+    // A login launch can beat Explorer to the desktop. Waiting for it keeps the
+    // tray icon and the notifications from appearing over a desktop that is
+    // not there yet; a timeout still lets the app start.
+    if wingharness_lib::autostart::launched_from_autostart() {
+        wingharness_lib::autostart::windows::wait_for_desktop_ready(120_000);
+    }
+
     wingharness_lib::run()
 }

@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils.ts";
 import { TitleBar } from "@/components/title-bar.tsx";
 import { WindowFrame } from "@/components/window-frame.tsx";
 import { AppearanceSection } from "./appearance-section.tsx";
+import { AutostartSection } from "./autostart-section.tsx";
 import { ShortcutSection } from "./shortcut-section.tsx";
 import { TerminalSection } from "./terminal-section.tsx";
 import { PluginsSection } from "./plugins-section.tsx";
@@ -36,6 +37,7 @@ import {
   Code2,
   Mail,
   Wrench,
+  Rocket,
 } from "lucide-react";
 import { CcSwitchLogo } from "@/components/icons/cc-switch-logo";
 import { useAppTranslation } from "@/hooks/use-app-translation.ts";
@@ -47,6 +49,7 @@ import {
 
 type SettingSection =
   | "appearance"
+  | "autostart"
   | "shortcut"
   | "terminal"
   | "plugins"
@@ -66,6 +69,7 @@ type SettingSection =
 
 const SECTION_IDS: readonly SettingSection[] = [
   "appearance",
+  "autostart",
   "shortcut",
   "terminal",
   "plugins",
@@ -120,6 +124,11 @@ export default function SettingsPage() {
       id: "appearance" as SettingSection,
       label: t("settings.appearance.title"),
       icon: Palette,
+    },
+    {
+      id: "autostart" as SettingSection,
+      label: t("autostart.menuLabel"),
+      icon: Rocket,
     },
     {
       id: "shortcut" as SettingSection,
@@ -240,6 +249,8 @@ export default function SettingsPage() {
       <div className="flex-1 overflow-auto">
         <div className="p-4">
           {activeSection === "appearance" && <AppearanceSection />}
+
+          {activeSection === "autostart" && <AutostartSection />}
 
           {activeSection === "shortcut" && <ShortcutSection />}
 

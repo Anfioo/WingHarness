@@ -1,3 +1,5 @@
+import type { AutostartConfig } from "../autostart/types";
+
 /** What the configured proxy currently resolves to, for read-only display. */
 export interface ProxyStatus {
   mode: ProxyMode;
@@ -14,6 +16,8 @@ export interface AppConfig {
   codeg: CodegConfig;
   /** The credential vault's idle-lock timeout. */
   vault: VaultConfig;
+  /** Login launch, elevation and which modules start with the app. */
+  autostart: AutostartConfig;
   /** Networked mode shows the sidebar's account menu; standalone hides it. */
   networked: boolean;
 }
