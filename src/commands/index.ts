@@ -1,3 +1,29 @@
+export { autostartErrorKey, isAutostartError } from "./services/autostart/types";
+export type {
+  AutostartActionError,
+  AutostartConfig,
+  AutostartEntry,
+  AutostartEntryStatus,
+  AutostartError,
+  AutostartErrorCode,
+  AutostartExpected,
+  AutostartModule,
+  AutostartReason,
+  AutostartRunRecord,
+  AutostartStatus,
+  AutostartTrigger,
+  AutostartView,
+  ModuleState,
+} from "./services/autostart/types";
+export {
+  autostartGet,
+  autostartIsAdmin,
+  autostartRepair,
+  autostartRestartAsAdmin,
+  autostartRunNow,
+  autostartSet,
+  autostartStatus,
+} from "./services/autostart";
 export {
   cloneClaudeSession,
   forkClaudeSession,

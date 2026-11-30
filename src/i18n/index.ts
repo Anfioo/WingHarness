@@ -35,6 +35,8 @@ import taskManagerEn from "./locales/task-manager/en";
 import taskManagerZh from "./locales/task-manager/zh";
 import vaultEn from "./locales/vault/en";
 import vaultZh from "./locales/vault/zh";
+import autostartEn from "./locales/autostart/en";
+import autostartZh from "./locales/autostart/zh";
 
 i18n
   .use(LanguageDetector)
@@ -60,6 +62,7 @@ i18n
           oneMail: oneMailEn,
           taskManager: taskManagerEn,
           vault: vaultEn,
+          autostart: autostartEn,
         },
       },
       zh: {
@@ -81,6 +84,7 @@ i18n
           oneMail: oneMailZh,
           taskManager: taskManagerZh,
           vault: vaultZh,
+          autostart: autostartZh,
         },
       },
     },
