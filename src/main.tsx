@@ -11,6 +11,16 @@ import { CustomIconsProvider } from "@/hooks/use-custom-icons";
 import { SidebarProvider, useSidebarStore } from "@/hooks/use-sidebar-store";
 import { PageActiveProvider } from "@/lib/page-active";
 
+// The developer deck listens for its hotkey and reports this page's resource
+// use to its own window. `import.meta.env.DEV` is replaced at build time, so a
+// release bundle drops this whole branch — and the module — instead of shipping
+// a tool that only answers in debug builds.
+if (import.meta.env.DEV) {
+  void import("tauri-plugin-devdeck")
+    .then(({ startDevdeck }) => startDevdeck())
+    .catch((error) => console.warn("devdeck did not start:", error));
+}
+
 // Each window opens exactly one page, so the routes are dynamic imports: Vite
 // splits them into their own chunks and a window only loads the page it shows
 // instead of every page in the app.

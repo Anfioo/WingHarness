@@ -121,6 +121,15 @@ tauri-plugin-process = "2.3.1"
 # Download-complete notifications for the moin engine. Registered in `lib.rs`
 # and allowed in `capabilities/default.json` (`notification:default`).
 tauri-plugin-notification = "2"
+# Development-only instrumentation, registered under `#[cfg(debug_assertions)]`
+# in `lib.rs`: the resource monitor (devdeck), CrabNebula DevTools and the
+# tauri-pilot UI-testing bridge. The dependency is unconditional so the plugin
+# permissions stay resolvable in every profile; release builds never reference
+# the plugins, so the linker drops their code and the shipped binary is
+# unchanged.
+tauri-plugin-devdeck = "1.0.0"
+tauri-plugin-devtools = "2.2.3"
+tauri-plugin-pilot = "0.8.2"
 serde = { version = "1", features = ["derive"] }
 # preserve_order keeps insertion order (via indexmap) when rewriting JSON configs.
 serde_json = { version = "1", features = ["preserve_order"] }

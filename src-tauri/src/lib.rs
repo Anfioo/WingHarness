@@ -13,9 +13,36 @@ mod sidebar;
 mod theme;
 use tauri::Manager;
 
+// The three development plugins are referenced only in debug builds, so Cargo's
+// unused-dependency lint reports them in a release build. Naming them here
+// satisfies the lint without keeping any of their code in the binary.
+#[cfg(not(debug_assertions))]
+use tauri_plugin_devdeck as _;
+#[cfg(not(debug_assertions))]
+use tauri_plugin_devtools as _;
+#[cfg(not(debug_assertions))]
+use tauri_plugin_pilot as _;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
+    // Development-only instrumentation: the resource monitor, CrabNebula
+    // DevTools and the tauri-pilot bridge. Registration is what keeps them out
+    // of release builds — nothing here is referenced when debug assertions are
+    // off, so the linker leaves all three crates out of the binary. `devtools`
+    // is initialised before the builder because it installs the tracing
+    // subscriber the plugin reads from.
+    #[cfg(debug_assertions)]
+    let devtools = tauri_plugin_devtools::init();
+
+    let builder = tauri::Builder::default();
+
+    #[cfg(debug_assertions)]
+    let builder = builder
+        .plugin(devtools)
+        .plugin(tauri_plugin_devdeck::init())
+        .plugin(tauri_plugin_pilot::init());
+
+    let builder = builder
         .setup(|app| {
             // Hand the std-only modules the real config directory, so they do
             // not have to guess at `%APPDATA%`. MCP Hub hangs its own files off
