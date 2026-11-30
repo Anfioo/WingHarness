@@ -79,6 +79,7 @@ functions and types — it is the only thing components import:
 | `file-preview` | metadata and raw bytes for the preview page, read from the `root` the caller passes |
 | `fonts` | enumerating installed font families |
 | `local-shell` | the terminal's pseudo-console, and its font list |
+| `memory` | the title bar's process-tree memory figure and its working-set cleanup |
 | `moin` | 29 commands for HTTP downloads, queue actions, categories, settings, aria2 detection and extension RPC |
 | `notes` | the Markdown store |
 | `one-mail` | 32 commands for accounts and folders, conversation and message reading, sync, compose / outbox and settings |

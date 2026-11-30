@@ -391,6 +391,8 @@
     "allow-md-editor-session-set",
     "allow-md-editor-settings-get",
     "allow-md-editor-settings-set",
+    "allow-memory-status",
+    "allow-memory-trim",
     "allow-mise-action-run",
     "allow-mise-config-preview-edit",
     "allow-mise-config-save",

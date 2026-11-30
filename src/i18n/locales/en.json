@@ -32,6 +32,13 @@
     "en": "English",
     "zh": "中文"
   },
+  "memory": {
+    "hint": "Memory used by WingHarness and its child processes",
+    "clean": "Clean memory",
+    "freed": "Released {{size}}.",
+    "nothingToFree": "Nothing could be released.",
+    "failed": "Memory cleanup failed."
+  },
   "windowMenu": {
     "copy": "Copy",
     "selectAll": "Select All",

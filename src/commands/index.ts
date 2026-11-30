@@ -201,6 +201,8 @@ export {
   localShellWrite,
   listLocalShellFonts,
 } from "./services/local-shell";
+export { memoryStatus, memoryTrim } from "./services/memory";
+export type { MemoryStatus, MemoryTrim } from "./services/memory";
 export { themeFontsCss } from "./services/theme";
 export {
   sidebarGet,

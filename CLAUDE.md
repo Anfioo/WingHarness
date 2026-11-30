@@ -153,6 +153,7 @@ Features — one per directory under `docs/features/`, each with a `.zh-CN.md`:
 - [GIT.md](./docs/features/GIT.md) — the local Git client
 - [MCP_HUB.md](./docs/features/MCP_HUB.md) — the local MCP gateway
 - [MD_EDITOR.md](./docs/features/MD_EDITOR.md) — the multi-tab Markdown editor
+- [MEMORY.md](./docs/features/MEMORY.md) — the title bar's memory figure and its working-set cleanup
 - [MISE.md](./docs/features/MISE.md) — the mise runtime, tools, project coverage and configuration editing
 - [NOTES.md](./docs/features/NOTES.md) — Markdown notes in the data directory
 - [ONE_MAIL.md](./docs/features/ONE_MAIL.md) — IMAP/SMTP accounts, sync, person-centric conversations, sanitized reading, compose and the outbox

@@ -38,6 +38,7 @@ its own; `all_commands!` in `src/invoke.rs` is the authoritative total):
 | `commands/file_preview.rs` (over the crate) | `preview_metadata`, `preview_bytes` | 2 |
 | `fonts/mod.rs` | `fonts_list` | 1 |
 | `commands/local_shell.rs` | `local_shell_kill`, `local_shell_list_fonts`, `local_shell_resize`, `local_shell_start`, `local_shell_write` | 5 |
+| `commands/memory.rs` | `memory_status`, `memory_trim` — the title bar's process-tree memory read and working-set cleanup | 2 |
 | `commands/notes.rs` | `notes_delete`, `notes_list`, `notes_mkdir`, `notes_rename`, `notes_write` | 5 |
 | `commands/project_fs.rs` | `project_delete`, `project_info`, `project_mkdir`, `project_move`, `project_read`, `project_tree`, `project_write` — each takes the project `root` as its first argument | 7 |
 | `commands/projects.rs` | `project_active`, `project_forget`, `project_recent_list`, `project_remember`, `project_set_active` | 5 |

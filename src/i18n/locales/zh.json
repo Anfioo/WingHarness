@@ -32,6 +32,13 @@
     "en": "English",
     "zh": "中文"
   },
+  "memory": {
+    "hint": "WingHarness 及其子进程占用的内存",
+    "clean": "清理内存",
+    "freed": "已释放 {{size}}。",
+    "nothingToFree": "没有可释放的内存。",
+    "failed": "清理内存失败。"
+  },
   "windowMenu": {
     "copy": "复制",
     "selectAll": "全选",

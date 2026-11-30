@@ -345,6 +345,8 @@ const COMMANDS: &[&str] = &[
     "md_editor_session_set",
     "md_editor_settings_get",
     "md_editor_settings_set",
+    "memory_status",
+    "memory_trim",
     "mise_action_run",
     "mise_config_preview_edit",
     "mise_config_save",

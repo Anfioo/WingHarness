@@ -429,6 +429,8 @@ macro_rules! all_commands {
             crate::commands::local_shell::local_shell_resize,
             crate::commands::local_shell::local_shell_start,
             crate::commands::local_shell::local_shell_write,
+            crate::commands::memory::memory_status,
+            crate::commands::memory::memory_trim,
             crate::commands::notes::notes_delete,
             crate::commands::notes::notes_list,
             crate::commands::notes::notes_mkdir,
