@@ -2,13 +2,20 @@ const vault = {
   title: "Vault",
   subtitle:
     "Server, mail, database and FRP credentials are encrypted on this machine. Unlock the vault to view them.",
+  badge: {
+    inVault: "In vault",
+    unlocked: "Unlocked",
+    locked: "Locked",
+    openHint: "Open this credential in the vault window",
+  },
   action: {
     lock: "Lock",
     forgetDevice: "Forget this device",
   },
   locked: {
-    title: "The vault is locked",
-    description: "Enter the vault password to see the saved credentials.",
+    title: "Unlock the vault",
+    description:
+      "Enter the vault password to see the saved credentials. This window stays unlocked until you close it.",
     password: "Vault password",
     unlock: "Unlock",
     forgot: "Forgot the password?",

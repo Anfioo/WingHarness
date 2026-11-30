@@ -429,7 +429,10 @@
     "modeStandalone": "单机",
     "modeNetworked": "联网",
     "modeSaved": "运行模式已保存。",
-    "modeSaveFailed": "保存运行模式失败。"
+    "modeSaveFailed": "保存运行模式失败。",
+    "vaultLabel": "凭据保险库",
+    "vaultHint": "服务器、邮件、数据库与 FRP 的密码和密钥加密保存在同一个文件中。",
+    "openVault": "打开保险库"
   },
   "plugins": {
     "title": "插件",

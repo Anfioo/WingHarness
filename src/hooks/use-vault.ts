@@ -19,9 +19,9 @@ export type VaultController = {
   error: string | null;
   refresh: () => Promise<void>;
   lock: (forget?: boolean) => Promise<void>;
-  reveal: (id: string, password: string) => Promise<string>;
-  setEntry: (input: VaultSetInput, password?: string | null) => Promise<void>;
-  removeEntry: (id: string, password?: string | null) => Promise<void>;
+  reveal: (id: string) => Promise<string>;
+  setEntry: (input: VaultSetInput) => Promise<void>;
+  removeEntry: (id: string) => Promise<void>;
   touch: () => void;
 };
 
@@ -45,7 +45,7 @@ export function useVault(): VaultController {
     try {
       const nextStatus = await vaultStatus();
       setStatus(nextStatus);
-      if (!nextStatus.unlocked) {
+      if (!nextStatus.session) {
         setEntries([]);
       } else {
         setEntries(await vaultList());
@@ -67,7 +67,7 @@ export function useVault(): VaultController {
         if (!alive) return;
         setEntries([]);
         setStatus((current) =>
-          current ? { ...current, unlocked: false, idleDeadline: null } : current
+          current ? { ...current, unlocked: false, session: false, idleDeadline: null } : current
         );
         void refresh();
       }),
@@ -88,22 +88,19 @@ export function useVault(): VaultController {
     setError(null);
   }, []);
 
-  const reveal = useCallback(
-    async (id: string, password: string) => (await vaultReveal(id, password)).value,
-    []
-  );
+  const reveal = useCallback(async (id: string) => (await vaultReveal(id)).value, []);
 
   const setEntry = useCallback(
-    async (input: VaultSetInput, password?: string | null) => {
-      await vaultSet(input, password);
+    async (input: VaultSetInput) => {
+      await vaultSet(input);
       await refresh();
     },
     [refresh]
   );
 
   const removeEntry = useCallback(
-    async (id: string, password?: string | null) => {
-      await vaultRemove(id, password);
+    async (id: string) => {
+      await vaultRemove(id);
       await refresh();
     },
     [refresh]

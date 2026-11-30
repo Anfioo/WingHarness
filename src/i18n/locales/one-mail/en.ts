@@ -44,6 +44,8 @@ const oneMail = {
     password: "Password or app password",
     passwordKeep: "Leave empty to keep the stored password.",
     passwordPlaceholder: "••••••",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     appPasswordHint:
       "This provider needs an app-specific password or authorization code, not your login password.",
     imapHost: "IMAP host",

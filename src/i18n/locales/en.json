@@ -431,7 +431,10 @@
     "modeStandalone": "Standalone",
     "modeNetworked": "Networked",
     "modeSaved": "Run mode saved.",
-    "modeSaveFailed": "Failed to save the run mode."
+    "modeSaveFailed": "Failed to save the run mode.",
+    "vaultLabel": "Credential vault",
+    "vaultHint": "Server, mail, database and FRP passwords and keys are kept in one encrypted file.",
+    "openVault": "Open vault"
   },
   "plugins": {
     "title": "Plugins",

@@ -32,9 +32,11 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { VaultEntryBadge } from "@/components/vault/vault-entry-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { frpFailureKey } from "@/lib/frp/format";
+import { openVaultWindow } from "@/lib/vault-window";
 
 const DEFAULT_LOCAL_IP = "127.0.0.1";
 const NAME_MAX_CHARS = 80;
@@ -262,6 +264,7 @@ export function TunnelFormDialog({
 
   const editing = tunnel !== null;
   const keepsStoredSecret = editing && (tunnel?.hasSecretKey ?? false) && isSecretType(type);
+  const secretEntry = tunnel ? `frp:${tunnel.id}:secretKey` : undefined;
 
   const validate = (): boolean => {
     const next: FieldErrors = {};
@@ -517,7 +520,10 @@ export function TunnelFormDialog({
           {isSecretType(type) && (
             <>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="frp-tunnel-secret">{t("frp.tunnelForm.secretKey")}</Label>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="frp-tunnel-secret">{t("frp.tunnelForm.secretKey")}</Label>
+                  {keepsStoredSecret && <VaultEntryBadge entryId={secretEntry} interactive />}
+                </div>
                 <div className="relative">
                   <Input
                     id="frp-tunnel-secret"
@@ -535,12 +541,26 @@ export function TunnelFormDialog({
                     size="icon-xs"
                     className="absolute top-1/2 right-1.5 -translate-y-1/2"
                     aria-label={
-                      showSecret ? t("frp.tunnelForm.hideSecret") : t("frp.tunnelForm.showSecret")
+                      keepsStoredSecret && !secretKey
+                        ? t("vault.badge.openHint")
+                        : showSecret
+                          ? t("frp.tunnelForm.hideSecret")
+                          : t("frp.tunnelForm.showSecret")
                     }
                     title={
-                      showSecret ? t("frp.tunnelForm.hideSecret") : t("frp.tunnelForm.showSecret")
+                      keepsStoredSecret && !secretKey
+                        ? t("vault.badge.openHint")
+                        : showSecret
+                          ? t("frp.tunnelForm.hideSecret")
+                          : t("frp.tunnelForm.showSecret")
                     }
-                    onClick={() => setShowSecret((current) => !current)}
+                    onClick={() => {
+                      if (keepsStoredSecret && !secretKey) {
+                        void openVaultWindow(secretEntry);
+                        return;
+                      }
+                      setShowSecret((current) => !current);
+                    }}
                   >
                     {showSecret ? <EyeOff /> : <Eye />}
                   </Button>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Eye, EyeOff, Loader2, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { frpProfileCreate, frpProfileUpdate } from "@/commands/services/frp";
 import {
@@ -10,7 +10,6 @@ import {
   type RuntimePolicy,
   type RuntimeView,
 } from "@/commands/services/frp/types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -30,10 +29,12 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { VaultEntryBadge } from "@/components/vault/vault-entry-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { formatVersion, frpFailureKey } from "@/lib/frp/format";
 import { cn } from "@/lib/utils";
+import { openVaultWindow } from "@/lib/vault-window";
 
 const DEFAULT_PORT = 7000;
 const NAME_MAX_LENGTH = 80;
@@ -225,6 +226,7 @@ export function ServerFormDialog({
 
   const editing = profile !== null;
   const hasToken = (profile?.hasToken ?? false) && !clearedToken;
+  const tokenEntry = profile ? `frp:${profile.id}:token` : undefined;
 
   const changeRuntimePolicy = (value: RuntimePolicy) => {
     setRuntimePolicy(value);
@@ -284,12 +286,7 @@ export function ServerFormDialog({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Label htmlFor="frp-profile-token">{t("frp.serverForm.token")}</Label>
-                {hasToken && (
-                  <Badge variant="outline" className="gap-1 text-[11px]">
-                    <ShieldCheck />
-                    {t("frp.serverForm.inVault", { defaultValue: "In vault" })}
-                  </Badge>
-                )}
+                {hasToken && <VaultEntryBadge entryId={tokenEntry} interactive />}
               </div>
               {hasToken && (
                 <Button
@@ -325,10 +322,26 @@ export function ServerFormDialog({
                 size="icon-xs"
                 className="absolute top-1/2 right-1.5 -translate-y-1/2"
                 aria-label={
-                  showToken ? t("frp.serverForm.hideToken") : t("frp.serverForm.showToken")
+                  hasToken && !token.trim()
+                    ? t("vault.badge.openHint")
+                    : showToken
+                      ? t("frp.serverForm.hideToken")
+                      : t("frp.serverForm.showToken")
                 }
-                title={showToken ? t("frp.serverForm.hideToken") : t("frp.serverForm.showToken")}
-                onClick={() => setShowToken((current) => !current)}
+                title={
+                  hasToken && !token.trim()
+                    ? t("vault.badge.openHint")
+                    : showToken
+                      ? t("frp.serverForm.hideToken")
+                      : t("frp.serverForm.showToken")
+                }
+                onClick={() => {
+                  if (hasToken && !token.trim()) {
+                    void openVaultWindow(tokenEntry);
+                    return;
+                  }
+                  setShowToken((current) => !current);
+                }}
               >
                 {showToken ? <EyeOff /> : <Eye />}
               </Button>

@@ -7,13 +7,21 @@ const MODULE_ORDER: VaultModule[] = ["servers", "mail", "database", "frp"];
 
 type VaultEntryListProps = {
   entries: VaultEntryView[];
-  onReveal: (id: string, password: string) => Promise<string>;
-  onSave: (input: VaultSetInput, password: string | null) => Promise<void>;
-  onRemove: (id: string, password: string | null) => Promise<void>;
+  /** The entry a module form asked this window to point at, if any. */
+  highlightId: string | null;
+  onReveal: (id: string) => Promise<string>;
+  onSave: (input: VaultSetInput) => Promise<void>;
+  onRemove: (id: string) => Promise<void>;
 };
 
 /** The unlocked vault, grouped by the module that owns each credential. */
-export function VaultEntryList({ entries, onReveal, onSave, onRemove }: VaultEntryListProps) {
+export function VaultEntryList({
+  entries,
+  highlightId,
+  onReveal,
+  onSave,
+  onRemove,
+}: VaultEntryListProps) {
   const { t } = useAppTranslation();
 
   return (
@@ -31,6 +39,7 @@ export function VaultEntryList({ entries, onReveal, onSave, onRemove }: VaultEnt
                 <VaultEntryRow
                   key={entry.id}
                   entry={entry}
+                  highlighted={entry.id === highlightId}
                   onReveal={onReveal}
                   onSave={onSave}
                   onRemove={onRemove}

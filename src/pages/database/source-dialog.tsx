@@ -32,9 +32,11 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { VaultEntryBadge } from "@/components/vault/vault-entry-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { cn } from "@/lib/utils";
+import { openVaultWindow } from "@/lib/vault-window";
 import { databaseErrorKey, urlWithoutPassword } from "./model";
 import { vendorById, vendorOptions, vendorUrlPrefix } from "./vendors";
 
@@ -291,6 +293,8 @@ export function SourceDialog({
   };
 
   const editing = source !== null;
+  const storedPassword = editing && hasSavedPassword;
+  const passwordEntry = editing && source ? `database:${source.id}:password` : undefined;
   const sqlite = draft.driver === "sqlite";
   // An unknown vendor id (a preset dropped since the source was saved) reads as
   // a custom setup; the stored value is left alone until the user picks one.
@@ -496,7 +500,10 @@ export function SourceDialog({
               )}
 
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="database-form-password">{t("database.form.password")}</Label>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="database-form-password">{t("database.form.password")}</Label>
+                  {storedPassword && <VaultEntryBadge entryId={passwordEntry} interactive />}
+                </div>
                 <div className="relative">
                   <Input
                     id="database-form-password"
@@ -506,7 +513,7 @@ export function SourceDialog({
                     className="pr-10"
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder={
-                      draft.savePassword || (editing && hasSavedPassword)
+                      draft.savePassword || storedPassword
                         ? t("database.form.passwordSaved")
                         : undefined
                     }
@@ -517,13 +524,22 @@ export function SourceDialog({
                     size="icon-xs"
                     className="absolute top-1/2 right-1.5 -translate-y-1/2"
                     aria-label={
-                      showPassword
-                        ? t("database.form.hidePassword")
-                        : t("database.form.showPassword")
+                      storedPassword && !password
+                        ? t("vault.badge.openHint")
+                        : showPassword
+                          ? t("database.form.hidePassword")
+                          : t("database.form.showPassword")
                     }
-                    onClick={() => setShowPassword((current) => !current)}
+                    title={storedPassword && !password ? t("vault.badge.openHint") : undefined}
+                    onClick={() => {
+                      if (storedPassword && !password) {
+                        void openVaultWindow(passwordEntry);
+                        return;
+                      }
+                      setShowPassword((current) => !current);
+                    }}
                   >
-                    {showPassword ? <EyeOff /> : <Eye />}
+                    {showPassword && password ? <EyeOff /> : <Eye />}
                   </Button>
                 </div>
                 <div className="flex items-center gap-2">

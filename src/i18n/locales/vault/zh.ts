@@ -1,13 +1,19 @@
 const vault = {
   title: "保险库",
   subtitle: "服务器、邮件、数据库与 FRP 的凭据在本机加密保存，解锁后才能查看。",
+  badge: {
+    inVault: "已存入保险库",
+    unlocked: "已解锁",
+    locked: "未解锁",
+    openHint: "在保险库窗口中打开此凭据",
+  },
   action: {
     lock: "锁定",
     forgetDevice: "忘记本机密钥",
   },
   locked: {
-    title: "保险库已锁定",
-    description: "输入保险库密码以查看已保存的凭据。",
+    title: "解锁保险库",
+    description: "输入保险库密码以查看已保存的凭据。本窗口会保持解锁，直到关闭。",
     password: "保险库密码",
     unlock: "解锁",
     forgot: "忘记密码？",

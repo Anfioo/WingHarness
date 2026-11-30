@@ -1,10 +1,10 @@
 //! The process-wide vault engine.
 //!
 //! One [`VaultEngine`] owns the data directory, the in-memory unlocked state and
-//! the 120-second reveal window. The root crate calls [`init`] once from
-//! `.setup()`; module crates reach the same engine through the free
-//! [`secret`] / [`set_secret`] / [`remove_owner`] functions, so no module has to
-//! hold Tauri state.
+//! the window session that authorizes viewing and editing entries. The root
+//! crate calls [`init`] once from `.setup()`; module crates reach the same
+//! engine through the free [`secret`] / [`set_secret`] / [`remove_owner`]
+//! functions, so no module has to hold Tauri state.
 //!
 //! ## Lock discipline
 //!
@@ -17,16 +17,18 @@
 //!
 //! `lock(false)` drops the key and every decrypted entry (their `Zeroizing`
 //! wrappers wipe them) but keeps the OS-keychain entry, so module reads can
-//! transparently unlock again with the stored key. The vault page's `list` and
-//! `reveal`, by contrast, never auto-unlock: the page shows the password form
-//! while locked, and viewing a plaintext always needs the password.
+//! transparently unlock again with the stored key. Viewing plaintext in the
+//! vault window is gated by a session bound to that window's label: the page
+//! never auto-unlocks, the session starts only when the user types the password
+//! there, and closing the window ends it without locking the vault for the
+//! modules.
 
 use std::collections::HashMap;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use zeroize::Zeroizing;
 
@@ -37,9 +39,6 @@ use crate::models::{
     entry_id, VaultEntry, VaultEntryView, VaultModule, VaultSetInput, VaultStatus,
 };
 use crate::store::{self, StoredVault};
-
-/// How long one successful `reveal` authorizes copy, edit and delete.
-const REVEAL_WINDOW: Duration = Duration::from_secs(120);
 
 /// Minimum length of a vault password, in characters.
 const MIN_PASSWORD_CHARS: usize = 12;
@@ -61,17 +60,10 @@ struct LockState {
     initialized: bool,
     unlocked: Option<Unlocked>,
     remembered: bool,
-}
-
-/// What authorizes a write to the vault.
-enum Auth<'a> {
-    /// A password the caller just supplied.
-    Password(&'a str),
-    /// The 120-second window a `reveal` opened.
-    Window,
-    /// A module-internal write; the vault merely has to be unlocked (or
-    /// auto-unlockable with the device key).
-    Internal,
+    /// The window label that unlocked the vault for viewing, if any. Bound to
+    /// one window: revealing and editing require it, and closing that window
+    /// clears it without locking the vault for the modules.
+    session: Option<String>,
 }
 
 /// The global engine.
@@ -85,8 +77,6 @@ pub struct VaultEngine {
     op_lock: Mutex<()>,
     /// Unix milliseconds of the last explicit activity.
     last_activity: AtomicI64,
-    /// Deadline of the 120-second reveal authorization window.
-    reveal_until: Mutex<Option<Instant>>,
     /// Fallback idle timeout in minutes; `vault_status` overrides it from config.
     auto_lock_minutes: AtomicU64,
 }
@@ -151,10 +141,10 @@ impl VaultEngine {
                 initialized,
                 unlocked: None,
                 remembered: false,
+                session: None,
             }),
             op_lock: Mutex::new(()),
             last_activity: AtomicI64::new(now_millis()),
-            reveal_until: Mutex::new(None),
             auto_lock_minutes: AtomicU64::new(auto_lock_minutes),
         }
     }
@@ -182,6 +172,7 @@ impl VaultEngine {
         Ok(VaultStatus {
             initialized: state.initialized,
             unlocked,
+            session: unlocked && state.session.is_some(),
             remembered: state.remembered,
             auto_lock_minutes: minutes,
             idle_deadline,
@@ -245,9 +236,9 @@ impl VaultEngine {
                 entries: HashMap::new(),
                 opened_at: now_millis(),
             });
+            state.session = None;
             state.remembered = false;
         }
-        self.clear_reveal();
         self.touch();
 
         if remember {
@@ -263,7 +254,6 @@ impl VaultEngine {
     pub fn unlock(&self, password: &str, remember: bool) -> VaultResult<VaultStatus> {
         let _guard = self.lock_operations()?;
         self.open_with_password(password)?;
-        self.clear_reveal();
         self.touch();
 
         if remember {
@@ -281,8 +271,8 @@ impl VaultEngine {
             let mut state = self.lock_state()?;
             // Dropping Unlocked wipes the key and every entry value.
             state.unlocked = None;
+            state.session = None;
         }
-        self.clear_reveal();
 
         if forget {
             if self.allow_keychain {
@@ -313,33 +303,48 @@ impl VaultEngine {
         Ok(views)
     }
 
-    pub fn reveal(&self, id: &str, password: &str) -> VaultResult<String> {
-        let header = {
+    pub fn reveal(&self, id: &str, window: &str) -> VaultResult<String> {
+        let value = {
             let state = self.lock_state()?;
             if !state.initialized {
                 return Err(VaultError::not_initialized());
             }
-            let unlocked = state.unlocked.as_ref().ok_or_else(VaultError::locked)?;
-            unlocked.header.clone()
-        };
-
-        // Derivation happens with no lock held.
-        let _key = crypto::verify_password(&header, password.as_bytes())?;
-
-        let (value, present) = {
-            let state = self.lock_state()?;
+            if state.session.as_deref() != Some(window) {
+                return Err(VaultError::locked());
+            }
             let unlocked = state.unlocked.as_ref().ok_or_else(VaultError::locked)?;
             match unlocked.entries.get(id) {
-                Some(entry) => (entry.value.to_string(), true),
-                None => (String::new(), false),
+                Some(entry) => entry.value.to_string(),
+                None => return Err(VaultError::not_found()),
             }
         };
-        if !present {
-            return Err(VaultError::not_found());
-        }
-        self.arm_reveal();
         self.touch();
         Ok(value)
+    }
+
+    /// Open the viewing session for one window. The caller has already proved
+    /// the password (init or unlock); the session is what later reveals and
+    /// edits in that same window rely on.
+    pub fn start_session(&self, window: &str) -> VaultResult<()> {
+        let mut state = self.lock_state()?;
+        if state.unlocked.is_none() {
+            return Err(VaultError::locked());
+        }
+        state.session = Some(window.to_string());
+        Ok(())
+    }
+
+    /// End the session of `window`, if it owns one. Closing the vault window
+    /// calls this; the vault itself may stay unlocked for the modules. Returns
+    /// whether a session was actually cleared.
+    pub fn end_session(&self, window: &str) -> bool {
+        match self.state.lock() {
+            Ok(mut state) if state.session.as_deref() == Some(window) => {
+                state.session = None;
+                true
+            }
+            _ => false,
+        }
     }
 
     pub fn secret(
@@ -369,21 +374,13 @@ impl VaultEngine {
 
     // --------------------------------------------------------------- writing
 
-    pub fn set(&self, input: VaultSetInput, password: Option<&str>) -> VaultResult<VaultEntryView> {
-        let auth = match password {
-            Some(password) => Auth::Password(password),
-            None => Auth::Window,
-        };
-        self.upsert(input, auth)
+    pub fn set(&self, input: VaultSetInput, window: &str) -> VaultResult<VaultEntryView> {
+        self.upsert(input, Some(window))
     }
 
-    pub fn remove(&self, id: &str, password: Option<&str>) -> VaultResult<()> {
-        let auth = match password {
-            Some(password) => Auth::Password(password),
-            None => Auth::Window,
-        };
+    pub fn remove(&self, id: &str, window: &str) -> VaultResult<()> {
         let _guard = self.lock_operations()?;
-        self.prepare_write(auth)?;
+        self.prepare_write(Some(window))?;
         let removed = self.delete_where(|entry| entry.id != id)?;
         if removed == 0 {
             return Err(VaultError::not_found());
@@ -439,7 +436,6 @@ impl VaultEngine {
                 opened_at: now_millis(),
             });
         }
-        self.clear_reveal();
         self.touch();
 
         if remember {
@@ -453,12 +449,12 @@ impl VaultEngine {
     }
 
     pub fn set_secret(&self, input: VaultSetInput) -> VaultResult<()> {
-        self.upsert(input, Auth::Internal).map(|_| ())
+        self.upsert(input, None).map(|_| ())
     }
 
     pub fn remove_secret(&self, module: VaultModule, owner: &str, field: &str) -> VaultResult<()> {
         let _guard = self.lock_operations()?;
-        self.prepare_write(Auth::Internal)?;
+        self.prepare_write(None)?;
         self.delete_where(|entry| {
             !(entry.module == module && entry.owner_id == owner && entry.field == field)
         })?;
@@ -467,7 +463,7 @@ impl VaultEngine {
 
     pub fn remove_owner(&self, module: VaultModule, owner: &str) -> VaultResult<()> {
         let _guard = self.lock_operations()?;
-        self.prepare_write(Auth::Internal)?;
+        self.prepare_write(None)?;
         self.delete_where(|entry| !(entry.module == module && entry.owner_id == owner))?;
         Ok(())
     }
@@ -512,14 +508,6 @@ impl VaultEngine {
 
     fn is_unlocked(&self) -> VaultResult<bool> {
         Ok(self.lock_state()?.unlocked.is_some())
-    }
-
-    fn current_header(&self) -> VaultResult<Option<Header>> {
-        Ok(self
-            .lock_state()?
-            .unlocked
-            .as_ref()
-            .map(|unlocked| unlocked.header.clone()))
     }
 
     fn engine_key(&self) -> VaultResult<Zeroizing<[u8; KEY_LEN]>> {
@@ -571,8 +559,12 @@ impl VaultEngine {
             // stays locked until the user types the password.
             Err(_) => return,
         };
-        self.set_remembered(true);
-        let _ = self.open_with_key(&Zeroizing::new(key));
+        // Only claim the device key works once it actually opened the file; a
+        // stale key must not offer the "reset with this device" flow.
+        match self.open_with_key(&Zeroizing::new(key)) {
+            Ok(()) => self.set_remembered(true),
+            Err(_) => self.set_remembered(false),
+        }
     }
 
     /// Best-effort unlock with the device key, used by module reads. A failure
@@ -596,9 +588,19 @@ impl VaultEngine {
         }
     }
 
-    fn prepare_write(&self, auth: Auth<'_>) -> VaultResult<()> {
-        match auth {
-            Auth::Internal => {
+    /// Authorize a write. `Some(window)` needs the viewing session of that
+    /// window; `None` is a module-internal write, which only needs an unlocked
+    /// vault (or the device key to unlock it).
+    fn prepare_write(&self, window: Option<&str>) -> VaultResult<()> {
+        match window {
+            Some(window) => {
+                let state = self.lock_state()?;
+                if state.unlocked.is_none() || state.session.as_deref() != Some(window) {
+                    return Err(VaultError::locked());
+                }
+                Ok(())
+            }
+            None => {
                 if self.is_unlocked()? {
                     return Ok(());
                 }
@@ -607,32 +609,12 @@ impl VaultEngine {
                 }
                 Err(VaultError::locked())
             }
-            Auth::Window => {
-                if !self.is_unlocked()? {
-                    return Err(VaultError::locked());
-                }
-                if !self.reveal_active() {
-                    return Err(VaultError::locked());
-                }
-                Ok(())
-            }
-            Auth::Password(password) => {
-                match self.current_header()? {
-                    Some(header) => {
-                        let _key = crypto::verify_password(&header, password.as_bytes())?;
-                    }
-                    None => self.open_with_password(password)?,
-                }
-                self.arm_reveal();
-                self.touch();
-                Ok(())
-            }
         }
     }
 
-    fn upsert(&self, input: VaultSetInput, auth: Auth<'_>) -> VaultResult<VaultEntryView> {
+    fn upsert(&self, input: VaultSetInput, window: Option<&str>) -> VaultResult<VaultEntryView> {
         let _guard = self.lock_operations()?;
-        self.prepare_write(auth)?;
+        self.prepare_write(window)?;
 
         let id = entry_id(input.module, &input.owner_id, &input.field);
         if let Some(requested) = &input.id {
@@ -671,7 +653,6 @@ impl VaultEngine {
         drop(ordered);
         store::save(&self.vault_file(), &header, &sealed)?;
         self.replace_state(key, header, entries)?;
-        self.arm_reveal();
         self.touch();
         Ok(view)
     }
@@ -697,7 +678,6 @@ impl VaultEngine {
         drop(ordered);
         store::save(&self.vault_file(), &header, &sealed)?;
         self.replace_state(key, header, std::mem::take(&mut kept))?;
-        self.arm_reveal();
         self.touch();
         Ok(removed)
     }
@@ -754,27 +734,6 @@ impl VaultEngine {
     fn set_remembered(&self, value: bool) {
         if let Ok(mut state) = self.state.lock() {
             state.remembered = value;
-        }
-    }
-
-    fn arm_reveal(&self) {
-        if let Ok(mut slot) = self.reveal_until.lock() {
-            *slot = Some(Instant::now() + REVEAL_WINDOW);
-        }
-    }
-
-    fn clear_reveal(&self) {
-        if let Ok(mut slot) = self.reveal_until.lock() {
-            *slot = None;
-        }
-    }
-
-    fn reveal_active(&self) -> bool {
-        match self.reveal_until.lock() {
-            Ok(slot) => slot
-                .map(|deadline| deadline > Instant::now())
-                .unwrap_or(false),
-            Err(_) => false,
         }
     }
 }
@@ -901,6 +860,8 @@ mod tests {
     use std::sync::atomic::AtomicU64;
 
     const PASSWORD: &str = "vault-test-password";
+    /// The window label the viewing session is bound to.
+    const SESSION: &str = "vault";
 
     static COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -952,14 +913,22 @@ mod tests {
     fn status_init_unlock_and_lock() {
         let (_scratch, engine) = engine("lifecycle");
         let status = engine.status().expect("status");
-        assert!(!status.initialized && !status.unlocked);
+        assert!(!status.initialized && !status.unlocked && !status.session);
 
         let status = engine.init_vault(PASSWORD, false).expect("init");
         assert!(status.initialized && status.unlocked);
+        assert!(
+            !status.session,
+            "creating the vault does not open a viewing session"
+        );
         assert!(!status.remembered);
+
+        engine.start_session(SESSION).expect("session");
+        assert!(engine.status().expect("status").session);
 
         let status = engine.lock(false).expect("lock");
         assert!(status.initialized && !status.unlocked);
+        assert!(!status.session);
 
         let error = engine.unlock("not-the-password", false).expect_err("wrong");
         assert_eq!(error.code, VaultErrorCode::WrongPassword);
@@ -967,6 +936,10 @@ mod tests {
 
         let status = engine.unlock(PASSWORD, false).expect("unlock");
         assert!(status.unlocked);
+        assert!(
+            !status.session,
+            "unlocking does not start a viewing session"
+        );
     }
 
     #[test]
@@ -1028,56 +1001,73 @@ mod tests {
     }
 
     #[test]
-    fn set_and_remove_need_a_password_or_the_reveal_window() {
+    fn set_and_remove_need_an_open_window_session() {
         let (_scratch, engine) = engine("authorization");
         engine.init_vault(PASSWORD, false).expect("init");
 
         let error = engine
-            .set(input("owner", "password", "v1"), None)
-            .expect_err("no window");
+            .set(input("owner", "password", "v1"), SESSION)
+            .expect_err("no session");
         assert_eq!(error.code, VaultErrorCode::Locked);
 
+        engine.start_session(SESSION).expect("session");
         let view = engine
-            .set(input("owner", "password", "v1"), Some(PASSWORD))
-            .expect("with password");
+            .set(input("owner", "password", "v1"), SESSION)
+            .expect("within session");
         assert_eq!(view.id, "servers:owner:password");
         assert_eq!(view.masked_value, crate::models::MASKED_VALUE);
         assert_eq!(engine.list().expect("list").len(), 1);
 
-        // The password armed the window, so a passwordless edit is allowed.
         engine
-            .set(input("owner", "password", "v2"), None)
-            .expect("within window");
+            .set(input("owner", "password", "v2"), SESSION)
+            .expect("another edit");
 
-        // Expire the window and the passwordless path stops working.
-        *engine.reveal_until.lock().unwrap() = Some(Instant::now() - Duration::from_secs(1));
+        // Closing the vault window ends the session but leaves the vault open
+        // for module reads.
+        engine.end_session(SESSION);
+        assert!(engine.status().expect("status").unlocked);
+        assert!(!engine.status().expect("status").session);
         let error = engine
-            .set(input("owner", "password", "v3"), None)
-            .expect_err("expired window");
+            .set(input("owner", "password", "v3"), SESSION)
+            .expect_err("session ended");
+        assert_eq!(error.code, VaultErrorCode::Locked);
+
+        // A session belongs to one window only.
+        engine.start_session(SESSION).expect("session");
+        let error = engine
+            .set(input("owner", "password", "v4"), "another-window")
+            .expect_err("other window");
         assert_eq!(error.code, VaultErrorCode::Locked);
     }
 
     #[test]
-    fn reveal_returns_the_value_and_always_needs_the_password() {
+    fn reveal_requires_an_open_window_session() {
         let (_scratch, engine) = engine("reveal");
         engine.init_vault(PASSWORD, false).expect("init");
+        engine.start_session(SESSION).expect("session");
         engine
-            .set(input("owner", "password", "s3cr3t"), Some(PASSWORD))
+            .set(input("owner", "password", "s3cr3t"), SESSION)
             .expect("set");
 
-        let error = engine
-            .reveal("servers:owner:password", "wrong")
-            .expect_err("wrong");
-        assert_eq!(error.code, VaultErrorCode::WrongPassword);
+        engine.end_session(SESSION);
         assert_eq!(
             engine
-                .reveal("servers:owner:password", PASSWORD)
+                .reveal("servers:owner:password", SESSION)
+                .expect_err("session ended")
+                .code,
+            VaultErrorCode::Locked
+        );
+
+        engine.start_session(SESSION).expect("session");
+        assert_eq!(
+            engine
+                .reveal("servers:owner:password", SESSION)
                 .expect("reveal"),
             "s3cr3t"
         );
         assert_eq!(
             engine
-                .reveal("servers:owner:missing", PASSWORD)
+                .reveal("servers:owner:missing", SESSION)
                 .expect_err("missing")
                 .code,
             VaultErrorCode::NotFound
@@ -1088,8 +1078,9 @@ mod tests {
     fn the_idle_timer_locks_an_open_vault() {
         let (_scratch, engine) = engine("idle");
         engine.init_vault(PASSWORD, false).expect("init");
+        engine.start_session(SESSION).expect("session");
         engine
-            .set(input("owner", "password", "value"), Some(PASSWORD))
+            .set(input("owner", "password", "value"), SESSION)
             .expect("set");
 
         engine
@@ -1097,7 +1088,8 @@ mod tests {
             .store(now_millis() - 11 * MINUTE_MILLIS, Ordering::Relaxed);
         assert!(!engine.idle_check(0).expect("never"));
         assert!(engine.idle_check(10).expect("idle"));
-        assert!(!engine.status().expect("status").unlocked);
+        let status = engine.status().expect("status");
+        assert!(!status.unlocked && !status.session);
         assert!(!engine.idle_check(10).expect("already locked"));
     }
 
@@ -1105,8 +1097,9 @@ mod tests {
     fn change_password_rotates_the_key() {
         let (_scratch, engine) = engine("change-password");
         engine.init_vault(PASSWORD, false).expect("init");
+        engine.start_session(SESSION).expect("session");
         engine
-            .set(input("owner", "password", "kept-value"), Some(PASSWORD))
+            .set(input("owner", "password", "kept-value"), SESSION)
             .expect("set");
 
         engine
@@ -1124,9 +1117,10 @@ mod tests {
         engine
             .unlock("a-brand-new-password", false)
             .expect("new password");
+        engine.start_session(SESSION).expect("session");
         assert_eq!(
             engine
-                .reveal("servers:owner:password", "a-brand-new-password")
+                .reveal("servers:owner:password", SESSION)
                 .expect("reveal"),
             "kept-value"
         );
@@ -1151,33 +1145,32 @@ mod tests {
     fn writes_are_deterministic_upserts() {
         let (_scratch, engine) = engine("upsert");
         engine.init_vault(PASSWORD, false).expect("init");
+        engine.start_session(SESSION).expect("session");
 
         let first = engine
-            .set(input("owner", "password", "first"), Some(PASSWORD))
+            .set(input("owner", "password", "first"), SESSION)
             .expect("first");
         let second = engine
-            .set(input("owner", "password", "second"), None)
+            .set(input("owner", "password", "second"), SESSION)
             .expect("second");
         assert_eq!(first.id, second.id);
         assert_eq!(engine.list().expect("list").len(), 1);
-        assert_eq!(
-            engine.reveal(&first.id, PASSWORD).expect("reveal"),
-            "second"
-        );
+        assert_eq!(engine.reveal(&first.id, SESSION).expect("reveal"), "second");
     }
 
     #[test]
     fn removing_an_owner_removes_only_that_owner() {
         let (_scratch, engine) = engine("remove-owner");
         engine.init_vault(PASSWORD, false).expect("init");
+        engine.start_session(SESSION).expect("session");
         engine
-            .set(input("owner-a", "password", "one"), Some(PASSWORD))
+            .set(input("owner-a", "password", "one"), SESSION)
             .expect("a password");
         engine
-            .set(input("owner-a", "passphrase", "two"), None)
+            .set(input("owner-a", "passphrase", "two"), SESSION)
             .expect("a passphrase");
         engine
-            .set(input("owner-b", "password", "three"), None)
+            .set(input("owner-b", "password", "three"), SESSION)
             .expect("b");
 
         engine
@@ -1197,11 +1190,12 @@ mod tests {
     fn removing_one_secret_keeps_the_others() {
         let (_scratch, engine) = engine("remove-secret");
         engine.init_vault(PASSWORD, false).expect("init");
+        engine.start_session(SESSION).expect("session");
         engine
-            .set(input("owner", "password", "one"), Some(PASSWORD))
+            .set(input("owner", "password", "one"), SESSION)
             .expect("password");
         engine
-            .set(input("owner", "passphrase", "two"), None)
+            .set(input("owner", "passphrase", "two"), SESSION)
             .expect("passphrase");
 
         engine
@@ -1220,15 +1214,16 @@ mod tests {
     fn a_user_remove_reports_a_missing_entry() {
         let (_scratch, engine) = engine("remove-user");
         engine.init_vault(PASSWORD, false).expect("init");
+        engine.start_session(SESSION).expect("session");
         engine
-            .set(input("owner", "password", "value"), Some(PASSWORD))
+            .set(input("owner", "password", "value"), SESSION)
             .expect("set");
 
         engine
-            .remove("servers:owner:password", None)
+            .remove("servers:owner:password", SESSION)
             .expect("remove");
         let error = engine
-            .remove("servers:owner:password", None)
+            .remove("servers:owner:password", SESSION)
             .expect_err("already gone");
         assert_eq!(error.code, VaultErrorCode::NotFound);
     }

@@ -251,7 +251,18 @@ pub fn run() {
     #[cfg(not(debug_assertions))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
-    let _builder = all_commands!(builder);
+    let _builder = all_commands!(builder).on_window_event(|window, event| {
+        // The vault window's viewing session lives exactly as long as the
+        // window. The vault itself may stay unlocked for the modules, so this
+        // only ends the session rather than locking it.
+        if matches!(event, tauri::WindowEvent::Destroyed) {
+            if let Some(vault) = vault_core::engine::try_global() {
+                if vault.end_session(window.label()) {
+                    let _ = window.app_handle().emit("vault:changed", serde_json::json!({}));
+                }
+            }
+        }
+    });
     let app = _builder
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

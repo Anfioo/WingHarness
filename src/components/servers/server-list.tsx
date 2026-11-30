@@ -5,13 +5,13 @@ import {
   Loader2,
   Pencil,
   Server,
-  ShieldCheck,
   SquareTerminal,
   Trash2,
 } from "lucide-react";
 import type { ConnectionState, ServerProfile } from "@/commands/services/servers/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { VaultEntryBadge } from "@/components/vault/vault-entry-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { formatEndpoint, formatRelativeTime } from "@/lib/servers/format";
 import { cn } from "@/lib/utils";
@@ -99,10 +99,7 @@ export function ServerList({
                     : t("servers.form.authKey", { defaultValue: "Private key" })}
                 </Badge>
                 {(profile.hasPassword || profile.hasPrivateKey || profile.hasPassphrase) && (
-                  <Badge variant="outline" className="gap-1 text-[11px]">
-                    <ShieldCheck />
-                    {t("servers.list.vaultBadge", { defaultValue: "In vault" })}
-                  </Badge>
+                  <VaultEntryBadge />
                 )}
                 <span
                   className={cn(

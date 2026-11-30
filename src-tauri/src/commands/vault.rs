@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, WebviewWindow};
 
 use vault_core::engine;
 use vault_core::error::{VaultError, VaultErrorCode, VaultResult};
@@ -14,6 +14,21 @@ use vault_core::models::{
     ModuleScan, VaultEntryView, VaultMigrationReport, VaultMigrationStatus, VaultModule,
     VaultReveal, VaultSetInput, VaultStatus,
 };
+
+/// The frontend label of the standalone vault window. A password entered in
+/// that window starts a viewing session bound to the label; closing the window
+/// clears it. Unlocking from another window (the global unlock dialog) does not
+/// open the viewing session.
+const VAULT_WINDOW_LABEL: &str = "vault";
+
+/// Start the viewing session when the caller is the vault window. Called after
+/// an operation that just proved the password there.
+fn open_viewing_session(window: &WebviewWindow) -> VaultResult<()> {
+    if window.label() == VAULT_WINDOW_LABEL {
+        engine::global()?.start_session(window.label())?;
+    }
+    Ok(())
+}
 
 /// The directory the database module keeps its data sources under.
 fn database_dir() -> PathBuf {
@@ -80,22 +95,26 @@ pub fn vault_status() -> VaultResult<VaultStatus> {
 pub fn vault_init(
     password: String,
     remember: bool,
+    window: WebviewWindow,
     app: AppHandle,
 ) -> VaultResult<VaultStatus> {
-    let status = engine::global()?.init_vault(&password, remember)?;
+    engine::global()?.init_vault(&password, remember)?;
+    open_viewing_session(&window)?;
     emit_changed(&app);
-    Ok(status)
+    engine::global()?.status_with_minutes(crate::config::load().vault.auto_lock_minutes)
 }
 
 #[tauri::command]
 pub fn vault_unlock(
     password: String,
     remember: bool,
+    window: WebviewWindow,
     app: AppHandle,
 ) -> VaultResult<VaultStatus> {
-    let status = engine::global()?.unlock(&password, remember)?;
+    engine::global()?.unlock(&password, remember)?;
+    open_viewing_session(&window)?;
     emit_changed(&app);
-    Ok(status)
+    engine::global()?.status_with_minutes(crate::config::load().vault.auto_lock_minutes)
 }
 
 #[tauri::command]
@@ -111,29 +130,25 @@ pub fn vault_list() -> VaultResult<Vec<VaultEntryView>> {
 }
 
 #[tauri::command]
-pub fn vault_reveal(id: String, password: String) -> VaultResult<VaultReveal> {
-    let value = engine::global()?.reveal(&id, &password)?;
+pub fn vault_reveal(id: String, window: WebviewWindow) -> VaultResult<VaultReveal> {
+    let value = engine::global()?.reveal(&id, window.label())?;
     Ok(VaultReveal { value })
 }
 
 #[tauri::command]
 pub fn vault_set(
     input: VaultSetInput,
-    password: Option<String>,
+    window: WebviewWindow,
     app: AppHandle,
 ) -> VaultResult<VaultEntryView> {
-    let view = engine::global()?.set(input, password.as_deref())?;
+    let view = engine::global()?.set(input, window.label())?;
     emit_changed(&app);
     Ok(view)
 }
 
 #[tauri::command]
-pub fn vault_remove(
-    id: String,
-    password: Option<String>,
-    app: AppHandle,
-) -> VaultResult<()> {
-    engine::global()?.remove(&id, password.as_deref())?;
+pub fn vault_remove(id: String, window: WebviewWindow, app: AppHandle) -> VaultResult<()> {
+    engine::global()?.remove(&id, window.label())?;
     emit_changed(&app);
     Ok(())
 }
@@ -143,11 +158,13 @@ pub fn vault_change_password(
     old_password: String,
     new_password: String,
     remember: bool,
+    window: WebviewWindow,
     app: AppHandle,
 ) -> VaultResult<VaultStatus> {
-    let status = engine::global()?.change_password(&old_password, &new_password, remember)?;
+    engine::global()?.change_password(&old_password, &new_password, remember)?;
+    open_viewing_session(&window)?;
     emit_changed(&app);
-    Ok(status)
+    engine::global()?.status_with_minutes(crate::config::load().vault.auto_lock_minutes)
 }
 
 #[tauri::command]

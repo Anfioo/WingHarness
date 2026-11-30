@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { KeyRound, Lock, Search } from "lucide-react";
 import { toast } from "sonner";
 import { getConfig, saveConfig, type ConfigView } from "@/commands";
 import { useVault } from "@/hooks/use-vault";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useRouter } from "@/lib/router";
+import { VAULT_FOCUS_EVENT } from "@/lib/vault-window";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,28 +17,76 @@ import { VaultEntryList } from "./vault-entry-list";
 import { VaultLockedView } from "./vault-locked-view";
 import { VaultSetupForm } from "./vault-setup-form";
 
+/** How long a focused entry stays highlighted. */
+const HIGHLIGHT_MS = 3_000;
+
 /**
- * The vault page: setup before there is a vault, the lock while it is locked,
- * and the credential list once it is open.
+ * The vault window: setup before there is a vault, the unlock gate until the
+ * password has been entered once in this window, and the credential list for
+ * the rest of the window's life.
  *
- * The list is the vault's whole content, so the page owns loading and the
- * search; a row owns its plaintext and the password prompt in front of it.
+ * The list is the vault's whole content, so the page owns loading, the search
+ * and the entry a module form asked it to point at; a row owns its plaintext.
  */
 export function VaultPage() {
   const { t } = useAppTranslation();
+  const { search } = useRouter();
   const vault = useVault();
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [config, setConfig] = useState<ConfigView | null>(null);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const status = vault.status;
-  const unlocked = Boolean(status?.unlocked);
+  const session = Boolean(status?.session);
+
+  // A module form that opened this window carries the entry in the URL; one
+  // that was already open sends the focus event instead.
+  useEffect(() => {
+    const focus = new URLSearchParams(search).get("focus");
+    if (focus) setFocusId(focus);
+  }, [search]);
+
+  useEffect(() => {
+    let alive = true;
+    const subscription = listen<string>(VAULT_FOCUS_EVENT, (event) => {
+      if (!alive || !event.payload) return;
+      setQuery("");
+      setFocusId(event.payload);
+    });
+    return () => {
+      alive = false;
+      subscription.then((stop) => stop());
+    };
+  }, []);
+
+  // The focus waits for the session and the list: a locked window stores it
+  // until the password has been entered, and a still-loading list until its
+  // entries arrive.
+  useEffect(() => {
+    if (!focusId || !session) return;
+    if (!vault.entries.some((entry) => entry.id === focusId)) return;
+    setQuery("");
+    setHighlightId(focusId);
+    setFocusId(null);
+  }, [focusId, session, vault.entries]);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const node = Array.from(document.querySelectorAll<HTMLElement>("[data-vault-entry]")).find(
+      (element) => element.dataset.vaultEntry === highlightId
+    );
+    node?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const timer = window.setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
+    return () => window.clearTimeout(timer);
+  }, [highlightId]);
 
   // The idle timeout is a config value, not vault state; it is read once the
   // vault opens and written back through the ordinary config command.
   useEffect(() => {
-    if (!unlocked) return;
+    if (!session) return;
     let alive = true;
     void getConfig()
       .then((view) => {
@@ -45,12 +96,12 @@ export function VaultPage() {
     return () => {
       alive = false;
     };
-  }, [unlocked]);
+  }, [session]);
 
   // A lock, whether manual or idle, also ends any password change in progress.
   useEffect(() => {
-    if (!unlocked) setChangingPassword(false);
-  }, [unlocked]);
+    if (!session) setChangingPassword(false);
+  }, [session]);
 
   const matches = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -96,7 +147,7 @@ export function VaultPage() {
           <h1 className="text-xl font-semibold">{t("vault.title")}</h1>
           <p className="text-muted-foreground text-sm">{t("vault.subtitle")}</p>
         </div>
-        {unlocked && (
+        {session && (
           <div className="flex flex-wrap items-center gap-2">
             <VaultAutoLockSelect
               value={config ? config.config.vault.autoLockMinutes : null}
@@ -141,7 +192,7 @@ export function VaultPage() {
         <p className="text-destructive text-sm">{t(vaultErrorKeyFromCode(vault.error))}</p>
       ) : !status?.initialized ? (
         <VaultSetupForm onCreated={() => void vault.refresh()} />
-      ) : !status.unlocked ? (
+      ) : !session ? (
         <VaultLockedView remembered={status.remembered} onUnlocked={() => void vault.refresh()} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -163,6 +214,7 @@ export function VaultPage() {
             ) : (
               <VaultEntryList
                 entries={matches}
+                highlightId={highlightId}
                 onReveal={vault.reveal}
                 onSave={vault.setEntry}
                 onRemove={vault.removeEntry}
@@ -172,7 +224,7 @@ export function VaultPage() {
         </div>
       )}
 
-      {status?.initialized && (
+      {status?.initialized && session && (
         <VaultChangePasswordDialog
           open={changingPassword}
           remembered={status.remembered}

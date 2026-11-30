@@ -42,6 +42,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { isActiveProcessState, StateBadge } from "@/components/frp/state-badge";
+import { VaultEntryBadge } from "@/components/vault/vault-entry-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { formatEndpoint, formatLatency, formatVersion, frpFailureKey } from "@/lib/frp/format";
@@ -262,7 +263,12 @@ export function ServerDetailDrawer({
             <div className="bg-muted/40 flex flex-col gap-1.5 rounded-lg p-3">
               <InfoRow label={t("frp.serverForm.name")}>{profile?.name ?? "—"}</InfoRow>
               <InfoRow label={t("frp.serverForm.token")}>
-                <span className="font-mono">{profile?.hasToken ? "••••••" : "—"}</span>
+                <span className="flex items-center gap-2">
+                  <span className="font-mono">{profile?.hasToken ? "••••••" : "—"}</span>
+                  {profile?.hasToken && (
+                    <VaultEntryBadge entryId={`frp:${profile.id}:token`} interactive />
+                  )}
+                </span>
               </InfoRow>
               <InfoRow label={t("frp.serverForm.reconnect")}>
                 {profile?.reconnectEnabled ? t("frp.common.enabled") : t("frp.common.disabled")}

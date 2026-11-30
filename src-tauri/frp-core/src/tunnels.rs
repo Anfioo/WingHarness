@@ -105,7 +105,11 @@ pub fn update(workspace: &mut Workspace, id: &str, input: &TunnelInput) -> FrpRe
             "secretKey",
             "STCP and XTCP tunnels require a secret key.",
         ));
-    } else if !matches!(normalized.options, TunnelOptions::Secret { .. }) {
+    } else if !matches!(normalized.options, TunnelOptions::Secret { .. })
+        && previous.has_secret_key
+    {
+        // Only a tunnel that actually had a secret key needs the vault here;
+        // changing an ordinary TCP/UDP/HTTP tunnel must not touch it.
         crate::secrets::clear_owner(id)?;
     }
 

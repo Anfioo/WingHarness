@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { vaultStatus } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useVaultUnlockState } from "@/hooks/use-vault-unlock";
-import { navigateApp } from "@/lib/router";
+import { openVaultWindow } from "@/lib/vault-window";
 import {
   Dialog,
   DialogContent,
@@ -21,8 +21,8 @@ import { vaultErrorKeyFromCode } from "@/components/vault/vault-error";
  *
  * `requestVaultUnlock()` opens it and waits; confirming or cancelling settles
  * every waiting call. Before the vault exists there is nothing to unlock, so it
- * sends the user to the vault page to create one instead of asking for a
- * password that cannot be right.
+ * opens the vault window to create one instead of asking for a password that
+ * cannot be right.
  */
 export function VaultUnlockDialog() {
   const { t } = useAppTranslation();
@@ -44,7 +44,7 @@ export function VaultUnlockDialog() {
 
   const setUp = () => {
     state.cancel();
-    navigateApp("/vault");
+    void openVaultWindow();
   };
 
   return (

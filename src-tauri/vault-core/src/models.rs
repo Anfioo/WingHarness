@@ -137,6 +137,10 @@ pub struct VaultEntryView {
 pub struct VaultStatus {
     pub initialized: bool,
     pub unlocked: bool,
+    /// The vault window that unlocked the vault for viewing still has its
+    /// session. Revealing and editing entries requires it; closing the window
+    /// clears it without locking the vault for the modules.
+    pub session: bool,
     /// A derived key is stored in the OS keychain for this device.
     pub remembered: bool,
     /// Idle timeout in minutes; `0` means never lock automatically.

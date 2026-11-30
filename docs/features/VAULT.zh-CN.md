@@ -2,15 +2,16 @@
 
 凭据保险库把四类功能的秘密集中保存在数据目录下的一个加密文件里：
 
-| 模块 | 保存的秘密 |
-|------|------------|
-| 服务器 | 档案的 `password`、私钥口令 `passphrase`、内嵌 `privateKey` |
-| 邮件 | 账号的 IMAP / SMTP 密码或授权码 |
+| 模块   | 保存的秘密                                                                   |
+| ------ | ---------------------------------------------------------------------------- |
+| 服务器 | 档案的 `password`、私钥口令 `passphrase`、内嵌 `privateKey`                  |
+| 邮件   | 账号的 IMAP / SMTP 密码或授权码                                              |
 | 数据库 | `secrets.json` 中已保存的密码，以及 URL-only 数据源 URL 里的 `user:password` |
-| FRP | 档案 `token` 与 STCP / XTCP 隧道的 `secretKey` |
+| FRP    | 档案 `token` 与 STCP / XTCP 隧道的 `secretKey`                               |
 
-入口是 **`/vault`**，属于主窗口内的页面，不新增窗口。全新布局把入口放在默认的
-`workspace` 分组；已有的自定义布局若没有引用该路由，会把它放进**其他**分组。
+入口是独立窗口 **`/vault-window`**，Tauri label 为 `vault`。它从
+**设置 → 数据 → 打开保险库** 进入；任何秘密字段的「已存入保险库」徽标或眼睛按钮
+也会打开该窗口，并指向对应条目。侧栏不再保留保险库入口。
 
 引擎是 workspace crate `src-tauri/vault-core`，不依赖 Tauri。根 crate 在启动时把
 数据目录交给它一次；四类模块通过它的自由函数读写秘密，自己不持有 Tauri 状态。
@@ -62,7 +63,8 @@ entry（每条凭据一条）
   安装包内不分发任何密钥。
 - **在此设备记住**把*派生密钥*（不是密码）存进 Windows 凭据管理器（service
   `WingHarnessVault`、account `vault-key`）。存在时启动即解锁，模块操作不再询问；
-  查看明文仍需密码。「锁定并忘记」（`vault_lock(forget = true)`）会删除该条目。
+  这一 OS 自动解锁不受保险库窗口影响：打开窗口仍然要输入一次密码。「锁定并忘记」
+  （`vault_lock(forget = true)`）会删除该条目。
 - **密码策略：** 至少 12 个字符，设置时输入两次。没有恢复密钥；OS 钥匙串条目丢失
   且密码忘记时，保险库无法打开。
 - **锁定**会清空密钥与所有已解密条目。手动锁定、空闲计时与应用退出都调用
@@ -71,9 +73,13 @@ entry（每条凭据一条）
   crate 每 30 秒检查一次，锁定时发出 `vault:locked`（`reason: "idle"`）；手动锁定
   发出 `reason: "manual"`。锁定时需要秘密的模块读取返回该模块的 `vault-locked`，
   前端弹出全局解锁对话框并重试一次。
-- **查看明文**（`vault_reveal`）始终要求密码，即使保险库已解锁。成功后打开 120 秒
-  授权窗口，窗口内编辑、删除条目不必再输密码。隐藏已显示的值或离开页面时立即清空
-  React 状态。
+- **窗口会话。** 在保险库窗口输入密码会开启一个绑定到该窗口 label 的查看会话。
+  窗口存续期间，查看、复制、编辑、删除条目都不再要求密码。关闭窗口只结束会话：
+  保险库对其他模块可能仍处于解锁状态（通过记住的设备密钥或空闲超时），再次打开
+  窗口需要重新输入一次密码。在其他窗口的全局解锁对话框里解锁**不会**开启保险库
+  窗口的会话。`vault_status.session` 报告该状态。
+- **查看明文**（`vault_reveal`）要求调用窗口持有会话，不再要求密码。已显示的明文
+  只留在行组件的 React 状态中；隐藏、锁定、窗口失去可见性或组件卸载都会清空它。
 
 ## 首次迁移
 
@@ -115,12 +121,12 @@ python .dev/Plans/vault/migrate_current_data.py
 
 ## 模块行为
 
-| 模块 | 列表 / 表单 | 写入 | 删除 |
-|------|-------------|------|------|
-| 服务器 | `hasPassword`、`hasPassphrase`、`hasPrivateKey`；字段显示 `••••••` 与「已存入保险库」徽标 | 省略或 `null` 保留已保存值，空串清除，有值替换；`copySecretsFrom` 由后端复制另一档案的条目 | 删除档案会清理其保险库条目 |
-| 邮件 | 账号表单的密码框留空；保险库说明文案解释这一点 | 空密码保留已保存值，非空则替换。编辑已有账号时空密码测试连接会使用保险库条目 | 删除账号会清理其条目 |
-| 数据库 | `hasSavedPassword` 来自保险库；URL 中的密码段隐藏 | `db_set_password` 写保险库；保存 URL-only 数据源时把 `user:password` 移入保险库，并把 URL 改成不含密码 | 删除数据源会清理其条目 |
-| FRP | `hasToken` / `hasSecretKey`；界面掩码两者 | token 省略或 `null` 保留，空串清除，有值替换；隧道 `secretKey` 省略时保留、提供时替换 | 删除档案或隧道会清理其条目 |
+| 模块   | 列表 / 表单                                                                                                                                                | 写入                                                                                                   | 删除                       |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------- |
+| 服务器 | `hasPassword`、`hasPassphrase`、`hasPrivateKey`；字段显示 `••••••`、「已存入保险库」徽标和保险库窗口是否已解锁。徽标与眼睛按钮会打开保险库窗口并指向该条目 | 省略或 `null` 保留已保存值，空串清除，有值替换；`copySecretsFrom` 由后端复制另一档案的条目             | 删除档案会清理其保险库条目 |
+| 邮件   | 账号表单的密码框留空；徽标与眼睛按钮会打开保险库窗口并指向该条目                                                                                           | 空密码保留已保存值，非空则替换。编辑已有账号时空密码测试连接会使用保险库条目                           | 删除账号会清理其条目       |
+| 数据库 | `hasSavedPassword` 来自保险库；URL 中的密码段隐藏。徽标与眼睛按钮会打开保险库窗口并指向该条目                                                              | `db_set_password` 写保险库；保存 URL-only 数据源时把 `user:password` 移入保险库，并把 URL 改成不含密码 | 删除数据源会清理其条目     |
+| FRP    | `hasToken` / `hasSecretKey`；界面掩码两者，并显示同样的徽标与眼睛按钮                                                                                      | token 省略或 `null` 保留，空串清除，有值替换；隧道 `secretKey` 省略时保留、提供时替换                  | 删除档案或隧道会清理其条目 |
 
 `frpc.toml` 永远不含秘密。生成文件引用 `{{ .Envs.WH_FRP_TOKEN }}` 与
 `{{ .Envs.WH_FRP_SECRET_<n> }}`，`frp_start` / `frp_verify` 通过子进程环境传入值。
@@ -153,11 +159,16 @@ python .dev/Plans/vault/migrate_current_data.py
 `vault_lock`、`vault_list`、`vault_reveal`、`vault_set`、`vault_remove`、
 `vault_change_password`、`vault_touch`、`vault_migration_status`、
 `vault_migrate`。`vault_status` 每次从 `config.json` 读取当前的
-`autoLockMinutes`，并用同一个值重算 `idleDeadline`。
+`autoLockMinutes`，并用同一个值重算 `idleDeadline`；它还报告 `session`。
 
-| 事件 | payload |
-|------|---------|
-| `vault:locked` | `{ reason: "manual" \| "idle" }` |
+`vault_init`、`vault_unlock` 与 `vault_change_password` 在调用方是 `vault` 窗口
+时开启查看会话。`vault_reveal`、`vault_set`、`vault_remove` 不再接收密码：后端
+校验调用窗口是否持有会话。根 crate 在 `vault` 窗口的
+`WindowEvent::Destroyed` 上结束会话并发出 `vault:changed`。
+
+| 事件            | payload                                                                |
+| --------------- | ---------------------------------------------------------------------- |
+| `vault:locked`  | `{ reason: "manual" \| "idle" }`                                       |
 | `vault:changed` | `{}`，在 init / unlock / set / remove / change-password / migrate 之后 |
 
 错误序列化为 `{ code, message, detail? }`，code 为：`not-initialized`、
@@ -172,7 +183,7 @@ python .dev/Plans/vault/migrate_current_data.py
 
 - `vault-core` 测试：加密往返、错误密码、篡改 header / 条目 / verifier / salt、
   截断、尾随字节、条目数与 KDF 边界拒绝、原子写不留 `.tmp`、`.bak` 轮换、改密码后
-  备份覆盖、版本拒绝、解锁 / 锁定 / 空闲 / 授权窗口 / 修改密码 / 确定性 upsert /
+  备份覆盖、版本拒绝、解锁 / 锁定 / 空闲 / 窗口会话 / 修改密码 / 确定性 upsert /
   删除 owner，以及共享测试向量。
 - 模块测试：明文迁移、幂等重试、锁定行为、列表响应不含秘密值、URL 密码拆分、
   `frpc.toml` 环境变量模板与从保险库读取秘密。
@@ -182,11 +193,11 @@ python .dev/Plans/vault/migrate_current_data.py
 
 手工验收（需要启动桌面应用、`frpc` 0.51+ 或真实外部服务，本次自动化未执行）：
 
-- 全新布局与已有布局中的侧栏位置，以及解锁 / 迁移对话框的交互。
+- 窗口位置、设置页入口、模块徽标的聚焦请求，以及解锁 / 迁移对话框的交互。
 - Windows 凭据管理器「记住 / 忘记」跨重启。
 - 使用保险库值完成真实 SSH、IMAP/SMTP、数据库与 FRP 连接。
 - 用环境变量模板运行 `frpc verify` 与真实 STCP/XTCP 隧道。
-- 手工浏览保险库页、复制、编辑、删除条目。
+- 手工浏览保险库窗口、复制、编辑、删除条目。
 
 合成迁移夹具（服务器、邮件、数据库与 FRP 的样本，使用哨兵值）生成的保险库可被
 Rust 读取；上一版密文保留在 `.bak`，没有 `.tmp` 残留，`secrets.json` 已删除，
@@ -198,10 +209,12 @@ Rust 读取；上一版密文保留在 `.bak`，没有 `.tmp` 残留，`secrets.
 - **崩溃转储。** Windows 错误报告可能抓取进程内存，包括正在显示的明文。应用在锁定
   时清零、日志不落值、不写明文临时文件，但无法阻止 OS 级转储。
 - **在此设备记住。** 任何能使用当前 Windows 账户的人都能让应用自动解锁模块操作；
-  查看明文仍需密码。忘记本机密钥可以提高边界。
+  查看明文仍需在每个保险库窗口输入一次密码。忘记本机密钥可以提高边界。
 - **豁免模块仍是明文**（见[豁免范围](#豁免范围)）；备份必须整体加密。
 - **剪贴板**可能被其他程序读取。页面会在 30 秒后尽力清空复制过的值，但不保证成功。
 - **React 状态与 DevTools。** 已显示的明文在隐藏前留在 React 状态中；release 构建
   没有 DevTools。
 - **遗留的 `privateKeyPath` 文件**会被读入保险库但留在磁盘上，因为它属于用户。
+- **打开的保险库窗口**会一直保留查看会话，直到关闭。关闭窗口结束查看权限，但不等于
+  锁定保险库：模块操作仍可能使用记住的设备密钥或已解锁状态，直到空闲超时。
 - **保险库密码**在 OS 钥匙串条目丢失后不可恢复；四类模块的凭据只能重新输入。

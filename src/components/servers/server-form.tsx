@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
-import { Eye, EyeOff, FolderOpen, KeyRound, Loader2, ShieldCheck, Trash2 } from "lucide-react";
+import { Eye, EyeOff, FolderOpen, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiReadTextFile } from "@/commands/services/api-client";
 import {
@@ -14,7 +14,6 @@ import type {
   ServerProfile,
   ServerProfileInput,
 } from "@/commands/services/servers/types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,9 +33,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { VaultEntryBadge } from "@/components/vault/vault-entry-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { isVaultLocked, withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
+import { openVaultWindow } from "@/lib/vault-window";
 
 const DEFAULT_PORT = 22;
 
@@ -60,17 +61,6 @@ export type ServerFormDialogProps = {
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return <p className="text-destructive text-xs">{message}</p>;
-}
-
-/** Marks a secret field whose value lives in the credential vault. */
-function VaultBadge() {
-  const { t } = useAppTranslation();
-  return (
-    <Badge variant="outline" className="gap-1 text-[11px]">
-      <ShieldCheck />
-      {t("servers.form.inVault", { defaultValue: "In vault" })}
-    </Badge>
-  );
 }
 
 /**
@@ -137,6 +127,9 @@ export function ServerFormDialog({
   const hasPassword = (profile?.hasPassword ?? false) && !cleared.password;
   const hasPassphrase = (profile?.hasPassphrase ?? false) && !cleared.passphrase;
   const hasPrivateKey = (profile?.hasPrivateKey ?? false) && !cleared.privateKey;
+  const passwordEntry = profile ? `servers:${profile.id}:password` : undefined;
+  const passphraseEntry = profile ? `servers:${profile.id}:passphrase` : undefined;
+  const privateKeyEntry = profile ? `servers:${profile.id}:privateKey` : undefined;
 
   const describeFailure = (error: unknown) => {
     if (isVaultLocked(error)) return t("vault.error.locked");
@@ -338,9 +331,21 @@ export function ServerFormDialog({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Label htmlFor="server-form-key">{t("servers.form.privateKey")}</Label>
-                    {hasPrivateKey && <VaultBadge />}
+                    {hasPrivateKey && <VaultEntryBadge entryId={privateKeyEntry} interactive />}
                   </div>
                   <div className="flex items-center gap-1">
+                    {hasPrivateKey && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        aria-label={t("vault.badge.openHint")}
+                        title={t("vault.badge.openHint")}
+                        onClick={() => void openVaultWindow(privateKeyEntry)}
+                      >
+                        <Eye />
+                      </Button>
+                    )}
                     {hasPrivateKey && (
                       <Button
                         type="button"
@@ -403,7 +408,7 @@ export function ServerFormDialog({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Label htmlFor="server-form-passphrase">{t("servers.form.passphrase")}</Label>
-                    {hasPassphrase && <VaultBadge />}
+                    {hasPassphrase && <VaultEntryBadge entryId={passphraseEntry} interactive />}
                   </div>
                   {hasPassphrase && (
                     <Button
@@ -434,11 +439,20 @@ export function ServerFormDialog({
                     size="icon-xs"
                     className="absolute top-1/2 right-1.5 -translate-y-1/2"
                     aria-label={
-                      showPassphrase
-                        ? t("servers.form.hideSecret", { defaultValue: "Hide secret" })
-                        : t("servers.form.showSecret", { defaultValue: "Show secret" })
+                      hasPassphrase && !passphrase
+                        ? t("vault.badge.openHint")
+                        : showPassphrase
+                          ? t("servers.form.hideSecret", { defaultValue: "Hide secret" })
+                          : t("servers.form.showSecret", { defaultValue: "Show secret" })
                     }
-                    onClick={() => setShowPassphrase((current) => !current)}
+                    title={hasPassphrase && !passphrase ? t("vault.badge.openHint") : undefined}
+                    onClick={() => {
+                      if (hasPassphrase && !passphrase) {
+                        void openVaultWindow(passphraseEntry);
+                        return;
+                      }
+                      setShowPassphrase((current) => !current);
+                    }}
                   >
                     {showPassphrase ? <EyeOff /> : <Eye />}
                   </Button>
@@ -456,7 +470,7 @@ export function ServerFormDialog({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Label htmlFor="server-form-password">{t("servers.form.password")}</Label>
-                  {hasPassword && <VaultBadge />}
+                  {hasPassword && <VaultEntryBadge entryId={passwordEntry} interactive />}
                 </div>
                 {hasPassword && (
                   <Button
@@ -487,11 +501,20 @@ export function ServerFormDialog({
                   size="icon-xs"
                   className="absolute top-1/2 right-1.5 -translate-y-1/2"
                   aria-label={
-                    showPassword
-                      ? t("servers.form.hideSecret", { defaultValue: "Hide secret" })
-                      : t("servers.form.showSecret", { defaultValue: "Show secret" })
+                    hasPassword && !password
+                      ? t("vault.badge.openHint")
+                      : showPassword
+                        ? t("servers.form.hideSecret", { defaultValue: "Hide secret" })
+                        : t("servers.form.showSecret", { defaultValue: "Show secret" })
                   }
-                  onClick={() => setShowPassword((current) => !current)}
+                  title={hasPassword && !password ? t("vault.badge.openHint") : undefined}
+                  onClick={() => {
+                    if (hasPassword && !password) {
+                      void openVaultWindow(passwordEntry);
+                      return;
+                    }
+                    setShowPassword((current) => !current);
+                  }}
                 >
                   {showPassword ? <EyeOff /> : <Eye />}
                 </Button>

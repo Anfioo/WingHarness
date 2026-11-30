@@ -19,6 +19,7 @@
     "server-manager",
     "database-*",
     "project-*",
+    "vault",
     "preview"
   ],
   "permissions": [

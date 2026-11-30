@@ -3,17 +3,17 @@
 The credential vault keeps the secrets of four features in one encrypted file
 under the data directory:
 
-| Module | Stored secrets |
-|--------|----------------|
-| Servers | profile `password`, key `passphrase`, inline `privateKey` |
-| Mail | account IMAP / SMTP password or app password |
+| Module   | Stored secrets                                                                   |
+| -------- | -------------------------------------------------------------------------------- |
+| Servers  | profile `password`, key `passphrase`, inline `privateKey`                        |
+| Mail     | account IMAP / SMTP password or app password                                     |
 | Database | saved `secrets.json` passwords and the `user:password` of a URL-only data source |
-| FRP | profile `token` and the `secretKey` of STCP / XTCP tunnels |
+| FRP      | profile `token` and the `secretKey` of STCP / XTCP tunnels                       |
 
-The feature is reached at **`/vault`**. The page is part of the main window; it
-adds no window of its own. The sidebar places it in the default `workspace`
-group for a fresh layout, and in **Other** for an existing custom layout,
-because a layout that does not reference the route puts it there.
+The feature is a standalone window at **`/vault-window`** with the Tauri label
+`vault`. It is opened from **Settings → Data → Open vault** (and from any secret
+field's "In vault" badge or eye button, which also points the window at that
+entry). It has no sidebar entry.
 
 The engine is a workspace crate, `src-tauri/vault-core`, with no Tauri
 dependency. The root crate hands it the data directory once at startup; the four
@@ -72,11 +72,12 @@ ciphertext.
 - **The master key is derived from the vault password.** The password and the
   `vault.whv` file are enough to open the vault on any machine; no key is
   shipped in the installer.
-- **Remember this device** stores the *derived key*, not the password, in the
+- **Remember this device** stores the _derived key_, not the password, in the
   Windows credential vault (service `WingHarnessVault`, account `vault-key`).
   When it is present the engine unlocks at startup and module operations work
-  without asking; viewing a secret still asks for the password. "Lock and
-  forget" (`vault_lock(forget = true)`) deletes the keychain entry.
+  without asking. That automatic unlock is unaffected by the vault window:
+  opening the window still asks for the password once. "Lock and forget"
+  (`vault_lock(forget = true)`) deletes the keychain entry.
 - **Password policy:** at least 12 characters, entered twice at setup. There is
   no recovery key. If the OS keychain entry is gone and the password is
   forgotten, the vault cannot be opened.
@@ -89,10 +90,18 @@ ciphertext.
   `reason: "manual"`. Module reads that need a secret while locked fail with
   the module's `vault-locked` error, and the frontend shows the global unlock
   dialog and retries the operation once.
-- **Reveal** (`vault_reveal`) always needs the password, even when the vault is
-  already unlocked. A successful reveal opens a 120-second window in which
-  editing and deleting entries do not need the password again. Hiding a revealed
-  value or leaving the page clears it from React state immediately.
+- **Window session.** Entering the password in the vault window opens a
+  viewing session bound to that window's label. For the rest of the window's
+  life, revealing, copying, editing and deleting entries need no further
+  password. Closing the window ends the session only: the vault may stay
+  unlocked for the modules (through the remembered device key or the idle
+  timeout), and opening the window again asks for the password once more.
+  Unlocking from the global dialog in another window does **not** open the
+  vault window's session. `vault_status.session` reports it.
+- **Reveal** (`vault_reveal`) requires the calling window's session, not a
+  password. The plaintext lives in the row's React state only while it is
+  shown; hiding, locking, the window losing visibility or the component going
+  away drops it.
 
 ## First migration
 
@@ -145,12 +154,12 @@ user's own file.
 
 ## Module behavior
 
-| Module | List / form | Writing | Deleting |
-|--------|-------------|---------|----------|
-| Servers | `hasPassword`, `hasPassphrase`, `hasPrivateKey`; the fields show `••••••` with an "In vault" badge | Omitted or `null` keeps the stored value, an empty string clears it, a value replaces it; `copySecretsFrom` duplicates another profile's entries in the backend | Deleting a profile removes its vault entries |
-| Mail | The account form leaves the password field empty; the vault notice explains it | An empty password keeps the stored one; a non-empty one replaces it. Testing an existing account with an empty password uses the vault entry | Deleting an account removes its entry |
-| Database | `hasSavedPassword` comes from the vault; the URL password segment is hidden | `db_set_password` writes the vault; saving a URL-only source moves any `user:password` into the vault and rewrites the URL without the password | Deleting a data source removes its entry |
-| FRP | `hasToken` / `hasSecretKey`; the UI masks both | A token omitted or `null` is kept, an empty string clears it, a value replaces it; a secret tunnel's `secretKey` is kept when omitted and replaced when supplied | Deleting a profile or tunnel removes its entries |
+| Module   | List / form                                                                                                                                                                                                | Writing                                                                                                                                                          | Deleting                                         |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Servers  | `hasPassword`, `hasPassphrase`, `hasPrivateKey`; the fields show `••••••`, the "In vault" badge and whether the vault window is unlocked. The badge and the eye button open the vault window at that entry | Omitted or `null` keeps the stored value, an empty string clears it, a value replaces it; `copySecretsFrom` duplicates another profile's entries in the backend  | Deleting a profile removes its vault entries     |
+| Mail     | The account form leaves the password field empty; the badge and eye button open the vault window at the stored entry                                                                                       | An empty password keeps the stored one; a non-empty one replaces it. Testing an existing account with an empty password uses the vault entry                     | Deleting an account removes its entry            |
+| Database | `hasSavedPassword` comes from the vault; the URL password segment is hidden. The badge and eye button open the vault window at the entry                                                                   | `db_set_password` writes the vault; saving a URL-only source moves any `user:password` into the vault and rewrites the URL without the password                  | Deleting a data source removes its entry         |
+| FRP      | `hasToken` / `hasSecretKey`; the UI masks both and shows the same badge and eye button                                                                                                                     | A token omitted or `null` is kept, an empty string clears it, a value replaces it; a secret tunnel's `secretKey` is kept when omitted and replaced when supplied | Deleting a profile or tunnel removes its entries |
 
 `frpc.toml` never contains a secret. The generated file references
 `{{ .Envs.WH_FRP_TOKEN }}` and `{{ .Envs.WH_FRP_SECRET_<n> }}`, and `frp_start` /
@@ -189,10 +198,17 @@ Twelve `vault_*` commands: `vault_status`, `vault_init`, `vault_unlock`,
 `vault_change_password`, `vault_touch`, `vault_migration_status`,
 `vault_migrate`. `vault_status` reads the current `autoLockMinutes` from
 `config.json` on every call and recomputes `idleDeadline` from the same value.
+It also reports `session`.
 
-| Event | Payload |
-|-------|---------|
-| `vault:locked` | `{ reason: "manual" \| "idle" }` |
+`vault_init`, `vault_unlock` and `vault_change_password` start the viewing
+session when the caller is the `vault` window. `vault_reveal`, `vault_set` and
+`vault_remove` take no password: the backend checks that the calling window owns
+the session. The root crate ends the session on the `vault` window's
+`WindowEvent::Destroyed` and emits `vault:changed`.
+
+| Event           | Payload                                                             |
+| --------------- | ------------------------------------------------------------------- |
+| `vault:locked`  | `{ reason: "manual" \| "idle" }`                                    |
 | `vault:changed` | `{}` after init / unlock / set / remove / change-password / migrate |
 
 Errors serialize as `{ code, message, detail? }` with these codes:
@@ -209,7 +225,7 @@ Automated coverage:
 - `vault-core` tests: crypto round trip, wrong password, tampered header /
   entry / verifier / salt, truncation, trailing bytes, entry-count and
   KDF-boundary rejection, atomic write without `.tmp`, `.bak` rotation, re-key
-  backup overwrite, version refusal, unlock / lock / idle / reveal window /
+  backup overwrite, version refusal, unlock / lock / idle / window session /
   change-password / deterministic upsert / owner removal, and the shared test
   vectors.
 - Module tests: plaintext migration, idempotent retry, locked-vault behavior,
@@ -222,12 +238,12 @@ Automated coverage:
 Manual checks (require starting the desktop app, `frpc` 0.51+ or real external
 services and were not run as part of the automation):
 
-- Sidebar placement in a fresh and an existing layout, and the unlock /
-  migration dialogs' interaction.
+- The window's placement, its Settings entry, the module badges' focus
+  requests, and the unlock / migration dialogs' interaction.
 - Windows credential-manager remember / forget across a restart.
 - A real SSH, IMAP/SMTP, database and FRP connection using vault values.
 - `frpc verify` and a live STCP/XTCP tunnel with the environment templates.
-- Reading the vault page, copying, editing and deleting entries by hand.
+- Reading the vault window, copying, editing and deleting entries by hand.
 
 The synthetic migration fixture (server, mail, database and FRP samples with
 sentinel values) produced a vault that the Rust reader opened, kept the previous
@@ -242,8 +258,8 @@ first start or by the repair script after the user confirms.
   a revealed value. The app zeroes secrets on lock, avoids logging them and
   writes no plaintext temporary files, but it cannot prevent an OS-level dump.
 - **Remember-this-device.** Anyone who can use the current Windows account can
-  let the app auto-unlock module operations; viewing a secret still needs the
-  password. Forgetting the device raises that boundary.
+  let the app auto-unlock module operations; viewing plaintext still needs the
+  password once per vault window. Forgetting the device raises that boundary.
 - **Excluded modules stay in plain text** (see [Exclusions](#exclusions));
   backups must encrypt the whole package.
 - **The clipboard** can be read by other programs. The page tries to clear a
@@ -252,5 +268,9 @@ first start or by the repair script after the user confirms.
   hidden; release builds have no DevTools.
 - **A legacy `privateKeyPath` file** is read into the vault but left on disk, as
   it belongs to the user.
+- **The open vault window** keeps its viewing session until it is closed.
+  Closing it ends viewing access but is not the same as locking the vault:
+  module operations may keep using the remembered device key or the unlocked
+  state until the idle timeout.
 - **The vault password** is unrecoverable once the OS keychain entry is gone;
   the four modules' credentials then have to be re-entered.

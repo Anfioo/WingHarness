@@ -14,6 +14,12 @@ export type VaultKind = "password" | "privateKey" | "passphrase" | "token" | "se
 export interface VaultStatus {
   initialized: boolean;
   unlocked: boolean;
+  /**
+   * The vault window that unlocked the vault for viewing still has its session.
+   * Revealing and editing entries requires it; closing that window ends it
+   * without locking the vault for the modules.
+   */
+  session: boolean;
   /** A derived key is stored in the OS keychain for this device. */
   remembered: boolean;
   /** Idle timeout in minutes; 0 means never lock automatically. */

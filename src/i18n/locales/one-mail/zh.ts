@@ -44,6 +44,8 @@ const oneMail = {
     password: "密码或授权码",
     passwordKeep: "留空表示保持原密码。",
     passwordPlaceholder: "••••••",
+    showPassword: "显示密码",
+    hidePassword: "隐藏密码",
     appPasswordHint: "该服务商需要使用应用专用密码或授权码，而不是登录密码。",
     imapHost: "IMAP 主机",
     imapPort: "IMAP 端口",
