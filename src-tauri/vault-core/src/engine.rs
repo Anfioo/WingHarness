@@ -1,37 +1,89 @@
 //! The process-wide vault engine.
 //!
-//! A0 ships a compiling stub: the global slot, the frozen method surface and the
-//! free functions module crates call. Every operation reports `not-implemented`
-//! until B1 fills in the unlocked state, the crypto and the store. From W1 on
-//! B1 owns the internals of this file; the public signatures and the module-level
-//! free functions are frozen.
+//! One [`VaultEngine`] owns the data directory, the in-memory unlocked state and
+//! the 120-second reveal window. The root crate calls [`init`] once from
+//! `.setup()`; module crates reach the same engine through the free
+//! [`secret`] / [`set_secret`] / [`remove_owner`] functions, so no module has to
+//! hold Tauri state.
+//!
+//! ## Lock discipline
+//!
+//! `state` only guards the in-memory values and is held for a few instructions
+//! at a time. Argon2 derivation, file IO and keychain calls happen outside it;
+//! `op_lock` serializes whole write operations so two concurrent updates cannot
+//! lose each other, and it is never held while `state` is held.
+//!
+//! ## Locking and automatic unlocking
+//!
+//! `lock(false)` drops the key and every decrypted entry (their `Zeroizing`
+//! wrappers wipe them) but keeps the OS-keychain entry, so module reads can
+//! transparently unlock again with the stored key. The vault page's `list` and
+//! `reveal`, by contrast, never auto-unlock: the page shows the password form
+//! while locked, and viewing a plaintext always needs the password.
 
+use std::collections::HashMap;
+use std::fmt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use zeroize::Zeroizing;
 
+use crate::crypto::{self, Header, KEY_LEN};
 use crate::error::{VaultError, VaultResult};
+use crate::keychain;
 use crate::models::{
-    VaultEntryView, VaultModule, VaultSetInput, VaultStatus,
+    entry_id, VaultEntry, VaultEntryView, VaultModule, VaultSetInput, VaultStatus,
 };
+use crate::store::{self, StoredVault};
 
-/// The in-memory lock state. B1 replaces this with the unlocked master key and
-/// the decrypted entries; the stub only tracks the two flags.
-#[allow(dead_code)]
-struct LockState {
-    initialized: bool,
-    unlocked: bool,
+/// How long one successful `reveal` authorizes copy, edit and delete.
+const REVEAL_WINDOW: Duration = Duration::from_secs(120);
+
+/// Minimum length of a vault password, in characters.
+const MIN_PASSWORD_CHARS: usize = 12;
+
+/// Milliseconds in one minute.
+const MINUTE_MILLIS: i64 = 60_000;
+
+/// The unlocked master key, header and decrypted entries.
+struct Unlocked {
+    key: Zeroizing<[u8; KEY_LEN]>,
+    header: Header,
+    entries: HashMap<String, VaultEntry>,
+    /// Unix milliseconds when this session was opened.
+    #[allow(dead_code)]
+    opened_at: i64,
 }
 
-/// The global engine. The fields are the state B1 fills in; the stub keeps them
-/// so the type and its synchronization are already right.
-#[allow(dead_code)]
+struct LockState {
+    initialized: bool,
+    unlocked: Option<Unlocked>,
+    remembered: bool,
+}
+
+/// What authorizes a write to the vault.
+enum Auth<'a> {
+    /// A password the caller just supplied.
+    Password(&'a str),
+    /// The 120-second window a `reveal` opened.
+    Window,
+    /// A module-internal write; the vault merely has to be unlocked (or
+    /// auto-unlockable with the device key).
+    Internal,
+}
+
+/// The global engine.
 pub struct VaultEngine {
+    dir: PathBuf,
+    /// Whether this engine may touch the OS keychain. Isolated test engines set
+    /// this to `false` so they never read or write the user's real credentials.
+    allow_keychain: bool,
     state: Mutex<LockState>,
-    /// Unix milliseconds of the last explicit `vault_touch`.
+    /// Serializes whole write operations; never held together with `state`.
+    op_lock: Mutex<()>,
+    /// Unix milliseconds of the last explicit activity.
     last_activity: AtomicI64,
     /// Deadline of the 120-second reveal authorization window.
     reveal_until: Mutex<Option<Instant>>,
@@ -41,20 +93,40 @@ pub struct VaultEngine {
 
 static ENGINE: OnceLock<VaultEngine> = OnceLock::new();
 
+impl fmt::Debug for VaultEngine {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let flags = self
+            .state
+            .lock()
+            .map(|state| {
+                (
+                    state.initialized,
+                    state.unlocked.is_some(),
+                    state.remembered,
+                )
+            })
+            .unwrap_or((false, false, false));
+        formatter
+            .debug_struct("VaultEngine")
+            .field("dir", &self.dir)
+            .field("initialized", &flags.0)
+            .field("unlocked", &flags.1)
+            .field("remembered", &flags.2)
+            .finish()
+    }
+}
+
 /// Publishes the data directory and returns the one engine for this process.
 ///
 /// The root crate calls this once from `.setup()`; later calls are ignored, so
-/// the first directory and timeout win. It never panics.
+/// the first directory and timeout win. If the vault exists and the OS keychain
+/// holds a key for it, the engine starts unlocked. It never panics.
 pub fn init(dir: PathBuf, auto_lock_minutes: u64) -> &'static VaultEngine {
-    let _ = crate::paths::CONFIG_DIR.set(dir);
-    ENGINE.get_or_init(|| VaultEngine {
-        state: Mutex::new(LockState {
-            initialized: false,
-            unlocked: false,
-        }),
-        last_activity: AtomicI64::new(now_millis()),
-        reveal_until: Mutex::new(None),
-        auto_lock_minutes: AtomicU64::new(auto_lock_minutes),
+    let _ = crate::paths::CONFIG_DIR.set(dir.clone());
+    ENGINE.get_or_init(|| {
+        let engine = VaultEngine::new(dir, auto_lock_minutes, true);
+        engine.auto_unlock_on_startup();
+        engine
     })
 }
 
@@ -70,105 +142,688 @@ pub fn global() -> VaultResult<&'static VaultEngine> {
 }
 
 impl VaultEngine {
+    fn new(dir: PathBuf, auto_lock_minutes: u64, allow_keychain: bool) -> Self {
+        let initialized = dir.join(crate::paths::VAULT_FILE).exists();
+        Self {
+            dir,
+            allow_keychain,
+            state: Mutex::new(LockState {
+                initialized,
+                unlocked: None,
+                remembered: false,
+            }),
+            op_lock: Mutex::new(()),
+            last_activity: AtomicI64::new(now_millis()),
+            reveal_until: Mutex::new(None),
+            auto_lock_minutes: AtomicU64::new(auto_lock_minutes),
+        }
+    }
+
+    fn vault_file(&self) -> PathBuf {
+        self.dir.join(crate::paths::VAULT_FILE)
+    }
+
+    // ---------------------------------------------------------------- status
+
     pub fn status(&self) -> VaultResult<VaultStatus> {
-        Err(VaultError::not_implemented())
+        // A plain stat, outside the state lock.
+        let on_disk = self.vault_file().exists();
+        let minutes = self.auto_lock_minutes.load(Ordering::Relaxed);
+        let mut state = self.lock_state()?;
+        if on_disk {
+            state.initialized = true;
+        }
+        let unlocked = state.unlocked.is_some();
+        let idle_deadline = if unlocked && minutes > 0 {
+            Some(self.last_activity.load(Ordering::Relaxed) + minutes as i64 * MINUTE_MILLIS)
+        } else {
+            None
+        };
+        Ok(VaultStatus {
+            initialized: state.initialized,
+            unlocked,
+            remembered: state.remembered,
+            auto_lock_minutes: minutes,
+            idle_deadline,
+        })
     }
 
-    pub fn init_vault(&self, _password: &str, _remember: bool) -> VaultResult<VaultStatus> {
-        Err(VaultError::not_implemented())
+    // ------------------------------------------------------------- open/lock
+
+    pub fn init_vault(&self, password: &str, remember: bool) -> VaultResult<VaultStatus> {
+        self.initialize(password, remember, true)
     }
 
-    pub fn unlock(&self, _password: &str, _remember: bool) -> VaultResult<VaultStatus> {
-        Err(VaultError::not_implemented())
+    fn initialize(
+        &self,
+        password: &str,
+        remember: bool,
+        enforce_policy: bool,
+    ) -> VaultResult<VaultStatus> {
+        if enforce_policy {
+            validate_password(password)?;
+        }
+
+        let _guard = self.lock_operations()?;
+        let path = self.vault_file();
+        if path.exists() {
+            return Err(VaultError::already_initialized());
+        }
+        std::fs::create_dir_all(&self.dir).map_err(|error| {
+            VaultError::io(format!("Failed to create {}: {error}", self.dir.display()))
+        })?;
+
+        let (header, key) = crypto::create_header(password.as_bytes(), 0)?;
+        let sealed = crypto::seal_entries(&key, &header, &[])?;
+        store::save(&path, &header, &sealed)?;
+
+        {
+            let mut state = self.lock_state()?;
+            state.initialized = true;
+            state.unlocked = Some(Unlocked {
+                key: key.clone(),
+                header,
+                entries: HashMap::new(),
+                opened_at: now_millis(),
+            });
+            state.remembered = false;
+        }
+        self.clear_reveal();
+        self.touch();
+
+        if remember {
+            self.remember_key(&key);
+        } else if self.allow_keychain {
+            // A fresh vault must not inherit a stale key from a deleted one.
+            let _ = keychain::clear();
+            self.set_remembered(false);
+        }
+        self.status()
     }
 
-    pub fn lock(&self, _forget: bool) -> VaultResult<VaultStatus> {
-        Err(VaultError::not_implemented())
+    pub fn unlock(&self, password: &str, remember: bool) -> VaultResult<VaultStatus> {
+        let _guard = self.lock_operations()?;
+        self.open_with_password(password)?;
+        self.clear_reveal();
+        self.touch();
+
+        if remember {
+            let key = self.engine_key()?;
+            self.remember_key(&key);
+        }
+        // remember = false leaves an existing device key untouched: the locked
+        // page always unlocks this way and the "remembered" flag must survive.
+        self.status()
     }
+
+    pub fn lock(&self, forget: bool) -> VaultResult<VaultStatus> {
+        let _guard = self.lock_operations()?;
+        {
+            let mut state = self.lock_state()?;
+            // Dropping Unlocked wipes the key and every entry value.
+            state.unlocked = None;
+        }
+        self.clear_reveal();
+
+        if forget {
+            if self.allow_keychain {
+                match keychain::clear() {
+                    Ok(()) => self.set_remembered(false),
+                    // The vault is already locked in memory; report the keychain
+                    // failure without undoing that.
+                    Err(error) => return Err(error),
+                }
+            } else {
+                self.set_remembered(false);
+            }
+        }
+        self.status()
+    }
+
+    // --------------------------------------------------------------- reading
 
     pub fn list(&self) -> VaultResult<Vec<VaultEntryView>> {
-        Err(VaultError::not_implemented())
+        let state = self.lock_state()?;
+        if !state.initialized {
+            return Err(VaultError::not_initialized());
+        }
+        let unlocked = state.unlocked.as_ref().ok_or_else(VaultError::locked)?;
+        let mut views: Vec<VaultEntryView> =
+            unlocked.entries.values().map(VaultEntry::to_view).collect();
+        views.sort_by(|left, right| left.id.cmp(&right.id));
+        Ok(views)
     }
 
-    pub fn reveal(&self, _id: &str, _password: &str) -> VaultResult<String> {
-        Err(VaultError::not_implemented())
+    pub fn reveal(&self, id: &str, password: &str) -> VaultResult<String> {
+        let header = {
+            let state = self.lock_state()?;
+            if !state.initialized {
+                return Err(VaultError::not_initialized());
+            }
+            let unlocked = state.unlocked.as_ref().ok_or_else(VaultError::locked)?;
+            unlocked.header.clone()
+        };
+
+        // Derivation happens with no lock held.
+        let _key = crypto::verify_password(&header, password.as_bytes())?;
+
+        let (value, present) = {
+            let state = self.lock_state()?;
+            let unlocked = state.unlocked.as_ref().ok_or_else(VaultError::locked)?;
+            match unlocked.entries.get(id) {
+                Some(entry) => (entry.value.to_string(), true),
+                None => (String::new(), false),
+            }
+        };
+        if !present {
+            return Err(VaultError::not_found());
+        }
+        self.arm_reveal();
+        self.touch();
+        Ok(value)
     }
 
-    pub fn set(
+    pub fn secret(
         &self,
-        _input: VaultSetInput,
-        _password: Option<&str>,
-    ) -> VaultResult<VaultEntryView> {
-        Err(VaultError::not_implemented())
+        module: VaultModule,
+        owner: &str,
+        field: &str,
+    ) -> VaultResult<Option<Zeroizing<String>>> {
+        if !self.is_unlocked()? {
+            let _guard = self.lock_operations()?;
+            if !self.is_unlocked()? {
+                self.try_auto_unlock()?;
+            }
+        }
+
+        let state = self.lock_state()?;
+        if !state.initialized {
+            return Err(VaultError::not_initialized());
+        }
+        let unlocked = state.unlocked.as_ref().ok_or_else(VaultError::locked)?;
+        let id = entry_id(module, owner, field);
+        Ok(unlocked
+            .entries
+            .get(&id)
+            .map(|entry| Zeroizing::new(entry.value.to_string())))
     }
 
-    pub fn remove(&self, _id: &str, _password: Option<&str>) -> VaultResult<()> {
-        Err(VaultError::not_implemented())
+    // --------------------------------------------------------------- writing
+
+    pub fn set(&self, input: VaultSetInput, password: Option<&str>) -> VaultResult<VaultEntryView> {
+        let auth = match password {
+            Some(password) => Auth::Password(password),
+            None => Auth::Window,
+        };
+        self.upsert(input, auth)
+    }
+
+    pub fn remove(&self, id: &str, password: Option<&str>) -> VaultResult<()> {
+        let auth = match password {
+            Some(password) => Auth::Password(password),
+            None => Auth::Window,
+        };
+        let _guard = self.lock_operations()?;
+        self.prepare_write(auth)?;
+        let removed = self.delete_where(|entry| entry.id != id)?;
+        if removed == 0 {
+            return Err(VaultError::not_found());
+        }
+        Ok(())
     }
 
     pub fn change_password(
         &self,
-        _old: &str,
-        _new: &str,
-        _remember: bool,
+        old: &str,
+        new: &str,
+        remember: bool,
     ) -> VaultResult<VaultStatus> {
-        Err(VaultError::not_implemented())
+        validate_password(new)?;
+
+        let _guard = self.lock_operations()?;
+        let path = self.vault_file();
+        let stored = store::load(&path)?.ok_or_else(VaultError::not_initialized)?;
+
+        let key = if old.is_empty() {
+            // "Forgot the password": the device key is the only way to prove
+            // this machine is allowed to re-key the vault.
+            if !self.allow_keychain {
+                return Err(VaultError::keychain_unavailable());
+            }
+            match keychain::load()? {
+                Some(key) => {
+                    if !crypto::verify_key(&stored.header, &key) {
+                        return Err(VaultError::wrong_password());
+                    }
+                    Zeroizing::new(key)
+                }
+                None => return Err(VaultError::wrong_password()),
+            }
+        } else {
+            crypto::verify_password(&stored.header, old.as_bytes())?
+        };
+
+        let entries = crypto::open_entries(&key, &stored.header, &stored.entries)?;
+        let (header, new_key) = crypto::create_header(new.as_bytes(), entries.len() as u32)?;
+        let sealed = crypto::seal_entries(&new_key, &header, &entries)?;
+        // The backup must not stay decryptable by the old password.
+        store::save_rekeyed(&path, &header, &sealed)?;
+
+        let mapped = map_entries(entries)?;
+        {
+            let mut state = self.lock_state()?;
+            state.initialized = true;
+            state.unlocked = Some(Unlocked {
+                key: new_key.clone(),
+                header,
+                entries: mapped,
+                opened_at: now_millis(),
+            });
+        }
+        self.clear_reveal();
+        self.touch();
+
+        if remember {
+            self.remember_key(&new_key);
+        } else if self.allow_keychain {
+            // The old device key cannot open the re-keyed vault any more.
+            let _ = keychain::clear();
+            self.set_remembered(false);
+        }
+        self.status()
     }
+
+    pub fn set_secret(&self, input: VaultSetInput) -> VaultResult<()> {
+        self.upsert(input, Auth::Internal).map(|_| ())
+    }
+
+    pub fn remove_secret(&self, module: VaultModule, owner: &str, field: &str) -> VaultResult<()> {
+        let _guard = self.lock_operations()?;
+        self.prepare_write(Auth::Internal)?;
+        self.delete_where(|entry| {
+            !(entry.module == module && entry.owner_id == owner && entry.field == field)
+        })?;
+        Ok(())
+    }
+
+    pub fn remove_owner(&self, module: VaultModule, owner: &str) -> VaultResult<()> {
+        let _guard = self.lock_operations()?;
+        self.prepare_write(Auth::Internal)?;
+        self.delete_where(|entry| !(entry.module == module && entry.owner_id == owner))?;
+        Ok(())
+    }
+
+    // ---------------------------------------------------------------- idle
 
     /// Resets the idle timer. Unlike the other operations this cannot fail.
     pub fn touch(&self) {
         self.last_activity.store(now_millis(), Ordering::Relaxed);
     }
 
-    /// Whether the idle timeout has elapsed; the root task locks on `true`.
-    pub fn idle_check(&self, _auto_lock_minutes: u64) -> VaultResult<bool> {
-        Err(VaultError::not_implemented())
+    /// Lock when the idle timeout has elapsed; `true` means the vault was just
+    /// locked. `0` never locks automatically.
+    pub fn idle_check(&self, auto_lock_minutes: u64) -> VaultResult<bool> {
+        if auto_lock_minutes == 0 || !self.is_unlocked()? {
+            return Ok(false);
+        }
+        let deadline = self
+            .last_activity
+            .load(Ordering::Relaxed)
+            .saturating_add(auto_lock_minutes as i64 * MINUTE_MILLIS);
+        if now_millis() < deadline {
+            return Ok(false);
+        }
+        self.lock(false)?;
+        Ok(true)
     }
 
-    pub fn secret(
+    // ------------------------------------------------------------- internals
+
+    fn lock_state(&self) -> VaultResult<MutexGuard<'_, LockState>> {
+        self.state
+            .lock()
+            .map_err(|_| VaultError::internal("The vault state lock was poisoned."))
+    }
+
+    fn lock_operations(&self) -> VaultResult<MutexGuard<'_, ()>> {
+        self.op_lock
+            .lock()
+            .map_err(|_| VaultError::internal("The vault operation lock was poisoned."))
+    }
+
+    fn is_unlocked(&self) -> VaultResult<bool> {
+        Ok(self.lock_state()?.unlocked.is_some())
+    }
+
+    fn current_header(&self) -> VaultResult<Option<Header>> {
+        Ok(self
+            .lock_state()?
+            .unlocked
+            .as_ref()
+            .map(|unlocked| unlocked.header.clone()))
+    }
+
+    fn engine_key(&self) -> VaultResult<Zeroizing<[u8; KEY_LEN]>> {
+        self.lock_state()?
+            .unlocked
+            .as_ref()
+            .map(|unlocked| Zeroizing::new(*unlocked.key))
+            .ok_or_else(VaultError::locked)
+    }
+
+    /// Read the file and derive the key from `password`; IO and Argon2 run with
+    /// no lock held, then the state swap is a short critical section.
+    fn open_with_password(&self, password: &str) -> VaultResult<()> {
+        let stored = store::load(&self.vault_file())?.ok_or_else(VaultError::not_initialized)?;
+        let key = crypto::verify_password(&stored.header, password.as_bytes())?;
+        self.install(stored, key)
+    }
+
+    fn open_with_key(&self, key: &[u8; KEY_LEN]) -> VaultResult<()> {
+        let stored = store::load(&self.vault_file())?.ok_or_else(VaultError::not_initialized)?;
+        if !crypto::verify_key(&stored.header, key) {
+            return Err(VaultError::wrong_password());
+        }
+        self.install(stored, Zeroizing::new(*key))
+    }
+
+    fn install(&self, stored: StoredVault, key: Zeroizing<[u8; KEY_LEN]>) -> VaultResult<()> {
+        let entries = crypto::open_entries(&key, &stored.header, &stored.entries)?;
+        let mapped = map_entries(entries)?;
+        let mut state = self.lock_state()?;
+        state.initialized = true;
+        state.unlocked = Some(Unlocked {
+            key,
+            header: stored.header,
+            entries: mapped,
+            opened_at: now_millis(),
+        });
+        Ok(())
+    }
+
+    fn auto_unlock_on_startup(&self) {
+        if !self.allow_keychain || !self.vault_file().exists() {
+            return;
+        }
+        let key = match keychain::load() {
+            Ok(Some(key)) => key,
+            Ok(None) => return,
+            // An unavailable keychain is not an error here: the vault simply
+            // stays locked until the user types the password.
+            Err(_) => return,
+        };
+        self.set_remembered(true);
+        let _ = self.open_with_key(&Zeroizing::new(key));
+    }
+
+    /// Best-effort unlock with the device key, used by module reads. A failure
+    /// (stale key, corrupt file, unavailable keychain) just leaves the engine
+    /// locked and lets the explicit unlock report the real reason.
+    fn try_auto_unlock(&self) -> VaultResult<bool> {
+        if !self.allow_keychain || !self.lock_state()?.remembered || !self.vault_file().exists() {
+            return Ok(false);
+        }
+        let key = match keychain::load() {
+            Ok(Some(key)) => key,
+            Ok(None) => {
+                self.set_remembered(false);
+                return Ok(false);
+            }
+            Err(_) => return Ok(false),
+        };
+        match self.open_with_key(&Zeroizing::new(key)) {
+            Ok(()) => Ok(true),
+            Err(_) => Ok(false),
+        }
+    }
+
+    fn prepare_write(&self, auth: Auth<'_>) -> VaultResult<()> {
+        match auth {
+            Auth::Internal => {
+                if self.is_unlocked()? {
+                    return Ok(());
+                }
+                if self.try_auto_unlock()? {
+                    return Ok(());
+                }
+                Err(VaultError::locked())
+            }
+            Auth::Window => {
+                if !self.is_unlocked()? {
+                    return Err(VaultError::locked());
+                }
+                if !self.reveal_active() {
+                    return Err(VaultError::locked());
+                }
+                Ok(())
+            }
+            Auth::Password(password) => {
+                match self.current_header()? {
+                    Some(header) => {
+                        let _key = crypto::verify_password(&header, password.as_bytes())?;
+                    }
+                    None => self.open_with_password(password)?,
+                }
+                self.arm_reveal();
+                self.touch();
+                Ok(())
+            }
+        }
+    }
+
+    fn upsert(&self, input: VaultSetInput, auth: Auth<'_>) -> VaultResult<VaultEntryView> {
+        let _guard = self.lock_operations()?;
+        self.prepare_write(auth)?;
+
+        let id = entry_id(input.module, &input.owner_id, &input.field);
+        if let Some(requested) = &input.id {
+            if requested != &id {
+                return Err(VaultError::internal(
+                    "The entry id does not match its module, owner and field.",
+                ));
+            }
+        }
+
+        let (key, mut header, mut entries) = self.snapshot()?;
+        let now = now_millis();
+        let created_at = entries
+            .get(&id)
+            .map(|entry| entry.created_at)
+            .unwrap_or(now);
+        let entry = VaultEntry {
+            id: id.clone(),
+            module: input.module,
+            owner_id: input.owner_id,
+            field: input.field,
+            kind: input.kind,
+            label: input.label,
+            username: input.username,
+            value: input.value,
+            created_at,
+            updated_at: now,
+        };
+        let view = entry.to_view();
+        entries.insert(id, entry);
+
+        header.entry_count = entries.len() as u32;
+        crypto::reseal_verifier(&key, &mut header)?;
+        let ordered = ordered_entries(&entries);
+        let sealed = crypto::seal_entries(&key, &header, &ordered)?;
+        drop(ordered);
+        store::save(&self.vault_file(), &header, &sealed)?;
+        self.replace_state(key, header, entries)?;
+        self.arm_reveal();
+        self.touch();
+        Ok(view)
+    }
+
+    /// Keep only entries for which `keep` returns true; rewrite when anything
+    /// was removed. Returns how many entries disappeared.
+    fn delete_where(&self, keep: impl Fn(&VaultEntry) -> bool) -> VaultResult<usize> {
+        let (key, mut header, entries) = self.snapshot()?;
+        let before = entries.len();
+        let mut kept: HashMap<String, VaultEntry> = entries
+            .into_iter()
+            .filter(|(_, entry)| keep(entry))
+            .collect();
+        let removed = before - kept.len();
+        if removed == 0 {
+            return Ok(0);
+        }
+
+        header.entry_count = kept.len() as u32;
+        crypto::reseal_verifier(&key, &mut header)?;
+        let ordered = ordered_entries(&kept);
+        let sealed = crypto::seal_entries(&key, &header, &ordered)?;
+        drop(ordered);
+        store::save(&self.vault_file(), &header, &sealed)?;
+        self.replace_state(key, header, std::mem::take(&mut kept))?;
+        self.arm_reveal();
+        self.touch();
+        Ok(removed)
+    }
+
+    fn snapshot(
         &self,
-        _module: VaultModule,
-        _owner: &str,
-        _field: &str,
-    ) -> VaultResult<Option<Zeroizing<String>>> {
-        Err(VaultError::not_implemented())
+    ) -> VaultResult<(
+        Zeroizing<[u8; KEY_LEN]>,
+        Header,
+        HashMap<String, VaultEntry>,
+    )> {
+        let state = self.lock_state()?;
+        let unlocked = state.unlocked.as_ref().ok_or_else(VaultError::locked)?;
+        Ok((
+            Zeroizing::new(*unlocked.key),
+            unlocked.header.clone(),
+            unlocked.entries.clone(),
+        ))
     }
 
-    pub fn set_secret(&self, _input: VaultSetInput) -> VaultResult<()> {
-        Err(VaultError::not_implemented())
-    }
-
-    pub fn remove_secret(
+    fn replace_state(
         &self,
-        _module: VaultModule,
-        _owner: &str,
-        _field: &str,
+        key: Zeroizing<[u8; KEY_LEN]>,
+        header: Header,
+        entries: HashMap<String, VaultEntry>,
     ) -> VaultResult<()> {
-        Err(VaultError::not_implemented())
+        let mut state = self.lock_state()?;
+        let unlocked = state.unlocked.as_mut().ok_or_else(VaultError::locked)?;
+        unlocked.key = key;
+        unlocked.header = header;
+        unlocked.entries = entries;
+        Ok(())
     }
 
-    pub fn remove_owner(&self, _module: VaultModule, _owner: &str) -> VaultResult<()> {
-        Err(VaultError::not_implemented())
+    fn remember_key(&self, key: &[u8; KEY_LEN]) -> bool {
+        if !self.allow_keychain {
+            self.set_remembered(false);
+            return false;
+        }
+        match keychain::store(key) {
+            Ok(()) => {
+                self.set_remembered(true);
+                true
+            }
+            // Remembering is a convenience; a keychain failure must not undo a
+            // vault that is already open. The status reports remembered = false.
+            Err(_) => {
+                self.set_remembered(false);
+                false
+            }
+        }
+    }
+
+    fn set_remembered(&self, value: bool) {
+        if let Ok(mut state) = self.state.lock() {
+            state.remembered = value;
+        }
+    }
+
+    fn arm_reveal(&self) {
+        if let Ok(mut slot) = self.reveal_until.lock() {
+            *slot = Some(Instant::now() + REVEAL_WINDOW);
+        }
+    }
+
+    fn clear_reveal(&self) {
+        if let Ok(mut slot) = self.reveal_until.lock() {
+            *slot = None;
+        }
+    }
+
+    fn reveal_active(&self) -> bool {
+        match self.reveal_until.lock() {
+            Ok(slot) => slot
+                .map(|deadline| deadline > Instant::now())
+                .unwrap_or(false),
+            Err(_) => false,
+        }
     }
 }
 
-/// Read one secret through the global engine.
+/// Read one secret through the active engine.
+///
+/// In a build with `test-support` (or inside this crate's tests) a thread-local
+/// engine injected by [`test_support::with_engine`] wins, so module-crate tests
+/// never touch the global engine or the real keychain.
 pub fn secret(
     module: VaultModule,
     owner: &str,
     field: &str,
 ) -> VaultResult<Option<Zeroizing<String>>> {
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        if let Some(engine) = test_support::current() {
+            return engine.secret(module, owner, field);
+        }
+    }
     global()?.secret(module, owner, field)
 }
 
-/// Upsert one secret through the global engine.
+/// Upsert one secret through the active engine.
 pub fn set_secret(input: VaultSetInput) -> VaultResult<()> {
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        if let Some(engine) = test_support::current() {
+            return engine.set_secret(input);
+        }
+    }
     global()?.set_secret(input)
 }
 
-/// Remove every entry of one module and owner through the global engine.
+/// Remove every entry of one module and owner through the active engine.
 pub fn remove_owner(module: VaultModule, owner: &str) -> VaultResult<()> {
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        if let Some(engine) = test_support::current() {
+            return engine.remove_owner(module, owner);
+        }
+    }
     global()?.remove_owner(module, owner)
+}
+
+fn validate_password(password: &str) -> VaultResult<()> {
+    if password.chars().count() < MIN_PASSWORD_CHARS {
+        return Err(VaultError::invalid_password());
+    }
+    Ok(())
+}
+
+fn map_entries(entries: Vec<VaultEntry>) -> VaultResult<HashMap<String, VaultEntry>> {
+    let mut map = HashMap::with_capacity(entries.len());
+    for entry in entries {
+        if map.insert(entry.id.clone(), entry).is_some() {
+            return Err(VaultError::corrupt());
+        }
+    }
+    Ok(map)
+}
+
+/// Clone the entries in a deterministic order; entry AAD binds their index, so
+/// the order must not depend on hash iteration.
+fn ordered_entries(entries: &HashMap<String, VaultEntry>) -> Vec<VaultEntry> {
+    let mut ordered: Vec<VaultEntry> = entries.values().cloned().collect();
+    ordered.sort_by(|left, right| left.id.cmp(&right.id));
+    ordered
 }
 
 fn now_millis() -> i64 {
@@ -177,3 +832,45 @@ fn now_millis() -> i64 {
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0)
 }
+
+/// An isolated engine for module-crate tests.
+///
+/// `with_engine` creates a vault in its own directory, publishes it on this
+/// thread, and restores whatever engine was there before — including when the
+/// test body panics. These engines never touch the OS keychain, so tests cannot
+/// read, overwrite or delete the user's real remembered key.
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support {
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    use super::VaultEngine;
+
+    thread_local! {
+        static CURRENT: RefCell<Option<Arc<VaultEngine>>> = RefCell::new(None);
+    }
+
+    /// Run `run` against a freshly initialized, isolated vault.
+    pub fn with_engine<R>(dir: PathBuf, password: &str, run: impl FnOnce() -> R) -> R {
+        let engine = Arc::new(VaultEngine::new(dir, 10, false));
+        engine
+            .initialize(password, false, false)
+            .expect("test vault initialization");
+        let previous = CURRENT.with(|slot| slot.borrow_mut().replace(Arc::clone(&engine)));
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+        CURRENT.with(|slot| {
+            *slot.borrow_mut() = previous;
+        });
+        match outcome {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
+    /// The engine on this thread, if any.
+    pub(super) fn current() -> Option<Arc<VaultEngine>> {
+        CURRENT.with(|slot| slot.borrow().as_ref().cloned())
+    }
+}
+
