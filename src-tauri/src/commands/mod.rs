@@ -1,4 +1,5 @@
 pub mod argus;
+pub mod backup;
 pub mod ccs;
 pub mod claude_chat;
 pub mod claude_fork;

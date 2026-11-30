@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-take-ui-settings"
+description = "Enables the backup_take_ui_settings command without any pre-configured scope."
+commands.allow = ["backup_take_ui_settings"]
+
+[[permission]]
+identifier = "deny-backup-take-ui-settings"
+description = "Denies the backup_take_ui_settings command without any pre-configured scope."
+commands.deny = ["backup_take_ui_settings"]
