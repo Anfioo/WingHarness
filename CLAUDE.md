@@ -19,6 +19,7 @@ example of each platform feature are done; what the app is *for* is yours to add
 | Mail <!-- one-mail --> | `src-tauri/one-mail-core/`, `src/pages/one-mail/` | Rust/React | IMAP/SMTP accounts, sync, conversations, sanitized reading, compose and outbox | [ONE_MAIL.md](./docs/features/ONE_MAIL.md) |
 | Task manager <!-- argus --> | `src-tauri/argus-core/`, `src-tauri/argus-service/`, `src/pages/task-manager/` | Rust/React | Process sampling and actions, performance charts, optional privileged service | [TASK_MANAGER.md](./docs/features/TASK_MANAGER.md) |
 | Environment <!-- mise --> | `src-tauri/mise-core/`, `src/pages/mise/` | Rust/React | mise runtime probing, tools, project coverage and config editing | [MISE.md](./docs/features/MISE.md) |
+| Archive <!-- nest-unzip --> | `src-tauri/archive-core/`, `src/pages/archive/`, `src/components/archive/`, `src-tauri/windows/installer-hooks.nsh` | Rust/React | Extraction queue, six compression formats, Explorer context menu and open-with integration | [ARCHIVE.md](./docs/features/ARCHIVE.md) |
 | Vault <!-- vault --> | `src-tauri/vault-core/`, `src-tauri/src/commands/vault.rs`, `src/pages/vault/`, `src/components/vault/` | Rust/React | Encrypted credential vault for servers, mail, database and FRP, with unlock, lock, remember, reveal and first migration | [VAULT.md](./docs/features/VAULT.md) |
 | Documentation | `docs/` | Markdown | Cross-cutting guides at the root; one guide per feature under `docs/features/` | — |
 
@@ -145,6 +146,7 @@ Features — one per directory under `docs/features/`, each with a `.zh-CN.md`:
 
 - [AI_CONFIG.md](./docs/features/AI_CONFIG.md) — the AI config placeholder page and the isolated engine crate
 - [API_CLIENT.md](./docs/features/API_CLIENT.md) — REST client driven by an OpenAPI or Swagger document
+- [ARCHIVE.md](./docs/features/ARCHIVE.md) — the archive page, its queue, extraction and compression rules, and the Explorer context menu and open-with integration
 - [CC_SWITCH.md](./docs/features/CC_SWITCH.md) — provider management for the AI coding CLIs
 - [CLAUDE_CODE.md](./docs/features/CLAUDE_CODE.md) — the Claude chat, history and workflow pages
 - [CODEG.md](./docs/features/CODEG.md) — Codeg embedded as a native child webview, with the server the app owns and the release archive it installs

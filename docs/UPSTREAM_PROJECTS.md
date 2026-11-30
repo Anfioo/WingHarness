@@ -112,6 +112,8 @@ for the project name (2026-11-05).
 | [clash-verge-rev](https://github.com/clash-verge-rev/clash-verge-rev) | GPL-3.0-only | Clash page design; `prism-core` itself is first-party, built on the `clash-prism-extension` crate |
 | [Rust-Frp](https://github.com/Nu0vo1212/Rust-Frp) | Apache-2.0 | FRP protocol and process behaviour |
 | [Zephyr](https://github.com/Juwan-Hwang/Zephyr) | MIT | Mihomo GUI design |
+| [nest-unzip](https://github.com/LingLingDayo/nest-unzip) | No licence | Archive extraction behaviour: nested depth, per-directory sibling skip, rollback, progress |
+| [Zinnia](https://github.com/BurntToasters/Zinnia) | MPL-2.0 | Windows classic context-menu layout, argv routing, multi-select handoff |
 
 ## Porting checklist
 
@@ -153,4 +155,5 @@ Use this for every feature carried over.
 | 2026-11-18 | Argus 0.3.4 (`709b26d3`, AGPL-3.0-or-later) ported as `src-tauri/argus-core` and `src-tauri/argus-service`, behind the task manager page at `/task-manager`. The port was done after the project switched to AGPL-3.0-only, so the ported code keeps its AGPL notice and the combined work is AGPL-3.0-only; the repository's GPL-3.0-only upstreams (MangoDisk, TizuMark) keep their own notice and are combined under GPLv3 §13 as before. The PawnIO driver, sensors, Task Manager replacement, admin helpers, handle queries and the rules and file-lock modules were not carried over; the startup, connections and history modules were later ported for the page's new tabs. `argus-core/UPSTREAM.md`, `argus-service/UPSTREAM.md` and the guide pair `docs/features/TASK_MANAGER.md` / `.zh-CN.md` added. |
 | 2026-11-18 | OneMail 0.1.0 (`181ccb6`, AGPL-3.0-only) ported as `src-tauri/one-mail-core` and the `/one-mail` page; `one-mail-core/UPSTREAM.md` and the guide pair `docs/features/ONE_MAIL.md` / `.zh-CN.md` added. OAuth, Gmail/Graph sync, AI, backup and the background supervisor were not carried over. |
 | 2026-11-22 | mise_gui 1.0.8 (`db111d7`, MIT) ported as `src-tauri/mise-core` and the `/mise` environment page; `mise-core/UPSTREAM.md`, `licenses/mise_gui-LICENSE.txt` and the guide pair `docs/features/MISE.md` / `.zh-CN.md` added. The Dart service layer was rewritten in Rust and the Flutter UI in React; GUI self-update, app update, window chrome, the tray, mocks, Dart tests, config watching, login-shell probing and old-data migration were not carried over. |
+| 2026-12-01 | Archive: nest-unzip (no licence) and Zinnia (MPL-2.0) recorded as **Reference**. Only extraction behaviour, the classic context-menu layout, argv routing and multi-select handoff were read; `src-tauri/archive-core` and the `/archive` page are first-party, so `THIRD_PARTY_NOTICES.md` is unchanged. The guide pair `docs/features/ARCHIVE.md` / `.zh-CN.md` was added. |
 
