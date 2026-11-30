@@ -235,3 +235,185 @@ fn io_error(action: &str, path: &Path, error: io::Error) -> VaultError {
     VaultError::io(format!("Failed to {action} {}: {error}", path.display()))
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::crypto::{create_header, seal_entries, MAGIC};
+    use crate::models::{VaultEntry, VaultKind, VaultModule};
+    use crate::VaultErrorCode;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use zeroize::Zeroizing;
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(label: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!(
+                "whvault-store-{}-{label}-{}",
+                std::process::id(),
+                COUNTER.fetch_add(1, Ordering::SeqCst)
+            ));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).expect("scratch directory");
+            Self(dir)
+        }
+
+        fn vault(&self) -> PathBuf {
+            self.0.join(crate::paths::VAULT_FILE)
+        }
+
+        fn backup(&self) -> PathBuf {
+            backup_path(&self.vault())
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn entry(owner: &str, value: &str) -> VaultEntry {
+        VaultEntry {
+            id: crate::models::entry_id(VaultModule::Servers, owner, "password"),
+            module: VaultModule::Servers,
+            owner_id: owner.to_string(),
+            field: "password".to_string(),
+            kind: VaultKind::Password,
+            label: owner.to_string(),
+            username: None,
+            value: Zeroizing::new(value.to_string()),
+            created_at: 1,
+            updated_at: 2,
+        }
+    }
+
+    fn vault_with(count: usize, password: &[u8]) -> (Header, Vec<SealedEntry>) {
+        let entries: Vec<VaultEntry> = (0..count)
+            .map(|index| entry(&format!("owner-{index}"), &format!("value-{index}")))
+            .collect();
+        let (header, key) = create_header(password, count as u32).expect("header");
+        let sealed = seal_entries(&key, &header, &entries).expect("seal");
+        (header, sealed)
+    }
+
+    fn assert_tmp_absent(path: &Path) {
+        assert!(
+            !with_suffix(path, ".tmp").exists(),
+            "a staged .tmp file was left behind"
+        );
+    }
+
+    #[test]
+    fn a_missing_file_is_none() {
+        let scratch = Scratch::new("missing");
+        assert!(load(&scratch.vault()).expect("load").is_none());
+    }
+
+    #[test]
+    fn save_then_load_round_trips() {
+        let scratch = Scratch::new("round-trip");
+        let (header, entries) = vault_with(2, b"password");
+        save(&scratch.vault(), &header, &entries).expect("save");
+
+        assert_tmp_absent(&scratch.vault());
+        assert!(!scratch.backup().exists(), "no backup on the first save");
+
+        let stored = load(&scratch.vault()).expect("load").expect("some");
+        assert_eq!(stored.header, header);
+        assert_eq!(stored.entries, entries);
+    }
+
+    #[test]
+    fn a_second_save_rotates_the_previous_ciphertext() {
+        let scratch = Scratch::new("rotation");
+        let (first_header, first_entries) = vault_with(1, b"password");
+        save(&scratch.vault(), &first_header, &first_entries).expect("first save");
+        let first_bytes = fs::read(scratch.vault()).expect("read first");
+
+        let (second_header, second_entries) = vault_with(2, b"password");
+        save(&scratch.vault(), &second_header, &second_entries).expect("second save");
+
+        assert_tmp_absent(&scratch.vault());
+        assert_eq!(
+            fs::read(scratch.backup()).expect("read backup"),
+            first_bytes
+        );
+        let stored = load(&scratch.vault()).expect("load").expect("some");
+        assert_eq!(stored.header, second_header);
+        assert_eq!(stored.entries, second_entries);
+    }
+
+    #[test]
+    fn a_rekey_save_overwrites_the_backup_with_the_new_ciphertext() {
+        let scratch = Scratch::new("rekey");
+        let (first_header, first_entries) = vault_with(1, b"old-password");
+        save(&scratch.vault(), &first_header, &first_entries).expect("first save");
+
+        let (second_header, second_entries) = vault_with(1, b"new-password");
+        save_rekeyed(&scratch.vault(), &second_header, &second_entries).expect("rekey save");
+
+        let current = fs::read(scratch.vault()).expect("read vault");
+        assert_eq!(fs::read(scratch.backup()).expect("read backup"), current);
+        assert_tmp_absent(&scratch.vault());
+    }
+
+    #[test]
+    fn a_newer_version_is_rejected_without_touching_the_file() {
+        let scratch = Scratch::new("version");
+        let (header, entries) = vault_with(0, b"password");
+        save(&scratch.vault(), &header, &entries).expect("save");
+
+        let mut bytes = fs::read(scratch.vault()).expect("read");
+        let version_at = MAGIC.len();
+        bytes[version_at..version_at + 2].copy_from_slice(&2u16.to_le_bytes());
+        fs::write(scratch.vault(), &bytes).expect("write newer version");
+
+        let error = load(&scratch.vault()).expect_err("newer version");
+        assert_eq!(error.code, VaultErrorCode::UnsupportedVersion);
+        assert_eq!(fs::read(scratch.vault()).expect("re-read"), bytes);
+    }
+
+    #[test]
+    fn a_tampered_magic_is_corrupt() {
+        let scratch = Scratch::new("magic");
+        let (header, entries) = vault_with(0, b"password");
+        save(&scratch.vault(), &header, &entries).expect("save");
+
+        let mut bytes = fs::read(scratch.vault()).expect("read");
+        bytes[0] ^= 0x01;
+        fs::write(scratch.vault(), &bytes).expect("write tampered");
+
+        let error = load(&scratch.vault()).expect_err("bad magic");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+
+    #[test]
+    fn a_truncated_file_is_corrupt() {
+        let scratch = Scratch::new("truncated");
+        let (header, entries) = vault_with(1, b"password");
+        save(&scratch.vault(), &header, &entries).expect("save");
+
+        let bytes = fs::read(scratch.vault()).expect("read");
+        fs::write(scratch.vault(), &bytes[..bytes.len() - 3]).expect("truncate");
+
+        let error = load(&scratch.vault()).expect_err("truncated");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+
+    #[test]
+    fn trailing_bytes_are_corrupt() {
+        let scratch = Scratch::new("trailing");
+        let (header, entries) = vault_with(1, b"password");
+        save(&scratch.vault(), &header, &entries).expect("save");
+
+        let mut bytes = fs::read(scratch.vault()).expect("read");
+        bytes.push(0);
+        fs::write(scratch.vault(), &bytes).expect("append");
+
+        let error = load(&scratch.vault()).expect_err("trailing bytes");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+}

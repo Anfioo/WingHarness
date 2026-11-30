@@ -874,3 +874,351 @@ pub mod test_support {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::VaultKind;
+    use crate::VaultErrorCode;
+    use std::sync::atomic::AtomicU64;
+
+    const PASSWORD: &str = "vault-test-password";
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(label: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!(
+                "whvault-engine-{}-{label}-{}",
+                std::process::id(),
+                COUNTER.fetch_add(1, Ordering::SeqCst)
+            ));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).expect("scratch directory");
+            Self(dir)
+        }
+
+        fn vault(&self) -> PathBuf {
+            self.0.join(crate::paths::VAULT_FILE)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn engine(label: &str) -> (Scratch, VaultEngine) {
+        let scratch = Scratch::new(label);
+        let engine = VaultEngine::new(scratch.0.clone(), 10, false);
+        (scratch, engine)
+    }
+
+    fn input(owner: &str, field: &str, value: &str) -> VaultSetInput {
+        VaultSetInput {
+            id: None,
+            module: VaultModule::Servers,
+            owner_id: owner.to_string(),
+            field: field.to_string(),
+            kind: VaultKind::Password,
+            label: owner.to_string(),
+            username: None,
+            value: Zeroizing::new(value.to_string()),
+        }
+    }
+
+    #[test]
+    fn status_init_unlock_and_lock() {
+        let (_scratch, engine) = engine("lifecycle");
+        let status = engine.status().expect("status");
+        assert!(!status.initialized && !status.unlocked);
+
+        let status = engine.init_vault(PASSWORD, false).expect("init");
+        assert!(status.initialized && status.unlocked);
+        assert!(!status.remembered);
+
+        let status = engine.lock(false).expect("lock");
+        assert!(status.initialized && !status.unlocked);
+
+        let error = engine.unlock("not-the-password", false).expect_err("wrong");
+        assert_eq!(error.code, VaultErrorCode::WrongPassword);
+        assert!(!engine.status().expect("status").unlocked);
+
+        let status = engine.unlock(PASSWORD, false).expect("unlock");
+        assert!(status.unlocked);
+    }
+
+    #[test]
+    fn a_second_init_is_rejected() {
+        let (_scratch, engine) = engine("double-init");
+        engine.init_vault(PASSWORD, false).expect("init");
+        let error = engine.init_vault(PASSWORD, false).expect_err("second init");
+        assert_eq!(error.code, VaultErrorCode::AlreadyInitialized);
+    }
+
+    #[test]
+    fn a_short_password_is_rejected_before_any_file_is_written() {
+        let (scratch, engine) = engine("short-password");
+        let error = engine.init_vault("short", false).expect_err("short");
+        assert_eq!(error.code, VaultErrorCode::InvalidPassword);
+        assert!(!scratch.vault().exists());
+    }
+
+    #[test]
+    fn list_requires_an_initialized_vault_and_an_unlocked_state() {
+        let (_scratch, engine) = engine("list");
+        assert_eq!(
+            engine.list().expect_err("not initialized").code,
+            VaultErrorCode::NotInitialized
+        );
+        engine.init_vault(PASSWORD, false).expect("init");
+        engine.lock(false).expect("lock");
+        assert_eq!(
+            engine.list().expect_err("locked").code,
+            VaultErrorCode::Locked
+        );
+    }
+
+    #[test]
+    fn set_and_remove_need_a_password_or_the_reveal_window() {
+        let (_scratch, engine) = engine("authorization");
+        engine.init_vault(PASSWORD, false).expect("init");
+
+        let error = engine
+            .set(input("owner", "password", "v1"), None)
+            .expect_err("no window");
+        assert_eq!(error.code, VaultErrorCode::Locked);
+
+        let view = engine
+            .set(input("owner", "password", "v1"), Some(PASSWORD))
+            .expect("with password");
+        assert_eq!(view.id, "servers:owner:password");
+        assert_eq!(view.masked_value, crate::models::MASKED_VALUE);
+        assert_eq!(engine.list().expect("list").len(), 1);
+
+        // The password armed the window, so a passwordless edit is allowed.
+        engine
+            .set(input("owner", "password", "v2"), None)
+            .expect("within window");
+
+        // Expire the window and the passwordless path stops working.
+        *engine.reveal_until.lock().unwrap() = Some(Instant::now() - Duration::from_secs(1));
+        let error = engine
+            .set(input("owner", "password", "v3"), None)
+            .expect_err("expired window");
+        assert_eq!(error.code, VaultErrorCode::Locked);
+    }
+
+    #[test]
+    fn reveal_returns_the_value_and_always_needs_the_password() {
+        let (_scratch, engine) = engine("reveal");
+        engine.init_vault(PASSWORD, false).expect("init");
+        engine
+            .set(input("owner", "password", "s3cr3t"), Some(PASSWORD))
+            .expect("set");
+
+        let error = engine
+            .reveal("servers:owner:password", "wrong")
+            .expect_err("wrong");
+        assert_eq!(error.code, VaultErrorCode::WrongPassword);
+        assert_eq!(
+            engine
+                .reveal("servers:owner:password", PASSWORD)
+                .expect("reveal"),
+            "s3cr3t"
+        );
+        assert_eq!(
+            engine
+                .reveal("servers:owner:missing", PASSWORD)
+                .expect_err("missing")
+                .code,
+            VaultErrorCode::NotFound
+        );
+    }
+
+    #[test]
+    fn the_idle_timer_locks_an_open_vault() {
+        let (_scratch, engine) = engine("idle");
+        engine.init_vault(PASSWORD, false).expect("init");
+        engine
+            .set(input("owner", "password", "value"), Some(PASSWORD))
+            .expect("set");
+
+        engine
+            .last_activity
+            .store(now_millis() - 11 * MINUTE_MILLIS, Ordering::Relaxed);
+        assert!(!engine.idle_check(0).expect("never"));
+        assert!(engine.idle_check(10).expect("idle"));
+        assert!(!engine.status().expect("status").unlocked);
+        assert!(!engine.idle_check(10).expect("already locked"));
+    }
+
+    #[test]
+    fn change_password_rotates_the_key() {
+        let (_scratch, engine) = engine("change-password");
+        engine.init_vault(PASSWORD, false).expect("init");
+        engine
+            .set(input("owner", "password", "kept-value"), Some(PASSWORD))
+            .expect("set");
+
+        engine
+            .change_password(PASSWORD, "a-brand-new-password", false)
+            .expect("change");
+        engine.lock(false).expect("lock");
+
+        assert_eq!(
+            engine
+                .unlock(PASSWORD, false)
+                .expect_err("old password")
+                .code,
+            VaultErrorCode::WrongPassword
+        );
+        engine
+            .unlock("a-brand-new-password", false)
+            .expect("new password");
+        assert_eq!(
+            engine
+                .reveal("servers:owner:password", "a-brand-new-password")
+                .expect("reveal"),
+            "kept-value"
+        );
+
+        let error = engine
+            .change_password("not-the-old-password", "another-long-password", false)
+            .expect_err("wrong old password");
+        assert_eq!(error.code, VaultErrorCode::WrongPassword);
+    }
+
+    #[test]
+    fn an_empty_old_password_without_a_keychain_is_unavailable() {
+        let (_scratch, engine) = engine("reset");
+        engine.init_vault(PASSWORD, false).expect("init");
+        let error = engine
+            .change_password("", "another-long-password", false)
+            .expect_err("no keychain");
+        assert_eq!(error.code, VaultErrorCode::KeychainUnavailable);
+    }
+
+    #[test]
+    fn writes_are_deterministic_upserts() {
+        let (_scratch, engine) = engine("upsert");
+        engine.init_vault(PASSWORD, false).expect("init");
+
+        let first = engine
+            .set(input("owner", "password", "first"), Some(PASSWORD))
+            .expect("first");
+        let second = engine
+            .set(input("owner", "password", "second"), None)
+            .expect("second");
+        assert_eq!(first.id, second.id);
+        assert_eq!(engine.list().expect("list").len(), 1);
+        assert_eq!(
+            engine.reveal(&first.id, PASSWORD).expect("reveal"),
+            "second"
+        );
+    }
+
+    #[test]
+    fn removing_an_owner_removes_only_that_owner() {
+        let (_scratch, engine) = engine("remove-owner");
+        engine.init_vault(PASSWORD, false).expect("init");
+        engine
+            .set(input("owner-a", "password", "one"), Some(PASSWORD))
+            .expect("a password");
+        engine
+            .set(input("owner-a", "passphrase", "two"), None)
+            .expect("a passphrase");
+        engine
+            .set(input("owner-b", "password", "three"), None)
+            .expect("b");
+
+        engine
+            .remove_owner(VaultModule::Servers, "owner-a")
+            .expect("remove owner");
+        let views = engine.list().expect("list");
+        assert_eq!(views.len(), 1);
+        assert_eq!(views[0].owner_id, "owner-b");
+
+        // Removing an owner with no entries is a no-op.
+        engine
+            .remove_owner(VaultModule::Servers, "owner-a")
+            .expect("idempotent");
+    }
+
+    #[test]
+    fn removing_one_secret_keeps_the_others() {
+        let (_scratch, engine) = engine("remove-secret");
+        engine.init_vault(PASSWORD, false).expect("init");
+        engine
+            .set(input("owner", "password", "one"), Some(PASSWORD))
+            .expect("password");
+        engine
+            .set(input("owner", "passphrase", "two"), None)
+            .expect("passphrase");
+
+        engine
+            .remove_secret(VaultModule::Servers, "owner", "password")
+            .expect("remove secret");
+        let views = engine.list().expect("list");
+        assert_eq!(views.len(), 1);
+        assert_eq!(views[0].field, "passphrase");
+
+        engine
+            .remove_secret(VaultModule::Servers, "owner", "password")
+            .expect("idempotent");
+    }
+
+    #[test]
+    fn a_user_remove_reports_a_missing_entry() {
+        let (_scratch, engine) = engine("remove-user");
+        engine.init_vault(PASSWORD, false).expect("init");
+        engine
+            .set(input("owner", "password", "value"), Some(PASSWORD))
+            .expect("set");
+
+        engine
+            .remove("servers:owner:password", None)
+            .expect("remove");
+        let error = engine
+            .remove("servers:owner:password", None)
+            .expect_err("already gone");
+        assert_eq!(error.code, VaultErrorCode::NotFound);
+    }
+
+    #[test]
+    fn module_writes_fail_while_locked_without_a_device_key() {
+        let (_scratch, engine) = engine("locked-module");
+        engine.init_vault(PASSWORD, false).expect("init");
+        engine.lock(false).expect("lock");
+
+        let error = engine
+            .set_secret(input("owner", "password", "value"))
+            .expect_err("locked");
+        assert_eq!(error.code, VaultErrorCode::Locked);
+        assert_eq!(
+            engine
+                .secret(VaultModule::Servers, "owner", "password")
+                .expect_err("locked")
+                .code,
+            VaultErrorCode::Locked
+        );
+    }
+
+    #[test]
+    fn the_free_functions_prefer_the_thread_local_engine() {
+        let scratch = Scratch::new("isolated");
+        test_support::with_engine(scratch.0.clone(), "secret", || {
+            crate::engine::set_secret(input("owner", "password", "isolated-value"))
+                .expect("set through test engine");
+            let value = crate::engine::secret(VaultModule::Servers, "owner", "password")
+                .expect("read through test engine")
+                .expect("present");
+            assert_eq!(value.as_str(), "isolated-value");
+        });
+
+        // Outside `with_engine` there is no global engine in this test binary.
+        assert!(crate::engine::secret(VaultModule::Servers, "owner", "password").is_err());
+    }
+}

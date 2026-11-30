@@ -77,3 +77,32 @@ fn malformed() -> VaultError {
     )
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_platform_failure_is_keychain_unavailable() {
+        let error = keyring::Error::PlatformFailure(Box::new(std::io::Error::new(
+            std::io::ErrorKind::Other,
+            "boom",
+        )));
+        assert_eq!(unavailable(error).code, VaultErrorCode::KeychainUnavailable);
+    }
+
+    #[test]
+    fn a_malformed_key_is_keychain_unavailable() {
+        assert_eq!(malformed().code, VaultErrorCode::KeychainUnavailable);
+    }
+
+    /// Real credential-store round trip; needs a logged-in Windows session.
+    #[test]
+    #[ignore = "touches the real Windows Credential Manager"]
+    fn real_keychain_round_trip() {
+        let key = [7u8; KEY_LEN];
+        store(&key).expect("store");
+        assert_eq!(load().expect("load"), Some(key));
+        clear().expect("clear");
+        assert_eq!(load().expect("load after clear"), None);
+    }
+}

@@ -534,3 +534,329 @@ pub(crate) fn decode_header(bytes: &[u8]) -> VaultResult<(Header, usize)> {
     Header::decode(bytes)
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{VaultKind, VaultModule};
+    use crate::VaultErrorCode;
+
+    fn hex_encode(bytes: &[u8]) -> String {
+        let mut out = String::with_capacity(bytes.len() * 2);
+        for byte in bytes {
+            out.push_str(&format!("{byte:02x}"));
+        }
+        out
+    }
+
+    fn from_hex(text: &str) -> Vec<u8> {
+        assert!(text.len() % 2 == 0, "odd hex length");
+        (0..text.len())
+            .step_by(2)
+            .map(|index| u8::from_str_radix(&text[index..index + 2], 16).expect("hex"))
+            .collect()
+    }
+
+    fn sample_entry(owner: &str, field: &str, value: &str) -> VaultEntry {
+        VaultEntry {
+            id: entry_id(VaultModule::Servers, owner, field),
+            module: VaultModule::Servers,
+            owner_id: owner.to_string(),
+            field: field.to_string(),
+            kind: VaultKind::Password,
+            label: owner.to_string(),
+            username: Some("alice".to_string()),
+            value: Zeroizing::new(value.to_string()),
+            created_at: 1_700_000_000_000,
+            updated_at: 1_700_000_000_100,
+        }
+    }
+
+    const VECTOR_PASSWORD: &str = "correct horse battery staple";
+    const VECTOR_SALT: [u8; SALT_LEN] = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+        25, 26, 27, 28, 29, 30, 31,
+    ];
+    const VECTOR_VERIFIER_NONCE_EMPTY: [u8; NONCE_LEN] = [
+        32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54,
+        55,
+    ];
+    const VECTOR_VERIFIER_NONCE_SINGLE: [u8; NONCE_LEN] = [
+        56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
+        79,
+    ];
+    const VECTOR_ENTRY_NONCE: [u8; NONCE_LEN] = [
+        80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101,
+        102, 103,
+    ];
+
+    fn vector_entry() -> VaultEntry {
+        VaultEntry {
+            id: "servers:demo-profile:password".to_string(),
+            module: VaultModule::Servers,
+            owner_id: "demo-profile".to_string(),
+            field: "password".to_string(),
+            kind: VaultKind::Password,
+            label: "Demo profile".to_string(),
+            username: Some("alice".to_string()),
+            value: Zeroizing::new("s3cr3t-value".to_string()),
+            created_at: 1_700_000_000_000,
+            updated_at: 1_700_000_000_100,
+        }
+    }
+
+    fn round_trip_header(count: u32) -> (Header, Zeroizing<[u8; KEY_LEN]>, Vec<VaultEntry>) {
+        let entries = (0..count)
+            .map(|index| {
+                sample_entry(
+                    &format!("owner-{index}"),
+                    "password",
+                    &format!("value-{index}"),
+                )
+            })
+            .collect::<Vec<_>>();
+        let (header, key) = create_header(VECTOR_PASSWORD.as_bytes(), count).expect("header");
+        (header, key, entries)
+    }
+
+    #[test]
+    fn round_trips_entries() {
+        let (header, key, entries) = round_trip_header(2);
+        let sealed = seal_entries(&key, &header, &entries).expect("seal");
+        let opened = open_entries(&key, &header, &sealed).expect("open");
+        assert_eq!(opened, entries);
+    }
+
+    #[test]
+    fn a_wrong_password_is_rejected() {
+        let (header, _key) = create_header(b"correct-password", 0).expect("header");
+        let error = verify_password(&header, b"wrong-password").expect_err("wrong password");
+        assert_eq!(error.code, VaultErrorCode::WrongPassword);
+    }
+
+    #[test]
+    fn a_tampered_entry_is_corrupt() {
+        let (header, key, entries) = round_trip_header(1);
+        let mut sealed = seal_entries(&key, &header, &entries).expect("seal");
+        sealed[0].ciphertext[0] ^= 0x01;
+        let error = open_entries(&key, &header, &sealed).expect_err("tampered entry");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+
+    #[test]
+    fn a_reordered_entry_is_corrupt() {
+        let (header, key, entries) = round_trip_header(2);
+        let mut sealed = seal_entries(&key, &header, &entries).expect("seal");
+        sealed.swap(0, 1);
+        let error = open_entries(&key, &header, &sealed).expect_err("reordered entries");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+
+    #[test]
+    fn a_tampered_verifier_is_rejected() {
+        let (mut header, _key) = create_header(b"correct-password", 0).expect("header");
+        header.verifier_ct[0] ^= 0x01;
+        let error = verify_password(&header, b"correct-password").expect_err("tampered verifier");
+        // A verifier failure is indistinguishable from a wrong password.
+        assert_eq!(error.code, VaultErrorCode::WrongPassword);
+    }
+
+    #[test]
+    fn a_tampered_salt_is_rejected() {
+        let (mut header, _key) = create_header(b"correct-password", 0).expect("header");
+        header.salt[0] ^= 0x01;
+        let error = verify_password(&header, b"correct-password").expect_err("tampered salt");
+        assert_eq!(error.code, VaultErrorCode::WrongPassword);
+    }
+
+    #[test]
+    fn resealing_keeps_the_password_valid_after_the_entry_count_changes() {
+        let (mut header, key) = create_header(b"correct-password", 0).expect("header");
+        header.entry_count = 3;
+        // Without a reseal the verifier no longer matches the header.
+        assert!(verify_password(&header, b"correct-password").is_err());
+
+        reseal_verifier(&key, &mut header).expect("reseal");
+        let derived = verify_password(&header, b"correct-password").expect("verify");
+        assert_eq!(derived[..], key[..]);
+    }
+
+    #[test]
+    fn a_newer_format_version_is_unsupported() {
+        let (header, _key) = create_header(b"correct-password", 0).expect("header");
+        let mut bytes = header.encode();
+        let version_at = MAGIC.len();
+        bytes[version_at..version_at + 2].copy_from_slice(&2u16.to_le_bytes());
+        let error = decode_header(&bytes).expect_err("newer version");
+        assert_eq!(error.code, VaultErrorCode::UnsupportedVersion);
+    }
+
+    #[test]
+    fn an_unknown_kdf_is_unsupported() {
+        let (header, _key) = create_header(b"correct-password", 0).expect("header");
+        let mut bytes = header.encode();
+        let kdf_at = MAGIC.len() + 2;
+        bytes[kdf_at] = 9;
+        let error = decode_header(&bytes).expect_err("unknown kdf");
+        assert_eq!(error.code, VaultErrorCode::UnsupportedVersion);
+    }
+
+    #[test]
+    fn a_bad_magic_is_corrupt() {
+        let (header, _key) = create_header(b"correct-password", 0).expect("header");
+        let mut bytes = header.encode();
+        bytes[0] ^= 0x01;
+        let error = decode_header(&bytes).expect_err("bad magic");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+
+    #[test]
+    fn a_truncated_header_is_corrupt() {
+        let (header, _key) = create_header(b"correct-password", 0).expect("header");
+        let bytes = header.encode();
+        let error = decode_header(&bytes[..5]).expect_err("truncated header");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+
+    #[test]
+    fn the_shared_vectors_match() {
+        let document: serde_json::Value =
+            serde_json::from_str(include_str!("../test-vectors.json")).expect("test vectors json");
+        let kdf = &document["kdf"];
+        let password = kdf["password_utf8"].as_str().expect("password");
+        let salt = from_hex(kdf["salt_hex"].as_str().expect("salt"));
+        let params = KdfParams {
+            m_cost_kib: kdf["m_cost_kib"].as_u64().expect("m") as u32,
+            t_cost: kdf["t_cost"].as_u64().expect("t") as u32,
+            p_cost: kdf["p_cost"].as_u64().expect("p") as u32,
+        };
+
+        let derived = derive_key(password.as_bytes(), &salt, params).expect("derive");
+        assert_eq!(
+            hex_encode(&derived[..]),
+            kdf["key_hex"].as_str().expect("key")
+        );
+
+        let vectors = document["vectors"].as_array().expect("vectors");
+        assert!(!vectors.is_empty(), "the vector file must not be empty");
+
+        for vector in vectors {
+            let count = vector["entry_count"].as_u64().expect("entry_count") as u32;
+            let nonce: [u8; NONCE_LEN] =
+                from_hex(vector["verifier_nonce_hex"].as_str().expect("nonce"))
+                    .try_into()
+                    .expect("24-byte verifier nonce");
+            let (header, key) =
+                create_header_with(password.as_bytes(), count, params, &salt, &nonce)
+                    .expect("header");
+            assert_eq!(hex_encode(&key[..]), kdf["key_hex"].as_str().expect("key"));
+            assert_eq!(
+                hex_encode(&header.verifier_aad()),
+                vector["verifier_aad_hex"].as_str().expect("verifier aad")
+            );
+            assert_eq!(
+                hex_encode(&header.verifier_ct),
+                vector["verifier_ciphertext_hex"]
+                    .as_str()
+                    .expect("verifier ct")
+            );
+
+            if count == 1 {
+                let entry = vector_entry();
+                assert_eq!(
+                    serde_json::to_string(&entry).expect("entry json"),
+                    vector["entry_plaintext_json"]
+                        .as_str()
+                        .expect("entry plaintext")
+                );
+                let entry_nonce: [u8; NONCE_LEN] =
+                    from_hex(vector["entry_nonce_hex"].as_str().expect("entry nonce"))
+                        .try_into()
+                        .expect("24-byte entry nonce");
+                assert_eq!(
+                    hex_encode(&header.entry_aad(0)),
+                    vector["entry_aad_hex"].as_str().expect("entry aad")
+                );
+                let sealed = seal_entry(&key, &header, 0, &entry_nonce, &entry).expect("seal");
+                assert_eq!(
+                    hex_encode(&sealed.ciphertext),
+                    vector["entry_ciphertext_hex"]
+                        .as_str()
+                        .expect("entry ciphertext")
+                );
+                assert_eq!(
+                    open_entries(&key, &header, &[sealed]).expect("open"),
+                    vec![entry]
+                );
+            }
+        }
+    }
+
+    /// Prints `test-vectors.json`; run with
+    /// `cargo test -p vault-core generate_vectors -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "writes the shared vector file"]
+    fn generate_vectors() {
+        let params = KdfParams::DEFAULT;
+        let (empty_header, key) = create_header_with(
+            VECTOR_PASSWORD.as_bytes(),
+            0,
+            params,
+            &VECTOR_SALT,
+            &VECTOR_VERIFIER_NONCE_EMPTY,
+        )
+        .expect("empty header");
+        let (single_header, _) = create_header_with(
+            VECTOR_PASSWORD.as_bytes(),
+            1,
+            params,
+            &VECTOR_SALT,
+            &VECTOR_VERIFIER_NONCE_SINGLE,
+        )
+        .expect("single header");
+        let entry = vector_entry();
+        let sealed =
+            seal_entry(&key, &single_header, 0, &VECTOR_ENTRY_NONCE, &entry).expect("seal");
+
+        let document = serde_json::json!({
+            "format": "WingHarness vault test vectors (format v1)",
+            "description": "Shared by the vault-core Rust tests and the A1 Python repair script. Byte strings are lowercase hex.",
+            "aad": {
+                "verifier": "header prefix || 'verifier'. The prefix is magic(7 bytes: 57 48 56 4c 54 31 00) || format_version u16le || kdf_id u8 || m_cost_kib u32le || t_cost u32le || p_cost u32le || salt_len u8 || salt || verifier_nonce(24) || entry_count u32le. The verifier ct_len and ciphertext are the AEAD output, so they are not part of the AAD.",
+                "entry": "full on-disk header || 'entry' || entry_index u32le. The full header is magic(7) || format_version u16le || kdf_id u8 || m_cost_kib u32le || t_cost u32le || p_cost u32le || salt_len u8 || salt || verifier_nonce(24) || verifier_ct_len u32le || verifier_ct || entry_count u32le."
+            },
+            "kdf": {
+                "algorithm": "argon2id",
+                "version": 19,
+                "m_cost_kib": params.m_cost_kib,
+                "t_cost": params.t_cost,
+                "p_cost": params.p_cost,
+                "password_utf8": VECTOR_PASSWORD,
+                "salt_hex": hex_encode(&VECTOR_SALT),
+                "key_hex": hex_encode(&key[..]),
+                "output_len": KEY_LEN,
+            },
+            "vectors": [
+                {
+                    "name": "empty-vault",
+                    "entry_count": 0,
+                    "verifier_nonce_hex": hex_encode(&VECTOR_VERIFIER_NONCE_EMPTY),
+                    "verifier_aad_hex": hex_encode(&empty_header.verifier_aad()),
+                    "verifier_ciphertext_hex": hex_encode(&empty_header.verifier_ct),
+                },
+                {
+                    "name": "one-entry",
+                    "entry_count": 1,
+                    "verifier_nonce_hex": hex_encode(&VECTOR_VERIFIER_NONCE_SINGLE),
+                    "verifier_aad_hex": hex_encode(&single_header.verifier_aad()),
+                    "verifier_ciphertext_hex": hex_encode(&single_header.verifier_ct),
+                    "entry_index": 0,
+                    "entry_nonce_hex": hex_encode(&VECTOR_ENTRY_NONCE),
+                    "entry_plaintext_json": serde_json::to_string(&entry).expect("entry json"),
+                    "entry_aad_hex": hex_encode(&single_header.entry_aad(0)),
+                    "entry_ciphertext_hex": hex_encode(&sealed.ciphertext),
+                }
+            ]
+        });
+        println!("{}", serde_json::to_string_pretty(&document).expect("json"));
+    }
+}
