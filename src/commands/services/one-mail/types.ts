@@ -130,6 +130,8 @@ export interface AccountUpdateInput {
 }
 
 export interface AccountTestInput {
+  /** Present when testing an existing account; an empty password then reads the vault entry. */
+  accountId?: number | null;
   providerKey: string;
   email: string;
   authType: AuthKind;
