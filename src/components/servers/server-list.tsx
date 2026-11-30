@@ -5,6 +5,7 @@ import {
   Loader2,
   Pencil,
   Server,
+  ShieldCheck,
   SquareTerminal,
   Trash2,
 } from "lucide-react";
@@ -97,6 +98,12 @@ export function ServerList({
                     ? t("servers.form.authPassword", { defaultValue: "Password" })
                     : t("servers.form.authKey", { defaultValue: "Private key" })}
                 </Badge>
+                {(profile.hasPassword || profile.hasPrivateKey || profile.hasPassphrase) && (
+                  <Badge variant="outline" className="gap-1 text-[11px]">
+                    <ShieldCheck />
+                    {t("servers.list.vaultBadge", { defaultValue: "In vault" })}
+                  </Badge>
+                )}
                 <span
                   className={cn(
                     "inline-flex items-center gap-1 text-[11px] font-medium",

@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { isVaultLocked, withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
 import { openServerWindow } from "@/lib/servers/windows";
 
@@ -52,6 +53,7 @@ export default function ServersPage() {
 
   const describe = useCallback(
     (failure: unknown) => {
+      if (isVaultLocked(failure)) return t("vault.error.locked");
       const key = serverErrorCodeKey(failure);
       return key ? t(key, { defaultValue: errorText(failure) }) : errorText(failure);
     },
@@ -65,6 +67,12 @@ export default function ServersPage() {
       try {
         const loaded = await serverProfilesList();
         setView(loaded);
+        // Keep an open form's `has*` flags in step with a clear it just made.
+        setEditing((current) =>
+          current
+            ? (loaded.profiles.find((profile) => profile.id === current.id) ?? current)
+            : current
+        );
         if (announce) {
           toast.success(t("servers.reload.done", { defaultValue: "Server list refreshed." }));
         }
@@ -170,6 +178,8 @@ export default function ServersPage() {
 
   const handleDuplicate = async (profile: ServerProfile) => {
     setBusyId(profile.id);
+    // The secrets stay in the vault; the backend copies them from the source
+    // profile rather than this form carrying their values.
     const input: ServerProfileInput = {
       name: t("servers.form.duplicateName", {
         name: profile.name,
@@ -179,15 +189,16 @@ export default function ServersPage() {
       port: profile.port,
       username: profile.username,
       authKind: profile.authKind,
-      privateKey: profile.privateKey,
-      password: profile.password,
-      passphrase: profile.passphrase,
+      privateKey: null,
+      password: null,
+      passphrase: null,
+      copySecretsFrom: profile.id,
       terminalType: profile.terminalType,
       note: profile.note,
       color: profile.color,
     };
     try {
-      const copy = await serverProfileCreate(input);
+      const copy = await withVaultUnlock(() => serverProfileCreate(input));
       toast.success(
         t("servers.toast.duplicated", { name: copy.name, defaultValue: "Created {{name}}." })
       );
@@ -208,7 +219,7 @@ export default function ServersPage() {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      await serverProfileDelete(pendingDelete.id);
+      await withVaultUnlock(() => serverProfileDelete(pendingDelete.id));
       // Deleting a profile that is still open would leave a dead tab behind.
       await serverConnectionClose(pendingDelete.id).catch(() => undefined);
       toast.success(
@@ -382,6 +393,7 @@ export default function ServersPage() {
         profile={editing}
         onOpenChange={setFormOpen}
         onSaved={handleSaved}
+        onCleared={() => void load()}
       />
 
       <Dialog
