@@ -18,6 +18,7 @@ pub mod error;
 pub mod imap;
 pub mod message;
 pub mod mime;
+pub mod migrate;
 pub mod models;
 pub mod paths;
 pub mod provider;
@@ -29,6 +30,7 @@ pub mod state;
 pub mod store;
 pub mod sync;
 pub mod transport;
+pub mod vault_secrets;
 
 pub use error::{OneMailError, OneMailErrorCode, OneMailResult};
 pub use models::*;

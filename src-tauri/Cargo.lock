@@ -1790,6 +1790,9 @@ dependencies = [
  "tokio",
  "tokio-util",
  "toml 0.8.23",
+ "url",
+ "vault-core",
+ "zeroize",
 ]
 
 [[package]]
@@ -5447,6 +5450,8 @@ dependencies = [
  "tokio",
  "tokio-util",
  "uuid",
+ "vault-core",
+ "zeroize",
 ]
 
 [[package]]
