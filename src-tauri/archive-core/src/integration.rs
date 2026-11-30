@@ -1,22 +1,654 @@
 //! The classic Explorer context menu and the file association, written to
 //! `HKCU` only.
 //!
-//! A0 stub; B4 implements the registry writes.
+//! One key list drives all three consumers: `set_enabled(true)` writes it,
+//! `set_enabled(false)` removes it, and the NSIS uninstall hook mirrors it. The
+//! test-only [`key_manifest`] exposes that same list so the hook can be compared
+//! against it without touching the registry.
+
+use std::path::Path;
 
 use crate::error::{ArchiveError, ArchiveResult};
 use crate::models::ArchiveIntegrationStatus;
+use crate::store;
+
+/// The archive extensions the association and the extract verbs cover. Shared
+/// with `launch`, which decides whether a path is double-clickable.
+pub(crate) const ARCHIVE_EXTENSIONS: [&str; 8] =
+    ["zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz"];
+
+/// The app's ProgID and its entry under `Applications`.
+const PROGID: &str = "WingHarness.Archive";
+const APPLICATION_KEY: &str = "Applications\\wingharness.exe";
+const CLASSES: &str = "Software\\Classes";
+
+struct Verb {
+    key: &'static str,
+    label: &'static str,
+    position: &'static str,
+    flag: &'static str,
+}
+
+/// Compress verbs go on every file and folder; they must not be repeated under
+/// `SystemFileAssociations`, or archives would show them twice.
+const COMPRESS_VERBS: [Verb; 3] = [
+    Verb {
+        key: "WingHarness.CompressZip",
+        label: "Compress to ZIP with WingHarness",
+        position: "10",
+        flag: "--archive-compress-zip",
+    },
+    Verb {
+        key: "WingHarness.Compress7z",
+        label: "Compress to 7Z with WingHarness",
+        position: "11",
+        flag: "--archive-compress-7z",
+    },
+    Verb {
+        key: "WingHarness.EnqueueCompress",
+        label: "Add to WingHarness compress queue",
+        position: "13",
+        flag: "--archive-enqueue-compress",
+    },
+];
+
+/// Extract verbs go on the archive extensions only.
+const EXTRACT_VERBS: [Verb; 2] = [
+    Verb {
+        key: "WingHarness.ExtractHere",
+        label: "Extract here with WingHarness",
+        position: "12",
+        flag: "--archive-extract-here",
+    },
+    Verb {
+        key: "WingHarness.EnqueueExtract",
+        label: "Add to WingHarness extract queue",
+        position: "14",
+        flag: "--archive-enqueue-extract",
+    },
+];
+
+/// The three places a compress verb is registered. `%V` addresses the folder a
+/// background menu was opened on; `%1` is the selected file or folder.
+const COMPRESS_ROOTS: [(&str, &str); 3] = [
+    ("*", "%1"),
+    ("Directory", "%1"),
+    ("Directory\\Background", "%V"),
+];
 
 /// Whether the integration is on. Non-Windows answers `supported: false`.
+///
+/// Enabled means the ProgID's open command and at least one verb can be read
+/// back; a partially written set of keys therefore reads as disabled.
 pub fn status() -> ArchiveIntegrationStatus {
+    integration_status()
+}
+
+/// Turn the integration on or off, writing the keys and persisting the desired
+/// state.
+///
+/// Enabling rolls the keys back when a write or the settings save fails.
+/// Disabling removes only this app's verbs, ProgID, `OpenWithProgids` values and
+/// `Applications` entry, never the extension keys themselves.
+pub fn set_enabled(enabled: bool) -> ArchiveResult<ArchiveIntegrationStatus> {
+    #[cfg(not(windows))]
+    {
+        let _ = enabled;
+        Ok(integration_status())
+    }
+    #[cfg(windows)]
+    {
+        windows_set_enabled(enabled)
+    }
+}
+
+#[cfg(not(windows))]
+fn integration_status() -> ArchiveIntegrationStatus {
     ArchiveIntegrationStatus {
-        supported: cfg!(windows),
+        supported: false,
         enabled: false,
         error: None,
     }
 }
 
-/// Turn the integration on or off, writing the keys and persisting the desired
-/// state.
-pub fn set_enabled(_enabled: bool) -> ArchiveResult<ArchiveIntegrationStatus> {
-    Err(ArchiveError::not_implemented())
+#[cfg(windows)]
+fn integration_status() -> ArchiveIntegrationStatus {
+    use windows_registry::CURRENT_USER;
+
+    let prog_id_ok = CURRENT_USER
+        .open(format!("{CLASSES}\\{PROGID}\\shell\\open\\command"))
+        .and_then(|key| key.get_string(""))
+        .map(|command| !command.trim().is_empty())
+        .unwrap_or(false);
+
+    let verb_ok = COMPRESS_ROOTS.iter().any(|(root, _)| {
+        CURRENT_USER
+            .open(format!("{CLASSES}\\{root}\\shell\\{}", COMPRESS_VERBS[0].key))
+            .is_ok()
+    }) || ARCHIVE_EXTENSIONS.iter().any(|extension| {
+        CURRENT_USER
+            .open(format!(
+                "{CLASSES}\\SystemFileAssociations\\.{extension}\\shell\\{}",
+                EXTRACT_VERBS[0].key
+            ))
+            .is_ok()
+    });
+
+    ArchiveIntegrationStatus {
+        supported: true,
+        enabled: prog_id_ok && verb_ok,
+        error: None,
+    }
+}
+
+/// The key list, as `(key below HKCU\Software\Classes, value name, value)`.
+/// An empty value name addresses the key's default value.
+///
+/// Kept free of registry calls so the test suite can compare it with the NSIS
+/// uninstall hook on any platform.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+fn manifest(exe: &Path) -> Vec<(String, String, String)> {
+    let exe = exe.display().to_string();
+    let icon = format!("\"{exe}\",0");
+    let open_command = format!("\"{exe}\" \"%1\"");
+    let mut entries = Vec::new();
+
+    // The ProgID the extension `OpenWithProgids` values point at.
+    entries.push((
+        PROGID.to_string(),
+        String::new(),
+        "WingHarness Archive".to_string(),
+    ));
+    entries.push((PROGID.to_string(), "DefaultIcon".to_string(), icon.clone()));
+    entries.push((
+        format!("{PROGID}\\shell\\open\\command"),
+        String::new(),
+        open_command.clone(),
+    ));
+
+    // `OpenWithProgids` holds values, so uninstalling must delete the value and
+    // keep the extension key.
+    for extension in ARCHIVE_EXTENSIONS {
+        entries.push((
+            format!(".{extension}\\OpenWithProgids"),
+            PROGID.to_string(),
+            String::new(),
+        ));
+    }
+
+    // The `Applications` entry keeps the "Open with" list showing the app name.
+    entries.push((
+        APPLICATION_KEY.to_string(),
+        "FriendlyAppName".to_string(),
+        "WingHarness".to_string(),
+    ));
+    entries.push((
+        APPLICATION_KEY.to_string(),
+        "DefaultIcon".to_string(),
+        icon.clone(),
+    ));
+    entries.push((
+        format!("{APPLICATION_KEY}\\shell\\open\\command"),
+        String::new(),
+        open_command,
+    ));
+    for extension in ARCHIVE_EXTENSIONS {
+        entries.push((
+            format!("{APPLICATION_KEY}\\SupportedTypes\\.{extension}"),
+            String::new(),
+            String::new(),
+        ));
+    }
+
+    for (root, placeholder) in COMPRESS_ROOTS {
+        for verb in COMPRESS_VERBS.iter() {
+            entries.extend(verb_entries(
+                &format!("{root}\\shell\\{}", verb.key),
+                &icon,
+                &exe,
+                placeholder,
+                verb,
+            ));
+        }
+    }
+
+    for extension in ARCHIVE_EXTENSIONS {
+        for verb in EXTRACT_VERBS.iter() {
+            entries.extend(verb_entries(
+                &format!(
+                    "SystemFileAssociations\\.{extension}\\shell\\{}",
+                    verb.key
+                ),
+                &icon,
+                &exe,
+                "%1",
+                verb,
+            ));
+        }
+    }
+
+    entries
+}
+
+fn verb_entries(
+    key: &str,
+    icon: &str,
+    exe: &str,
+    placeholder: &str,
+    verb: &Verb,
+) -> Vec<(String, String, String)> {
+    vec![
+        (
+            key.to_string(),
+            "MUIVerb".to_string(),
+            verb.label.to_string(),
+        ),
+        (key.to_string(), "Icon".to_string(), icon.to_string()),
+        (
+            key.to_string(),
+            "MultiSelectModel".to_string(),
+            "Player".to_string(),
+        ),
+        (
+            key.to_string(),
+            "Position".to_string(),
+            verb.position.to_string(),
+        ),
+        (
+            format!("{key}\\command"),
+            String::new(),
+            format!("\"{exe}\" {} \"{placeholder}\"", verb.flag),
+        ),
+    ]
+}
+
+/// The frozen key list `set_enabled` writes, for the tests and for the NSIS
+/// uninstall hook to mirror.
+#[cfg(test)]
+pub fn key_manifest(exe: &Path) -> Vec<(String, String, String)> {
+    manifest(exe)
+}
+
+#[cfg(windows)]
+fn windows_set_enabled(enabled: bool) -> ArchiveResult<ArchiveIntegrationStatus> {
+    let exe = std::env::current_exe().map_err(|error| {
+        log::warn!("archive_integration_exe_failed error={error}");
+        ArchiveError::io("The application path could not be resolved.")
+    })?;
+
+    if enabled {
+        if let Err(error) = write_manifest(&exe) {
+            log::warn!("archive_integration_write_failed error={error}");
+            return Err(ArchiveError::io(
+                "The Explorer integration could not be registered.",
+            ));
+        }
+    } else {
+        remove_manifest();
+    }
+
+    // Verify before persisting: a registry that could not be written or
+    // removed must not leave the settings claiming otherwise.
+    let status = integration_status();
+    if enabled && !status.enabled {
+        log::warn!("archive_integration_verify_failed enabled=true");
+        return Err(ArchiveError::io(
+            "The Explorer integration was written but cannot be read back.",
+        ));
+    }
+    if !enabled && status.enabled {
+        log::warn!("archive_integration_verify_failed enabled=false");
+        return Err(ArchiveError::io(
+            "The Explorer integration could not be removed.",
+        ));
+    }
+
+    if let Err(error) = persist_enabled(enabled) {
+        log::warn!("archive_integration_settings_failed enabled={enabled} error={error}");
+        // The registry and the settings document must not disagree about the
+        // desired state, so the registry change is undone.
+        if enabled {
+            remove_manifest();
+        } else if let Err(error) = write_manifest(&exe) {
+            log::warn!("archive_integration_restore_failed error={error}");
+        }
+        return Err(error);
+    }
+
+    notify_shell_changed();
+    Ok(status)
+}
+
+#[cfg(windows)]
+fn persist_enabled(enabled: bool) -> ArchiveResult<()> {
+    let mut settings = store::load()?;
+    if settings.integration_enabled != enabled {
+        settings.integration_enabled = enabled;
+        store::save(settings)?;
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn write_manifest(exe: &Path) -> Result<(), String> {
+    use windows_registry::CURRENT_USER;
+
+    // Keys created by this run are deleted on rollback; values of keys that
+    // already existed are restored.
+    let mut created: Vec<String> = Vec::new();
+    let mut replaced: Vec<(String, String, Option<String>)> = Vec::new();
+
+    for (relative, name, value) in manifest(exe) {
+        let path = format!("{CLASSES}\\{relative}");
+        let existed = CURRENT_USER.open(&path).is_ok();
+        let key = match CURRENT_USER.create(&path) {
+            Ok(key) => key,
+            Err(error) => {
+                roll_back(&created, &replaced);
+                return Err(format!("Cannot create HKCU\\{path}: {error}"));
+            }
+        };
+
+        if created.iter().any(|known| known == &path) {
+            // The tree belongs to this run; its removal undoes the value too.
+        } else if existed {
+            if !replaced
+                .iter()
+                .any(|(key_path, value_name, _)| key_path == &path && value_name == &name)
+            {
+                replaced.push((path.clone(), name.clone(), key.get_string(&name).ok()));
+            }
+        } else {
+            created.push(path.clone());
+        }
+
+        if let Err(error) = key.set_string(&name, &value) {
+            roll_back(&created, &replaced);
+            return Err(format!("Cannot write HKCU\\{path} value \"{name}\": {error}"));
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(windows)]
+fn roll_back(created: &[String], replaced: &[(String, String, Option<String>)]) {
+    use windows_registry::CURRENT_USER;
+
+    for (path, name, previous) in replaced {
+        let Ok(key) = CURRENT_USER.open(path) else {
+            continue;
+        };
+        let result = match previous {
+            Some(value) => key.set_string(name, value),
+            None => key.remove_value(name),
+        };
+        if let Err(error) = result {
+            log::warn!(
+                "archive_integration_rollback_value_failed path={path} name={name} error={error}"
+            );
+        }
+    }
+
+    for path in created.iter().rev() {
+        if let Err(error) = CURRENT_USER.remove_tree(path) {
+            log::warn!("archive_integration_rollback_key_failed path={path} error={error}");
+        }
+    }
+}
+
+#[cfg(windows)]
+fn remove_manifest() {
+    use windows_registry::CURRENT_USER;
+
+    for (root, _) in COMPRESS_ROOTS {
+        for verb in COMPRESS_VERBS.iter() {
+            remove_tree(&format!("{CLASSES}\\{root}\\shell\\{}", verb.key));
+        }
+    }
+
+    for extension in ARCHIVE_EXTENSIONS {
+        for verb in EXTRACT_VERBS.iter() {
+            remove_tree(&format!(
+                "{CLASSES}\\SystemFileAssociations\\.{extension}\\shell\\{}",
+                verb.key
+            ));
+        }
+    }
+
+    remove_tree(&format!("{CLASSES}\\{PROGID}"));
+    remove_tree(&format!("{CLASSES}\\{APPLICATION_KEY}"));
+
+    for extension in ARCHIVE_EXTENSIONS {
+        let path = format!("{CLASSES}\\.{extension}\\OpenWithProgids");
+        let Ok(key) = CURRENT_USER.open(&path) else {
+            continue;
+        };
+        if key.get_value(PROGID).is_err() {
+            continue;
+        }
+        if let Err(error) = key.remove_value(PROGID) {
+            log::warn!("archive_integration_remove_value_failed path={path} error={error}");
+        }
+    }
+}
+
+#[cfg(windows)]
+fn remove_tree(path: &str) {
+    use windows_registry::CURRENT_USER;
+
+    if CURRENT_USER.open(path).is_err() {
+        return;
+    }
+    if let Err(error) = CURRENT_USER.remove_tree(path) {
+        log::warn!("archive_integration_remove_key_failed path={path} error={error}");
+    }
+}
+
+#[cfg(windows)]
+fn notify_shell_changed() {
+    use windows::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
+
+    // The signature of the `windows` crate takes optional item pointers; an
+    // association change needs neither.
+    unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+
+    const EXE: &str = r"C:\Program Files\WingHarness\wingharness.exe";
+
+    fn entries() -> Vec<(String, String, String)> {
+        key_manifest(Path::new(EXE))
+    }
+
+    fn find<'a>(
+        entries: &'a [(String, String, String)],
+        key: &str,
+        name: &str,
+    ) -> Option<&'a str> {
+        entries
+            .iter()
+            .find(|(key_path, value_name, _)| key_path == key && value_name == name)
+            .map(|(_, _, value)| value.as_str())
+    }
+
+    #[test]
+    fn manifest_covers_every_key_of_the_frozen_list() {
+        let entries = entries();
+        // ProgID (3) + OpenWithProgids (8) + Applications (3) + SupportedTypes
+        // (8) + compress verbs (3 roots x 3 verbs x 5 values) + extract verbs
+        // (8 extensions x 2 verbs x 5 values).
+        assert_eq!(entries.len(), 3 + 8 + 3 + 8 + 45 + 80);
+    }
+
+    #[test]
+    fn manifest_registers_the_prog_id() {
+        let entries = entries();
+        assert_eq!(
+            find(&entries, "WingHarness.Archive", ""),
+            Some("WingHarness Archive")
+        );
+        assert_eq!(
+            find(&entries, "WingHarness.Archive", "DefaultIcon"),
+            Some(r#""C:\Program Files\WingHarness\wingharness.exe",0"#)
+        );
+        assert_eq!(
+            find(&entries, r"WingHarness.Archive\shell\open\command", ""),
+            Some(r#""C:\Program Files\WingHarness\wingharness.exe" "%1""#)
+        );
+    }
+
+    #[test]
+    fn manifest_registers_open_with_progids_as_values() {
+        let entries = entries();
+        for extension in ARCHIVE_EXTENSIONS {
+            let key = format!(".{extension}\\OpenWithProgids");
+            assert_eq!(find(&entries, &key, "WingHarness.Archive"), Some(""));
+        }
+    }
+
+    #[test]
+    fn manifest_registers_the_application_and_supported_types() {
+        let entries = entries();
+        let application = "Applications\\wingharness.exe";
+        assert_eq!(find(&entries, application, "FriendlyAppName"), Some("WingHarness"));
+        assert_eq!(
+            find(&entries, application, "DefaultIcon"),
+            Some(r#""C:\Program Files\WingHarness\wingharness.exe",0"#)
+        );
+        assert_eq!(
+            find(&entries, &format!("{application}\\shell\\open\\command"), ""),
+            Some(r#""C:\Program Files\WingHarness\wingharness.exe" "%1""#)
+        );
+        for extension in ARCHIVE_EXTENSIONS {
+            let key = format!("{application}\\SupportedTypes\\.{extension}");
+            assert_eq!(find(&entries, &key, ""), Some(""));
+        }
+    }
+
+    #[test]
+    fn manifest_puts_the_compress_verbs_on_files_and_folders() {
+        let entries = entries();
+        let roots = ["*", "Directory", "Directory\\Background"];
+        for root in roots {
+            for (verb, label, position, flag) in [
+                (
+                    "WingHarness.CompressZip",
+                    "Compress to ZIP with WingHarness",
+                    "10",
+                    "--archive-compress-zip",
+                ),
+                (
+                    "WingHarness.Compress7z",
+                    "Compress to 7Z with WingHarness",
+                    "11",
+                    "--archive-compress-7z",
+                ),
+                (
+                    "WingHarness.EnqueueCompress",
+                    "Add to WingHarness compress queue",
+                    "13",
+                    "--archive-enqueue-compress",
+                ),
+            ] {
+                let key = format!("{root}\\shell\\{verb}");
+                assert_eq!(find(&entries, &key, "MUIVerb"), Some(label));
+                assert_eq!(
+                    find(&entries, &key, "Icon"),
+                    Some(r#""C:\Program Files\WingHarness\wingharness.exe",0"#)
+                );
+                assert_eq!(find(&entries, &key, "MultiSelectModel"), Some("Player"));
+                assert_eq!(find(&entries, &key, "Position"), Some(position));
+                let placeholder = if root == "Directory\\Background" {
+                    "%V"
+                } else {
+                    "%1"
+                };
+                let expected = format!(
+                    "\"C:\\Program Files\\WingHarness\\wingharness.exe\" {flag} \"{placeholder}\""
+                );
+                assert_eq!(
+                    find(&entries, &format!("{key}\\command"), ""),
+                    Some(expected.as_str())
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn manifest_puts_the_extract_verbs_on_archive_extensions_only() {
+        let entries = entries();
+        for extension in ARCHIVE_EXTENSIONS {
+            for (verb, label, position, flag) in [
+                (
+                    "WingHarness.ExtractHere",
+                    "Extract here with WingHarness",
+                    "12",
+                    "--archive-extract-here",
+                ),
+                (
+                    "WingHarness.EnqueueExtract",
+                    "Add to WingHarness extract queue",
+                    "14",
+                    "--archive-enqueue-extract",
+                ),
+            ] {
+                let key = format!("SystemFileAssociations\\.{extension}\\shell\\{verb}");
+                assert_eq!(find(&entries, &key, "MUIVerb"), Some(label));
+                assert_eq!(find(&entries, &key, "MultiSelectModel"), Some("Player"));
+                assert_eq!(find(&entries, &key, "Position"), Some(position));
+                let expected = format!(
+                    "\"C:\\Program Files\\WingHarness\\wingharness.exe\" {flag} \"%1\""
+                );
+                assert_eq!(
+                    find(&entries, &format!("{key}\\command"), ""),
+                    Some(expected.as_str())
+                );
+            }
+        }
+
+        // Compress verbs never appear under SystemFileAssociations.
+        assert!(!entries.iter().any(|(key, _, _)| {
+            key.starts_with("SystemFileAssociations") && key.contains("WingHarness.Compress")
+        }));
+    }
+
+    #[test]
+    fn manifest_does_not_touch_extension_keys_directly() {
+        let entries = entries();
+        for extension in ARCHIVE_EXTENSIONS {
+            let bare = format!(".{extension}");
+            assert!(!entries
+                .iter()
+                .any(|(key, name, _)| key == &bare && name.is_empty()));
+        }
+    }
+
+    /// Writes and removes the real HKCU keys and the real settings file. Run
+    /// manually on a Windows desktop, never in CI:
+    /// `cargo test -p archive-core -- --ignored registry_round_trip`.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "writes HKCU and the archive settings file"]
+    fn registry_round_trip() {
+        let was_enabled = status().enabled;
+        let _ = crate::paths::CONFIG_DIR.set(std::env::temp_dir().join("wingharness-archive-test"));
+
+        let enabled = set_enabled(true).expect("enable");
+        assert!(enabled.enabled);
+        assert!(status().enabled);
+
+        let disabled = set_enabled(false).expect("disable");
+        assert!(!disabled.enabled);
+        assert!(!status().enabled);
+
+        if was_enabled {
+            set_enabled(true).expect("restore");
+        }
+    }
 }
