@@ -220,7 +220,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
- "thiserror 1.0.69",
  "trash",
  "uuid",
  "walkdir",
