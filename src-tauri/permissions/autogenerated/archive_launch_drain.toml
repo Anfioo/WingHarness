@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-archive-launch-drain"
+description = "Enables the archive_launch_drain command without any pre-configured scope."
+commands.allow = ["archive_launch_drain"]
+
+[[permission]]
+identifier = "deny-archive-launch-drain"
+description = "Denies the archive_launch_drain command without any pre-configured scope."
+commands.deny = ["archive_launch_drain"]

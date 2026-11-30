@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-archive-tool-status"
+description = "Enables the archive_tool_status command without any pre-configured scope."
+commands.allow = ["archive_tool_status"]
+
+[[permission]]
+identifier = "deny-archive-tool-status"
+description = "Denies the archive_tool_status command without any pre-configured scope."
+commands.deny = ["archive_tool_status"]

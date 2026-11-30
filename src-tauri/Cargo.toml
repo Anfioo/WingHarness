@@ -30,6 +30,7 @@ members = [
     "vault-core",
     "argus-core",
     "argus-service",
+    "archive-core",
 ]
 resolver = "2"
 
@@ -113,6 +114,9 @@ argus-core = { path = "argus-core" }
 # The optional privileged service that enables system-process operations and
 # per-process network/disk metrics.
 argus-service = { path = "argus-service" }
+# The archive page's engine: 7-Zip detection, the extraction queue, the six
+# compression formats and the Windows shell integration behind `/archive`.
+archive-core = { path = "archive-core" }
 # `unstable` is what unlocks `Window::add_child` — the only way to embed a
 # webview inside an existing window, which is how the plugin page shows a
 # plugin's own site (an iframe cannot: plugins forbid framing). Tauri marks
