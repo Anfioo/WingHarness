@@ -837,6 +837,33 @@ mod tests {
     }
 
     #[test]
+    fn the_list_response_carries_no_secret_value() {
+        with_vault("list-json", || {
+            let scratch = Scratch::new("list-json");
+            let store = scratch.store();
+
+            let mut create = input("Hidden");
+            create.password = Some("list-secret-password".to_string());
+            create.passphrase = Some("list-secret-passphrase".to_string());
+            create.private_key = Some("list-secret-private-key".to_string());
+            let created = store.create(&create).expect("create");
+
+            let json = serde_json::to_string(&store.snapshot().expect("snapshot")).expect("json");
+            assert!(!json.contains("list-secret"), "{json}");
+            assert!(json.contains("\"hasPassword\":true"), "{json}");
+            assert!(json.contains("\"hasPassphrase\":true"), "{json}");
+            assert!(json.contains("\"hasPrivateKey\":true"), "{json}");
+            assert_eq!(
+                vault_secrets::read(&created.id, vault_secrets::PRIVATE_KEY)
+                    .expect("read")
+                    .as_deref()
+                    .map(String::as_str),
+                Some("list-secret-private-key")
+            );
+        });
+    }
+
+    #[test]
     fn secret_set_and_clear_follow_the_flags() {
         with_vault("secret-set", || {
             let scratch = Scratch::new("secret-set");

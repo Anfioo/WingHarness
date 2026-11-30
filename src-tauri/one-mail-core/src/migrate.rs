@@ -241,6 +241,31 @@ mod tests {
     }
 
     #[test]
+    fn an_existing_vault_entry_wins_over_the_row() {
+        with_vault("precedence", || {
+            block_on(async {
+                let (_directory, pool) = pool_with_legacy_password("row-value").await;
+                vault_secrets::write(1, "Owner", "owner@example.com", "vault-value").unwrap();
+
+                let report = migrate_in(&pool).await.unwrap();
+                assert_eq!(report.found, 1);
+                assert_eq!(report.migrated, 0);
+                assert_eq!(report.skipped, 1);
+
+                // The row is still cleared, but the newer vault value stays.
+                let stored = vault_secrets::read(1).unwrap().expect("vault entry");
+                assert_eq!(stored.as_str(), "vault-value");
+                let column: String =
+                    sqlx::query_scalar("SELECT password FROM accounts WHERE account_id = 1")
+                        .fetch_one(&pool)
+                        .await
+                        .unwrap();
+                assert_eq!(column, "");
+            })
+        });
+    }
+
+    #[test]
     fn a_locked_vault_keeps_the_plaintext_column() {
         let directory = tempfile::tempdir().unwrap();
         let runtime = tokio::runtime::Builder::new_current_thread()

@@ -404,6 +404,22 @@ mod tests {
     }
 
     #[test]
+    fn a_zero_length_entry_record_is_corrupt() {
+        let scratch = Scratch::new("zero-entry");
+        let (header, entries) = vault_with(0, b"password");
+        let mut bytes = encode(&header, &entries).expect("encode");
+        // Claim one entry, then give it a zero-length ciphertext.
+        let count_at = bytes.len() - 4;
+        bytes[count_at..].copy_from_slice(&1u32.to_le_bytes());
+        bytes.extend_from_slice(&[0u8; NONCE_LEN]);
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        fs::write(scratch.vault(), &bytes).expect("write");
+
+        let error = load(&scratch.vault()).expect_err("zero-length entry");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+
+    #[test]
     fn trailing_bytes_are_corrupt() {
         let scratch = Scratch::new("trailing");
         let (header, entries) = vault_with(1, b"password");

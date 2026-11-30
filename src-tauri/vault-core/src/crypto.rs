@@ -691,6 +691,35 @@ mod tests {
     }
 
     #[test]
+    fn a_zero_salt_length_is_corrupt() {
+        let (header, _key) = create_header(b"correct-password", 0).expect("header");
+        let mut bytes = header.encode();
+        // magic(7) + version(2) + kdf(1) + m/t/p(12) puts salt_len at 22.
+        bytes[MAGIC.len() + 15] = 0;
+        let error = decode_header(&bytes).expect_err("zero salt");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+
+    #[test]
+    fn an_oversized_entry_count_is_corrupt() {
+        let (header, _key) = create_header(b"correct-password", 0).expect("header");
+        let mut bytes = header.encode();
+        let end = bytes.len();
+        bytes[end - 4..].copy_from_slice(&(MAX_ENTRIES + 1).to_le_bytes());
+        let error = decode_header(&bytes).expect_err("oversized count");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+
+    #[test]
+    fn out_of_range_kdf_bounds_are_corrupt() {
+        let (header, _key) = create_header(b"correct-password", 0).expect("header");
+        let mut bytes = header.encode();
+        bytes[MAGIC.len() + 3..MAGIC.len() + 7].copy_from_slice(&0u32.to_le_bytes());
+        let error = decode_header(&bytes).expect_err("zero memory cost");
+        assert_eq!(error.code, VaultErrorCode::Corrupt);
+    }
+
+    #[test]
     fn an_unknown_kdf_is_unsupported() {
         let (header, _key) = create_header(b"correct-password", 0).expect("header");
         let mut bytes = header.encode();
