@@ -1,96 +1,75 @@
 import { useCallback, useEffect, useState } from "react";
-import { vaultInit, vaultMigrate, vaultMigrationStatus, vaultUnlock } from "@/commands";
-import type { VaultMigrationReport, VaultMigrationStatus } from "@/commands";
-import { useAppTranslation } from "@/hooks/use-app-translation";
-import { useVaultUnlockState } from "@/hooks/use-vault-unlock";
-import { Button } from "@/components/ui/button";
+import { listen } from "@tauri-apps/api/event";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  vaultInit,
+  vaultMigrate,
+  vaultMigrationStatus,
+  vaultStatus,
+  vaultUnlock,
+} from "@/commands";
+import type { VaultMigrationReport, VaultMigrationStatus } from "@/commands";
+import { vaultErrorKey } from "@/components/vault/vault-error";
+import { VaultMigrationDialog } from "./vault-migration-dialog";
 
+/**
+ * The mount point that forces the first migration.
+ *
+ * Plaintext credentials in the four modules are moved into the vault before the
+ * page behind this gate is used: there is no "later". The gate is inert once
+ * the vault reports no plaintext left, and it never blocks the app from
+ * starting — quitting the window is always possible.
+ */
 export function VaultMigrationGate() {
-  const { t } = useAppTranslation();
   const [scan, setScan] = useState<VaultMigrationStatus | null>(null);
   const [report, setReport] = useState<VaultMigrationReport | null>(null);
-  const [open, setOpen] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const unlock = useVaultUnlockState();
+  const [dismissed, setDismissed] = useState(false);
 
   const check = useCallback(async () => {
     const next = await vaultMigrationStatus().catch(() => null);
     setScan(next);
-    setOpen(Boolean(next?.needed));
   }, []);
+
   useEffect(() => {
     void check();
+    let alive = true;
+    const subscription = listen("vault:changed", () => {
+      if (alive) void check();
+    });
+    return () => {
+      alive = false;
+      subscription.then((unlisten) => unlisten());
+    };
   }, [check]);
 
-  const migrate = async () => {
+  const run = async (password: string, remember: boolean) => {
     setRunning(true);
     setError(null);
     try {
-      if (!scan?.initialized) await vaultInit(unlock.password, false);
-      else await vaultUnlock(unlock.password, false);
+      const status = await vaultStatus();
+      if (!status.initialized) await vaultInit(password, remember);
+      else await vaultUnlock(password, false);
       setReport(await vaultMigrate());
-      setOpen(false);
     } catch (failure) {
-      setError(String(failure));
+      setError(vaultErrorKey(failure));
     } finally {
       setRunning(false);
-      unlock.setPassword("");
     }
   };
 
-  if (!scan?.needed) return null;
+  // A finished run keeps its report on screen until it is dismissed; otherwise
+  // the gate is only there while plaintext is still waiting to move.
+  if (!scan || dismissed || (!scan.needed && !report)) return null;
+
   return (
-    <Dialog open={open} onOpenChange={() => undefined}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>{t("vault.migration.title")}</DialogTitle>
-          <DialogDescription>{t("vault.migration.description")}</DialogDescription>
-        </DialogHeader>
-        {report ? (
-          <div className="space-y-2 text-sm">
-            {report.modules.map((module) => (
-              <p key={module.module}>
-                {t("vault.migration.module", {
-                  module: t(`vault.module.${module.module}`),
-                  found: module.found,
-                  migrated: module.migrated,
-                  skipped: module.skipped,
-                })}
-              </p>
-            ))}
-          </div>
-        ) : (
-          <>
-            <p className="text-sm">
-              {t("vault.migration.found", {
-                count: scan.modules.reduce((sum: number, item) => sum + item.count, 0),
-              })}
-            </p>
-            <input
-              className="h-9 w-full rounded-md border bg-transparent px-3"
-              type="password"
-              value={unlock.password}
-              onChange={(event) => unlock.setPassword(event.target.value)}
-              placeholder={t("vault.locked.password")}
-            />
-            {error && <p className="text-destructive text-sm">{error}</p>}
-          </>
-        )}
-        <DialogFooter>
-          <Button onClick={() => void migrate()} disabled={running || !unlock.password}>
-            {running ? t("vault.migration.running") : t("vault.migration.start")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <VaultMigrationDialog
+      scan={scan}
+      report={report}
+      running={running}
+      error={error}
+      onSubmit={run}
+      onClose={() => setDismissed(true)}
+    />
   );
 }

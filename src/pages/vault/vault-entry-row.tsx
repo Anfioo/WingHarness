@@ -139,6 +139,7 @@ export function VaultEntryRow({ entry, onReveal, onSave, onRemove }: VaultEntryR
           <span>
             {t("vault.list.owner")}: {entry.ownerId}
           </span>
+          <span className="font-mono">{entry.field}</span>
           {entry.username && <span>{entry.username}</span>}
           <span>{t("vault.list.updatedAt", { time })}</span>
         </div>

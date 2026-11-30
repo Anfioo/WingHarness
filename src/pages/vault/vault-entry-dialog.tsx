@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { VaultEntryView } from "@/commands";
 import { Button } from "@/components/ui/button";
@@ -35,8 +35,17 @@ export function VaultEntryDialog({ entry, value, open, onSave, onClose }: VaultE
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const initializedFor = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedFor.current = null;
+      return;
+    }
+    // A list refresh hands back a new object for the same row; that must not
+    // wipe what is being typed, so the form only initializes once per entry.
+    if (initializedFor.current === entry?.id) return;
+    initializedFor.current = entry?.id ?? null;
     setLabel(entry?.label ?? "");
     setUsername(entry?.username ?? "");
     setSecret(value);
