@@ -37,8 +37,8 @@ the main window, and the sidebar group is the existing `workspace`.
 
 ```
 /archive
-├── header        (AppShell: title, subtitle, tool badge)
-├── toolbar       Add files / Add folder / Compress / Start / Cancel all / Settings
+├── header        (AppShell: title and subtitle)
+├── toolbar       Add files / Add folder / Compress / Start / Cancel all / Settings, plus the 7-Zip badge
 ├── drop zone     whole-page drop target, wraps the list and the console
 │   ├── task list  empty state, batch actions, one card per task
 │   └── console    the selected task's log ring, collapsed to a header
@@ -277,9 +277,10 @@ compression; `EnqueueExtract` makes one task per archive. `Open` requests are
 not merged across invocations, so every double click keeps its own destination
 prompt.
 
-`archive_launch_drain` returns routed requests the page has not acknowledged
-and deduplicates them by `requestId`. A request inside the debounce window is
-not drained yet, so the page cannot take it before it is routed.
+`archive_launch_drain` returns routed requests the page has not drained yet; the
+page also deduplicates an event and a drain of the same request by `requestId`.
+A request inside the debounce window is not drained yet, so the page cannot take
+it before it is routed.
 
 ## Commands
 
