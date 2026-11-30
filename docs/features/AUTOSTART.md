@@ -107,7 +107,7 @@ order is fixed:
 | --- | --- | --- | --- |
 | 1 | Clash | `prism_core::commands::autostart_start`: starts the core, restores the saved mode and applies the system proxy when that setting is on; already running → skipped | `clash-missing`, `clash-no-config` |
 | 2 | FRP | `frp_core::commands::frp_start_all`: every enabled tunnel in every profile; per-profile results are aggregated | `frp-no-runtime`, `frp-unreadable` |
-| 3 | Mail | Starts the background sync loop at the mail settings' interval (1–1440 minutes, default 5); new mail raises a notification unless the `/one-mail` page is open | `mail-no-accounts`, `mail-unavailable` |
+| 3 | Mail | Starts the background sync loop at the mail settings' interval (1–1440 minutes, default 5); new mail raises a notification when the mail settings enable notifications and the `/one-mail` page is not open | `mail-no-accounts`, `mail-unavailable` |
 | 4 | Plugins | Each selected plugin is started individually; failures are aggregated | `plugins-none-enabled` |
 | 5 | Codeg | Installed mode only; a development checkout stays manual; already running → skipped | `codeg-not-installed` |
 

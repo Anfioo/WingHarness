@@ -85,7 +85,7 @@ Codeg 页面都是第三方代码。手动启动不会自行弹出 UAC：保存�
 | --- | --- | --- | --- |
 | 1 | Clash | `prism_core::commands::autostart_start`：启动核心、恢复上次模式；开启系统代理设置时一并接管系统代理；已在运行则跳过 | `clash-missing`、`clash-no-config` |
 | 2 | FRP | `frp_core::commands::frp_start_all`：所有 profile 中已启用的隧道；按 profile 汇总结果 | `frp-no-runtime`、`frp-unreadable` |
-| 3 | 邮件 | 按邮件设置的刷新间隔（1–1440 分钟，默认 5）启动后台同步循环；有新邮件且 `/one-mail` 页面未打开时发送通知 | `mail-no-accounts`、`mail-unavailable` |
+| 3 | 邮件 | 按邮件设置的刷新间隔（1–1440 分钟，默认 5）启动后台同步循环；有新邮件且邮件设置开启通知、`/one-mail` 页面未打开时发送通知 | `mail-no-accounts`、`mail-unavailable` |
 | 4 | 插件 | 逐项启动已勾选的插件；失败项汇总 | `plugins-none-enabled` |
 | 5 | Codeg | 仅已安装模式；开发模式保持手动；已在运行则跳过 | `codeg-not-installed` |
 
