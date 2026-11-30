@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import { useAppTranslation } from "@/hooks/use-app-translation";
+import type { VaultEntryView } from "@/commands";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { vaultErrorKey } from "@/components/vault/vault-error";
+
+type VaultEntryDialogProps = {
+  entry: VaultEntryView | null;
+  /** The current plaintext, prefilled so editing does not lose it. */
+  value: string;
+  open: boolean;
+  onSave: (patch: { label: string; username: string | null; value: string }) => Promise<void>;
+  onClose: () => void;
+};
+
+/**
+ * Edits what the change timer authorizes — label, username and the secret —
+ * and leaves the identity fields (module, owner, field, kind) read-only.
+ */
+export function VaultEntryDialog({ entry, value, open, onSave, onClose }: VaultEntryDialogProps) {
+  const { t } = useAppTranslation();
+  const [label, setLabel] = useState("");
+  const [username, setUsername] = useState("");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setLabel(entry?.label ?? "");
+    setUsername(entry?.username ?? "");
+    setSecret(value);
+    setError(null);
+    setBusy(false);
+  }, [open, entry, value]);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave({ label: label.trim(), username: username.trim() || null, value: secret });
+      setSecret("");
+      onClose();
+    } catch (failure) {
+      setError(vaultErrorKey(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const close = () => {
+    setSecret("");
+    onClose();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && !busy && close()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("vault.entry.edit")}</DialogTitle>
+          <DialogDescription>
+            {entry
+              ? `${t(`vault.module.${entry.module}`)} · ${entry.ownerId} · ${entry.field}`
+              : ""}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+          className="space-y-4"
+        >
+          <div className="space-y-2">
+            <Label htmlFor="vault-entry-label">{t("vault.entry.name")}</Label>
+            <Input
+              id="vault-entry-label"
+              value={label}
+              onChange={(event) => setLabel(event.target.value)}
+              aria-invalid={error ? true : undefined}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="vault-entry-username">{t("vault.entry.username")}</Label>
+            <Input
+              id="vault-entry-username"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="vault-entry-value">
+              {entry ? t(`vault.kind.${entry.kind}`) : t("vault.kind.password")}
+            </Label>
+            <Input
+              id="vault-entry-value"
+              type="password"
+              autoComplete="off"
+              value={secret}
+              onChange={(event) => setSecret(event.target.value)}
+            />
+          </div>
+          {error && <p className="text-destructive text-sm">{t(error)}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={close} disabled={busy}>
+              {t("vault.entry.cancel")}
+            </Button>
+            <Button type="submit" disabled={busy || !label.trim() || !secret}>
+              {t("vault.entry.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

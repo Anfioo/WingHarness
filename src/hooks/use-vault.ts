@@ -1,5 +1,7 @@
-import { useCallback, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  isVaultError,
   vaultList,
   vaultLock,
   vaultRemove,
@@ -10,10 +12,6 @@ import {
 } from "@/commands";
 import type { VaultEntryView, VaultSetInput, VaultStatus } from "@/commands";
 
-/**
- * What the vault page drives. F1 owns the real implementation from W1; A0
- * freezes the shape so the page and the module lanes can be written against it.
- */
 export type VaultController = {
   status: VaultStatus | null;
   entries: VaultEntryView[];
@@ -27,55 +25,73 @@ export type VaultController = {
   touch: () => void;
 };
 
-function describe(failure: unknown): string {
-  if (typeof failure === "object" && failure !== null) {
-    const message = (failure as { message?: unknown }).message;
-    if (typeof message === "string") return message;
-  }
-  return failure instanceof Error ? failure.message : String(failure);
+function describe(error: unknown): string {
+  if (isVaultError(error)) return error.code;
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error)
+    return String(error.message);
+  return String(error);
 }
 
-/**
- * The vault page's state. This A0 body keeps the frozen controller usable for
- * the page shell; F1 replaces it with the lock/unlock, reveal window and
- * event-driven refresh.
- */
 export function useVault(): VaultController {
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const [entries, setEntries] = useState<VaultEntryView[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const lastTouch = useRef(0);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const nextStatus = await vaultStatus();
-      const nextEntries = nextStatus.unlocked ? await vaultList() : [];
       setStatus(nextStatus);
-      setEntries(nextEntries);
+      if (!nextStatus.unlocked) {
+        setEntries([]);
+      } else {
+        setEntries(await vaultList());
+      }
       setError(null);
     } catch (failure) {
       setError(describe(failure));
+      setEntries([]);
     } finally {
       setLoading(false);
     }
   }, []);
 
+  useEffect(() => {
+    void refresh();
+    let alive = true;
+    const subscriptions = Promise.all([
+      listen<{ reason?: string }>("vault:locked", () => {
+        if (!alive) return;
+        setEntries([]);
+        setStatus((current) =>
+          current ? { ...current, unlocked: false, idleDeadline: null } : current
+        );
+        void refresh();
+      }),
+      listen("vault:changed", () => {
+        if (alive) void refresh();
+      }),
+    ]);
+    return () => {
+      alive = false;
+      subscriptions.then((unlisteners) => unlisteners.forEach((unlisten) => unlisten()));
+    };
+  }, [refresh]);
+
   const lock = useCallback(async (forget = false) => {
-    try {
-      const nextStatus = await vaultLock(forget);
-      setStatus(nextStatus);
-      setEntries([]);
-      setError(null);
-    } catch (failure) {
-      setError(describe(failure));
-    }
+    const next = await vaultLock(forget);
+    setStatus(next);
+    setEntries([]);
+    setError(null);
   }, []);
 
-  const reveal = useCallback(async (id: string, password: string) => {
-    const revealed = await vaultReveal(id, password);
-    return revealed.value;
-  }, []);
+  const reveal = useCallback(
+    async (id: string, password: string) => (await vaultReveal(id, password)).value,
+    []
+  );
 
   const setEntry = useCallback(
     async (input: VaultSetInput, password?: string | null) => {
@@ -94,8 +110,21 @@ export function useVault(): VaultController {
   );
 
   const touch = useCallback(() => {
+    const now = Date.now();
+    if (document.visibilityState !== "visible" || now - lastTouch.current < 60_000) return;
+    lastTouch.current = now;
     void vaultTouch().catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    const onActivity = () => touch();
+    window.addEventListener("pointerdown", onActivity);
+    window.addEventListener("keydown", onActivity);
+    return () => {
+      window.removeEventListener("pointerdown", onActivity);
+      window.removeEventListener("keydown", onActivity);
+    };
+  }, [touch]);
 
   return { status, entries, loading, error, refresh, lock, reveal, setEntry, removeEntry, touch };
 }
