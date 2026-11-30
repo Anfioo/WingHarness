@@ -57,6 +57,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { oneMailErrorKey } from "@/lib/one-mail/error-key";
 import { cn } from "@/lib/utils";
 import { useOneMailPageContext } from "@/pages/one-mail/context";
@@ -389,7 +390,7 @@ export default function AccountDialog() {
     setBusy("test");
     setFormError(null);
     try {
-      const result = await oneMailAccountTest(toTestInput(form));
+      const result = await withVaultUnlock(() => oneMailAccountTest(toTestInput(form)));
       setTestResult(result);
       if (!result.imapOk) setCandidates([]);
     } catch (failure) {
@@ -405,7 +406,7 @@ export default function AccountDialog() {
     setBusy("discover");
     setFormError(null);
     try {
-      const folders = await oneMailFoldersDiscover(toDiscoveryInput(form));
+      const folders = await withVaultUnlock(() => oneMailFoldersDiscover(toDiscoveryInput(form)));
       const selectable = folders.filter((folder) => folder.selectable || folder.role === "inbox");
       setCandidates(selectable);
       // A first discovery selects every folder the server offers; a refresh
@@ -452,8 +453,8 @@ export default function AccountDialog() {
     setFormError(null);
     try {
       const account = editing
-        ? await oneMailAccountUpdate(toUpdateInput(form, editing.accountId))
-        : await oneMailAccountCreate(toCreateInput(form));
+        ? await withVaultUnlock(() => oneMailAccountUpdate(toUpdateInput(form, editing.accountId)))
+        : await withVaultUnlock(() => oneMailAccountCreate(toCreateInput(form)));
       await applyFolderSelection(account.accountId);
       await page.reloadAccounts();
       dialog.close();
@@ -469,7 +470,7 @@ export default function AccountDialog() {
     setDeleteOpen(false);
     setBusy("save");
     try {
-      await oneMailAccountRemove(editing.accountId);
+      await withVaultUnlock(() => oneMailAccountRemove(editing.accountId));
       await page.reloadAccounts();
       dialog.close();
     } catch (failure) {

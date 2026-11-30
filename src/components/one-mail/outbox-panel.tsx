@@ -27,6 +27,7 @@ import {
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { useOneMailPageContext } from "@/pages/one-mail/context";
+import { ensureVaultUnlocked } from "./vault-guard";
 
 type GroupKey = "draft" | "failed" | "sent";
 
@@ -100,6 +101,8 @@ export default function OutboxPanel() {
   const retry = async (item: OutboxItem) => {
     setBusyId(item.outboxId);
     try {
+      // The page's retry settles its own failure, so unlock before it runs.
+      if (!(await ensureVaultUnlocked())) return;
       await retryOutbox(item.outboxId);
     } finally {
       setBusyId(null);

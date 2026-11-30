@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { useOneMailPageContext } from "@/pages/one-mail/context";
+import { ensureVaultUnlocked } from "./vault-guard";
 
 const STAGE_LABEL_KEY: Record<string, string> = {
   connecting: "oneMail.sync.connecting",
@@ -66,6 +67,12 @@ export default function MailStatusBar() {
   const latestText = latest
     ? `${latest.account ? `${latest.account}: ` : ""}${t(latest.actionKey, latest.params)}`
     : t("oneMail.status.activityIdle");
+
+  // The page's sync settles its own failure, so unlock before asking it to run.
+  const syncNow = async () => {
+    if (!(await ensureVaultUnlocked())) return;
+    await page.syncNow();
+  };
 
   return (
     <footer className="bg-muted/40 text-muted-foreground flex h-7 shrink-0 items-center justify-between gap-2 border-t px-2 text-[11px]">
@@ -204,7 +211,7 @@ export default function MailStatusBar() {
             variant="ghost"
             size="xs"
             className="text-muted-foreground h-5 gap-1 px-1 text-[11px] font-normal"
-            onClick={() => void page.syncNow()}
+            onClick={() => void syncNow()}
           >
             <RefreshCw className="size-3.5" aria-hidden />
             {t("oneMail.accounts.syncNow")}
