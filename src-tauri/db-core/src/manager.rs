@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
+use zeroize::Zeroizing;
 
 use crate::conn::{self, Held, Pool, QueryResult, ResultColumn};
 use crate::error::{DbError, DbResult};
@@ -60,7 +61,7 @@ pub struct DbManager {
     secrets: SecretStore,
     history: Arc<HistoryStore>,
     /// Passwords entered this session (not saved, or not yet), by data source id.
-    session_passwords: Mutex<HashMap<String, String>>,
+    session_passwords: Mutex<HashMap<String, Zeroizing<String>>>,
     /// Manual-commit targets, each with the connection of its open transaction
     /// (taken by the first statement after a commit / rollback).
     sessions: Mutex<HashMap<String, Session>>,
@@ -184,7 +185,20 @@ impl DbManager {
     /// are closed. Global ones go to the app-wide list, the others to the
     /// project's (which needs an open project). A standalone manager writes all
     /// of them to its single file and ignores the `global` flag.
-    pub async fn save_sources(&self, sources: Vec<DataSource>) -> DbResult<()> {
+    ///
+    /// A URL-only source's password is split out into the credential vault
+    /// before its file is written, so the TOML never carries userinfo. The
+    /// vault is written first: a locked vault fails the save and leaves the
+    /// files untouched.
+    pub async fn save_sources(&self, mut sources: Vec<DataSource>) -> DbResult<()> {
+        for source in sources.iter_mut().filter(|source| source.url_only) {
+            let (url, password) = source::sanitize_url(&source.url)?;
+            if let Some(password) = password {
+                self.secrets
+                    .set(&source.id, &password, &source.name, &source.user)?;
+            }
+            source.url = url;
+        }
         let old = self.sources().unwrap_or_default();
         if self.standalone {
             source::save(&paths::global_sources(&self.data_dir), &sources)?;
@@ -206,7 +220,15 @@ impl DbManager {
                         .unwrap_or_else(|poisoned| poisoned.into_inner())
                         .remove(&previous.id);
                     if sources.iter().all(|source| source.id != previous.id) {
-                        let _ = self.secrets.remove(&previous.id);
+                        // The source is gone; its credential must go too. A
+                        // locked vault must not block a plain list edit, so a
+                        // failure only leaves the entry for a later cleanup.
+                        if let Err(error) = self.secrets.remove(&previous.id) {
+                            log::warn!(
+                                "could not remove the password of a deleted data source: {}",
+                                error.message
+                            );
+                        }
                     }
                     self.disconnect_source(&previous.id).await;
                 }
@@ -218,51 +240,69 @@ impl DbManager {
     /// Remembers `password` for the session, and in the saved passwords when
     /// `save` is set (`None` forgets it).
     ///
-    /// A save that fails does not fail the call: the session copy still works,
-    /// and the user is asked again next time.
+    /// The vault write is not swallowed: a locked vault has to reach the
+    /// frontend as `vault-locked`, so it can ask for the password and retry.
+    /// The session copy is kept either way, so the current window can still
+    /// connect.
     pub fn set_password(&self, id: &str, password: Option<String>, save: bool) -> DbResult<()> {
         {
             let mut passwords = self.session_passwords.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             match &password {
-                Some(password) => passwords.insert(id.to_owned(), password.clone()),
+                Some(password) => passwords.insert(id.to_owned(), Zeroizing::new(password.clone())),
                 None => passwords.remove(id),
             };
         }
-        let saved = match (&password, save) {
-            (Some(password), true) => self.secrets.set(id, password),
+        match (&password, save) {
+            (Some(password), true) => {
+                let (label, username) = self
+                    .source(id)
+                    .map(|source| (source.name, source.user))
+                    .unwrap_or_else(|_| (id.to_owned(), String::new()));
+                self.secrets.set(id, password, &label, &username)
+            }
             _ => self.secrets.remove(id),
-        };
-        if let Err(error) = saved {
-            log::warn!("could not save the password: {}", error.message);
         }
-        Ok(())
     }
 
-    fn password(&self, source: &DataSource) -> Option<String> {
+    /// Whether the vault holds a password for `id`. A locked vault reads as
+    /// `false`; the list is retried after unlocking.
+    pub fn has_saved_password(&self, id: &str) -> bool {
+        match self.secrets.get(id) {
+            Ok(password) => password.is_some(),
+            Err(error) => {
+                log::debug!("saved password check failed: {}", error.message);
+                false
+            }
+        }
+    }
+
+    fn password(&self, source: &DataSource) -> DbResult<Option<Zeroizing<String>>> {
         if let Some(password) = self
             .session_passwords
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .get(&source.id)
         {
-            return Some(password.clone());
+            return Ok(Some(password.clone()));
         }
-        if source.driver != DbDriver::Sqlite && source.save_password {
-            if let Ok(Some(password)) = self.secrets.get(&source.id) {
-                return Some(password);
+        // A URL-only source kept its password in the URL before the vault
+        // existed; the migration moved it, so the vault answers for it too.
+        if source.driver != DbDriver::Sqlite && (source.save_password || source.url_only) {
+            if let Some(password) = self.secrets.get(&source.id)? {
+                return Ok(Some(password));
             }
         }
-        source.url_password()
+        Ok(source.url_password().map(Zeroizing::new))
     }
 
     /// Connects with `source` as given (not necessarily saved): Test Connection.
     pub async fn test(&self, source: &DataSource, password: Option<String>) -> DbResult<String> {
         let source = &source.resolved()?;
         let password = match password {
-            Some(password) => Some(password),
-            None => self.password(source),
+            Some(password) => Some(Zeroizing::new(password)),
+            None => self.password(source)?,
         };
-        let pool = Pool::connect(source, password.as_deref(), self.root_path().as_deref()).await?;
+        let pool = Pool::connect(source, password.as_ref().map(|value| value.as_str()), self.root_path().as_deref()).await?;
         let result = pool.rows(version_query(source.driver), 1).await;
         pool.close().await;
         let version = result?
@@ -296,8 +336,8 @@ impl DbManager {
             return Ok(pool.clone());
         }
         let source = self.source(id)?;
-        let password = self.password(&source);
-        let pool = Arc::new(Pool::connect(&source, password.as_deref(), self.root_path().as_deref()).await?);
+        let password = self.password(&source)?;
+        let pool = Arc::new(Pool::connect(&source, password.as_ref().map(|value| value.as_str()), self.root_path().as_deref()).await?);
         // Another caller may have connected meanwhile; keep theirs.
         let kept = self
             .pools
@@ -938,7 +978,41 @@ fn version_query(driver: DbDriver) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::DbErrorCode;
     use std::path::Path;
+
+    /// Run a test body against an isolated vault engine, so password tests
+    /// never touch the real keychain or another test's entries.
+    fn with_vault<R>(label: &str, run: impl FnOnce() -> R) -> R {
+        let directory = std::env::temp_dir().join(format!(
+            "db-core-manager-vault-{label}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).expect("vault directory");
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            vault_core::engine::test_support::with_engine(
+                directory.clone(),
+                "test-password",
+                run,
+            )
+        }));
+        let _ = std::fs::remove_dir_all(&directory);
+        match outcome {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
+    /// The vault engine is a thread-local, so an async body has to run on the
+    /// thread that installed it.
+    fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime")
+            .block_on(future)
+    }
 
     fn manager(dir: &Path) -> DbManager {
         DbManager::new(dir.join("db"))
@@ -991,30 +1065,45 @@ mod tests {
 
     #[test]
     fn a_password_can_be_session_only_or_saved() {
-        let tmp = tempfile::tempdir().unwrap();
-        let db = manager(tmp.path());
-        let source = source("s", false);
-        db.set_password("s", Some("session-only".into()), false).unwrap();
-        assert_eq!(db.password(&source).as_deref(), Some("session-only"));
-        // Saved for later sessions, and never written anywhere but the secrets file.
-        db.set_password("s", Some("saved".into()), true).unwrap();
-        let reopened = manager(tmp.path());
-        assert_eq!(reopened.password(&source).as_deref(), Some("saved"));
-        // Forgetting it drops the saved copy as well.
-        reopened.set_password("s", None, true).unwrap();
-        assert_eq!(manager(tmp.path()).password(&source), None);
+        with_vault("password", || {
+            let tmp = tempfile::tempdir().unwrap();
+            let db = manager(tmp.path());
+            let source = source("s", false);
+            db.set_password("s", Some("session-only".into()), false).unwrap();
+            assert_eq!(
+                db.password(&source).unwrap().as_deref().map(String::as_str),
+                Some("session-only")
+            );
+            // Saved for later sessions.
+            db.set_password("s", Some("saved".into()), true).unwrap();
+            let reopened = manager(tmp.path());
+            assert_eq!(
+                reopened.password(&source).unwrap().as_deref().map(String::as_str),
+                Some("saved")
+            );
+            // Forgetting it drops the saved copy as well.
+            reopened.set_password("s", None, true).unwrap();
+            assert_eq!(manager(tmp.path()).password(&source).unwrap(), None);
+            assert!(!manager(tmp.path()).has_saved_password("s"));
+        });
     }
 
-    #[tokio::test]
-    async fn saving_a_source_that_disappeared_forgets_its_password() {
-        let tmp = tempfile::tempdir().unwrap();
-        let db = manager(tmp.path());
-        db.set_root(Some("C:\\work\\app".into()));
-        db.save_sources(vec![source("gone", false)]).await.unwrap();
-        db.set_password("gone", Some("pw".into()), true).unwrap();
-        db.save_sources(Vec::new()).await.unwrap();
-        assert_eq!(db.sources().unwrap(), Vec::new());
-        assert_eq!(db.password(&source("gone", false)), None);
+    #[test]
+    fn saving_a_source_that_disappeared_forgets_its_password() {
+        with_vault("removed-source", || {
+            block_on(async {
+                let tmp = tempfile::tempdir().unwrap();
+                let db = manager(tmp.path());
+                db.set_root(Some("C:\\work\\app".into()));
+                db.save_sources(vec![source("gone", false)]).await.unwrap();
+                db.set_password("gone", Some("pw".into()), true).unwrap();
+                assert!(db.has_saved_password("gone"));
+                db.save_sources(Vec::new()).await.unwrap();
+                assert_eq!(db.sources().unwrap(), Vec::new());
+                assert_eq!(db.password(&source("gone", false)).unwrap(), None);
+                assert!(!db.has_saved_password("gone"));
+            })
+        });
     }
 
     #[test]
@@ -1024,24 +1113,59 @@ mod tests {
         assert_eq!(split_target("a1:"), ("a1", None));
     }
 
-    #[tokio::test]
-    async fn reads_url_only_sources() {
+    #[test]
+    fn reads_url_only_sources_and_moves_their_password_into_the_vault() {
+        with_vault("url-only", || {
+            block_on(async {
+                let tmp = tempfile::tempdir().unwrap();
+                let db = manager(tmp.path());
+                db.set_root(Some("C:\\work\\app".into()));
+                db.save_sources(vec![DataSource {
+                    id: "url".into(),
+                    name: "url".into(),
+                    driver: DbDriver::Postgres,
+                    url_only: true,
+                    save_password: false,
+                    url: "postgres://ann:pw@db.local:6543/app".into(),
+                    ..Default::default()
+                }])
+                .await
+                .unwrap();
+                let source = db.source("url:other").unwrap();
+                assert_eq!((source.host.as_str(), source.database.as_str()), ("db.local", "other"));
+                assert_eq!(db.password(&source).unwrap().as_deref().map(String::as_str), Some("pw"));
+                assert!(db.has_saved_password("url"));
+                // The URL in the file no longer carries the password. The source
+                // is not global, so it lives in the project's file.
+                let text = std::fs::read_to_string(paths::project_sources(
+                    &tmp.path().join("db"),
+                    "C:\\work\\app",
+                ))
+                .unwrap();
+                assert!(!text.contains("pw"), "{text}");
+                assert!(text.contains("postgres://ann@db.local:6543/app"), "{text}");
+            })
+        });
+    }
+
+    /// A locked vault makes a save report `vault-locked` instead of silently
+    /// dropping the password.
+    #[test]
+    fn a_locked_vault_refuses_to_save_a_password() {
         let tmp = tempfile::tempdir().unwrap();
         let db = manager(tmp.path());
-        db.set_root(Some("C:\\work\\app".into()));
-        db.save_sources(vec![DataSource {
-            id: "url".into(),
-            name: "url".into(),
-            driver: DbDriver::Postgres,
-            url_only: true,
-            url: "postgres://ann:pw@db.local:6543/app".into(),
-            ..Default::default()
-        }])
-        .await
-        .unwrap();
-        let source = db.source("url:other").unwrap();
-        assert_eq!((source.host.as_str(), source.database.as_str()), ("db.local", "other"));
-        assert_eq!(db.password(&source).as_deref(), Some("pw"));
+        let error = db.set_password("s", Some("pw".into()), true).unwrap_err();
+        assert_eq!(error.code, DbErrorCode::VaultLocked);
+    }
+
+    /// Connecting to a source with a saved password needs the vault; a locked
+    /// one is reported before any socket is opened.
+    #[test]
+    fn a_locked_vault_fails_a_connection_with_vault_locked() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = manager(tmp.path());
+        let error = block_on(db.test(&source("s", false), None)).unwrap_err();
+        assert_eq!(error.code, DbErrorCode::VaultLocked);
     }
 
     #[tokio::test]
@@ -1065,20 +1189,31 @@ mod tests {
 
     #[test]
     fn the_app_and_project_managers_share_the_saved_passwords() {
-        let tmp = tempfile::tempdir().unwrap();
-        let app_dir = tmp.path().join("db");
-        let app = DbManager::new(app_dir.clone());
-        let project =
-            DbManager::new_project(paths::project_data_dir(tmp.path().to_str().unwrap()), paths::secrets(&app_dir));
+        with_vault("shared", || {
+            let tmp = tempfile::tempdir().unwrap();
+            let app_dir = tmp.path().join("db");
+            let app = DbManager::new(app_dir.clone());
+            let project =
+                DbManager::new_project(paths::project_data_dir(tmp.path().to_str().unwrap()), paths::secrets(&app_dir));
 
-        project.set_password("whp-a", Some("project pw".into()), true).unwrap();
-        app.set_password("app-a", Some("app pw".into()), true).unwrap();
-        assert_eq!(app.password(&source("whp-a", false)).as_deref(), Some("project pw"));
-        assert_eq!(project.password(&source("app-a", false)).as_deref(), Some("app pw"));
+            project.set_password("whp-a", Some("project pw".into()), true).unwrap();
+            app.set_password("app-a", Some("app pw".into()), true).unwrap();
+            assert_eq!(
+                app.password(&source("whp-a", false)).unwrap().as_deref().map(String::as_str),
+                Some("project pw")
+            );
+            assert_eq!(
+                project.password(&source("app-a", false)).unwrap().as_deref().map(String::as_str),
+                Some("app pw")
+            );
 
-        // Forgetting one id leaves the other, whichever manager removes it.
-        project.set_password("whp-a", None, true).unwrap();
-        assert_eq!(app.password(&source("whp-a", false)), None);
-        assert_eq!(app.password(&source("app-a", false)).as_deref(), Some("app pw"));
+            // Forgetting one id leaves the other, whichever manager removes it.
+            project.set_password("whp-a", None, true).unwrap();
+            assert_eq!(app.password(&source("whp-a", false)).unwrap(), None);
+            assert_eq!(
+                app.password(&source("app-a", false)).unwrap().as_deref().map(String::as_str),
+                Some("app pw")
+            );
+        });
     }
 }

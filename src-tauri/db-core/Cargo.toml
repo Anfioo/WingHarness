@@ -33,6 +33,13 @@ sqlx = { version = "0.9", default-features = false, features = [
 ] }
 futures-util = "0.3"
 log = "0.4"
+# Data source passwords live in the encrypted credential vault, never on disk
+# in plaintext.
+vault-core = { path = "../vault-core", features = ["test-support"] }
+zeroize = "1"
+# URL-only data sources are split before saving, so their userinfo never
+# reaches `data-sources.toml`.
+url = "2"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

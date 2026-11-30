@@ -158,21 +158,51 @@ async fn a_relative_sqlite_path_is_resolved_against_the_project() {
     assert!(!manager.is_connected("probe"));
 }
 
-#[tokio::test]
-async fn a_password_is_never_part_of_the_files_the_feature_writes() {
-    let dir = tempfile::tempdir().unwrap();
-    let manager = DbManager::new(dir.path().join("db"));
-    manager.set_root(Some(dir.path().join("project").to_string_lossy().into_owned()));
-    manager.save_sources(vec![source("s", database(dir.path()))]).await.unwrap();
-    manager.set_password("s", Some("hunter2-secret".into()), true).unwrap();
-    let mut found = Vec::<PathBuf>::new();
-    for entry in walk(dir.path()) {
-        let Ok(text) = std::fs::read_to_string(&entry) else { continue };
-        if text.contains("hunter2-secret") && !entry.to_string_lossy().ends_with("secrets.json") {
-            found.push(entry);
-        }
-    }
-    assert!(found.is_empty(), "the password leaked into {found:?}");
+#[test]
+fn a_password_is_never_part_of_the_files_the_feature_writes() {
+    let vault_dir = tempfile::tempdir().unwrap();
+    // The vault engine is a thread-local, so the async body runs on this one.
+    vault_core::engine::test_support::with_engine(
+        vault_dir.path().to_path_buf(),
+        "test-password",
+        || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            runtime.block_on(async {
+                let dir = tempfile::tempdir().unwrap();
+                let manager = DbManager::new(dir.path().join("db"));
+                manager.set_root(Some(dir.path().join("project").to_string_lossy().into_owned()));
+                manager.save_sources(vec![source("s", database(dir.path()))]).await.unwrap();
+                manager.set_password("s", Some("hunter2-secret".into()), true).unwrap();
+
+                // The value reached the vault...
+                let stored = vault_core::engine::secret(
+                    vault_core::models::VaultModule::Database,
+                    "s",
+                    "password",
+                )
+                .unwrap()
+                .expect("the vault holds the password");
+                assert_eq!(stored.as_str(), "hunter2-secret");
+
+                // ...and no file the feature writes carries it in the clear.
+                let mut found = Vec::<PathBuf>::new();
+                for entry in walk(dir.path()) {
+                    if entry.to_string_lossy().ends_with("secrets.json") {
+                        continue;
+                    }
+                    let Ok(text) = std::fs::read_to_string(&entry) else { continue };
+                    if text.contains("hunter2-secret") {
+                        found.push(entry);
+                    }
+                }
+                assert!(found.is_empty(), "the password leaked into {found:?}");
+                assert!(!dir.path().join("db").join("secrets.json").exists());
+            })
+        },
+    );
 }
 
 #[tokio::test]

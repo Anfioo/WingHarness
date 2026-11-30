@@ -12,6 +12,7 @@ pub mod conn;
 pub mod error;
 pub mod history;
 pub mod manager;
+pub mod migrate;
 pub mod models;
 pub mod objects;
 pub mod paths;
