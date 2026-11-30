@@ -1,0 +1,70 @@
+//! The startup section's persisted intent.
+//!
+//! `config.json` holds what the user asked for — launch at login, run elevated,
+//! and which modules start with the app. What the system currently has is
+//! runtime state and lives in `<data dir>/autostart/state.json` instead, so the
+//! two can be compared and shown apart.
+
+use serde::{Deserialize, Serialize};
+
+/// The `autostart` block of `config.json`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AutostartConfig {
+    /// Register the app to start when the user signs in.
+    pub launch_at_login: bool,
+    /// The app's target identity, not the current session's.
+    pub run_as_admin: bool,
+    pub modules: AutostartModules,
+}
+
+/// Which modules start with the app.
+///
+/// Plugin startup is opt-in per plugin: `plugins` holds the ids the user picked
+/// and is intersected with the enabled plugins on every save and at startup.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AutostartModules {
+    pub clash: bool,
+    pub frp: bool,
+    pub mail: bool,
+    pub codeg: bool,
+    pub plugins: Vec<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_fields_read_as_off() {
+        let config: AutostartConfig = serde_json::from_str("{}").unwrap();
+        assert_eq!(config, AutostartConfig::default());
+        assert!(!config.launch_at_login);
+        assert!(!config.run_as_admin);
+        assert!(config.modules.plugins.is_empty());
+    }
+
+    #[test]
+    fn round_trips_through_camel_case_json() {
+        let config = AutostartConfig {
+            launch_at_login: true,
+            run_as_admin: false,
+            modules: AutostartModules {
+                clash: true,
+                frp: false,
+                mail: true,
+                codeg: false,
+                plugins: vec!["notes".to_string()],
+            },
+        };
+
+        let json = serde_json::to_value(&config).unwrap();
+        assert_eq!(json["launchAtLogin"], true);
+        assert_eq!(json["modules"]["clash"], true);
+        assert_eq!(json["modules"]["plugins"][0], "notes");
+
+        let back: AutostartConfig = serde_json::from_value(json).unwrap();
+        assert_eq!(back, config);
+    }
+}

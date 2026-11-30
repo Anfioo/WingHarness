@@ -1,4 +1,5 @@
 mod argus;
+pub mod autostart;
 pub mod ccs;
 mod codeg;
 mod commands;
@@ -218,6 +219,10 @@ pub fn run() {
             // 供应商、补官方条目。
             ccs::settings::ensure_initialized();
             tauri::async_runtime::block_on(ccs::seed::init());
+            // Last, so every module the startup run may start already has its
+            // directory and state. The call only schedules the run: it returns
+            // immediately and waits out its initial delay on the async runtime.
+            autostart::startup::spawn(app.handle().clone());
             Ok(())
         })
         .manage(commands::updater::UpdateDownloadState::default())
@@ -234,7 +239,12 @@ pub fn run() {
                 .with_denylist(&["tray-menu", "preview"])
                 .build(),
         )
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // A second copy started by the login entry must not bring the main
+            // window forward: the first copy may still be hidden in the tray.
+            if crate::autostart::args_request_autostart(&args) {
+                return;
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_focus();
                 let _ = window.unminimize();
