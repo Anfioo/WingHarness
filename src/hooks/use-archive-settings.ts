@@ -73,9 +73,11 @@ export function useArchiveSettings(): ArchiveSettingsStore {
 
   const save = useCallback(
     async (patch: Partial<ArchiveSettings>) => {
-      const current = settingsRef.current;
-      if (!current) return;
       try {
+        // Merge onto the persisted document rather than this component's
+        // snapshot: another instance may have toggled the integration, or the
+        // launch flow may have saved the default destination, since mount.
+        const current = await archiveSettingsGet();
         const next = await archiveSettingsSet({ ...current, ...patch });
         if (!mounted.current) return;
         storeSettings(next);

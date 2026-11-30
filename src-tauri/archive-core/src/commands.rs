@@ -134,10 +134,21 @@ pub fn archive_integration_status(
 
 #[tauri::command]
 pub fn archive_integration_set(
-    _state: State<'_, ArchiveState>,
+    state: State<'_, ArchiveState>,
     enabled: bool,
 ) -> ArchiveResult<ArchiveIntegrationStatus> {
-    integration::set_enabled(enabled)
+    let status = integration::set_enabled(enabled)?;
+    // `set_enabled` persists the desired state itself and has no state handle,
+    // so mirror the saved document into the snapshot the other commands read;
+    // otherwise `archive_settings_get` keeps returning the previous value and
+    // the page would store it back over the registry's actual state.
+    if let Ok(settings) = store::load() {
+        *state
+            .settings
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = settings;
+    }
+    Ok(status)
 }
 
 #[tauri::command]
