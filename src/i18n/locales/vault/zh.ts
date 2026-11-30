@@ -1,6 +1,10 @@
 const vault = {
   title: "保险库",
   subtitle: "服务器、邮件、数据库与 FRP 的凭据在本机加密保存，解锁后才能查看。",
+  action: {
+    lock: "锁定",
+    forgetDevice: "忘记本机密钥",
+  },
   locked: {
     title: "保险库已锁定",
     description: "输入保险库密码以查看已保存的凭据。",
@@ -24,13 +28,13 @@ const vault = {
     password: "密码",
     submit: "解锁",
     cancel: "取消",
-    error: "密码不正确，无法解锁。",
   },
   list: {
     empty: "保险库中还没有凭据。",
     search: "搜索凭据",
     updatedAt: "更新于 {{time}}",
     owner: "所有者",
+    noMatch: "没有符合搜索条件的凭据。",
   },
   module: {
     servers: "服务器",
@@ -53,10 +57,13 @@ const vault = {
     secretKey: "密钥",
   },
   entry: {
+    name: "名称",
+    username: "用户名",
     reveal: "显示",
     hide: "隐藏",
     copy: "复制",
     copied: "已复制",
+    copyFailed: "无法复制该值。",
     edit: "编辑",
     delete: "删除",
     deleteConfirm: "删除这条凭据？对应的模块会把它当作未设置。",
@@ -86,8 +93,8 @@ const vault = {
     done: "迁移完成。",
     failed: "迁移未能完成。没有删除任何内容，请重试。",
     module: "{{module}}：发现 {{found}}，已迁移 {{migrated}}，跳过 {{skipped}}",
-    counts: "已迁移 {{migrated}} / {{found}}",
     retry: "重试",
+    close: "关闭",
   },
   error: {
     locked: "保险库已锁定，请先解锁。",
@@ -96,6 +103,7 @@ const vault = {
     wrongPassword: "密码不正确。",
     corrupt: "保险库文件已损坏。",
     invalidPassword: "密码至少需要 12 个字符。",
+    mismatch: "两次输入的密码不一致。",
     notFound: "这条凭据已不存在。",
     unsupportedVersion: "该保险库由更新版本的应用写入。",
     keychainUnavailable: "本机无法使用系统钥匙串。",

@@ -2,6 +2,10 @@ const vault = {
   title: "Vault",
   subtitle:
     "Server, mail, database and FRP credentials are encrypted on this machine. Unlock the vault to view them.",
+  action: {
+    lock: "Lock",
+    forgetDevice: "Forget this device",
+  },
   locked: {
     title: "The vault is locked",
     description: "Enter the vault password to see the saved credentials.",
@@ -27,13 +31,13 @@ const vault = {
     password: "Password",
     submit: "Unlock",
     cancel: "Cancel",
-    error: "That password did not unlock the vault.",
   },
   list: {
     empty: "Nothing is stored in the vault yet.",
     search: "Search credentials",
     updatedAt: "Updated {{time}}",
     owner: "Owner",
+    noMatch: "No credentials match the search.",
   },
   module: {
     servers: "Servers",
@@ -56,10 +60,13 @@ const vault = {
     secretKey: "Secret key",
   },
   entry: {
+    name: "Name",
+    username: "Username",
     reveal: "Show",
     hide: "Hide",
     copy: "Copy",
     copied: "Copied",
+    copyFailed: "Could not copy the value.",
     edit: "Edit",
     delete: "Delete",
     deleteConfirm: "Delete this credential? The module that owns it will treat it as unset.",
@@ -90,8 +97,8 @@ const vault = {
     done: "Migration finished.",
     failed: "The migration could not finish. Nothing was deleted; try again.",
     module: "{{module}}: {{found}} found, {{migrated}} migrated, {{skipped}} skipped",
-    counts: "{{migrated}} of {{found}} migrated",
     retry: "Try again",
+    close: "Close",
   },
   error: {
     locked: "The vault is locked. Unlock it to continue.",
@@ -100,6 +107,7 @@ const vault = {
     wrongPassword: "The password is not correct.",
     corrupt: "The vault file is damaged.",
     invalidPassword: "The password must be at least 12 characters.",
+    mismatch: "The passwords do not match.",
     notFound: "This credential no longer exists.",
     unsupportedVersion: "This vault was written by a newer version of the app.",
     keychainUnavailable: "The system keychain is not available on this machine.",
