@@ -51,7 +51,7 @@ pub async fn restart(
 pub async fn start_all(state: State<'_, FrpState>) -> FrpResult<BatchResult> {
     let registry = registry(&state);
     let cached = state.cached_workspace();
-    let joined = tauri::async_runtime::spawn_blocking(move || {
+    let joined = tauri::async_runtime::spawn_blocking(move || -> FrpResult<(BatchResult, Workspace)> {
         let mut workspace = match cached {
             Some(workspace) => workspace,
             None => crate::store::load()?,
@@ -191,6 +191,9 @@ fn prepare_launch(workspace: Workspace, profile_id: &str) -> FrpResult<(LaunchSp
         reconnect_enabled: profile.reconnect_enabled,
         server_endpoint: format!("{}:{}", profile.server_addr, profile.server_port),
         config_revision,
+        // `verify_and_save` resolved the templates once for `frpc verify`; the
+        // running child needs exactly the same values.
+        env: outcome.env,
     };
     Ok((launch, workspace))
 }

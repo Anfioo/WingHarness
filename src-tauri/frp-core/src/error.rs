@@ -16,6 +16,8 @@ pub enum FrpErrorCode {
     RuntimeInUse,
     ConfigInvalid,
     SpawnFailed,
+    /// The credential vault is locked or has not been set up yet.
+    VaultLocked,
     NotImplemented,
     Internal,
 }
@@ -99,6 +101,15 @@ impl FrpError {
     pub fn spawn_failed(message: impl Into<String>) -> Self {
         Self::new(FrpErrorCode::SpawnFailed, message)
     }
+
+    /// The vault refused an operation because it is locked; the frontend asks
+    /// for the vault password and retries.
+    pub fn vault_locked() -> Self {
+        Self::new(
+            FrpErrorCode::VaultLocked,
+            "The credential vault is locked.",
+        )
+    }
 }
 
 impl fmt::Display for FrpError {
@@ -108,3 +119,19 @@ impl fmt::Display for FrpError {
 }
 
 impl std::error::Error for FrpError {}
+
+impl From<vault_core::VaultError> for FrpError {
+    fn from(error: vault_core::VaultError) -> Self {
+        match error.code {
+            vault_core::VaultErrorCode::Locked | vault_core::VaultErrorCode::NotInitialized => {
+                FrpError::vault_locked()
+            }
+            code => {
+                // The vault messages never carry a secret value, only the shape
+                // of the failure, so the code and message are safe to log.
+                log::warn!("frp_vault_failed code={code:?} message={}", error.message);
+                FrpError::internal("The credential vault operation failed.")
+            }
+        }
+    }
+}

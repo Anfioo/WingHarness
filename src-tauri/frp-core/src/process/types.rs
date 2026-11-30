@@ -31,7 +31,10 @@ pub const MAX_LOG_LINES: usize = 400;
 
 /// Everything `ProcessRegistry::start` needs; prepared by the command layer so
 /// the registry never has to look at the workspace.
-#[derive(Debug, Clone)]
+///
+/// `Debug` is hand-written: the env map holds the token and the tunnel secret
+/// keys the generated config's templates read, and those must never reach a log.
+#[derive(Clone)]
 pub struct LaunchSpec {
     pub profile_id: String,
     pub runtime_id: String,
@@ -45,6 +48,26 @@ pub struct LaunchSpec {
     /// Revision of the generated config this launch runs; carried into every
     /// snapshot so the UI can flag "restart to apply".
     pub config_revision: i64,
+    /// Values the `{{ .Envs.* }}` templates in `frpc.toml` resolve to.
+    pub env: BTreeMap<String, zeroize::Zeroizing<String>>,
+}
+
+impl std::fmt::Debug for LaunchSpec {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("LaunchSpec")
+            .field("profile_id", &self.profile_id)
+            .field("runtime_id", &self.runtime_id)
+            .field("runtime_version", &self.runtime_version)
+            .field("runtime_path", &self.runtime_path)
+            .field("config_path", &self.config_path)
+            .field("work_dir", &self.work_dir)
+            .field("reconnect_enabled", &self.reconnect_enabled)
+            .field("server_endpoint", &self.server_endpoint)
+            .field("config_revision", &self.config_revision)
+            .field("env", &format_args!("<{} values>", self.env.len()))
+            .finish()
+    }
 }
 
 /// A state in which a process is already being supervised and cannot be
@@ -171,6 +194,7 @@ mod tests {
             reconnect_enabled: true,
             server_endpoint: "127.0.0.1:7000".into(),
             config_revision: 3,
+            env: BTreeMap::new(),
         }
     }
 
