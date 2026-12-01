@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-archive-task-logs"
+description = "Enables the archive_task_logs command without any pre-configured scope."
+commands.allow = ["archive_task_logs"]
+
+[[permission]]
+identifier = "deny-archive-task-logs"
+description = "Denies the archive_task_logs command without any pre-configured scope."
+commands.deny = ["archive_task_logs"]

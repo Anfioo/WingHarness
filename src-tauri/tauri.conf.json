@@ -79,6 +79,7 @@
 		"windows": {
 			"nsis": {
 				"installerIcon": "icons/icon.ico",
+				"installerHooks": "windows/installer-hooks.nsh",
 				"languages": [
 					"SimpChinese",
 					"English"

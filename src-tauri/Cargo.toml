@@ -31,6 +31,7 @@ members = [
     "argus-core",
     "argus-service",
     "backup-core",
+    "archive-core",
 ]
 resolver = "2"
 
@@ -117,6 +118,9 @@ argus-service = { path = "argus-service" }
 # Encrypted backup engine behind the standalone backup window; no Tauri
 # dependency, so the container and restore paths stay unit-testable.
 backup-core = { path = "backup-core" }
+# The archive page's engine: 7-Zip detection, the extraction queue, the six
+# compression formats and the Windows shell integration behind `/archive`.
+archive-core = { path = "archive-core" }
 # `unstable` is what unlocks `Window::add_child` — the only way to embed a
 # webview inside an existing window, which is how the plugin page shows a
 # plugin's own site (an iframe cannot: plugins forbid framing). Tauri marks
@@ -182,6 +186,25 @@ once_cell = "1"
 # The moin settings tab displays the effective system proxy. Reading WinINET's
 # settings is a registry lookup, not another process.
 windows-registry = "0.6"
+# The startup section reads the process token (elevation), writes the Run entry,
+# manages the elevated scheduled task through the Task Scheduler COM API, waits
+# for Explorer and for a previous process's exit, and relaunches elevated.
+# Registry and OLE are spelled out here rather than borrowed from another
+# crate's feature unification: the Task Scheduler calls and `VARIANT` need OLE,
+# and `SHELLEXECUTEINFOW`'s registry-typed field needs the registry module. A
+# change in a sibling crate's features must not break this build.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_TaskScheduler",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
 # The Scoop diagnostics read the volume a folder sits on: Scoop needs NTFS, and
 # the filesystem name only comes from the Win32 volume API. The title bar's
 # memory pill walks the process tree and trims working sets, which needs the

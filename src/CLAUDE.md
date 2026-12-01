@@ -26,7 +26,8 @@ CSS v4 + shadcn/ui.
   conversations, compose and outbox at `/one-mail`), `scoop` (install, apps,
   buckets and the tray menu settings at `/scoop`), `task-manager` (the process
   table, performance charts and the optional privileged service at
-  `/task-manager`), `vault` (the standalone credential vault window at
+  `/task-manager`), `archive` (the extraction and compression queue at
+  `/archive`), `vault` (the standalone credential vault window at
   `/vault-window`), `backup` (the standalone backup and restore window at
   `/backup-window`, which also serves as the restore-mode window)
 - **Windows** (`windows/`): `about`, `settings`, `tray-menu`, `update`
@@ -75,6 +76,8 @@ functions and types — it is the only thing components import:
 
 | Domain          | What it covers                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `archive`       | the sixteen `archive_*` commands: tool status, settings, the task snapshot and log ring, enqueue, start, cancel, remove, clear, the Explorer integration switch and the launch drain                                                                                                                                                                                                   |
+| `autostart`     | the seven `autostart_*` commands and their DTOs: startup settings, system registration status, repair, the test run, the elevation restart and the admin check                                                                                                                                                                                                                         |
 | `config`        | the config file and the data directory — no project                                                                                                                                                                                                                                                                                                                                  |
 | `database`      | data sources, connections, transactions, multi-statement queries, query files and persisted window tabs, execution plans, table paging and row editing, DDL, completion and history. Ids prefixed `whp-` route to the project-scoped engine, the list / query-file / settings commands take an optional `scope`, and every project-reaching command sends the caller's active `root` |
 | `devtools`      | opening the webview inspector                                                                                                                                                                                                                                                                                                                                                        |

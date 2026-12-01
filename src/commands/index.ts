@@ -1,3 +1,29 @@
+export { autostartErrorKey, isAutostartError } from "./services/autostart/types";
+export type {
+  AutostartActionError,
+  AutostartConfig,
+  AutostartEntry,
+  AutostartEntryStatus,
+  AutostartError,
+  AutostartErrorCode,
+  AutostartExpected,
+  AutostartModule,
+  AutostartReason,
+  AutostartRunRecord,
+  AutostartStatus,
+  AutostartTrigger,
+  AutostartView,
+  ModuleState,
+} from "./services/autostart/types";
+export {
+  autostartGet,
+  autostartIsAdmin,
+  autostartRepair,
+  autostartRestartAsAdmin,
+  autostartRunNow,
+  autostartSet,
+  autostartStatus,
+} from "./services/autostart";
 export {
   cloneClaudeSession,
   forkClaudeSession,
@@ -981,6 +1007,44 @@ export type {
   ProcessDetail,
   Protocol,
 } from "./services/ports/types";
+export {
+  archiveEnqueueCompress,
+  archiveEnqueueExtract,
+  archiveIntegrationSet,
+  archiveIntegrationStatus,
+  archiveLaunchDrain,
+  archiveSettingsGet,
+  archiveSettingsSet,
+  archiveTaskCancel,
+  archiveTaskLogs,
+  archiveTaskRemove,
+  archiveTaskSetDestination,
+  archiveTaskSetPassword,
+  archiveTaskStart,
+  archiveTasksClear,
+  archiveTasksSnapshot,
+  archiveToolStatus,
+} from "./services/archive";
+export { archiveErrorCode, archiveErrorKey, isArchiveError } from "./services/archive/types";
+export type {
+  ArchiveCompressRequest,
+  ArchiveDoubleClickMode,
+  ArchiveError,
+  ArchiveErrorCode,
+  ArchiveExtractRequest,
+  ArchiveExtractTarget,
+  ArchiveIntegrationStatus,
+  ArchiveLaunchAction,
+  ArchiveLaunchRequest,
+  ArchiveLogLevel,
+  ArchiveLogLine,
+  ArchiveSettings,
+  ArchiveTaskKind,
+  ArchiveTaskStatus,
+  ArchiveTaskView,
+  ArchiveToolSource,
+  ArchiveToolStatus,
+} from "./services/archive/types";
 export {
   argusConnectionsClose,
   argusConnectionsList,
