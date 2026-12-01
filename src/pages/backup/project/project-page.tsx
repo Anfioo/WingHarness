@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ProjectProgress } from "@/components/backup/project/project-progress";
 import { ProjectRootPicker } from "@/components/backup/project/project-root-picker";
-import { formatBytes, projectArchiveName } from "@/components/backup/project/format";
+import { formatBytes, projectArchiveName } from "@/components/backup/format";
 
 /** The plan's warnings, translated by code; an unknown code shows as itself. */
 function PlanWarnings({ warnings }: { warnings: BackupWarning[] }) {
@@ -60,6 +60,7 @@ export function BackupProjectPage() {
       <div className="space-y-1">
         <h2 className="text-base font-medium">{t("backup.project.title")}</h2>
         <p className="text-muted-foreground text-sm">{t("backup.project.onlyWorkspace")}</p>
+        <p className="text-muted-foreground text-xs">{t("backup.project.vaultNote")}</p>
       </div>
 
       <ProjectRootPicker
@@ -109,7 +110,7 @@ export function BackupProjectPage() {
         >
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <div className="min-w-0 space-y-1">
-            <p>{t("backup.warning.item-missing")}</p>
+            <p>{t("backup.project.noWorkspace")}</p>
             <p className="text-xs break-all opacity-80">{workspacePath}</p>
           </div>
         </div>

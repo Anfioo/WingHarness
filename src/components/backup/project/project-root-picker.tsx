@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { leafName } from "./format";
+import { fileName } from "../format";
 
 type ProjectRootPickerProps = {
   roots: ProjectEntry[];
@@ -41,7 +41,7 @@ export function ProjectRootPicker({
   // has to show it as chosen.
   const options = useMemo(() => {
     if (!value || roots.some((entry) => entry.path === value)) return roots;
-    return [{ path: value, name: leafName(value), openedAt: 0 }, ...roots];
+    return [{ path: value, name: fileName(value), openedAt: 0 }, ...roots];
   }, [roots, value]);
 
   return (

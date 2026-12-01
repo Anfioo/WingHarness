@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Progress as ProgressBar } from "@/components/ui/progress";
 import type { Progress } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { formatBytes } from "./format";
+import { formatBytes } from "../format";
 
 type RestoreProgressProps = {
   progress: Progress | null;

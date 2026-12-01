@@ -2,7 +2,7 @@ import type { PlanItem, Sensitivity } from "@/commands";
 import { cn } from "@/lib/utils";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { Badge } from "@/components/ui/badge";
-import { formatBytes } from "./format";
+import { formatBytes } from "../format";
 
 const SENSITIVITY_CLASS: Record<Sensitivity, string> = {
   public: "border-transparent bg-muted text-muted-foreground",

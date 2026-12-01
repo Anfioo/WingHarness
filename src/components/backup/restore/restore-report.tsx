@@ -4,7 +4,7 @@ import type { BackupRestoreReport } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { CopyButton } from "./copy-button";
 import { ExternalChecklist } from "./external-checklist";
-import { formatBytes } from "./format";
+import { formatBytes } from "../format";
 
 type RestoreReportProps = {
   report: BackupRestoreReport;

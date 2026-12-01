@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { BackupWarning, PlanItem } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatBytes } from "./format";
+import { formatBytes } from "../format";
 import { ItemRow } from "./item-row";
 
 /** The order the catalog's groups are shown in; unknown groups follow. */

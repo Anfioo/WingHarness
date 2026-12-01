@@ -3,7 +3,7 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatBytes, formatDateTime } from "./format";
+import { formatBytes, formatDateTime } from "../format";
 
 type HistoryListProps = {
   entries: BackupHistoryEntry[];
@@ -14,9 +14,9 @@ type HistoryListProps = {
   onForget: (entry: BackupHistoryEntry) => void;
 };
 
-/** `ok` is the archive's own word for a finished file; the UI says "done". */
+/** The archive's own word for a finished create maps to the same badge. */
 function statusKey(status: string): string {
-  if (status === "ok") return "backup.status.done";
+  if (status === "ok" || status === "completed") return "backup.status.done";
   if (status === "failed") return "backup.status.failed";
   if (status === "cancelled") return "backup.status.cancelled";
   return status;

@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { BackupPreflightItem, BackupPreflightReport, RestoreAction } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { formatBytes, formatDateTime } from "./format";
+import { formatBytes, formatDateTime } from "../format";
 
 type RestorePreflightListProps = {
   preflight: BackupPreflightReport;

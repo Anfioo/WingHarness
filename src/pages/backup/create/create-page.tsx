@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CreateProgress } from "@/components/backup/create/create-progress";
-import { defaultArchiveName } from "@/components/backup/create/format";
+import { defaultArchiveName } from "@/components/backup/format";
 import { HistoryList } from "@/components/backup/create/history-list";
 import { ItemList } from "@/components/backup/create/item-list";
 import { PasswordFields } from "@/components/backup/create/password-fields";

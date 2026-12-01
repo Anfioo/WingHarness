@@ -2,7 +2,7 @@ import { FileArchive, FolderOpen, Loader2, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { HeaderInfo } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { fileName, formatBytes } from "./format";
+import { fileName, formatBytes } from "../format";
 
 type RestorePackagePickerProps = {
   packagePath: string | null;
