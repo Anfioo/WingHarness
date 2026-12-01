@@ -422,6 +422,7 @@ its crate source.
 | `dirs` | MIT OR Apache-2.0 |
 | `encoding_rs` | (Apache-2.0 OR MIT) AND BSD-3-Clause |
 | `font-kit` | MIT OR Apache-2.0 |
+| `flate2` | MIT OR Apache-2.0 |
 | `fontdb` | MIT |
 | `fs2` | MIT OR Apache-2.0 |
 | `futures-util` | MIT OR Apache-2.0 |
@@ -439,6 +440,7 @@ its crate source.
 | `png` | MIT OR Apache-2.0 |
 | `portable-pty` | MIT |
 | `quick-xml` | MIT |
+| `rand` | MIT OR Apache-2.0 |
 | `regex` | MIT OR Apache-2.0 |
 | `reqwest` | MIT OR Apache-2.0 |
 | `ring` | Apache-2.0 AND ISC |

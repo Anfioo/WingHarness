@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-schedule-restore"
+description = "Enables the backup_schedule_restore command without any pre-configured scope."
+commands.allow = ["backup_schedule_restore"]
+
+[[permission]]
+identifier = "deny-backup-schedule-restore"
+description = "Denies the backup_schedule_restore command without any pre-configured scope."
+commands.deny = ["backup_schedule_restore"]

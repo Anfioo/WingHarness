@@ -673,6 +673,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "backup-core"
+version = "0.0.1"
+dependencies = [
+ "argon2 0.5.3",
+ "base64 0.22.1",
+ "chacha20poly1305",
+ "chrono",
+ "flate2",
+ "log",
+ "rand 0.8.8",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "tempfile",
+ "thiserror 1.0.69",
+ "tokio",
+ "uuid",
+ "windows-sys 0.59.0",
+ "zeroize",
+]
+
+[[package]]
 name = "base16ct"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10605,6 +10628,7 @@ dependencies = [
  "archive-core",
  "argus-core",
  "argus-service",
+ "backup-core",
  "base64 0.22.1",
  "chrono",
  "db-core",

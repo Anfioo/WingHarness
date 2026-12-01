@@ -10,6 +10,7 @@ import { PluginsProvider } from "@/hooks/use-plugins-store";
 import { CustomIconsProvider } from "@/hooks/use-custom-icons";
 import { SidebarProvider, useSidebarStore } from "@/hooks/use-sidebar-store";
 import { PageActiveProvider } from "@/lib/page-active";
+import { applyRestoredUiSettings } from "@/lib/backup-ui-settings";
 
 // The developer deck listens for its hotkey and reports this page's resource
 // use to its own window. `import.meta.env.DEV` is replaced at build time, so a
@@ -36,6 +37,7 @@ const pageMap = {
   "/api-client-window": lazy(() => import("./pages/api-client/window")),
   "/systools": lazy(() => import("./pages/systools/index")),
   "/vault-window": lazy(() => import("./pages/vault/window")),
+  "/backup-window": lazy(() => import("./pages/backup/window")),
   "/systools-window": lazy(() => import("./pages/systools/window")),
   "/servers": lazy(() => import("./pages/servers/index")),
   "/ports": lazy(() => import("./pages/ports/index")),
@@ -90,6 +92,7 @@ const standalonePaths = new Set([
   "/api-client-window",
   "/systools-window",
   "/vault-window",
+  "/backup-window",
   "/server-window",
   "/database-window",
   "/plugin-config",
@@ -183,18 +186,25 @@ function RoutedApp() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <RouterProvider>
-      <UpdaterProvider>
-        <PluginsProvider>
-          <CustomIconsProvider>
-            <SidebarProvider>
-              <RoutedApp />
-            </SidebarProvider>
-          </CustomIconsProvider>
-        </PluginsProvider>
-      </UpdaterProvider>
-    </RouterProvider>
-  </React.StrictMode>
-);
+// A restore may have brought UI settings back. They are applied before the
+// first render so the restored theme and language are what the window paints
+// with; a failure only logs, because the defaults are still usable.
+void applyRestoredUiSettings()
+  .catch((error) => console.error("Failed to apply restored UI settings:", error))
+  .finally(() => {
+    ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+      <React.StrictMode>
+        <RouterProvider>
+          <UpdaterProvider>
+            <PluginsProvider>
+              <CustomIconsProvider>
+                <SidebarProvider>
+                  <RoutedApp />
+                </SidebarProvider>
+              </CustomIconsProvider>
+            </PluginsProvider>
+          </UpdaterProvider>
+        </RouterProvider>
+      </React.StrictMode>
+    );
+  });

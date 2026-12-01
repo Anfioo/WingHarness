@@ -34,7 +34,8 @@
 				"transparent": true,
 				"center": true,
 				"shadow": false,
-				"visible": false
+				"visible": false,
+				"create": false
 			},
 			{
 				"label": "tray-menu",

@@ -24,6 +24,23 @@ use tauri_plugin_devtools as _;
 #[cfg(not(debug_assertions))]
 use tauri_plugin_pilot as _;
 
+/// Build the `main` window from its `tauri.conf.json` record. It is declared
+/// with `create: false` because a restore boot must not mount it at all; in
+/// normal mode the setup hook builds it once the restore marker is ruled out.
+fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
+    if let Some(config) = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .cloned()
+    {
+        tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Development-only instrumentation: the resource monitor, CrabNebula
@@ -48,8 +65,30 @@ pub fn run() {
             // Hand the std-only modules the real config directory, so they do
             // not have to guess at `%APPDATA%`. MCP Hub hangs its own files off
             // `config::dir()/.mcphub` on demand — no separate init.
-            if let Ok(dir) = app.path().app_config_dir() {
+            let config_dir = app.path().app_config_dir().ok();
+            if let Some(dir) = config_dir {
                 config::init(dir);
+                // The backup engine resolves its own directory first: a
+                // pending restore marker means this boot hands the data
+                // directory to the restore window and skips every module, so
+                // nothing below may initialize and `main` must not exist.
+                let backup_dir = config::dir().join("backup");
+                backup_core::init(backup_dir.clone());
+                if backup_core::startup::initialize(&backup_dir) {
+                    // The tray popup and preview windows would mount their
+                    // pages, and those pages call modules that must not run
+                    // during a restore.
+                    for label in ["tray-menu", "preview"] {
+                        if let Some(window) = app.get_webview_window(label) {
+                            let _ = window.destroy();
+                        }
+                    }
+                    commands::backup::open_restore_window(app.handle())?;
+                    return Ok(());
+                }
+                // `main` is declared with `create: false`: it is built here,
+                // in normal mode only, once the restore marker is ruled out.
+                create_main_window(app)?;
                 // The credential vault keeps `vault.whv` under
                 // `<data dir>/vault`. It must be initialized before any module
                 // state: the server, mail, database and FRP engines read their
@@ -230,6 +269,10 @@ pub fn run() {
                 // `frpc` children outlive an abnormal exit; reap the ones a
                 // previous run recorded before this one can spawn new ones.
                 frp_core::orphan::cleanup_startup();
+            } else {
+                // Data directory unavailable: still show a window instead of
+                // starting with no UI at all.
+                create_main_window(app)?;
             }
             // Registered unconditionally: the page must open (and say the data
             // directory is unavailable) rather than fail to resolve state.
@@ -255,6 +298,7 @@ pub fn run() {
             autostart::startup::spawn(app.handle().clone());
             Ok(())
         })
+        .manage(commands::backup::BackupState::default())
         .manage(commands::updater::UpdateDownloadState::default())
         .manage(commands::claude_chat::ClaudeRuns::default())
         .manage(codeg::server::CodegState::default())
@@ -372,6 +416,11 @@ pub fn run() {
             // the port it holds would fail the next start.
             if app.try_state::<codeg::server::CodegState>().is_some() {
                 codeg::server::shutdown(app);
+            }
+            // A create task holds scratch files and an open archive: asking
+            // it to stop lets it delete them before the process goes.
+            if let Some(backup) = app.try_state::<commands::backup::BackupState>() {
+                backup.cancel_running();
             }
             // The vault holds the derived key and the decrypted entries in
             // memory. Clearing them on the way out keeps the process from

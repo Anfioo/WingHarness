@@ -28,7 +28,8 @@ CSS v4 + shadcn/ui.
   table, performance charts and the optional privileged service at
   `/task-manager`), `archive` (the extraction and compression queue at
   `/archive`), `vault` (the standalone credential vault window at
-  `/vault-window`)
+  `/vault-window`), `backup` (the standalone backup and restore window at
+  `/backup-window`, which also serves as the restore-mode window)
 - **Windows** (`windows/`): `about`, `settings`, `tray-menu`, `update`
 - **Chrome** (`components/`): `app-shell.tsx` (sidebar + header, shared by every
   main-window page), `app-sidebar.tsx`, `window-frame.tsx`, `title-bar.tsx`,

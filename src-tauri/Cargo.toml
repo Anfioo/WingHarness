@@ -30,6 +30,7 @@ members = [
     "vault-core",
     "argus-core",
     "argus-service",
+    "backup-core",
     "archive-core",
 ]
 resolver = "2"
@@ -114,6 +115,9 @@ argus-core = { path = "argus-core" }
 # The optional privileged service that enables system-process operations and
 # per-process network/disk metrics.
 argus-service = { path = "argus-service" }
+# Encrypted backup engine behind the standalone backup window; no Tauri
+# dependency, so the container and restore paths stay unit-testable.
+backup-core = { path = "backup-core" }
 # The archive page's engine: 7-Zip detection, the extraction queue, the six
 # compression formats and the Windows shell integration behind `/archive`.
 archive-core = { path = "archive-core" }

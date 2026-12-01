@@ -1,0 +1,241 @@
+//! JSON and path helpers shared by the post-restore rewrite.
+//!
+//! Every document is read into a `serde_json::Value` with `preserve_order`, so
+//! the rewrite changes the fields it owns and leaves the rest of the document
+//! as it was. A file that does not parse is reported through [`Loaded::Invalid`]
+//! and never written, so one broken document cannot take the others down.
+
+use std::fs;
+use std::io::Write as _;
+use std::path::Path;
+
+use serde_json::Value;
+
+use crate::error::{BackupError, BackupResult};
+
+/// What an existence check expects the rewritten path to be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathKind {
+    File,
+    Directory,
+}
+
+/// The result of reading a JSON document.
+#[derive(Debug)]
+pub enum Loaded {
+    /// The file is not there; the item may not have carried it.
+    Missing,
+    /// The file exists but does not parse.
+    Invalid,
+    Value(Value),
+}
+
+/// Read and parse a JSON document.
+pub fn load(path: &Path) -> Loaded {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Loaded::Missing,
+        Err(_) => return Loaded::Invalid,
+    };
+    match serde_json::from_slice(&bytes) {
+        Ok(value) => Loaded::Value(value),
+        Err(_) => Loaded::Invalid,
+    }
+}
+
+/// Read and parse a JSON document, treating any failure as absent.
+pub fn read_json(path: &Path) -> Option<Value> {
+    match load(path) {
+        Loaded::Value(value) => Some(value),
+        Loaded::Missing | Loaded::Invalid => None,
+    }
+}
+
+/// Encode `value` and replace `path` atomically: stage `<name>.tmp`, flush it,
+/// then rename over the destination.
+pub fn write_json_atomic(path: &Path, value: &Value) -> BackupResult<()> {
+    let mut bytes = serde_json::to_vec_pretty(value)
+        .map_err(|error| BackupError::internal(format!("Failed to encode a JSON document: {error}")))?;
+    bytes.push(b'\n');
+    write_bytes_atomic(path, &bytes)
+}
+
+/// Write `bytes` to `path` through a `.tmp` sibling and a rename.
+pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> BackupResult<()> {
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent).map_err(|error| {
+        BackupError::io(format!(
+            "Failed to create the directory {}: {error}",
+            parent.display()
+        ))
+    })?;
+
+    let file_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "document".to_string());
+    let tmp = path.with_file_name(format!("{file_name}.tmp"));
+
+    let staged = (|| -> std::io::Result<()> {
+        let mut handle = fs::File::create(&tmp)?;
+        handle.write_all(bytes)?;
+        handle.sync_all()?;
+        Ok(())
+    })();
+    if let Err(error) = staged {
+        let _ = fs::remove_file(&tmp);
+        return Err(BackupError::io(format!(
+            "Failed to write {}: {error}",
+            path.display()
+        )));
+    }
+    if let Err(error) = fs::rename(&tmp, path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(BackupError::io(format!(
+            "Failed to replace {}: {error}",
+            path.display()
+        )));
+    }
+    Ok(())
+}
+
+/// The mutable object a zustand `persist` store keeps its fields in.
+///
+/// A wrapped document is `{ "state": { … }, "version": 0 }`; rewriting the
+/// inner object keeps the envelope and its version. A document without a
+/// `state` object is treated as the state itself.
+pub fn state_mut(value: &mut Value) -> &mut Value {
+    if value.get("state").map(Value::is_object).unwrap_or(false) {
+        &mut value["state"]
+    } else {
+        value
+    }
+}
+
+/// Replace the old home prefix of `value` with the new one.
+///
+/// The comparison ignores case and treats `\` and `/` alike; the rest of the
+/// path is kept and its separators become the platform's own. A value that
+/// does not start with the old home is returned unchanged.
+pub fn rewrite_path(value: &str, old_home: &str, new_home: &str) -> String {
+    let old = normalize_prefix(old_home);
+    if old.is_empty() || value.is_empty() {
+        return value.to_string();
+    }
+
+    let normalized = value.replace('\\', "/");
+    let lower_value = normalized.to_ascii_lowercase();
+    let lower_old = old.to_ascii_lowercase();
+    let matched = lower_value == lower_old
+        || lower_value
+            .strip_prefix(&lower_old)
+            .map(|rest| rest.starts_with('/'))
+            .unwrap_or(false);
+    if !matched {
+        return value.to_string();
+    }
+
+    let suffix = &normalized[old.len()..];
+    let mut rewritten = String::with_capacity(new_home.len() + suffix.len());
+    rewritten.push_str(new_home.trim_end_matches(['\\', '/']));
+    rewritten.push_str(&suffix.replace('/', std::path::MAIN_SEPARATOR_STR));
+    rewritten
+}
+
+/// Rewrite a path and return it only when the result exists as `kind`.
+pub fn rewrite_path_exists(
+    value: &str,
+    old_home: &str,
+    new_home: &str,
+    kind: PathKind,
+) -> Option<String> {
+    if value.trim().is_empty() {
+        return None;
+    }
+    let rewritten = rewrite_path(value, old_home, new_home);
+    let path = Path::new(&rewritten);
+    let exists = match kind {
+        PathKind::File => path.is_file(),
+        PathKind::Directory => path.is_dir(),
+    };
+    exists.then_some(rewritten)
+}
+
+/// The key two paths that name the same location on Windows share: separators
+/// unified, trailing slash dropped and case ignored.
+pub fn normalized_key(value: &str) -> String {
+    value
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_ascii_lowercase()
+}
+
+/// FNV-1a over the UTF-8 bytes, the stable hash `db-core` uses.
+pub fn fnv1a32(value: &str) -> u32 {
+    let mut hash: u32 = 0x811c_9dc5;
+    for byte in value.as_bytes() {
+        hash ^= u32::from(*byte);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    hash
+}
+
+/// The project workspace folder name for `root`.
+///
+/// Copied from `db-core/src/paths.rs` rather than imported: the backup engine
+/// has no dependency on the database crate, and this must stay byte-identical
+/// to it so a renamed folder is the one `db-core` looks for.
+pub fn project_folder(root: &str) -> String {
+    let mut slug = String::new();
+    for character in root.chars() {
+        if character.is_ascii_alphanumeric() {
+            slug.push(character.to_ascii_lowercase());
+        } else if !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    let slug: String = slug.trim_matches('-').chars().take(40).collect();
+    format!("{slug}-{:08x}", fnv1a32(root))
+}
+
+fn normalize_prefix(value: &str) -> String {
+    value.trim().replace('\\', "/").trim_end_matches('/').to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rewrites_the_home_prefix_case_insensitively() {
+        assert_eq!(
+            rewrite_path(r"c:\Users\OLD\work\app", r"C:\Users\Old", r"D:\Users\New"),
+            r"D:\Users\New\work\app"
+        );
+        assert_eq!(
+            rewrite_path("C:/Users/Old/work/app", r"C:\Users\Old", "/home/new"),
+            format!(
+                "/home/new{}work{}app",
+                std::path::MAIN_SEPARATOR,
+                std::path::MAIN_SEPARATOR
+            )
+        );
+    }
+
+    #[test]
+    fn keeps_values_outside_the_old_home() {
+        assert_eq!(
+            rewrite_path(r"C:\Users\Older\app", r"C:\Users\Old", r"D:\New"),
+            r"C:\Users\Older\app"
+        );
+        assert_eq!(
+            rewrite_path("/mnt/elsewhere", r"C:\Users\Old", r"D:\New"),
+            "/mnt/elsewhere"
+        );
+    }
+
+    #[test]
+    fn project_folder_matches_db_core() {
+        assert_eq!(project_folder(r"C:\work\app"), "c-work-app-b088708a");
+    }
+}

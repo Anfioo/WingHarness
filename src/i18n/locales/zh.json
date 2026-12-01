@@ -432,7 +432,10 @@
     "modeSaveFailed": "保存运行模式失败。",
     "vaultLabel": "凭据保险库",
     "vaultHint": "服务器、邮件、数据库与 FRP 的密码和密钥加密保存在同一个文件中。",
-    "openVault": "打开保险库"
+    "openVault": "打开保险库",
+    "backupLabel": "备份与恢复",
+    "backupHint": "为应用数据创建加密备份，或在重启后恢复。",
+    "openBackup": "打开备份"
   },
   "plugins": {
     "title": "插件",

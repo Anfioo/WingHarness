@@ -35,6 +35,8 @@ import taskManagerEn from "./locales/task-manager/en";
 import taskManagerZh from "./locales/task-manager/zh";
 import vaultEn from "./locales/vault/en";
 import vaultZh from "./locales/vault/zh";
+import backupEn from "./locales/backup/en";
+import backupZh from "./locales/backup/zh";
 import archiveEn from "./locales/archive/en";
 import archiveZh from "./locales/archive/zh";
 import autostartEn from "./locales/autostart/en";
@@ -64,6 +66,7 @@ i18n
           oneMail: oneMailEn,
           taskManager: taskManagerEn,
           vault: vaultEn,
+          backup: backupEn,
           archive: archiveEn,
           autostart: autostartEn,
         },
@@ -87,6 +90,7 @@ i18n
           oneMail: oneMailZh,
           taskManager: taskManagerZh,
           vault: vaultZh,
+          backup: backupZh,
           archive: archiveZh,
           autostart: autostartZh,
         },
