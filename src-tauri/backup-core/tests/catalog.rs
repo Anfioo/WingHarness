@@ -359,7 +359,7 @@ fn scoop_items_use_their_own_roots_and_exclusions() {
         backup_core::catalog::collect(global, &plan_input, &CancelToken::new()).unwrap();
     assert_eq!(
         package_paths(&collected),
-        vec!["scoop/persist/other/app.dat"]
+        vec!["scoop-global/persist/other/app.dat"]
     );
 }
 

@@ -707,7 +707,7 @@ pub(crate) const ITEMS: &[ItemSpec] = &[
         group: "dev",
         scope: BackupScope::ScoopGlobal,
         root: RootKind::ScoopGlobal,
-        source: "scoop/persist",
+        source: "scoop-global/persist",
         target: "persist",
         walk: "persist",
         mode: ItemMode::Directory,
@@ -916,7 +916,7 @@ pub(crate) const ITEMS: &[ItemSpec] = &[
             "chat-sessions/**",
         ],
         exclude: CODEG_EXCLUDE,
-        sqlite: &[],
+        sqlite: &["codeg.db"],
     },
     ItemSpec {
         id: "ai.ccs",
@@ -937,7 +937,7 @@ pub(crate) const ITEMS: &[ItemSpec] = &[
         note: "CC Switch provider library. API keys are stored in plain text.",
         include: &["ccs.db", "official-seeded", "providers.json.migrated"],
         exclude: &["providers.json"],
-        sqlite: &[],
+        sqlite: &["ccs.db"],
     },
     ItemSpec {
         id: "ai.mcphub",
