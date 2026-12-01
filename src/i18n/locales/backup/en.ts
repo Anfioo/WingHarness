@@ -1,7 +1,5 @@
 const backup = {
   title: "Backup & restore",
-  subtitle:
-    "Encrypted backups of this app's data: settings, content, workspaces and — in the full tier — saved credentials.",
   loading: "Loading…",
   tabs: {
     backup: "Back up",
@@ -12,10 +10,7 @@ const backup = {
     cancel: "Cancel",
     close: "Close",
     browse: "Browse…",
-    start: "Start",
-    starting: "Starting…",
     cancelTask: "Cancel task",
-    retry: "Retry",
     restart: "Restart",
     restartNow: "Restart now",
     confirm: "Confirm",
@@ -330,6 +325,12 @@ const backup = {
         detail: "Downloaded again by each feature when needed.",
       },
     },
+    dev: {
+      scoopInventory: {
+        title: "Scoop bucket and app list",
+        detail: "Reinstall these buckets and apps with Scoop after a restore.",
+      },
+    },
   },
   plan: {
     title: "What to back up",
@@ -337,17 +338,12 @@ const backup = {
     files: "Files",
     scanning: "Scanning…",
     empty: "Nothing to back up.",
-    total: "Total",
     selected: "{{count}} selected",
     warning: "Warnings",
   },
   warning: {
     scoopPersistReplacesPlugins:
       "Scoop app data replaces the whole persist folder, including plugin data. Select plugin data too, or its files will only remain in the .whbak copy.",
-    appVersionOlder:
-      "The archive was made by an older app version. Some data may be upgraded on restore.",
-    dataDirChanged:
-      "The archive was made in a different data directory. Its items are restored into the current one.",
     "too-many-files": "An item holds more files than the backup limit allows.",
     "file-too-large": "A file is larger than the backup limit allows.",
     "item-missing": "This data was not found on this machine.",
@@ -370,7 +366,6 @@ const backup = {
     deriving: "Deriving key…",
   },
   create: {
-    title: "Create a backup",
     output: "Save to",
     choose: "Choose file",
     start: "Create backup",
@@ -378,7 +373,6 @@ const backup = {
     cancel: "Cancel",
     cancelling: "Cancelling…",
     done: "Backup created.",
-    failed: "The backup failed.",
   },
   confirm: {
     title: "Include saved credentials?",
@@ -386,17 +380,12 @@ const backup = {
     acknowledge:
       "I understand this archive contains saved credentials and that losing the password loses them.",
     typeInclude: "Type INCLUDE to confirm",
-    include: "INCLUDE",
     missing: "Tick the checkbox and type INCLUDE.",
   },
   history: {
     title: "Recent backups",
     empty: "No backups yet.",
-    path: "File",
-    created: "Created",
     tier: "Level",
-    size: "Size",
-    status: "Status",
     verify: "Verify",
     restore: "Restore",
     forget: "Forget",
@@ -414,8 +403,6 @@ const backup = {
     version: "App version",
     identifier: "App identifier",
     ok: "The archive is valid.",
-    corrupt: "The archive is damaged.",
-    wrongPassword: "Wrong password.",
   },
   restore: {
     title: "Restore",
@@ -429,11 +416,9 @@ const backup = {
   },
   preflight: {
     title: "Restore preview",
-    action: "Action",
     create: "Create",
     replace: "Replace",
     skip: "Skip",
-    size: "Size",
     conflict: "Existing data",
     spaceRequired: "Space needed",
     spaceFree: "Space available",
@@ -441,25 +426,18 @@ const backup = {
     warning: "Warnings",
   },
   apply: {
-    title: "Restore",
     confirm: "Replace the selected data?",
     replaceNote:
       "Existing files and folders are renamed to .whbak-<timestamp>; the archive replaces them.",
-    progress: "Progress",
     applying: "Restoring…",
     cancelling: "Cancelling…",
-    done: "Restore complete.",
-    failed: "The restore failed and was rolled back.",
-    rollingBack: "Rolling back…",
   },
   report: {
-    title: "Restore report",
     applied: "Restored",
     skipped: "Skipped",
     backups: "Previous data (.whbak)",
     external: "What to do next",
     restart: "Restart the app",
-    openFolder: "Open folder",
   },
   cleanup: {
     title: "Clean up",
@@ -475,13 +453,10 @@ const backup = {
     title: "Project database workspace",
     root: "Project folder",
     choose: "Choose folder",
-    recent: "Recent projects",
     empty: "No project selected.",
     onlyWorkspace: "Only the project's .wh/db workspace is backed up, not its source files.",
   },
   status: {
-    idle: "Idle",
-    running: "Running",
     done: "Done",
     failed: "Failed",
     cancelled: "Cancelled",
