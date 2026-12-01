@@ -59,6 +59,18 @@ maintained here as first-party code.
 read cc-switch's SQLite database (`~/.cc-switch/cc-switch.db`). The `hermes.png`
 icon is copied from the upstream project.
 
+### devdeck
+
+- Project: [n0t4u404/tauri-plugin-devdeck](https://github.com/n0t4u404/tauri-plugin-devdeck)
+- Version: 1.0.0
+- License: MIT
+- License text: [licenses/devdeck-LICENSE.txt](./licenses/devdeck-LICENSE.txt)
+
+`src-tauri/vendor/tauri-plugin-devdeck` is the published 1.0.0 crate, vendored
+unchanged after the crate and its repository were withdrawn; it is the
+development-only resource monitor registered in debug builds. See
+`src-tauri/vendor/tauri-plugin-devdeck/UPSTREAM.md`.
+
 ### Frpilot
 
 - Project: [Frpilot](https://github.com/leapfu/frpilot)

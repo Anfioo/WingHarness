@@ -14,14 +14,15 @@ mod sidebar;
 mod theme;
 use tauri::{Emitter, Manager};
 
-// The three development plugins are referenced only in debug builds, so Cargo's
-// unused-dependency lint reports them in a release build. Naming them here
-// satisfies the lint without keeping any of their code in the binary.
-#[cfg(not(debug_assertions))]
+// The three development plugins exist only behind the `dev-instrumentation`
+// feature, which `scripts/tauri.mjs` turns on for `tauri dev`. Naming them in a
+// release build that enables the feature keeps Cargo's unused-dependency lint
+// quiet without keeping their code in the binary.
+#[cfg(all(feature = "dev-instrumentation", not(debug_assertions)))]
 use tauri_plugin_devdeck as _;
-#[cfg(not(debug_assertions))]
+#[cfg(all(feature = "dev-instrumentation", not(debug_assertions)))]
 use tauri_plugin_devtools as _;
-#[cfg(not(debug_assertions))]
+#[cfg(all(feature = "dev-instrumentation", not(debug_assertions)))]
 use tauri_plugin_pilot as _;
 
 /// Build the `main` window from its `tauri.conf.json` record. It is declared
@@ -44,17 +45,16 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Development-only instrumentation: the resource monitor, CrabNebula
-    // DevTools and the tauri-pilot bridge. Registration is what keeps them out
-    // of release builds — nothing here is referenced when debug assertions are
-    // off, so the linker leaves all three crates out of the binary. `devtools`
-    // is initialised before the builder because it installs the tracing
-    // subscriber the plugin reads from.
-    #[cfg(debug_assertions)]
+    // DevTools and the tauri-pilot bridge. The feature is enabled for `tauri
+    // dev` by `scripts/tauri.mjs`; a packaged build does not depend on the
+    // crates at all. `devtools` is initialised before the builder because it
+    // installs the tracing subscriber the plugin reads from.
+    #[cfg(feature = "dev-instrumentation")]
     let devtools = tauri_plugin_devtools::init();
 
     let builder = tauri::Builder::default();
 
-    #[cfg(debug_assertions)]
+    #[cfg(feature = "dev-instrumentation")]
     let builder = builder
         .plugin(devtools)
         .plugin(tauri_plugin_devdeck::init())

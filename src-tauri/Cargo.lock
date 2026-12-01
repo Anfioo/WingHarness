@@ -8528,8 +8528,6 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-devdeck"
 version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5788519cddb040e0678378581b5475d91d9e61b917ea56949e8d420ff0f583f"
 dependencies = [
  "serde_json",
  "sysinfo 0.38.4",

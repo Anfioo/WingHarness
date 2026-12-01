@@ -76,6 +76,7 @@ for the project name (2026-11-05).
 | [ScoopInstaller/Install](https://github.com/ScoopInstaller/Install) | Unlicense | `src-tauri/resources/scoop/install.ps1` | Bundled unchanged on 2026-11-13; SHA-256 `94f983b1…f2512`; `THIRD_PARTY_NOTICES.md` |
 | [OneMail](https://github.com/zhihui-hu/one-mail) | AGPL-3.0-only | `one-mail-core`, `one-mail` page | 0.1.0 at `181ccb6`; engine rewritten for this app's storage and command layers, UI rebuilt on this app's components, and the mail-HTML preparer / HTML-to-text conversion ported directly; `one-mail-core/UPSTREAM.md` |
 | [mise_gui](https://github.com/likaia/mise_gui) | MIT | `src-tauri/mise-core`, `mise` page (`src/pages/mise`) | 1.0.8 at `db111d7`; the Dart service layer rewritten in Rust and the Flutter UI in React, no identical files; `mise-core/UPSTREAM.md` |
+| [devdeck](https://github.com/n0t4u404/tauri-plugin-devdeck) | MIT | `src-tauri/vendor/tauri-plugin-devdeck` | 1.0.0, vendored unchanged from the registry cache on 2026-12-01 after the crate and its repository were withdrawn; development-only; `vendor/tauri-plugin-devdeck/UPSTREAM.md` |
 
 **Notes on this group**
 
@@ -156,4 +157,5 @@ Use this for every feature carried over.
 | 2026-11-18 | OneMail 0.1.0 (`181ccb6`, AGPL-3.0-only) ported as `src-tauri/one-mail-core` and the `/one-mail` page; `one-mail-core/UPSTREAM.md` and the guide pair `docs/features/ONE_MAIL.md` / `.zh-CN.md` added. OAuth, Gmail/Graph sync, AI, backup and the background supervisor were not carried over. |
 | 2026-11-22 | mise_gui 1.0.8 (`db111d7`, MIT) ported as `src-tauri/mise-core` and the `/mise` environment page; `mise-core/UPSTREAM.md`, `licenses/mise_gui-LICENSE.txt` and the guide pair `docs/features/MISE.md` / `.zh-CN.md` added. The Dart service layer was rewritten in Rust and the Flutter UI in React; GUI self-update, app update, window chrome, the tray, mocks, Dart tests, config watching, login-shell probing and old-data migration were not carried over. |
 | 2026-12-01 | Archive: nest-unzip (no licence) and Zinnia (MPL-2.0) recorded as **Reference**. Only extraction behaviour, the classic context-menu layout, argv routing and multi-select handoff were read; `src-tauri/archive-core` and the `/archive` page are first-party, so `THIRD_PARTY_NOTICES.md` is unchanged. The guide pair `docs/features/ARCHIVE.md` / `.zh-CN.md` was added. |
+| 2026-12-01 | devdeck 1.0.0 (MIT) vendored as `src-tauri/vendor/tauri-plugin-devdeck` after the crate disappeared from crates.io and its repository was removed; the release build now resolves it by path instead of failing. It is development-only instrumentation. `vendor/tauri-plugin-devdeck/UPSTREAM.md` and `licenses/devdeck-LICENSE.txt` added. |
 
