@@ -512,7 +512,8 @@ pub struct BackupHistoryEntry {
     pub item_count: u64,
     pub file_count: u64,
     pub bytes: u64,
-    /// `ok`, `failed` or `cancelled`.
+    /// `completed` once the archive is written. Kept as a string so entries
+    /// from earlier builds stay readable.
     pub status: String,
 }
 

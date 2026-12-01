@@ -33,6 +33,12 @@ const backup = {
     fullHint:
       "Everything, including the credential vault and other saved secrets. Double confirmation required.",
   },
+  sensitivity: {
+    public: "Public",
+    normal: "Normal",
+    private: "Private",
+    secret: "Secret",
+  },
   group: {
     core: "Core",
     content: "Content",
@@ -224,6 +230,12 @@ const backup = {
         note: "The encrypted vault file. Its password is separate and is never in this archive.",
       },
     },
+    project: {
+      db: {
+        title: "Project database workspace",
+        note: "The project's .wh/db workspace: data sources, queries, history and window tabs.",
+      },
+    },
   },
   external: {
     system: {
@@ -336,6 +348,17 @@ const backup = {
       "The archive was made by an older app version. Some data may be upgraded on restore.",
     dataDirChanged:
       "The archive was made in a different data directory. Its items are restored into the current one.",
+    "too-many-files": "An item holds more files than the backup limit allows.",
+    "file-too-large": "A file is larger than the backup limit allows.",
+    "item-missing": "This data was not found on this machine.",
+    "scan-failed": "A folder could not be read; part of its contents may be missing.",
+    "scoop-not-installed": "Scoop is not installed, so this item is skipped.",
+    "data-dir-differs":
+      "The archive was made in a different data directory. Its items are restored into the current one.",
+    "scoop-unavailable": "Scoop is not installed, so this item is skipped.",
+    "scoop-global-unavailable": "Scoop's global root is not available, so this item is skipped.",
+    "target-unavailable": "The target location is not available, so this item is skipped.",
+    "space-unknown": "The free disk space could not be determined.",
   },
   password: {
     label: "Backup password (at least 12 characters)",

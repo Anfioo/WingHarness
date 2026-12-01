@@ -30,6 +30,12 @@ const backup = {
     standardHint: "设置、笔记、邮件、下载与工作区数据。不包含密码与 API 密钥。",
     fullHint: "全部内容，包括保险库与其他已保存凭据。需要二次确认。",
   },
+  sensitivity: {
+    public: "公开",
+    normal: "普通",
+    private: "私密",
+    secret: "机密",
+  },
   group: {
     core: "核心",
     content: "内容",
@@ -221,6 +227,12 @@ const backup = {
         note: "加密的保险库文件。其密码独立且永不进入本备份包。",
       },
     },
+    project: {
+      db: {
+        title: "项目数据库工作区",
+        note: "项目的 .wh/db 工作区：数据源、查询、历史与窗口标签。",
+      },
+    },
   },
   external: {
     system: {
@@ -329,6 +341,16 @@ const backup = {
       "Scoop 应用数据会整体替换 persist 目录，包括插件数据。请同时勾选插件数据，否则其文件只会留在 .whbak 副本中。",
     appVersionOlder: "备份包由较旧版本的应用生成，部分数据在恢复时可能需要升级。",
     dataDirChanged: "备份包来自不同的数据目录，其中的条目会恢复到当前数据目录。",
+    "too-many-files": "某项的文件数超过备份上限。",
+    "file-too-large": "某个文件超过备份大小上限。",
+    "item-missing": "本机未找到这项数据。",
+    "scan-failed": "某个文件夹无法读取，其内容可能不完整。",
+    "scoop-not-installed": "未安装 Scoop，已跳过该项。",
+    "data-dir-differs": "备份包来自不同的数据目录，其中的条目会恢复到当前数据目录。",
+    "scoop-unavailable": "未安装 Scoop，已跳过该项。",
+    "scoop-global-unavailable": "Scoop 全局目录不可用，已跳过该项。",
+    "target-unavailable": "目标位置不可用，已跳过该项。",
+    "space-unknown": "无法确定磁盘剩余空间。",
   },
   password: {
     label: "备份密码（至少 12 个字符）",
