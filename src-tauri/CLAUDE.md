@@ -31,6 +31,7 @@ its own; `all_commands!` in `src/invoke.rs` is the authoritative total):
 | Module                                      | Commands                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Count |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | `commands/codeg.rs`                         | `codeg_browser_apply_theme`, `codeg_browser_close`, `codeg_browser_close_all`, `codeg_browser_devtools`, `codeg_browser_navigate`, `codeg_browser_open`, `codeg_browser_reload`, `codeg_browser_set_bounds`, `codeg_browser_set_visible`, `codeg_browser_url`, `codeg_install_clear`, `codeg_install_finish`, `codeg_install_read_archive`, `codeg_install_write_file`, `codeg_release_check`, `codeg_restart`, `codeg_set_language`, `codeg_start`, `codeg_state`, `codeg_stop` — the server, the installed archive and the child webview behind the Codeg page                                                                                                                                                                                                                                                                                                       | 20    |
+| `archive-core` (over the crate)             | `archive_enqueue_compress`, `archive_enqueue_extract`, `archive_integration_set`, `archive_integration_status`, `archive_launch_drain`, `archive_settings_get`, `archive_settings_set`, `archive_task_cancel`, `archive_task_logs`, `archive_task_remove`, `archive_task_set_destination`, `archive_task_set_password`, `archive_task_start`, `archive_tasks_clear`, `archive_tasks_snapshot`, `archive_tool_status` — the extraction and compression queue, the 7-Zip probe, the settings file and the Explorer integration behind the Archive page                                                                                                                          | 16    |
 | `commands/argus.rs`                         | `argus_connections_close`, `argus_connections_list`, `argus_history_clear`, `argus_history_moment`, `argus_history_range`, `argus_history_series`, `argus_history_usage`, `argus_icon`, `argus_kill_process`, `argus_kill_process_tree`, `argus_process_details`, `argus_refresh`, `argus_service_control`, `argus_service_manage`, `argus_service_start_type`, `argus_service_status`, `argus_services_console`, `argus_services_list`, `argus_set_background_monitoring`, `argus_set_efficiency`, `argus_set_interval`, `argus_set_priority`, `argus_settings_get`, `argus_settings_set`, `argus_snapshot_start`, `argus_snapshot_stop`, `argus_startup_list`, `argus_startup_set_enabled` — the task manager page's sampling channel, process icons, process, service, startup and connection actions, recorded history, background monitoring and optional service | 28    |
 | `commands/autostart.rs`                     | `autostart_get`, `autostart_is_admin`, `autostart_repair`, `autostart_restart_as_admin`, `autostart_run_now`, `autostart_set`, `autostart_status` — the Settings window's Startup section: login registration, the administrator task, the elevation restart and the module startup run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 7     |
 | `commands/config.rs`                        | `get_config`, `save_config`, `set_data_dir`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 3     |
@@ -127,6 +128,15 @@ project windows only, and the caller's origin additionally has to match.
 
 ## Crates
 
+`archive-core/` is a workspace member: the engine behind the Archive page — the
+extraction and compression queue, the nested expansion and rollback rules, the
+six formats, the 7-Zip probe and child processes, the settings file under
+`<data dir>/archive`, and the HKCU context-menu and open-with integration.
+`src/lib.rs` sets `archive_core::paths::CONFIG_DIR`, manages one `ArchiveState`
+and forwards single-instance argv to `archive_core::launch`. nest-unzip and
+Zinnia were read for behaviour only; no code was copied. See
+[../docs/features/ARCHIVE.md](../docs/features/ARCHIVE.md).
+
 `space-preview-core/` is a workspace member: the engine behind the File Preview
 page, the standalone preview window and the editors' preview tabs — file
 inspection and ranged reads behind an in-memory path allowlist, text write-back
@@ -221,6 +231,10 @@ appear there. Every label the frontend can create — including the `database-*`
 data source windows and the `project-*` project windows — is listed in
 `capabilities/default.json`.
 
+`windows/installer-hooks.nsh` holds `NSIS_HOOK_PREUNINSTALL`: it removes every
+`HKCU\Software\Classes` key the Archive integration writes, and a test compares it
+key for key with `archive-core`'s key manifest.
+
 `main` is declared `visible: false` on purpose: the window-state plugin cannot
 restore the saved size and position until the event loop starts, which is after
 the webview is built and the setup hook has run. A visible window would therefore
@@ -264,6 +278,7 @@ src-tauri/
 ├── file-preview/           # Workspace crate: the earlier preview byte reader
 ├── space-preview-core/     # Workspace crate: preview I/O, encodings, presentations, icons, space agent
 ├── db-core/                # Workspace crate: the database engine (settings, pools, history, workspace, plans)
+├── archive-core/           # Workspace crate: extraction/compression queue, formats, 7-Zip probe and Explorer integration
 ├── moin-core/              # Workspace crate: HTTP downloads, queue, categories, aria2 and extension RPC
 ├── one-mail-core/          # Workspace crate: mail accounts, IMAP/SMTP, MIME, conversations, compose and outbox
 ├── icons/

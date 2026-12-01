@@ -158,6 +158,36 @@ pub fn run() {
                 // The ports page keeps `settings.json` under `<data dir>/ports`,
                 // so the whole feature moves with the data directory.
                 let _ = ports_core::paths::CONFIG_DIR.set(config::dir().join("ports"));
+                // The archive page keeps `settings.json` under `<data dir>/archive`,
+                // for the same reason. The state owns the task queue and the
+                // settings snapshot; the integration switch is restored below.
+                let _ = archive_core::paths::CONFIG_DIR.set(config::dir().join("archive"));
+                app.manage(archive_core::ArchiveState::new(app.handle().clone()));
+                // A cold start through a shell verb carries the paths in argv.
+                // The plugin's own args[0] is the executable, so it is dropped.
+                archive_core::launch::accept_args(
+                    app.handle().clone(),
+                    std::env::args().skip(1).collect(),
+                );
+                // `integrationEnabled` is the desired state: rewrite the keys on
+                // every start so an upgrade or reinstall cannot silently lose
+                // them. Best effort — a locked-down registry must not stop the
+                // app from starting.
+                let archive_integration_enabled = {
+                    let state = app.state::<archive_core::ArchiveState>();
+                    let settings = state
+                        .settings
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    let enabled = settings.integration_enabled;
+                    drop(settings);
+                    enabled
+                };
+                if archive_integration_enabled {
+                    if let Err(error) = archive_core::integration::set_enabled(true) {
+                        eprintln!("archive_integration_restore_failed error={error}");
+                    }
+                }
                 // The environment page keeps `history.json` and `scan_dirs.json`
                 // under `<data dir>/mise`. The host data directory is published
                 // too: the runtime probe looks for the app's own Scoop shims
@@ -250,6 +280,9 @@ pub fn run() {
                 let _ = window.unminimize();
                 let _ = window.show();
             }
+            // The shell hands every selected file its own invocation; the
+            // plugin forwards argv with the executable at index 0.
+            archive_core::launch::accept_args(app.clone(), args.into_iter().skip(1).collect());
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -285,6 +318,9 @@ pub fn run() {
             // The sampler thread is owned by the task manager page; leaving it
             // running would keep sampling after the window is gone.
             argus::shutdown(app);
+            // The archive queue owns 7-Zip children and their worker threads;
+            // they must not outlive the window.
+            archive_core::shutdown(app);
             if let Some(moin) = app.try_state::<moin_core::MoinState>() {
                 moin_core::shutdown(&moin);
             }

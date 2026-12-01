@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-archive-task-start"
+description = "Enables the archive_task_start command without any pre-configured scope."
+commands.allow = ["archive_task_start"]
+
+[[permission]]
+identifier = "deny-archive-task-start"
+description = "Denies the archive_task_start command without any pre-configured scope."
+commands.deny = ["archive_task_start"]

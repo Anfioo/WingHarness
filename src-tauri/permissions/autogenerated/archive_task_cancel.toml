@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-archive-task-cancel"
+description = "Enables the archive_task_cancel command without any pre-configured scope."
+commands.allow = ["archive_task_cancel"]
+
+[[permission]]
+identifier = "deny-archive-task-cancel"
+description = "Denies the archive_task_cancel command without any pre-configured scope."
+commands.deny = ["archive_task_cancel"]
