@@ -196,7 +196,7 @@ export function ArchiveSettingsPanel() {
           <>
             <div className="space-y-2">
               <Label htmlFor={toolId}>{t("archive.settings.toolPath")}</Label>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
                 <Input
                   id={toolId}
                   value={draft.toolPath}
@@ -288,13 +288,13 @@ export function ArchiveSettingsPanel() {
             {draft.doubleClickMode === "extract-to" && (
               <div className="space-y-2">
                 <Label htmlFor={directoryId}>{t("archive.settings.extractToDirectory")}</Label>
-                <div className="flex gap-2">
+                <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
                   <Input
                     id={directoryId}
                     readOnly
                     value={draft.extractToDirectory}
                     placeholder={t("archive.settings.autoDetect")}
-                    className="font-mono text-xs"
+                    className="min-w-0 flex-1 font-mono text-xs"
                   />
                   <Button type="button" variant="outline" onClick={() => void browseDirectory()}>
                     <FolderOpen />
@@ -329,7 +329,7 @@ export function ArchiveSettingsPanel() {
             <Separator />
 
             <div className="space-y-4">
-              <div className="grid grid-cols-[1fr_auto] items-center gap-3">
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                 <Label htmlFor={concurrencyId}>{t("archive.settings.concurrency")}</Label>
                 <Input
                   id={concurrencyId}
@@ -339,10 +339,10 @@ export function ArchiveSettingsPanel() {
                   max={MAX_CONCURRENCY}
                   value={draft.concurrency}
                   onChange={(event) => update({ concurrency: event.target.value })}
-                  className="w-24"
+                  className="w-full sm:w-24"
                 />
               </div>
-              <div className="grid grid-cols-[1fr_auto] items-center gap-3">
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                 <Label htmlFor={levelId}>{t("archive.settings.compressionLevel")}</Label>
                 <Input
                   id={levelId}
@@ -352,10 +352,10 @@ export function ArchiveSettingsPanel() {
                   max={MAX_LEVEL}
                   value={draft.compressionLevel}
                   onChange={(event) => update({ compressionLevel: event.target.value })}
-                  className="w-24"
+                  className="w-full sm:w-24"
                 />
               </div>
-              <div className="grid grid-cols-[1fr_auto] items-center gap-3">
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                 <Label htmlFor={threadsId}>{t("archive.compress.threads")}</Label>
                 <Input
                   id={threadsId}
@@ -366,7 +366,7 @@ export function ArchiveSettingsPanel() {
                   value={draft.threads}
                   placeholder={t("archive.compress.threadsHint")}
                   onChange={(event) => update({ threads: event.target.value })}
-                  className="w-24"
+                  className="w-full sm:w-24"
                 />
               </div>
             </div>

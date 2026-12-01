@@ -71,8 +71,13 @@ export function ArchiveConsolePanel() {
   };
 
   return (
-    <section className="mt-2 shrink-0 overflow-hidden rounded-lg border">
-      <div className={cn("flex items-center gap-2 px-2 py-1.5", consoleOpen && "border-b")}>
+    <section className="mt-2 min-h-0 shrink-0 overflow-hidden rounded-lg border">
+      <div
+        className={cn(
+          "flex min-w-0 flex-wrap items-center gap-2 px-2 py-1.5",
+          consoleOpen && "border-b"
+        )}
+      >
         <button
           type="button"
           onClick={() => setConsoleOpen(!consoleOpen)}
@@ -86,15 +91,20 @@ export function ArchiveConsolePanel() {
             <ChevronUp className="size-4 shrink-0" />
           )}
           <Terminal className="text-muted-foreground size-4 shrink-0" />
-          <span className="text-sm font-medium">{t("archive.console.title")}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+            {t("archive.console.title")}
+          </span>
           {selected && (
-            <span className="text-muted-foreground truncate text-xs" title={selected.label}>
+            <span
+              className="text-muted-foreground max-w-full min-w-0 truncate text-xs"
+              title={selected.label}
+            >
               {selected.label}
             </span>
           )}
         </button>
         {consoleOpen && (
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
             <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
               <Switch
                 checked={follow}
@@ -121,7 +131,7 @@ export function ArchiveConsolePanel() {
           id="archive-console-lines"
           ref={scroller}
           onScroll={onScroll}
-          className="bg-muted/30 h-48 overflow-y-auto px-3 py-2 font-mono text-xs"
+          className="bg-muted/30 max-h-[min(12rem,30vh)] min-h-0 overflow-y-auto px-3 py-2 font-mono text-xs"
         >
           {lines.length === 0 ? (
             <p className="text-muted-foreground italic">{t("archive.console.empty")}</p>

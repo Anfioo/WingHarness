@@ -13,10 +13,10 @@ import { ArchiveTaskList } from "@/components/archive/task-list";
 export default function ArchivePage() {
   return (
     <AppShell>
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-full min-h-0 min-w-0 flex-col">
         <ArchiveAddToolbar />
         <ArchiveDropZone>
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <ArchiveTaskList />
             <ArchiveConsolePanel />
           </div>
