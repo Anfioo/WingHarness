@@ -41,9 +41,9 @@ export function AutostartPluginList({
           {plugins.map((plugin) => (
             <li key={plugin.id} className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate text-sm">{plugin.name}</p>
+                <p className="text-sm break-words">{plugin.name}</p>
                 {plugin.version && (
-                  <p className="text-muted-foreground text-xs">{plugin.version}</p>
+                  <p className="text-muted-foreground text-xs break-words">{plugin.version}</p>
                 )}
               </div>
               <Switch

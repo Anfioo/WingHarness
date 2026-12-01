@@ -255,7 +255,7 @@ export default function SettingsPage() {
         </nav>
       </aside>
 
-      <div className="flex-1 overflow-auto">
+      <div className="min-w-0 flex-1 overflow-auto">
         <div className="p-4">
           {activeSection === "appearance" && <AppearanceSection />}
 
