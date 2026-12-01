@@ -161,12 +161,13 @@ user's own file.
 | Database | `hasSavedPassword` comes from the vault; the URL password segment is hidden. The badge and eye button open the vault window at the entry                                                                   | `db_set_password` writes the vault; saving a URL-only source moves any `user:password` into the vault and rewrites the URL without the password                  | Deleting a data source removes its entry         |
 | FRP      | `hasToken` / `hasSecretKey`; the UI masks both and shows the same badge and eye button                                                                                                                     | A token omitted or `null` is kept, an empty string clears it, a value replaces it; a secret tunnel's `secretKey` is kept when omitted and replaced when supplied | Deleting a profile or tunnel removes its entries |
 
-`frpc.toml` never contains a secret. The generated file references
-`{{ .Envs.WH_FRP_TOKEN }}` and `{{ .Envs.WH_FRP_SECRET_<n> }}`, and `frp_start` /
-`frp_verify` pass the values in the child process environment. A `frpc` older
-than the environment-template support (0.51+) fails `frpc verify` with
-`config-invalid` and the original output; the app does not fall back to writing
-the secret to disk.
+For a runtime that resolves environment templates (official `frpc`), the
+generated `frpc.toml` references `{{ .Envs.WH_FRP_TOKEN }}` and
+`{{ .Envs.WH_FRP_SECRET_<n> }}`, and `frp_start` / `frp_verify` pass the values
+in the child process environment. The NFrp client the runtime installer
+publishes does not resolve templates and sends the template text itself, so for
+that runtime the app writes the values into `frpc.toml` directly; the file stays
+in the per-profile directory under the user's own data directory.
 
 A batch "start all" in the main FRP page asks for the vault password before
 starting when any profile or tunnel actually has a stored secret. The tray

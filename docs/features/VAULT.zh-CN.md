@@ -128,10 +128,11 @@ python .dev/Plans/vault/migrate_current_data.py
 | 数据库 | `hasSavedPassword` 来自保险库；URL 中的密码段隐藏。徽标与眼睛按钮会打开保险库窗口并指向该条目                                                              | `db_set_password` 写保险库；保存 URL-only 数据源时把 `user:password` 移入保险库，并把 URL 改成不含密码 | 删除数据源会清理其条目     |
 | FRP    | `hasToken` / `hasSecretKey`；界面掩码两者，并显示同样的徽标与眼睛按钮                                                                                      | token 省略或 `null` 保留，空串清除，有值替换；隧道 `secretKey` 省略时保留、提供时替换                  | 删除档案或隧道会清理其条目 |
 
-`frpc.toml` 永远不含秘密。生成文件引用 `{{ .Envs.WH_FRP_TOKEN }}` 与
-`{{ .Envs.WH_FRP_SECRET_<n> }}`，`frp_start` / `frp_verify` 通过子进程环境传入值。
-不支持环境变量模板的 `frpc`（0.51 以前）会在 `frpc verify` 时以 `config-invalid`
-失败并带回原始输出；应用不会退回把秘密写进磁盘。
+对支持环境变量模板的运行时（官方 `frpc`），生成的 `frpc.toml` 引用
+`{{ .Envs.WH_FRP_TOKEN }}` 与 `{{ .Envs.WH_FRP_SECRET_<n> }}`，`frp_start` /
+`frp_verify` 通过子进程环境传入值。运行时安装器发布的 NFrp 客户端不解析模板、
+会把模板文本原样当作凭据发送，因此对它生成的 `frpc.toml` 会直接写入所需的值；
+该文件仍位于用户自己数据目录下的按档案子目录中。
 
 主窗口 FRP 页的「全部启动」在确实有档案或隧道保存了秘密时，会先请求保险库密码再
 启动。托盘弹窗没有解锁对话框，因此只逐条报告 `vault-locked` 错误。

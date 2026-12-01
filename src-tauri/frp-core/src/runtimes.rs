@@ -163,6 +163,20 @@ pub fn delete(
     Ok(())
 }
 
+/// Whether the runtime resolves `{{ .Envs.* }}` templates in `frpc.toml`.
+///
+/// Official `frpc` does, so its generated config carries only templates and the
+/// values ride in the child's environment. The NFrp client published as the
+/// app's official runtime does not: it sends the template text itself as the
+/// credential, which `frps` rejects as a token mismatch. Its configs therefore
+/// carry the values directly.
+pub fn supports_env_templates(record: &RuntimeRecord) -> bool {
+    !record
+        .raw_version_output
+        .to_ascii_lowercase()
+        .contains("nfrp")
+}
+
 /// The binary a profile would run.
 ///
 /// A pinned profile must name a record that still exists on disk. A recommended
@@ -641,6 +655,28 @@ mod tests {
             resolve_for_profile(&unbound, &workspace).expect_err("must fail").code,
             crate::error::FrpErrorCode::RuntimeMissing
         );
+    }
+
+    #[test]
+    fn template_support_follows_the_runtime_banner() {
+        let directory = scratch("runtime-templates");
+        let path = binary(&directory, "frpc.exe");
+
+        let official = runtime_record("official", &path, "0.69.0", 100);
+        assert!(supports_env_templates(&official));
+
+        let mut nfrp = runtime_record("nfrp", &path, "0.7.6", 200);
+        nfrp.raw_version_output = "nfrp-client 0.7.6".to_string();
+        assert!(!supports_env_templates(&nfrp));
+
+        let mut nfrp_upper = nfrp.clone();
+        nfrp_upper.raw_version_output = "NFrp-Client 0.8.0".to_string();
+        assert!(!supports_env_templates(&nfrp_upper));
+
+        // A record imported before the banner was kept must not lose templates.
+        let mut unrecorded = runtime_record("unrecorded", &path, "unknown", 300);
+        unrecorded.raw_version_output.clear();
+        assert!(supports_env_templates(&unrecorded));
     }
 
     #[test]
