@@ -158,6 +158,7 @@ repository yet.
 |-------|----------------|
 | [AI_CONFIG.md](./docs/features/AI_CONFIG.md) | AI config sync: placeholder page; the engine is an isolated workspace crate |
 | [API_CLIENT.md](./docs/features/API_CLIENT.md) | Postman-like REST client driven by an OpenAPI or Swagger document |
+| [BACKUP.md](./docs/features/BACKUP.md) | Encrypted `.whz` backup and restore: tiers, the archive format, scheduled restore, path rewriting, external checklist and project database workspaces |
 | [CC_SWITCH.md](./docs/features/CC_SWITCH.md) | Provider management for the AI coding CLIs |
 | [CLAUDE_CODE.md](./docs/features/CLAUDE_CODE.md) | The Claude chat, history and workflow pages |
 | [CODEG.md](./docs/features/CODEG.md) | Codeg embedded as a native child webview: one page, tabs over its own routes, server ownership, appearance and language sync, and the release archive the app installs |

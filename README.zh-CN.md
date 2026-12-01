@@ -153,6 +153,7 @@ pnpm dlx shadcn@latest add button
 |------|------|
 | [AI_CONFIG.zh-CN.md](./docs/features/AI_CONFIG.zh-CN.md) | AI 配置同步：占位页面；引擎是独立的 workspace crate |
 | [API_CLIENT.zh-CN.md](./docs/features/API_CLIENT.zh-CN.md) | 类 Postman 的 REST 客户端，由 OpenAPI 或 Swagger 文档驱动 |
+| [BACKUP.zh-CN.md](./docs/features/BACKUP.zh-CN.md) | 加密 `.whz` 备份与恢复：三档、归档格式、预约恢复、路径改写、外部清单与项目数据库工作区 |
 | [CC_SWITCH.zh-CN.md](./docs/features/CC_SWITCH.zh-CN.md) | AI 编码 CLI 的供应商管理 |
 | [CLAUDE_CODE.zh-CN.md](./docs/features/CLAUDE_CODE.zh-CN.md) | Claude 对话、历史与工作流三个页面 |
 | [CODEG.zh-CN.md](./docs/features/CODEG.zh-CN.md) | 以原生子 webview 嵌入 Codeg：一个页面、把它自己的路由映射成页签、服务的归属、外观与语言同步，以及应用自行安装的发布归档 |
