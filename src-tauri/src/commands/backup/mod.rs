@@ -17,7 +17,8 @@ use backup_core::{
     BackupError, BackupErrorCode, BackupHistoryEntry, BackupPlan, BackupPlanInput,
     BackupPaths, BackupPreflightInput, BackupPreflightReport, BackupRestoreReport,
     BackupRestoreStatus, BackupScheduleResult, BackupTaskKind, BackupTaskState, BackupTaskStatus,
-    BackupVerifyInput, BackupVerifyResult, CancelToken, PlanInput, Progress, RestorePaths,
+    BackupVerifyInput, BackupVerifyResult, CancelToken, CleanupWhat, PlanInput, Progress,
+    RestorePaths,
 };
 use backup_core::create::{CreateHooks, CreateInput};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -464,13 +465,35 @@ pub fn backup_cancel_restore(app: AppHandle) -> BackupRestoreStatus {
 
 /// Remove `.whbak` copies, stale scratch directories or history entries.
 #[tauri::command]
-pub fn backup_cleanup(input: BackupCleanupInput) -> Result<BackupCleanupResult, BackupError> {
+pub fn backup_cleanup(
+    app: AppHandle,
+    input: BackupCleanupInput,
+) -> Result<BackupCleanupResult, BackupError> {
+    let state = app.state::<BackupState>();
+    // The page disables the button while a task runs; the sweep must not trust
+    // that, because the scratch directory and the `.whbak` copies are the
+    // running task's working files.
+    if state.snapshot().state == BackupTaskState::Running {
+        return Err(BackupError::already_running());
+    }
     let paths = backup_paths()?;
     let report = backup_core::paths::report_path()?;
-    // `historyId` is accepted for the page but the engine's cleanup contract
-    // takes only the class of leftovers; B6 decides whether to narrow it.
-    let BackupCleanupInput { what, .. } = input;
-    backup_core::cleanup::cleanup(what, &paths.backup_dir, &report)
+    // The engine's frozen sweep clears the whole history. A single-entry forget
+    // is the one case it cannot express, so it goes to the store directly
+    // instead of falling through to the full clear.
+    if input.what == CleanupWhat::History {
+        if let Some(id) = input.history_id.as_deref() {
+            let removed = backup_core::history::remove(&paths.backup_dir, Some(id))?;
+            return Ok(BackupCleanupResult {
+                deleted: removed
+                    .into_iter()
+                    .map(|entry_id| format!("history:{entry_id}"))
+                    .collect(),
+                failed: Vec::new(),
+            });
+        }
+    }
+    backup_core::cleanup::cleanup(input.what, &paths.backup_dir, &report)
 }
 
 /// Take the UI settings a restore restored. The frontend applies them to
