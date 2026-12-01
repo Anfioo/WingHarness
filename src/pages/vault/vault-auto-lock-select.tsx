@@ -22,7 +22,7 @@ export function VaultAutoLockSelect({ value, disabled, onChange }: VaultAutoLock
   const { t } = useAppTranslation();
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <Label htmlFor="vault-auto-lock" className="text-muted-foreground text-xs font-normal">
         {t("vault.autoLock.label")}
       </Label>
@@ -31,7 +31,7 @@ export function VaultAutoLockSelect({ value, disabled, onChange }: VaultAutoLock
         onValueChange={(next) => onChange(Number(next))}
         disabled={disabled || value === null}
       >
-        <SelectTrigger id="vault-auto-lock" size="sm" className="w-32">
+        <SelectTrigger id="vault-auto-lock" size="sm" className="w-32 max-w-full">
           <SelectValue placeholder={t("vault.autoLock.label")} />
         </SelectTrigger>
         <SelectContent>

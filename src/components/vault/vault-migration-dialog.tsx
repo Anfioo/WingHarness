@@ -60,7 +60,7 @@ export function VaultMigrationDialog({
 
   return (
     <Dialog open onOpenChange={() => undefined}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent showCloseButton={false} className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("vault.migration.title")}</DialogTitle>
           <DialogDescription>{t("vault.migration.description")}</DialogDescription>

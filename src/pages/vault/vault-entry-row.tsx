@@ -128,19 +128,23 @@ export function VaultEntryRow({
       )}
     >
       <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate text-sm font-medium">{entry.label}</span>
-          <Badge variant="outline">{t(`vault.field.${entry.kind}`)}</Badge>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="max-w-full min-w-0 truncate text-sm font-medium">{entry.label}</span>
+          <Badge variant="outline" className="shrink-0">
+            {t(`vault.field.${entry.kind}`)}
+          </Badge>
         </div>
-        <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs">
-          <span>
+        <div className="text-muted-foreground flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs">
+          <span className="max-w-full min-w-0 break-all">
             {t("vault.list.owner")}: {entry.ownerId}
           </span>
-          <span className="font-mono">{entry.field}</span>
-          {entry.username && <span>{entry.username}</span>}
-          <span>{t("vault.list.updatedAt", { time })}</span>
+          <span className="max-w-full font-mono break-all">{entry.field}</span>
+          {entry.username && <span className="max-w-full min-w-0 break-all">{entry.username}</span>}
+          <span className="max-w-full break-all">{t("vault.list.updatedAt", { time })}</span>
         </div>
-        <p className="truncate font-mono text-sm break-all">{shown ? value : entry.maskedValue}</p>
+        <p className="font-mono text-sm break-all whitespace-pre-wrap">
+          {shown ? value : entry.maskedValue}
+        </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {shown ? (

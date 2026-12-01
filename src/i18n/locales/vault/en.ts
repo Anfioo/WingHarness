@@ -108,6 +108,7 @@ const vault = {
     close: "Close",
   },
   error: {
+    retry: "Retry",
     locked: "The vault is locked. Unlock it to continue.",
     notInitialized: "The vault has not been set up yet.",
     alreadyInitialized: "The vault already exists.",

@@ -103,6 +103,7 @@ const vault = {
     close: "关闭",
   },
   error: {
+    retry: "重试",
     locked: "保险库已锁定，请先解锁。",
     notInitialized: "保险库尚未初始化。",
     alreadyInitialized: "保险库已存在。",

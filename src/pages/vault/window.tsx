@@ -9,7 +9,7 @@ export default function VaultWindow() {
 
   return (
     <WindowFrame
-      titleBar={<TitleBar title={t("vault.title")} showPin />}
+      titleBar={<TitleBar title={t("vault.title")} showPin closeOnEscape={false} />}
       contentClassName="flex flex-1 flex-col overflow-hidden"
     >
       <div className="min-h-0 flex-1 p-6">
