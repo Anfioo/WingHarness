@@ -1,9 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { TitleBar } from "@/components/title-bar";
 import { WindowFrame } from "@/components/window-frame";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { backupRestoreStatus } from "@/commands";
+import {
+  BACKUP_DONE_EVENT,
+  BACKUP_FAILED_EVENT,
+  BACKUP_PROGRESS_EVENT,
+  backupRestoreStatus,
+  backupStatus,
+  type BackupDonePayload,
+  type BackupFailedPayload,
+  type Progress,
+} from "@/commands";
 import { BackupContent } from "./backup-content";
 
 /**
@@ -14,6 +26,9 @@ import { BackupContent } from "./backup-content";
 export default function BackupWindow() {
   const { t } = useAppTranslation();
   const [restoreMode, setRestoreMode] = useState<boolean | null>(null);
+  const [taskBusy, setTaskBusy] = useState(false);
+  const taskBusyRef = useRef(taskBusy);
+  taskBusyRef.current = taskBusy;
 
   useEffect(() => {
     let alive = true;
@@ -31,6 +46,44 @@ export default function BackupWindow() {
       alive = false;
     };
   }, []);
+
+  // A running create or apply has no life beyond this process: closing the
+  // window mid-create loses its result, and closing it mid-apply kills the
+  // replacement before it can finish or roll back.
+  useEffect(() => {
+    if (restoreMode === null) return;
+    let disposed = false;
+    const stops: (() => void)[] = [];
+    const track = (pending: Promise<() => void>) => {
+      void pending.then((off) => {
+        if (disposed) off();
+        else stops.push(off);
+      });
+    };
+
+    backupStatus()
+      .then((snapshot) => {
+        if (!disposed) setTaskBusy(snapshot.state === "running");
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to read the backup task status:", error);
+      });
+    track(listen<Progress>(BACKUP_PROGRESS_EVENT, () => setTaskBusy(true)));
+    track(listen<BackupDonePayload>(BACKUP_DONE_EVENT, () => setTaskBusy(false)));
+    track(listen<BackupFailedPayload>(BACKUP_FAILED_EVENT, () => setTaskBusy(false)));
+    track(
+      getCurrentWindow().onCloseRequested((event) => {
+        if (!taskBusyRef.current) return;
+        event.preventDefault();
+        toast.error(t("backup.common.busyClose"));
+      })
+    );
+
+    return () => {
+      disposed = true;
+      for (const off of stops) off();
+    };
+  }, [restoreMode, t]);
 
   return (
     <WindowFrame

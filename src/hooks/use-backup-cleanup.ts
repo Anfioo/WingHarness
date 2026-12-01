@@ -22,6 +22,7 @@ import {
   type CleanupWhat,
 } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { BACKUP_HISTORY_CHANGED_EVENT } from "@/lib/backup-events";
 
 export interface BackupCleanupState {
   busy: boolean;
@@ -91,10 +92,11 @@ export function useBackupCleanup(): BackupCleanupState {
         const next = await backupCleanup({ what });
         setResult(next);
         if (next.failed.length > 0) {
-          toast.error(`${t("backup.cleanup.failed")} (${next.failed.length})`);
+          toast.error(t("backup.cleanup.failedCount", { count: next.failed.length }));
         } else {
-          toast.success(`${t("backup.cleanup.done")} (${next.deleted.length})`);
+          toast.success(t("backup.cleanup.deleted", { count: next.deleted.length }));
         }
+        window.dispatchEvent(new Event(BACKUP_HISTORY_CHANGED_EVENT));
         await refresh();
       } catch (failure) {
         const key = isBackupError(failure) ? backupErrorKey(failure.code) : "backup.error.internal";

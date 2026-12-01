@@ -16,6 +16,7 @@ const backup = {
     confirm: "确认",
     done: "完成",
     dismiss: "关闭",
+    busyClose: "备份任务仍在进行。请先取消任务再关闭窗口。",
   },
   tier: {
     label: "备份级别",
@@ -439,8 +440,11 @@ const backup = {
     history: "历史记录",
     all: "全部",
     confirm: "删除选中的文件？此操作无法撤销。",
+    preRestoreHint: "只删除上一次恢复报告中列出的 .whbak 副本，备份包本身不会被删除。",
     done: "清理完成。",
     failed: "部分文件无法删除。",
+    deleted: "清理完成，已删除 {{count}} 项。",
+    failedCount: "有 {{count}} 项无法删除。",
   },
   project: {
     title: "项目数据库工作区",
@@ -448,6 +452,8 @@ const backup = {
     choose: "选择目录",
     empty: "尚未选择项目。",
     onlyWorkspace: "只备份项目的 .wh/db 工作区，不包含源码文件。",
+    noWorkspace: "该项目还没有 .wh/db 工作区。",
+    vaultNote: "数据库密码保存在数据目录中，不随项目备份携带。",
   },
   status: {
     done: "已完成",

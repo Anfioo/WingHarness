@@ -16,6 +16,7 @@ const backup = {
     confirm: "Confirm",
     done: "Done",
     dismiss: "Dismiss",
+    busyClose: "A backup task is still running. Cancel it before closing the window.",
   },
   tier: {
     label: "Backup level",
@@ -446,8 +447,12 @@ const backup = {
     history: "History",
     all: "All",
     confirm: "Delete the selected files? This cannot be undone.",
+    preRestoreHint:
+      "Only the .whbak copies named in the last restore report are deleted; backup archives are never touched.",
     done: "Cleanup complete.",
     failed: "Some files could not be deleted.",
+    deleted: "Cleanup complete. {{count}} item(s) removed.",
+    failedCount: "{{count}} item(s) could not be removed.",
   },
   project: {
     title: "Project database workspace",
@@ -455,6 +460,8 @@ const backup = {
     choose: "Choose folder",
     empty: "No project selected.",
     onlyWorkspace: "Only the project's .wh/db workspace is backed up, not its source files.",
+    noWorkspace: "This project has no .wh/db workspace yet.",
+    vaultNote: "Database passwords are kept in the data directory, not in a project backup.",
   },
   status: {
     done: "Done",

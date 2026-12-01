@@ -117,7 +117,10 @@ export function BackupCleanupButton() {
             <AlertDialogTitle>
               {pending ? label(pending) : t("backup.cleanup.title")}
             </AlertDialogTitle>
-            <AlertDialogDescription>{t("backup.cleanup.confirm")}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {t("backup.cleanup.confirm")}
+              {pending === "pre-restore" && ` ${t("backup.cleanup.preRestoreHint")}`}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("backup.common.cancel")}</AlertDialogCancel>

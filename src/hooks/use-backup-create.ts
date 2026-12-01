@@ -31,6 +31,7 @@ import {
   type Progress,
 } from "@/commands";
 import { collectBackupUiSettings } from "@/lib/backup-ui-settings";
+import { BACKUP_HISTORY_CHANGED_EVENT } from "@/lib/backup-events";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 
 /** The minimum the engine accepts; mirrored here for immediate feedback. */
@@ -133,6 +134,14 @@ export function useBackupCreate(): BackupCreateState {
     return () => {
       alive = false;
     };
+  }, [refreshHistory]);
+
+  // A cleanup in this window can delete history rows while the tab is mounted;
+  // re-read instead of waiting for the next mount.
+  useEffect(() => {
+    const onChange = () => void refreshHistory();
+    window.addEventListener(BACKUP_HISTORY_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(BACKUP_HISTORY_CHANGED_EVENT, onChange);
   }, [refreshHistory]);
 
   // Each tier is a different item set, so the plan is re-read on every switch.
