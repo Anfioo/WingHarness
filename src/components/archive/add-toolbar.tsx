@@ -168,7 +168,7 @@ export function ArchiveAddToolbar() {
           </Button>
         </div>
 
-        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:ml-auto">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">
           {tool !== null && !toolReady && (
             <Badge variant="outline" className="text-destructive border-destructive/40 gap-1">
               <AlertTriangle />

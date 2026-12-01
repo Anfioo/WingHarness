@@ -104,7 +104,7 @@ export function ArchiveConsolePanel() {
           )}
         </button>
         {consoleOpen && (
-          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
             <div className="text-muted-foreground flex items-center gap-1.5 text-xs">
               <Switch
                 checked={follow}
