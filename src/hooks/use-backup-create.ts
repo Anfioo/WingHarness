@@ -26,6 +26,7 @@ import {
   type BackupPlan,
   type BackupTaskStatus,
   type BackupTier,
+  type BackupWarning,
   type PlanItem,
   type Progress,
 } from "@/commands";
@@ -45,6 +46,7 @@ export interface BackupCreateState {
   plan: BackupPlan | null;
   planLoading: boolean;
   items: PlanItem[];
+  warnings: BackupWarning[];
   selected: Set<string>;
   toggleItem: (id: string) => void;
   selectedItems: PlanItem[];
@@ -338,6 +340,7 @@ export function useBackupCreate(): BackupCreateState {
     plan,
     planLoading,
     items: visibleItems,
+    warnings: plan?.warnings ?? [],
     selected,
     toggleItem,
     selectedItems,

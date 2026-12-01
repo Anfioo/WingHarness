@@ -15,6 +15,8 @@ type ItemRowProps = {
   item: PlanItem;
   checked: boolean;
   disabled: boolean;
+  /** A plan-level warning addressed to this item, shown beside its own. */
+  warning: string | null;
   onToggle: () => void;
 };
 
@@ -25,7 +27,7 @@ type ItemRowProps = {
  * `disabled` covers both the running task and an item the scan could not
  * reach; a required item is always checked and can never be unchecked.
  */
-export function ItemRow({ item, checked, disabled, onToggle }: ItemRowProps) {
+export function ItemRow({ item, checked, disabled, warning, onToggle }: ItemRowProps) {
   const { t } = useAppTranslation();
   const title = t(`backup.item.${item.id}.title`, { defaultValue: item.id });
   const note = t(`backup.item.${item.id}.note`, { defaultValue: item.note });
@@ -58,6 +60,7 @@ export function ItemRow({ item, checked, disabled, onToggle }: ItemRowProps) {
         {item.warning && (
           <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{item.warning}</p>
         )}
+        {warning && <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{warning}</p>}
       </div>
       <div className="text-muted-foreground shrink-0 text-right text-xs">
         <div>{formatBytes(item.size)}</div>

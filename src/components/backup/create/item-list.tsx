@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { PlanItem } from "@/commands";
+import type { BackupWarning, PlanItem } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBytes } from "./format";
@@ -13,6 +13,7 @@ const SCOOP_PLUGINS_ITEM = "dev.pluginsPersist";
 
 type ItemListProps = {
   items: PlanItem[];
+  warnings: BackupWarning[];
   selected: Set<string>;
   selectedBytes: number;
   loading: boolean;
@@ -27,6 +28,7 @@ type ItemListProps = {
  */
 export function ItemList({
   items,
+  warnings,
   selected,
   selectedBytes,
   loading,
@@ -34,6 +36,24 @@ export function ItemList({
   onToggle,
 }: ItemListProps) {
   const { t } = useAppTranslation();
+
+  // The scan reports a missing item on the plan, not on the item, so the rows
+  // pick their warnings up by id.
+  const warningByItem = useMemo(() => {
+    const byItem = new Map<string, string>();
+    for (const warning of warnings) {
+      if (!warning.itemId || !warning.detail) continue;
+      const current = byItem.get(warning.itemId);
+      byItem.set(warning.itemId, current ? `${current} ${warning.detail}` : warning.detail);
+    }
+    return byItem;
+  }, [warnings]);
+
+  const planWarnings = useMemo(
+    () =>
+      warnings.flatMap((warning) => (!warning.itemId && warning.detail ? [warning.detail] : [])),
+    [warnings]
+  );
 
   const groups = useMemo(() => {
     const byGroup = new Map<string, PlanItem[]>();
@@ -90,12 +110,24 @@ export function ItemList({
                   item={item}
                   checked={selected.has(item.id)}
                   disabled={disabled}
+                  warning={warningByItem.get(item.id) ?? null}
                   onToggle={() => onToggle(item.id)}
                 />
               ))}
             </div>
           </section>
         ))
+      )}
+
+      {planWarnings.length > 0 && (
+        <div className="space-y-1">
+          <h3 className="text-muted-foreground text-xs font-medium">{t("backup.plan.warning")}</h3>
+          {planWarnings.map((detail, index) => (
+            <p key={index} className="text-xs text-amber-600 dark:text-amber-400">
+              {detail}
+            </p>
+          ))}
+        </div>
       )}
 
       {scoopWarning && (

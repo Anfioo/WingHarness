@@ -101,6 +101,7 @@ export function BackupCreatePage() {
 
       <ItemList
         items={create.items}
+        warnings={create.warnings}
         selected={create.selected}
         selectedBytes={create.selectedBytes}
         loading={create.planLoading}
