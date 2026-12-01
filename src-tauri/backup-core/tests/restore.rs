@@ -753,6 +753,100 @@ async fn cancelling_rolls_everything_back() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
+async fn generated_scoop_inventory_becomes_external_commands() {
+    let inventory = br#"{
+        "scoopRoot": "C:/scoop",
+        "scoopGlobalRoot": null,
+        "buckets": [{"name": "main", "remote": "https://github.com/ScoopInstaller/Main", "branch": null}],
+        "apps": [{"name": "7zip", "version": "24.09", "bucket": "main", "global": false, "hold": true, "plugin": false}]
+    }"#;
+    let pack = build_pack(
+        PackOptions::default(),
+        vec![TestItem {
+            id: "dev.scoopInventory",
+            scope: BackupScope::Generated,
+            source: "generated/scoop-inventory.json",
+            target: "restored-scoop-inventory.json",
+            action: RestoreAction::Rebuild,
+            sensitivity: Sensitivity::Normal,
+            required: false,
+            replace: None,
+            files: vec![("generated/scoop-inventory.json", inventory.to_vec())],
+        }],
+    );
+    let sandbox = Sandbox::new();
+
+    let report = restore::apply(
+        &pack.path,
+        PASSWORD,
+        &[],
+        &sandbox.paths(),
+        &app_info(),
+        &CancelToken::new(),
+        &mut |_| {},
+    )
+    .await
+    .expect("apply generated inventory");
+
+    let action = report
+        .external
+        .iter()
+        .find(|action| action.id == "dev.scoopInventory")
+        .expect("the inventory is an external step");
+    assert_eq!(action.restore_action, RestoreAction::Rebuild);
+    assert_eq!(
+        action.commands,
+        vec![
+            "scoop bucket add main https://github.com/ScoopInstaller/Main".to_string(),
+            "scoop install 7zip".to_string(),
+            "scoop hold 7zip".to_string(),
+        ]
+    );
+    assert!(!sandbox.backup.join("restored-scoop-inventory.json").exists());
+}
+
+#[tokio::test]
+async fn rewrite_notes_reach_the_restore_report() {
+    let pack = build_pack(
+        PackOptions::default(),
+        vec![TestItem {
+            id: "platform.clash",
+            scope: BackupScope::DataDir,
+            source: "clash/clash.json",
+            target: "clash/clash.json",
+            action: RestoreAction::Copy,
+            sensitivity: Sensitivity::Normal,
+            required: false,
+            replace: None,
+            files: vec![("clash/clash.json", br#"{"controller":9090}"#.to_vec())],
+        }],
+    );
+    let sandbox = Sandbox::new();
+
+    let report = restore::apply(
+        &pack.path,
+        PASSWORD,
+        &["platform.clash".to_string()],
+        &sandbox.paths(),
+        &app_info(),
+        &CancelToken::new(),
+        &mut |_| {},
+    )
+    .await
+    .expect("apply clash settings");
+
+    assert_eq!(read(&sandbox.data.join("clash/clash.json")), br#"{"controller":9090}"#);
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note.contains("Clash controller port")),
+        "rewrite notes must be merged into the report: {:?}",
+        report.notes
+    );
+}
+
+#[tokio::test]
 async fn generated_ui_settings_land_in_the_backup_directory() {
     let pack = build_pack(
         PackOptions::default(),

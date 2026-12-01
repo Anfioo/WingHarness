@@ -123,6 +123,7 @@ pub async fn apply(
             return Err(rollback_error(error, failures));
         }
     }
+    state.notes.extend(plan.notes.iter().cloned());
 
     emit(progress, BackupPhase::Report, None, &cursor);
 
@@ -224,7 +225,9 @@ fn apply_items(
     for item in &manifest.items {
         if !selected.contains(&item.id) {
             if item.restore_action != RestoreAction::Copy && !item.files.is_empty() {
-                state.external.push(external_action(item));
+                state
+                    .external
+                    .push(generated_external(archive, item, paths));
             }
             state.skipped.push(item.id.clone());
             continue;
@@ -619,6 +622,32 @@ fn external_action(item: &ManifestItem) -> ExternalAction {
         status: "todo".to_string(),
         commands: Vec::new(),
     }
+}
+
+/// Turn a packed generated item (the Scoop inventory) into its checklist entry.
+/// The archive holds the data; [`crate::external::restore_generated`] builds the
+/// commands. A read or parse failure falls back to the plain action so the
+/// report still lists the step.
+fn generated_external(
+    archive: &mut Archive,
+    item: &ManifestItem,
+    paths: &RestorePaths,
+) -> ExternalAction {
+    if item.scope == BackupScope::Generated {
+        if let Some(file) = item.files.first() {
+            let mut bytes = Vec::new();
+            if archive.read_file(&file.path, &mut bytes).is_ok() {
+                if let Ok(actions) =
+                    crate::external::restore_generated(&item.id, &bytes, &paths.backup_dir)
+                {
+                    if let Some(action) = actions.into_iter().find(|action| action.id == item.id) {
+                        return action;
+                    }
+                }
+            }
+        }
+    }
+    external_action(item)
 }
 
 fn emit(
