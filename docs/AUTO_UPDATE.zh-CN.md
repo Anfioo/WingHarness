@@ -88,6 +88,20 @@ Release 会一直保持草稿状态，直到你手动发布。GitHub Actions 完
 草稿发布前不会出现在 updater endpoint 上，客户端无法发现更新；已发布 Release 中
 缺少 `latest.json` 时同样无法发现更新。
 
+### 让 `latest.json` 与更新说明保持同步
+
+`latest.json` 资源里带有更新窗口显示的说明，由 Tauri 在构建时写入。如果之后又改了
+草稿的描述，manifest 里仍是旧文本。`release-json` 工作流负责刷新：
+
+- 草稿发布时自动执行；已发布 Release 的描述被编辑时也会自动执行；
+- 也可以在 Actions → **release-json** → **Run workflow** 手动运行。tag 输入可留空：
+  留空时依次选择最新的草稿、最新的已发布 Release。
+
+GitHub 不会为草稿 Release 的编辑触发工作流，所以草稿状态的 manifest 只能手动刷新
+（或发布时由自动流程更新）。`release` 事件使用的是 Release 所指向 tag 里的工作流
+文件，因此自动流程只对工作流进入 `main` 之后创建的 tag 生效。工作流只改写 `notes`
+字段；`version`、`pub_date` 以及各平台的下载地址和签名都保持构建时的原样。
+
 ## 工作原理
 
 1. 应用会在启动时或手动检查时按顺序访问 updater endpoint（`check_for_update`）；关于窗口的检查按钮会显示当前正在等待哪个镜像——GitHub、Cloudflare 或 Gitee
@@ -129,5 +143,6 @@ Release 会一直保持草稿状态，直到你手动发布。GitHub Actions 完
 ## 相关文件
 
 - `.github/workflows/release.yml`
+- `.github/workflows/release-json.yml`
 - `scripts/release-version.mjs`
 - `src-tauri/tauri.conf.json`

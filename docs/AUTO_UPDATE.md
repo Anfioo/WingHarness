@@ -90,6 +90,26 @@ Until the draft is published it is invisible to the updater endpoint, so clients
 cannot discover the update. If `latest.json` is missing from the published
 release, updater clients cannot discover updates either.
 
+### Keeping `latest.json` in step with the notes
+
+The `latest.json` asset carries the release notes the update window shows, and
+Tauri writes it during the build. If you edit the draft's body afterwards, the
+manifest still has the old text. The `release-json` workflow refreshes it:
+
+- automatically when the draft is published, and again whenever a published
+  release is edited;
+- on demand through Actions → **release-json** → **Run workflow**. The tag input
+  is optional: an empty value picks the newest draft, then the latest published
+  release.
+
+GitHub does not trigger workflows for edits to draft releases, so a draft's
+manifest can only be refreshed by the manual run (or by publishing, which
+triggers the automatic update). A `release` event runs the workflow from the
+release's tagged commit, so the automatic path only applies to tags created
+after this workflow reached `main`. Only the `notes` field is rewritten;
+`version`, `pub_date` and the platform URLs and signatures stay exactly as the
+build wrote them.
+
 ## How It Works
 
 1. The app checks the updater endpoints on startup or during a manual check. The
@@ -139,5 +159,6 @@ The switch sets `BUILD_DEV=1` (injected into the frontend at build time) and app
 ## Related Files
 
 - `.github/workflows/release.yml`
+- `.github/workflows/release-json.yml`
 - `scripts/release-version.mjs`
 - `src-tauri/tauri.conf.json`
