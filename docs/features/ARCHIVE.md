@@ -16,15 +16,16 @@ Both are listed as reference-only in
 
 | Route | Renders |
 | --- | --- |
-| `/archive` | The page: toolbar, drop zone, task list, console, settings sheet, compression dialog |
+| `/archive` | The page: toolbar, drop zone, task list, console and compression dialog |
 
 | Path | Responsibility |
 | --- | --- |
-| `src/pages/archive/index.tsx` | Page shell; assembles the toolbar, the drop zone, the task list and console, and the two overlays |
+| `src/pages/archive/index.tsx` | Page shell; assembles the toolbar, the drop zone, the task list and console, and the compression dialog |
+| `src/windows/settings/archive-section.tsx` | The archive partition of the Settings window; renders the same settings form |
 | `src/components/archive/` | `add-toolbar`, `drop-zone`, `task-list`, `task-card`, `console-panel`, `settings-panel`, `compress-dialog`, `integration-section` |
 | `src/hooks/use-archive-tasks.ts` | Module-level task store: snapshot, the three event subscriptions, launch drain and the task actions |
 | `src/hooks/use-archive-settings.ts` | Settings, tool status and integration state; a save reads the persisted document before merging so a stale snapshot cannot overwrite a newer value |
-| `src/hooks/use-archive-ui.ts` | Module-level UI state for the settings sheet, the compression dialog and the console |
+| `src/hooks/use-archive-ui.ts` | Module-level UI state for the compression dialog and the console |
 | `src/commands/services/archive/` | Typed wrappers over the sixteen `archive_*` commands and their DTOs |
 | `src/i18n/locales/archive/` | The `archive.*` namespace, English and Chinese, key-for-key identical |
 | `src-tauri/archive-core/src/` | `detect`, `store`, `queue`, `extract`, `compress`, `formats`, `targets`, `launch`, `integration`, `proc`, `trash` |
@@ -42,7 +43,6 @@ the main window, and the sidebar group is the existing `workspace`.
 ├── drop zone     whole-page drop target, wraps the list and the console
 │   ├── task list  empty state, batch actions, one card per task
 │   └── console    the selected task's log ring, collapsed to a header
-├── settings sheet
 └── compression dialog
 ```
 
@@ -67,11 +67,12 @@ the main window, and the sidebar group is the existing `workspace`.
 - **Console** — the selected task's last 500 lines, followed while scrolled to
   the bottom. **Clear** hides lines locally from the highest sequence number
   already shown; the engine's ring is untouched, so the next line still appears.
-- **Settings sheet** — 7-Zip path (empty means auto-detect), **Detect again**,
-  double-click mode, the default `extract-to` directory, nested extraction,
-  single-subfolder flatten, concurrency, compression level, threads, and the
-  Explorer integration switch. A failed integration toggle rolls the switch
-  back and shows the error.
+- **Settings** — the archive partition of the system Settings window, opened by
+  the toolbar's gear or from the Settings sidebar. It holds 7-Zip path (empty
+  means auto-detect), **Detect again**, double-click mode, the default
+  `extract-to` directory, nested extraction, single-subfolder flatten,
+  concurrency, compression level, threads, and the Explorer integration switch.
+  A failed integration toggle rolls the switch back and shows the error.
 - **Compression dialog** — source list with its own Add files / Add folder,
   format, level, threads, optional password with confirmation, and output path.
   The dialog validates locally (compound suffix, output suffix, stream input

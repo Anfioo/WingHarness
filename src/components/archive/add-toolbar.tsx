@@ -14,6 +14,7 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useArchiveSettings } from "@/hooks/use-archive-settings";
 import { useArchiveTasks } from "@/hooks/use-archive-tasks";
 import { useArchiveUi } from "@/hooks/use-archive-ui";
+import { openSettingsSection } from "@/lib/window";
 
 /** Extensions the engine treats as archives when a path is dropped or picked. */
 const ARCHIVE_EXTENSIONS = new Set(["zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz"]);
@@ -58,7 +59,7 @@ export function ArchiveAddToolbar() {
   const { t } = useAppTranslation();
   const { tasks, loading, selectedId, enqueueExtract, start, cancelAll } = useArchiveTasks();
   const { tool } = useArchiveSettings();
-  const { openCompress, setSettingsOpen } = useArchiveUi();
+  const { openCompress } = useArchiveUi();
 
   const running = tasks.some((task) => task.status === "running");
   const busy = loading || running;
@@ -180,7 +181,7 @@ export function ArchiveAddToolbar() {
             size="icon-sm"
             aria-label={t("archive.settings.title")}
             title={t("archive.settings.title")}
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => void openSettingsSection("archive")}
           >
             <Settings2 />
           </Button>

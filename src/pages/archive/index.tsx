@@ -3,13 +3,12 @@ import { ArchiveAddToolbar } from "@/components/archive/add-toolbar";
 import { ArchiveCompressDialog } from "@/components/archive/compress-dialog";
 import { ArchiveConsolePanel } from "@/components/archive/console-panel";
 import { ArchiveDropZone } from "@/components/archive/drop-zone";
-import { ArchiveSettingsPanel } from "@/components/archive/settings-panel";
 import { ArchiveTaskList } from "@/components/archive/task-list";
 
 /**
  * The archive page shell. The component lanes fill the stubs in; the layout is
  * the one A0 froze: toolbar, the drop zone around the task list and console,
- * then the settings sheet and the compression dialog.
+ * then the compression dialog.
  */
 export default function ArchivePage() {
   return (
@@ -22,7 +21,6 @@ export default function ArchivePage() {
             <ArchiveConsolePanel />
           </div>
         </ArchiveDropZone>
-        <ArchiveSettingsPanel />
         <ArchiveCompressDialog />
       </div>
     </AppShell>

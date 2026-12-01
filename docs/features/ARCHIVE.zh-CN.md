@@ -14,15 +14,16 @@
 
 | 路由 | 渲染内容 |
 | --- | --- |
-| `/archive` | 页面：工具栏、拖放区、任务列表、控制台、设置面板、压缩对话框 |
+| `/archive` | 页面：工具栏、拖放区、任务列表、控制台、压缩对话框 |
 
 | 路径 | 职责 |
 | --- | --- |
-| `src/pages/archive/index.tsx` | 页面壳；组装工具栏、拖放区、任务列表与控制台，以及两个浮层 |
+| `src/pages/archive/index.tsx` | 页面壳；组装工具栏、拖放区、任务列表与控制台，以及压缩对话框 |
+| `src/windows/settings/archive-section.tsx` | 系统设置窗口中的归档分节；渲染同一份设置表单 |
 | `src/components/archive/` | `add-toolbar`、`drop-zone`、`task-list`、`task-card`、`console-panel`、`settings-panel`、`compress-dialog`、`integration-section` |
 | `src/hooks/use-archive-tasks.ts` | 模块级任务 store：快照、三个事件订阅、唤起补拉与任务动作 |
 | `src/hooks/use-archive-settings.ts` | 设置、工具状态与集成状态；保存前先读取已持久化的文档再合并，避免旧快照覆盖更新的值 |
-| `src/hooks/use-archive-ui.ts` | 模块级 UI 状态：设置面板、压缩对话框与控制台 |
+| `src/hooks/use-archive-ui.ts` | 模块级 UI 状态：压缩对话框与控制台 |
 | `src/commands/services/archive/` | 16 条 `archive_*` 命令及其 DTO 的类型化封装 |
 | `src/i18n/locales/archive/` | `archive.*` 命名空间，中英文逐键一致 |
 | `src-tauri/archive-core/src/` | `detect`、`store`、`queue`、`extract`、`compress`、`formats`、`targets`、`launch`、`integration`、`proc`、`trash` |
@@ -40,7 +41,6 @@
 ├── 拖放区        整页拖放目标，包住列表与控制台
 │   ├── 任务列表  空态、批量操作、每任务一张卡片
 │   └── 控制台    当前任务的日志环，可折叠为标题栏
-├── 设置面板
 └── 压缩对话框
 ```
 
@@ -58,7 +58,8 @@
   报告 `needsPassword` 时的密码输入。移除与清除已完成的会先确认，都不动文件。
 - **控制台**——当前任务最近 500 行，滚动到底部时自动跟随。**清空**只在本地
   隐藏已显示的最高序号之前的行；引擎的环不受影响，下一行仍会出现。
-- **设置面板**——7-Zip 路径（留空即自动探测）、**重新探测**、双击模式、
+- **设置**——位于系统设置窗口的归档分节，从工具栏的设置按钮或设置侧栏进入。
+  包含 7-Zip 路径（留空即自动探测）、**重新探测**、双击模式、
   `extract-to` 默认目录、嵌套解压、单层子目录提升、并发数、压缩级别、线程数，
   以及资源管理器集成开关。集成切换失败会把开关回滚并显示错误。
 - **压缩对话框**——源列表及其自带的添加文件/添加文件夹、格式、级别、线程、

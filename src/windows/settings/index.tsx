@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils.ts";
 import { TitleBar } from "@/components/title-bar.tsx";
 import { WindowFrame } from "@/components/window-frame.tsx";
 import { AppearanceSection } from "./appearance-section.tsx";
+import { ArchiveSection } from "./archive-section.tsx";
 import { AutostartSection } from "./autostart-section.tsx";
 import { ShortcutSection } from "./shortcut-section.tsx";
 import { TerminalSection } from "./terminal-section.tsx";
@@ -31,6 +32,7 @@ import {
   ScanEye,
   SquarePen,
   FileText,
+  FileArchive,
   Plug,
   Cpu,
   Download,
@@ -49,6 +51,7 @@ import {
 
 type SettingSection =
   | "appearance"
+  | "archive"
   | "autostart"
   | "shortcut"
   | "terminal"
@@ -69,6 +72,7 @@ type SettingSection =
 
 const SECTION_IDS: readonly SettingSection[] = [
   "appearance",
+  "archive",
   "autostart",
   "shortcut",
   "terminal",
@@ -124,6 +128,11 @@ export default function SettingsPage() {
       id: "appearance" as SettingSection,
       label: t("settings.appearance.title"),
       icon: Palette,
+    },
+    {
+      id: "archive" as SettingSection,
+      label: t("archive.settings.title"),
+      icon: FileArchive,
     },
     {
       id: "autostart" as SettingSection,
@@ -249,6 +258,8 @@ export default function SettingsPage() {
       <div className="flex-1 overflow-auto">
         <div className="p-4">
           {activeSection === "appearance" && <AppearanceSection />}
+
+          {activeSection === "archive" && <ArchiveSection />}
 
           {activeSection === "autostart" && <AutostartSection />}
 
