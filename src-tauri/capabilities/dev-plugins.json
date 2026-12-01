@@ -1,0 +1,27 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "dev-plugins",
+  "description": "Development-only capability for devdeck and tauri-pilot. Selected by tauri.dev.conf.json, never by a packaged build.",
+  "windows": [
+    "main",
+    "about",
+    "settings",
+    "update",
+    "git-repo-*",
+    "api-ws-*",
+    "plugin-config-*",
+    "plugin-window-*",
+    "sidebar-manager",
+    "tray-menu",
+    "svn-wc-*",
+    "svn-diff-*",
+    "systools",
+    "server-manager",
+    "database-*",
+    "project-*",
+    "vault",
+    "backup",
+    "preview"
+  ],
+  "permissions": ["pilot:default", "devdeck:default"]
+}

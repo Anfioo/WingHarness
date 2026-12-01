@@ -53,6 +53,17 @@ AGPL-3.0-or-later 条款，合并作品以 AGPL-3.0-only 分发。PawnIO 驱动�
 `src-tauri/src/ccs` 与 CC Switch 页面实现了相同的供应商模型，并读取 cc-switch 的
 SQLite 数据库（`~/.cc-switch/cc-switch.db`）。`hermes.png` 图标复制自上游项目。
 
+### devdeck
+
+- 项目：[n0t4u404/tauri-plugin-devdeck](https://github.com/n0t4u404/tauri-plugin-devdeck)
+- 版本：1.0.0
+- 许可证：MIT
+- 许可证文本：[licenses/devdeck-LICENSE.txt](./licenses/devdeck-LICENSE.txt)
+
+`src-tauri/vendor/tauri-plugin-devdeck` 是已发布的 1.0.0 crate；在该 crate 及其仓库
+被撤下后原样内置。它是仅在调试构建中注册的资源监视器。见
+`src-tauri/vendor/tauri-plugin-devdeck/UPSTREAM.md`。
+
 ### Frpilot
 
 - 项目：[Frpilot](https://github.com/leapfu/frpilot)
