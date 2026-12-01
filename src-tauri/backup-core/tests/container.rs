@@ -175,6 +175,28 @@ fn round_trips_empty_small_and_cross_chunk_files() {
 }
 
 #[test]
+fn reads_files_in_any_order_after_a_seek() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let first = noise(1024);
+    let middle = noise(3 * MIB);
+    let last = noise(4096);
+    let files = vec![
+        source_file("first.bin", first.clone()),
+        source_file("middle.bin", middle.clone()),
+        source_file("last.bin", last.clone()),
+    ];
+    let (path, _) = write_archive(temp.path(), &files);
+    let mut archive = open(&path).expect("open");
+
+    // Reading backwards forces the payload offset to be recomputed from the
+    // manifest instead of continuing where the previous read stopped.
+    assert_eq!(read_all(&mut archive, "dir/last.bin"), last);
+    assert_eq!(read_all(&mut archive, "dir/first.bin"), first);
+    assert_eq!(read_all(&mut archive, "dir/middle.bin"), middle);
+    assert_eq!(read_all(&mut archive, "dir/first.bin"), first);
+}
+
+#[test]
 fn compresses_text_and_skips_already_compressed_extensions() {
     let temp = tempfile::tempdir().expect("tempdir");
     let text = b"hello wingharness\n".repeat(4_000);

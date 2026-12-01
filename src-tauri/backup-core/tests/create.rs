@@ -369,6 +369,71 @@ async fn full_create_keeps_every_credential() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn light_create_packs_settings_and_standard_carries_no_secrets() {
+    let (root, paths) = setup().await;
+
+    // Standard: every copy item is at most private; no secret may appear.
+    let standard_plan = catalog::plan(&plan_input(&paths, BackupTier::Standard)).unwrap();
+    let standard_output = root.path().join("standard-check.whz");
+    let mut hooks = NoopHooks;
+    let cancel = CancelToken::new();
+    let mut progress = |_update: Progress| {};
+    create::run(
+        create_input(
+            standard_output.clone(),
+            BackupTier::Standard,
+            selectable_ids(&standard_plan),
+            false,
+        ),
+        &paths,
+        &app_info(),
+        &mut hooks,
+        &cancel,
+        &mut progress,
+    )
+    .await
+    .unwrap();
+    let standard = container::Archive::open(&standard_output, PASSWORD).unwrap();
+    assert!(
+        standard.manifest().items.iter().all(|item| {
+            item.restore_action != backup_core::models::RestoreAction::Copy
+                || item.sensitivity != backup_core::models::Sensitivity::Secret
+        }),
+        "a standard archive must not carry a secret copy item"
+    );
+
+    // Light: settings and the generated UI preferences only.
+    let light_plan = catalog::plan(&plan_input(&paths, BackupTier::Light)).unwrap();
+    let selected = selectable_ids(&light_plan);
+    assert!(selected.contains(&"core.config".to_string()));
+    assert!(!selected.contains(&"content.notes".to_string()));
+    assert!(!selected.contains(&"vault.file".to_string()));
+
+    let light_output = root.path().join("light.whz");
+    let mut hooks = NoopHooks;
+    let cancel = CancelToken::new();
+    let mut progress = |_update: Progress| {};
+    create::run(
+        create_input(light_output.clone(), BackupTier::Light, selected, false),
+        &paths,
+        &app_info(),
+        &mut hooks,
+        &cancel,
+        &mut progress,
+    )
+    .await
+    .unwrap();
+
+    let light = container::Archive::open(&light_output, PASSWORD).unwrap();
+    let ids: Vec<&str> = light.manifest().items.iter().map(|item| item.id.as_str()).collect();
+    assert!(ids.contains(&"core.config"));
+    assert!(ids.contains(&"core.uiSettings"));
+    assert!(!ids.contains(&"content.notes"));
+    assert!(!ids.contains(&"content.mailDb"));
+    assert!(!ids.contains(&"vault.file"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn codeg_sqlite_hook_runs_once() {
     let (root, paths) = setup().await;
     let input = plan_input(&paths, BackupTier::Full);
