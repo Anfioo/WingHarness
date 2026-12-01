@@ -48,8 +48,12 @@ pub async fn restart(
     joined.map_err(|_| FrpError::internal(TASK_CANCELLED))?
 }
 
-pub async fn start_all(state: State<'_, FrpState>) -> FrpResult<BatchResult> {
-    let registry = registry(&state);
+/// Starts every profile in the workspace and caches the workspace again.
+///
+/// Shared by the `frp_start_all` command and the startup orchestrator, so both
+/// go through exactly the same preparation, ordering and aggregation.
+pub async fn start_all_state(state: &FrpState) -> FrpResult<BatchResult> {
+    let registry = Arc::clone(&state.process);
     let cached = state.cached_workspace();
     let joined = tauri::async_runtime::spawn_blocking(move || -> FrpResult<(BatchResult, Workspace)> {
         let mut workspace = match cached {
@@ -94,6 +98,11 @@ pub async fn start_all(state: State<'_, FrpState>) -> FrpResult<BatchResult> {
     let (result, workspace) = joined.map_err(|_| FrpError::internal(TASK_CANCELLED))??;
     state.cache_workspace(workspace);
     Ok(result)
+}
+
+/// The `frp_start_all` command body: forwards to [`start_all_state`].
+pub async fn start_all(state: State<'_, FrpState>) -> FrpResult<BatchResult> {
+    start_all_state(state.inner()).await
 }
 
 pub async fn stop_all(state: State<'_, FrpState>) -> FrpResult<BatchResult> {

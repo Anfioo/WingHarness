@@ -37,6 +37,8 @@ import vaultEn from "./locales/vault/en";
 import vaultZh from "./locales/vault/zh";
 import archiveEn from "./locales/archive/en";
 import archiveZh from "./locales/archive/zh";
+import autostartEn from "./locales/autostart/en";
+import autostartZh from "./locales/autostart/zh";
 
 i18n
   .use(LanguageDetector)
@@ -63,6 +65,7 @@ i18n
           taskManager: taskManagerEn,
           vault: vaultEn,
           archive: archiveEn,
+          autostart: autostartEn,
         },
       },
       zh: {
@@ -85,6 +88,7 @@ i18n
           taskManager: taskManagerZh,
           vault: vaultZh,
           archive: archiveZh,
+          autostart: autostartZh,
         },
       },
     },

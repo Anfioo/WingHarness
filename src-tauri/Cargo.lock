@@ -10656,6 +10656,7 @@ dependencies = [
  "url",
  "uuid",
  "vault-core",
+ "windows 0.62.2",
  "windows-registry",
  "windows-sys 0.59.0",
 ]

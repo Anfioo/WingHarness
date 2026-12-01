@@ -213,7 +213,14 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             // state says it was visible. This show covers the other case: the
             // user quit from the tray while the window was hidden, and the
             // next launch still has to open it.
-            let _ = window.show();
+            //
+            // A login launch is the exception: it starts hidden in the tray, so
+            // signing in neither puts a window on screen nor steals focus.
+            if crate::autostart::launched_from_autostart() {
+                let _ = window.hide();
+            } else {
+                let _ = window.show();
+            }
 
             let window_clone = window.clone();
             window.on_window_event(move |event| {

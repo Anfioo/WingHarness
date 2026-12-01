@@ -159,6 +159,7 @@ repository yet.
 | [AI_CONFIG.md](./docs/features/AI_CONFIG.md) | AI config sync: placeholder page; the engine is an isolated workspace crate |
 | [API_CLIENT.md](./docs/features/API_CLIENT.md) | Postman-like REST client driven by an OpenAPI or Swagger document |
 | [ARCHIVE.md](./docs/features/ARCHIVE.md) | Task queue, nested and in-place extraction, six compression formats, Explorer context menu and open-with integration |
+| [AUTOSTART.md](./docs/features/AUTOSTART.md) | Startup section: sign-in registration, the administrator task, module startup order, and the known limits |
 | [CC_SWITCH.md](./docs/features/CC_SWITCH.md) | Provider management for the AI coding CLIs |
 | [CLAUDE_CODE.md](./docs/features/CLAUDE_CODE.md) | The Claude chat, history and workflow pages |
 | [CODEG.md](./docs/features/CODEG.md) | Codeg embedded as a native child webview: one page, tabs over its own routes, server ownership, appearance and language sync, and the release archive the app installs |

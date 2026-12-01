@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-autostart-is-admin"
+description = "Enables the autostart_is_admin command without any pre-configured scope."
+commands.allow = ["autostart_is_admin"]
+
+[[permission]]
+identifier = "deny-autostart-is-admin"
+description = "Denies the autostart_is_admin command without any pre-configured scope."
+commands.deny = ["autostart_is_admin"]
