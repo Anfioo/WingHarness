@@ -78,8 +78,8 @@ export async function serverProfileReorder(ids: string[]): Promise<void> {
   return await invokeCommand<{ ids: string[] }, void>("server_profile_reorder", { ids });
 }
 
-// Credentials. These write the plaintext fields of `servers.json`; no keychain
-// entry is touched any more.
+// Credentials. These write this profile's entries in the credential vault;
+// `servers.json` keeps only the `has*` flags.
 
 export async function serverSecretSet(
   profileId: string,

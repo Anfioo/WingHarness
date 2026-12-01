@@ -1,5 +1,6 @@
 import {
   Activity,
+  Archive,
   Blocks,
   Bot,
   Boxes,
@@ -57,6 +58,7 @@ export type AppRouteId =
   | "gitRepo"
   | "svnWorkspace"
   | "apiClient"
+  | "archive"
   | "database"
   | "systools"
   | "servers"
@@ -151,6 +153,18 @@ const routeTable: AppRoute[] = [
     items: ["导入 OpenAPI / Swagger", "集合与请求树", "请求编辑与发送", "响应查看"],
   },
   {
+    id: "archive",
+    group: "workspace",
+    path: "/archive",
+    title: "归档",
+    navLabel: "归档",
+    description:
+      "解压与压缩本机归档：任务队列、嵌套解压、六种压缩格式，以及资源管理器右键与打开方式集成。",
+    icon: Archive,
+    scope: "本机归档",
+    items: ["解压队列", "深度嵌套", "六种格式压缩", "资源管理器集成"],
+  },
+  {
     id: "database",
     group: "workspace",
     path: "/database",
@@ -228,7 +242,7 @@ const routeTable: AppRoute[] = [
     title: "服务器管理",
     navLabel: "服务器管理",
     description:
-      "管理 SSH 服务器档案：在唯一的服务器管理窗口里为每台服务器打开一个标签，标签内提供交互式终端与 XFTP 双栏文件管理。凭据存进系统凭据管理器，私钥只记录路径，首次连接需要确认主机密钥指纹。",
+      "管理 SSH 服务器档案：在唯一的服务器管理窗口里为每台服务器打开一个标签，标签内提供交互式终端与 XFTP 双栏文件管理。凭据保存在本机加密保险库中，列表只显示是否已保存，首次连接需要确认主机密钥指纹。",
     icon: Server,
     scope: "SSH 终端 / XFTP 双栏",
     items: ["服务器档案", "交互式终端", "本地 / 远程双栏文件管理", "传输队列"],

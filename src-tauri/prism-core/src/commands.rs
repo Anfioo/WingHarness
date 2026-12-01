@@ -378,21 +378,39 @@ pub fn clash_core_status(state: State<'_, ClashState>) -> Result<CoreStatus, Str
     Ok(core::status(&state.core))
 }
 
-#[tauri::command]
-pub async fn clash_core_start(state: State<'_, ClashState>) -> Result<u32, String> {
+/// Starts the core and puts the user's saved choices back in force.
+///
+/// The core starts in whatever mode its file names; the user's choice is what
+/// should be in force, so it goes back on as soon as the controller answers. A
+/// profile change can move the mixed port, which would leave an enabled system
+/// proxy pointing at a closed one — this also puts the proxy back on when the
+/// user had it on before the last stop.
+async fn start_with_saved_state(state: &ClashState) -> Result<u32, String> {
     let pid = core::start(&state.core)?;
-    // The core starts in whatever mode its file names; the user's choice is what
-    // should be in force, so it goes back on as soon as the controller answers.
     runtime::restore_saved_mode().await;
-    // A profile change can move the mixed port, which would leave an enabled
-    // system proxy pointing at a closed one. This also puts the proxy back on
-    // when the user had it on before the last stop.
     if let Ok(view) = runtime::view().await {
         if let Some(port) = view.http_port {
             sysproxy::on_core_start(port);
         }
     }
     Ok(pid)
+}
+
+/// Starts the core for the startup orchestrator, unless it is already running.
+///
+/// Returns whether this call started it. A core the user started by hand is left
+/// alone; unlike `clash_core_start` there is no pid to report.
+pub async fn autostart_start(state: &ClashState) -> Result<bool, String> {
+    if core::status(&state.core).running {
+        return Ok(false);
+    }
+    start_with_saved_state(state).await?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub async fn clash_core_start(state: State<'_, ClashState>) -> Result<u32, String> {
+    start_with_saved_state(state.inner()).await
 }
 
 #[tauri::command]

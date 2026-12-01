@@ -374,7 +374,7 @@ mod tests {
             smtp_security: Some(Security::Starttls),
             smtp_auth_type: Some(AuthKind::Password),
             smtp_enabled: true,
-            password: "secret".to_string(),
+            password: zeroize::Zeroizing::new("secret".to_string()),
             sync_enabled: true,
         }
     }

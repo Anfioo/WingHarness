@@ -3,6 +3,8 @@ import { Package } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MainTitleBar } from "@/components/main-title-bar";
 import { UpdaterAutoCheck } from "@/components/updater-auto-check";
+import { VaultMigrationGate } from "@/components/vault/vault-migration-gate";
+import { VaultUnlockDialog } from "@/components/vault/vault-unlock-dialog";
 import { WindowFrame } from "@/components/window-frame";
 import { HelpTip } from "@/components/ui/help-tip";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -150,6 +152,8 @@ function AppShellFrame({ children }: AppShellProps) {
   return (
     <WindowFrame titleBar={<MainTitleBar />} contentClassName="flex flex-1 overflow-hidden">
       <UpdaterAutoCheck />
+      <VaultUnlockDialog />
+      <VaultMigrationGate />
       <SidebarProvider className="min-h-0 flex-1">
         <AppSidebar activePath={currentRoute.path} />
         <SidebarInset className="min-w-0 overflow-hidden">

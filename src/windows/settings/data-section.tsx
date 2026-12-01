@@ -3,12 +3,14 @@ import { emit } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { toast } from "sonner";
-import { ArrowRight, Database, FolderOpen, RotateCcw } from "lucide-react";
+import { ArrowRight, Archive, Database, FolderOpen, RotateCcw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { openVaultWindow } from "@/lib/vault-window";
+import { openBackupWindow } from "@/lib/backup-window";
 import {
   CONFIG_CHANGED_EVENT,
   getConfig,
@@ -152,6 +154,42 @@ export function DataSection() {
             {t("data.modeNetworked")}
           </Button>
         </div>
+      </div>
+
+      <div className="border-border flex items-center justify-between gap-3 rounded-xl border px-4 py-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <ShieldCheck className="size-4 shrink-0" />
+            {t("data.vaultLabel")}
+          </p>
+          <p className="text-muted-foreground mt-0.5 text-xs">{t("data.vaultHint")}</p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          className="shrink-0"
+          onClick={() => void openVaultWindow()}
+        >
+          {t("data.openVault")}
+        </Button>
+      </div>
+
+      <div className="border-border flex items-center justify-between gap-3 rounded-xl border px-4 py-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <Archive className="size-4 shrink-0" />
+            {t("data.backupLabel")}
+          </p>
+          <p className="text-muted-foreground mt-0.5 text-xs">{t("data.backupHint")}</p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          className="shrink-0"
+          onClick={() => void openBackupWindow()}
+        >
+          {t("data.openBackup")}
+        </Button>
       </div>
 
       <div className="space-y-2">

@@ -5,6 +5,7 @@ import { Server, X } from "lucide-react";
 import { serverConnectionClose, serverProfilesList } from "@/commands/services/servers";
 import type { ConnectionState, ServerProfile } from "@/commands/services/servers/types";
 import { TitleBar } from "@/components/title-bar";
+import { VaultUnlockDialog } from "@/components/vault/vault-unlock-dialog";
 import { WindowFrame } from "@/components/window-frame";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { errorText } from "@/lib/servers/format";
@@ -226,6 +227,7 @@ export default function ServerWindow() {
           </div>
         )}
       </div>
+      <VaultUnlockDialog />
     </WindowFrame>
   );
 }

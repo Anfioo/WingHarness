@@ -19,6 +19,7 @@
 
 use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqlitePool};
+use zeroize::Zeroizing;
 
 use crate::error::{OneMailError, OneMailResult};
 use crate::models::{
@@ -28,6 +29,7 @@ use crate::models::{
 use crate::provider;
 use crate::state::OneMailState;
 use crate::transport;
+use crate::vault_secrets;
 
 /// The fixed palette the account rail paints an avatar with. The key is stored
 /// with the account so the colour survives a restart and a different sort order.
@@ -79,11 +81,11 @@ pub async fn create(pool: &SqlitePool, input: AccountInput) -> OneMailResult<Acc
     let provider_key = preset.key.clone();
     let imap_host = required_text(&input.imap_host, "imapHost", "The IMAP host is required.")?;
     validate_port("imapPort", input.imap_port)?;
-    let password = required_text(
+    let password = Zeroizing::new(required_text(
         &input.password,
         "password",
         "A password or authorization code is required.",
-    )?;
+    )?);
     let smtp_host = empty_to_none(input.smtp_host.as_deref());
     validate_smtp(
         input.smtp_enabled,
@@ -143,7 +145,9 @@ pub async fn create(pool: &SqlitePool, input: AccountInput) -> OneMailResult<Acc
     .bind(input.smtp_security.map(security_str))
     .bind(smtp_auth_type.map(auth_kind_str))
     .bind(input.smtp_enabled)
-    .bind(&password)
+    // The password itself goes to the credential vault below, once the row id
+    // exists; the column only ever holds the empty string.
+    .bind("")
     .bind(input.sync_enabled)
     .bind(sort_order)
     .bind(&now)
@@ -152,6 +156,14 @@ pub async fn create(pool: &SqlitePool, input: AccountInput) -> OneMailResult<Acc
     .map_err(|error| db_error("save the account", error))?;
 
     let account_id = inserted.last_insert_rowid();
+
+    // The vault write and the row have to agree: if the password cannot be
+    // stored (for instance, the vault is locked), the row is rolled back so the
+    // account is never left without credentials.
+    if let Err(error) = vault_secrets::write(account_id, &account_label, &email, &password) {
+        let _ = transaction.rollback().await;
+        return Err(error);
+    }
 
     // The colour depends on the row id, which only exists after the insert.
     sqlx::query("UPDATE accounts SET color_key = ?1 WHERE account_id = ?2")
@@ -163,10 +175,11 @@ pub async fn create(pool: &SqlitePool, input: AccountInput) -> OneMailResult<Acc
 
     insert_inbox(&mut transaction, account_id, &now).await?;
 
-    transaction
-        .commit()
-        .await
-        .map_err(|error| db_error("commit the account", error))?;
+    if let Err(error) = transaction.commit().await {
+        // The row never became visible, so its vault entry would be an orphan.
+        let _ = vault_secrets::clear(account_id);
+        return Err(db_error("commit the account", error));
+    }
 
     // Discovery is a network round trip and must not hold the transaction open.
     // Unit tests never take it: `transport` is B2's and they may not dial out.
@@ -178,7 +191,7 @@ pub async fn create(pool: &SqlitePool, input: AccountInput) -> OneMailResult<Acc
             imap_host,
             imap_port: input.imap_port,
             imap_security: input.imap_security,
-            password,
+            password: password.to_string(),
         };
         discover_and_store(pool, account_id, &discovery).await?;
     }
@@ -232,11 +245,11 @@ pub async fn update(pool: &SqlitePool, input: AccountUpdateInput) -> OneMailResu
 
     let sync_enabled = input.sync_enabled.unwrap_or(current.sync_enabled);
     let password = match input.password.as_deref() {
-        Some(value) => Some(required_text(
+        Some(value) => Some(Zeroizing::new(required_text(
             value,
             "password",
             "A password or authorization code is required.",
-        )?),
+        )?)),
         None => None,
     };
 
@@ -272,14 +285,21 @@ pub async fn update(pool: &SqlitePool, input: AccountUpdateInput) -> OneMailResu
     .await
     .map_err(|error| db_error("update the account", error))?;
 
-    if let Some(password) = password {
-        sqlx::query("UPDATE accounts SET password = ?1, updated_at = ?2 WHERE account_id = ?3")
-            .bind(&password)
-            .bind(&now)
+    if let Some(password) = &password {
+        // The vault is written first; a failure propagates and drops the
+        // transaction, so the row never claims a password the vault lacks.
+        vault_secrets::write(
+            input.account_id,
+            &account_label,
+            &current.email,
+            password.as_str(),
+        )?;
+        sqlx::query("UPDATE accounts SET password = '', updated_at = ?2 WHERE account_id = ?1")
             .bind(input.account_id)
+            .bind(&now)
             .execute(&mut *transaction)
             .await
-            .map_err(|error| db_error("update the account password", error))?;
+            .map_err(|error| db_error("clear the account password column", error))?;
     }
 
     transaction
@@ -317,6 +337,15 @@ pub async fn remove(pool: &SqlitePool, account_id: i64) -> OneMailResult<bool> {
         .map_err(|error| db_error("commit the account deletion", error))?;
 
     if deleted.rows_affected() > 0 {
+        // The account is gone; its credential should go with it. A locked
+        // vault must not block the deletion, so a failure only leaves the
+        // entry behind for a later cleanup.
+        if let Err(error) = vault_secrets::clear(account_id) {
+            log::warn!(
+                "one_mail_account_vault_clear_failed account_id={account_id} code={:?}",
+                error.code
+            );
+        }
         log::info!("one_mail_account_removed account_id={account_id}");
     }
     Ok(deleted.rows_affected() > 0)
@@ -324,10 +353,25 @@ pub async fn remove(pool: &SqlitePool, account_id: i64) -> OneMailResult<bool> {
 
 /// Hand the credentials to the transport. The protocol work — and the mapping of
 /// a failure onto `auth-failed` / `network` / `tls` — belongs to B2.
+///
+/// When the form is editing an account and left the password box empty, the
+/// stored password comes from the credential vault instead.
 pub async fn test_connection(
     _state: &OneMailState,
-    input: AccountTestInput,
+    mut input: AccountTestInput,
 ) -> OneMailResult<ConnectionTestResult> {
+    if input.password.trim().is_empty() {
+        if let Some(account_id) = input.account_id {
+            match vault_secrets::read(account_id)? {
+                Some(password) => input.password = password.to_string(),
+                None => {
+                    return Err(OneMailError::auth_failed(
+                        "No password is stored for this account. Edit the account and save one.",
+                    ))
+                }
+            }
+        }
+    }
     transport::test_connection(&input).await
 }
 
@@ -933,11 +977,46 @@ mod tests {
         create, list, list_folders, remove, resolve_account_label, resolve_avatar_text,
         set_folder_sync, update,
     };
+    use crate::error::OneMailErrorCode;
     use crate::models::{
         AccountInput, AccountStatus, AccountUpdateInput, AuthKind, FolderRole, Security,
     };
     use crate::store;
+    use crate::vault_secrets;
     use sqlx::SqlitePool;
+
+    /// Run a test body against an isolated vault engine, so account tests never
+    /// touch the real keychain or another test's entries.
+    fn with_vault<R>(label: &str, run: impl FnOnce() -> R) -> R {
+        let directory = std::env::temp_dir().join(format!(
+            "one-mail-account-vault-{label}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).expect("vault directory");
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            vault_core::engine::test_support::with_engine(
+                directory.clone(),
+                "test-password",
+                run,
+            )
+        }));
+        let _ = std::fs::remove_dir_all(&directory);
+        match outcome {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
+    /// The vault engine is a thread-local, so the test's async body has to be
+    /// driven on the thread that installed it.
+    fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime")
+            .block_on(future)
+    }
 
     async fn test_pool() -> (tempfile::TempDir, SqlitePool) {
         let directory = tempfile::tempdir().unwrap();
@@ -945,6 +1024,14 @@ mod tests {
             .await
             .unwrap();
         (directory, pool)
+    }
+
+    async fn stored_password(pool: &SqlitePool, account_id: i64) -> String {
+        sqlx::query_scalar("SELECT password FROM accounts WHERE account_id = ?1")
+            .bind(account_id)
+            .fetch_one(pool)
+            .await
+            .unwrap()
     }
 
     fn input(email: &str) -> AccountInput {
@@ -1002,55 +1089,67 @@ mod tests {
         assert_eq!(resolve_avatar_text(Some("  "), "bob@163.com"), "B");
     }
 
-    #[tokio::test]
-    async fn normalizes_the_mailbox_and_derives_the_rail_badge() {
-        let (_directory, pool) = test_pool().await;
+    #[test]
+    fn normalizes_the_mailbox_and_derives_the_rail_badge() {
+        with_vault("normalize", || {
+            block_on(async {
+                let (_directory, pool) = test_pool().await;
 
-        let created = create(&pool, input("  User.Name@163.COM ")).await.unwrap();
+                let created = create(&pool, input("  User.Name@163.COM ")).await.unwrap();
 
-        assert_eq!(created.email, "User.Name@163.COM");
-        assert_eq!(created.account_label, "User.Name");
-        assert_eq!(created.avatar_text, "U");
-        assert_eq!(created.color_key, "green");
-        assert_eq!(created.status, AccountStatus::Active);
+                assert_eq!(created.email, "User.Name@163.COM");
+                assert_eq!(created.account_label, "User.Name");
+                assert_eq!(created.avatar_text, "U");
+                assert_eq!(created.color_key, "green");
+                assert_eq!(created.status, AccountStatus::Active);
 
-        let normalized: String =
-            sqlx::query_scalar("SELECT normalized_email FROM accounts WHERE account_id = ?1")
+                let normalized: String = sqlx::query_scalar(
+                    "SELECT normalized_email FROM accounts WHERE account_id = ?1",
+                )
                 .bind(created.account_id)
                 .fetch_one(&pool)
                 .await
                 .unwrap();
-        assert_eq!(normalized, "user.name@163.com");
+                assert_eq!(normalized, "user.name@163.com");
+            })
+        });
     }
 
-    #[tokio::test]
-    async fn stores_the_canonical_provider_key() {
-        let (_directory, pool) = test_pool().await;
-        let mut account = input("ann@163.com");
-        account.provider_key = "netease163".to_string();
+    #[test]
+    fn stores_the_canonical_provider_key() {
+        with_vault("provider", || {
+            block_on(async {
+                let (_directory, pool) = test_pool().await;
+                let mut account = input("ann@163.com");
+                account.provider_key = "netease163".to_string();
 
-        let created = create(&pool, account).await.unwrap();
+                let created = create(&pool, account).await.unwrap();
 
-        assert_eq!(created.provider_key, "163");
+                assert_eq!(created.provider_key, "163");
+            })
+        });
     }
 
-    #[tokio::test]
-    async fn the_password_lands_in_the_row_and_nowhere_in_the_summary() {
-        let (_directory, pool) = test_pool().await;
-        let created = create(&pool, input("ann@163.com")).await.unwrap();
+    #[test]
+    fn the_password_lands_in_the_vault_and_nowhere_in_the_summary() {
+        with_vault("password", || {
+            block_on(async {
+                let (_directory, pool) = test_pool().await;
+                let created = create(&pool, input("ann@163.com")).await.unwrap();
 
-        let stored: String =
-            sqlx::query_scalar("SELECT password FROM accounts WHERE account_id = ?1")
-                .bind(created.account_id)
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!(stored, "authorization-code");
+                // The column stays empty; the value lives in the vault.
+                assert_eq!(stored_password(&pool, created.account_id).await, "");
+                let stored = vault_secrets::read(created.account_id)
+                    .unwrap()
+                    .expect("the vault holds the password");
+                assert_eq!(stored.as_str(), "authorization-code");
 
-        // `AccountSummary` has no password field at all: the serialized shape the
-        // frontend receives must not carry one either.
-        let json = serde_json::to_string(&list(&pool).await.unwrap()).unwrap();
-        assert!(!json.contains("authorization-code"));
+                // `AccountSummary` has no password field at all: the serialized
+                // shape the frontend receives must not carry one either.
+                let json = serde_json::to_string(&list(&pool).await.unwrap()).unwrap();
+                assert!(!json.contains("authorization-code"));
+            })
+        });
     }
 
     #[tokio::test]
@@ -1086,156 +1185,184 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn rejects_an_unknown_provider_and_a_duplicate_mailbox() {
-        let (_directory, pool) = test_pool().await;
+    #[test]
+    fn rejects_an_unknown_provider_and_a_duplicate_mailbox() {
+        with_vault("duplicate", || {
+            block_on(async {
+                let (_directory, pool) = test_pool().await;
 
-        let mut unknown = input("ann@163.com");
-        unknown.provider_key = "not-a-provider".to_string();
-        assert_eq!(
-            create(&pool, unknown).await.unwrap_err().code,
-            crate::error::OneMailErrorCode::InvalidInput
-        );
+                let mut unknown = input("ann@163.com");
+                unknown.provider_key = "not-a-provider".to_string();
+                assert_eq!(
+                    create(&pool, unknown).await.unwrap_err().code,
+                    OneMailErrorCode::InvalidInput
+                );
 
-        create(&pool, input("ann@163.com")).await.unwrap();
-        // Same mailbox, different casing: the normalized column refuses it.
-        assert_eq!(
-            create(&pool, input("ANN@163.com")).await.unwrap_err().code,
-            crate::error::OneMailErrorCode::InvalidInput
-        );
+                create(&pool, input("ann@163.com")).await.unwrap();
+                // Same mailbox, different casing: the normalized column refuses it.
+                assert_eq!(
+                    create(&pool, input("ANN@163.com")).await.unwrap_err().code,
+                    OneMailErrorCode::InvalidInput
+                );
+            })
+        });
     }
 
-    #[tokio::test]
-    async fn creating_an_account_forces_an_inbox_row() {
-        let (_directory, pool) = test_pool().await;
-        let created = create(&pool, input("ann@163.com")).await.unwrap();
+    #[test]
+    fn creating_an_account_forces_an_inbox_row() {
+        with_vault("inbox", || {
+            block_on(async {
+                let (_directory, pool) = test_pool().await;
+                let created = create(&pool, input("ann@163.com")).await.unwrap();
 
-        let folders = list_folders(&pool, created.account_id).await.unwrap();
+                let folders = list_folders(&pool, created.account_id).await.unwrap();
 
-        assert_eq!(folders.len(), 1);
-        assert_eq!(folders[0].path, "INBOX");
-        assert_eq!(folders[0].role, FolderRole::Inbox);
-        assert!(folders[0].sync_enabled);
+                assert_eq!(folders.len(), 1);
+                assert_eq!(folders[0].path, "INBOX");
+                assert_eq!(folders[0].role, FolderRole::Inbox);
+                assert!(folders[0].sync_enabled);
+            })
+        });
     }
 
-    #[tokio::test]
-    async fn update_keeps_the_stored_password_when_none_is_given() {
-        let (_directory, pool) = test_pool().await;
-        let created = create(&pool, input("ann@163.com")).await.unwrap();
+    #[test]
+    fn update_keeps_the_stored_password_when_none_is_given() {
+        with_vault("update-keep", || {
+            block_on(async {
+                let (_directory, pool) = test_pool().await;
+                let created = create(&pool, input("ann@163.com")).await.unwrap();
 
-        let mut patch = update_input(created.account_id);
-        patch.display_name = Some("Ann".to_string());
-        let updated = update(&pool, patch).await.unwrap();
-        assert_eq!(updated.display_name.as_deref(), Some("Ann"));
-        assert_eq!(updated.avatar_text, "A");
+                let mut patch = update_input(created.account_id);
+                patch.display_name = Some("Ann".to_string());
+                let updated = update(&pool, patch).await.unwrap();
+                assert_eq!(updated.display_name.as_deref(), Some("Ann"));
+                assert_eq!(updated.avatar_text, "A");
 
-        let stored: String =
-            sqlx::query_scalar("SELECT password FROM accounts WHERE account_id = ?1")
-                .bind(created.account_id)
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!(stored, "authorization-code");
+                let stored = vault_secrets::read(created.account_id).unwrap().unwrap();
+                assert_eq!(stored.as_str(), "authorization-code");
+                assert_eq!(stored_password(&pool, created.account_id).await, "");
 
-        let mut with_password = update_input(created.account_id);
-        with_password.password = Some("second-code".to_string());
-        update(&pool, with_password).await.unwrap();
-        let stored: String =
-            sqlx::query_scalar("SELECT password FROM accounts WHERE account_id = ?1")
-                .bind(created.account_id)
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!(stored, "second-code");
+                let mut with_password = update_input(created.account_id);
+                with_password.password = Some("second-code".to_string());
+                update(&pool, with_password).await.unwrap();
+                let stored = vault_secrets::read(created.account_id).unwrap().unwrap();
+                assert_eq!(stored.as_str(), "second-code");
+                assert_eq!(stored_password(&pool, created.account_id).await, "");
+            })
+        });
     }
 
-    #[tokio::test]
-    async fn update_refuses_an_empty_password_and_a_missing_account() {
-        let (_directory, pool) = test_pool().await;
-        let created = create(&pool, input("ann@163.com")).await.unwrap();
+    #[test]
+    fn update_refuses_an_empty_password_and_a_missing_account() {
+        with_vault("update-reject", || {
+            block_on(async {
+                let (_directory, pool) = test_pool().await;
+                let created = create(&pool, input("ann@163.com")).await.unwrap();
 
-        let mut blank = update_input(created.account_id);
-        blank.password = Some(String::new());
-        assert_eq!(
-            update(&pool, blank).await.unwrap_err().code,
-            crate::error::OneMailErrorCode::InvalidInput
-        );
+                let mut blank = update_input(created.account_id);
+                blank.password = Some(String::new());
+                assert_eq!(
+                    update(&pool, blank).await.unwrap_err().code,
+                    OneMailErrorCode::InvalidInput
+                );
 
-        let missing = update_input(9_999);
-        assert_eq!(
-            update(&pool, missing).await.unwrap_err().code,
-            crate::error::OneMailErrorCode::NotFound
-        );
+                let missing = update_input(9_999);
+                assert_eq!(
+                    update(&pool, missing).await.unwrap_err().code,
+                    OneMailErrorCode::NotFound
+                );
+            })
+        });
     }
 
-    #[tokio::test]
-    async fn removing_an_account_takes_its_mail_and_search_rows_with_it() {
-        let (_directory, pool) = test_pool().await;
-        let created = create(&pool, input("ann@163.com")).await.unwrap();
-        let folders = list_folders(&pool, created.account_id).await.unwrap();
-        let folder_id = folders[0].folder_id;
+    #[test]
+    fn removing_an_account_takes_its_mail_and_search_rows_with_it() {
+        with_vault("remove", || {
+            block_on(async {
+                let (_directory, pool) = test_pool().await;
+                let created = create(&pool, input("ann@163.com")).await.unwrap();
+                let folders = list_folders(&pool, created.account_id).await.unwrap();
+                let folder_id = folders[0].folder_id;
 
-        sqlx::query("INSERT INTO messages (message_id, account_id, folder_id, uid, created_at, updated_at) VALUES (1, ?1, ?2, 7, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')")
-            .bind(created.account_id)
-            .bind(folder_id)
-            .execute(&pool)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO message_addresses (message_id, kind, email, normalized_email, created_at) VALUES (1, 'from', 'bob@163.com', 'bob@163.com', '2026-01-01T00:00:00.000Z')")
-            .execute(&pool)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO message_search (message_id, account_id, folder_id, subject) VALUES (1, ?1, ?2, 'hello')")
-            .bind(created.account_id)
-            .bind(folder_id)
-            .execute(&pool)
-            .await
-            .unwrap();
+                sqlx::query("INSERT INTO messages (message_id, account_id, folder_id, uid, created_at, updated_at) VALUES (1, ?1, ?2, 7, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')")
+                    .bind(created.account_id)
+                    .bind(folder_id)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                sqlx::query("INSERT INTO message_addresses (message_id, kind, email, normalized_email, created_at) VALUES (1, 'from', 'bob@163.com', 'bob@163.com', '2026-01-01T00:00:00.000Z')")
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                sqlx::query("INSERT INTO message_search (message_id, account_id, folder_id, subject) VALUES (1, ?1, ?2, 'hello')")
+                    .bind(created.account_id)
+                    .bind(folder_id)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
 
-        assert!(remove(&pool, created.account_id).await.unwrap());
-        assert!(!remove(&pool, created.account_id).await.unwrap());
+                assert!(remove(&pool, created.account_id).await.unwrap());
+                assert!(!remove(&pool, created.account_id).await.unwrap());
 
-        for table in ["accounts", "folders", "messages", "message_addresses"] {
-            let count: i64 =
-                sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                for table in ["accounts", "folders", "messages", "message_addresses"] {
+                    let count: i64 =
+                        sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                            .fetch_one(&pool)
+                            .await
+                            .unwrap();
+                    assert_eq!(count, 0, "{table} kept a row");
+                }
+                let search_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM message_search")
                     .fetch_one(&pool)
                     .await
                     .unwrap();
-            assert_eq!(count, 0, "{table} kept a row");
-        }
-        let search_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM message_search")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert_eq!(search_rows, 0, "the FTS index kept a row");
+                assert_eq!(search_rows, 0, "the FTS index kept a row");
+                assert!(
+                    vault_secrets::read(created.account_id).unwrap().is_none(),
+                    "the vault entry went with the account"
+                );
+            })
+        });
     }
 
-    #[tokio::test]
-    async fn folder_selection_keeps_the_inbox_and_rejects_foreign_ids() {
-        let (_directory, pool) = test_pool().await;
-        let created = create(&pool, input("ann@163.com")).await.unwrap();
-        let inbox_id = list_folders(&pool, created.account_id).await.unwrap()[0].folder_id;
-        sqlx::query("INSERT INTO folders (folder_id, account_id, path, name, role, is_selectable, created_at, updated_at) VALUES (5, ?1, 'Sent', 'Sent', 'sent', 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')")
-            .bind(created.account_id)
-            .execute(&pool)
-            .await
-            .unwrap();
+    #[test]
+    fn folder_selection_keeps_the_inbox_and_rejects_foreign_ids() {
+        with_vault("folders", || {
+            block_on(async {
+                let (_directory, pool) = test_pool().await;
+                let created = create(&pool, input("ann@163.com")).await.unwrap();
+                let inbox_id = list_folders(&pool, created.account_id).await.unwrap()[0].folder_id;
+                sqlx::query("INSERT INTO folders (folder_id, account_id, path, name, role, is_selectable, created_at, updated_at) VALUES (5, ?1, 'Sent', 'Sent', 'sent', 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')")
+                    .bind(created.account_id)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
 
-        let selected = set_folder_sync(&pool, created.account_id, vec![5])
-            .await
-            .unwrap();
+                let selected = set_folder_sync(&pool, created.account_id, vec![5])
+                    .await
+                    .unwrap();
 
-        let inbox = selected.iter().find(|folder| folder.folder_id == inbox_id);
-        assert!(inbox.unwrap().sync_enabled, "INBOX must stay synced");
-        let sent = selected.iter().find(|folder| folder.folder_id == 5);
-        assert!(sent.unwrap().sync_enabled);
+                let inbox = selected.iter().find(|folder| folder.folder_id == inbox_id);
+                assert!(inbox.unwrap().sync_enabled, "INBOX must stay synced");
+                let sent = selected.iter().find(|folder| folder.folder_id == 5);
+                assert!(sent.unwrap().sync_enabled);
 
-        assert_eq!(
-            set_folder_sync(&pool, created.account_id, vec![9_999])
-                .await
-                .unwrap_err()
-                .code,
-            crate::error::OneMailErrorCode::InvalidInput
-        );
+                assert_eq!(
+                    set_folder_sync(&pool, created.account_id, vec![9_999])
+                        .await
+                        .unwrap_err()
+                        .code,
+                    OneMailErrorCode::InvalidInput
+                );
+            })
+        });
+    }
+
+    /// Without a vault engine the password cannot be read, and the read paths
+    /// report the module's `vault-locked` instead of silently connecting empty.
+    #[test]
+    fn a_locked_vault_reads_as_vault_locked() {
+        let error = vault_secrets::read(1).unwrap_err();
+        assert_eq!(error.code, OneMailErrorCode::VaultLocked);
     }
 }

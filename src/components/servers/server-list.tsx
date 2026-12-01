@@ -11,6 +11,7 @@ import {
 import type { ConnectionState, ServerProfile } from "@/commands/services/servers/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { VaultEntryBadge } from "@/components/vault/vault-entry-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { formatEndpoint, formatRelativeTime } from "@/lib/servers/format";
 import { cn } from "@/lib/utils";
@@ -97,6 +98,9 @@ export function ServerList({
                     ? t("servers.form.authPassword", { defaultValue: "Password" })
                     : t("servers.form.authKey", { defaultValue: "Private key" })}
                 </Badge>
+                {(profile.hasPassword || profile.hasPrivateKey || profile.hasPassphrase) && (
+                  <VaultEntryBadge />
+                )}
                 <span
                   className={cn(
                     "inline-flex items-center gap-1 text-[11px] font-medium",

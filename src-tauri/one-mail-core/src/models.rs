@@ -444,6 +444,10 @@ pub struct AccountTestInput {
     pub smtp_security: Option<Security>,
     pub smtp_auth_type: Option<AuthKind>,
     pub password: String,
+    /// Set when the form is editing an existing account: an empty `password`
+    /// then means "use the one in the credential vault".
+    #[serde(default)]
+    pub account_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

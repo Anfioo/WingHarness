@@ -369,18 +369,21 @@ base64、`SHA256:` 前缀）与连接超时。未复制其 Vue 前端；本应�
 
 | crate | 许可证 |
 |-------|--------|
+| `argon2` | MIT OR Apache-2.0 |
 | `async-imap` | MIT OR Apache-2.0 |
 | `async-native-tls` | MIT OR Apache-2.0 |
 | `async-trait` | MIT OR Apache-2.0 |
 | `base64` | MIT OR Apache-2.0 |
 | `blake3` | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception |
 | `bytes` | MIT |
+| `chacha20poly1305` | Apache-2.0 OR MIT |
 | `chrono` | MIT OR Apache-2.0 |
 | `clap` | MIT OR Apache-2.0 |
 | `clash-prism-extension` | Apache-2.0 |
 | `dirs` | MIT OR Apache-2.0 |
 | `encoding_rs` | (Apache-2.0 OR MIT) AND BSD-3-Clause |
 | `font-kit` | MIT OR Apache-2.0 |
+| `flate2` | MIT OR Apache-2.0 |
 | `fontdb` | MIT |
 | `fs2` | MIT OR Apache-2.0 |
 | `futures-util` | MIT OR Apache-2.0 |
@@ -398,6 +401,7 @@ base64、`SHA256:` 前缀）与连接超时。未复制其 Vue 前端；本应�
 | `png` | MIT OR Apache-2.0 |
 | `portable-pty` | MIT |
 | `quick-xml` | MIT |
+| `rand` | MIT OR Apache-2.0 |
 | `regex` | MIT OR Apache-2.0 |
 | `reqwest` | MIT OR Apache-2.0 |
 | `ring` | Apache-2.0 AND ISC |
@@ -432,6 +436,7 @@ base64、`SHA256:` 前缀）与连接超时。未复制其 Vue 前端；本应�
 | `windows-core` | MIT OR Apache-2.0 |
 | `windows-sys` | MIT OR Apache-2.0 |
 | `winreg` | MIT |
+| `zeroize` | Apache-2.0 OR MIT |
 | `zip` | MIT |
 
 `tauri-build` 是构建期依赖，不随产物分发。

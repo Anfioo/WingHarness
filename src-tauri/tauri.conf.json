@@ -34,7 +34,8 @@
 				"transparent": true,
 				"center": true,
 				"shadow": false,
-				"visible": false
+				"visible": false,
+				"create": false
 			},
 			{
 				"label": "tray-menu",
@@ -78,6 +79,7 @@
 		"windows": {
 			"nsis": {
 				"installerIcon": "icons/icon.ico",
+				"installerHooks": "windows/installer-hooks.nsh",
 				"languages": [
 					"SimpChinese",
 					"English"

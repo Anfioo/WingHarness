@@ -10,9 +10,9 @@
 crate；页面只调用 `src/commands/services/one-mail/` 包装的 32 条 `one_mail_*`
 命令。
 
-> **数据目录中保存着明文邮箱密码。**
-> `<data dir>/one-mail/onemail.db` 原样保存每个账号的 IMAP / SMTP 密码或授权码。
-> 不要把它复制、备份或同步到你不会放置密码本身的地方。见[安全](#安全)。
+> **邮箱密码保存在凭据保险库中，不在 `onemail.db` 里。**
+> 账号的 IMAP / SMTP 密码或授权码保存在保险库的 `mail` 模块，按账号 id 索引；
+> `accounts.password` 保留在 schema 中但恒为空串。见[安全](#安全)。
 
 ## 功能一览
 
@@ -187,7 +187,7 @@ crate 另外提供 `one_mail_messages_search`（`MessageSearchPage`）：基于 
 | `notifyOnNewMail` | 开 / 关 | 开 |
 
 保存后发出 `one-mail:settings-changed`；页面更新本地设置并重排同步定时器。该分区
-同时显示 `one-mail` 数据目录与明文密码警告。
+同时显示 `one-mail` 数据目录与「密码保存在保险库中」的说明。
 
 通知通过 `@tauri-apps/plugin-notification` 发送。后端只在增量同步结束时发出
 `one-mail:new-mail`（账号标签与新 INBOX 邮件）；页面仅在自身可见且
@@ -224,9 +224,12 @@ crate 另外提供 `one_mail_messages_search`（`MessageSearchPage`）：基于 
 
 ## 安全
 
-- **明文密码。** `accounts.password` 原样保存在 `onemail.db`；界面输入框掩码，
-  保存后只显示占位符。`AccountSummary` 永不携带密码，传输错误只写主机、端口与阶段，
-  落库的 `last_error` 会把密码替换成 `***`。不要分享或同步 `one-mail` 数据目录。
+- **密码在保险库中。** `accounts.password` 恒为空串，值保存在凭据保险库
+  （`mail:<账号 id>:password`）。`AccountSummary` 永不携带密码，传输错误只写主机、
+  端口与阶段，落库的 `last_error` 会把密码替换成 `***`。创建或更新账号会写入保险库；
+  编辑表单留空表示保留已保存密码，编辑已有账号时以空密码测试连接会从保险库取值。
+  删除账号会清理其保险库条目。锁定时返回 `vault-locked`，页面弹出全局解锁对话框并
+  重试一次；自动同步也走同样的包装。
 - **只有本地状态。** 已读 / 星标、文件夹选择与邮件副本都在本地。在服务器上删除、
   移动或标记已读不在本期范围，因此服务器与本应用可能在下一次同步前不一致。
 - **不可信 HTML。** 每次渲染都由 `src/lib/one-mail/mail-html.ts` 的预处理器净化，

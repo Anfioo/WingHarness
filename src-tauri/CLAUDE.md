@@ -28,26 +28,31 @@ cargo check        # Called from this directory; faster for Rust-only edits
 The application's own commands, grouped by module (each workspace crate lists
 its own; `all_commands!` in `src/invoke.rs` is the authoritative total):
 
-| Module | Commands | Count |
-|--------|----------|-------|
-| `commands/codeg.rs` | `codeg_browser_apply_theme`, `codeg_browser_close`, `codeg_browser_close_all`, `codeg_browser_devtools`, `codeg_browser_navigate`, `codeg_browser_open`, `codeg_browser_reload`, `codeg_browser_set_bounds`, `codeg_browser_set_visible`, `codeg_browser_url`, `codeg_install_clear`, `codeg_install_finish`, `codeg_install_read_archive`, `codeg_install_write_file`, `codeg_release_check`, `codeg_restart`, `codeg_set_language`, `codeg_start`, `codeg_state`, `codeg_stop` — the server, the installed archive and the child webview behind the Codeg page | 20 |
-| `commands/argus.rs` | `argus_connections_close`, `argus_connections_list`, `argus_history_clear`, `argus_history_moment`, `argus_history_range`, `argus_history_series`, `argus_history_usage`, `argus_icon`, `argus_kill_process`, `argus_kill_process_tree`, `argus_process_details`, `argus_refresh`, `argus_service_control`, `argus_service_manage`, `argus_service_start_type`, `argus_service_status`, `argus_services_console`, `argus_services_list`, `argus_set_background_monitoring`, `argus_set_efficiency`, `argus_set_interval`, `argus_set_priority`, `argus_settings_get`, `argus_settings_set`, `argus_snapshot_start`, `argus_snapshot_stop`, `argus_startup_list`, `argus_startup_set_enabled` — the task manager page's sampling channel, process icons, process, service, startup and connection actions, recorded history, background monitoring and optional service | 28 |
-| `commands/config.rs` | `get_config`, `save_config`, `set_data_dir` | 3 |
-| `commands/db.rs` | `db_apply_edits`, `db_cancel`, `db_completion`, `db_connect`, `db_connected`, `db_databases`, `db_ddl`, `db_disconnect`, `db_execute`, `db_explain`, `db_finish_transaction`, `db_history`, `db_object_ddl`, `db_queries`, `db_query_delete`, `db_query_read`, `db_query_write`, `db_remove_history`, `db_save_settings`, `db_save_sources`, `db_save_window_tabs`, `db_schema_objects`, `db_schemas`, `db_set_manual_commit`, `db_set_password`, `db_settings`, `db_sources`, `db_statements`, `db_table_details`, `db_table_page`, `db_tables`, `db_test`, `db_window_tabs` | 33 |
-| `commands/devtools.rs` | `open_devtools` | 1 |
-| `commands/file_preview.rs` (over the crate) | `preview_metadata`, `preview_bytes` | 2 |
-| `fonts/mod.rs` | `fonts_list` | 1 |
-| `commands/local_shell.rs` | `local_shell_kill`, `local_shell_list_fonts`, `local_shell_resize`, `local_shell_start`, `local_shell_write` | 5 |
-| `commands/notes.rs` | `notes_delete`, `notes_list`, `notes_mkdir`, `notes_rename`, `notes_write` | 5 |
-| `commands/project_fs.rs` | `project_delete`, `project_info`, `project_mkdir`, `project_move`, `project_read`, `project_tree`, `project_write` — each takes the project `root` as its first argument | 7 |
-| `commands/projects.rs` | `project_active`, `project_forget`, `project_recent_list`, `project_remember`, `project_set_active` | 5 |
-| `commands/runtime.rs` | `runtime_read_archive`, `runtime_target`, `runtime_write_file` — the runtime installer's file bridge (fetching and unpacking happen in the frontend) | 3 |
-| `commands/scoop.rs` | `scoop_apply_location`, `scoop_installed`, `scoop_plan_run`, `scoop_prepare_install`, `scoop_search`, `scoop_status` — the fixed link, user environment variables and generated `.cmd` scripts behind the Scoop page | 6 |
-| `space-preview-core` (over the crate) | `sp_agent_set_enabled`, `sp_agent_status`, `sp_cancel_file_navigation`, `sp_file_icon`, `sp_hide_preview`, `sp_initial_paths`, `sp_inspect_file`, `sp_list_directory`, `sp_navigate_file_selection`, `sp_open_preview`, `sp_preferences_get`, `sp_preferences_save`, `sp_probe_presentation`, `sp_read_html_resource`, `sp_read_prefix`, `sp_read_range`, `sp_render_presentation`, `sp_write_text` | 18 |
-| `commands/theme.rs` | `theme_fonts_css` | 1 |
-| `commands/tray.rs` | `quit_app`, `tray_menu_set_expanded`, `update_tray_menu` | 3 |
-| `commands/tray_apps.rs` | `tray_apps_list`, `tray_apps_save` — the Scoop shortcuts behind the tray's apps menu, and the user's pin, hide and order lists | 2 |
-| `commands/updater.rs` | `cancel_update_download`, `check_for_update`, `download_and_install_update`, `is_update_download_active` | 4 |
+| Module                                      | Commands                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Count |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `commands/codeg.rs`                         | `codeg_browser_apply_theme`, `codeg_browser_close`, `codeg_browser_close_all`, `codeg_browser_devtools`, `codeg_browser_navigate`, `codeg_browser_open`, `codeg_browser_reload`, `codeg_browser_set_bounds`, `codeg_browser_set_visible`, `codeg_browser_url`, `codeg_install_clear`, `codeg_install_finish`, `codeg_install_read_archive`, `codeg_install_write_file`, `codeg_release_check`, `codeg_restart`, `codeg_set_language`, `codeg_start`, `codeg_state`, `codeg_stop` — the server, the installed archive and the child webview behind the Codeg page                                                                                                                                                                                                                                                                                                       | 20    |
+| `archive-core` (over the crate)             | `archive_enqueue_compress`, `archive_enqueue_extract`, `archive_integration_set`, `archive_integration_status`, `archive_launch_drain`, `archive_settings_get`, `archive_settings_set`, `archive_task_cancel`, `archive_task_logs`, `archive_task_remove`, `archive_task_set_destination`, `archive_task_set_password`, `archive_task_start`, `archive_tasks_clear`, `archive_tasks_snapshot`, `archive_tool_status` — the extraction and compression queue, the 7-Zip probe, the settings file and the Explorer integration behind the Archive page                                                                                                                          | 16    |
+| `commands/argus.rs`                         | `argus_connections_close`, `argus_connections_list`, `argus_history_clear`, `argus_history_moment`, `argus_history_range`, `argus_history_series`, `argus_history_usage`, `argus_icon`, `argus_kill_process`, `argus_kill_process_tree`, `argus_process_details`, `argus_refresh`, `argus_service_control`, `argus_service_manage`, `argus_service_start_type`, `argus_service_status`, `argus_services_console`, `argus_services_list`, `argus_set_background_monitoring`, `argus_set_efficiency`, `argus_set_interval`, `argus_set_priority`, `argus_settings_get`, `argus_settings_set`, `argus_snapshot_start`, `argus_snapshot_stop`, `argus_startup_list`, `argus_startup_set_enabled` — the task manager page's sampling channel, process icons, process, service, startup and connection actions, recorded history, background monitoring and optional service | 28    |
+| `commands/autostart.rs`                     | `autostart_get`, `autostart_is_admin`, `autostart_repair`, `autostart_restart_as_admin`, `autostart_run_now`, `autostart_set`, `autostart_status` — the Settings window's Startup section: login registration, the administrator task, the elevation restart and the module startup run                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 7     |
+| `commands/backup/mod.rs`                    | `backup_apply`, `backup_cancel`, `backup_cancel_restore`, `backup_cleanup`, `backup_create`, `backup_history`, `backup_plan`, `backup_preflight`, `backup_restore_status`, `backup_schedule_restore`, `backup_status`, `backup_take_ui_settings`, `backup_verify` — the backup window's create/restore lifecycle, its `backup:*` event stream and the restore-mode window | 13    |
+| `commands/config.rs`                        | `get_config`, `save_config`, `set_data_dir`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 3     |
+| `commands/db.rs`                            | `db_apply_edits`, `db_cancel`, `db_completion`, `db_connect`, `db_connected`, `db_databases`, `db_ddl`, `db_disconnect`, `db_execute`, `db_explain`, `db_finish_transaction`, `db_history`, `db_object_ddl`, `db_queries`, `db_query_delete`, `db_query_read`, `db_query_write`, `db_remove_history`, `db_save_settings`, `db_save_sources`, `db_save_window_tabs`, `db_schema_objects`, `db_schemas`, `db_set_manual_commit`, `db_set_password`, `db_settings`, `db_sources`, `db_statements`, `db_table_details`, `db_table_page`, `db_tables`, `db_test`, `db_window_tabs`                                                                                                                                                                                                                                                                                          | 33    |
+| `commands/devtools.rs`                      | `open_devtools`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 1     |
+| `commands/file_preview.rs` (over the crate) | `preview_metadata`, `preview_bytes`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2     |
+| `fonts/mod.rs`                              | `fonts_list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 1     |
+| `commands/local_shell.rs`                   | `local_shell_kill`, `local_shell_list_fonts`, `local_shell_resize`, `local_shell_start`, `local_shell_write`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 5     |
+| `commands/memory.rs`                        | `memory_status`, `memory_trim` — the title bar's process-tree memory read and working-set cleanup                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 2     |
+| `commands/notes.rs`                         | `notes_delete`, `notes_list`, `notes_mkdir`, `notes_rename`, `notes_write`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 5     |
+| `commands/project_fs.rs`                    | `project_delete`, `project_info`, `project_mkdir`, `project_move`, `project_read`, `project_tree`, `project_write` — each takes the project `root` as its first argument                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 7     |
+| `commands/projects.rs`                      | `project_active`, `project_forget`, `project_recent_list`, `project_remember`, `project_set_active`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 5     |
+| `commands/runtime.rs`                       | `runtime_read_archive`, `runtime_target`, `runtime_write_file` — the runtime installer's file bridge (fetching and unpacking happen in the frontend)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 3     |
+| `commands/scoop.rs`                         | `scoop_apply_location`, `scoop_installed`, `scoop_plan_run`, `scoop_prepare_install`, `scoop_search`, `scoop_status` — the fixed link, user environment variables and generated `.cmd` scripts behind the Scoop page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 6     |
+| `space-preview-core` (over the crate)       | `sp_agent_set_enabled`, `sp_agent_status`, `sp_cancel_file_navigation`, `sp_file_icon`, `sp_hide_preview`, `sp_initial_paths`, `sp_inspect_file`, `sp_list_directory`, `sp_navigate_file_selection`, `sp_open_preview`, `sp_preferences_get`, `sp_preferences_save`, `sp_probe_presentation`, `sp_read_html_resource`, `sp_read_prefix`, `sp_read_range`, `sp_render_presentation`, `sp_write_text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 18    |
+| `commands/theme.rs`                         | `theme_fonts_css`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 1     |
+| `commands/tray.rs`                          | `quit_app`, `tray_menu_set_expanded`, `update_tray_menu`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 3     |
+| `commands/tray_apps.rs`                     | `tray_apps_list`, `tray_apps_save` — the Scoop shortcuts behind the tray's apps menu, and the user's pin, hide and order lists                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 2     |
+| `commands/updater.rs`                       | `cancel_update_download`, `check_for_update`, `download_and_install_update`, `is_update_download_active`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 4     |
+| `commands/vault.rs`                         | `vault_change_password`, `vault_init`, `vault_list`, `vault_lock`, `vault_migrate`, `vault_migration_status`, `vault_remove`, `vault_reveal`, `vault_set`, `vault_status`, `vault_touch`, `vault_unlock` — the credential vault window, its session and events, and the one-shot migration of the four module crates                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 12    |
 
 `commands/fs_guard.rs` is not a command module: it is the path guard every
 frontend-supplied path goes through, so neither the notes store nor the project
@@ -58,12 +63,12 @@ tree can be walked out of its root.
 A command is only callable once it is named in all four of these, and only
 `build.rs` cross-checks any of them:
 
-| List | File | What it is |
-|------|------|------------|
-| Handler | `src/invoke.rs` | `all_commands!` — the single `generate_handler!` list |
-| Guard | `build.rs` | `const COMMANDS` — mirrors the handler list |
-| Capability | `capabilities/default.json` | `allow-<command>` entries granted to this app's windows |
-| Permission | `permissions/autogenerated/*.toml` | One file per command, referenced by the capability |
+| List       | File                               | What it is                                              |
+| ---------- | ---------------------------------- | ------------------------------------------------------- |
+| Handler    | `src/invoke.rs`                    | `all_commands!` — the single `generate_handler!` list   |
+| Guard      | `build.rs`                         | `const COMMANDS` — mirrors the handler list             |
+| Capability | `capabilities/default.json`        | `allow-<command>` entries granted to this app's windows |
+| Permission | `permissions/autogenerated/*.toml` | One file per command, referenced by the capability      |
 
 `build.rs` fails the build when the handler list and `COMMANDS` disagree. The
 other two it cannot see, so a command added to the first two and not to the last
@@ -80,8 +85,8 @@ two compiles and then fails at runtime with "not allowed by ACL".
    `src/commands/index.ts` — see [../src/CLAUDE.md](../src/CLAUDE.md)
 
 Why the ACL matters here: without an application manifest of its own, Tauri
-checks access control only for plugin commands, so *every* application command
-becomes callable from *any* webview. With the manifest in place the capability
+checks access control only for plugin commands, so _every_ application command
+becomes callable from _any_ webview. With the manifest in place the capability
 grants these permissions to `main`, `about`, `settings`, the `tray-menu` popup,
 the `preview` window, the `database-*` data source windows and the `project-*`
 project windows only, and the caller's origin additionally has to match.
@@ -106,10 +111,10 @@ project windows only, and the caller's origin additionally has to match.
   the recent list and the active project. It is plain `std` + `serde_json` for
   the same reason as `config`, and the backend never guesses a root from it —
   every project command is told its root
-- `data-dir.txt` is a pointer file in the *default* config directory naming the
+- `data-dir.txt` is a pointer file in the _default_ config directory naming the
   directory actually in use. It lives there on purpose: it has to be found before
   the app knows where anything else is
-- The Scoop page keeps two fixed links in the *default* config directory —
+- The Scoop page keeps two fixed links in the _default_ config directory —
   `ScoopCurrent` and `ScoopGlobalCurrent` — each a junction to a real `scoop` /
   `scoopg` folder; `SCOOP` / `SCOOP_GLOBAL` in `HKCU\Environment` hold the links.
   `commands/scoop.rs` owns the links, the variables and the generated scripts
@@ -123,6 +128,15 @@ project windows only, and the caller's origin additionally has to match.
   root any more — `preview_metadata` / `preview_bytes` take theirs as an argument
 
 ## Crates
+
+`archive-core/` is a workspace member: the engine behind the Archive page — the
+extraction and compression queue, the nested expansion and rollback rules, the
+six formats, the 7-Zip probe and child processes, the settings file under
+`<data dir>/archive`, and the HKCU context-menu and open-with integration.
+`src/lib.rs` sets `archive_core::paths::CONFIG_DIR`, manages one `ArchiveState`
+and forwards single-instance argv to `archive_core::launch`. nest-unzip and
+Zinnia were read for behaviour only; no code was copied. See
+[../docs/features/ARCHIVE.md](../docs/features/ARCHIVE.md).
 
 `space-preview-core/` is a workspace member: the engine behind the File Preview
 page, the standalone preview window and the editors' preview tabs — file
@@ -191,6 +205,28 @@ exit. The crate is adapted from
 `one-mail-core/UPSTREAM.md` records what differs. See
 [../docs/features/ONE_MAIL.md](../docs/features/ONE_MAIL.md).
 
+`vault-core/` is a workspace member: the credential vault behind the standalone
+`vault` window and the four module crates. It owns `vault.whv` (Argon2id,
+XChaCha20-Poly1305,
+authenticated header, atomic writes and `.bak` rotation), the process-wide
+unlocked state and the optional Windows-keychain "remember this device" entry.
+It has no Tauri dependency and no state of its own in the root crate: `lib.rs`
+calls `vault_core::engine::init` in setup, and the server, mail, database and
+FRP crates read secrets through its free functions. See
+[../docs/features/VAULT.md](../docs/features/VAULT.md).
+
+`backup-core/` is a workspace member: the encrypted backup engine behind the
+standalone `backup` window. It owns the `.whz` container (Argon2id,
+XChaCha20-Poly1305, authenticated header, 1 MiB AEAD chunks, DEFLATE per file),
+the manifest, the module catalog and three tiers, the create pipeline with
+SQLite `VACUUM INTO` snapshots and standard-tier scrubbing, the restore engine
+(preflight, replacement, `.whbak` rotation, reverse rollback), the post-restore
+path rewriting and the history/cleanup stores. It has no Tauri dependency: the
+root crate resolves the paths, injects the Codeg stop hook and emits
+`backup:*` events; `lib.rs` initializes it before any module and opens the
+restore window when `pending-restore.json` exists. See
+[../docs/features/BACKUP.md](../docs/features/BACKUP.md).
+
 `commands/tray_apps.rs` reads Scoop's Start Menu shortcuts for the tray's
 second-level apps menu and keeps `<data dir>/tray.json`. See
 [../docs/features/TRAY_MENU.md](../docs/features/TRAY_MENU.md).
@@ -208,6 +244,10 @@ appear there. Every label the frontend can create — including the `database-*`
 data source windows and the `project-*` project windows — is listed in
 `capabilities/default.json`.
 
+`windows/installer-hooks.nsh` holds `NSIS_HOOK_PREUNINSTALL`: it removes every
+`HKCU\Software\Classes` key the Archive integration writes, and a test compares it
+key for key with `archive-core`'s key manifest.
+
 `main` is declared `visible: false` on purpose: the window-state plugin cannot
 restore the saved size and position until the event loop starts, which is after
 the webview is built and the setup hook has run. A visible window would therefore
@@ -218,20 +258,20 @@ first frame is already the restored one. Do not flip `visible` back to `true`.
 
 ## Key Dependencies
 
-| Crate | Purpose |
-|-------|---------|
-| `tauri` | Framework core (tray-icon feature) |
-| `tauri-plugin-opener` | Open external links |
-| `tauri-plugin-dialog` | Folder picker for the data directory |
-| `tauri-plugin-global-shortcut` | OS-level shortcuts |
-| `tauri-plugin-single-instance` | Focus the running window instead of starting a second copy |
-| `tauri-plugin-window-state` | Restore window geometry (`tray-menu` denied) |
-| `tauri-plugin-process` / `tauri-plugin-updater` | Update install and restart |
-| `portable-pty` | The terminal's pseudo-console |
-| `font-kit` / `fontdb` | Load a chosen family; enumerate the installed ones |
-| `reqwest` | Update check and web font download |
-| `serde` / `serde_json` | Serialization (`preserve_order` keeps `config.json` stable) |
-| `tokio` / `futures-util` | The update download's runtime and stream combinators |
+| Crate                                           | Purpose                                                     |
+| ----------------------------------------------- | ----------------------------------------------------------- |
+| `tauri`                                         | Framework core (tray-icon feature)                          |
+| `tauri-plugin-opener`                           | Open external links                                         |
+| `tauri-plugin-dialog`                           | Folder picker for the data directory                        |
+| `tauri-plugin-global-shortcut`                  | OS-level shortcuts                                          |
+| `tauri-plugin-single-instance`                  | Focus the running window instead of starting a second copy  |
+| `tauri-plugin-window-state`                     | Restore window geometry (`tray-menu` denied)                |
+| `tauri-plugin-process` / `tauri-plugin-updater` | Update install and restart                                  |
+| `portable-pty`                                  | The terminal's pseudo-console                               |
+| `font-kit` / `fontdb`                           | Load a chosen family; enumerate the installed ones          |
+| `reqwest`                                       | Update check and web font download                          |
+| `serde` / `serde_json`                          | Serialization (`preserve_order` keeps `config.json` stable) |
+| `tokio` / `futures-util`                        | The update download's runtime and stream combinators        |
 
 `tauri-plugin-updater` is only registered in release builds; the updater commands
 cover the download side, which both builds need.
@@ -251,6 +291,8 @@ src-tauri/
 ├── file-preview/           # Workspace crate: the earlier preview byte reader
 ├── space-preview-core/     # Workspace crate: preview I/O, encodings, presentations, icons, space agent
 ├── db-core/                # Workspace crate: the database engine (settings, pools, history, workspace, plans)
+├── backup-core/            # Workspace crate: .whz container, catalog, create, restore, rewrite, history and cleanup
+├── archive-core/           # Workspace crate: extraction/compression queue, formats, 7-Zip probe and Explorer integration
 ├── moin-core/              # Workspace crate: HTTP downloads, queue, categories, aria2 and extension RPC
 ├── one-mail-core/          # Workspace crate: mail accounts, IMAP/SMTP, MIME, conversations, compose and outbox
 ├── icons/

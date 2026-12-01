@@ -19,6 +19,10 @@ example of each platform feature are done; what the app is *for* is yours to add
 | Mail <!-- one-mail --> | `src-tauri/one-mail-core/`, `src/pages/one-mail/` | Rust/React | IMAP/SMTP accounts, sync, conversations, sanitized reading, compose and outbox | [ONE_MAIL.md](./docs/features/ONE_MAIL.md) |
 | Task manager <!-- argus --> | `src-tauri/argus-core/`, `src-tauri/argus-service/`, `src/pages/task-manager/` | Rust/React | Process sampling and actions, performance charts, optional privileged service | [TASK_MANAGER.md](./docs/features/TASK_MANAGER.md) |
 | Environment <!-- mise --> | `src-tauri/mise-core/`, `src/pages/mise/` | Rust/React | mise runtime probing, tools, project coverage and config editing | [MISE.md](./docs/features/MISE.md) |
+| Archive <!-- nest-unzip --> | `src-tauri/archive-core/`, `src/pages/archive/`, `src/components/archive/`, `src-tauri/windows/installer-hooks.nsh` | Rust/React | Extraction queue, six compression formats, Explorer context menu and open-with integration | [ARCHIVE.md](./docs/features/ARCHIVE.md) |
+| Backup <!-- backup --> | `src-tauri/backup-core/`, `src-tauri/src/commands/backup/`, `src/pages/backup/`, `src/components/backup/` | Rust/React | Encrypted `.whz` create and restore, scheduled restore mode, path rewriting, external checklist and project database workspaces | [BACKUP.md](./docs/features/BACKUP.md) |
+| Vault <!-- vault --> | `src-tauri/vault-core/`, `src-tauri/src/commands/vault.rs`, `src/pages/vault/`, `src/components/vault/` | Rust/React | Encrypted credential vault for servers, mail, database and FRP, with unlock, lock, remember, reveal and first migration | [VAULT.md](./docs/features/VAULT.md) |
+| Autostart <!-- autostart --> | `src-tauri/src/autostart/`, `src-tauri/src/commands/autostart.rs`, `src/windows/settings/autostart-section.tsx`, `src/components/autostart/` | Rust/React | Login registration, elevation and the modules that start with the app | [AUTOSTART.md](./docs/features/AUTOSTART.md) |
 | Documentation | `docs/` | Markdown | Cross-cutting guides at the root; one guide per feature under `docs/features/` | — |
 
 Both module guides are loaded automatically when working inside those
@@ -144,6 +148,9 @@ Features — one per directory under `docs/features/`, each with a `.zh-CN.md`:
 
 - [AI_CONFIG.md](./docs/features/AI_CONFIG.md) — the AI config placeholder page and the isolated engine crate
 - [API_CLIENT.md](./docs/features/API_CLIENT.md) — REST client driven by an OpenAPI or Swagger document
+- [ARCHIVE.md](./docs/features/ARCHIVE.md) — the archive page, its queue, extraction and compression rules, and the Explorer context menu and open-with integration
+- [AUTOSTART.md](./docs/features/AUTOSTART.md) — login registration, the administrator task and the modules that start with the app
+- [BACKUP.md](./docs/features/BACKUP.md) — encrypted `.whz` backups, three tiers, scheduled restore, path rewriting and project database workspaces
 - [CC_SWITCH.md](./docs/features/CC_SWITCH.md) — provider management for the AI coding CLIs
 - [CLAUDE_CODE.md](./docs/features/CLAUDE_CODE.md) — the Claude chat, history and workflow pages
 - [CODEG.md](./docs/features/CODEG.md) — Codeg embedded as a native child webview, with the server the app owns and the release archive it installs
@@ -153,6 +160,7 @@ Features — one per directory under `docs/features/`, each with a `.zh-CN.md`:
 - [GIT.md](./docs/features/GIT.md) — the local Git client
 - [MCP_HUB.md](./docs/features/MCP_HUB.md) — the local MCP gateway
 - [MD_EDITOR.md](./docs/features/MD_EDITOR.md) — the multi-tab Markdown editor
+- [MEMORY.md](./docs/features/MEMORY.md) — the title bar's memory figure and its working-set cleanup
 - [MISE.md](./docs/features/MISE.md) — the mise runtime, tools, project coverage and configuration editing
 - [NOTES.md](./docs/features/NOTES.md) — Markdown notes in the data directory
 - [ONE_MAIL.md](./docs/features/ONE_MAIL.md) — IMAP/SMTP accounts, sync, person-centric conversations, sanitized reading, compose and the outbox
@@ -168,3 +176,4 @@ Features — one per directory under `docs/features/`, each with a `.zh-CN.md`:
 - [TERMINAL.md](./docs/features/TERMINAL.md) — the pseudo-console page
 - [THIRD_PARTY_LICENSES.md](./docs/features/THIRD_PARTY_LICENSES.md) — the About window's third-party licence dialog
 - [TRAY_MENU.md](./docs/features/TRAY_MENU.md) — the tray popup, its apps' second-level menu and the Scoop tab that curates it
+- [VAULT.md](./docs/features/VAULT.md) — the encrypted credential vault, its file format, locking and first migration

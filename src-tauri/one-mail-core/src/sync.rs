@@ -14,7 +14,7 @@ use std::sync::{Mutex as BlockingMutex, OnceLock};
 use sqlx::{Row, SqlitePool};
 use tokio_util::sync::CancellationToken;
 
-use crate::error::{OneMailError, OneMailResult};
+use crate::error::{OneMailError, OneMailErrorCode, OneMailResult};
 use crate::models::{
     BodyStatus, MailAddress, MailboxChangedPayload, MessageSummary, NewMailPayload, SyncInput,
     SyncMode, SyncProgressPayload, SyncReport, SyncStatus,
@@ -156,6 +156,9 @@ async fn run(state: &OneMailState, input: &SyncInput) -> OneMailResult<SyncRepor
                     report.error.clone(),
                 );
             }
+            // A locked vault is not a per-account failure: every account needs
+            // it, so the whole run stops and the frontend can unlock and retry.
+            Err(error) if error.code == OneMailErrorCode::VaultLocked => return Err(error),
             Err(error) => {
                 failures.push(error.message.clone());
                 emit_progress(

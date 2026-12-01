@@ -44,6 +44,8 @@ const oneMail = {
     password: "密码或授权码",
     passwordKeep: "留空表示保持原密码。",
     passwordPlaceholder: "••••••",
+    showPassword: "显示密码",
+    hidePassword: "隐藏密码",
     appPasswordHint: "该服务商需要使用应用专用密码或授权码，而不是登录密码。",
     imapHost: "IMAP 主机",
     imapPort: "IMAP 端口",
@@ -250,7 +252,7 @@ const oneMail = {
     syncWindowDays: "同步窗口（天）",
     notifyOnNewMail: "新邮件通知",
     dataDirHint: "邮件数据保存在 {{path}}。",
-    dataDirWarning: "该目录包含明文邮箱密码，请勿复制或同步到其他地方。",
+    vaultNotice: "邮箱密码保存在保险库中。",
     saveFailed: "保存邮件设置失败。",
   },
   notifications: {

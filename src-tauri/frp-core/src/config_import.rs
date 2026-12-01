@@ -273,7 +273,7 @@ pub fn import(
         name: name.clone(),
         server_addr: parsed.server_addr.clone(),
         server_port: parsed.server_port,
-        token: token.clone(),
+        has_token: token.is_some(),
         runtime_policy,
         runtime_id: runtime_id.clone(),
         reconnect_enabled: true,
@@ -578,6 +578,24 @@ mod tests {
     use super::*;
     use crate::models::RuntimeRecord;
 
+    /// Run a test body against an isolated vault engine whose files live in
+    /// their own scratch directory.
+    fn with_vault<R>(label: &str, run: impl FnOnce() -> R) -> R {
+        let directory = crate::store::test_support::scratch(label);
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            vault_core::engine::test_support::with_engine(
+                directory.clone(),
+                "test-password",
+                run,
+            )
+        }));
+        let _ = std::fs::remove_dir_all(&directory);
+        match outcome {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
     const TCP_AND_HTTP: &str = r#"
 serverAddr = "frps.example.com"
 serverPort = 7000
@@ -816,7 +834,7 @@ remotePort = 6000
         let mut workspace = workspace_with_runtime();
         let result = import_text(&mut workspace, text, None).expect("import");
         assert!(!result.token_applied);
-        assert_eq!(result.profile.token, None);
+        assert!(!result.profile.has_token);
         assert!(result
             .warnings
             .iter()
@@ -838,7 +856,7 @@ remotePort = 6000
         .expect("import");
 
         assert!(!result.token_applied);
-        assert_eq!(result.profile.token, None);
+        assert!(!result.profile.has_token);
         assert!(result
             .warnings
             .iter()
@@ -847,48 +865,60 @@ remotePort = 6000
 
     #[test]
     fn import_creates_one_profile_with_every_tunnel() {
-        let parsed = parse(TCP_AND_HTTP).expect("parse");
-        let mut workspace = workspace_with_runtime();
-        let result = import(
-            &mut workspace,
-            &parsed,
-            None,
-            true,
-            RuntimePolicy::Recommended,
-            None,
-        )
-        .expect("import");
+        with_vault("frp-import-tunnels", || {
+            let parsed = parse(TCP_AND_HTTP).expect("parse");
+            let mut workspace = workspace_with_runtime();
+            let result = import(
+                &mut workspace,
+                &parsed,
+                None,
+                true,
+                RuntimePolicy::Recommended,
+                None,
+            )
+            .expect("import");
 
-        assert_eq!(result.tunnel_count, 2);
-        assert_eq!(result.profile.name, "Imported frps.example.com");
-        assert_eq!(result.profile.server_addr, "frps.example.com");
-        assert_eq!(result.profile.server_port, 7000);
-        assert_eq!(result.profile.token.as_deref(), Some("secret-token"));
-        assert!(result.token_applied);
-        assert!(result.profile.reconnect_enabled);
-        assert_eq!(result.profile.config_revision, 0);
-        assert_eq!(result.profile.note, IMPORT_NOTE);
+            assert_eq!(result.tunnel_count, 2);
+            assert_eq!(result.profile.name, "Imported frps.example.com");
+            assert_eq!(result.profile.server_addr, "frps.example.com");
+            assert_eq!(result.profile.server_port, 7000);
+            assert!(result.profile.has_token);
+            assert!(result.token_applied);
+            assert_eq!(
+                crate::secrets::token(&result.profile.id)
+                    .expect("vault read")
+                    .as_deref()
+                    .map(String::as_str),
+                Some("secret-token")
+            );
+            assert!(result.profile.reconnect_enabled);
+            assert_eq!(result.profile.config_revision, 0);
+            assert_eq!(result.profile.note, IMPORT_NOTE);
 
-        assert_eq!(workspace.profiles.len(), 1);
-        assert_eq!(workspace.tunnels.len(), 2);
-        assert!(workspace
-            .tunnels
-            .iter()
-            .all(|tunnel| tunnel.profile_id == result.profile.id));
+            assert_eq!(workspace.profiles.len(), 1);
+            assert_eq!(workspace.tunnels.len(), 2);
+            assert!(workspace
+                .tunnels
+                .iter()
+                .all(|tunnel| tunnel.profile_id == result.profile.id));
+        });
     }
 
     #[test]
     fn reimporting_appends_a_counter_to_the_name() {
-        let mut workspace = workspace_with_runtime();
-        let first = import_text(&mut workspace, TCP_AND_HTTP, None).expect("first");
-        let second = import_text(&mut workspace, TCP_AND_HTTP, None).expect("second");
-        let third = import_text(&mut workspace, TCP_AND_HTTP, Some("Imported frps.example.com"))
-            .expect("third");
+        with_vault("frp-import-names", || {
+            let mut workspace = workspace_with_runtime();
+            let first = import_text(&mut workspace, TCP_AND_HTTP, None).expect("first");
+            let second = import_text(&mut workspace, TCP_AND_HTTP, None).expect("second");
+            let third =
+                import_text(&mut workspace, TCP_AND_HTTP, Some("Imported frps.example.com"))
+                    .expect("third");
 
-        assert_eq!(first.profile.name, "Imported frps.example.com");
-        assert_eq!(second.profile.name, "Imported frps.example.com (2)");
-        assert_eq!(third.profile.name, "Imported frps.example.com (3)");
-        assert_eq!(workspace.profiles.len(), 3, "no profile is overwritten");
+            assert_eq!(first.profile.name, "Imported frps.example.com");
+            assert_eq!(second.profile.name, "Imported frps.example.com (2)");
+            assert_eq!(third.profile.name, "Imported frps.example.com (3)");
+            assert_eq!(workspace.profiles.len(), 3, "no profile is overwritten");
+        });
     }
 
     #[test]

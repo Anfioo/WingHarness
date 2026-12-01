@@ -6,10 +6,13 @@
 // both, and keeping one definition is what lets the editor, the result views
 // and the object tree be reused as-is.
 
+import i18n from "@/i18n";
+
 import {
   isDatabaseError,
   type DataSource,
   type DataSourceView,
+  type DatabaseErrorCode,
   type DbSettings,
   type PlanNode,
   type SqlStatement,
@@ -81,9 +84,24 @@ export function tabKey(tab: DatabaseTab): string {
 
 /** The English text of a rejected command, whatever shape it arrived in. */
 export function errorText(error: unknown): string {
-  if (isDatabaseError(error)) return error.message;
+  if (isDatabaseError(error)) {
+    return error.code === "vault-locked" ? i18n.t("vault.error.locked") : error.message;
+  }
   if (error instanceof Error) return error.message;
   return String(error);
+}
+
+/**
+ * The i18n key for a rejected database command. `vault-locked` is the vault's
+ * own prompt, not a database failure, so it maps into the `vault` namespace.
+ */
+export function databaseErrorKey(code: DatabaseErrorCode): string {
+  return code === "vault-locked" ? "vault.error.locked" : `database.error.${code}`;
+}
+
+/** A URL with the password dropped, for showing a stored URL-only source. */
+export function urlWithoutPassword(url: string): string {
+  return url.replace(/:\/\/([^:/@]+):[^@/]*@/, "://$1@");
 }
 
 /** A data source name as a file name on every platform the app targets. */

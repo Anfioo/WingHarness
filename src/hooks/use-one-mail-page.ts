@@ -51,6 +51,7 @@ import {
   type SyncStage,
 } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { oneMailErrorKey } from "@/lib/one-mail/error-key";
 import { usePageActive } from "@/lib/page-active";
 
@@ -609,10 +610,12 @@ export function useOneMailPage(): OneMailPageState {
           return true;
         });
         const mode = targets.some((account) => account.lastSyncAt === null) ? "full" : "refresh";
-        const report = await oneMailSyncStart({
-          accountId: accountId ?? selectedAccountId,
-          mode,
-        });
+        const report = await withVaultUnlock(() =>
+          oneMailSyncStart({
+            accountId: accountId ?? selectedAccountId,
+            mode,
+          })
+        );
         // The report carries the backend's English detail. The alert shows the
         // localized summary; the technical text stays out of the visible copy.
         if (!report.ok && report.error) setError(t("oneMail.accounts.syncError"));
@@ -731,7 +734,7 @@ export function useOneMailPage(): OneMailPageState {
   const retryOutbox = useCallback(
     async (outboxId: number) => {
       try {
-        await oneMailComposeRetry(outboxId);
+        await withVaultUnlock(() => oneMailComposeRetry(outboxId));
         await reloadOutbox();
       } catch (failure) {
         toast.error(describeError(failure));

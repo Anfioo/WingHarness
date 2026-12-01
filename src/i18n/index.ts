@@ -33,6 +33,14 @@ import oneMailEn from "./locales/one-mail/en";
 import oneMailZh from "./locales/one-mail/zh";
 import taskManagerEn from "./locales/task-manager/en";
 import taskManagerZh from "./locales/task-manager/zh";
+import vaultEn from "./locales/vault/en";
+import vaultZh from "./locales/vault/zh";
+import backupEn from "./locales/backup/en";
+import backupZh from "./locales/backup/zh";
+import archiveEn from "./locales/archive/en";
+import archiveZh from "./locales/archive/zh";
+import autostartEn from "./locales/autostart/en";
+import autostartZh from "./locales/autostart/zh";
 
 i18n
   .use(LanguageDetector)
@@ -57,6 +65,10 @@ i18n
           codeg: codegEn,
           oneMail: oneMailEn,
           taskManager: taskManagerEn,
+          vault: vaultEn,
+          backup: backupEn,
+          archive: archiveEn,
+          autostart: autostartEn,
         },
       },
       zh: {
@@ -77,6 +89,10 @@ i18n
           codeg: codegZh,
           oneMail: oneMailZh,
           taskManager: taskManagerZh,
+          vault: vaultZh,
+          backup: backupZh,
+          archive: archiveZh,
+          autostart: autostartZh,
         },
       },
     },

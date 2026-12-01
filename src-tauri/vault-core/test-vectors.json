@@ -1,0 +1,40 @@
+{
+  "format": "WingHarness vault test vectors (format v1)",
+  "description": "Shared by the vault-core Rust tests and the A1 Python repair script. Byte strings are lowercase hex.",
+  "aad": {
+    "verifier": "header prefix || 'verifier'. The prefix is magic(7 bytes: 57 48 56 4c 54 31 00) || format_version u16le || kdf_id u8 || m_cost_kib u32le || t_cost u32le || p_cost u32le || salt_len u8 || salt || verifier_nonce(24) || entry_count u32le. The verifier ct_len and ciphertext are the AEAD output, so they are not part of the AAD.",
+    "entry": "full on-disk header || 'entry' || entry_index u32le. The full header is magic(7) || format_version u16le || kdf_id u8 || m_cost_kib u32le || t_cost u32le || p_cost u32le || salt_len u8 || salt || verifier_nonce(24) || verifier_ct_len u32le || verifier_ct || entry_count u32le."
+  },
+  "kdf": {
+    "algorithm": "argon2id",
+    "key_hex": "0b220637b2f1ea0425e3c3e4ea5c5c14fd91b0f26b5726839a04f2e387f75f73",
+    "m_cost_kib": 65536,
+    "output_len": 32,
+    "p_cost": 4,
+    "password_utf8": "correct horse battery staple",
+    "salt_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "t_cost": 3,
+    "version": 19
+  },
+  "vectors": [
+    {
+      "entry_count": 0,
+      "name": "empty-vault",
+      "verifier_aad_hex": "5748564c54310001000100000100030000000400000020000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f3031323334353637000000007665726966696572",
+      "verifier_ciphertext_hex": "a7b948cfe2f31ab83b942d03b889a4cf8c3294c08369794947e3120bf982b572",
+      "verifier_nonce_hex": "202122232425262728292a2b2c2d2e2f3031323334353637"
+    },
+    {
+      "entry_aad_hex": "5748564c54310001000100000100030000000400000020000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f38393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f200000003e3ff894201b34640a4ef319ac7d769858fcdf86e3d93fbc4a9a1fa1829f565f01000000656e74727900000000",
+      "entry_ciphertext_hex": "6c3917439e5f2df9d9c4b766cef24309f88d9c06eb4ecdc44300f427a1bb256045d7a2bced48f580ec61634064f8607962afa071bdfc216e337f3d5be193a513ad2ebf03cf35640a41596b012664bf1449bdc9546f5e8b9a8db95b55194835edb8838811bb920fbb6703be0d4d4d670a1a9d96a14cd203f1d85e2d7184527a876e43fa591a039c06de145280013dcb8a04059d107772919b903d4b4897377e4c3ffe5eca31d8f9498d761370efc779d33ef85bf6284d2fec2a973c1be080df1763dc37283fa57bafb5c660581ca3bfd4e8ddd136f9358bb7d30cbfa573a53aa2739266e7c098457bf577184d720e9dc4f718145479e9000b81eaa8cb",
+      "entry_count": 1,
+      "entry_index": 0,
+      "entry_nonce_hex": "505152535455565758595a5b5c5d5e5f6061626364656667",
+      "entry_plaintext_json": "{\"id\":\"servers:demo-profile:password\",\"module\":\"servers\",\"ownerId\":\"demo-profile\",\"field\":\"password\",\"kind\":\"password\",\"label\":\"Demo profile\",\"username\":\"alice\",\"value\":\"s3cr3t-value\",\"createdAt\":1700000000000,\"updatedAt\":1700000000100}",
+      "name": "one-entry",
+      "verifier_aad_hex": "5748564c54310001000100000100030000000400000020000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f38393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f010000007665726966696572",
+      "verifier_ciphertext_hex": "3e3ff894201b34640a4ef319ac7d769858fcdf86e3d93fbc4a9a1fa1829f565f",
+      "verifier_nonce_hex": "38393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f"
+    }
+  ]
+}

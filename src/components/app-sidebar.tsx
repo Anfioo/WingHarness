@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ChevronRight, ChevronsUpDown, LogOut, Package, Sparkles, UserRound } from "lucide-react";
 import { CONFIG_CHANGED_EVENT, getConfig } from "@/commands";
@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Sidebar,
   SidebarContent,
@@ -174,7 +175,17 @@ export function AppSidebar({ activePath }: AppSidebarProps) {
  * cached, leaving the page unmounts its `PluginBrowser`, whose cleanup releases
  * that webview, so an in-app navigation is enough — no document reload needed.
  */
-function LeafEntry({ leaf, active, sub }: { leaf: ResolvedLeaf; active: boolean; sub: boolean }) {
+function LeafEntry({
+  leaf,
+  active,
+  sub,
+  showTooltip = true,
+}: {
+  leaf: ResolvedLeaf;
+  active: boolean;
+  sub: boolean;
+  showTooltip?: boolean;
+}) {
   const { navigate } = useRouter();
   const Icon = leaf.icon;
   const className = cn(active && "font-medium");
@@ -208,7 +219,12 @@ function LeafEntry({ leaf, active, sub }: { leaf: ResolvedLeaf; active: boolean;
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild tooltip={leaf.label} isActive={active} className={className}>
+      <SidebarMenuButton
+        asChild
+        tooltip={showTooltip ? leaf.label : undefined}
+        isActive={active}
+        className={className}
+      >
         {link}
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -231,11 +247,36 @@ function ParentEntry({
   activeChildId: string | null;
 }) {
   const { navigate } = useRouter();
-  // `null` follows the current page; a fold the user asked for is remembered
-  // until they navigate elsewhere.
+  const { state } = useSidebar();
   const [open, setOpen] = useState<boolean | null>(null);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containsActive = activeChildId !== null;
   const expanded = open ?? containsActive;
+  const collapsed = state === "collapsed";
+
+  const cancelClose = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => setPopoverOpen(false), 120);
+  };
+  useEffect(() => {
+    if (!collapsed) {
+      if (closeTimer.current) {
+        clearTimeout(closeTimer.current);
+        closeTimer.current = null;
+      }
+      setPopoverOpen(false);
+    }
+    return () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    };
+  }, [collapsed]);
 
   const onClick = () => {
     if (containsActive) {
@@ -248,37 +289,98 @@ function ParentEntry({
     if (target) navigate(target.href);
   };
 
+  const submenu = (
+    <div
+      className="flex min-w-44 flex-col"
+      onMouseEnter={cancelClose}
+      onMouseLeave={scheduleClose}
+      onClick={() => setPopoverOpen(false)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setPopoverOpen(false);
+        }
+      }}
+    >
+      <div className="text-muted-foreground px-2 pb-1 text-xs font-medium">{parent.name}</div>
+      <div className="flex flex-col gap-1">
+        {parent.children.map((child) => (
+          <LeafEntry
+            key={child.id}
+            leaf={child}
+            active={child.id === activeChildId}
+            sub={false}
+            showTooltip={false}
+          />
+        ))}
+      </div>
+    </div>
+  );
+
   const Icon = parent.icon ?? Package;
+  const trigger = (
+    <SidebarMenuButton
+      tooltip={parent.children.length === 0 ? parent.name : undefined}
+      onClick={onClick}
+      onMouseEnter={() => {
+        cancelClose();
+        if (collapsed) setPopoverOpen(true);
+      }}
+      onMouseLeave={scheduleClose}
+      onFocus={() => {
+        if (collapsed) setPopoverOpen(true);
+      }}
+      aria-haspopup={collapsed ? "menu" : undefined}
+      aria-expanded={collapsed ? popoverOpen : expanded}
+    >
+      <Icon
+        className="size-4 shrink-0"
+        style={parent.iconColor ? { color: parent.iconColor } : undefined}
+      />
+      <span className="truncate">{parent.name}</span>
+      <span
+        role="button"
+        aria-label={expanded ? "Collapse" : "Expand"}
+        aria-expanded={expanded}
+        className="hover:bg-sidebar-accent-foreground/10 ms-auto -me-1 flex size-6 shrink-0 items-center justify-center rounded-md group-data-[collapsible=icon]:hidden"
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(!expanded);
+        }}
+      >
+        <ChevronRight className={cn("size-4 transition-transform", expanded && "rotate-90")} />
+      </span>
+    </SidebarMenuButton>
+  );
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton tooltip={parent.name} onClick={onClick}>
-        <Icon
-          className="size-4 shrink-0"
-          style={parent.iconColor ? { color: parent.iconColor } : undefined}
-        />
-        <span className="truncate">{parent.name}</span>
-        <span
-          role="button"
-          aria-label={expanded ? "Collapse" : "Expand"}
-          aria-expanded={expanded}
-          className="hover:bg-sidebar-accent-foreground/10 ms-auto -me-1 flex size-6 shrink-0 items-center justify-center rounded-md group-data-[collapsible=icon]:hidden"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            setOpen(!expanded);
-          }}
-        >
-          <ChevronRight className={cn("size-4 transition-transform", expanded && "rotate-90")} />
-        </span>
-      </SidebarMenuButton>
-
-      {expanded && (
-        <SidebarMenuSub>
-          {parent.children.map((child) => (
-            <LeafEntry key={child.id} leaf={child} active={child.id === activeChildId} sub />
-          ))}
-        </SidebarMenuSub>
+      {collapsed ? (
+        <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+          <PopoverContent
+            side="right"
+            align="start"
+            sideOffset={8}
+            onMouseEnter={cancelClose}
+            onMouseLeave={scheduleClose}
+            onOpenAutoFocus={(event) => event.preventDefault()}
+          >
+            {submenu}
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <>
+          {trigger}
+          {expanded && (
+            <SidebarMenuSub>
+              {parent.children.map((child) => (
+                <LeafEntry key={child.id} leaf={child} active={child.id === activeChildId} sub />
+              ))}
+            </SidebarMenuSub>
+          )}
+        </>
       )}
     </SidebarMenuItem>
   );

@@ -2,7 +2,7 @@
 // (https://github.com/zhihui-hu/one-mail), AGPL-3.0-only.
 // See `src-tauri/one-mail-core/UPSTREAM.md` for the porting record.
 
-import { Check, FolderSearch, Loader2, Trash2 } from "lucide-react";
+import { Check, Eye, EyeOff, FolderSearch, Loader2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -56,9 +56,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { VaultEntryBadge } from "@/components/vault/vault-entry-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { oneMailErrorKey } from "@/lib/one-mail/error-key";
 import { cn } from "@/lib/utils";
+import { openVaultWindow } from "@/lib/vault-window";
 import { useOneMailPageContext } from "@/pages/one-mail/context";
 
 const CUSTOM_PROVIDER = "custom";
@@ -222,8 +225,9 @@ function toUpdateInput(form: AccountForm, accountId: number): AccountUpdateInput
   };
 }
 
-function toTestInput(form: AccountForm): AccountTestInput {
+function toTestInput(form: AccountForm, accountId: number | null): AccountTestInput {
   return {
+    accountId,
     providerKey: form.providerKey,
     email: form.email.trim(),
     authType: form.authType,
@@ -276,6 +280,7 @@ export default function AccountDialog() {
   const [discovered, setDiscovered] = useState(false);
   const [foldersTouched, setFoldersTouched] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const loadProviders = useCallback(async () => {
     setProvidersLoading(true);
@@ -304,6 +309,7 @@ export default function AccountDialog() {
     setDiscovered(false);
     setFoldersTouched(false);
     setDeleteOpen(false);
+    setShowPassword(false);
 
     if (providers.length === 0) {
       void loadProviders();
@@ -389,7 +395,9 @@ export default function AccountDialog() {
     setBusy("test");
     setFormError(null);
     try {
-      const result = await oneMailAccountTest(toTestInput(form));
+      const result = await withVaultUnlock(() =>
+        oneMailAccountTest(toTestInput(form, editing?.accountId ?? null))
+      );
       setTestResult(result);
       if (!result.imapOk) setCandidates([]);
     } catch (failure) {
@@ -405,7 +413,7 @@ export default function AccountDialog() {
     setBusy("discover");
     setFormError(null);
     try {
-      const folders = await oneMailFoldersDiscover(toDiscoveryInput(form));
+      const folders = await withVaultUnlock(() => oneMailFoldersDiscover(toDiscoveryInput(form)));
       const selectable = folders.filter((folder) => folder.selectable || folder.role === "inbox");
       setCandidates(selectable);
       // A first discovery selects every folder the server offers; a refresh
@@ -452,8 +460,8 @@ export default function AccountDialog() {
     setFormError(null);
     try {
       const account = editing
-        ? await oneMailAccountUpdate(toUpdateInput(form, editing.accountId))
-        : await oneMailAccountCreate(toCreateInput(form));
+        ? await withVaultUnlock(() => oneMailAccountUpdate(toUpdateInput(form, editing.accountId)))
+        : await withVaultUnlock(() => oneMailAccountCreate(toCreateInput(form)));
       await applyFolderSelection(account.accountId);
       await page.reloadAccounts();
       dialog.close();
@@ -469,7 +477,7 @@ export default function AccountDialog() {
     setDeleteOpen(false);
     setBusy("save");
     try {
-      await oneMailAccountRemove(editing.accountId);
+      await withVaultUnlock(() => oneMailAccountRemove(editing.accountId));
       await page.reloadAccounts();
       dialog.close();
     } catch (failure) {
@@ -480,8 +488,7 @@ export default function AccountDialog() {
   };
 
   const disabled = busy !== null;
-  const passwordRequiredForTest = editing !== null && form.password === "";
-  const testDisabled = disabled || passwordRequiredForTest || providersLoading;
+  const testDisabled = disabled || providersLoading;
   const discoveryReady = !disabled && Boolean(testResult?.imapOk);
   const folderCount = candidates.length;
 
@@ -597,16 +604,46 @@ export default function AccountDialog() {
               hint={editing ? t("oneMail.accountForm.passwordKeep") : undefined}
               error={errors.password && t(`oneMail.accountForm.validation.${errors.password}`)}
             >
-              <Input
-                id="one-mail-account-password"
-                type="password"
-                autoComplete="new-password"
-                value={form.password}
-                disabled={disabled}
-                placeholder={t("oneMail.accountForm.passwordPlaceholder")}
-                aria-invalid={errors.password ? true : undefined}
-                onChange={(event) => patch({ password: event.target.value })}
-              />
+              {editing && (
+                <VaultEntryBadge entryId={`mail:${editing.accountId}:password`} interactive />
+              )}
+              <div className="relative">
+                <Input
+                  id="one-mail-account-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  className="pr-10"
+                  value={form.password}
+                  disabled={disabled}
+                  placeholder={t("oneMail.accountForm.passwordPlaceholder")}
+                  aria-invalid={errors.password ? true : undefined}
+                  onChange={(event) => patch({ password: event.target.value })}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="absolute top-1/2 right-1.5 -translate-y-1/2"
+                  disabled={disabled}
+                  aria-label={
+                    editing && !form.password
+                      ? t("vault.badge.openHint")
+                      : showPassword
+                        ? t("oneMail.accountForm.hidePassword")
+                        : t("oneMail.accountForm.showPassword")
+                  }
+                  title={editing && !form.password ? t("vault.badge.openHint") : undefined}
+                  onClick={() => {
+                    if (editing && !form.password) {
+                      void openVaultWindow(`mail:${editing.accountId}:password`);
+                      return;
+                    }
+                    setShowPassword((current) => !current);
+                  }}
+                >
+                  {showPassword && form.password ? <EyeOff /> : <Eye />}
+                </Button>
+              </div>
             </Field>
 
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
@@ -738,11 +775,6 @@ export default function AccountDialog() {
                   size="sm"
                   variant="outline"
                   disabled={testDisabled}
-                  title={
-                    passwordRequiredForTest
-                      ? t("oneMail.accountForm.validation.passwordRequired")
-                      : undefined
-                  }
                   onClick={() => void runTest()}
                 >
                   {busy === "test" ? <Loader2 className="animate-spin" /> : <Check />}
@@ -760,11 +792,6 @@ export default function AccountDialog() {
                     ? t("oneMail.accounts.discovering")
                     : t("oneMail.accounts.discover")}
                 </Button>
-                {passwordRequiredForTest && (
-                  <span className="text-muted-foreground text-[11px]">
-                    {t("oneMail.accountForm.validation.passwordRequired")}
-                  </span>
-                )}
               </div>
 
               {testResult && (

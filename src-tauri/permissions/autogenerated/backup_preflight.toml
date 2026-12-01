@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-backup-preflight"
+description = "Enables the backup_preflight command without any pre-configured scope."
+commands.allow = ["backup_preflight"]
+
+[[permission]]
+identifier = "deny-backup-preflight"
+description = "Denies the backup_preflight command without any pre-configured scope."
+commands.deny = ["backup_preflight"]

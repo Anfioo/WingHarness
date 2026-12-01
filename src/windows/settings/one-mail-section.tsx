@@ -223,7 +223,7 @@ export function OneMailSection() {
 
           <section className="space-y-1.5 rounded-lg border px-3 py-2.5">
             <p className="text-sm">{t("oneMail.settings.dataDirHint", { path: dataDir ?? "…" })}</p>
-            <p className="text-destructive text-xs">{t("oneMail.settings.dataDirWarning")}</p>
+            <p className="text-muted-foreground text-xs">{t("oneMail.settings.vaultNotice")}</p>
           </section>
         </>
       )}

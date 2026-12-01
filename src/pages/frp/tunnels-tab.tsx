@@ -36,6 +36,7 @@ import { Switch } from "@/components/ui/switch";
 import type { SnapshotMap } from "@/hooks/use-frp-events";
 import type { FrpWorkspace } from "@/hooks/use-frp-workspace";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { formatEndpoint, formatPublicAddress } from "@/lib/frp/format";
 import { cn } from "@/lib/utils";
 
@@ -169,7 +170,9 @@ export function TunnelsTab({ workspace, onOpenServers }: TunnelsTabProps) {
   const toggleEnabled = async (tunnel: TunnelView, enabled: boolean) => {
     setBusyId(tunnel.id);
     try {
-      await runAction(() => frpTunnelUpdate(tunnel.id, toInput(tunnel, enabled)));
+      await runAction(() =>
+        withVaultUnlock(() => frpTunnelUpdate(tunnel.id, toInput(tunnel, enabled)))
+      );
       await reload();
     } catch {
       toast.error(t("frp.tunnels.updateFailed"));
@@ -182,7 +185,7 @@ export function TunnelsTab({ workspace, onOpenServers }: TunnelsTabProps) {
     if (!deleteTarget) return;
     setBusyId(deleteTarget.id);
     try {
-      await runAction(() => frpTunnelDelete(deleteTarget.id));
+      await runAction(() => withVaultUnlock(() => frpTunnelDelete(deleteTarget.id)));
       await reload();
       setDeleteTarget(null);
       toast.success(t("frp.tunnels.deleted"));

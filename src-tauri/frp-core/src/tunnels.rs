@@ -48,14 +48,32 @@ pub fn list(workspace: &Workspace, profile_id: Option<&str>) -> Vec<TunnelView> 
 }
 
 pub fn create(workspace: &mut Workspace, input: &TunnelInput) -> FrpResult<Tunnel> {
-    let tunnel = normalize(workspace, None, input)?;
+    if let TunnelOptions::Secret { secret_key, .. } = &input.options {
+        if secret_key.trim().is_empty() {
+            return Err(FrpError::invalid_input(
+                "secretKey",
+                "STCP and XTCP tunnels require a secret key.",
+            ));
+        }
+    }
+    let mut tunnel = normalize(workspace, None, input)?;
     let now = unix_now();
-    let tunnel = Tunnel {
-        id: uuid::Uuid::new_v4().to_string(),
-        created_at: now,
-        updated_at: now,
-        ..tunnel
+    let secret_key = match &tunnel.options {
+        TunnelOptions::Secret { secret_key, .. } => Some(secret_key.clone()),
+        _ => None,
     };
+    tunnel.id = uuid::Uuid::new_v4().to_string();
+    tunnel.created_at = now;
+    tunnel.updated_at = now;
+    tunnel.has_secret_key = secret_key.is_some();
+    if let Some(secret_key) = secret_key {
+        let profile_name = profile_name(workspace, &tunnel.profile_id);
+        crate::secrets::save_secret_key(&tunnel.id, &tunnel.name, &profile_name, &secret_key)?;
+        let TunnelOptions::Secret { secret_key, .. } = &mut tunnel.options else {
+            unreachable!();
+        };
+        secret_key.clear();
+    }
     bump_profile_revision(workspace, &tunnel.profile_id);
     workspace.tunnels.push(tunnel.clone());
     Ok(tunnel)
@@ -69,6 +87,31 @@ pub fn update(workspace: &mut Workspace, id: &str, input: &TunnelInput) -> FrpRe
         .ok_or_else(|| FrpError::not_found("tunnel", id))?;
     let normalized = normalize(workspace, Some(id), input)?;
     let previous_profile = workspace.tunnels[index].profile_id.clone();
+    let previous = workspace.tunnels[index].clone();
+    let (secret_update, has_secret_key) = match &normalized.options {
+        TunnelOptions::Secret { secret_key, .. } if secret_key.is_empty() => {
+            (None, previous.has_secret_key)
+        }
+        TunnelOptions::Secret { secret_key, .. } => (Some(secret_key.as_str()), true),
+        _ => (None, false),
+    };
+    if let Some(secret_key) = secret_update {
+        let owner_profile = profile_name(workspace, &normalized.profile_id);
+        crate::secrets::save_secret_key(id, &normalized.name, &owner_profile, secret_key)?;
+    } else if matches!(normalized.options, TunnelOptions::Secret { .. })
+        && !has_secret_key
+    {
+        return Err(FrpError::invalid_input(
+            "secretKey",
+            "STCP and XTCP tunnels require a secret key.",
+        ));
+    } else if !matches!(normalized.options, TunnelOptions::Secret { .. })
+        && previous.has_secret_key
+    {
+        // Only a tunnel that actually had a secret key needs the vault here;
+        // changing an ordinary TCP/UDP/HTTP tunnel must not touch it.
+        crate::secrets::clear_owner(id)?;
+    }
 
     let tunnel = &mut workspace.tunnels[index];
     tunnel.profile_id = normalized.profile_id.clone();
@@ -78,6 +121,10 @@ pub fn update(workspace: &mut Workspace, id: &str, input: &TunnelInput) -> FrpRe
     tunnel.local_ip = normalized.local_ip;
     tunnel.local_port = normalized.local_port;
     tunnel.options = normalized.options;
+    if let TunnelOptions::Secret { secret_key, .. } = &mut tunnel.options {
+        secret_key.clear();
+    }
+    tunnel.has_secret_key = has_secret_key;
     tunnel.updated_at = unix_now();
     let updated = tunnel.clone();
 
@@ -95,6 +142,7 @@ pub fn delete(workspace: &mut Workspace, id: &str) -> FrpResult<()> {
         .position(|tunnel| tunnel.id == id)
         .ok_or_else(|| FrpError::not_found("tunnel", id))?;
     let removed = workspace.tunnels.remove(index);
+    crate::secrets::clear_owner(&removed.id)?;
     bump_profile_revision(workspace, &removed.profile_id);
     Ok(())
 }
@@ -162,12 +210,6 @@ pub(crate) fn normalize_options(
                 server_name,
             },
         ) => {
-            if secret_key.trim().is_empty() {
-                return Err(FrpError::invalid_input(
-                    "secretKey",
-                    "STCP and XTCP tunnels require a secret key.",
-                ));
-            }
             let server_name = non_empty(server_name.as_deref());
             if *role == SecretRole::Visitor && server_name.is_none() {
                 return Err(FrpError::invalid_input(
@@ -242,9 +284,20 @@ fn normalize(
         local_ip: local_ip.to_string(),
         local_port: input.local_port,
         options: normalize_options(input.tunnel_type, &input.options)?,
+        has_secret_key: false,
         created_at: 0,
         updated_at: 0,
     })
+}
+
+/// The profile a tunnel belongs to, for the vault page's label.
+fn profile_name(workspace: &Workspace, profile_id: &str) -> String {
+    workspace
+        .profiles
+        .iter()
+        .find(|profile| profile.id == profile_id)
+        .map(|profile| profile.name.clone())
+        .unwrap_or_default()
 }
 
 fn bump_profile_revision(workspace: &mut Workspace, profile_id: &str) {
@@ -278,6 +331,18 @@ fn non_empty(value: Option<&str>) -> Option<String> {
 mod tests {
     use super::*;
     use crate::models::{FrpProfile, FrpProfileInput, RuntimePolicy};
+
+    fn with_vault<R>(label: &str, run: impl FnOnce() -> R) -> R {
+        let directory = crate::store::test_support::scratch(label);
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            vault_core::engine::test_support::with_engine(directory.clone(), "test-password", run)
+        }));
+        let _ = std::fs::remove_dir_all(&directory);
+        match outcome {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
 
     fn workspace() -> (Workspace, String) {
         let mut workspace = Workspace::default();
@@ -349,7 +414,8 @@ mod tests {
 
     #[test]
     fn accepts_all_six_types() {
-        let (mut workspace, profile_id) = workspace();
+        with_vault("frp-tunnels-six", || {
+            let (mut workspace, profile_id) = workspace();
 
         let tcp = create(&mut workspace, &port_input(&profile_id, "tcp", 6000)).expect("tcp");
         assert_eq!(tcp.tunnel_type, TunnelType::Tcp);
@@ -400,9 +466,19 @@ mod tests {
             .find(|tunnel| tunnel.name == "secret-ssh")
             .expect("secret tunnel");
         match &secret.options {
-            TunnelOptions::Secret { secret_key, .. } => assert_eq!(secret_key, "shared-key"),
+            // The value moved to the vault; the stored shape keeps it empty.
+            TunnelOptions::Secret { secret_key, .. } => assert!(secret_key.is_empty()),
             other => panic!("unexpected options: {other:?}"),
         }
+        assert!(secret.has_secret_key);
+        assert_eq!(
+            crate::secrets::secret_key(&secret.id)
+                .expect("vault read")
+                .as_deref()
+                .map(String::as_str),
+            Some("shared-key")
+        );
+        });
     }
 
     #[test]
@@ -450,6 +526,7 @@ mod tests {
 
     #[test]
     fn rejects_secret_tunnels_without_key_or_server_name() {
+        with_vault("frp-tunnels-secret-rules", || {
         let (mut workspace, profile_id) = workspace();
 
         let mut no_key = secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None);
@@ -470,6 +547,7 @@ mod tests {
             &secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None)
         )
         .is_ok());
+        });
     }
 
     #[test]
@@ -487,6 +565,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_names_within_a_profile() {
+        with_vault("frp-tunnels-duplicate-names", || {
         let (mut workspace, profile_id) = workspace();
         create(&mut workspace, &port_input(&profile_id, "ssh", 6000)).expect("create");
 
@@ -522,10 +601,12 @@ mod tests {
         let edit = port_input(&profile_id, "ssh", 6002);
         let updated = update(&mut workspace, &tunnel_id, &edit).expect("update");
         assert_eq!(updated.options, TunnelOptions::Port { remote_port: 6002 });
+        });
     }
 
     #[test]
     fn changes_bump_the_profile_revision() {
+        with_vault("frp-tunnels-revision", || {
         let (mut workspace, profile_id) = workspace();
         let created = create(&mut workspace, &port_input(&profile_id, "ssh", 6000)).expect("create");
         assert_eq!(profile_revision(&workspace, &profile_id), 1);
@@ -541,10 +622,69 @@ mod tests {
         delete(&mut workspace, &created.id).expect("delete");
         assert_eq!(profile_revision(&workspace, &profile_id), 3);
         assert!(workspace.tunnels.is_empty());
+        });
+    }
+
+    #[test]
+    fn update_keeps_an_omitted_secret_key_and_clears_it_on_type_change() {
+        with_vault("frp-tunnels-secret-update", || {
+            let (mut workspace, profile_id) = workspace();
+            let created = create(
+                &mut workspace,
+                &secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None),
+            )
+            .expect("create");
+
+            // A blank field keeps the stored key.
+            let mut edit = secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None);
+            edit.options = TunnelOptions::Secret {
+                secret_key: String::new(),
+                role: SecretRole::Server,
+                server_name: None,
+            };
+            let updated = update(&mut workspace, &created.id, &edit).expect("update");
+            assert!(updated.has_secret_key);
+            assert_eq!(
+                crate::secrets::secret_key(&created.id)
+                    .expect("read")
+                    .as_deref()
+                    .map(String::as_str),
+                Some("shared-key")
+            );
+
+            // A non-empty field replaces it.
+            let mut replaced = secret_input(&profile_id, TunnelType::Stcp, SecretRole::Server, None);
+            replaced.options = TunnelOptions::Secret {
+                secret_key: "new-key".to_string(),
+                role: SecretRole::Server,
+                server_name: None,
+            };
+            update(&mut workspace, &created.id, &replaced).expect("replace");
+            assert_eq!(
+                crate::secrets::secret_key(&created.id)
+                    .expect("read")
+                    .as_deref()
+                    .map(String::as_str),
+                Some("new-key")
+            );
+
+            // Switching to a port tunnel drops the entry.
+            let updated = update(
+                &mut workspace,
+                &created.id,
+                &port_input(&profile_id, "secret-ssh", 6000),
+            )
+            .expect("switch");
+            assert!(!updated.has_secret_key);
+            assert!(crate::secrets::secret_key(&created.id)
+                .expect("read")
+                .is_none());
+        });
     }
 
     #[test]
     fn moving_a_tunnel_bumps_both_profiles() {
+        with_vault("frp-tunnels-move", || {
         let (mut workspace, profile_id) = workspace();
         let other = crate::profiles::create(
             &mut workspace,
@@ -571,6 +711,7 @@ mod tests {
 
         assert_eq!(profile_revision(&workspace, &profile_id), before.0 + 1);
         assert_eq!(profile_revision(&workspace, &other.id), before.1 + 1);
+        });
     }
 
     #[test]

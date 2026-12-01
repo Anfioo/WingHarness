@@ -98,6 +98,8 @@ WingHarness 源自作者自己的私有工作流应用
 | [clash-verge-rev](https://github.com/clash-verge-rev/clash-verge-rev) | GPL-3.0-only | Clash 页面的设计；`prism-core` 本身是第一方代码，建立在 `clash-prism-extension` crate 之上 |
 | [Rust-Frp](https://github.com/Nu0vo1212/Rust-Frp) | Apache-2.0 | FRP 协议与进程行为 |
 | [Zephyr](https://github.com/Juwan-Hwang/Zephyr) | MIT | Mihomo GUI 设计 |
+| [nest-unzip](https://github.com/LingLingDayo/nest-unzip) | 无许可证 | 归档解压行为：嵌套深度、按父目录跳过同级包、回滚、进度 |
+| [Zinnia](https://github.com/BurntToasters/Zinnia) | MPL-2.0 | Windows 经典右键菜单布局、argv 路由、多选交接 |
 
 ## 移植检查清单
 
@@ -137,3 +139,4 @@ WingHarness 源自作者自己的私有工作流应用
 | 2026-11-18 | Argus 0.3.4（`709b26d3`，AGPL-3.0-or-later）移植为 `src-tauri/argus-core` 与 `src-tauri/argus-service`，服务于 `/task-manager` 任务管理器页面。移植发生在本仓切换为 AGPL-3.0-only 之后，因此移植代码保留其 AGPL 声明，合并作品以 AGPL-3.0-only 分发；仓库内 GPL-3.0-only 上游（MangoDisk、TizuMark）仍保留各自声明，按 GPLv3 §13 并入。PawnIO 驱动、传感器、任务管理器替换、管理员助手、句柄查询以及规则与文件占用模块均未移植；启动项、连接与历史模块后来为页面的新标签补移植。新增 `argus-core/UPSTREAM.md`、`argus-service/UPSTREAM.md` 与成对的功能文档 `docs/features/TASK_MANAGER.md` / `.zh-CN.md`。 |
 | 2026-11-18 | OneMail 0.1.0（`181ccb6`，AGPL-3.0-only）移植为 `src-tauri/one-mail-core` 与 `/one-mail` 页面；新增 `one-mail-core/UPSTREAM.md` 与成对的功能文档 `docs/features/ONE_MAIL.md` / `.zh-CN.md`。OAuth、Gmail/Graph 同步、AI、备份与后台 supervisor 未移植。 |
 | 2026-11-22 | mise_gui 1.0.8（`db111d7`，MIT）移植为 `src-tauri/mise-core` 与 `/mise` 环境管理页面；新增 `mise-core/UPSTREAM.md`、`licenses/mise_gui-LICENSE.txt` 与成对的功能文档 `docs/features/MISE.md` / `.zh-CN.md`。Dart 服务层重写为 Rust，Flutter 界面重写为 React；GUI 自更新、应用自更新、窗口 chrome、托盘、Mock、Dart 测试、配置监听、登录 shell 探测与旧数据迁移均未移植。 |
+| 2026-12-01 | 归档：nest-unzip（无许可证）与 Zinnia（MPL-2.0）登记为**仅参考**。只参考了解压行为、经典右键菜单布局、argv 路由与多选交接；`src-tauri/archive-core` 与 `/archive` 页面为第一方代码，因此 `THIRD_PARTY_NOTICES.md` 不变。新增成对的功能文档 `docs/features/ARCHIVE.md` / `.zh-CN.md`。 |

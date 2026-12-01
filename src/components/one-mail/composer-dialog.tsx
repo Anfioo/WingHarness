@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { oneMailErrorKey } from "@/lib/one-mail/error-key";
 import { markdownToEmail } from "@/lib/one-mail/mail-markdown";
 import { useOneMailPageContext } from "@/pages/one-mail/context";
@@ -258,22 +259,25 @@ export default function ComposerDialog() {
 
     setBusy("send");
     const parts = markdownToEmail(current.body);
+    const accountId = current.accountId;
     try {
-      const result = await composer.send({
-        outboxId: composer.draft?.outboxId ?? null,
-        accountId: current.accountId,
-        composeKind: composer.draft?.composeKind ?? composer.mode,
-        relatedMessageId: composer.draft?.relatedMessageId ?? null,
-        to: current.to.list,
-        cc: current.cc.list,
-        bcc: current.bcc.list,
-        subject: current.subject,
-        bodyText: parts.text,
-        bodyHtml: parts.html,
-        attachments: current.attachments,
-        inReplyTo: composer.draft?.inReplyTo ?? null,
-        referencesHeader: composer.draft?.referencesHeader ?? null,
-      });
+      const result = await withVaultUnlock(() =>
+        composer.send({
+          outboxId: composer.draft?.outboxId ?? null,
+          accountId,
+          composeKind: composer.draft?.composeKind ?? composer.mode,
+          relatedMessageId: composer.draft?.relatedMessageId ?? null,
+          to: current.to.list,
+          cc: current.cc.list,
+          bcc: current.bcc.list,
+          subject: current.subject,
+          bodyText: parts.text,
+          bodyHtml: parts.html,
+          attachments: current.attachments,
+          inReplyTo: composer.draft?.inReplyTo ?? null,
+          referencesHeader: composer.draft?.referencesHeader ?? null,
+        })
+      );
       toast.success(t("oneMail.compose.sent"));
       if (result.warning) toast.warning(t("oneMail.compose.warningAppend"));
     } catch (failure) {

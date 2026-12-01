@@ -1,11 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
-import { Eye, EyeOff, FolderOpen, KeyRound, Loader2 } from "lucide-react";
+import { Eye, EyeOff, FolderOpen, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiReadTextFile } from "@/commands/services/api-client";
-import { serverProfileCreate, serverProfileUpdate } from "@/commands/services/servers";
+import {
+  serverProfileCreate,
+  serverProfileUpdate,
+  serverSecretClear,
+} from "@/commands/services/servers";
 import type {
   AuthKind,
+  SecretKind,
   ServerProfile,
   ServerProfileInput,
 } from "@/commands/services/servers/types";
@@ -28,12 +33,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { VaultEntryBadge } from "@/components/vault/vault-entry-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { isVaultLocked, withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
+import { openVaultWindow } from "@/lib/vault-window";
 
 const DEFAULT_PORT = 22;
 
-type FieldName = "name" | "host" | "port" | "username" | "privateKey";
+type SecretField = SecretKind | "privateKey";
+
+type FieldName = "name" | "host" | "port" | "username" | "privateKey" | "password";
 
 type FieldErrors = Partial<Record<FieldName, string>>;
 
@@ -44,6 +54,8 @@ export type ServerFormDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** Called after the profile was saved. */
   onSaved: (profile: ServerProfile) => void;
+  /** Called after a stored secret was cleared, so the caller can reload. */
+  onCleared?: () => void;
 };
 
 function FieldError({ message }: { message?: string }) {
@@ -54,11 +66,20 @@ function FieldError({ message }: { message?: string }) {
 /**
  * Create / edit dialog for a server profile.
  *
- * Credentials travel inside the profile and are saved to `servers.json` in
- * plain text, so a single command persists everything. The password fields
- * start masked and can be revealed with the eye button.
+ * Credentials are write-only: the vault holds them and the form only ever
+ * learns whether one exists (`hasPassword`, `hasPrivateKey`, `hasPassphrase`).
+ * Editing starts with empty secret fields, an empty value keeps the stored
+ * secret, and a typed value replaces it. The password and passphrase can be
+ * removed with `serverSecretClear`; a private key is removed by saving an empty
+ * field, because `serverSecretClear` has no key kind.
  */
-export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: ServerFormDialogProps) {
+export function ServerFormDialog({
+  open,
+  profile,
+  onOpenChange,
+  onSaved,
+  onCleared,
+}: ServerFormDialogProps) {
   const { t } = useAppTranslation();
 
   const [name, setName] = useState("");
@@ -71,11 +92,17 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
   const [passphrase, setPassphrase] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showPassphrase, setShowPassphrase] = useState(false);
+  const [cleared, setCleared] = useState<Record<SecretField, boolean>>({
+    password: false,
+    passphrase: false,
+    privateKey: false,
+  });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
 
   // Reset only when the dialog opens for a profile: a parent refresh while the
-  // dialog stands must not wipe what the user is typing.
+  // dialog stands must not wipe what the user is typing. Secret fields always
+  // start empty; the vault never hands their values to this form.
   useEffect(() => {
     if (!open) return;
     setName(profile?.name ?? "");
@@ -83,16 +110,29 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
     setPort(String(profile?.port ?? DEFAULT_PORT));
     setUsername(profile?.username ?? "");
     setAuthKind(profile?.authKind ?? "password");
-    setPrivateKey(profile?.privateKey ?? "");
-    setPassword(profile?.password ?? "");
-    setPassphrase(profile?.passphrase ?? "");
+    setPrivateKey("");
+    setPassword("");
+    setPassphrase("");
     setShowPassword(false);
     setShowPassphrase(false);
+    setCleared({ password: false, passphrase: false, privateKey: false });
     setErrors({});
     setBusy(false);
+    // Reset only when a different profile opens; a parent refresh must not
+    // overwrite the fields the user is editing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, profile?.id]);
 
+  const editing = profile !== null;
+  const hasPassword = (profile?.hasPassword ?? false) && !cleared.password;
+  const hasPassphrase = (profile?.hasPassphrase ?? false) && !cleared.passphrase;
+  const hasPrivateKey = (profile?.hasPrivateKey ?? false) && !cleared.privateKey;
+  const passwordEntry = profile ? `servers:${profile.id}:password` : undefined;
+  const passphraseEntry = profile ? `servers:${profile.id}:passphrase` : undefined;
+  const privateKeyEntry = profile ? `servers:${profile.id}:privateKey` : undefined;
+
   const describeFailure = (error: unknown) => {
+    if (isVaultLocked(error)) return t("vault.error.locked");
     const key = serverErrorCodeKey(error);
     return key ? t(key, { defaultValue: errorText(error) }) : errorText(error);
   };
@@ -108,12 +148,38 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
       next.port = t("servers.form.validation.portInvalid");
     }
 
-    if (authKind === "privateKey" && !privateKey.trim()) {
-      next.privateKey = t("servers.form.validation.privateKeyRequired");
+    // Only a new profile needs a secret up front: an edit leaves the field
+    // empty to keep what the vault already holds, and the engine rejects a
+    // profile that would end up with no credential for its auth kind.
+    if (authKind === "privateKey") {
+      if (!privateKey.trim() && !editing) {
+        next.privateKey = t("servers.form.validation.privateKeyRequired");
+      }
+    } else if (!password.trim() && !editing) {
+      next.password = t("servers.form.validation.passwordRequired");
     }
 
     setErrors(next);
     return Object.keys(next).length === 0;
+  };
+
+  const clearSecret = async (kind: SecretKind) => {
+    if (!profile || busy) return;
+    setBusy(true);
+    try {
+      await withVaultUnlock(() => serverSecretClear(profile.id, kind));
+      setCleared((current) => ({ ...current, [kind]: true }));
+      if (kind === "password") setPassword("");
+      else setPassphrase("");
+      toast.success(
+        t("servers.form.secretCleared", { defaultValue: "The stored secret was removed." })
+      );
+      onCleared?.();
+    } catch (error) {
+      toast.error(describeFailure(error));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const browseKey = async () => {
@@ -144,18 +210,24 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
       port: Number(port.trim()),
       username: username.trim(),
       authKind,
-      privateKey: authKind === "privateKey" ? privateKey || null : null,
+      // An empty string clears the vault entry; null keeps it.
+      privateKey:
+        authKind === "privateKey"
+          ? privateKey || (cleared.privateKey ? "" : null)
+          : cleared.privateKey
+            ? ""
+            : null,
       password: password || null,
-      passphrase: passphrase || null,
+      passphrase: authKind === "privateKey" ? passphrase || null : null,
       terminalType: profile?.terminalType ?? null,
       note: profile?.note ?? null,
       color: profile?.color ?? null,
     };
 
     try {
-      const saved = profile
-        ? await serverProfileUpdate(profile.id, input)
-        : await serverProfileCreate(input);
+      const saved = await withVaultUnlock(() =>
+        profile ? serverProfileUpdate(profile.id, input) : serverProfileCreate(input)
+      );
       setPassword("");
       setPassphrase("");
       setBusy(false);
@@ -166,8 +238,6 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
       setBusy(false);
     }
   };
-
-  const editing = profile !== null;
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
@@ -180,8 +250,7 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
           </DialogTitle>
           <DialogDescription>
             {t("servers.form.description", {
-              defaultValue:
-                "Credentials and the private key are stored in plain text in servers.json.",
+              defaultValue: "Credentials are stored in this machine's encrypted vault.",
             })}
           </DialogDescription>
         </DialogHeader>
@@ -260,18 +329,47 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
             <>
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="server-form-key">{t("servers.form.privateKey")}</Label>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    aria-label={t("servers.form.browse", { defaultValue: "Browse" })}
-                    title={t("servers.form.browse", { defaultValue: "Browse" })}
-                    onClick={() => void browseKey()}
-                  >
-                    <FolderOpen />
-                    {t("servers.form.browse", { defaultValue: "Browse" })}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="server-form-key">{t("servers.form.privateKey")}</Label>
+                    {hasPrivateKey && <VaultEntryBadge entryId={privateKeyEntry} interactive />}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {hasPrivateKey && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        aria-label={t("vault.badge.openHint")}
+                        title={t("vault.badge.openHint")}
+                        onClick={() => void openVaultWindow(privateKeyEntry)}
+                      >
+                        <Eye />
+                      </Button>
+                    )}
+                    {hasPrivateKey && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        disabled={busy}
+                        onClick={() => setCleared((current) => ({ ...current, privateKey: true }))}
+                      >
+                        <Trash2 />
+                        {t("servers.form.clearSecret", { defaultValue: "Clear" })}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="xs"
+                      aria-label={t("servers.form.browse", { defaultValue: "Browse" })}
+                      title={t("servers.form.browse", { defaultValue: "Browse" })}
+                      onClick={() => void browseKey()}
+                    >
+                      <FolderOpen />
+                      {t("servers.form.browse", { defaultValue: "Browse" })}
+                    </Button>
+                  </div>
                 </div>
                 <Textarea
                   id="server-form-key"
@@ -280,14 +378,51 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
                   value={privateKey}
                   aria-invalid={errors.privateKey ? true : undefined}
                   onChange={(event) => setPrivateKey(event.target.value)}
-                  placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+                  placeholder={
+                    hasPrivateKey
+                      ? "••••••"
+                      : t("servers.form.privateKeyPlaceholder", {
+                          defaultValue: "-----BEGIN OPENSSH PRIVATE KEY-----",
+                        })
+                  }
                   spellCheck={false}
                 />
                 <FieldError message={errors.privateKey} />
+                {cleared.privateKey && editing && !privateKey.trim() && (
+                  <p className="text-muted-foreground text-xs">
+                    {t("servers.form.privateKeyWillClear", {
+                      defaultValue: "The saved private key is removed when you save.",
+                    })}
+                  </p>
+                )}
+                {editing && hasPrivateKey && (
+                  <p className="text-muted-foreground text-xs">
+                    {t("servers.form.secretKeepHint", {
+                      defaultValue: "Leave blank to keep the saved private key.",
+                    })}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="server-form-passphrase">{t("servers.form.passphrase")}</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="server-form-passphrase">{t("servers.form.passphrase")}</Label>
+                    {hasPassphrase && <VaultEntryBadge entryId={passphraseEntry} interactive />}
+                  </div>
+                  {hasPassphrase && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      disabled={busy}
+                      onClick={() => void clearSecret("passphrase")}
+                    >
+                      <Trash2 />
+                      {t("servers.form.clearSecret", { defaultValue: "Clear" })}
+                    </Button>
+                  )}
+                </div>
                 <div className="relative">
                   <Input
                     id="server-form-passphrase"
@@ -295,6 +430,7 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
                     value={passphrase}
                     autoComplete="new-password"
                     className="pr-10"
+                    placeholder={hasPassphrase ? "••••••" : undefined}
                     onChange={(event) => setPassphrase(event.target.value)}
                   />
                   <Button
@@ -303,21 +439,52 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
                     size="icon-xs"
                     className="absolute top-1/2 right-1.5 -translate-y-1/2"
                     aria-label={
-                      showPassphrase
-                        ? t("servers.form.hideSecret", { defaultValue: "Hide secret" })
-                        : t("servers.form.showSecret", { defaultValue: "Show secret" })
+                      hasPassphrase && !passphrase
+                        ? t("vault.badge.openHint")
+                        : showPassphrase
+                          ? t("servers.form.hideSecret", { defaultValue: "Hide secret" })
+                          : t("servers.form.showSecret", { defaultValue: "Show secret" })
                     }
-                    onClick={() => setShowPassphrase((current) => !current)}
+                    title={hasPassphrase && !passphrase ? t("vault.badge.openHint") : undefined}
+                    onClick={() => {
+                      if (hasPassphrase && !passphrase) {
+                        void openVaultWindow(passphraseEntry);
+                        return;
+                      }
+                      setShowPassphrase((current) => !current);
+                    }}
                   >
                     {showPassphrase ? <EyeOff /> : <Eye />}
                   </Button>
                 </div>
-                <p className="text-muted-foreground text-xs">{t("servers.form.testHint")}</p>
+                <p className="text-muted-foreground text-xs">
+                  {t("servers.form.vaultHint", {
+                    defaultValue:
+                      "The secret is stored in the encrypted vault; leave blank to keep it.",
+                  })}
+                </p>
               </div>
             </>
           ) : (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="server-form-password">{t("servers.form.password")}</Label>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="server-form-password">{t("servers.form.password")}</Label>
+                  {hasPassword && <VaultEntryBadge entryId={passwordEntry} interactive />}
+                </div>
+                {hasPassword && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    disabled={busy}
+                    onClick={() => void clearSecret("password")}
+                  >
+                    <Trash2 />
+                    {t("servers.form.clearSecret", { defaultValue: "Clear" })}
+                  </Button>
+                )}
+              </div>
               <div className="relative">
                 <Input
                   id="server-form-password"
@@ -325,6 +492,7 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
                   value={password}
                   autoComplete="new-password"
                   className="pr-10"
+                  placeholder={hasPassword ? "••••••" : undefined}
                   onChange={(event) => setPassword(event.target.value)}
                 />
                 <Button
@@ -333,16 +501,30 @@ export function ServerFormDialog({ open, profile, onOpenChange, onSaved }: Serve
                   size="icon-xs"
                   className="absolute top-1/2 right-1.5 -translate-y-1/2"
                   aria-label={
-                    showPassword
-                      ? t("servers.form.hideSecret", { defaultValue: "Hide secret" })
-                      : t("servers.form.showSecret", { defaultValue: "Show secret" })
+                    hasPassword && !password
+                      ? t("vault.badge.openHint")
+                      : showPassword
+                        ? t("servers.form.hideSecret", { defaultValue: "Hide secret" })
+                        : t("servers.form.showSecret", { defaultValue: "Show secret" })
                   }
-                  onClick={() => setShowPassword((current) => !current)}
+                  title={hasPassword && !password ? t("vault.badge.openHint") : undefined}
+                  onClick={() => {
+                    if (hasPassword && !password) {
+                      void openVaultWindow(passwordEntry);
+                      return;
+                    }
+                    setShowPassword((current) => !current);
+                  }}
                 >
                   {showPassword ? <EyeOff /> : <Eye />}
                 </Button>
               </div>
-              <p className="text-muted-foreground text-xs">{t("servers.form.testHint")}</p>
+              <p className="text-muted-foreground text-xs">
+                {t("servers.form.vaultHint", {
+                  defaultValue:
+                    "The secret is stored in the encrypted vault; leave blank to keep it.",
+                })}
+              </p>
             </div>
           )}
 

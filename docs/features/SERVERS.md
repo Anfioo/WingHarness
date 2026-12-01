@@ -134,17 +134,23 @@ because nothing batches it.
 └── known_hosts.json   # { version: 1, records: { <profileId>: HostKeyRecord } }
 ```
 
-**Passwords, passphrases and private keys are stored in clear text inside
-`servers.json`.** The files are written atomically (`servers.json.tmp`,
-`sync_all`, rename under a process-wide lock) and an unparseable file is moved
-aside to `servers.json.bak-<unix>` and replaced with defaults, but the contents
-are not encrypted, and the UI can reveal them. The OS keyring is used **only** to
-read v1 secrets during the one-time migration to format v2.
+`servers.json` holds no secret. Passwords, passphrases and inline private keys
+live in the credential vault (`servers` module, keyed by profile id), and each
+profile carries `hasPassword` / `hasPassphrase` / `hasPrivateKey` instead. The UI
+masks the fields; editing a profile leaves an empty box to keep the stored value
+and accepts a value to replace it or an explicit clear. Neither the list response
+nor the file ever contains a secret. The vault is unlocked through the global
+dialog when a connection, a copy or a secret write needs it; a locked vault
+returns `vault-locked` and the caller retries once after unlocking. Deleting a
+profile removes its vault entries with it.
 
-Several strings in the current code still claim the opposite — the setup comment
-in `lib.rs`, the route description and the `servers.subtitle` translation all say
-credentials go to the system keychain. Fix or remove them when porting; do not
-carry the claim into a new app.
+The OS keyring is read only by the one-time v1 migration: a v1 entry is moved
+into the vault and then removed from the keychain. A v1 `privateKeyPath` file is
+read into the vault but left on disk.
+
+The files are written atomically (`servers.json.tmp`, `sync_all`, rename under a
+process-wide lock); an unparseable file is moved aside to
+`servers.json.bak-<unix>` and replaced with defaults.
 
 Host keys are a per-profile trust-on-first-use record: `SHA256:<base64>` plus
 algorithm, host, port and the time it was trusted.

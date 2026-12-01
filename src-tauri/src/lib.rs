@@ -1,4 +1,5 @@
 mod argus;
+pub mod autostart;
 pub mod ccs;
 mod codeg;
 mod commands;
@@ -11,17 +12,112 @@ pub mod proc;
 pub mod projects;
 mod sidebar;
 mod theme;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
+
+// The three development plugins are referenced only in debug builds, so Cargo's
+// unused-dependency lint reports them in a release build. Naming them here
+// satisfies the lint without keeping any of their code in the binary.
+#[cfg(not(debug_assertions))]
+use tauri_plugin_devdeck as _;
+#[cfg(not(debug_assertions))]
+use tauri_plugin_devtools as _;
+#[cfg(not(debug_assertions))]
+use tauri_plugin_pilot as _;
+
+/// Build the `main` window from its `tauri.conf.json` record. It is declared
+/// with `create: false` because a restore boot must not mount it at all; in
+/// normal mode the setup hook builds it once the restore marker is ruled out.
+fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
+    if let Some(config) = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .cloned()
+    {
+        tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
+    }
+    Ok(())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
+    // Development-only instrumentation: the resource monitor, CrabNebula
+    // DevTools and the tauri-pilot bridge. Registration is what keeps them out
+    // of release builds — nothing here is referenced when debug assertions are
+    // off, so the linker leaves all three crates out of the binary. `devtools`
+    // is initialised before the builder because it installs the tracing
+    // subscriber the plugin reads from.
+    #[cfg(debug_assertions)]
+    let devtools = tauri_plugin_devtools::init();
+
+    let builder = tauri::Builder::default();
+
+    #[cfg(debug_assertions)]
+    let builder = builder
+        .plugin(devtools)
+        .plugin(tauri_plugin_devdeck::init())
+        .plugin(tauri_plugin_pilot::init());
+
+    let builder = builder
         .setup(|app| {
             // Hand the std-only modules the real config directory, so they do
             // not have to guess at `%APPDATA%`. MCP Hub hangs its own files off
             // `config::dir()/.mcphub` on demand — no separate init.
-            if let Ok(dir) = app.path().app_config_dir() {
+            let config_dir = app.path().app_config_dir().ok();
+            if let Some(dir) = config_dir {
                 config::init(dir);
+                // The backup engine resolves its own directory first: a
+                // pending restore marker means this boot hands the data
+                // directory to the restore window and skips every module, so
+                // nothing below may initialize and `main` must not exist.
+                let backup_dir = config::dir().join("backup");
+                backup_core::init(backup_dir.clone());
+                if backup_core::startup::initialize(&backup_dir) {
+                    // The tray popup and preview windows would mount their
+                    // pages, and those pages call modules that must not run
+                    // during a restore.
+                    for label in ["tray-menu", "preview"] {
+                        if let Some(window) = app.get_webview_window(label) {
+                            let _ = window.destroy();
+                        }
+                    }
+                    commands::backup::open_restore_window(app.handle())?;
+                    return Ok(());
+                }
+                // `main` is declared with `create: false`: it is built here,
+                // in normal mode only, once the restore marker is ruled out.
+                create_main_window(app)?;
+                // The credential vault keeps `vault.whv` under
+                // `<data dir>/vault`. It must be initialized before any module
+                // state: the server, mail, database and FRP engines read their
+                // secrets through its global handle. The idle timeout passed
+                // here is only the startup fallback; the status command reads
+                // the current value from `config.json` on every call.
+                vault_core::engine::init(
+                    config::dir().join("vault"),
+                    config::load().vault.auto_lock_minutes,
+                );
+                // The idle-lock task is the only timer: every 30 seconds it asks
+                // the engine whether the configured timeout has elapsed. The
+                // config is re-read each tick so a settings change applies
+                // without a restart. The engine reports `false` while locked.
+                let lock_app = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                        let minutes = config::load().vault.auto_lock_minutes;
+                        if let Some(engine) = vault_core::engine::try_global() {
+                            if engine.idle_check(minutes).unwrap_or(false) {
+                                let _ = lock_app.emit(
+                                    "vault:locked",
+                                    serde_json::json!({ "reason": "idle" }),
+                                );
+                            }
+                        }
+                    }
+                });
                 // The task manager keeps `settings.json` under `<data dir>/argus`,
                 // so the whole feature moves with the data directory like the
                 // others. The state owns the sampler thread; exit stops it.
@@ -82,7 +178,7 @@ pub fn run() {
                 // between machines as a unit, like the features above.
                 let _ = systools_core::paths::CONFIG_DIR.set(config::dir().join("systools"));
                 // The server manager keeps its profiles and known-host records
-                // under `<data dir>/server`; credentials go to the OS keychain
+                // under `<data dir>/server`; credentials go to the vault
                 // instead, so this directory is safe to copy between machines.
                 let _ = server_core::paths::CONFIG_DIR.set(config::dir().join("server"));
                 // The FRP console keeps `frp.json`, one generated `frpc.toml`
@@ -101,6 +197,36 @@ pub fn run() {
                 // The ports page keeps `settings.json` under `<data dir>/ports`,
                 // so the whole feature moves with the data directory.
                 let _ = ports_core::paths::CONFIG_DIR.set(config::dir().join("ports"));
+                // The archive page keeps `settings.json` under `<data dir>/archive`,
+                // for the same reason. The state owns the task queue and the
+                // settings snapshot; the integration switch is restored below.
+                let _ = archive_core::paths::CONFIG_DIR.set(config::dir().join("archive"));
+                app.manage(archive_core::ArchiveState::new(app.handle().clone()));
+                // A cold start through a shell verb carries the paths in argv.
+                // The plugin's own args[0] is the executable, so it is dropped.
+                archive_core::launch::accept_args(
+                    app.handle().clone(),
+                    std::env::args().skip(1).collect(),
+                );
+                // `integrationEnabled` is the desired state: rewrite the keys on
+                // every start so an upgrade or reinstall cannot silently lose
+                // them. Best effort — a locked-down registry must not stop the
+                // app from starting.
+                let archive_integration_enabled = {
+                    let state = app.state::<archive_core::ArchiveState>();
+                    let settings = state
+                        .settings
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    let enabled = settings.integration_enabled;
+                    drop(settings);
+                    enabled
+                };
+                if archive_integration_enabled {
+                    if let Err(error) = archive_core::integration::set_enabled(true) {
+                        eprintln!("archive_integration_restore_failed error={error}");
+                    }
+                }
                 // The environment page keeps `history.json` and `scan_dirs.json`
                 // under `<data dir>/mise`. The host data directory is published
                 // too: the runtime probe looks for the app's own Scoop shims
@@ -143,6 +269,10 @@ pub fn run() {
                 // `frpc` children outlive an abnormal exit; reap the ones a
                 // previous run recorded before this one can spawn new ones.
                 frp_core::orphan::cleanup_startup();
+            } else {
+                // Data directory unavailable: still show a window instead of
+                // starting with no UI at all.
+                create_main_window(app)?;
             }
             // Registered unconditionally: the page must open (and say the data
             // directory is unavailable) rather than fail to resolve state.
@@ -162,8 +292,13 @@ pub fn run() {
             // 供应商、补官方条目。
             ccs::settings::ensure_initialized();
             tauri::async_runtime::block_on(ccs::seed::init());
+            // Last, so every module the startup run may start already has its
+            // directory and state. The call only schedules the run: it returns
+            // immediately and waits out its initial delay on the async runtime.
+            autostart::startup::spawn(app.handle().clone());
             Ok(())
         })
+        .manage(commands::backup::BackupState::default())
         .manage(commands::updater::UpdateDownloadState::default())
         .manage(commands::claude_chat::ClaudeRuns::default())
         .manage(codeg::server::CodegState::default())
@@ -178,12 +313,20 @@ pub fn run() {
                 .with_denylist(&["tray-menu", "preview"])
                 .build(),
         )
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // A second copy started by the login entry must not bring the main
+            // window forward: the first copy may still be hidden in the tray.
+            if crate::autostart::args_request_autostart(&args) {
+                return;
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_focus();
                 let _ = window.unminimize();
                 let _ = window.show();
             }
+            // The shell hands every selected file its own invocation; the
+            // plugin forwards argv with the executable at index 0.
+            archive_core::launch::accept_args(app.clone(), args.into_iter().skip(1).collect());
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -195,7 +338,18 @@ pub fn run() {
     #[cfg(not(debug_assertions))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
-    let _builder = all_commands!(builder);
+    let _builder = all_commands!(builder).on_window_event(|window, event| {
+        // The vault window's viewing session lives exactly as long as the
+        // window. The vault itself may stay unlocked for the modules, so this
+        // only ends the session rather than locking it.
+        if matches!(event, tauri::WindowEvent::Destroyed) {
+            if let Some(vault) = vault_core::engine::try_global() {
+                if vault.end_session(window.label()) {
+                    let _ = window.app_handle().emit("vault:changed", serde_json::json!({}));
+                }
+            }
+        }
+    });
     let app = _builder
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
@@ -208,6 +362,9 @@ pub fn run() {
             // The sampler thread is owned by the task manager page; leaving it
             // running would keep sampling after the window is gone.
             argus::shutdown(app);
+            // The archive queue owns 7-Zip children and their worker threads;
+            // they must not outlive the window.
+            archive_core::shutdown(app);
             if let Some(moin) = app.try_state::<moin_core::MoinState>() {
                 moin_core::shutdown(&moin);
             }
@@ -259,6 +416,18 @@ pub fn run() {
             // the port it holds would fail the next start.
             if app.try_state::<codeg::server::CodegState>().is_some() {
                 codeg::server::shutdown(app);
+            }
+            // A create task holds scratch files and an open archive: asking
+            // it to stop lets it delete them before the process goes.
+            if let Some(backup) = app.try_state::<commands::backup::BackupState>() {
+                backup.cancel_running();
+            }
+            // The vault holds the derived key and the decrypted entries in
+            // memory. Clearing them on the way out keeps the process from
+            // exiting with them resident; the remembered key in the OS keychain
+            // is deliberately kept.
+            if let Some(vault) = vault_core::engine::try_global() {
+                let _ = vault.lock(false);
             }
         }
     });

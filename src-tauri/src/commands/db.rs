@@ -183,8 +183,8 @@ pub fn db_sources(
         .map(|source| SourceView {
             connected: manager.is_connected(&source.id),
             // The engine never exposes a stored password, so the list can only
-            // say one exists; the data source says whether it would be used.
-            has_saved_password: source.save_password,
+            // say one exists; the vault is the source of truth for that.
+            has_saved_password: manager.has_saved_password(&source.id),
             source,
         })
         .collect())

@@ -1,8 +1,10 @@
 //! Profile CRUD, ordering, revision tracking and delete cascade.
 //!
 //! Everything here works on an in-memory [`Workspace`]; persistence belongs to
-//! [`crate::store`]. Each function leaves the workspace consistent, so the
-//! caller can persist it in one write once the whole change succeeded.
+//! [`crate::store`] and the auth token belongs to the credential vault (see
+//! [`crate::secrets`]). The vault is written before the workspace change is
+//! returned, so a locked vault fails the call without leaving a flag that
+//! promises a token nobody holds.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -36,12 +38,16 @@ pub fn get<'a>(workspace: &'a Workspace, id: &str) -> FrpResult<&'a FrpProfile> 
 pub fn create(workspace: &mut Workspace, input: &FrpProfileInput) -> FrpResult<FrpProfile> {
     let normalized = normalize(input)?;
     let now = unix_now();
+    let token = normalized
+        .token
+        .as_deref()
+        .filter(|value| !value.is_empty());
     let profile = FrpProfile {
         id: uuid::Uuid::new_v4().to_string(),
         name: normalized.name,
         server_addr: normalized.server_addr,
         server_port: normalized.server_port,
-        token: normalized.token,
+        has_token: token.is_some(),
         runtime_policy: normalized.runtime_policy,
         runtime_id: normalized.runtime_id,
         reconnect_enabled: normalized.reconnect_enabled,
@@ -51,6 +57,9 @@ pub fn create(workspace: &mut Workspace, input: &FrpProfileInput) -> FrpResult<F
         created_at: now,
         updated_at: now,
     };
+    if let Some(token) = token {
+        crate::secrets::save_token(&profile, token)?;
+    }
     workspace.profiles.push(profile.clone());
     Ok(profile)
 }
@@ -67,20 +76,46 @@ pub fn update(
         .position(|profile| profile.id == id)
         .ok_or_else(|| FrpError::not_found("profile", id))?;
 
+    // The form leaves the token out to keep it and sends an empty string to
+    // clear it; only a value that changes the stored one bumps the revision.
+    let token = normalized.token.clone();
+    let mut has_token = workspace.profiles[index].has_token;
+    let mut token_changed = false;
+    if let Some(value) = token.as_deref() {
+        if value.is_empty() {
+            token_changed = has_token;
+            has_token = false;
+        } else {
+            token_changed = crate::secrets::token(id)?
+                .as_deref()
+                .map(String::as_str)
+                != Some(value);
+            has_token = true;
+        }
+    }
+
     let existing = &workspace.profiles[index];
     // Only the fields that reach `frpc.toml` invalidate a running process; the
     // display name and the note do not.
     let config_changed = existing.server_addr != normalized.server_addr
         || existing.server_port != normalized.server_port
-        || existing.token != normalized.token
+        || token_changed
         || existing.runtime_policy != normalized.runtime_policy
         || existing.runtime_id != normalized.runtime_id;
+
+    if let Some(value) = token.as_deref() {
+        if value.is_empty() {
+            crate::secrets::clear_owner(id)?;
+        } else {
+            crate::secrets::save_token(existing, value)?;
+        }
+    }
 
     let profile = &mut workspace.profiles[index];
     profile.name = normalized.name;
     profile.server_addr = normalized.server_addr;
     profile.server_port = normalized.server_port;
-    profile.token = normalized.token;
+    profile.has_token = has_token;
     profile.runtime_policy = normalized.runtime_policy;
     profile.runtime_id = normalized.runtime_id;
     profile.reconnect_enabled = normalized.reconnect_enabled;
@@ -94,21 +129,34 @@ pub fn update(
 
 /// Remove a profile and everything attached to it.
 ///
-/// The caller stops the profile's process first; this function then drops its
-/// tunnels, deletes `profiles/<id>/` and `logs/<id>/`, and only after both
-/// succeeded removes the profile itself. A directory that cannot be deleted
-/// leaves the workspace untouched, so nothing ever points at a profile whose
-/// files are already gone.
+/// The caller stops the profile's process first; this function then deletes
+/// `profiles/<id>/` and `logs/<id>/`, clears the profile's and its tunnels'
+/// vault entries, and only then removes the profile itself. A directory that
+/// cannot be deleted leaves the workspace untouched, so nothing ever points at
+/// a profile whose files are already gone.
 pub fn delete(workspace: &mut Workspace, id: &str) -> FrpResult<()> {
     let index = workspace
         .profiles
         .iter()
         .position(|profile| profile.id == id)
         .ok_or_else(|| FrpError::not_found("profile", id))?;
+    let tunnel_ids: Vec<String> = workspace
+        .tunnels
+        .iter()
+        .filter(|tunnel| tunnel.profile_id == id)
+        .map(|tunnel| tunnel.id.clone())
+        .collect();
 
-    workspace.tunnels.retain(|tunnel| tunnel.profile_id != id);
     remove_dir(&paths::profile_dir(id)?)?;
     remove_dir(&paths::log_dir(id)?)?;
+    // The vault entries go after the files: a locked vault fails here with the
+    // profile still in place, so the delete can be retried after unlocking.
+    for tunnel_id in &tunnel_ids {
+        crate::secrets::clear_owner(tunnel_id)?;
+    }
+    crate::secrets::clear_owner(id)?;
+
+    workspace.tunnels.retain(|tunnel| tunnel.profile_id != id);
     workspace.profiles.remove(index);
     log::info!("frp_profile_deleted profile={id}");
     Ok(())
@@ -218,7 +266,6 @@ fn normalize(input: &FrpProfileInput) -> FrpResult<NormalizedProfile> {
             .token
             .as_deref()
             .map(str::trim)
-            .filter(|value| !value.is_empty())
             .map(str::to_string),
         runtime_policy: input.runtime_policy,
         runtime_id,
@@ -248,6 +295,18 @@ mod tests {
     use super::*;
     use crate::models::{SecretRole, Tunnel, TunnelOptions, TunnelType};
 
+    fn with_vault<R>(label: &str, run: impl FnOnce() -> R) -> R {
+        let directory = crate::store::test_support::scratch(label);
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            vault_core::engine::test_support::with_engine(directory.clone(), "test-password", run)
+        }));
+        let _ = std::fs::remove_dir_all(&directory);
+        match outcome {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
     fn input(name: &str) -> FrpProfileInput {
         FrpProfileInput {
             name: name.to_string(),
@@ -275,6 +334,7 @@ mod tests {
                 role: SecretRole::Server,
                 server_name: None,
             },
+            has_secret_key: true,
             created_at: unix_now(),
             updated_at: unix_now(),
         }
@@ -282,45 +342,66 @@ mod tests {
 
     #[test]
     fn creates_and_updates_a_profile() {
-        let mut workspace = Workspace::default();
-        let created = create(&mut workspace, &input("Home")).expect("create");
+        with_vault("frp-profile-crud", || {
+            let mut workspace = Workspace::default();
+            let created = create(&mut workspace, &input("Home")).expect("create");
 
-        assert_eq!(created.name, "Home");
-        assert_eq!(created.server_addr, "frps.example.com");
-        assert_eq!(created.token.as_deref(), Some("token"));
-        assert_eq!(created.note, "note");
-        assert_eq!(created.sort_order, 0);
-        assert_eq!(created.config_revision, 0);
-        assert_eq!(list(&workspace).len(), 1);
+            assert_eq!(created.name, "Home");
+            assert_eq!(created.server_addr, "frps.example.com");
+            assert!(created.has_token);
+            assert_eq!(
+                crate::secrets::token(&created.id)
+                    .expect("vault read")
+                    .as_deref()
+                    .map(String::as_str),
+                Some("token")
+            );
+            assert_eq!(created.note, "note");
+            assert_eq!(created.sort_order, 0);
+            assert_eq!(created.config_revision, 0);
+            assert_eq!(list(&workspace).len(), 1);
 
-        let mut edit = input("Home Lab");
-        edit.server_port = 7001;
-        let updated = update(&mut workspace, &created.id, &edit).expect("update");
-        assert_eq!(updated.name, "Home Lab");
-        assert_eq!(updated.server_port, 7001);
-        assert_eq!(updated.created_at, created.created_at);
+            let mut edit = input("Home Lab");
+            edit.server_port = 7001;
+            let updated = update(&mut workspace, &created.id, &edit).expect("update");
+            assert_eq!(updated.name, "Home Lab");
+            assert_eq!(updated.server_port, 7001);
+            assert_eq!(updated.created_at, created.created_at);
+            assert!(updated.has_token);
+        });
     }
 
     #[test]
     fn only_config_fields_bump_the_revision() {
-        let mut workspace = Workspace::default();
-        let created = create(&mut workspace, &input("Home")).expect("create");
+        with_vault("frp-profile-revision", || {
+            let mut workspace = Workspace::default();
+            let created = create(&mut workspace, &input("Home")).expect("create");
 
-        let mut cosmetic = input("Home renamed");
-        cosmetic.note = "another note".to_string();
-        cosmetic.reconnect_enabled = false;
-        let updated = update(&mut workspace, &created.id, &cosmetic).expect("update");
-        assert_eq!(updated.config_revision, 0, "name/note/reconnect are not config");
+            let mut cosmetic = input("Home renamed");
+            cosmetic.note = "another note".to_string();
+            cosmetic.reconnect_enabled = false;
+            let updated = update(&mut workspace, &created.id, &cosmetic).expect("update");
+            assert_eq!(updated.config_revision, 0, "name/note/reconnect are not config");
 
-        let mut network = input("Home renamed");
-        network.token = Some("new-token".to_string());
-        let updated = update(&mut workspace, &created.id, &network).expect("update");
-        assert_eq!(updated.config_revision, 1);
+            let mut network = input("Home renamed");
+            network.token = Some("new-token".to_string());
+            let updated = update(&mut workspace, &created.id, &network).expect("update");
+            assert_eq!(updated.config_revision, 1);
 
-        let mut again = input("Home renamed");
-        again.token = Some("new-token".to_string());
-        let updated = update(&mut workspace, &created.id, &again).expect("unchanged update");
-        assert_eq!(updated.config_revision, 1, "an identical update must not bump");
+            // Leaving the field out is how the form keeps the stored token.
+            let mut again = input("Home renamed");
+            again.token = None;
+            let updated = update(&mut workspace, &created.id, &again).expect("unchanged update");
+            assert_eq!(updated.config_revision, 1, "an identical update must not bump");
+
+            // An empty string clears it, which is a config change.
+            let mut cleared = input("Home renamed");
+            cleared.token = Some(String::new());
+            let updated = update(&mut workspace, &created.id, &cleared).expect("clear");
+            assert_eq!(updated.config_revision, 2);
+            assert!(!updated.has_token);
+            assert!(crate::secrets::token(&created.id).expect("read").is_none());
+        });
     }
 
     #[test]
@@ -353,65 +434,75 @@ mod tests {
 
     #[test]
     fn accepts_eighty_characters() {
-        let mut workspace = Workspace::default();
-        let name = "a".repeat(80);
-        let mut valid = input(&name);
-        valid.name = name;
-        assert!(create(&mut workspace, &valid).is_ok());
+        with_vault("frp-profile-name", || {
+            let mut workspace = Workspace::default();
+            let name = "a".repeat(80);
+            let mut valid = input(&name);
+            valid.name = name;
+            assert!(create(&mut workspace, &valid).is_ok());
+        });
     }
 
     #[test]
     fn reorder_follows_given_ids() {
-        let mut workspace = Workspace::default();
-        let first = create(&mut workspace, &input("one")).expect("create");
-        let second = create(&mut workspace, &input("two")).expect("create");
-        let third = create(&mut workspace, &input("three")).expect("create");
+        with_vault("frp-profile-reorder", || {
+            let mut workspace = Workspace::default();
+            let first = create(&mut workspace, &input("one")).expect("create");
+            let second = create(&mut workspace, &input("two")).expect("create");
+            let third = create(&mut workspace, &input("three")).expect("create");
 
-        reorder(
-            &mut workspace,
-            &[third.id.clone(), first.id.clone(), second.id.clone()],
-        )
-        .expect("reorder");
-        let ids: Vec<String> = list(&workspace)
-            .into_iter()
-            .map(|profile| profile.id)
-            .collect();
-        assert_eq!(ids, vec![third.id.clone(), first.id.clone(), second.id.clone()]);
-        assert!(list(&workspace)
-            .iter()
-            .enumerate()
-            .all(|(index, profile)| profile.sort_order == index as i64));
+            reorder(
+                &mut workspace,
+                &[third.id.clone(), first.id.clone(), second.id.clone()],
+            )
+            .expect("reorder");
+            let ids: Vec<String> = list(&workspace)
+                .into_iter()
+                .map(|profile| profile.id)
+                .collect();
+            assert_eq!(ids, vec![third.id.clone(), first.id.clone(), second.id.clone()]);
+            assert!(list(&workspace)
+                .iter()
+                .enumerate()
+                .all(|(index, profile)| profile.sort_order == index as i64));
 
-        // Unknown ids are ignored; missing ones keep their order at the end.
-        reorder(&mut workspace, &["missing".to_string(), third.id.clone()]).expect("partial");
-        let ids: Vec<String> = list(&workspace)
-            .into_iter()
-            .map(|profile| profile.id)
-            .collect();
-        assert_eq!(ids.len(), 3);
-        assert_eq!(ids[0], third.id);
+            // Unknown ids are ignored; missing ones keep their order at the end.
+            reorder(&mut workspace, &["missing".to_string(), third.id.clone()])
+                .expect("partial");
+            let ids: Vec<String> = list(&workspace)
+                .into_iter()
+                .map(|profile| profile.id)
+                .collect();
+            assert_eq!(ids.len(), 3);
+            assert_eq!(ids[0], third.id);
+        });
     }
 
     #[test]
-    fn delete_cascades_to_tunnels_and_directories() {
-        crate::store::test_support::data_dir();
-        let mut workspace = Workspace::default();
-        let created = create(&mut workspace, &input("Home")).expect("create");
-        workspace.tunnels.push(tunnel(&created.id, "ssh"));
-        workspace.tunnels.push(tunnel("someone-else", "other"));
+    fn delete_cascades_to_tunnels_directories_and_vault() {
+        with_vault("frp-profile-delete", || {
+            crate::store::test_support::data_dir();
+            let mut workspace = Workspace::default();
+            let created = create(&mut workspace, &input("Home")).expect("create");
+            workspace.tunnels.push(tunnel(&created.id, "ssh"));
+            workspace.tunnels.push(tunnel("someone-else", "other"));
+            let tunnel_id = workspace.tunnels[0].id.clone();
 
-        let config_dir = paths::ensure_profile_dir(&created.id).expect("profile dir");
-        std::fs::write(config_dir.join("frpc.toml"), "serverAddr = \"x\"\n").expect("write");
-        let log_dir = paths::ensure_log_dir(&created.id).expect("log dir");
-        std::fs::write(log_dir.join("frpc.20260101.log"), "line\n").expect("write");
+            let config_dir = paths::ensure_profile_dir(&created.id).expect("profile dir");
+            std::fs::write(config_dir.join("frpc.toml"), "serverAddr = \"x\"\n").expect("write");
+            let log_dir = paths::ensure_log_dir(&created.id).expect("log dir");
+            std::fs::write(log_dir.join("frpc.20260101.log"), "line\n").expect("write");
 
-        delete(&mut workspace, &created.id).expect("delete");
+            delete(&mut workspace, &created.id).expect("delete");
 
-        assert!(workspace.profiles.is_empty());
-        assert_eq!(workspace.tunnels.len(), 1);
-        assert_eq!(workspace.tunnels[0].profile_id, "someone-else");
-        assert!(!config_dir.exists());
-        assert!(!log_dir.exists());
+            assert!(workspace.profiles.is_empty());
+            assert_eq!(workspace.tunnels.len(), 1);
+            assert_eq!(workspace.tunnels[0].profile_id, "someone-else");
+            assert!(!config_dir.exists());
+            assert!(!log_dir.exists());
+            assert!(crate::secrets::token(&created.id).expect("read").is_none());
+            assert!(crate::secrets::secret_key(&tunnel_id).expect("read").is_none());
+        });
     }
 
     #[test]
@@ -419,5 +510,16 @@ mod tests {
         let mut workspace = Workspace::default();
         let error = delete(&mut workspace, "missing").expect_err("delete");
         assert_eq!(error.code, crate::error::FrpErrorCode::NotFound);
+    }
+
+    #[test]
+    fn a_locked_vault_refuses_to_store_a_token() {
+        // No isolated engine is injected here, so the thread falls back to the
+        // process-wide engine, which no test initialises: the vault reports
+        // itself locked and the module maps that to `vault-locked`.
+        let mut workspace = Workspace::default();
+        let error = create(&mut workspace, &input("Locked")).expect_err("must fail");
+        assert_eq!(error.code, crate::error::FrpErrorCode::VaultLocked);
+        assert!(workspace.profiles.is_empty(), "nothing may be stored");
     }
 }

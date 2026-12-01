@@ -20,6 +20,9 @@ pub enum OneMailErrorCode {
     Database,
     Busy,
     NotConfigured,
+    /// The credential vault is locked; the frontend asks for its password and
+    /// retries the command.
+    VaultLocked,
     NotImplemented,
     Internal,
 }
@@ -88,6 +91,15 @@ impl OneMailError {
         Self::new(OneMailErrorCode::NotConfigured, message)
     }
 
+    /// The credential vault refused an operation because it is locked; the
+    /// frontend asks for the vault password and retries.
+    pub fn vault_locked() -> Self {
+        Self::new(
+            OneMailErrorCode::VaultLocked,
+            "The credential vault is locked.",
+        )
+    }
+
     /// Placeholder for a command a later lane has not implemented yet.
     pub fn not_implemented() -> Self {
         Self::new(
@@ -108,3 +120,19 @@ impl std::fmt::Display for OneMailError {
 }
 
 impl std::error::Error for OneMailError {}
+
+impl From<vault_core::VaultError> for OneMailError {
+    fn from(error: vault_core::VaultError) -> Self {
+        match error.code {
+            vault_core::VaultErrorCode::Locked | vault_core::VaultErrorCode::NotInitialized => {
+                OneMailError::vault_locked()
+            }
+            code => {
+                // The vault messages never carry a secret value, only the shape
+                // of the failure, so the code and message are safe to log.
+                log::warn!("one_mail_vault_failed code={code:?} message={}", error.message);
+                OneMailError::internal("The credential vault operation failed.")
+            }
+        }
+    }
+}

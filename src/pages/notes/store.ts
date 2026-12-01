@@ -1,6 +1,14 @@
 import { toast } from "sonner";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { FileSystem } from "codelet/workbench";
-import { notesDelete, notesList, notesMkdir, notesWrite } from "@/commands";
+import {
+  BACKUP_QUIESCE_EVENT,
+  BACKUP_RESUME_EVENT,
+  notesDelete,
+  notesList,
+  notesMkdir,
+  notesWrite,
+} from "@/commands";
 
 /** How long an edit settles before it is written to disk. */
 const DEBOUNCE_MS = 500;
@@ -31,6 +39,9 @@ export function startSync(fs: FileSystem): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   let again = false;
+  // A backup quiesces the notes store: the engine reads the notes folder, so
+  // edits must be on disk before it starts and paused until it ends.
+  let paused = false;
 
   const reconcile = async () => {
     if (running) {
@@ -53,12 +64,44 @@ export function startSync(fs: FileSystem): () => void {
   };
 
   const schedule = () => {
+    if (paused) return;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => void reconcile(), DEBOUNCE_MS);
   };
 
   const unsubscribe = fs.onDidChange(schedule);
+
+  // Quiesce flushes what the in-memory tree holds and stops scheduling; resume
+  // brings the store back and reconciles once more, since edits made while the
+  // backup ran were not written on their own.
+  let disposed = false;
+  const stopListeners: (() => void)[] = [];
+  const track = (pending: Promise<UnlistenFn>) => {
+    void pending.then((off) => {
+      if (disposed) off();
+      else stopListeners.push(off);
+    });
+  };
+  track(
+    listen(BACKUP_QUIESCE_EVENT, () => {
+      paused = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+      void reconcile();
+    })
+  );
+  track(
+    listen(BACKUP_RESUME_EVENT, () => {
+      paused = false;
+      void reconcile();
+    })
+  );
+
   return () => {
+    disposed = true;
+    for (const off of stopListeners) off();
     unsubscribe();
     if (timer) clearTimeout(timer);
   };

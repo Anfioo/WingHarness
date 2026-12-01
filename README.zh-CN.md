@@ -153,6 +153,9 @@ pnpm dlx shadcn@latest add button
 |------|------|
 | [AI_CONFIG.zh-CN.md](./docs/features/AI_CONFIG.zh-CN.md) | AI 配置同步：占位页面；引擎是独立的 workspace crate |
 | [API_CLIENT.zh-CN.md](./docs/features/API_CLIENT.zh-CN.md) | 类 Postman 的 REST 客户端，由 OpenAPI 或 Swagger 文档驱动 |
+| [ARCHIVE.zh-CN.md](./docs/features/ARCHIVE.zh-CN.md) | 任务队列、嵌套与就地解压、六种压缩格式、资源管理器右键与打开方式集成 |
+| [AUTOSTART.zh-CN.md](./docs/features/AUTOSTART.zh-CN.md) | 启动分区：登录注册、管理员计划任务、模块启动顺序与已知限制 |
+| [BACKUP.zh-CN.md](./docs/features/BACKUP.zh-CN.md) | 加密 `.whz` 备份与恢复：三档、归档格式、预约恢复、路径改写、外部清单与项目数据库工作区 |
 | [CC_SWITCH.zh-CN.md](./docs/features/CC_SWITCH.zh-CN.md) | AI 编码 CLI 的供应商管理 |
 | [CLAUDE_CODE.zh-CN.md](./docs/features/CLAUDE_CODE.zh-CN.md) | Claude 对话、历史与工作流三个页面 |
 | [CODEG.zh-CN.md](./docs/features/CODEG.zh-CN.md) | 以原生子 webview 嵌入 Codeg：一个页面、把它自己的路由映射成页签、服务的归属、外观与语言同步，以及应用自行安装的发布归档 |
@@ -162,6 +165,7 @@ pnpm dlx shadcn@latest add button
 | [GIT.zh-CN.md](./docs/features/GIT.zh-CN.md) | 本地 Git 客户端，每个仓库一个窗口 |
 | [MCP_HUB.zh-CN.md](./docs/features/MCP_HUB.zh-CN.md) | 用一个本地端点聚合本地 MCP 服务器 |
 | [MD_EDITOR.zh-CN.md](./docs/features/MD_EDITOR.zh-CN.md) | 多标签 Markdown 编辑器，文件留在原处 |
+| [MEMORY.zh-CN.md](./docs/features/MEMORY.zh-CN.md) | 标题栏中的应用内存数字与工作集清理 |
 | [MISE.zh-CN.md](./docs/features/MISE.zh-CN.md) | mise 运行时、已装工具与版本、项目覆盖，以及全局与项目 mise 配置编辑 |
 | [MOIN.zh-CN.md](./docs/features/MOIN.zh-CN.md) | HTTP/HTTPS 下载、分段续传、队列、分类与 aria2 |
 | [MOIN_EXTENSION.zh-CN.md](./docs/features/MOIN_EXTENSION.zh-CN.md) | 浏览器下载捕获、配对、权限与隐私说明 |
@@ -179,6 +183,7 @@ pnpm dlx shadcn@latest add button
 | [TERMINAL.zh-CN.md](./docs/features/TERMINAL.zh-CN.md) | 伪终端页面 |
 | [THIRD_PARTY_LICENSES.zh-CN.md](./docs/features/THIRD_PARTY_LICENSES.zh-CN.md) | 关于窗口中的第三方许可对话框 |
 | [TRAY_MENU.zh-CN.md](./docs/features/TRAY_MENU.zh-CN.md) | 托盘弹窗、它的应用二级菜单，以及挑选这些应用的 Scoop 页签 |
+| [VAULT.zh-CN.md](./docs/features/VAULT.zh-CN.md) | 凭据保险库：用一份加密文件保存服务器、邮件、数据库与 FRP 的秘密，解锁 / 锁定 / 记住本机、首次迁移与修复脚本 |
 
 ## 发布与自动更新
 

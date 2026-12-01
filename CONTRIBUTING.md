@@ -31,6 +31,26 @@ pnpm check          # prettier --check, eslint, tsc and vite build
 
 `pnpm check` is the gate every pull request has to pass. Run it before pushing.
 
+### Development-only tools
+
+Three developer tools are registered in debug builds only
+(`src-tauri/src/lib.rs`); release builds neither register nor link them, so the
+shipped app is unchanged.
+
+- **devdeck** — press `Ctrl+Alt+M` in a running dev build to open a window with
+  per-process memory and CPU, page counters and recordings. `src/main.tsx`
+  starts its frontend half behind `import.meta.env.DEV`.
+- **CrabNebula DevTools** — the terminal prints a DevTools link on startup; open
+  it at <https://devtools.crabnebula.dev> to inspect events, commands and
+  performance.
+- **tauri-pilot** — install the CLI once with `cargo install tauri-pilot-cli`,
+  then drive a running dev build from a shell: `tauri-pilot snapshot -i`,
+  `tauri-pilot click @e2`, `tauri-pilot eval "document.title"`.
+
+The `devdeck:default` and `pilot:default` permissions live in
+`src-tauri/capabilities/default.json`; the crate declarations stay
+unconditional so the ACL resolves in every profile.
+
 ## Conventions
 
 ### Language

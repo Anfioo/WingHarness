@@ -22,4 +22,9 @@ sha2 = "0.10"
 hex = "0.4"
 uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
+# Credentials live in the process-wide vault from W1 on. The `test-support`
+# feature only exists so this crate's tests can inject an isolated engine
+# instead of the global one; production code uses the plain free functions.
+vault-core = { path = "../vault-core", features = ["test-support"] }
+zeroize = "1"
 log = "0.4"

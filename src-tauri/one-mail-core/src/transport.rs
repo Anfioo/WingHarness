@@ -18,6 +18,7 @@ use futures_util::TryStreamExt;
 use sqlx::Row;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
+use zeroize::Zeroizing;
 
 use crate::error::{OneMailError, OneMailResult};
 use crate::models::{
@@ -25,6 +26,7 @@ use crate::models::{
     FolderRole, Security,
 };
 use crate::state::OneMailState;
+use crate::vault_secrets;
 
 /// Budget for opening the TCP socket and finishing the TLS handshake.
 pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -60,8 +62,9 @@ impl ImapConnectionConfig {
 
 /// One account row, as the transport needs it. `MailAccount` is never handed to
 /// the frontend — `AccountSummary` is — so the plain-text password cannot leak
-/// through a command response.
-#[derive(Clone, Debug)]
+/// through a command response. The password itself lives in the credential
+/// vault; this copy is wiped when the value is dropped.
+#[derive(Clone)]
 pub struct MailAccount {
     pub account_id: i64,
     pub provider_key: String,
@@ -77,8 +80,27 @@ pub struct MailAccount {
     pub smtp_security: Option<Security>,
     pub smtp_auth_type: Option<AuthKind>,
     pub smtp_enabled: bool,
-    pub password: String,
+    pub password: Zeroizing<String>,
     pub sync_enabled: bool,
+}
+
+impl std::fmt::Debug for MailAccount {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MailAccount")
+            .field("account_id", &self.account_id)
+            .field("provider_key", &self.provider_key)
+            .field("email", &self.email)
+            .field("account_label", &self.account_label)
+            .field("imap_host", &self.imap_host)
+            .field("imap_port", &self.imap_port)
+            .field("smtp_host", &self.smtp_host)
+            .field("smtp_port", &self.smtp_port)
+            .field("smtp_enabled", &self.smtp_enabled)
+            .field("password", &"<redacted>")
+            .field("sync_enabled", &self.sync_enabled)
+            .finish()
+    }
 }
 
 impl MailAccount {
@@ -141,8 +163,9 @@ pub(crate) fn ensure_supported_auth(auth_type: AuthKind) -> OneMailResult<()> {
 // Account loading
 // ---------------------------------------------------------------------------
 
-/// Read one account row. The password comes from the same row; callers must
-/// drop the returned value as soon as the connection is up.
+/// Read one account row and its password from the credential vault. A locked
+/// vault is a `vault-locked` error, which is what a sync or a send reports so
+/// the frontend can ask for the password and retry.
 pub(crate) async fn load_account(
     state: &OneMailState,
     account_id: i64,
@@ -151,7 +174,7 @@ pub(crate) async fn load_account(
     let row = sqlx::query(
         "SELECT account_id, provider_key, email, display_name, account_label, auth_type,
                 imap_host, imap_port, imap_security, smtp_host, smtp_port, smtp_security,
-                smtp_auth_type, smtp_enabled, password, sync_enabled
+                smtp_auth_type, smtp_enabled, sync_enabled
          FROM accounts WHERE account_id = ?1",
     )
     .bind(account_id)
@@ -178,9 +201,7 @@ pub(crate) async fn load_account(
     let smtp_auth_type: Option<String> = row.try_get("smtp_auth_type").map_err(|error| {
         OneMailError::database(format!("Could not read the SMTP auth type: {error}"))
     })?;
-    let password: Option<String> = row.try_get("password").map_err(|error| {
-        OneMailError::database(format!("Could not read the account credentials: {error}"))
-    })?;
+    let password = vault_secrets::read(account_id)?.unwrap_or_default();
 
     Ok(MailAccount {
         account_id,
@@ -197,7 +218,7 @@ pub(crate) async fn load_account(
         smtp_security: smtp_security.as_deref().map(security_from_str),
         smtp_auth_type: smtp_auth_type.as_deref().map(auth_kind_from_str),
         smtp_enabled: row.try_get::<i64, _>("smtp_enabled").unwrap_or(0) != 0,
-        password: password.unwrap_or_default(),
+        password,
         sync_enabled: row.try_get::<i64, _>("sync_enabled").unwrap_or(0) != 0,
     })
 }
