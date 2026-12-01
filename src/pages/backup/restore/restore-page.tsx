@@ -126,7 +126,7 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
 
   if (restore.loading) {
     return (
-      <div className="flex items-center gap-2 py-10">
+      <div className="mx-auto flex w-full max-w-3xl items-center gap-2 py-10">
         <Loader2 className="text-muted-foreground size-4 animate-spin" />
         <span className="text-muted-foreground text-sm">{t("backup.loading")}</span>
       </div>
@@ -187,7 +187,10 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
         <div className="space-y-2">
           <h2 className="text-base font-semibold">{t("backup.restore.title")}</h2>
           {restore.packagePath && (
-            <p className="text-muted-foreground truncate font-mono text-xs">
+            <p
+              className="text-muted-foreground truncate font-mono text-xs"
+              title={restore.packagePath}
+            >
               {restore.packagePath}
             </p>
           )}
@@ -254,7 +257,7 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
   }
 
   return (
-    <>
+    <div className="mx-auto w-full max-w-3xl">
       {!restore.restoreMode && error}
       {body}
 
@@ -265,7 +268,7 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
         }}
       >
         {dialogContent && (
-          <AlertDialogContent>
+          <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
             <AlertDialogHeader>
               <AlertDialogTitle>{dialogContent.title}</AlertDialogTitle>
               <AlertDialogDescription>{dialogContent.description}</AlertDialogDescription>
@@ -284,6 +287,6 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
           </AlertDialogContent>
         )}
       </AlertDialog>
-    </>
+    </div>
   );
 }

@@ -59,7 +59,10 @@ export function ExternalChecklist({ actions }: ExternalChecklistProps) {
               <ul className="space-y-1">
                 {action.commands.map((command, index) => (
                   <li key={`${command}-${index}`} className="flex items-center gap-2">
-                    <code className="bg-muted min-w-0 flex-1 truncate rounded px-2 py-1 font-mono text-xs">
+                    <code
+                      className="bg-muted min-w-0 flex-1 truncate rounded px-2 py-1 font-mono text-xs"
+                      title={command}
+                    >
                       {command}
                     </code>
                     <CopyButton value={command} label={command} />

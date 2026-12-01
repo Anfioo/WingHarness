@@ -17,6 +17,7 @@ const backup = {
     done: "完成",
     dismiss: "关闭",
     busyClose: "备份任务仍在进行。请先取消任务再关闭窗口。",
+    busyHint: "备份运行期间无法切换标签页。",
   },
   tier: {
     label: "备份级别",
@@ -364,6 +365,7 @@ const backup = {
   create: {
     output: "保存到",
     choose: "选择文件",
+    outputRequired: "请先选择保存位置再开始。",
     start: "开始备份",
     progress: "进度",
     cancel: "取消",
@@ -419,6 +421,7 @@ const backup = {
     spaceFree: "可用空间",
     noSpace: "目标磁盘空间不足。",
     warning: "警告",
+    nothingSelected: "当前没有选中任何可恢复的内容，因此没有可确认的项目。",
   },
   apply: {
     confirm: "替换所选数据？",

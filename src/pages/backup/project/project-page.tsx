@@ -56,7 +56,7 @@ export function BackupProjectPage() {
   const workspacePath = project.root ? `${project.root.replace(/[\\/]+$/, "")}/.wh/db` : "";
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 pb-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-6">
       <div className="space-y-1">
         <h2 className="text-base font-medium">{t("backup.project.title")}</h2>
         <p className="text-muted-foreground text-sm">{t("backup.project.onlyWorkspace")}</p>
@@ -73,9 +73,16 @@ export function BackupProjectPage() {
       />
 
       {!project.root ? (
-        <div className="text-muted-foreground rounded-lg border border-dashed p-4 text-sm">
-          {t("backup.project.empty")}
-        </div>
+        project.rootsLoading ? (
+          <div className="text-muted-foreground flex items-center gap-2 rounded-lg border p-4 text-sm">
+            <Loader2 className="size-4 animate-spin" />
+            {t("backup.loading")}
+          </div>
+        ) : (
+          <div className="text-muted-foreground rounded-lg border border-dashed p-4 text-sm">
+            {t("backup.project.empty")}
+          </div>
+        )
       ) : project.planLoading ? (
         <div className="text-muted-foreground flex items-center gap-2 rounded-lg border p-4 text-sm">
           <Loader2 className="size-4 animate-spin" />
@@ -155,7 +162,7 @@ export function BackupProjectPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="backup-project-output">{t("backup.create.output")}</Label>
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <Input
                 id="backup-project-output"
                 value={project.outputPath}
@@ -166,12 +173,16 @@ export function BackupProjectPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="shrink-0"
                 disabled={project.busy}
                 onClick={() => void chooseOutput()}
               >
                 {t("backup.create.choose")}
               </Button>
             </div>
+            {!project.outputPath.trim() && (
+              <p className="text-muted-foreground text-xs">{t("backup.create.outputRequired")}</p>
+            )}
           </div>
 
           {project.error && <p className="text-destructive text-sm">{t(project.error)}</p>}
