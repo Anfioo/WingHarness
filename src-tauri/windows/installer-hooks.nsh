@@ -6,6 +6,33 @@
 ;   - The eight archive extensions hold the two extract verbs.
 ;   - `OpenWithProgids` is a value, so it is removed with DeleteRegValue.
 ;   - Each extension's own ProgID is removed as one key tree.
+;   - The "associate" action also changed the extensions' default ProgIDs; the
+;     backups live under WingHarness.Archive\Associations and are restored here.
+
+!macro RestoreArchiveAssociation EXT PROGID
+  ; Only undo an association that is still ours; a later choice is the user's.
+  ReadRegStr $1 HKCU "Software\Classes\.${EXT}" ""
+  StrCmp $1 "${PROGID}" 0 archive_assoc_done_${EXT}
+  ReadRegStr $0 HKCU "Software\Classes\WingHarness.Archive\Associations" "${EXT}"
+  StrCmp $0 "" 0 archive_assoc_restore_${EXT}
+  DeleteRegValue HKCU "Software\Classes\.${EXT}" ""
+  Goto archive_assoc_done_${EXT}
+  archive_assoc_restore_${EXT}:
+  WriteRegStr HKCU "Software\Classes\.${EXT}" "" "$0"
+  archive_assoc_done_${EXT}:
+
+  ; The per-extension icon follows the same rule.
+  ReadRegStr $1 HKCU "Software\Classes\.${EXT}\DefaultIcon" ""
+  ReadRegStr $2 HKCU "Software\Classes\WingHarness.Archive\Associations" "${EXT}_own"
+  StrCmp $1 $2 0 archive_icon_done_${EXT}
+  ReadRegStr $0 HKCU "Software\Classes\WingHarness.Archive\Associations" "${EXT}_icon"
+  StrCmp $0 "" 0 archive_icon_restore_${EXT}
+  DeleteRegValue HKCU "Software\Classes\.${EXT}\DefaultIcon" ""
+  Goto archive_icon_done_${EXT}
+  archive_icon_restore_${EXT}:
+  WriteRegStr HKCU "Software\Classes\.${EXT}\DefaultIcon" "" "$0"
+  archive_icon_done_${EXT}:
+!macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
   ; File association values (empty REG_SZ values under OpenWithProgids), one
@@ -47,6 +74,17 @@
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\WingHarness.CompressZip"
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\WingHarness.Compress7z"
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\WingHarness.EnqueueCompress"
+
+  ; Restore the default handler each extension had before "Associate archive
+  ; files" replaced it, then remove our keys.
+  !insertmacro RestoreArchiveAssociation zip WingHarness.Archive.zip
+  !insertmacro RestoreArchiveAssociation 7z WingHarness.Archive.7z
+  !insertmacro RestoreArchiveAssociation rar WingHarness.Archive.rar
+  !insertmacro RestoreArchiveAssociation tar WingHarness.Archive.tar
+  !insertmacro RestoreArchiveAssociation gz WingHarness.Archive.gz
+  !insertmacro RestoreArchiveAssociation tgz WingHarness.Archive.tgz
+  !insertmacro RestoreArchiveAssociation bz2 WingHarness.Archive.bz2
+  !insertmacro RestoreArchiveAssociation xz WingHarness.Archive.xz
 
   ; The application registration (SupportedTypes included), the fallback ProgID
   ; and the eight format ProgIDs.

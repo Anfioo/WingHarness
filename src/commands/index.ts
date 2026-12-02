@@ -1010,6 +1010,7 @@ export type {
 export {
   archiveEnqueueCompress,
   archiveEnqueueExtract,
+  archiveIntegrationAssociate,
   archiveIntegrationSet,
   archiveIntegrationStatus,
   archiveLaunchDrain,

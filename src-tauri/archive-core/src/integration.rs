@@ -41,6 +41,13 @@ const CLASSES: &str = "Software\\Classes";
 #[cfg(windows)]
 const ICON_SUBDIR: &str = "resources\\archive-icons";
 
+/// Where an association write records an extension's previous default ProgID
+/// (an empty string means "there was none"), so disabling the integration or
+/// uninstalling can put it back. It lives inside the base ProgID tree, which
+/// the removal path deletes anyway.
+#[cfg(windows)]
+const ASSOCIATION_BACKUP: &str = "WingHarness.Archive\\Associations";
+
 struct Verb {
     key: &'static str,
     label: &'static str,
@@ -108,7 +115,8 @@ pub fn status() -> ArchiveIntegrationStatus {
 ///
 /// Enabling rolls the keys back when a write or the settings save fails.
 /// Disabling removes only this app's verbs, ProgID, `OpenWithProgids` values and
-/// `Applications` entry, never the extension keys themselves.
+/// `Applications` entry, never the extension keys themselves; it first restores
+/// the default handler `associate` replaced.
 pub fn set_enabled(enabled: bool) -> ArchiveResult<ArchiveIntegrationStatus> {
     #[cfg(not(windows))]
     {
@@ -118,6 +126,23 @@ pub fn set_enabled(enabled: bool) -> ArchiveResult<ArchiveIntegrationStatus> {
     #[cfg(windows)]
     {
         windows_set_enabled(enabled)
+    }
+}
+
+/// Make WingHarness the default handler for the eight archive formats.
+///
+/// This is the explicit "associate" action: it turns the integration on, then
+/// writes each `.<ext>` default ProgID and backs the previous one up so that
+/// `set_enabled(false)` can put it back. A `UserChoice` written through
+/// Windows' *Default apps* still wins; the app never rewrites it.
+pub fn associate() -> ArchiveResult<ArchiveIntegrationStatus> {
+    #[cfg(not(windows))]
+    {
+        Ok(integration_status())
+    }
+    #[cfg(windows)]
+    {
+        windows_associate()
     }
 }
 
@@ -194,8 +219,8 @@ fn manifest(exe: &Path, icons: Option<&str>) -> Vec<(String, String, String)> {
         "WingHarness Archive".to_string(),
     ));
     entries.push((
-        PROGID.to_string(),
-        "DefaultIcon".to_string(),
+        format!("{PROGID}\\DefaultIcon"),
+        String::new(),
         exe_icon.clone(),
     ));
     entries.push((
@@ -218,7 +243,11 @@ fn manifest(exe: &Path, icons: Option<&str>) -> Vec<(String, String, String)> {
             String::new(),
             "WingHarness Archive".to_string(),
         ));
-        entries.push((prog_id.to_string(), "DefaultIcon".to_string(), icon));
+        entries.push((
+            format!("{prog_id}\\DefaultIcon"),
+            String::new(),
+            icon,
+        ));
         entries.push((
             format!("{prog_id}\\shell\\open\\command"),
             String::new(),
@@ -238,8 +267,8 @@ fn manifest(exe: &Path, icons: Option<&str>) -> Vec<(String, String, String)> {
         "WingHarness".to_string(),
     ));
     entries.push((
-        APPLICATION_KEY.to_string(),
-        "DefaultIcon".to_string(),
+        format!("{APPLICATION_KEY}\\DefaultIcon"),
+        String::new(),
         exe_icon.clone(),
     ));
     entries.push((
@@ -387,6 +416,227 @@ fn windows_set_enabled(enabled: bool) -> ArchiveResult<ArchiveIntegrationStatus>
 }
 
 #[cfg(windows)]
+fn windows_associate() -> ArchiveResult<ArchiveIntegrationStatus> {
+    let exe = std::env::current_exe().map_err(|error| {
+        log::warn!("archive_integration_exe_failed error={error}");
+        ArchiveError::io("The application path could not be resolved.")
+    })?;
+
+    // The default ProgID must exist before an extension can point at it.
+    windows_set_enabled(true)?;
+
+    if let Err(error) = write_associations(&exe) {
+        log::warn!("archive_association_write_failed error={error}");
+        return Err(ArchiveError::io(
+            "The archive file associations could not be registered.",
+        ));
+    }
+
+    notify_shell_changed();
+    Ok(integration_status())
+}
+
+/// One registry value or key the associate write touched, for rollback.
+#[cfg(windows)]
+enum AssociationUndo {
+    Value {
+        path: String,
+        previous: Option<String>,
+    },
+    /// A `DefaultIcon` subkey this run created; rollback removes it.
+    Key(String),
+}
+
+/// Point every archive extension at its format ProgID and icon, recording the
+/// previous values first. The first backup wins: an earlier run's copy is kept,
+/// so the value restored on disable is the one the user had before WingHarness.
+///
+/// The per-extension `DefaultIcon` is what makes Explorer show the format icon
+/// while the default application still belongs to Windows' user choice; it is
+/// ignored on an extension whose `UserChoice` names another app.
+#[cfg(windows)]
+fn write_associations(exe: &Path) -> Result<(), String> {
+    use windows_registry::CURRENT_USER;
+
+    let backup_path = format!("{CLASSES}\\{ASSOCIATION_BACKUP}");
+    let backup = match CURRENT_USER.create(&backup_path) {
+        Ok(backup) => backup,
+        Err(error) => return Err(format!("Cannot create HKCU\\{backup_path}: {error}")),
+    };
+    let icons = installed_icon_dir(exe);
+    let mut undo: Vec<AssociationUndo> = Vec::new();
+
+    for (extension, prog_id) in ARCHIVE_PROGIDS {
+        let path = format!("{CLASSES}\\.{extension}");
+        let Some(key) = open_for_write(&path) else {
+            undo_associations(&undo);
+            return Err(format!("Cannot open HKCU\\{path} for writing"));
+        };
+        let previous = key.get_string("").ok();
+        if previous.as_deref() != Some(prog_id) {
+            if let Err(error) = remember_association(&backup, extension, &previous) {
+                undo_associations(&undo);
+                return Err(error);
+            }
+            undo.push(AssociationUndo::Value {
+                path: path.clone(),
+                previous,
+            });
+            if let Err(error) = key.set_string("", prog_id) {
+                undo_associations(&undo);
+                return Err(format!("Cannot write HKCU\\{path} default value: {error}"));
+            }
+        }
+
+        let Some(dir) = icons.as_deref() else {
+            continue;
+        };
+        let icon_path = format!("{path}\\DefaultIcon");
+        let icon_existed = CURRENT_USER.open(&icon_path).is_ok();
+        let icon_key = match CURRENT_USER.create(&icon_path) {
+            Ok(icon_key) => icon_key,
+            Err(error) => {
+                undo_associations(&undo);
+                return Err(format!("Cannot create HKCU\\{icon_path}: {error}"));
+            }
+        };
+        let own = format!("\"{dir}\\{extension}.ico\",0");
+        let previous_icon = icon_key.get_string("").ok();
+        if previous_icon.as_deref() == Some(own.as_str()) {
+            continue;
+        }
+        if let Err(error) =
+            remember_association(&backup, &format!("{extension}_icon"), &previous_icon)
+        {
+            undo_associations(&undo);
+            return Err(error);
+        }
+        // The written value marks the icon as ours, so disable does not undo a
+        // later change the user made elsewhere.
+        if let Err(error) = backup.set_string(&format!("{extension}_own"), &own) {
+            undo_associations(&undo);
+            return Err(format!(
+                "Cannot write HKCU\\{backup_path} value \"{extension}_own\": {error}"
+            ));
+        }
+        if !icon_existed {
+            undo.push(AssociationUndo::Key(icon_path.clone()));
+        }
+        undo.push(AssociationUndo::Value {
+            path: icon_path.clone(),
+            previous: previous_icon,
+        });
+        if let Err(error) = icon_key.set_string("", &own) {
+            undo_associations(&undo);
+            return Err(format!(
+                "Cannot write HKCU\\{icon_path} default value: {error}"
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+/// Records a previous value once; a later associate run must not overwrite the
+/// backup made by the first one.
+#[cfg(windows)]
+fn remember_association(
+    backup: &windows_registry::Key,
+    name: &str,
+    previous: &Option<String>,
+) -> Result<(), String> {
+    if backup.get_value(name).is_ok() {
+        return Ok(());
+    }
+    backup
+        .set_string(name, previous.as_deref().unwrap_or(""))
+        .map_err(|error| {
+            format!(
+                "Cannot write HKCU\\{CLASSES}\\{ASSOCIATION_BACKUP} value \"{name}\": {error}"
+            )
+        })
+}
+
+#[cfg(windows)]
+fn undo_associations(undo: &[AssociationUndo]) {
+    use windows_registry::CURRENT_USER;
+
+    for item in undo.iter().rev() {
+        match item {
+            AssociationUndo::Value { path, previous } => {
+                let Some(key) = open_for_write(path) else {
+                    continue;
+                };
+                let result = match previous {
+                    Some(value) => key.set_string("", value),
+                    None => key.remove_value(""),
+                };
+                if let Err(error) = result {
+                    log::warn!("archive_association_rollback_failed path={path} error={error}");
+                }
+            }
+            AssociationUndo::Key(path) => {
+                if let Err(error) = CURRENT_USER.remove_tree(path) {
+                    log::warn!("archive_association_rollback_key_failed path={path} error={error}");
+                }
+            }
+        }
+    }
+}
+
+/// Put back the default handler and icon `write_associations` replaced. A value
+/// the user changed afterwards is left alone: that later choice is theirs.
+#[cfg(windows)]
+fn restore_associations() {
+    use windows_registry::CURRENT_USER;
+
+    let backup_path = format!("{CLASSES}\\{ASSOCIATION_BACKUP}");
+    let Ok(backup) = CURRENT_USER.open(&backup_path) else {
+        return;
+    };
+
+    for (extension, prog_id) in ARCHIVE_PROGIDS {
+        if let Ok(previous) = backup.get_string(extension) {
+            let path = format!("{CLASSES}\\.{extension}");
+            if let Some(key) = open_for_write(&path) {
+                if key.get_string("").ok().as_deref() == Some(prog_id) {
+                    let result = if previous.is_empty() {
+                        key.remove_value("")
+                    } else {
+                        key.set_string("", &previous)
+                    };
+                    if let Err(error) = result {
+                        log::warn!("archive_association_restore_failed path={path} error={error}");
+                    }
+                }
+            }
+        }
+
+        let Ok(own) = backup.get_string(&format!("{extension}_own")) else {
+            continue;
+        };
+        let icon_path = format!("{CLASSES}\\.{extension}\\DefaultIcon");
+        let Some(key) = open_for_write(&icon_path) else {
+            continue;
+        };
+        if key.get_string("").ok().as_deref() != Some(own.as_str()) {
+            continue;
+        }
+        let previous = backup
+            .get_string(&format!("{extension}_icon"))
+            .unwrap_or_default();
+        let result = if previous.is_empty() {
+            key.remove_value("")
+        } else {
+            key.set_string("", &previous)
+        };
+        if let Err(error) = result {
+            log::warn!("archive_association_icon_restore_failed path={icon_path} error={error}");
+        }
+    }
+}
+
+#[cfg(windows)]
 fn persist_enabled(enabled: bool) -> ArchiveResult<()> {
     let mut settings = store::load()?;
     if settings.integration_enabled != enabled {
@@ -508,6 +758,10 @@ fn roll_back(created: &[String], replaced: &[(String, String, Option<String>)]) 
 
 #[cfg(windows)]
 fn remove_manifest() {
+    // Give each extension back the handler the associate action replaced
+    // before the backup key itself is removed with the base ProgID.
+    restore_associations();
+
     for (root, _) in COMPRESS_ROOTS {
         for verb in COMPRESS_VERBS.iter() {
             remove_tree(&format!("{CLASSES}\\{root}\\shell\\{}", verb.key));
@@ -621,7 +875,7 @@ mod tests {
             Some("WingHarness Archive")
         );
         assert_eq!(
-            find(&entries, "WingHarness.Archive", "DefaultIcon"),
+            find(&entries, r"WingHarness.Archive\DefaultIcon", ""),
             Some(r#""C:\Program Files\WingHarness\wingharness.exe",0"#)
         );
         assert_eq!(
@@ -636,7 +890,10 @@ mod tests {
         for (extension, prog_id) in ARCHIVE_PROGIDS {
             assert_eq!(find(&entries, prog_id, ""), Some("WingHarness Archive"));
             let icon = format!(r#""{ICONS}\{extension}.ico",0"#);
-            assert_eq!(find(&entries, prog_id, "DefaultIcon"), Some(icon.as_str()));
+            assert_eq!(
+                find(&entries, &format!("{prog_id}\\DefaultIcon"), ""),
+                Some(icon.as_str())
+            );
             assert_eq!(
                 find(&entries, &format!("{prog_id}\\shell\\open\\command"), ""),
                 Some(r#""C:\Program Files\WingHarness\wingharness.exe" "%1""#)
@@ -649,7 +906,7 @@ mod tests {
         let entries = key_manifest(Path::new(EXE), None);
         for (_, prog_id) in ARCHIVE_PROGIDS {
             assert_eq!(
-                find(&entries, prog_id, "DefaultIcon"),
+                find(&entries, &format!("{prog_id}\\DefaultIcon"), ""),
                 Some(r#""C:\Program Files\WingHarness\wingharness.exe",0"#)
             );
         }
@@ -673,7 +930,7 @@ mod tests {
         let application = "Applications\\wingharness.exe";
         assert_eq!(find(&entries, application, "FriendlyAppName"), Some("WingHarness"));
         assert_eq!(
-            find(&entries, application, "DefaultIcon"),
+            find(&entries, &format!("{application}\\DefaultIcon"), ""),
             Some(r#""C:\Program Files\WingHarness\wingharness.exe",0"#)
         );
         assert_eq!(
@@ -801,6 +1058,10 @@ mod tests {
             if line.starts_with(';') || line.starts_with('!') || line.is_empty() {
                 continue;
             }
+            if line.ends_with(':') {
+                // A label in the association-restore macro.
+                continue;
+            }
             let (kind, rest) = line
                 .split_once(' ')
                 .expect("the hook only holds directives");
@@ -810,6 +1071,9 @@ mod tests {
                 .step_by(2)
                 .collect();
             match kind {
+                // The restore macro reads the backup and writes it back; it
+                // touches no key the manifest owns.
+                "ReadRegStr" | "WriteRegStr" | "StrCmp" | "Goto" => continue,
                 "DeleteRegKey" => {
                     assert_eq!(quoted.len(), 1, "unexpected DeleteRegKey line: {line}");
                     deleted_keys.insert(
@@ -821,6 +1085,11 @@ mod tests {
                 }
                 "DeleteRegValue" => {
                     assert_eq!(quoted.len(), 2, "unexpected DeleteRegValue line: {line}");
+                    if quoted[1].is_empty() {
+                        // The association restore clears an extension's default
+                        // value; the manifest never writes extension defaults.
+                        continue;
+                    }
                     deleted_values.insert((
                         quoted[0]
                             .strip_prefix(classes)

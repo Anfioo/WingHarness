@@ -24,7 +24,7 @@
 | `src/hooks/use-archive-tasks.ts` | 模块级任务 store：快照、三个事件订阅、唤起补拉与任务动作 |
 | `src/hooks/use-archive-settings.ts` | 设置、工具状态与集成状态；保存前先读取已持久化的文档再合并，避免旧快照覆盖更新的值 |
 | `src/hooks/use-archive-ui.ts` | 模块级 UI 状态：压缩对话框与控制台 |
-| `src/commands/services/archive/` | 16 条 `archive_*` 命令及其 DTO 的类型化封装 |
+| `src/commands/services/archive/` | 17 条 `archive_*` 命令及其 DTO 的类型化封装 |
 | `src/i18n/locales/archive/` | `archive.*` 命名空间，中英文逐键一致 |
 | `src-tauri/archive-core/src/` | `detect`、`store`、`queue`、`extract`、`compress`、`formats`、`targets`、`launch`、`integration`、`proc`、`trash` |
 | `src-tauri/resources/archive-icons/` | 每种归档格式一个 `.ico`，随安装包用于资源管理器的文件图标 |
@@ -206,13 +206,24 @@ EnqueueExtract 14。
 - 八个扩展名各自在 `.<ext>\OpenWithProgids` 下写入值
   `WingHarness.Archive.<ext>`（空 `REG_SZ`）。开启时还会删除旧版本写入的
   共享值 `WingHarness.Archive`，避免「打开方式」列表出现重复项。
-  从不写 `.<ext>\DefaultIcon`，`.<ext>` 本身也不写默认值。
+  开关本身从不写 `.<ext>\DefaultIcon`，也不写 `.<ext>` 的默认值；下面的
+  关联操作会写。
 - `HKCU\Software\Classes\Applications\wingharness.exe`——`FriendlyAppName`、
   `DefaultIcon`、`shell\open\command`，以及每个扩展名的
   `SupportedTypes\.<ext>` 条目，让「打开方式」列表稳定显示应用名。
 
 从不写 `UserChoice`：默认应用保持用户的选择，页面只打开 Windows 的
 **默认应用**设置。
+
+**一键关联归档文件**——集成分节里的按钮会先开启集成，再为每个扩展名写两样
+东西：`.<ext>` 的默认 ProgID（每用户默认处理程序），以及指向该格式图标的
+`.<ext>\DefaultIcon`。图标由后者提供，因此即使 Windows 尚未指定默认应用，
+资源管理器也会显示对应格式的图标；若该扩展名的 `UserChoice` 指向别的应用，
+仍显示那个应用的图标。写入前，原来的值首次记录在
+`WingHarness.Archive\Associations` 下（空值表示原本没有）。关闭集成或卸载时
+恢复这些值，但只恢复仍与本次写入一致的值；用户之后改过的处理程序或图标
+保持不动。Windows 的 `UserChoice` 始终优先于扩展名默认值，因此**默认应用**
+只有在用户在**默认应用**设置里确认后才会改变；图标不需要这一步。
 
 从只注册共享 `WingHarness.Archive` 的旧版本升级：下次写入这些键时（重新
 开启集成，或启动时的重写）扩展名下的值会被换成新 ProgID。之后只要用户的
@@ -227,12 +238,13 @@ EnqueueExtract 14。
 - **开启**——写入全部键，回读 ProgID 与至少一个动词，持久化
   `integrationEnabled = true`，再调用 `SHChangeNotify(SHCNE_ASSOCCHANGED)`。
   写入失败会回滚已写的键。
-- **关闭**——删除同一清单（包括 `OpenWithProgids` 的**值**与 `Applications`
-  子树），持久化 `false`，再调用 `SHChangeNotify`。
+- **关闭**——先恢复一键关联替换掉的扩展名默认值，再删除同一清单（包括
+  `OpenWithProgids` 的**值**与 `Applications` 子树），持久化 `false`，再调用
+  `SHChangeNotify`。
 - **启动**——`integrationEnabled` 为 true 时 best-effort 重写键，使升级或重装
   执行过卸载钩子后不会静默丢失集成。
-- **卸载**——`installer-hooks.nsh` 逐键删除同一清单。有一个测试双向比对钩子与
-  运行时清单。
+- **卸载**——`installer-hooks.nsh` 先恢复关联备份，再逐键删除同一清单。有一个
+  测试双向比对钩子与运行时清单。
 - **状态**——已启用意味着兜底 ProgID 的打开命令、每个格式 ProgID 的打开命令
   与至少一个动词都能回读；部分写入的集合读作未启用。其他平台返回
   `supported: false`。

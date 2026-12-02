@@ -26,7 +26,7 @@ Both are listed as reference-only in
 | `src/hooks/use-archive-tasks.ts` | Module-level task store: snapshot, the three event subscriptions, launch drain and the task actions |
 | `src/hooks/use-archive-settings.ts` | Settings, tool status and integration state; a save reads the persisted document before merging so a stale snapshot cannot overwrite a newer value |
 | `src/hooks/use-archive-ui.ts` | Module-level UI state for the compression dialog and the console |
-| `src/commands/services/archive/` | Typed wrappers over the sixteen `archive_*` commands and their DTOs |
+| `src/commands/services/archive/` | Typed wrappers over the seventeen `archive_*` commands and their DTOs |
 | `src/i18n/locales/archive/` | The `archive.*` namespace, English and Chinese, key-for-key identical |
 | `src-tauri/archive-core/src/` | `detect`, `store`, `queue`, `extract`, `compress`, `formats`, `targets`, `launch`, `integration`, `proc`, `trash` |
 | `src-tauri/resources/archive-icons/` | One `.ico` per archive format, bundled into the installer for the Explorer file icons |
@@ -244,14 +244,28 @@ File association (Open with):
 - For each of the eight extensions, the value `WingHarness.Archive.<ext>` under
   `.<ext>\OpenWithProgids` (an empty `REG_SZ`). Enabling also removes the shared
   `WingHarness.Archive` value an older release wrote there, so the "Open with"
-  list does not show the app twice. `.<ext>\DefaultIcon` is never written, and
-  `.<ext>` itself keeps no default value.
+  list does not show the app twice. The switch alone never writes
+  `.<ext>\DefaultIcon` or a default value on `.<ext>`; the associate action
+  below does.
 - `HKCU\Software\Classes\Applications\wingharness.exe` — `FriendlyAppName`,
   `DefaultIcon`, `shell\open\command`, and a `SupportedTypes\.<ext>` entry for
   each extension, so the Open-with list shows the app name stably.
 
 `UserChoice` is never written: the default application stays the user's choice,
 and the page only opens Windows' *Default apps* settings.
+
+**Associate archive files** — the button in the integration section turns the
+integration on, then writes two things for every extension: the `.<ext>` default
+ProgID (the per-user default handler) and `.<ext>\DefaultIcon` pointing at that
+format's icon. The icon is what makes Explorer show the per-format picture even
+when Windows has not been told a default application; on an extension whose
+`UserChoice` names another app, that app's icon still wins. The previous values
+are recorded once under `WingHarness.Archive\Associations` (an empty value means
+there was none). Turning the integration off, or uninstalling, restores them,
+but only values that still match what this action wrote; a handler or icon the
+user changed later is left alone. Windows' `UserChoice` always wins over the
+extension default, so the *default application* changes only for a format the
+user confirms in *Default apps*; the icon does not need that confirmation.
 
 Upgrading from a release that registered only the shared `WingHarness.Archive`:
 the extension values are replaced the next time the keys are written (toggling
@@ -268,13 +282,15 @@ Lifecycle:
 - **On** — write all keys, verify the ProgID and a verb read back, persist
   `integrationEnabled = true`, then call `SHChangeNotify(SHCNE_ASSOCCHANGED)`.
   A failed write rolls the keys back.
-- **Off** — remove the same list (including the `OpenWithProgids` **values** and
-  the `Applications` tree), persist `false`, then `SHChangeNotify`.
+- **Off** — restore the extension defaults the associate action replaced, then
+  remove the same list (including the `OpenWithProgids` **values** and the
+  `Applications` tree), persist `false`, then `SHChangeNotify`.
 - **Startup** — when `integrationEnabled` is true the keys are rewritten
   best-effort, so an upgrade or reinstall that ran the uninstall hook cannot
   silently lose them.
-- **Uninstall** — `installer-hooks.nsh` removes the same list, key for key. A
-  test compares the hook and the runtime manifest in both directions.
+- **Uninstall** — `installer-hooks.nsh` removes the same list, key for key,
+  after restoring the association backups. A test compares the hook and the
+  runtime manifest in both directions.
 - **Status** — enabled means the fallback ProgID's open command, every format
   ProgID's open command and at least one verb can be read back; a partially
   written set reads as disabled. Other platforms report `supported: false`.

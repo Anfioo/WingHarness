@@ -43,6 +43,7 @@ const COMMANDS: &[&str] = &[
     "api_workspaces_list",
     "archive_enqueue_compress",
     "archive_enqueue_extract",
+    "archive_integration_associate",
     "archive_integration_set",
     "archive_integration_status",
     "archive_launch_drain",

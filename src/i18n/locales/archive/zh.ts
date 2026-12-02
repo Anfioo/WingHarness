@@ -97,6 +97,7 @@ const archive = {
     compressionLevel: "默认压缩级别",
     integration: "资源管理器集成",
     integrationHint: "添加经典右键菜单项与打开方式条目；关闭即移除。",
+    associate: "一键关联归档文件",
     saved: "设置已保存。",
     save: "保存",
     openDefaultApps: "打开默认应用设置",
@@ -117,6 +118,7 @@ const archive = {
     added: "已添加 {{count}} 个任务。",
     integrationOn: "资源管理器集成已开启。",
     integrationOff: "资源管理器集成已关闭。",
+    associated: "已将归档格式关联到 WingHarness。",
   },
 };
 

@@ -149,6 +149,7 @@ macro_rules! all_commands {
             crate::commands::argus::argus_startup_set_enabled,
             archive_core::commands::archive_enqueue_compress,
             archive_core::commands::archive_enqueue_extract,
+            archive_core::commands::archive_integration_associate,
             archive_core::commands::archive_integration_set,
             archive_core::commands::archive_integration_status,
             archive_core::commands::archive_launch_drain,

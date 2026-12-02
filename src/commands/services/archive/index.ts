@@ -120,6 +120,14 @@ export async function archiveIntegrationSet(enabled: boolean): Promise<ArchiveIn
   );
 }
 
+/** Make WingHarness the default handler for every archive format. */
+export async function archiveIntegrationAssociate(): Promise<ArchiveIntegrationStatus> {
+  return await invokeCommand<Record<string, never>, ArchiveIntegrationStatus>(
+    "archive_integration_associate",
+    {}
+  );
+}
+
 /** The launches that fired before the page subscribed; deduplicated by the hook. */
 export async function archiveLaunchDrain(): Promise<ArchiveLaunchRequest[]> {
   return await invokeCommand<Record<string, never>, ArchiveLaunchRequest[]>(

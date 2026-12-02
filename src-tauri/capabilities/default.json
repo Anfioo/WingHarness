@@ -89,6 +89,7 @@
     "allow-api-workspaces-list",
     "allow-archive-enqueue-compress",
     "allow-archive-enqueue-extract",
+    "allow-archive-integration-associate",
     "allow-archive-integration-set",
     "allow-archive-integration-status",
     "allow-archive-launch-drain",

@@ -152,6 +152,23 @@ pub fn archive_integration_set(
 }
 
 #[tauri::command]
+pub fn archive_integration_associate(
+    state: State<'_, ArchiveState>,
+) -> ArchiveResult<ArchiveIntegrationStatus> {
+    let status = integration::associate()?;
+    // `associate` turns the integration on and persists that state itself;
+    // mirror the saved document into the snapshot the other commands read for
+    // the same reason as `archive_integration_set`.
+    if let Ok(settings) = store::load() {
+        *state
+            .settings
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = settings;
+    }
+    Ok(status)
+}
+
+#[tauri::command]
 pub fn archive_launch_drain() -> ArchiveResult<Vec<ArchiveLaunchRequest>> {
     Ok(launch::drain())
 }
