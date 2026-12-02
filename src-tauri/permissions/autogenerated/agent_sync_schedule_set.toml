@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-sync-schedule-set"
+description = "Enables the agent_sync_schedule_set command without any pre-configured scope."
+commands.allow = ["agent_sync_schedule_set"]
+
+[[permission]]
+identifier = "deny-agent-sync-schedule-set"
+description = "Denies the agent_sync_schedule_set command without any pre-configured scope."
+commands.deny = ["agent_sync_schedule_set"]

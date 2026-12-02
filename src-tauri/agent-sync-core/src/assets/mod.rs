@@ -1,0 +1,535 @@
+//! The v2 asset engine: metadata, asset trees, checks, publishing, scanning,
+//! local state, installation and synchronization.
+//!
+//! This module is the frozen interface for the agent-sync lanes. The DTOs,
+//! the error codes and the submodule signatures are defined here in A0 and are
+//! not changed by the tracks that implement the individual files. Every type
+//! serializes with camelCase field names; the asset kind, the derived state and
+//! the request enums use their wire spellings (skill/mcp/agent,
+//! ready/pending/deleted/local_changes, normal/keep/force, major/minor/patch).
+
+use serde::{Deserialize, Serialize};
+
+pub mod check;
+pub mod install;
+pub mod local;
+pub mod meta;
+pub mod publish;
+pub mod repo;
+pub mod scan;
+pub mod sync;
+pub mod tree;
+pub mod uninstall;
+
+/// The error every asset operation returns.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[error("{message}")]
+pub struct AgentSyncError {
+    pub code: AgentSyncErrorCode,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+impl AgentSyncError {
+    pub fn new(code: AgentSyncErrorCode, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            detail: None,
+        }
+    }
+
+    pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
+        self.detail = Some(detail.into());
+        self
+    }
+
+    /// The A0 placeholder for a command or engine function that has no
+    /// implementation yet.
+    pub fn not_implemented() -> Self {
+        Self::new(
+            AgentSyncErrorCode::NotImplemented,
+            "this operation is not implemented yet",
+        )
+    }
+}
+
+/// The structured error codes the frontend maps to `agent-sync.error.*`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentSyncErrorCode {
+    RepoNotInitialized,
+    RepoSchemaUnsupported,
+    AssetNotFound,
+    AssetPending,
+    CheckBlocked,
+    GitConflict,
+    SecretDetected,
+    PathEscape,
+    InvalidInput,
+    TrustRequired,
+    NotImplemented,
+    Internal,
+}
+
+pub type Result<T> = std::result::Result<T, AgentSyncError>;
+
+/// The three asset kinds this release supports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AssetKind {
+    Skill,
+    Mcp,
+    Agent,
+}
+
+/// The metadata file of one asset (`meta/<type>/<id>.json`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetMeta {
+    pub schema: u32,
+    #[serde(rename = "type")]
+    pub kind: AssetKind,
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub remark: String,
+    pub version: String,
+    pub deleted: bool,
+    pub content_digest: Option<String>,
+    pub entry: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub base_global_version: Option<String>,
+    pub supported_agents: Vec<String>,
+    pub large_files: Vec<LargeFile>,
+}
+
+/// One file inside an asset tree, with the digest the publisher records.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetFile {
+    pub relative_path: String,
+    pub digest: String,
+    pub size: u64,
+}
+
+/// A collected directory asset (or the single file of an `mcp` asset).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetTree {
+    pub kind: AssetKind,
+    pub id: String,
+    pub entry: String,
+    pub files: Vec<AssetFile>,
+    pub digest: String,
+}
+
+/// The exact file set a publish commits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishSet {
+    pub files: Vec<String>,
+    pub removed: Vec<String>,
+    pub digest: String,
+}
+
+/// One finding from the pre-commit checker.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckFinding {
+    pub path: String,
+    pub rule: String,
+    pub message: String,
+    pub blocked: bool,
+}
+
+/// The report produced before a metadata commit and again before a push.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckReport {
+    pub blocked: Vec<CheckFinding>,
+    pub warnings: Vec<CheckFinding>,
+    pub ignored: Vec<String>,
+    pub scanned: Vec<String>,
+}
+
+/// The state of the global repository clone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoStatus {
+    pub initialized: bool,
+    pub path: String,
+    pub remote: Option<String>,
+    pub branch: String,
+    pub head: Option<String>,
+    pub clean: bool,
+}
+
+/// The result of scanning this machine's agent directories.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanReport {
+    pub assets: Vec<ScannedAsset>,
+    pub skipped: Vec<String>,
+    pub conflicts: Vec<String>,
+}
+
+/// `<data dir>/agent-sync/global.local.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalLocal {
+    pub schema: u32,
+    pub remote: Option<String>,
+    pub repo_path: String,
+    pub installed: InstalledSelection,
+    pub install_targets: Vec<String>,
+    pub install_map: Vec<InstallMapEntry>,
+    pub trust: Vec<TrustEntry>,
+    pub schedule: ScheduleSettings,
+    pub ignore_overrides: Vec<String>,
+    pub last_sync: Option<SyncRecord>,
+}
+
+/// A project's `.agent-sync.local.json`; P2 only reads this structure.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectLocal {
+    pub schema: u32,
+    pub project_id: String,
+    pub project_root: String,
+    pub remote: Option<String>,
+    pub branch: String,
+    pub worktree_path: String,
+    pub included: InstalledSelection,
+    pub source_map: Vec<SourceMapEntry>,
+    pub schedule: ScheduleSettings,
+    pub promoted_to_global: Vec<String>,
+    pub last_sync: Option<SyncRecord>,
+}
+
+/// Options for [`scan::scan_global`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanOptions {
+    pub overwrite: bool,
+}
+
+/// The assets the user chose to keep installed.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledSelection {
+    pub skills: Vec<String>,
+    pub mcp: Vec<String>,
+    pub agents: Vec<String>,
+}
+
+/// A remembered remote/commit/digest triplet for the install trust gate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrustEntry {
+    pub remote: String,
+    pub commit: String,
+    pub digest: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallRequest {
+    pub selection: InstalledSelection,
+    pub trust: Option<TrustEntry>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UninstallMode {
+    Normal,
+    Keep,
+    Force,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UninstallRequest {
+    pub selection: InstalledSelection,
+    pub mode: UninstallMode,
+}
+
+/// The result of retrying `committed_unpushed`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PushOutcome {
+    pub pushed: bool,
+    pub ahead: usize,
+    pub message: String,
+}
+
+/// One asset that a pull changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetChange {
+    pub kind: AssetKind,
+    pub id: String,
+    pub version: String,
+    pub change: String,
+}
+
+/// One file written during materialization.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WrittenFile {
+    pub path: String,
+    pub digest: String,
+    pub size: u64,
+    pub tracked: String,
+}
+
+/// A large file recorded in metadata; the upload path lands in P3.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LargeFile {
+    pub path: String,
+    pub sha256: String,
+    pub size: u64,
+    pub url: Option<String>,
+}
+
+/// The derived state of a published asset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AssetState {
+    Ready,
+    Pending,
+    Deleted,
+    LocalChanges,
+}
+
+/// The list row of the global asset table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetSummary {
+    pub kind: AssetKind,
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub state: AssetState,
+    pub description: String,
+    pub updated_at: i64,
+}
+
+/// One asset's detail view: metadata, tree and recent commits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetDetail {
+    pub meta: AssetMeta,
+    pub files: Vec<AssetFile>,
+    pub recent_commits: Vec<CommitSummary>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitSummary {
+    pub hash: String,
+    pub message: String,
+    pub at: i64,
+}
+
+/// How a scanned source compares with the repository draft.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScanStatus {
+    New,
+    Changed,
+    Unchanged,
+    Conflict,
+    Skipped,
+}
+
+/// One asset found by a scan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScannedAsset {
+    pub kind: AssetKind,
+    pub id: String,
+    pub source: String,
+    pub status: ScanStatus,
+    pub files: Vec<AssetFile>,
+    pub conflicts: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Bump {
+    Major,
+    Minor,
+    Patch,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishRequest {
+    pub kind: AssetKind,
+    pub id: String,
+    pub subject: Option<String>,
+    pub bump: Bump,
+    pub allow_secrets: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishOutcome {
+    pub meta_commit: String,
+    pub asset_commit: Option<String>,
+    pub version: String,
+    pub pushed: bool,
+    pub pending: bool,
+}
+
+/// One file recorded in an install-map target.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallFile {
+    pub path: String,
+    pub tracked: String,
+    pub digest: String,
+    pub size: u64,
+    pub manifest_key: String,
+}
+
+/// One agent destination an asset was written to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledTarget {
+    pub agent: String,
+    pub scope: String,
+    pub path: String,
+    pub form: String,
+    pub entry: Option<String>,
+    pub files: Vec<InstallFile>,
+}
+
+/// The asset-level ledger entry of what was actually written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallMapEntry {
+    pub asset_type: AssetKind,
+    pub asset_id: String,
+    pub version: String,
+    pub content_digest: String,
+    pub targets: Vec<InstalledTarget>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleSettings {
+    pub enabled: bool,
+    pub interval_minutes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncRecord {
+    pub head: Option<String>,
+    pub at: i64,
+    pub result: String,
+    pub message: Option<String>,
+}
+
+/// One project-side source of a normalized asset.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceRef {
+    pub agent: String,
+    pub path: String,
+    pub digest: String,
+    pub priority: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceMapEntry {
+    pub asset_type: AssetKind,
+    pub asset_id: String,
+    pub sources: Vec<SourceRef>,
+    pub content_digest: String,
+    pub base_global_version: Option<String>,
+}
+
+/// One planned write of a materialization plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallWrite {
+    pub agent: String,
+    pub scope: String,
+    pub path: String,
+    pub form: String,
+    pub tracked: String,
+    pub contents: Vec<u8>,
+    pub asset_type: AssetKind,
+    pub asset_id: String,
+    pub manifest_key: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallPlan {
+    pub writes: Vec<InstallWrite>,
+    pub deletes: Vec<String>,
+    pub warnings: Vec<String>,
+    pub skipped: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallOutcome {
+    pub installed: Vec<InstallMapEntry>,
+    pub warnings: Vec<String>,
+    pub blocked: Vec<BlockedFile>,
+    pub needs_confirm: bool,
+    pub trust: Option<TrustEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UninstallOutcome {
+    pub removed: Vec<String>,
+    pub kept: Vec<String>,
+    pub blocked: Vec<BlockedFile>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BlockedFile {
+    pub path: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncOutcome {
+    pub pulled: bool,
+    pub head: Option<String>,
+    pub needs_confirm: bool,
+    pub changed: Vec<AssetChange>,
+    pub materialized: usize,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleTick {
+    pub due: bool,
+    pub skipped_reason: Option<String>,
+}
+
+/// The payload of `agent_sync_status`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSyncStatus {
+    pub repo: RepoStatus,
+    pub global: GlobalLocal,
+    pub assets: usize,
+    pub last_check: Option<CheckReport>,
+}

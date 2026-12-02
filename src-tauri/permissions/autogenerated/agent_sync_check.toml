@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-sync-check"
+description = "Enables the agent_sync_check command without any pre-configured scope."
+commands.allow = ["agent_sync_check"]
+
+[[permission]]
+identifier = "deny-agent-sync-check"
+description = "Denies the agent_sync_check command without any pre-configured scope."
+commands.deny = ["agent_sync_check"]

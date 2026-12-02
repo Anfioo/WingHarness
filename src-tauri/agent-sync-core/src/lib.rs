@@ -5,6 +5,7 @@
 //! See `UPSTREAM.md` for the porting record.
 
 pub mod adapters;
+pub mod assets;
 pub mod config;
 pub mod discovery;
 pub mod editor;

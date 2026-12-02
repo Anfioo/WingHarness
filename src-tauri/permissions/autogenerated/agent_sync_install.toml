@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-sync-install"
+description = "Enables the agent_sync_install command without any pre-configured scope."
+commands.allow = ["agent_sync_install"]
+
+[[permission]]
+identifier = "deny-agent-sync-install"
+description = "Denies the agent_sync_install command without any pre-configured scope."
+commands.deny = ["agent_sync_install"]

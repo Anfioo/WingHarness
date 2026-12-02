@@ -1,3 +1,8 @@
+// The agent-sync command layer lives under `commands/agent_sync/`; declaring
+// it here keeps the module registration with the feature instead of editing
+// the shared `commands/mod.rs` list.
+#[path = "commands/agent_sync/mod.rs"]
+mod agent_sync;
 mod argus;
 pub mod autostart;
 pub mod ccs;
@@ -266,6 +271,18 @@ pub fn run() {
                     dir.join("secrets.json"),
                 );
                 app.manage(db);
+                // The AI config sync engine keeps its repository clone, local
+                // state and materialization manifests under
+                // `<data dir>/agent-sync`. One state owns the directory and the
+                // single engine lock; the in-app schedule loop is started here
+                // and stopped on exit.
+                let agent_sync_dir = config::dir().join("agent-sync");
+                let agent_sync = agent_sync::AgentSyncState::new(agent_sync_dir);
+                agent_sync.set_schedule_task(agent_sync::spawn_schedule_loop(
+                    agent_sync.dir.clone(),
+                    agent_sync.lock.clone(),
+                ));
+                app.manage(agent_sync);
                 // `frpc` children outlive an abnormal exit; reap the ones a
                 // previous run recorded before this one can spawn new ones.
                 frp_core::orphan::cleanup_startup();
@@ -421,6 +438,11 @@ pub fn run() {
             // it to stop lets it delete them before the process goes.
             if let Some(backup) = app.try_state::<commands::backup::BackupState>() {
                 backup.cancel_running();
+            }
+            // The agent-sync schedule loop would keep ticking after the window
+            // is gone; aborting it also releases the engine lock.
+            if let Some(agent_sync) = app.try_state::<agent_sync::AgentSyncState>() {
+                agent_sync.abort_schedule_task();
             }
             // The vault holds the derived key and the decrypted entries in
             // memory. Clearing them on the way out keeps the process from

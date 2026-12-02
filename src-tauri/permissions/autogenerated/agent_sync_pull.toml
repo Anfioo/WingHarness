@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-sync-pull"
+description = "Enables the agent_sync_pull command without any pre-configured scope."
+commands.allow = ["agent_sync_pull"]
+
+[[permission]]
+identifier = "deny-agent-sync-pull"
+description = "Denies the agent_sync_pull command without any pre-configured scope."
+commands.deny = ["agent_sync_pull"]

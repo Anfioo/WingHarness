@@ -73,6 +73,10 @@ api-core = { path = "api-core" }
 # The SVN working-copy engine: spawns the local `svn` CLI and parses its output.
 # Unlike git-core/api-core it implements no protocol of its own.
 svn-core = { path = "svn-core" }
+# The AI config sync engine: the asset store, checks and materialization behind
+# the /ai-config page. The command layer below forwards to its v2 `assets`
+# module, so the crate has to be a dependency, not only a workspace member.
+agent-sync-core = { path = "agent-sync-core" }
 # The Clash page's engine: Prism compiles a source profile into the config the
 # user-supplied mihomo runs, plus a minimal process manager for that binary.
 prism-core = { path = "prism-core" }
