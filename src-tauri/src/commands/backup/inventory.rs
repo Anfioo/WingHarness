@@ -9,9 +9,13 @@
 use backup_core::models::{ScoopApp, ScoopBucket};
 use backup_core::ScoopInventory;
 
+use crate::commands::scoop::ScoopStatusView;
+
 /// Build the bucket/app/hold inventory, or `None` when Scoop is not installed.
-pub fn scoop_inventory() -> Option<ScoopInventory> {
-    let status = crate::commands::scoop::scoop_status();
+///
+/// The caller passes the status it already read: reading it means a PowerShell
+/// launch and one git summary per bucket, which a plan must not pay twice.
+pub fn scoop_inventory(status: &ScoopStatusView) -> Option<ScoopInventory> {
     if !status.installed {
         return None;
     }
@@ -43,8 +47,8 @@ pub fn scoop_inventory() -> Option<ScoopInventory> {
         .collect();
 
     Some(ScoopInventory {
-        scoop_root: Some(status.root),
-        scoop_global_root: Some(status.global_root),
+        scoop_root: Some(status.root.clone()),
+        scoop_global_root: Some(status.global_root.clone()),
         buckets,
         apps,
     })
