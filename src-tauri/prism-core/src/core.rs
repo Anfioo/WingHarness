@@ -507,17 +507,39 @@ fn needed_ports(yaml: &str, controller_port: Option<u16>) -> Vec<u16> {
         return ports;
     };
     for key in ["mixed-port", "port", "socks-port"] {
-        let port = map
-            .get(serde_yaml_ng::Value::String(key.to_string()))
-            .and_then(|value| value.as_u64())
-            .filter(|port| *port > 0 && *port <= u16::MAX as u64);
-        if let Some(port) = port.map(|port| port as u16) {
+        if let Some(port) = proxy_port(map, key) {
             if !ports.contains(&port) {
                 ports.push(port);
             }
         }
     }
     ports
+}
+
+/// The address the compiled output names for the system proxy. Read from the
+/// file rather than the controller, so the page can show what the next start
+/// would use while no core is running. The mixed port wins over the plain HTTP
+/// one, the same choice `runtime::view` makes for a running core.
+pub fn configured_proxy_address() -> Option<String> {
+    let yaml = std::fs::read_to_string(store::run_config_path().ok()?).ok()?;
+    configured_proxy_address_of(&yaml)
+}
+
+fn configured_proxy_address_of(yaml: &str) -> Option<String> {
+    let parsed: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml).ok()?;
+    let map = parsed.as_mapping()?;
+    ["mixed-port", "port"]
+        .iter()
+        .find_map(|key| proxy_port(map, key))
+        .map(|port| format!("127.0.0.1:{port}"))
+}
+
+/// One inbound proxy port from the compiled YAML. Zero means "not configured".
+fn proxy_port(map: &serde_yaml_ng::Mapping, key: &str) -> Option<u16> {
+    map.get(serde_yaml_ng::Value::String(key.to_string()))
+        .and_then(|value| value.as_u64())
+        .filter(|port| *port > 0 && *port <= u16::MAX as u64)
+        .map(|port| port as u16)
 }
 
 /// The first of `ports` that cannot be bound. The listener is dropped right
@@ -651,6 +673,20 @@ mod tests {
     fn collects_the_ports_the_core_will_bind() {
         let yaml = "mixed-port: 7890\nsocks-port: 7891\nport: 7890\n";
         assert_eq!(needed_ports(yaml, Some(19090)), vec![19090, 7890, 7891]);
+    }
+
+    #[test]
+    fn reads_the_compiled_system_proxy_address() {
+        assert_eq!(
+            configured_proxy_address_of("mixed-port: 7890\nport: 7891\n").as_deref(),
+            Some("127.0.0.1:7890")
+        );
+        assert_eq!(
+            configured_proxy_address_of("port: 7891\n").as_deref(),
+            Some("127.0.0.1:7891")
+        );
+        assert_eq!(configured_proxy_address_of("socks-port: 7892\n"), None);
+        assert_eq!(configured_proxy_address_of("mixed-port: 0\n"), None);
     }
 
     #[test]

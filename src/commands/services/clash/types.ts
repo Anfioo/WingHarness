@@ -200,6 +200,12 @@ export type ClashSysProxyStatus = {
   enabled: boolean;
   /** The address Windows is pointed at, e.g. `127.0.0.1:7890`. */
   server: string | null;
+  /**
+   * The address the compiled profile names, e.g. `127.0.0.1:7890`. Readable
+   * before the core starts, so the page can show the configuration it has even
+   * while the proxy is off.
+   */
+  target: string | null;
 };
 
 /** One line the core printed, as logrus wrote it to the log file. */
