@@ -5,17 +5,19 @@
 ;   - `*`, `Directory` and `Directory\Background` hold the three compress verbs.
 ;   - The eight archive extensions hold the two extract verbs.
 ;   - `OpenWithProgids` is a value, so it is removed with DeleteRegValue.
+;   - Each extension's own ProgID is removed as one key tree.
 
 !macro NSIS_HOOK_PREUNINSTALL
-  ; File association values (empty REG_SZ values under OpenWithProgids).
-  DeleteRegValue HKCU "Software\Classes\.zip\OpenWithProgids" "WingHarness.Archive"
-  DeleteRegValue HKCU "Software\Classes\.7z\OpenWithProgids" "WingHarness.Archive"
-  DeleteRegValue HKCU "Software\Classes\.rar\OpenWithProgids" "WingHarness.Archive"
-  DeleteRegValue HKCU "Software\Classes\.tar\OpenWithProgids" "WingHarness.Archive"
-  DeleteRegValue HKCU "Software\Classes\.gz\OpenWithProgids" "WingHarness.Archive"
-  DeleteRegValue HKCU "Software\Classes\.tgz\OpenWithProgids" "WingHarness.Archive"
-  DeleteRegValue HKCU "Software\Classes\.bz2\OpenWithProgids" "WingHarness.Archive"
-  DeleteRegValue HKCU "Software\Classes\.xz\OpenWithProgids" "WingHarness.Archive"
+  ; File association values (empty REG_SZ values under OpenWithProgids), one
+  ; per format ProgID.
+  DeleteRegValue HKCU "Software\Classes\.zip\OpenWithProgids" "WingHarness.Archive.zip"
+  DeleteRegValue HKCU "Software\Classes\.7z\OpenWithProgids" "WingHarness.Archive.7z"
+  DeleteRegValue HKCU "Software\Classes\.rar\OpenWithProgids" "WingHarness.Archive.rar"
+  DeleteRegValue HKCU "Software\Classes\.tar\OpenWithProgids" "WingHarness.Archive.tar"
+  DeleteRegValue HKCU "Software\Classes\.gz\OpenWithProgids" "WingHarness.Archive.gz"
+  DeleteRegValue HKCU "Software\Classes\.tgz\OpenWithProgids" "WingHarness.Archive.tgz"
+  DeleteRegValue HKCU "Software\Classes\.bz2\OpenWithProgids" "WingHarness.Archive.bz2"
+  DeleteRegValue HKCU "Software\Classes\.xz\OpenWithProgids" "WingHarness.Archive.xz"
 
   ; Extract verbs: the eight archive extensions only.
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.zip\shell\WingHarness.ExtractHere"
@@ -46,7 +48,16 @@
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\WingHarness.Compress7z"
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\WingHarness.EnqueueCompress"
 
-  ; The application registration (SupportedTypes included) and the ProgID.
+  ; The application registration (SupportedTypes included), the fallback ProgID
+  ; and the eight format ProgIDs.
   DeleteRegKey HKCU "Software\Classes\Applications\wingharness.exe"
   DeleteRegKey HKCU "Software\Classes\WingHarness.Archive"
+  DeleteRegKey HKCU "Software\Classes\WingHarness.Archive.zip"
+  DeleteRegKey HKCU "Software\Classes\WingHarness.Archive.7z"
+  DeleteRegKey HKCU "Software\Classes\WingHarness.Archive.rar"
+  DeleteRegKey HKCU "Software\Classes\WingHarness.Archive.tar"
+  DeleteRegKey HKCU "Software\Classes\WingHarness.Archive.gz"
+  DeleteRegKey HKCU "Software\Classes\WingHarness.Archive.tgz"
+  DeleteRegKey HKCU "Software\Classes\WingHarness.Archive.bz2"
+  DeleteRegKey HKCU "Software\Classes\WingHarness.Archive.xz"
 !macroend

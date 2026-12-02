@@ -29,6 +29,7 @@ Both are listed as reference-only in
 | `src/commands/services/archive/` | Typed wrappers over the sixteen `archive_*` commands and their DTOs |
 | `src/i18n/locales/archive/` | The `archive.*` namespace, English and Chinese, key-for-key identical |
 | `src-tauri/archive-core/src/` | `detect`, `store`, `queue`, `extract`, `compress`, `formats`, `targets`, `launch`, `integration`, `proc`, `trash` |
+| `src-tauri/resources/archive-icons/` | One `.ico` per archive format, bundled into the installer for the Explorer file icons |
 | `src-tauri/windows/installer-hooks.nsh` | `NSIS_HOOK_PREUNINSTALL`: removes every HKCU key the integration writes |
 
 There is no `standalonePaths` entry and no window record: everything happens in
@@ -230,17 +231,37 @@ same-name file is renamed (`name_1.ext`) instead of overwritten or skipped.
 
 File association (Open with):
 
-- ProgID `HKCU\Software\Classes\WingHarness.Archive` — default value
-  `WingHarness Archive`, `DefaultIcon` `"<exe>",0`, `shell\open\command`
-  `"<exe>" "%1"`.
-- For each of the eight extensions, the value `WingHarness.Archive` under
-  `.<ext>\OpenWithProgids` (an empty `REG_SZ`).
+- `HKCU\Software\Classes\WingHarness.Archive` — the fallback ProgID: default
+  value `WingHarness Archive`, `DefaultIcon` `"<exe>",0`, `shell\open\command`
+  `"<exe>" "%1"`. The status check reads this key.
+- One ProgID per extension, `HKCU\Software\Classes\WingHarness.Archive.<ext>` —
+  default value `WingHarness Archive`, `DefaultIcon` pointing at that format's
+  own icon, `shell\open\command` `"<exe>" "%1"`. The eight `.ico` files live in
+  `src-tauri/resources/archive-icons/` and are bundled under
+  `$RESOURCES/resources/archive-icons/`; the manifest resolves that folder from
+  the executable's own directory, never a hard-coded drive. A build without the
+  resources (a dev build, or an incomplete install) falls back to `"<exe>",0`.
+- For each of the eight extensions, the value `WingHarness.Archive.<ext>` under
+  `.<ext>\OpenWithProgids` (an empty `REG_SZ`). Enabling also removes the shared
+  `WingHarness.Archive` value an older release wrote there, so the "Open with"
+  list does not show the app twice. `.<ext>\DefaultIcon` is never written, and
+  `.<ext>` itself keeps no default value.
 - `HKCU\Software\Classes\Applications\wingharness.exe` — `FriendlyAppName`,
   `DefaultIcon`, `shell\open\command`, and a `SupportedTypes\.<ext>` entry for
   each extension, so the Open-with list shows the app name stably.
 
 `UserChoice` is never written: the default application stays the user's choice,
 and the page only opens Windows' *Default apps* settings.
+
+Upgrading from a release that registered only the shared `WingHarness.Archive`:
+the extension values are replaced the next time the keys are written (toggling
+the integration on, or the startup rewrite). Explorer then shows each format's
+icon once the user's `UserChoice` names the format ProgID. A `UserChoice` that
+still names the old shared ProgID keeps showing the executable's icon until the
+user picks WingHarness again for that extension in *Default apps*. That value is
+hash-protected and belongs to the user, so the app never rewrites it. Icon
+caches can outlive `SHChangeNotify`; if an icon does not change, restart Explorer
+or sign out and back in.
 
 Lifecycle:
 
@@ -254,9 +275,9 @@ Lifecycle:
   silently lose them.
 - **Uninstall** — `installer-hooks.nsh` removes the same list, key for key. A
   test compares the hook and the runtime manifest in both directions.
-- **Status** — enabled means the ProgID's open command and at least one verb can
-  be read back; a partially written set reads as disabled. Other platforms
-  report `supported: false`.
+- **Status** — enabled means the fallback ProgID's open command, every format
+  ProgID's open command and at least one verb can be read back; a partially
+  written set reads as disabled. Other platforms report `supported: false`.
 
 ## Double-click and launches
 

@@ -27,6 +27,7 @@
 | `src/commands/services/archive/` | 16 条 `archive_*` 命令及其 DTO 的类型化封装 |
 | `src/i18n/locales/archive/` | `archive.*` 命名空间，中英文逐键一致 |
 | `src-tauri/archive-core/src/` | `detect`、`store`、`queue`、`extract`、`compress`、`formats`、`targets`、`launch`、`integration`、`proc`、`trash` |
+| `src-tauri/resources/archive-icons/` | 每种归档格式一个 `.ico`，随安装包用于资源管理器的文件图标 |
 | `src-tauri/windows/installer-hooks.nsh` | `NSIS_HOOK_PREUNINSTALL`：删除集成写入的全部 HKCU 键 |
 
 没有 `standalonePaths` 条目，也没有窗口记录：一切都发生在主窗口，侧栏分组是
@@ -193,17 +194,33 @@ EnqueueExtract 14。
 
 文件关联（打开方式）：
 
-- ProgID `HKCU\Software\Classes\WingHarness.Archive`——默认值
+- `HKCU\Software\Classes\WingHarness.Archive`——兜底 ProgID：默认值
   `WingHarness Archive`，`DefaultIcon` 为 `"<exe>",0`，`shell\open\command`
-  为 `"<exe>" "%1"`。
-- 八个扩展名各自在 `.<ext>\OpenWithProgids` 下写入值 `WingHarness.Archive`
-  （空 `REG_SZ`）。
+  为 `"<exe>" "%1"`。状态检查读取这个键。
+- 每个扩展名一个 ProgID：`HKCU\Software\Classes\WingHarness.Archive.<ext>`——
+  默认值 `WingHarness Archive`，`DefaultIcon` 指向该格式自己的图标，
+  `shell\open\command` 为 `"<exe>" "%1"`。八个 `.ico` 放在
+  `src-tauri/resources/archive-icons/`，随安装包落到
+  `$RESOURCES/resources/archive-icons/`；清单从可执行文件所在目录推导该文件夹，
+  不硬编码盘符。没有这些资源的构建（开发构建或安装不完整）退回 `"<exe>",0`。
+- 八个扩展名各自在 `.<ext>\OpenWithProgids` 下写入值
+  `WingHarness.Archive.<ext>`（空 `REG_SZ`）。开启时还会删除旧版本写入的
+  共享值 `WingHarness.Archive`，避免「打开方式」列表出现重复项。
+  从不写 `.<ext>\DefaultIcon`，`.<ext>` 本身也不写默认值。
 - `HKCU\Software\Classes\Applications\wingharness.exe`——`FriendlyAppName`、
   `DefaultIcon`、`shell\open\command`，以及每个扩展名的
   `SupportedTypes\.<ext>` 条目，让「打开方式」列表稳定显示应用名。
 
 从不写 `UserChoice`：默认应用保持用户的选择，页面只打开 Windows 的
 **默认应用**设置。
+
+从只注册共享 `WingHarness.Archive` 的旧版本升级：下次写入这些键时（重新
+开启集成，或启动时的重写）扩展名下的值会被换成新 ProgID。之后只要用户的
+`UserChoice` 指向对应的格式 ProgID，资源管理器就显示该格式的图标；若
+`UserChoice` 仍指向旧的共享 ProgID，则在用户于**默认应用**里重新为
+该扩展名选择 WingHarness 之前，仍显示可执行文件图标。`UserChoice` 带哈希
+保护且属于用户选择，应用绝不改写它。图标缓存可能比 `SHChangeNotify` 更顽固；
+图标没变时重启资源管理器或重新登录。
 
 生命周期：
 
@@ -216,8 +233,9 @@ EnqueueExtract 14。
   执行过卸载钩子后不会静默丢失集成。
 - **卸载**——`installer-hooks.nsh` 逐键删除同一清单。有一个测试双向比对钩子与
   运行时清单。
-- **状态**——已启用意味着 ProgID 的打开命令与至少一个动词都能回读；部分写入的
-  集合读作未启用。其他平台返回 `supported: false`。
+- **状态**——已启用意味着兜底 ProgID 的打开命令、每个格式 ProgID 的打开命令
+  与至少一个动词都能回读；部分写入的集合读作未启用。其他平台返回
+  `supported: false`。
 
 ## 双击与唤起
 
