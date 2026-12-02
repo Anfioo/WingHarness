@@ -79,8 +79,9 @@ ciphertext.
   opening the window still asks for the password once. "Lock and forget"
   (`vault_lock(forget = true)`) deletes the keychain entry.
 - **Password policy:** at least 12 characters, entered twice at setup. There is
-  no recovery key. If the OS keychain entry is gone and the password is
-  forgotten, the vault cannot be opened.
+  no recovery key: if the password is forgotten, the vault cannot be opened.
+  The remembered device key only saves entering the password; it cannot re-key
+  the vault. Changing the password always requires the current one.
 - **Locking** clears the key and every decrypted entry. Manual lock, the idle
   timer and application exit all call `vault_lock(false)`; only an explicit
   "forget this device" removes the keychain entry. The idle timeout is
@@ -273,5 +274,5 @@ first start or by the repair script after the user confirms.
   Closing it ends viewing access but is not the same as locking the vault:
   module operations may keep using the remembered device key or the unlocked
   state until the idle timeout.
-- **The vault password** is unrecoverable once the OS keychain entry is gone;
-  the four modules' credentials then have to be re-entered.
+- **The vault password** is unrecoverable; forgetting it means the four
+  modules' credentials have to be re-entered.

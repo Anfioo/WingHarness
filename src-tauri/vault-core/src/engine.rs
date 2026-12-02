@@ -400,24 +400,9 @@ impl VaultEngine {
         let path = self.vault_file();
         let stored = store::load(&path)?.ok_or_else(VaultError::not_initialized)?;
 
-        let key = if old.is_empty() {
-            // "Forgot the password": the device key is the only way to prove
-            // this machine is allowed to re-key the vault.
-            if !self.allow_keychain {
-                return Err(VaultError::keychain_unavailable());
-            }
-            match keychain::load()? {
-                Some(key) => {
-                    if !crypto::verify_key(&stored.header, &key) {
-                        return Err(VaultError::wrong_password());
-                    }
-                    Zeroizing::new(key)
-                }
-                None => return Err(VaultError::wrong_password()),
-            }
-        } else {
-            crypto::verify_password(&stored.header, old.as_bytes())?
-        };
+        // The current password is the only proof: the remembered device key
+        // opens the vault for module operations, it must never re-key it.
+        let key = crypto::verify_password(&stored.header, old.as_bytes())?;
 
         let entries = crypto::open_entries(&key, &stored.header, &stored.entries)?;
         let (header, new_key) = crypto::create_header(new.as_bytes(), entries.len() as u32)?;
@@ -1132,13 +1117,13 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_old_password_without_a_keychain_is_unavailable() {
-        let (_scratch, engine) = engine("reset");
+    fn change_password_rejects_an_empty_old_password() {
+        let (_scratch, engine) = engine("empty-old-password");
         engine.init_vault(PASSWORD, false).expect("init");
         let error = engine
             .change_password("", "another-long-password", false)
-            .expect_err("no keychain");
-        assert_eq!(error.code, VaultErrorCode::KeychainUnavailable);
+            .expect_err("empty old password");
+        assert_eq!(error.code, VaultErrorCode::WrongPassword);
     }
 
     #[test]
