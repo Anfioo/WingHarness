@@ -75,7 +75,7 @@ export function VaultLockedView({ remembered, onUnlocked }: VaultLockedViewProps
   };
 
   return (
-    <div className="max-w-md rounded-lg border p-5">
+    <div className="m-auto w-full max-w-md rounded-lg border p-5">
       <div className="flex items-center gap-2">
         <Lock className="text-muted-foreground size-4" />
         <h2 className="text-base font-semibold">{t("vault.locked.title")}</h2>

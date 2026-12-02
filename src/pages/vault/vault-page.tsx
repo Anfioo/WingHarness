@@ -196,11 +196,11 @@ export function VaultPage() {
           </Button>
         </div>
       ) : !status?.initialized ? (
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <div className="flex min-h-0 flex-1 overflow-y-auto">
           <VaultSetupForm onCreated={() => void vault.refresh()} />
         </div>
       ) : !session ? (
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <div className="flex min-h-0 flex-1 overflow-y-auto">
           <VaultLockedView remembered={status.remembered} onUnlocked={() => void vault.refresh()} />
         </div>
       ) : (

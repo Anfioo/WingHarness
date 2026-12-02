@@ -47,7 +47,7 @@ export function VaultSetupForm({ onCreated }: VaultSetupFormProps) {
   };
 
   return (
-    <div className="max-w-lg rounded-lg border p-5">
+    <div className="m-auto w-full max-w-lg rounded-lg border p-5">
       <div className="space-y-1">
         <h2 className="text-base font-semibold">{t("vault.setup.title")}</h2>
         <p className="text-muted-foreground text-sm">{t("vault.setup.description")}</p>
