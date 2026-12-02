@@ -22,31 +22,8 @@ export type ArgusSettings = {
   backgroundMonitoring: boolean;
   /** Background sampling interval, 1000–60000 ms. */
   backgroundIntervalMs: number;
-};
-
-/** One program that starts at logon. */
-export type StartupItemLocation =
-  "hkcuRun" | "hklmRun" | "hklmRun32" | "userFolder" | "commonFolder" | "package";
-
-export type StartupItem = {
-  /** `<location>|<entry>`; pass back to `argusStartupSetEnabled`. */
-  id: string;
-  name: string;
-  /** Original registry value, shortcut name or packaged task identifier. */
-  entry: string;
-  command: string;
-  path: string | null;
-  location: StartupItemLocation;
-  /** Applies to all users (needs administrator rights to change). */
-  machine: boolean;
-  enabled: boolean;
-  /** Non-null when the switch cannot be changed. */
-  blocked: "managed" | "unavailable" | null;
-  /** False when the target executable no longer exists. */
-  exists: boolean;
-  publisher: string | null;
-  description: string | null;
-  icon: number | null;
+  /** Local ports shown by the Favorites filter, 1–65535. */
+  pinnedPorts: number[];
 };
 
 export type TcpState =

@@ -165,7 +165,6 @@ Features — one per directory under `docs/features/`, each with a `.zh-CN.md`:
 - [NOTES.md](./docs/features/NOTES.md) — Markdown notes in the data directory
 - [ONE_MAIL.md](./docs/features/ONE_MAIL.md) — IMAP/SMTP accounts, sync, person-centric conversations, sanitized reading, compose and the outbox
 - [PLUGINS.md](./docs/features/PLUGINS.md) — the plugin format and its generated settings UI
-- [PORTS.md](./docs/features/PORTS.md) — TCP listening ports, pinned ports and ending the process behind a port
 - [PROJECT.md](./docs/features/PROJECT.md) — the project file explorer and editor
 - [RUNTIME.md](./docs/features/RUNTIME.md) — download and install the mihomo and frpc runtimes
 - [SCOOP.md](./docs/features/SCOOP.md) — install Scoop, its two folders and links, environment variables, proxy, apps and buckets

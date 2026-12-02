@@ -3,7 +3,6 @@ const taskManager = {
     processes: "Processes",
     performance: "Performance",
     services: "Services",
-    startup: "Startup",
     connections: "Connections",
     history: "History",
   },
@@ -60,7 +59,8 @@ const taskManager = {
   settings: {
     title: "Task manager settings",
     menuLabel: "Task manager",
-    description: "How often this page collects data, and the optional privileged service.",
+    description:
+      "How often this page collects data, the favorite ports in Connections, and the optional privileged service.",
     save: "Save",
     saveFailed: "Could not save the settings.",
     loadFailed: "Could not read the task manager settings.",
@@ -94,6 +94,18 @@ const taskManager = {
       cleared: "History cleared.",
       clearFailed: "Could not clear the history.",
       loadFailed: "Could not read the history usage.",
+    },
+    pinned: {
+      title: "Favorite ports",
+      description: "Local ports shown under Favorites in the Connections tab.",
+      add: "Add",
+      addPlaceholder: "Port number",
+      invalid: "Enter a port number between 1 and 65535.",
+      duplicate: "That port is already in the list.",
+      full: "You have reached the limit of 50 favorite ports.",
+      empty: "No favorite ports yet.",
+      reset: "Reset to defaults",
+      count: "{{count}}/{{max}}",
     },
     service: {
       description:
@@ -166,54 +178,6 @@ const taskManager = {
       clear: "Clear filters",
     },
   },
-  startup: {
-    search: {
-      placeholder: "Search by name, publisher or command",
-      aria: "Search startup items",
-      clear: "Clear search",
-    },
-    column: {
-      name: "Name",
-      publisher: "Publisher",
-      status: "Status",
-      location: "Location",
-      command: "Command",
-    },
-    status: {
-      enabled: "Enabled",
-      disabled: "Disabled",
-      missing: "File missing",
-    },
-    location: {
-      hkcuRun: "Current user Run key",
-      hklmRun: "All users Run key",
-      hklmRun32: "All users Run key (32-bit)",
-      userFolder: "Startup folder (current user)",
-      commonFolder: "Startup folder (all users)",
-      package: "Packaged app",
-    },
-    blocked: {
-      managed: "This entry is managed by policy and cannot be changed.",
-      unavailable: "This entry cannot be changed right now.",
-    },
-    actions: {
-      enable: "Enable",
-      disable: "Disable",
-      openLocation: "Open file location",
-      copyCommand: "Copy command",
-    },
-    summary: "{{enabled}} of {{total}} enabled",
-    empty: {
-      none: "No startup items were found.",
-      noMatch: "No startup item matches the current search.",
-      clear: "Clear search",
-    },
-    toast: {
-      enabled: 'Enabled "{{name}}".',
-      disabled: 'Disabled "{{name}}".',
-      failed: 'Could not change "{{name}}".',
-    },
-  },
   connections: {
     title: "Connections",
     filter: {
@@ -221,6 +185,7 @@ const taskManager = {
       listen: "Listening",
       established: "Established",
       udp: "UDP",
+      pinned: "Favorites",
     },
     search: {
       placeholder: "Search by address, port, PID or process",
@@ -252,8 +217,11 @@ const taskManager = {
       lastAck: "Last ACK",
       timeWait: "Time wait",
       closed: "Closed",
+      notListening: "Not listening",
     },
     actions: {
+      pin: "Add to favorites",
+      unpin: "Remove from favorites",
       gotoProcess: "Go to process",
       killProcess: "End process",
       close: "Close connection",
@@ -270,11 +238,13 @@ const taskManager = {
       closeNeedsService: "Closing a connection needs the privileged service.",
       closeUnsupported: "Only established IPv4 TCP connections can be closed.",
       processExited: "The process has already exited.",
+      notListening: "No process was listening on this port at the last scan.",
     },
     empty: {
       loading: "Reading connections…",
       none: "No connections were found.",
       noMatch: "No connection matches the current filters.",
+      pinned: "No ports are in Favorites yet. Add them under Settings > Task manager.",
       clear: "Clear filters",
     },
     toast: {
@@ -282,6 +252,9 @@ const taskManager = {
       closeFailed: "Could not close the connection.",
       endpointCopied: "Endpoint copied",
       copyFailed: "Could not copy to the clipboard.",
+      pinned: "Port {{port}} added to favorites.",
+      unpinned: "Port {{port}} removed from favorites.",
+      pinFailed: "Could not change favorites for port {{port}}.",
     },
   },
   history: {

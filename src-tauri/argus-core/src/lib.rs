@@ -30,7 +30,6 @@ mod pdh;
 pub mod privilege;
 pub mod process;
 pub mod services;
-pub mod startup;
 pub mod store;
 pub mod system;
 mod util;
@@ -44,7 +43,6 @@ pub use details::ProcessDetails;
 pub use error::{ArgusError, ArgusErrorCode};
 pub use models::{
     ArgusSettings, Connection, HistoryMoment, HistoryPoint, HistoryProcess, HistoryUsage,
-    StartupItem,
 };
 pub use process::ProcessRow;
 pub use services::{ServiceAction, ServiceCatalog, ServiceInfo, StartType};

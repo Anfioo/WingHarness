@@ -20,8 +20,24 @@ const TONE: Record<TcpState, string> = {
   closed: "border-destructive/40 bg-destructive/10 text-destructive",
 };
 
-export function ConnectionsStatus({ state }: { state: TcpState | null }) {
+export function ConnectionsStatus({
+  state,
+  placeholder = false,
+}: {
+  state: TcpState | null;
+  placeholder?: boolean;
+}) {
   const { t } = useAppTranslation();
+  if (placeholder) {
+    return (
+      <Badge
+        variant="outline"
+        className="bg-muted text-muted-foreground border-transparent font-normal"
+      >
+        {t("taskManager.connections.state.notListening")}
+      </Badge>
+    );
+  }
   if (state === null) return <span className="text-muted-foreground">—</span>;
   return (
     <Badge variant="outline" className={cn("font-normal", TONE[state])}>

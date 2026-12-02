@@ -8,7 +8,7 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { ConnectionFilter, ConnectionStats } from "@/hooks/use-task-manager-connections";
 import { cn } from "@/lib/utils";
 
-const FILTERS: ConnectionFilter[] = ["all", "listen", "established", "udp"];
+const FILTERS: ConnectionFilter[] = ["all", "listen", "established", "udp", "pinned"];
 
 export function ConnectionsToolbar({
   query,

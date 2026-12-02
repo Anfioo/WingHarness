@@ -78,10 +78,6 @@ const backup = {
         title: "文件预览偏好",
         note: "预览与空格键相关偏好。",
       },
-      ports: {
-        title: "固定端口",
-        note: "只保存固定端口的筛选偏好；端口本身可能已被占用。",
-      },
       systools: {
         title: "系统工具偏好",
         note: "扫描排除项等偏好。",
@@ -245,10 +241,6 @@ const backup = {
       argusService: {
         title: "任务管理器服务",
         detail: "在任务管理器页面重新安装可选服务。",
-      },
-      argusStartup: {
-        title: "任务管理器开机启动",
-        detail: "不会恢复。如需使用请重新启用。",
       },
       scoopLinks: {
         title: "Scoop 链接与环境变量",

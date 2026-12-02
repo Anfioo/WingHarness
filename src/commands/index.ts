@@ -981,33 +981,6 @@ export type {
 } from "./services/frp/types";
 export { frpErrorCode, isFrpError } from "./services/frp/types";
 export {
-  portsDetail,
-  portsKill,
-  portsKillElevated,
-  portsList,
-  portsPinnedScan,
-  portsSettingsGet,
-  portsSettingsSet,
-} from "./services/ports";
-export {
-  DEFAULT_PINNED_PORTS,
-  MAX_PINNED_PORTS,
-  isPortsError,
-  portsErrorCode,
-} from "./services/ports/types";
-export type {
-  PortDetail,
-  PortEntry,
-  PortGrouping,
-  PortsError,
-  PortsErrorCode,
-  PortsSettings,
-  PortStatus,
-  ProcessBrief,
-  ProcessDetail,
-  Protocol,
-} from "./services/ports/types";
-export {
   archiveEnqueueCompress,
   archiveEnqueueExtract,
   archiveIntegrationAssociate,
@@ -1069,13 +1042,12 @@ export {
   argusSetBackgroundMonitoring,
   argusSetEfficiency,
   argusSetInterval,
+  argusSetPinnedPorts,
   argusSetPriority,
   argusSettingsGet,
   argusSettingsSet,
   argusSnapshotStart,
   argusSnapshotStop,
-  argusStartupList,
-  argusStartupSetEnabled,
   isArgusError,
 } from "./services/task-manager";
 export type {
@@ -1115,8 +1087,6 @@ export type {
   ServiceState,
   ServiceStatus,
   Snapshot,
-  StartupItem,
-  StartupItemLocation,
   SystemStats,
   TcpState,
   TreeKillReport,

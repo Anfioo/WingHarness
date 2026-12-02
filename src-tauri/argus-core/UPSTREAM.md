@@ -13,37 +13,37 @@ Adapted from [Argus](https://github.com/Ray-lea/Argus).
 ## Status
 
 Ported, then trimmed. Sampling, process actions, details, hardware telemetry,
-the service catalogue, startup items, connections and the history store are
-carried over with local edits; the rules module, file-lock and handle queries,
-theme and every sensor module were not ported. Every ported source file keeps a
-short attribution header. Files written for this project are marked as such
-below.
+the service catalogue, connections and the history store are carried over with
+local edits; the rules module, file-lock and handle queries, theme and every
+sensor module were not ported, and the startup module was later removed once the
+System Tools startup manager became the app's single startup surface. Every
+ported source file keeps a short attribution header. Files written for this
+project are marked as such below.
 
 ## What came from where
 
-| This crate | Argus `crates/argus-core/src/` |
-| --- | --- |
-| `src/process.rs` | `process.rs` (the `WebViewInfo` / `WebViewRole` / `GpuEngineUsage` view types moved in from `webview.rs` and `gpu_process.rs`) |
-| `src/system.rs` | `system.rs` |
-| `src/cpu.rs` | `cpu.rs` |
-| `src/collector.rs` | `collector.rs` (history and rules hooks removed) |
-| `src/app_windows.rs`, `src/webview.rs`, `src/meta.rs` | the same files |
-| `src/details.rs`, `src/actions.rs`, `src/privilege.rs` | the same files |
-| `src/image_paths.rs` | `paths.rs`, renamed to leave `paths.rs` for the data directory |
-| `src/nt.rs`, `src/util.rs`, `src/pdh.rs` | the same files |
-| `src/gpu_process.rs`, `src/net_process.rs`, `src/disk_process.rs` | the same files |
-| `src/services.rs` | `services.rs` (the `tr!` stop-timeout message replaced by English) |
-| `src/startup.rs`, `src/startup/packaged.rs` | `startup.rs`, `startup/packaged.rs` |
-| `src/connections.rs` | `connections.rs` |
-| `src/history.rs` | `history.rs` (UI-facing aggregation kept, history-page hooks removed) |
-| `src/diagnostics.rs` | `diagnostics.rs`, with the i18n layer removed |
-| `src/hardware/*` | `hardware/*`, minus `sensors` and `kernel_sensors` (battery is included) |
-| `src/lib.rs` | `lib.rs` |
-| `src/error.rs`, `src/models.rs`, `src/paths.rs`, `src/store.rs` | No direct counterpart; written for this app |
+| This crate                                                        | Argus `crates/argus-core/src/`                                                                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `src/process.rs`                                                  | `process.rs` (the `WebViewInfo` / `WebViewRole` / `GpuEngineUsage` view types moved in from `webview.rs` and `gpu_process.rs`) |
+| `src/system.rs`                                                   | `system.rs`                                                                                                                    |
+| `src/cpu.rs`                                                      | `cpu.rs`                                                                                                                       |
+| `src/collector.rs`                                                | `collector.rs` (history and rules hooks removed)                                                                               |
+| `src/app_windows.rs`, `src/webview.rs`, `src/meta.rs`             | the same files                                                                                                                 |
+| `src/details.rs`, `src/actions.rs`, `src/privilege.rs`            | the same files                                                                                                                 |
+| `src/image_paths.rs`                                              | `paths.rs`, renamed to leave `paths.rs` for the data directory                                                                 |
+| `src/nt.rs`, `src/util.rs`, `src/pdh.rs`                          | the same files                                                                                                                 |
+| `src/gpu_process.rs`, `src/net_process.rs`, `src/disk_process.rs` | the same files                                                                                                                 |
+| `src/services.rs`                                                 | `services.rs` (the `tr!` stop-timeout message replaced by English)                                                             |
+| `src/connections.rs`                                              | `connections.rs`                                                                                                               |
+| `src/history.rs`                                                  | `history.rs` (UI-facing aggregation kept, history-page hooks removed)                                                          |
+| `src/diagnostics.rs`                                              | `diagnostics.rs`, with the i18n layer removed                                                                                  |
+| `src/hardware/*`                                                  | `hardware/*`, minus `sensors` and `kernel_sensors` (battery is included)                                                       |
+| `src/lib.rs`                                                      | `lib.rs`                                                                                                                       |
+| `src/error.rs`, `src/models.rs`, `src/paths.rs`, `src/store.rs`   | No direct counterpart; written for this app                                                                                    |
 
 The host glue is not in this crate: `src-tauri/src/commands/argus.rs` and
 `src-tauri/src/argus/` are a rewrite of upstream's
-`src-tauri/src/{sampler,commands,settings}.rs` for the twenty-eight-command
+`src-tauri/src/{sampler,commands,settings}.rs` for the twenty-seven-command
 surface this app needs.
 
 ## Divergences at import
@@ -59,17 +59,19 @@ surface this app needs.
   state; only the history tab reads the files.
 - **No rules.** `rules.rs` and the automation hooks in the collector are gone;
   only manual priority and efficiency changes remain.
-- **Service catalogue, startup and connections ported; file locks and handles
-  are not.** `services.rs` is carried over as-is apart from the English stop
+- **Service catalogue and connections ported; file locks and handles are
+  not.** `services.rs` is carried over as-is apart from the English stop
   timeout: one `EnumServicesStatusExW` pass for state and PID, a 60-second
   cache for the three per-service configuration reads, and the SCM and
-  registry/MUI lookups behind the services tab. `startup.rs` and
-  `startup/packaged.rs` keep the Run keys, both Startup folders and AppModel
-  tasks, including the `StartupApproved` enable/disable path. `connections.rs`
-  keeps the TCP/UDP enumeration for IPv4 and IPv6 and the local `SetTcpEntry`
-  reset, with the service as the fallback for an unelevated caller.
-  `filelock.rs` and `handles.rs` were not ported, and the NT structures only
-  they used were removed from `nt.rs`.
+  registry/MUI lookups behind the services tab. `connections.rs` keeps the
+  TCP/UDP enumeration for IPv4 and IPv6 and the local `SetTcpEntry` reset, with
+  the service as the fallback for an unelevated caller. `filelock.rs` and
+  `handles.rs` were not ported, and the NT structures only they used were
+  removed from `nt.rs`.
+- **Startup removed.** `startup.rs` and `startup/packaged.rs` were ported at
+  first, then deleted when the System Tools startup manager became the app's
+  single startup surface; `StartupItem` and the two `argus_startup_*` commands
+  went with them.
 - **No sensors.** `hardware/{sensors,kernel_sensors}.rs` were dropped, and with
   them `Hardware.cpuIdle` / `CpuIdle`. `Hardware.cpuMhz` stays `None` and
   `coreMhz` stays empty because their only producer was `sensors.rs`; the page

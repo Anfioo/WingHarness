@@ -11,20 +11,12 @@ import { HistoryTab } from "./tabs/history";
 import { PerformanceTab } from "./tabs/performance";
 import { ProcessesTab } from "./tabs/processes";
 import { ServicesTab } from "./tabs/services";
-import { StartupTab } from "./tabs/startup";
 
-const TABS: TaskManagerTab[] = [
-  "processes",
-  "performance",
-  "services",
-  "startup",
-  "connections",
-  "history",
-];
+const TABS: TaskManagerTab[] = ["processes", "performance", "services", "connections", "history"];
 
 /**
  * The shared task manager surface: the tab row with the service badge and the
- * settings entry, and the six panels. Every panel stays mounted so a tab
+ * settings entry, and the five panels. Every panel stays mounted so a tab
  * switch keeps its state.
  */
 export function TaskManagerApp() {
@@ -85,9 +77,6 @@ export function TaskManagerApp() {
         </div>
         <div hidden={page.activeTab !== "services"} className="h-full">
           <ServicesTab active={page.activeTab === "services"} />
-        </div>
-        <div hidden={page.activeTab !== "startup"} className="h-full">
-          <StartupTab />
         </div>
         <div hidden={page.activeTab !== "connections"} className="h-full">
           <ConnectionsTab />

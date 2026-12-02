@@ -2,7 +2,7 @@
 // filter and search bar, and the reset behind "Close connection".
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, StarOff } from "lucide-react";
 import { toast } from "sonner";
 import { argusErrorKey, isArgusError, type Connection, type ProcessRow } from "@/commands";
 import {
@@ -117,6 +117,13 @@ export function ConnectionsTab() {
             {t("taskManager.actions.refresh")}
           </Button>
         </div>
+      ) : manager.filter === "pinned" && manager.pinnedPorts.size === 0 ? (
+        <div className="border-border bg-card flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border text-center">
+          <StarOff className="text-muted-foreground size-6" />
+          <p className="text-muted-foreground text-sm">
+            {t("taskManager.connections.empty.pinned")}
+          </p>
+        </div>
       ) : manager.rows.length === 0 ? (
         <div className="border-border bg-card flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border text-center">
           <p className="text-sm font-medium">
@@ -142,6 +149,8 @@ export function ConnectionsTab() {
           rows={manager.rows}
           processes={manager.processes}
           serviceReady={manager.serviceReady}
+          pinnedPorts={manager.pinnedPorts}
+          onTogglePin={(port) => void manager.togglePin(port)}
           onReveal={reveal}
           onKill={requestKill}
           onClose={(connection) => void manager.close(connection)}

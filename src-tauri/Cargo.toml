@@ -24,7 +24,6 @@ members = [
     "mise-core",
     "db-core",
     "space-preview-core",
-    "ports-core",
     "moin-core",
     "one-mail-core",
     "vault-core",
@@ -107,9 +106,6 @@ db-core = { path = "db-core" }
 # The file preview page's upgraded engine and the Windows space agent: file
 # inspection, ranged reads, text write-back, presentations and icons.
 space-preview-core = { path = "space-preview-core" }
-# The ports page's engine: TCP listener enumeration, pinned ports and process
-# termination (Windows only).
-ports-core = { path = "ports-core" }
 # The moin download engine: HTTP tasks, resumable transfers and persistence.
 moin-core = { path = "moin-core" }
 # The one-mail engine: accounts, IMAP/SMTP transport, MIME parsing, conversation

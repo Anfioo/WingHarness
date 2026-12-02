@@ -121,9 +121,9 @@ fn tiers_offer_the_expected_item_counts_and_defaults() {
     };
 
     assert_eq!(light.scope, ArchiveScope::App);
-    assert_eq!(file_items(&light.items).len(), 13);
-    assert_eq!(file_items(&standard.items).len(), 31);
-    assert_eq!(file_items(&full.items).len(), 41);
+    assert_eq!(file_items(&light.items).len(), 12);
+    assert_eq!(file_items(&standard.items).len(), 30);
+    assert_eq!(file_items(&full.items).len(), 40);
     assert_eq!(full_with_inventory.items.len(), full.items.len());
 
     // Skip records are present in every tier and never selectable.
@@ -133,7 +133,7 @@ fn tiers_offer_the_expected_item_counts_and_defaults() {
             .iter()
             .filter(|item| item.scope == backup_core::BackupScope::System)
             .collect();
-        assert_eq!(skip_records.len(), 22);
+        assert_eq!(skip_records.len(), 21);
         for record in skip_records {
             assert!(!record.selectable);
             assert!(!record.default_selected);

@@ -98,17 +98,17 @@ pnpm check          # prettier --check, eslint, tsc, vite build
 
 ## Pages and windows
 
-| Route | File | Kind |
-|-------|------|------|
-| `/` | `pages/start/index.tsx` | main window |
+| Route             | File                             | Kind        |
+| ----------------- | -------------------------------- | ----------- |
+| `/`               | `pages/start/index.tsx`          | main window |
 | `/local-terminal` | `pages/local-terminal/index.tsx` | main window |
-| `/notes` | `pages/notes/index.tsx` | main window |
-| `/file-preview` | `pages/file-preview/index.tsx` | main window |
-| `/preview-window` | `pages/preview-window/index.tsx` | own window |
-| `/project` | `pages/project/index.tsx` | main window |
-| `/about` | `windows/about/index.tsx` | own window |
-| `/settings` | `windows/settings/index.tsx` | own window |
-| `/tray-menu` | `windows/tray-menu/index.tsx` | own window |
+| `/notes`          | `pages/notes/index.tsx`          | main window |
+| `/file-preview`   | `pages/file-preview/index.tsx`   | main window |
+| `/preview-window` | `pages/preview-window/index.tsx` | own window  |
+| `/project`        | `pages/project/index.tsx`        | main window |
+| `/about`          | `windows/about/index.tsx`        | own window  |
+| `/settings`       | `windows/settings/index.tsx`     | own window  |
+| `/tray-menu`      | `windows/tray-menu/index.tsx`    | own window  |
 
 Main-window pages are wrapped in the shared `AppShell`; the window routes are
 listed in `standalonePaths` and render their own frame. `/preview-window` is
@@ -141,11 +141,11 @@ Guides are written twice, English and Chinese (`X.md` / `X.zh-CN.md`). The
 cross-cutting ones sit at the root of `docs/`; everything specific to one
 feature lives under `docs/features/`.
 
-| Guide | What it covers |
-|-------|----------------|
-| [docs/AUTO_UPDATE.md](./docs/AUTO_UPDATE.md) | Update endpoints, signing keys, GitHub Actions release flow |
-| [docs/GLOBAL_SHORTCUT.md](./docs/GLOBAL_SHORTCUT.md) | Registering shortcuts with the OS |
-| [docs/I18N.md](./docs/I18N.md) | i18next setup and how to add a language |
+| Guide                                                    | What it covers                                              |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| [docs/AUTO_UPDATE.md](./docs/AUTO_UPDATE.md)             | Update endpoints, signing keys, GitHub Actions release flow |
+| [docs/GLOBAL_SHORTCUT.md](./docs/GLOBAL_SHORTCUT.md)     | Registering shortcuts with the OS                           |
+| [docs/I18N.md](./docs/I18N.md)                           | i18next setup and how to add a language                     |
 | [docs/UPSTREAM_PROJECTS.md](./docs/UPSTREAM_PROJECTS.md) | Every upstream project, its licence, and the porting record |
 
 ### Feature guides
@@ -154,41 +154,40 @@ A guide is added together with its feature; the ones below are also the
 specification the port follows, so some describe pages that are not in this
 repository yet.
 
-| Guide | What it covers |
-|-------|----------------|
-| [AI_CONFIG.md](./docs/features/AI_CONFIG.md) | AI config sync: placeholder page; the engine is an isolated workspace crate |
-| [API_CLIENT.md](./docs/features/API_CLIENT.md) | Postman-like REST client driven by an OpenAPI or Swagger document |
-| [ARCHIVE.md](./docs/features/ARCHIVE.md) | Task queue, nested and in-place extraction, six compression formats, Explorer context menu and open-with integration |
-| [AUTOSTART.md](./docs/features/AUTOSTART.md) | Startup section: sign-in registration, the administrator task, module startup order, and the known limits |
-| [BACKUP.md](./docs/features/BACKUP.md) | Encrypted `.whz` backup and restore: tiers, the archive format, scheduled restore, path rewriting, external checklist and project database workspaces |
-| [CC_SWITCH.md](./docs/features/CC_SWITCH.md) | Provider management for the AI coding CLIs |
-| [CLAUDE_CODE.md](./docs/features/CLAUDE_CODE.md) | The Claude chat, history and workflow pages |
-| [CODEG.md](./docs/features/CODEG.md) | Codeg embedded as a native child webview: one page, tabs over its own routes, server ownership, appearance and language sync, and the release archive the app installs |
-| [DATABASE.md](./docs/features/DATABASE.md) | Data sources, tabbed data-source windows with persisted query files and tabs, SQL console, execution plans, table data and object management |
-| [FILE_PREVIEW.md](./docs/features/FILE_PREVIEW.md) | The preview engine, the standalone Space window, text editing, supported formats, how to add one |
-| [FRP.md](./docs/features/FRP.md) | FRP console: generated `frpc` configs, child processes, logs |
-| [GIT.md](./docs/features/GIT.md) | Local Git client, one window per repository |
-| [MCP_HUB.md](./docs/features/MCP_HUB.md) | One local endpoint in front of the local MCP servers |
-| [MD_EDITOR.md](./docs/features/MD_EDITOR.md) | Multi-tab Markdown editor over files left in place |
-| [MEMORY.md](./docs/features/MEMORY.md) | The title bar's app-memory figure and its working-set cleanup |
-| [MISE.md](./docs/features/MISE.md) | The mise runtime, installed tools and versions, project coverage, and editing the global and project mise configuration |
-| [MOIN.md](./docs/features/MOIN.md) | HTTP/HTTPS downloads, segmented resume, queues, categories and aria2 |
-| [MOIN_EXTENSION.md](./docs/features/MOIN_EXTENSION.md) | Browser download capture, pairing, permissions and privacy |
-| [NOTES.md](./docs/features/NOTES.md) | Markdown notes kept in the data directory |
-| [ONE_MAIL.md](./docs/features/ONE_MAIL.md) | IMAP/SMTP mail: accounts, sync, person-centric conversations, sanitized reading, Markdown compose, outbox and settings |
-| [PLUGINS.md](./docs/features/PLUGINS.md) | Plugins as Scoop apps: the manifest, the persist folder, and the generated settings UI |
-| [PORTS.md](./docs/features/PORTS.md) | TCP listening ports, the pinned set, and ending the process behind a port |
-| [PROJECT.md](./docs/features/PROJECT.md) | The project file explorer and editor |
-| [RUNTIME.md](./docs/features/RUNTIME.md) | Downloading and installing the mihomo and frpc runtimes |
-| [SCOOP.md](./docs/features/SCOOP.md) | Installing Scoop, its two folders and links, environment variables, the proxy, and its apps and buckets |
-| [SERVERS.md](./docs/features/SERVERS.md) | SSH / SFTP server manager |
-| [SVN.md](./docs/features/SVN.md) | Native Subversion workspace |
-| [SYSTOOLS.md](./docs/features/SYSTOOLS.md) | Windows maintenance console |
-| [TASK_MANAGER.md](./docs/features/TASK_MANAGER.md) | Processes, performance charts, startup items, connections, recorded history, service control, and the optional privileged service |
-| [TERMINAL.md](./docs/features/TERMINAL.md) | The pseudo-console page |
-| [THIRD_PARTY_LICENSES.md](./docs/features/THIRD_PARTY_LICENSES.md) | The About window's third-party licence dialog |
-| [TRAY_MENU.md](./docs/features/TRAY_MENU.md) | The tray popup, its apps' second-level menu, and the Scoop tab that curates it |
-| [VAULT.md](./docs/features/VAULT.md) | Credential vault: one encrypted file for server, mail, database and FRP secrets, unlock / lock / remember, first migration and the repair script |
+| Guide                                                              | What it covers                                                                                                                                                         |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [AI_CONFIG.md](./docs/features/AI_CONFIG.md)                       | AI config sync: placeholder page; the engine is an isolated workspace crate                                                                                            |
+| [API_CLIENT.md](./docs/features/API_CLIENT.md)                     | Postman-like REST client driven by an OpenAPI or Swagger document                                                                                                      |
+| [ARCHIVE.md](./docs/features/ARCHIVE.md)                           | Task queue, nested and in-place extraction, six compression formats, Explorer context menu and open-with integration                                                   |
+| [AUTOSTART.md](./docs/features/AUTOSTART.md)                       | Startup section: sign-in registration, the administrator task, module startup order, and the known limits                                                              |
+| [BACKUP.md](./docs/features/BACKUP.md)                             | Encrypted `.whz` backup and restore: tiers, the archive format, scheduled restore, path rewriting, external checklist and project database workspaces                  |
+| [CC_SWITCH.md](./docs/features/CC_SWITCH.md)                       | Provider management for the AI coding CLIs                                                                                                                             |
+| [CLAUDE_CODE.md](./docs/features/CLAUDE_CODE.md)                   | The Claude chat, history and workflow pages                                                                                                                            |
+| [CODEG.md](./docs/features/CODEG.md)                               | Codeg embedded as a native child webview: one page, tabs over its own routes, server ownership, appearance and language sync, and the release archive the app installs |
+| [DATABASE.md](./docs/features/DATABASE.md)                         | Data sources, tabbed data-source windows with persisted query files and tabs, SQL console, execution plans, table data and object management                           |
+| [FILE_PREVIEW.md](./docs/features/FILE_PREVIEW.md)                 | The preview engine, the standalone Space window, text editing, supported formats, how to add one                                                                       |
+| [FRP.md](./docs/features/FRP.md)                                   | FRP console: generated `frpc` configs, child processes, logs                                                                                                           |
+| [GIT.md](./docs/features/GIT.md)                                   | Local Git client, one window per repository                                                                                                                            |
+| [MCP_HUB.md](./docs/features/MCP_HUB.md)                           | One local endpoint in front of the local MCP servers                                                                                                                   |
+| [MD_EDITOR.md](./docs/features/MD_EDITOR.md)                       | Multi-tab Markdown editor over files left in place                                                                                                                     |
+| [MEMORY.md](./docs/features/MEMORY.md)                             | The title bar's app-memory figure and its working-set cleanup                                                                                                          |
+| [MISE.md](./docs/features/MISE.md)                                 | The mise runtime, installed tools and versions, project coverage, and editing the global and project mise configuration                                                |
+| [MOIN.md](./docs/features/MOIN.md)                                 | HTTP/HTTPS downloads, segmented resume, queues, categories and aria2                                                                                                   |
+| [MOIN_EXTENSION.md](./docs/features/MOIN_EXTENSION.md)             | Browser download capture, pairing, permissions and privacy                                                                                                             |
+| [NOTES.md](./docs/features/NOTES.md)                               | Markdown notes kept in the data directory                                                                                                                              |
+| [ONE_MAIL.md](./docs/features/ONE_MAIL.md)                         | IMAP/SMTP mail: accounts, sync, person-centric conversations, sanitized reading, Markdown compose, outbox and settings                                                 |
+| [PLUGINS.md](./docs/features/PLUGINS.md)                           | Plugins as Scoop apps: the manifest, the persist folder, and the generated settings UI                                                                                 |
+| [PROJECT.md](./docs/features/PROJECT.md)                           | The project file explorer and editor                                                                                                                                   |
+| [RUNTIME.md](./docs/features/RUNTIME.md)                           | Downloading and installing the mihomo and frpc runtimes                                                                                                                |
+| [SCOOP.md](./docs/features/SCOOP.md)                               | Installing Scoop, its two folders and links, environment variables, the proxy, and its apps and buckets                                                                |
+| [SERVERS.md](./docs/features/SERVERS.md)                           | SSH / SFTP server manager                                                                                                                                              |
+| [SVN.md](./docs/features/SVN.md)                                   | Native Subversion workspace                                                                                                                                            |
+| [SYSTOOLS.md](./docs/features/SYSTOOLS.md)                         | Windows maintenance console                                                                                                                                            |
+| [TASK_MANAGER.md](./docs/features/TASK_MANAGER.md)                 | Processes, performance charts, connections, recorded history, service control, and the optional privileged service                                                     |
+| [TERMINAL.md](./docs/features/TERMINAL.md)                         | The pseudo-console page                                                                                                                                                |
+| [THIRD_PARTY_LICENSES.md](./docs/features/THIRD_PARTY_LICENSES.md) | The About window's third-party licence dialog                                                                                                                          |
+| [TRAY_MENU.md](./docs/features/TRAY_MENU.md)                       | The tray popup, its apps' second-level menu, and the Scoop tab that curates it                                                                                         |
+| [VAULT.md](./docs/features/VAULT.md)                               | Credential vault: one encrypted file for server, mail, database and FRP secrets, unlock / lock / remember, first migration and the repair script                       |
 
 ## Release & Auto-Update
 

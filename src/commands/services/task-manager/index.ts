@@ -24,7 +24,6 @@ import type {
   ServiceStartType,
   ServiceStatus,
   Snapshot,
-  StartupItem,
   TreeKillReport,
 } from "./types";
 
@@ -61,17 +60,6 @@ export function argusSettingsGet(): Promise<ArgusSettings> {
 export function argusSettingsSet(settings: ArgusSettings): Promise<ArgusSettings> {
   return invokeCommand<{ settings: ArgusSettings }, ArgusSettings>("argus_settings_set", {
     settings,
-  });
-}
-
-export function argusStartupList(): Promise<StartupItem[]> {
-  return invokeCommand<Record<string, never>, StartupItem[]>("argus_startup_list", {});
-}
-
-export function argusStartupSetEnabled(id: string, enabled: boolean): Promise<void> {
-  return invokeCommand<{ id: string; enabled: boolean }, void>("argus_startup_set_enabled", {
-    id,
-    enabled,
   });
 }
 
@@ -129,6 +117,11 @@ export function argusSetBackgroundMonitoring(enabled: boolean): Promise<ArgusSet
   return invokeCommand<{ enabled: boolean }, ArgusSettings>("argus_set_background_monitoring", {
     enabled,
   });
+}
+
+/** Replaces the favorite ports; returns the normalized settings. */
+export function argusSetPinnedPorts(ports: number[]): Promise<ArgusSettings> {
+  return invokeCommand<{ ports: number[] }, ArgusSettings>("argus_set_pinned_ports", { ports });
 }
 
 export function argusProcessDetails(pid: number): Promise<ProcessDetails> {
@@ -250,8 +243,6 @@ export type {
   ServiceState,
   ServiceStatus,
   Snapshot,
-  StartupItem,
-  StartupItemLocation,
   TcpState,
   TreeKillReport,
 } from "./types";

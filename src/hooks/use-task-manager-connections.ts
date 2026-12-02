@@ -22,6 +22,7 @@ import {
   type ConnectionFilter,
   type ConnectionStats,
 } from "@/lib/task-manager/connection-rows";
+import { isPinnedPort, togglePinnedPort } from "@/lib/task-manager/pinned-ports";
 
 export { connectionEndpoint, connectionKey } from "@/lib/task-manager/connection-rows";
 export type { ConnectionFilter, ConnectionStats } from "@/lib/task-manager/connection-rows";
@@ -91,10 +92,15 @@ export function useTaskManagerConnections(active: boolean) {
     return map;
   }, [page.snapshot]);
 
+  const pinnedPorts = useMemo(
+    () => new Set(page.settings.pinnedPorts),
+    [page.settings.pinnedPorts]
+  );
+
   // Filters and search are pure front-end work, kept in `connection-rows.ts`.
   const rows = useMemo(
-    () => filterConnections(connections, filter, query, processes),
-    [connections, filter, query, processes]
+    () => filterConnections(connections, filter, query, processes, page.settings.pinnedPorts),
+    [connections, filter, query, processes, page.settings.pinnedPorts]
   );
 
   const stats = useMemo<ConnectionStats>(() => connectionStats(connections), [connections]);
@@ -130,10 +136,33 @@ export function useTaskManagerConnections(active: boolean) {
     [load, t]
   );
 
+  const togglePin = useCallback(
+    async (port: number) => {
+      const wasPinned = isPinnedPort(page.settings.pinnedPorts, port);
+      try {
+        await page.setPinnedPorts(togglePinnedPort(page.settings.pinnedPorts, port));
+        toast.success(
+          t(
+            wasPinned
+              ? "taskManager.connections.toast.unpinned"
+              : "taskManager.connections.toast.pinned",
+            { port }
+          )
+        );
+      } catch (failure) {
+        toast.error(t("taskManager.connections.toast.pinFailed", { port }));
+        if (isArgusError(failure)) toast.error(t(argusErrorKey(failure.code)));
+      }
+    },
+    [page, t]
+  );
+
   return {
     connections,
     rows,
     stats,
+    pinnedPorts,
+    togglePin,
     processes,
     loading,
     error,

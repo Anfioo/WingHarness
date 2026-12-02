@@ -3,7 +3,6 @@ const taskManager = {
     processes: "进程",
     performance: "性能",
     services: "服务",
-    startup: "启动项",
     connections: "连接",
     history: "历史",
   },
@@ -60,7 +59,7 @@ const taskManager = {
   settings: {
     title: "任务管理器设置",
     menuLabel: "任务管理器",
-    description: "设置本页采集数据的频率，以及可选的特权服务。",
+    description: "设置本页采集数据的频率、连接的收藏端口，以及可选的特权服务。",
     save: "保存",
     saveFailed: "保存设置失败。",
     loadFailed: "无法读取任务管理器设置。",
@@ -91,6 +90,18 @@ const taskManager = {
       cleared: "历史已清空。",
       clearFailed: "清空历史失败。",
       loadFailed: "无法读取历史占用。",
+    },
+    pinned: {
+      title: "收藏端口",
+      description: "在「连接」标签的「收藏」中显示这些本地端口。",
+      add: "添加",
+      addPlaceholder: "端口号",
+      invalid: "请输入 1 到 65535 之间的端口号。",
+      duplicate: "该端口已在列表中。",
+      full: "最多只能收藏 50 个端口。",
+      empty: "还没有收藏端口。",
+      reset: "恢复默认",
+      count: "{{count}}/{{max}}",
     },
     service: {
       description: "安装可选的服务后，可操作系统进程并查看每进程网络流量。",
@@ -161,54 +172,6 @@ const taskManager = {
       clear: "清除筛选",
     },
   },
-  startup: {
-    search: {
-      placeholder: "按名称、发布者或命令搜索",
-      aria: "搜索启动项",
-      clear: "清除搜索",
-    },
-    column: {
-      name: "名称",
-      publisher: "发布者",
-      status: "状态",
-      location: "位置",
-      command: "命令",
-    },
-    status: {
-      enabled: "已启用",
-      disabled: "已禁用",
-      missing: "文件不存在",
-    },
-    location: {
-      hkcuRun: "当前用户 Run 键",
-      hklmRun: "所有用户 Run 键",
-      hklmRun32: "所有用户 Run 键（32 位）",
-      userFolder: "启动文件夹（当前用户）",
-      commonFolder: "启动文件夹（所有用户）",
-      package: "打包应用",
-    },
-    blocked: {
-      managed: "该项由策略管理，无法更改。",
-      unavailable: "该项当前无法更改。",
-    },
-    actions: {
-      enable: "启用",
-      disable: "禁用",
-      openLocation: "打开文件位置",
-      copyCommand: "复制命令",
-    },
-    summary: "已启用 {{enabled}} / {{total}}",
-    empty: {
-      none: "没有找到启动项。",
-      noMatch: "没有匹配当前搜索的启动项。",
-      clear: "清除搜索",
-    },
-    toast: {
-      enabled: "已启用「{{name}}」",
-      disabled: "已禁用「{{name}}」",
-      failed: "无法更改「{{name}}」",
-    },
-  },
   connections: {
     title: "连接",
     filter: {
@@ -216,6 +179,7 @@ const taskManager = {
       listen: "监听",
       established: "已建立",
       udp: "UDP",
+      pinned: "收藏",
     },
     search: {
       placeholder: "按地址、端口、PID 或进程搜索",
@@ -247,8 +211,11 @@ const taskManager = {
       lastAck: "最后 ACK",
       timeWait: "时间等待",
       closed: "已关闭",
+      notListening: "未监听",
     },
     actions: {
+      pin: "收藏端口",
+      unpin: "取消收藏",
       gotoProcess: "转到进程",
       killProcess: "结束进程",
       close: "断开连接",
@@ -265,11 +232,13 @@ const taskManager = {
       closeNeedsService: "断开连接需要特权服务。",
       closeUnsupported: "只能断开已建立的 IPv4 TCP 连接。",
       processExited: "进程已退出。",
+      notListening: "上次扫描时没有进程监听该端口。",
     },
     empty: {
       loading: "正在读取连接…",
       none: "没有找到连接。",
       noMatch: "没有匹配当前过滤条件的连接。",
+      pinned: "还没有收藏端口。可在「设置 > 任务管理器」中添加。",
       clear: "清除过滤",
     },
     toast: {
@@ -277,6 +246,9 @@ const taskManager = {
       closeFailed: "无法断开连接。",
       endpointCopied: "端点已复制",
       copyFailed: "复制到剪贴板失败。",
+      pinned: "已收藏端口 {{port}}。",
+      unpinned: "已取消收藏端口 {{port}}。",
+      pinFailed: "无法更改端口 {{port}} 的收藏状态。",
     },
   },
   history: {

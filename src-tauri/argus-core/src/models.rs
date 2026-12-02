@@ -16,12 +16,19 @@ pub const MAX_BACKGROUND_INTERVAL_MS: u64 = 60_000;
 /// The background interval a fresh install starts with.
 pub const DEFAULT_BACKGROUND_INTERVAL_MS: u64 = 5_000;
 
+/// Most ports the connections tab can keep as favorites.
+pub const MAX_PINNED_PORTS: usize = 50;
+/// The favorite ports a fresh install starts with.
+pub const DEFAULT_PINNED_PORTS: [u16; 5] = [3000, 5173, 5432, 8080, 27017];
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ArgusSettings {
     pub interval_ms: u64,
     pub background_monitoring: bool,
     pub background_interval_ms: u64,
+    /// Local ports shown by the connections tab's Favorites filter.
+    pub pinned_ports: Vec<u16>,
 }
 
 impl Default for ArgusSettings {
@@ -30,6 +37,7 @@ impl Default for ArgusSettings {
             interval_ms: DEFAULT_INTERVAL_MS,
             background_monitoring: false,
             background_interval_ms: DEFAULT_BACKGROUND_INTERVAL_MS,
+            pinned_ports: DEFAULT_PINNED_PORTS.to_vec(),
         }
     }
 }
@@ -46,43 +54,26 @@ impl ArgusSettings {
         .clamped()
     }
 
-    /// Keep both intervals inside the ranges the sampler can honour.
+    /// Keep both intervals inside the ranges the sampler can honour, and the
+    /// pinned ports sorted, unique, non-zero and within the cap.
     pub fn clamped(self) -> Self {
+        let mut pinned_ports: Vec<u16> = self
+            .pinned_ports
+            .into_iter()
+            .filter(|port| *port != 0)
+            .collect();
+        pinned_ports.sort_unstable();
+        pinned_ports.dedup();
+        pinned_ports.truncate(MAX_PINNED_PORTS);
         Self {
             interval_ms: self.interval_ms.clamp(MIN_INTERVAL_MS, MAX_INTERVAL_MS),
             background_monitoring: self.background_monitoring,
             background_interval_ms: self
                 .background_interval_ms
                 .clamp(MIN_BACKGROUND_INTERVAL_MS, MAX_BACKGROUND_INTERVAL_MS),
+            pinned_ports,
         }
     }
-}
-
-/// One program that starts at logon.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StartupItem {
-    /// `<location>|<entry>`; pass back to `startup::set_enabled`.
-    pub id: String,
-    pub name: String,
-    /// Original registry value, shortcut name or packaged task identifier.
-    pub entry: String,
-    pub command: String,
-    /// Executable the command runs, when it could be resolved.
-    pub path: Option<String>,
-    /// `hkcuRun`, `hklmRun`, `hklmRun32`, `userFolder`, `commonFolder` or
-    /// `package`.
-    pub location: &'static str,
-    /// Applies to all users (needs administrator rights to change).
-    pub machine: bool,
-    pub enabled: bool,
-    /// `managed` or `unavailable`; None when the switch can be changed.
-    pub blocked: Option<&'static str>,
-    /// False when the target executable no longer exists.
-    pub exists: bool,
-    pub publisher: Option<String>,
-    pub description: Option<String>,
-    pub icon: Option<u32>,
 }
 
 /// One TCP or UDP endpoint with its owning process.
@@ -170,6 +161,7 @@ mod tests {
         assert_eq!(settings.interval_ms, 1000);
         assert!(!settings.background_monitoring);
         assert_eq!(settings.background_interval_ms, 5_000);
+        assert_eq!(settings.pinned_ports, DEFAULT_PINNED_PORTS);
     }
 
     #[test]
@@ -205,5 +197,24 @@ mod tests {
         }
         .clamped();
         assert!(background.background_monitoring);
+    }
+
+    #[test]
+    fn pinned_ports_are_sorted_deduplicated_and_capped() {
+        let mut ports: Vec<u16> = (1..=60).rev().collect();
+        ports.extend_from_slice(&[0, 0, 3000]);
+        let settings = ArgusSettings {
+            pinned_ports: ports,
+            ..ArgusSettings::default()
+        }
+        .clamped();
+        assert!(!settings.pinned_ports.contains(&0));
+        assert_eq!(settings.pinned_ports.len(), MAX_PINNED_PORTS);
+        assert!(settings
+            .pinned_ports
+            .windows(2)
+            .all(|pair| pair[0] < pair[1]));
+        assert_eq!(settings.pinned_ports[0], 1);
+        assert_eq!(settings.pinned_ports[49], 50);
     }
 }

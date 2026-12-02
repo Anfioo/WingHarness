@@ -13,10 +13,9 @@ use argus_core::connections;
 use argus_core::details::{self, ProcessDetails};
 use argus_core::history;
 use argus_core::models::{
-    ArgusSettings, Connection, HistoryMoment, HistoryPoint, HistoryUsage, StartupItem,
+    ArgusSettings, Connection, HistoryMoment, HistoryPoint, HistoryUsage,
 };
 use argus_core::services::{ServiceAction, ServiceInfo, StartType};
-use argus_core::startup;
 use argus_core::{ArgusError, ArgusErrorCode};
 use argus_service::{Operation, Reply, Routed, ServiceStatus};
 use tauri::ipc::Channel;
@@ -137,16 +136,6 @@ pub fn argus_settings_set(
 }
 
 #[tauri::command(async)]
-pub fn argus_startup_list(state: State<'_, ArgusState>) -> Vec<StartupItem> {
-    startup::list(&state.meta)
-}
-
-#[tauri::command(async)]
-pub fn argus_startup_set_enabled(id: String, enabled: bool) -> Result<(), ArgusError> {
-    startup::set_enabled(&id, enabled).map_err(map_action_error)
-}
-
-#[tauri::command(async)]
 pub fn argus_connections_list() -> Vec<Connection> {
     connections::list()
 }
@@ -208,6 +197,26 @@ pub fn argus_set_background_monitoring(
     let settings = store::set(settings)?;
     *state.settings() = settings.clone();
     state.apply_settings(&settings);
+    app.emit("argus-settings-changed", &settings)
+        .map_err(|error| ArgusError::internal(format!("Could not broadcast settings: {error}")))?;
+    Ok(settings)
+}
+
+/// Replaces the favorite ports shown by the connections tab. Only settings
+/// change: the sampler's interval and background mode stay as they are.
+#[tauri::command]
+pub fn argus_set_pinned_ports(
+    app: tauri::AppHandle,
+    state: State<'_, ArgusState>,
+    ports: Vec<u16>,
+) -> Result<ArgusSettings, ArgusError> {
+    let settings = {
+        let mut settings = state.settings().clone();
+        settings.pinned_ports = ports;
+        settings.clamped()
+    };
+    let settings = store::set(settings)?;
+    *state.settings() = settings.clone();
     app.emit("argus-settings-changed", &settings)
         .map_err(|error| ArgusError::internal(format!("Could not broadcast settings: {error}")))?;
     Ok(settings)

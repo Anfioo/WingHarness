@@ -15,7 +15,6 @@ import { FilePreviewSection } from "./file-preview-section.tsx";
 import { EditorSection } from "./editor-section.tsx";
 import { CcsAppConfigSection } from "./ccs-app-config-section.tsx";
 import { MdEditorSection } from "./md-editor-section.tsx";
-import { PortsSection } from "./ports-section.tsx";
 import { RuntimeSection } from "./runtime-section.tsx";
 import { DownloadSection } from "./download-section.tsx";
 import { CodegSection } from "./codeg-section.tsx";
@@ -33,7 +32,6 @@ import {
   SquarePen,
   FileText,
   FileArchive,
-  Plug,
   Cpu,
   Download,
   Code2,
@@ -62,7 +60,6 @@ type SettingSection =
   | "editor"
   | "mdEditor"
   | "ccs"
-  | "ports"
   | "runtime"
   | "download"
   | "oneMail"
@@ -83,7 +80,6 @@ const SECTION_IDS: readonly SettingSection[] = [
   "editor",
   "mdEditor",
   "ccs",
-  "ports",
   "runtime",
   "download",
   "oneMail",
@@ -195,11 +191,6 @@ export default function SettingsPage() {
       icon: FileText,
     },
     {
-      id: "ports" as SettingSection,
-      label: t("ports.title"),
-      icon: Plug,
-    },
-    {
       id: "taskManager" as SettingSection,
       label: t("taskManager.settings.menuLabel"),
       icon: Activity,
@@ -284,8 +275,6 @@ export default function SettingsPage() {
           {activeSection === "editor" && <EditorSection />}
 
           {activeSection === "mdEditor" && <MdEditorSection />}
-
-          {activeSection === "ports" && <PortsSection />}
 
           {activeSection === "taskManager" && <TaskManagerSection />}
 

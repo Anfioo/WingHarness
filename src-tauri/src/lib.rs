@@ -194,9 +194,6 @@ pub fn run() {
                 // presentation PDFs under `<data dir>/preview`, so the whole
                 // feature moves with the data directory like the others.
                 let _ = space_preview_core::paths::CONFIG_DIR.set(config::dir().join("preview"));
-                // The ports page keeps `settings.json` under `<data dir>/ports`,
-                // so the whole feature moves with the data directory.
-                let _ = ports_core::paths::CONFIG_DIR.set(config::dir().join("ports"));
                 // The archive page keeps `settings.json` under `<data dir>/archive`,
                 // for the same reason. The state owns the task queue and the
                 // settings snapshot; the integration switch is restored below.

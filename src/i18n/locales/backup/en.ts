@@ -80,10 +80,6 @@ const backup = {
         title: "File preview preferences",
         note: "Preview and Space key preferences.",
       },
-      ports: {
-        title: "Pinned ports",
-        note: "Only the pinned-port filter; ports may already be in use.",
-      },
       systools: {
         title: "System tools preferences",
         note: "Scan exclusions and similar preferences.",
@@ -249,10 +245,6 @@ const backup = {
       argusService: {
         title: "Task manager service",
         detail: "Install the optional service again from the Task Manager page.",
-      },
-      argusStartup: {
-        title: "Task manager startup",
-        detail: "Not restored. Enable it again if you use it.",
       },
       scoopLinks: {
         title: "Scoop links and environment",

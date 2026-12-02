@@ -14,6 +14,7 @@ import {
   argusServiceManage,
   argusServiceStatus,
   argusSetBackgroundMonitoring,
+  argusSetPinnedPorts,
   argusSettingsGet,
   argusSettingsSet,
   isArgusError,
@@ -44,6 +45,7 @@ export type TaskManagerSettingsController = {
   saveInterval: (intervalMs: number) => Promise<void>;
   setBackgroundMonitoring: (enabled: boolean) => Promise<void>;
   saveBackgroundInterval: (intervalMs: number) => Promise<void>;
+  savePinnedPorts: (ports: number[]) => Promise<void>;
   refreshService: () => Promise<void>;
   installService: () => Promise<void>;
   uninstallService: () => Promise<void>;
@@ -176,6 +178,21 @@ export function useTaskManagerSettings(): TaskManagerSettingsController {
     [t]
   );
 
+  const savePinnedPorts = useCallback(
+    async (ports: number[]) => {
+      setSaving(true);
+      try {
+        setSettings(await argusSetPinnedPorts(ports));
+      } catch (error) {
+        console.error("Failed to save the pinned ports:", error);
+        toast.error(t("taskManager.settings.saveFailed"));
+      } finally {
+        setSaving(false);
+      }
+    },
+    [t]
+  );
+
   const manageService = useCallback(
     async (action: "install" | "uninstall" | "update") => {
       setBusyService(action);
@@ -235,6 +252,7 @@ export function useTaskManagerSettings(): TaskManagerSettingsController {
     saveInterval,
     setBackgroundMonitoring,
     saveBackgroundInterval,
+    savePinnedPorts,
     refreshService,
     installService,
     uninstallService,

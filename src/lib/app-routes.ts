@@ -19,7 +19,6 @@ import {
   Network,
   Download,
   Package,
-  Plug,
   Send,
   Server,
   Sparkles,
@@ -39,7 +38,6 @@ export type AppRouteGroup =
   | "servers"
   | "frp"
   | "mdEditor"
-  | "ports"
   | "taskManager"
   | "oneMail"
   | "moin"
@@ -78,7 +76,6 @@ export type AppRouteId =
   | "filePreview"
   | "project"
   | "mdEditor"
-  | "ports"
   | "taskManager"
   | "oneMail"
   | "moin"
@@ -187,17 +184,6 @@ const routeTable: AppRoute[] = [
     icon: Wrench,
     scope: "Windows 系统工具 / 六个页签",
     items: ["启动项", "卸载与残留", "系统优化", "磁盘分析", "重复文件", "大文件"],
-  },
-  {
-    id: "ports",
-    group: "ports",
-    path: "/ports",
-    title: "端口",
-    navLabel: "端口",
-    description: "查看本机监听的 TCP 端口，定位并结束占用端口的进程。",
-    icon: Plug,
-    scope: "本机",
-    items: ["监听端口", "固定端口", "结束进程"],
   },
   {
     id: "taskManager",

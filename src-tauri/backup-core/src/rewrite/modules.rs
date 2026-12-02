@@ -65,10 +65,6 @@ pub(crate) fn plan(plan: &mut RewritePlan) {
         plan.notes
             .push("the restored Clash controller port may already be in use".to_string());
     }
-    if item_applied(plan, "core.ports") {
-        plan.notes
-            .push("the restored pinned ports may already be in use".to_string());
-    }
 }
 
 // ---------------------------------------------------------------------------
