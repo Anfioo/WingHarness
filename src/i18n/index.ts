@@ -41,6 +41,8 @@ import archiveEn from "./locales/archive/en";
 import archiveZh from "./locales/archive/zh";
 import autostartEn from "./locales/autostart/en";
 import autostartZh from "./locales/autostart/zh";
+import agentSyncEn from "./locales/agent-sync/en";
+import agentSyncZh from "./locales/agent-sync/zh";
 
 i18n
   .use(LanguageDetector)
@@ -69,6 +71,7 @@ i18n
           backup: backupEn,
           archive: archiveEn,
           autostart: autostartEn,
+          "agent-sync": agentSyncEn,
         },
       },
       zh: {
@@ -93,6 +96,7 @@ i18n
           backup: backupZh,
           archive: archiveZh,
           autostart: autostartZh,
+          "agent-sync": agentSyncZh,
         },
       },
     },

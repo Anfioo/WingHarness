@@ -1,0 +1,396 @@
+// DTOs and error discrimination for AI config sync.
+//
+// Mirrors `src-tauri/agent-sync-core/src/assets/mod.rs`. Every field is
+// camelCase on the wire except the metadata `type` and the enum values, which
+// keep their documented spellings (skill/mcp/agent, ready/pending/deleted/
+// local_changes, normal/keep/force, major/minor/patch, new/changed/unchanged/
+// conflict/skipped).
+
+export type AssetKind = "skill" | "mcp" | "agent";
+export type AssetState = "ready" | "pending" | "deleted" | "local_changes";
+export type ScanStatus = "new" | "changed" | "unchanged" | "conflict" | "skipped";
+export type UninstallMode = "normal" | "keep" | "force";
+export type Bump = "major" | "minor" | "patch";
+
+export type LargeFile = {
+  path: string;
+  sha256: string;
+  size: number;
+  url: string | null;
+};
+
+export type AssetMeta = {
+  schema: number;
+  /** Serialized as `type` by the backend. */
+  type: AssetKind;
+  id: string;
+  name: string;
+  description: string;
+  remark: string;
+  version: string;
+  deleted: boolean;
+  contentDigest: string | null;
+  entry: string | null;
+  createdAt: number;
+  updatedAt: number;
+  baseGlobalVersion: string | null;
+  supportedAgents: string[];
+  largeFiles: LargeFile[];
+};
+
+export type AssetFile = {
+  relativePath: string;
+  digest: string;
+  size: number;
+};
+
+export type AssetTree = {
+  kind: AssetKind;
+  id: string;
+  entry: string;
+  files: AssetFile[];
+  digest: string;
+};
+
+export type PublishSet = {
+  files: string[];
+  removed: string[];
+  digest: string;
+};
+
+export type CheckFinding = {
+  path: string;
+  rule: string;
+  message: string;
+  blocked: boolean;
+};
+
+export type CheckReport = {
+  blocked: CheckFinding[];
+  warnings: CheckFinding[];
+  ignored: string[];
+  scanned: string[];
+};
+
+export type RepoStatus = {
+  initialized: boolean;
+  path: string;
+  remote: string | null;
+  branch: string;
+  head: string | null;
+  clean: boolean;
+};
+
+export type ScanReport = {
+  assets: ScannedAsset[];
+  skipped: string[];
+  conflicts: string[];
+};
+
+export type InstalledSelection = {
+  skills: string[];
+  mcp: string[];
+  agents: string[];
+};
+
+export type TrustEntry = {
+  remote: string;
+  commit: string;
+  digest: string;
+};
+
+export type InstallFile = {
+  path: string;
+  tracked: string;
+  digest: string;
+  size: number;
+  manifestKey: string;
+};
+
+export type InstalledTarget = {
+  agent: string;
+  scope: string;
+  path: string;
+  form: string;
+  entry: string | null;
+  files: InstallFile[];
+};
+
+export type InstallMapEntry = {
+  assetType: AssetKind;
+  assetId: string;
+  version: string;
+  contentDigest: string;
+  targets: InstalledTarget[];
+};
+
+export type ScheduleSettings = {
+  enabled: boolean;
+  intervalMinutes: number;
+};
+
+export type SyncRecord = {
+  head: string | null;
+  at: number;
+  result: string;
+  message: string | null;
+};
+
+export type GlobalLocal = {
+  schema: number;
+  remote: string | null;
+  repoPath: string;
+  installed: InstalledSelection;
+  installTargets: string[];
+  installMap: InstallMapEntry[];
+  trust: TrustEntry[];
+  schedule: ScheduleSettings;
+  ignoreOverrides: string[];
+  lastSync: SyncRecord | null;
+};
+
+export type SourceRef = {
+  agent: string;
+  path: string;
+  digest: string;
+  priority: number;
+};
+
+export type SourceMapEntry = {
+  assetType: AssetKind;
+  assetId: string;
+  sources: SourceRef[];
+  contentDigest: string;
+  baseGlobalVersion: string | null;
+};
+
+export type ProjectLocal = {
+  schema: number;
+  projectId: string;
+  projectRoot: string;
+  remote: string | null;
+  branch: string;
+  worktreePath: string;
+  included: InstalledSelection;
+  sourceMap: SourceMapEntry[];
+  schedule: ScheduleSettings;
+  promotedToGlobal: string[];
+  lastSync: SyncRecord | null;
+};
+
+export type ScanOptions = {
+  overwrite: boolean;
+};
+
+export type InstallRequest = {
+  selection: InstalledSelection;
+  trust: TrustEntry | null;
+};
+
+export type UninstallRequest = {
+  selection: InstalledSelection;
+  mode: UninstallMode;
+};
+
+export type PushOutcome = {
+  pushed: boolean;
+  ahead: number;
+  message: string;
+};
+
+export type AssetChange = {
+  kind: AssetKind;
+  id: string;
+  version: string;
+  change: string;
+};
+
+export type WrittenFile = {
+  path: string;
+  digest: string;
+  size: number;
+  tracked: string;
+};
+
+export type AssetSummary = {
+  kind: AssetKind;
+  id: string;
+  name: string;
+  version: string;
+  state: AssetState;
+  description: string;
+  updatedAt: number;
+};
+
+export type CommitSummary = {
+  hash: string;
+  message: string;
+  at: number;
+};
+
+export type AssetDetail = {
+  meta: AssetMeta;
+  files: AssetFile[];
+  recentCommits: CommitSummary[];
+};
+
+export type ScannedAsset = {
+  kind: AssetKind;
+  id: string;
+  source: string;
+  status: ScanStatus;
+  files: AssetFile[];
+  conflicts: string[];
+};
+
+export type PublishRequest = {
+  kind: AssetKind;
+  id: string;
+  subject: string | null;
+  bump: Bump;
+  allowSecrets: boolean;
+};
+
+export type PublishOutcome = {
+  metaCommit: string;
+  assetCommit: string | null;
+  version: string;
+  pushed: boolean;
+  pending: boolean;
+};
+
+export type InstallWrite = {
+  agent: string;
+  scope: string;
+  path: string;
+  form: string;
+  tracked: string;
+  contents: number[];
+  assetType: AssetKind;
+  assetId: string;
+  manifestKey: string;
+};
+
+export type InstallPlan = {
+  writes: InstallWrite[];
+  deletes: string[];
+  warnings: string[];
+  skipped: string[];
+};
+
+export type InstallOutcome = {
+  installed: InstallMapEntry[];
+  warnings: string[];
+  blocked: BlockedFile[];
+  needsConfirm: boolean;
+  trust: TrustEntry | null;
+};
+
+export type UninstallOutcome = {
+  removed: string[];
+  kept: string[];
+  blocked: BlockedFile[];
+  warnings: string[];
+};
+
+export type BlockedFile = {
+  path: string;
+  reason: string;
+};
+
+export type SyncOutcome = {
+  pulled: boolean;
+  head: string | null;
+  needsConfirm: boolean;
+  changed: AssetChange[];
+  materialized: number;
+  warnings: string[];
+};
+
+export type ScheduleTick = {
+  due: boolean;
+  skippedReason: string | null;
+};
+
+export type AgentSyncStatus = {
+  repo: RepoStatus;
+  global: GlobalLocal;
+  assets: number;
+  lastCheck: CheckReport | null;
+};
+
+/** `agent-sync:status` payload. */
+export type AgentSyncStatusEvent = {
+  phase: string;
+  message?: string;
+  percent?: number;
+};
+
+/** `agent-sync:publish` payload. */
+export type AgentSyncPublishEvent = {
+  kind: AssetKind;
+  id: string;
+  step: string;
+  version?: string;
+};
+
+/** `agent-sync:sync` payload. */
+export type AgentSyncSyncEvent = {
+  step: string;
+  pulled: boolean;
+  materialized: number;
+  message?: string;
+};
+
+export type AgentSyncErrorCode =
+  | "repo-not-initialized"
+  | "repo-schema-unsupported"
+  | "asset-not-found"
+  | "asset-pending"
+  | "check-blocked"
+  | "git-conflict"
+  | "secret-detected"
+  | "path-escape"
+  | "invalid-input"
+  | "trust-required"
+  | "not-implemented"
+  | "internal";
+
+export type AgentSyncActionError = AgentSyncErrorCode | "unknown";
+
+export type AgentSyncError = {
+  code: AgentSyncErrorCode;
+  message: string;
+  detail?: string | null;
+};
+
+const ERROR_CODES: readonly AgentSyncErrorCode[] = [
+  "repo-not-initialized",
+  "repo-schema-unsupported",
+  "asset-not-found",
+  "asset-pending",
+  "check-blocked",
+  "git-conflict",
+  "secret-detected",
+  "path-escape",
+  "invalid-input",
+  "trust-required",
+  "not-implemented",
+  "internal",
+];
+
+/** Whether a rejected call carries an `AgentSyncError` payload. */
+export function isAgentSyncError(error: unknown): error is AgentSyncError {
+  if (typeof error !== "object" || error === null) return false;
+  const value = error as { code?: unknown; message?: unknown };
+  return (
+    typeof value.code === "string" &&
+    (ERROR_CODES as readonly string[]).includes(value.code) &&
+    typeof value.message === "string"
+  );
+}
+
+/** The i18n key for an error code, with `unknown` as the fallback. */
+export function agentSyncErrorKey(code: AgentSyncActionError): string {
+  return `agent-sync.error.${code}`;
+}

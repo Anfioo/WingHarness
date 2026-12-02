@@ -746,12 +746,6 @@
       "loadFailed": "Could not load settings."
     }
   },
-  "aiConfig": {
-    "underConstruction": {
-      "title": "Under construction",
-      "description": "The AI asset sync engine is being rebuilt. This page will return when it is ready."
-    }
-  },
   "claudeChat": {
     "modelDefault": "Default model",
     "clear": "Clear chat",

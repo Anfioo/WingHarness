@@ -744,12 +744,6 @@
       "loadFailed": "加载设置失败。"
     }
   },
-  "aiConfig": {
-    "underConstruction": {
-      "title": "构建中",
-      "description": "AI 资产同步引擎正在重建，完成后此页面将恢复。"
-    }
-  },
   "claudeChat": {
     "modelDefault": "默认模型",
     "clear": "清空对话",

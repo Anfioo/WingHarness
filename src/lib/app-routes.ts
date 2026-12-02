@@ -347,10 +347,10 @@ const routeTable: AppRoute[] = [
     title: "AI 配置同步",
     navLabel: "AI 配置同步",
     description:
-      "该页面正在重建：同步引擎将改为 skill 优先的资产仓库，完成后恢复完整界面，当前仅显示「构建中」占位。",
+      "把本机的 skill、MCP server 与 agent 收进一个 git 仓库：初始化或克隆仓库、扫描归一化、检查后按「先元数据后资产」发布并推送；也可以按选择集安装到各 AI 工具的全局目录，并按计划跟随远端更新。",
     icon: Sparkles,
-    scope: "Store / Skill 同步",
-    items: ["构建中", "引擎重建"],
+    scope: "全局资产仓库 / 安装同步",
+    items: ["全局仓库与资产列表", "本机扫描与两段发布", "检查报告", "安装选择集与定时同步"],
   },
   {
     id: "claudeChat",
