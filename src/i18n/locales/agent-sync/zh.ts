@@ -5,6 +5,12 @@ const agentSync = {
   refresh: "刷新",
   refreshing: "正在刷新…",
   loading: "正在加载…",
+  events: {
+    published: "已发布 v{{version}}",
+    pulled: "仓库已更新。",
+    upToDate: "已是最新版本。",
+    needsConfirm: "远端有变更，等待确认。",
+  },
   common: {
     cancel: "取消",
     close: "关闭",

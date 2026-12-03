@@ -5,6 +5,12 @@ const agentSync = {
   refresh: "Refresh",
   refreshing: "Refreshing…",
   loading: "Loading…",
+  events: {
+    published: "Published v{{version}}",
+    pulled: "Repository updated.",
+    upToDate: "Already up to date.",
+    needsConfirm: "Remote changes need confirmation.",
+  },
   common: {
     cancel: "Cancel",
     close: "Close",

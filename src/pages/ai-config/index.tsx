@@ -20,6 +20,12 @@ import { GlobalTab } from "./global-tab";
 import { InstallPanel } from "./install-panel";
 import { SchedulePanel } from "./schedule-panel";
 
+const SYNC_STEP_KEYS: Record<string, string> = {
+  pulled: "agent-sync.events.pulled",
+  "up-to-date": "agent-sync.events.upToDate",
+  "needs-confirm": "agent-sync.events.needsConfirm",
+};
+
 /**
  * The AI config sync page shell: the header, the repository status line and
  * the three tabs. The tab bodies are owned by F1/F2; this file only composes
@@ -36,17 +42,22 @@ export default function AiConfigPage() {
         setEventMessage(payload.message ?? null);
       }),
       listen<AgentSyncPublishEvent>(AGENT_SYNC_PUBLISH_EVENT, ({ payload }) => {
-        setEventMessage(payload.version ? `${payload.step} ${payload.version}` : payload.step);
+        setEventMessage(
+          payload.step === "published"
+            ? t("agent-sync.events.published", { version: payload.version ?? "" })
+            : null
+        );
       }),
       listen<AgentSyncSyncEvent>(AGENT_SYNC_SYNC_EVENT, ({ payload }) => {
-        setEventMessage(payload.message ?? payload.step);
+        const key = SYNC_STEP_KEYS[payload.step];
+        setEventMessage(key ? t(key) : null);
       }),
     ]);
 
     return () => {
       void unlisteners.then((offs) => offs.forEach((off) => off()));
     };
-  }, []);
+  }, [t]);
 
   const repo = status.data?.repo;
 
