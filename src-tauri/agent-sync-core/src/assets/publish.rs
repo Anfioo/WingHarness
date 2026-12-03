@@ -1,33 +1,723 @@
 //! Two-phase publishing: metadata commit, asset commit and push.
 //!
-//! A0 freezes the signatures; the implementation lands with B1.
+//! A publish runs the checker, keeps a snapshot of the exact bytes it is about
+//! to commit under `state/staging/<type>/<id>-<version>/`, commits the metadata
+//! (`meta(<type>/<id>): v<old> -> v<new>`) and then the asset
+//! (`<type>(<id>): <subject> (v<new>)`). The two commits are never combined.
+//!
+//! When the asset commit fails, the metadata is already committed; the next
+//! publish sees `pending`, reuses the same version and consumes the staging
+//! snapshot, so a source directory that changes in between cannot make the
+//! retry loop forever. [`abort`] undoes an unpushed metadata commit.
+//!
+//! The v2 publisher never calls the legacy whole-store `Store::push`: that
+//! method stages everything with `add -A` and can publish a metadata-only
+//! commit. Only the explicit path sets in this module reach git.
 
-use std::path::Path;
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use walkdir::WalkDir;
 
 use crate::assets::{
-    AgentSyncError, AssetKind, AssetMeta, PublishOutcome, PublishRequest, PushOutcome, Result,
+    AgentSyncError, AgentSyncErrorCode, AssetKind, AssetMeta, AssetState, Bump, PublishOutcome,
+    PublishRequest, PublishSet, PushOutcome, Result,
 };
+use crate::error::Error as StoreError;
+use crate::model::AgentId;
+use crate::security::secret_scan;
+use crate::store::git;
 
+use super::{check, meta, repo, tree};
+
+const STAGING_DIR: &str = "staging";
+
+fn internal(message: impl Into<String>) -> AgentSyncError {
+    AgentSyncError::new(AgentSyncErrorCode::Internal, message)
+}
+
+fn invalid(message: impl Into<String>) -> AgentSyncError {
+    AgentSyncError::new(AgentSyncErrorCode::InvalidInput, message)
+}
+
+fn map_git_error(context: &str, error: StoreError) -> AgentSyncError {
+    if let StoreError::Git(message) = &error
+        && is_push_rejection(message)
+    {
+        return AgentSyncError::new(
+            AgentSyncErrorCode::GitConflict,
+            format!("{context}: {error}"),
+        );
+    }
+    let code = match error {
+        StoreError::PathEscape { .. } | StoreError::SymlinkEscape(_) => {
+            AgentSyncErrorCode::PathEscape
+        }
+        StoreError::InvalidRemote(_) => AgentSyncErrorCode::InvalidInput,
+        _ => AgentSyncErrorCode::Internal,
+    };
+    AgentSyncError::new(code, format!("{context}: {error}"))
+}
+
+fn is_push_rejection(message: &str) -> bool {
+    let message = message.to_lowercase();
+    message.contains("[rejected]")
+        || message.contains("non-fast-forward")
+        || message.contains("fetch first")
+        || message.contains("failed to push some refs")
+}
+
+fn now_secs() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn parse_version(version: &str) -> (u64, u64, u64) {
+    let mut parts = version.split('.');
+    let mut next = || {
+        parts
+            .next()
+            .and_then(|part| part.trim().parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    let major = next();
+    let minor = next();
+    let patch = next();
+    (major, minor, patch)
+}
+
+fn bump_version(version: &str, bump: Bump) -> String {
+    let (mut major, mut minor, mut patch) = parse_version(version);
+    match bump {
+        Bump::Major => {
+            major += 1;
+            minor = 0;
+            patch = 0;
+        }
+        Bump::Minor => {
+            minor += 1;
+            patch = 0;
+        }
+        Bump::Patch => patch += 1,
+    }
+    format!("{major}.{minor}.{patch}")
+}
+
+fn staging_dir(state_root: &Path, kind: AssetKind, id: &str, version: &str) -> PathBuf {
+    state_root
+        .join(STAGING_DIR)
+        .join(meta::kind_key(kind))
+        .join(format!("{id}-{version}"))
+}
+
+fn to_slash(path: &Path) -> Option<String> {
+    let mut out = String::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::Normal(part) => {
+                let part = part.to_str()?;
+                if !out.is_empty() {
+                    out.push('/');
+                }
+                out.push_str(part);
+            }
+            _ => return None,
+        }
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
+fn write_file(path: &Path, bytes: &[u8]) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|source| {
+            internal(format!(
+                "cannot create the staging directory {}: {source}",
+                parent.display()
+            ))
+        })?;
+    }
+    fs::write(path, bytes).map_err(|source| {
+        internal(format!(
+            "cannot write the staging file {}: {source}",
+            path.display()
+        ))
+    })
+}
+
+/// Copy the publish set bytes into the staging directory. The snapshot is
+/// built under a temporary name and renamed, so a crash mid-copy cannot leave
+/// a half-written snapshot that a retry would then trust.
+fn snapshot_to_staging(
+    root: &Path,
+    kind: AssetKind,
+    id: &str,
+    set: &PublishSet,
+    staging: &Path,
+) -> Result<()> {
+    let temporary = staging.with_file_name(format!(
+        "{}.tmp",
+        staging
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("staging")
+    ));
+    if temporary.exists() {
+        fs::remove_dir_all(&temporary).map_err(|source| {
+            internal(format!(
+                "cannot clear the temporary staging directory {}: {source}",
+                temporary.display()
+            ))
+        })?;
+    }
+    for repo_path in &set.files {
+        let relative = tree::asset_relative(kind, id, repo_path).ok_or_else(|| {
+            internal(format!(
+                "the publish set path {repo_path} does not belong to {}/{}",
+                meta::kind_key(kind),
+                id
+            ))
+        })?;
+        let bytes = fs::read(root.join(repo_path)).map_err(|source| {
+            internal(format!("cannot read {repo_path} for staging: {source}"))
+        })?;
+        write_file(&temporary.join(relative), &bytes)?;
+    }
+    if staging.exists() {
+        fs::remove_dir_all(staging).map_err(|source| {
+            internal(format!(
+                "cannot clear the old staging directory {}: {source}",
+                staging.display()
+            ))
+        })?;
+    }
+    fs::rename(&temporary, staging).map_err(|source| {
+        internal(format!(
+            "cannot move the staging snapshot into {}: {source}",
+            staging.display()
+        ))
+    })
+}
+
+fn walk_files(dir: &Path) -> Vec<(String, PathBuf)> {
+    let mut files = Vec::new();
+    if !dir.is_dir() {
+        return files;
+    }
+    for entry in WalkDir::new(dir).follow_links(false).into_iter().flatten() {
+        if entry.depth() == 0 || !entry.file_type().is_file() {
+            continue;
+        }
+        let Ok(relative) = entry.path().strip_prefix(dir) else {
+            continue;
+        };
+        if let Some(relative) = to_slash(relative) {
+            files.push((relative, entry.path().to_path_buf()));
+        }
+    }
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    files
+}
+
+/// Restore the staging snapshot over the working-tree draft. A retry consumes
+/// the snapshot instead of rereading the (possibly changed) source, so the
+/// retry always converges on the version the metadata already records.
+fn restore_staging(root: &Path, kind: AssetKind, id: &str, staging: &Path) -> Result<()> {
+    let files = walk_files(staging);
+    if files.is_empty() {
+        return Err(internal(format!(
+            "the staging snapshot {} is empty; cannot retry the publication",
+            staging.display()
+        )));
+    }
+
+    if kind == AssetKind::Mcp {
+        let relative = tree::entry_name(kind, id);
+        let Some((_, source)) = files.iter().find(|(path, _)| path == &relative) else {
+            return Err(internal(format!(
+                "the staging snapshot {} has no {relative}",
+                staging.display()
+            )));
+        };
+        let bytes = fs::read(source)
+            .map_err(|error| internal(format!("cannot read the staged file: {error}")))?;
+        return write_file(&root.join(tree::asset_prefix(kind, id)), &bytes);
+    }
+
+    let dir = root.join(tree::asset_dir_rel(kind, id));
+    let keep: HashSet<String> = files.iter().map(|(path, _)| path.clone()).collect();
+    for (relative, source) in &files {
+        let bytes = fs::read(source)
+            .map_err(|error| internal(format!("cannot read the staged file {relative}: {error}")))?;
+        write_file(&dir.join(relative), &bytes)?;
+    }
+
+    // A file the previous draft had but the snapshot does not must not survive
+    // into the retried commit: the digest covers exactly the snapshot set.
+    if dir.is_dir() {
+        for (relative, path) in walk_files(&dir) {
+            if !keep.contains(&relative) {
+                fs::remove_file(&path).map_err(|source| {
+                    internal(format!(
+                        "cannot remove the stale draft {}: {source}",
+                        path.display()
+                    ))
+                })?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether the retried version's snapshot exists for this asset.
+fn has_staging(state_root: &Path, kind: AssetKind, id: &str, version: &str) -> bool {
+    staging_dir(state_root, kind, id, version).is_dir()
+}
+
+/// Remove every staging snapshot of this asset, whatever its version.
+fn clear_staging(state_root: &Path, kind: AssetKind, id: &str) {
+    let dir = state_root.join(STAGING_DIR).join(meta::kind_key(kind));
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(_) => return,
+    };
+    let prefix = format!("{id}-");
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        let Some(version) = name.strip_prefix(&prefix) else {
+            continue;
+        };
+        if version
+            .chars()
+            .all(|ch| ch.is_ascii_digit() || ch == '.')
+        {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+fn supported_agents(existing: Option<&AssetMeta>) -> Vec<String> {
+    existing
+        .map(|meta| meta.supported_agents.clone())
+        .filter(|agents| !agents.is_empty())
+        .unwrap_or_else(|| {
+            AgentId::ALL
+                .iter()
+                .map(|agent| agent.as_str().to_string())
+                .collect()
+        })
+}
+
+fn build_meta(
+    request: &PublishRequest,
+    existing: Option<&AssetMeta>,
+    version: &str,
+    set: &PublishSet,
+    retry: bool,
+) -> AssetMeta {
+    let now = now_secs();
+    let kind = request.kind;
+    AssetMeta {
+        schema: meta::META_SCHEMA,
+        kind,
+        id: request.id.clone(),
+        name: existing
+            .map(|meta| meta.name.clone())
+            .unwrap_or_else(|| request.id.clone()),
+        description: existing
+            .map(|meta| meta.description.clone())
+            .unwrap_or_default(),
+        remark: existing.map(|meta| meta.remark.clone()).unwrap_or_default(),
+        version: version.to_string(),
+        deleted: false,
+        content_digest: Some(set.digest.clone()),
+        entry: match kind {
+            AssetKind::Mcp => None,
+            _ => Some(tree::entry_name(kind, &request.id)),
+        },
+        created_at: existing.map(|meta| meta.created_at).unwrap_or(now),
+        // A retry must not touch the already committed metadata file: the
+        // same bytes mean `commit_paths` finds nothing stageable and returns
+        // the existing metadata commit instead of creating a second one.
+        updated_at: if retry {
+            existing.map(|meta| meta.updated_at).unwrap_or(now)
+        } else {
+            now
+        },
+        base_global_version: existing.and_then(|meta| meta.base_global_version.clone()),
+        supported_agents: supported_agents(existing),
+        large_files: existing
+            .map(|meta| meta.large_files.clone())
+            .unwrap_or_default(),
+    }
+}
+
+/// Commit the metadata of one asset. Writing is part of the step: callers hand
+/// over the finalized metadata and this function makes it the committed
+/// `meta/<type>/<id>.json`.
+pub fn commit_meta(root: &Path, meta: &AssetMeta) -> Result<String> {
+    meta::validate_id(&meta.id)?;
+    let previous = meta::read(root, meta.kind, &meta.id)?
+        .map(|existing| existing.version)
+        .filter(|version| !version.is_empty())
+        .unwrap_or_else(|| "0.0.0".to_string());
+    meta::write(root, meta)?;
+
+    let path = meta::meta_rel_path(meta.kind, &meta.id);
+    git::add_paths(root, std::slice::from_ref(&path))
+        .map_err(|error| map_git_error("staging the asset metadata", error))?;
+    let message = format!(
+        "meta({}/{}): v{} -> v{}",
+        meta::kind_key(meta.kind),
+        meta.id,
+        previous,
+        meta.version
+    );
+    git::commit_paths(root, std::slice::from_ref(&path), &message)
+        .map_err(|error| map_git_error("committing the asset metadata", error))
+}
+
+/// Commit the asset tree exactly as the publish set describes it.
+pub fn commit_asset(root: &Path, kind: AssetKind, id: &str) -> Result<String> {
+    commit_asset_with_subject(root, kind, id, None)
+}
+
+fn commit_asset_with_subject(
+    root: &Path,
+    kind: AssetKind,
+    id: &str,
+    subject: Option<&str>,
+) -> Result<String> {
+    let meta = meta::read(root, kind, id)?.ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::AssetNotFound,
+            format!(
+                "the {} asset {id} has no metadata to commit",
+                meta::kind_key(kind)
+            ),
+        )
+    })?;
+
+    let set = tree::publish_set(root, kind, id)?;
+    if !set.files.is_empty() {
+        git::add_paths(root, &set.files)
+            .map_err(|error| map_git_error("staging the asset files", error))?;
+    }
+    if !set.removed.is_empty() {
+        git::rm_paths(root, &set.removed)
+            .map_err(|error| map_git_error("staging the removed asset files", error))?;
+    }
+
+    let mut paths = set.files.clone();
+    paths.extend(set.removed.iter().cloned());
+    paths.sort();
+    paths.dedup();
+    if paths.is_empty() {
+        return git::rev_parse(root, "HEAD")
+            .map_err(|error| map_git_error("reading the asset commit", error));
+    }
+
+    let default_subject = if meta.deleted { "remove" } else { "publish" };
+    let subject = subject
+        .map(str::trim)
+        .filter(|subject| !subject.is_empty())
+        .unwrap_or(default_subject);
+    let message = format!(
+        "{}({}): {} (v{})",
+        meta::kind_key(kind),
+        id,
+        subject,
+        meta.version
+    );
+    git::commit_paths(root, &paths, &message)
+        .map_err(|error| map_git_error("committing the asset files", error))
+}
+
+/// Whether the committed asset tree matches the metadata digest. `false` is
+/// the `pending_failed` state: the commits exist but the tree disagrees.
+fn head_matches_metadata(root: &Path, meta: &AssetMeta) -> Result<bool> {
+    let Some(expected) = meta.content_digest.as_deref() else {
+        return Ok(false);
+    };
+    let set = tree::publish_set(root, meta.kind, &meta.id)?;
+    if !set.removed.is_empty() {
+        return Ok(false);
+    }
+    let status = git::status_paths(root, &set.files)
+        .map_err(|error| map_git_error("reading the asset status after the commit", error))?;
+    if !status.trim().is_empty() {
+        return Ok(false);
+    }
+    Ok(set.digest == expected)
+}
+
+/// Scan what a push would publish, then push. Only local commits on the
+/// current branch move; no fetch-and-merge, no rebase.
+fn push_only_with(root: &Path, allow_secrets: bool) -> Result<PushOutcome> {
+    let branch = git::current_branch(root)
+        .map_err(|error| map_git_error("reading the store branch", error))?;
+    if branch.is_empty() || branch == "HEAD" {
+        return Err(internal(
+            "the store has no branch to push — create a commit first",
+        ));
+    }
+    if !git::has_remote(root) {
+        return Ok(PushOutcome {
+            pushed: false,
+            ahead: 0,
+            message: "no remote configured".to_string(),
+        });
+    }
+
+    if git::fetch(root).is_err() {
+        return Ok(PushOutcome {
+            pushed: false,
+            ahead: 0,
+            message: "cannot reach the remote".to_string(),
+        });
+    }
+    let remote_exists = git::remote_branch_exists(root, &branch)
+        .map_err(|error| map_git_error("reading the remote branch", error))?;
+    let ahead = if remote_exists {
+        git::commits_ahead(root, &branch)
+            .map_err(|error| map_git_error("counting the unpushed commits", error))?
+    } else {
+        git::commit_count_head(root)
+            .map_err(|error| map_git_error("counting the local commits", error))?
+    };
+    if ahead == 0 {
+        return Ok(PushOutcome {
+            pushed: false,
+            ahead: 0,
+            message: "nothing to push".to_string(),
+        });
+    }
+
+    if !allow_secrets {
+        let base = git::outgoing_base(&branch, remote_exists);
+        let outgoing = git::diff_range(root, &base, "HEAD")
+            .map_err(|error| map_git_error("scanning the outgoing commits", error))?;
+        secret_scan::scan_or_reject(&outgoing, false).map_err(|error| {
+            AgentSyncError::new(
+                AgentSyncErrorCode::SecretDetected,
+                format!("the outgoing commits were rejected: {error}"),
+            )
+        })?;
+    }
+
+    git::push_only(root).map_err(|error| map_git_error("pushing the store", error))?;
+    Ok(PushOutcome {
+        pushed: true,
+        ahead,
+        message: format!("pushed {ahead} commit(s)"),
+    })
+}
+
+/// Retry the push of commits that are already local (`committed_unpushed`).
+pub fn push_only(root: &Path) -> Result<PushOutcome> {
+    push_only_with(root, false)
+}
+
+/// Publish one asset: check, snapshot, metadata commit, asset commit, push.
 pub fn publish(
-    _root: &Path,
-    _state_root: &Path,
-    _request: &PublishRequest,
+    root: &Path,
+    state_root: &Path,
+    request: &PublishRequest,
 ) -> Result<PublishOutcome> {
-    Err(AgentSyncError::not_implemented())
+    repo::ensure_openable(root)?;
+    meta::validate_id(&request.id)?;
+
+    let existing = meta::read(root, request.kind, &request.id)?;
+    let retry_candidate = match existing.as_ref() {
+        Some(meta) if !meta.deleted => {
+            // A metadata commit without a matching asset commit is the
+            // pending-failed state. `state` alone is not enough: the working
+            // tree may have been re-scanned since, which would look like local
+            // changes; the missing asset in HEAD is the reliable signal.
+            let head_has_asset = git::rev_parse(root, "HEAD")
+                .ok()
+                .and_then(|_| {
+                    git::ls_tree(root, "HEAD", &tree::asset_prefix(request.kind, &request.id))
+                        .ok()
+                })
+                .is_some_and(|paths| !paths.is_empty());
+            matches!(meta::state(root, meta)?, AssetState::Pending) || !head_has_asset
+        }
+        _ => false,
+    };
+    let previous_version = existing
+        .as_ref()
+        .map(|meta| meta.version.clone())
+        .unwrap_or_else(|| "0.0.0".to_string());
+
+    // Reuse the version only when the retry can be completed against the
+    // content the metadata already records: either the staging snapshot is
+    // still there, or the working tree still matches the recorded digest.
+    // Otherwise a source change would silently publish different bytes under
+    // the same version.
+    let previous_staging = staging_dir(state_root, request.kind, &request.id, &previous_version);
+    let working_matches = existing.as_ref().is_some_and(|meta| {
+        meta.content_digest.as_deref()
+            == tree::publish_set(root, request.kind, &request.id)
+                .ok()
+                .map(|set| set.digest)
+                .as_deref()
+    });
+    let retry = retry_candidate && (previous_staging.is_dir() || working_matches);
+    let version = if retry {
+        previous_version.clone()
+    } else {
+        bump_version(&previous_version, request.bump)
+    };
+    let staging = staging_dir(state_root, request.kind, &request.id, &version);
+
+    if retry && staging.is_dir() {
+        restore_staging(root, request.kind, &request.id, &staging)?;
+    }
+
+    let report = check::check_tree(root, request.kind, &request.id)?;
+    if !report.blocked.is_empty() && !request.allow_secrets {
+        let first = &report.blocked[0];
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::CheckBlocked,
+            format!(
+                "the publication of {}/{} is blocked by {} finding(s); the first is {}: {}",
+                meta::kind_key(request.kind),
+                request.id,
+                report.blocked.len(),
+                first.path,
+                first.message
+            ),
+        )
+        .with_detail(
+            report
+                .blocked
+                .iter()
+                .map(|finding| format!("{}: {}", finding.path, finding.rule))
+                .collect::<Vec<_>>()
+                .join("; "),
+        ));
+    }
+
+    let set = tree::publish_set(root, request.kind, &request.id)?;
+    if !has_staging(state_root, request.kind, &request.id, &version) {
+        snapshot_to_staging(root, request.kind, &request.id, &set, &staging)?;
+    }
+
+    let new_meta = build_meta(request, existing.as_ref(), &version, &set, retry);
+    let meta_commit = commit_meta(root, &new_meta)?;
+    let asset_commit =
+        commit_asset_with_subject(root, request.kind, &request.id, request.subject.as_deref())?;
+
+    let pending = !head_matches_metadata(root, &new_meta)?;
+
+    let pushed = if pending {
+        false
+    } else if git::has_remote(root) {
+        match push_only_with(root, request.allow_secrets) {
+            Ok(outcome) => outcome.pushed,
+            Err(error) if error.code == AgentSyncErrorCode::SecretDetected => return Err(error),
+            Err(error) => {
+                eprintln!(
+                    "agent-sync: {}/{} was committed but not pushed: {error}",
+                    meta::kind_key(request.kind),
+                    request.id
+                );
+                false
+            }
+        }
+    } else {
+        false
+    };
+
+    if !pending {
+        let _ = fs::remove_dir_all(&staging);
+    }
+
+    Ok(PublishOutcome {
+        meta_commit,
+        asset_commit: Some(asset_commit),
+        version,
+        pushed,
+        pending,
+    })
 }
 
-pub fn commit_meta(_root: &Path, _meta: &AssetMeta) -> Result<String> {
-    Err(AgentSyncError::not_implemented())
-}
+/// Undo an unpushed metadata commit and discard its staging snapshot.
+///
+/// The latest commit must be this asset's metadata commit; an asset commit on
+/// top, or a commit that already reached the remote, is not abortable. The
+/// working-tree draft itself stays in place, so the asset returns to the
+/// pre-publish draft state.
+pub fn abort(root: &Path, state_root: &Path, kind: AssetKind, id: &str) -> Result<()> {
+    meta::validate_id(id)?;
+    if meta::read(root, kind, id)?.is_none() {
+        clear_staging(state_root, kind, id);
+        return Ok(());
+    }
 
-pub fn commit_asset(_root: &Path, _kind: AssetKind, _id: &str) -> Result<String> {
-    Err(AgentSyncError::not_implemented())
-}
+    let branch = git::current_branch(root)
+        .map_err(|error| map_git_error("reading the store branch", error))?;
+    let remote_exists = !branch.is_empty()
+        && branch != "HEAD"
+        && git::remote_branch_exists(root, &branch).unwrap_or(false);
+    let ahead = if remote_exists {
+        git::commits_ahead(root, &branch)
+            .map_err(|error| map_git_error("counting the unpushed commits", error))?
+    } else {
+        git::commit_count_head(root)
+            .map_err(|error| map_git_error("counting the local commits", error))?
+    };
+    if ahead == 0 {
+        return Err(invalid(format!(
+            "{}/{} has no unpushed commit to abort",
+            meta::kind_key(kind),
+            id
+        )));
+    }
 
-pub fn push_only(_root: &Path) -> Result<PushOutcome> {
-    Err(AgentSyncError::not_implemented())
-}
+    let meta_path = meta::meta_rel_path(kind, id);
+    let head = git::rev_parse(root, "HEAD")
+        .map_err(|error| map_git_error("reading HEAD", error))?;
+    let last_meta_commit = git::log_paths(root, std::slice::from_ref(&meta_path), 1)
+        .map_err(|error| map_git_error("reading the metadata commit", error))?;
+    if last_meta_commit.first().map(|(hash, _, _)| hash.as_str()) != Some(head.as_str()) {
+        return Err(invalid(format!(
+            "the latest commit is not the metadata commit of {}/{}; only an unpublished metadata commit can be aborted",
+            meta::kind_key(kind),
+            id
+        )));
+    }
 
-pub fn abort(_root: &Path, _state_root: &Path, _kind: AssetKind, _id: &str) -> Result<()> {
-    Err(AgentSyncError::not_implemented())
+    git::reset_mixed_to(root, "HEAD~1")
+        .map_err(|error| map_git_error("undoing the metadata commit", error))?;
+
+    // Put the previous metadata back (or remove the first-publish file) so
+    // the next publish starts from the state HEAD actually records.
+    let previous_exists = git::ls_tree(root, "HEAD", &meta_path)
+        .map(|paths| paths.iter().any(|path| path == &meta_path))
+        .unwrap_or(false);
+    if previous_exists {
+        git::checkout_paths(root, std::slice::from_ref(&meta_path))
+            .map_err(|error| map_git_error("restoring the previous metadata", error))?;
+    } else {
+        let path = root.join(&meta_path);
+        if path.exists() {
+            fs::remove_file(&path).map_err(|source| {
+                internal(format!(
+                    "cannot remove the aborted metadata {}: {source}",
+                    path.display()
+                ))
+            })?;
+        }
+    }
+
+    clear_staging(state_root, kind, id);
+    Ok(())
 }
