@@ -246,6 +246,10 @@ const backup = {
         title: "Task manager service",
         detail: "Install the optional service again from the Task Manager page.",
       },
+      argusStartup: {
+        title: "Task manager startup",
+        detail: "Not restored. Enable it again if you use it.",
+      },
       scoopLinks: {
         title: "Scoop links and environment",
         detail: "The Scoop page rebuilds the fixed links and the SCOOP variables.",

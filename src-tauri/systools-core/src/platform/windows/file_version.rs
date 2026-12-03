@@ -1,7 +1,7 @@
 //! Windows version-resource metadata used as identity evidence.
 //!
 //! The metadata is descriptive only. A product or company name never authorizes
-//! removal; it enriches catalog rows and startup identity summaries.
+//! removal; it enriches catalog rows and application identity summaries.
 
 use std::ffi::c_void;
 use std::path::Path;

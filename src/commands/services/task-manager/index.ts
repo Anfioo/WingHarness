@@ -24,6 +24,7 @@ import type {
   ServiceStartType,
   ServiceStatus,
   Snapshot,
+  StartupItem,
   TreeKillReport,
 } from "./types";
 
@@ -60,6 +61,17 @@ export function argusSettingsGet(): Promise<ArgusSettings> {
 export function argusSettingsSet(settings: ArgusSettings): Promise<ArgusSettings> {
   return invokeCommand<{ settings: ArgusSettings }, ArgusSettings>("argus_settings_set", {
     settings,
+  });
+}
+
+export function argusStartupList(): Promise<StartupItem[]> {
+  return invokeCommand<Record<string, never>, StartupItem[]>("argus_startup_list", {});
+}
+
+export function argusStartupSetEnabled(id: string, enabled: boolean): Promise<void> {
+  return invokeCommand<{ id: string; enabled: boolean }, void>("argus_startup_set_enabled", {
+    id,
+    enabled,
   });
 }
 
@@ -243,6 +255,8 @@ export type {
   ServiceState,
   ServiceStatus,
   Snapshot,
+  StartupItem,
+  StartupItemLocation,
   TcpState,
   TreeKillReport,
 } from "./types";

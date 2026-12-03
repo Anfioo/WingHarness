@@ -133,7 +133,7 @@ fn tiers_offer_the_expected_item_counts_and_defaults() {
             .iter()
             .filter(|item| item.scope == backup_core::BackupScope::System)
             .collect();
-        assert_eq!(skip_records.len(), 21);
+        assert_eq!(skip_records.len(), 22);
         for record in skip_records {
             assert!(!record.selectable);
             assert!(!record.default_selected);

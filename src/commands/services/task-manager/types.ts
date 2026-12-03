@@ -26,6 +26,31 @@ export type ArgusSettings = {
   pinnedPorts: number[];
 };
 
+/** One program that starts at logon. */
+export type StartupItemLocation =
+  "hkcuRun" | "hklmRun" | "hklmRun32" | "userFolder" | "commonFolder" | "package";
+
+export type StartupItem = {
+  /** `<location>|<entry>`; pass back to `argusStartupSetEnabled`. */
+  id: string;
+  name: string;
+  /** Original registry value, shortcut name or packaged task identifier. */
+  entry: string;
+  command: string;
+  path: string | null;
+  location: StartupItemLocation;
+  /** Applies to all users (needs administrator rights to change). */
+  machine: boolean;
+  enabled: boolean;
+  /** Non-null when the switch cannot be changed. */
+  blocked: "managed" | "unavailable" | null;
+  /** False when the target executable no longer exists. */
+  exists: boolean;
+  publisher: string | null;
+  description: string | null;
+  icon: number | null;
+};
+
 export type TcpState =
   | "listen"
   | "established"

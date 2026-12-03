@@ -13,9 +13,10 @@ use argus_core::connections;
 use argus_core::details::{self, ProcessDetails};
 use argus_core::history;
 use argus_core::models::{
-    ArgusSettings, Connection, HistoryMoment, HistoryPoint, HistoryUsage,
+    ArgusSettings, Connection, HistoryMoment, HistoryPoint, HistoryUsage, StartupItem,
 };
 use argus_core::services::{ServiceAction, ServiceInfo, StartType};
+use argus_core::startup;
 use argus_core::{ArgusError, ArgusErrorCode};
 use argus_service::{Operation, Reply, Routed, ServiceStatus};
 use tauri::ipc::Channel;
@@ -133,6 +134,16 @@ pub fn argus_settings_set(
     app.emit("argus-settings-changed", &settings)
         .map_err(|error| ArgusError::internal(format!("Could not broadcast settings: {error}")))?;
     Ok(settings)
+}
+
+#[tauri::command(async)]
+pub fn argus_startup_list(state: State<'_, ArgusState>) -> Vec<StartupItem> {
+    startup::list(&state.meta)
+}
+
+#[tauri::command(async)]
+pub fn argus_startup_set_enabled(id: String, enabled: bool) -> Result<(), ArgusError> {
+    startup::set_enabled(&id, enabled).map_err(map_action_error)
 }
 
 #[tauri::command(async)]

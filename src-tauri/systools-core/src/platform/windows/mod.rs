@@ -29,7 +29,6 @@ pub(crate) mod process_control;
 pub(crate) mod registration_removal;
 pub(crate) mod shortcut_name;
 pub(crate) mod shortcut_overlay;
-pub(crate) mod startup;
 pub(crate) mod system_settings;
 
 pub(crate) use kernel::{

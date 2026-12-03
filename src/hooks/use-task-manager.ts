@@ -24,7 +24,8 @@ import {
 import { DEFAULT_PINNED_PORTS } from "@/lib/task-manager/pinned-ports";
 import { subscribeTaskManagerSettings } from "@/lib/task-manager/settings-event";
 
-export type TaskManagerTab = "processes" | "performance" | "services" | "connections" | "history";
+export type TaskManagerTab =
+  "processes" | "performance" | "services" | "startup" | "connections" | "history";
 
 export type TaskManagerState = {
   snapshot: Snapshot | null;

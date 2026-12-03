@@ -24,8 +24,6 @@ pub(crate) enum CoordinatedOperationKind {
     ApplicationClose,
     Cleanup,
     PermanentDelete,
-    StartupScan,
-    StartupChange,
     SystemSettingsScan,
     SystemSettingsChange,
     SystemMaintenanceScan,
@@ -49,8 +47,6 @@ impl CoordinatedOperationKind {
             Self::ApplicationClose => "application_close",
             Self::Cleanup => "cleanup",
             Self::PermanentDelete => "permanent_delete",
-            Self::StartupScan => "startup_scan",
-            Self::StartupChange => "startup_change",
             Self::SystemSettingsScan => "system_settings_scan",
             Self::SystemSettingsChange => "system_settings_change",
             Self::SystemMaintenanceScan => "system_maintenance_scan",
@@ -128,18 +124,6 @@ impl OperationCancellationToken {
     pub const fn application_scan() -> Self {
         Self {
             kind: CoordinatedOperationKind::ApplicationScan,
-        }
-    }
-
-    pub const fn startup_scan() -> Self {
-        Self {
-            kind: CoordinatedOperationKind::StartupScan,
-        }
-    }
-
-    pub const fn startup_change() -> Self {
-        Self {
-            kind: CoordinatedOperationKind::StartupChange,
         }
     }
 

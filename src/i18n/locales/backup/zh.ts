@@ -242,6 +242,10 @@ const backup = {
         title: "任务管理器服务",
         detail: "在任务管理器页面重新安装可选服务。",
       },
+      argusStartup: {
+        title: "任务管理器开机启动",
+        detail: "不会恢复。如需使用请重新启用。",
+      },
       scoopLinks: {
         title: "Scoop 链接与环境变量",
         detail: "Scoop 页面会重建固定链接与 SCOOP 环境变量。",

@@ -6,6 +6,5 @@
 pub mod contracts;
 pub mod elevation;
 pub(crate) mod file_icon;
-pub(crate) mod startup_helper;
 pub(crate) mod system_settings_helper;
 pub(crate) mod windows;

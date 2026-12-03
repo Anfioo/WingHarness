@@ -25,10 +25,6 @@ pub(crate) enum LaunchRequest {
         response: PathBuf,
         digest: String,
     },
-    Startup {
-        request: PathBuf,
-        response: PathBuf,
-    },
     RegistrationRemoval {
         id: String,
         digest: String,
@@ -59,7 +55,6 @@ impl LaunchRequest {
     pub(super) fn capability(&self) -> &'static str {
         match self {
             Self::Settings { .. } => "system_settings",
-            Self::Startup { .. } => "startup",
             Self::RegistrationRemoval { .. } => "registration_removal",
             Self::Uninstall(_) => "application_uninstall",
         }
@@ -67,7 +62,7 @@ impl LaunchRequest {
 
     pub(super) fn message_directory(&self) -> Option<PathBuf> {
         match self {
-            Self::Settings { request, .. } | Self::Startup { request, .. } => {
+            Self::Settings { request, .. } => {
                 request.parent().map(ToOwned::to_owned)
             }
             _ => None,
@@ -85,11 +80,6 @@ impl LaunchRequest {
                 request.into(),
                 response.into(),
                 digest.into(),
-            ],
-            Self::Startup { request, response } if valid_paths(&request, &response) => vec![
-                crate::platform::startup_helper::HELPER_FLAG.into(),
-                request.into(),
-                response.into(),
             ],
             Self::RegistrationRemoval { id, digest }
                 if id
@@ -205,10 +195,6 @@ mod tests {
                 response: r"C:\Temp\response.json".into(),
                 digest: "a".repeat(64),
             },
-            LaunchRequest::Startup {
-                request: r"C:\Temp\request.json".into(),
-                response: r"C:\Temp\response.json".into(),
-            },
             LaunchRequest::RegistrationRemoval {
                 id: format!("application-{}", "a".repeat(24)),
                 digest: "b".repeat(64),
@@ -249,9 +235,10 @@ mod tests {
 
     #[test]
     fn helper_launch_rejects_relative_paths_and_invalid_tokens() {
-        assert!(LaunchRequest::Startup {
+        assert!(LaunchRequest::Settings {
             request: "request.json".into(),
-            response: "response.json".into()
+            response: "response.json".into(),
+            digest: "a".repeat(64)
         }
         .helper_arguments()
         .is_err());

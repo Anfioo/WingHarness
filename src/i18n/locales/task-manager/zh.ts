@@ -3,6 +3,7 @@ const taskManager = {
     processes: "进程",
     performance: "性能",
     services: "服务",
+    startup: "启动项",
     connections: "连接",
     history: "历史",
   },
@@ -170,6 +171,54 @@ const taskManager = {
       error: "无法读取服务列表。",
       noMatch: "没有符合当前筛选的服务。",
       clear: "清除筛选",
+    },
+  },
+  startup: {
+    search: {
+      placeholder: "按名称、发布者或命令搜索",
+      aria: "搜索启动项",
+      clear: "清除搜索",
+    },
+    column: {
+      name: "名称",
+      publisher: "发布者",
+      status: "状态",
+      location: "位置",
+      command: "命令",
+    },
+    status: {
+      enabled: "已启用",
+      disabled: "已禁用",
+      missing: "文件不存在",
+    },
+    location: {
+      hkcuRun: "当前用户 Run 键",
+      hklmRun: "所有用户 Run 键",
+      hklmRun32: "所有用户 Run 键（32 位）",
+      userFolder: "启动文件夹（当前用户）",
+      commonFolder: "启动文件夹（所有用户）",
+      package: "打包应用",
+    },
+    blocked: {
+      managed: "该项由策略管理，无法更改。",
+      unavailable: "该项当前无法更改。",
+    },
+    actions: {
+      enable: "启用",
+      disable: "禁用",
+      openLocation: "打开文件位置",
+      copyCommand: "复制命令",
+    },
+    summary: "已启用 {{enabled}} / {{total}}",
+    empty: {
+      none: "没有找到启动项。",
+      noMatch: "没有匹配当前搜索的启动项。",
+      clear: "清除搜索",
+    },
+    toast: {
+      enabled: "已启用「{{name}}」",
+      disabled: "已禁用「{{name}}」",
+      failed: "无法更改「{{name}}」",
     },
   },
   connections: {

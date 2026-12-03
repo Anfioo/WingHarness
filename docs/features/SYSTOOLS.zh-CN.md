@@ -1,6 +1,6 @@
 # 系统工具
 
-**系统工具**页面是一个 Windows 维护控制台：启动项、应用卸载与残留、可回滚的系统
+**系统工具**页面是一个 Windows 维护控制台：应用卸载与残留、可回滚的系统
 设置、磁盘分析、重复文件与大文件。它位于侧边栏「工作台」分组，并且可以分离为
 独立窗口 `/systools-window?tab=…`。
 
@@ -8,18 +8,17 @@
 其部分仍适用 GPL-3.0-only，并依 GPLv3 §13 并入本 AGPL-3.0-only 项目。引擎为
 [`src-tauri/systools-core`](../../src-tauri/systools-core)。
 
-## 六个标签页
+## 五个标签页
 
-| 键 | 英文 | 中文 |
-| --- | --- | --- |
-| `startup` | Startup | 启动项 |
-| `uninstall` | Uninstall | 卸载与残留 |
-| `optimize` | Optimize | 系统优化 |
-| `analysis` | Analysis | 磁盘分析 |
-| `duplicates` | Duplicates | 重复文件 |
-| `largeFiles` | Large files | 大文件 |
+| 键           | 英文        | 中文       |
+| ------------ | ----------- | ---------- |
+| `uninstall`  | Uninstall   | 卸载与残留 |
+| `optimize`   | Optimize    | 系统优化   |
+| `analysis`   | Analysis    | 磁盘分析   |
+| `duplicates` | Duplicates  | 重复文件   |
+| `largeFiles` | Large files | 大文件     |
 
-六个面板在隐藏时都保持挂载，因此扫描结果能跨标签切换保留。窗口永远只有一个：
+五个面板在隐藏时都保持挂载，因此扫描结果能跨标签切换保留。窗口永远只有一个：
 再次打开页面会聚焦已有窗口，并向它发送 `systools-select-tab`。
 
 ## 架构
@@ -31,7 +30,7 @@ page tabs (src/pages/systools/tabs/*)
             └─ systools-core/src/commands.rs      thin façade
                  ├─ storage/analysis, duplicates, large_files, index
                  ├─ applications/uninstall, leftovers
-                 ├─ startup, system_settings
+                 ├─ system_settings
                  ├─ filesystem (permanent delete, exclusions)
                  └─ platform/  ── trait Platform ── WindowsPlatform (only impl)
 ```
@@ -55,26 +54,25 @@ systools_analysis_scan { path, refresh, excludedPaths, excludedNames, scanMode }
 
 ## 命令
 
-| 分组 | 命令 |
-| --- | --- |
-| 磁盘分析 | `systools_analysis_scan`、`_cancel`、`_remainder_list`、`_remainder_release`、`_export`、`_delete_entries` |
-| 重复文件 | `systools_duplicates_scan`、`_cancel`、`_page`、`_delete` |
-| 大文件 | `systools_large_files_scan`、`_filter`、`_cancel`、`_delete` |
-| 系统优化 | `systools_system_settings_scan`、`_cancel_scan`、`_prepare_change`、`_execute_change` |
-| 启动项 | `systools_startup_scan`、`_cancel_scan`、`_prepare_change`、`_execute_change`、`_cancel_change` |
+| 分组       | 命令                                                                                                                                                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 磁盘分析   | `systools_analysis_scan`、`_cancel`、`_remainder_list`、`_remainder_release`、`_export`、`_delete_entries`                                                                                                                                |
+| 重复文件   | `systools_duplicates_scan`、`_cancel`、`_page`、`_delete`                                                                                                                                                                                 |
+| 大文件     | `systools_large_files_scan`、`_filter`、`_cancel`、`_delete`                                                                                                                                                                              |
+| 系统优化   | `systools_system_settings_scan`、`_cancel_scan`、`_prepare_change`、`_execute_change`                                                                                                                                                     |
 | 卸载与残留 | `systools_uninstall_scan`、`_cancel_scan`、`_describe_identity`、`_close_applications`、`_prepare_batch`、`_execute_batch`、`_cancel_execution`、`_remove_record`、`_open_windows_apps`、`systools_leftovers_scan`、`_execute`、`_cancel` |
-| 共用 | `systools_volumes_list`、`_system_disk`、`_filter_directory_paths`、`_reveal_in_file_manager`、`_open_*_entry`、`_file_icons`、`_application_icons` |
-| 偏好 | `systools_prefs_get`、`systools_prefs_set` |
+| 共用       | `systools_volumes_list`、`_system_disk`、`_filter_directory_paths`、`_reveal_in_file_manager`、`_open_*_entry`、`_file_icons`、`_application_icons`                                                                                       |
+| 偏好       | `systools_prefs_get`、`systools_prefs_set`                                                                                                                                                                                                |
 
 **每一次变更都是一个计划。** `scan` 负责观察，`prepare_change` 编译出一个带
-有效期和逐项跳过列表的计划，`execute_change` 按计划 id 应用它。启动项计划在
+有效期和逐项跳过列表的计划，`execute_change` 按计划 id 应用它。计划在
 五分钟后过期，扫描之后发生变化的条目会被跳过，而不是强行执行。
 
 ## 提权
 
 需要管理员权限的操作——机器级设置、服务、计划任务、全机卸载、注册表移除——由
 同一个可执行文件以提权方式重新启动来完成，参数为 `--systools-elevation-helper`
-（或 `--systools-startup-helper`、`--systools-system-settings-helper`、
+（或 `--systools-system-settings-helper`、
 `--systools-application-record-helper`）。这些参数在 Tauri 初始化之前处理，因此
 辅助进程永远不会打开窗口。
 
@@ -129,12 +127,6 @@ systools_analysis_scan { path, refresh, excludedPaths, excludedNames, scanMode }
 不透明的（`windows.*`），映射到私有注册表标识；这里不会接受用户提供的注册表
 路径。首次变更之前账本会记录原始值与优化值，只有当前值仍与账本一致时才提供还原。
 
-**启动项。** 七个来源：每用户 Run、每用户启动文件夹、公共启动文件夹、计划任务、
-服务、打包启动任务，以及一次高级 autoruns 遍历。每个条目都带有能力标记——可切换、
-需要提权、仅可移除、系统托管、策略托管、或仅可查看——变更在界面中排队，编译成
-计划，应用后再重新读取以报告校验后的状态。列表按所属应用各占一行，系统托管的
-服务在勾选「显示系统启动项」之前隐藏，并可按已启用、已禁用与残留项筛选。
-
 **应用与残留。** 清单合并注册表、MSI、Appx、winget、Steam、Scoop 与 Chocolatey
 的登记。卸载支持静默、交互式与外部客户端执行，支持试运行，并记录历史。残留扫描
 检查卸载注册表配置单元（含 WOW64）、孤立的注册表组以及常见数据根，上限为 500 个
@@ -163,15 +155,14 @@ systools_analysis_scan { path, refresh, excludedPaths, excludedNames, scanMode }
 
 ## 常见问题
 
-| 现象 | 可能原因 |
-| --- | --- |
-| 任何 `systools_*` 调用报 "not allowed by ACL" | 未在 `build.rs` 或 `capabilities/default.json` 中注册 |
-| 第二个窗口始终不出现 | 设计如此——唯一的窗口会被复用，并告知要显示哪个标签 |
-| 窗口总是打开「启动项」 | `?tab=` 缺失或不是六个键之一 |
-| 某个启动项切换被静默跳过 | 计划跳过了它：需要提权、目录过期（5 分钟），或条目已变化 |
-| 系统优化提示该变更无法还原 | 账本缺失，或当前值已与原始值不符 |
-| 分析总量远大于资源管理器 | `Standard` 模式统计已分配字节，并包含受保护的系统文件夹 |
-| 扫描在云文件夹上卡住 | 占位符属性或重解析点没有被短路 |
-| 保存偏好时报 "persistenceFailed" | 数据目录不可写 |
-| 每次启动重复文件扫描都很慢 | 哈希缓存只在内存中 |
-| 删除以 "Windows manages this file" 拒绝 | 选中的是页面文件或休眠文件 |
+| 现象                                          | 可能原因                                                |
+| --------------------------------------------- | ------------------------------------------------------- |
+| 任何 `systools_*` 调用报 "not allowed by ACL" | 未在 `build.rs` 或 `capabilities/default.json` 中注册   |
+| 第二个窗口始终不出现                          | 设计如此——唯一的窗口会被复用，并告知要显示哪个标签      |
+| 窗口总是打开「卸载与残留」                    | `?tab=` 缺失或不是五个键之一                            |
+| 系统优化提示该变更无法还原                    | 账本缺失，或当前值已与原始值不符                        |
+| 分析总量远大于资源管理器                      | `Standard` 模式统计已分配字节，并包含受保护的系统文件夹 |
+| 扫描在云文件夹上卡住                          | 占位符属性或重解析点没有被短路                          |
+| 保存偏好时报 "persistenceFailed"              | 数据目录不可写                                          |
+| 每次启动重复文件扫描都很慢                    | 哈希缓存只在内存中                                      |
+| 删除以 "Windows manages this file" 拒绝       | 选中的是页面文件或休眠文件                              |

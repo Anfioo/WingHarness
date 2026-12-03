@@ -1,6 +1,6 @@
 # 任务管理器
 
-**任务管理器**页面展示本机正在发生什么：五份标签共享同一份快照——三视图进程表、详情面板与进程操作；带 CPU、内存、磁盘、网络、GPU 与电池详情的性能标签；Windows 服务控制管理器；全部 TCP 与 UDP 端点；以及系统图表的历史回看。可选安装一个 Windows 服务，用来操作系统受保护的进程、控制服务、断开连接，并采集每进程的网络与磁盘流量；不安装时，页面照样监控所有只需要当前账户权限的数据。
+**任务管理器**页面展示本机正在发生什么：六份标签共享同一份快照——三视图进程表、详情面板与进程操作；带 CPU、内存、磁盘、网络、GPU 与电池详情的性能标签；Windows 服务控制管理器；开机启动项；全部 TCP 与 UDP 端点；以及系统图表的历史回看。可选安装一个 Windows 服务，用来操作系统受保护的进程、控制服务、断开连接，并采集每进程的网络与磁盘流量；不安装时，页面照样监控所有只需要当前账户权限的数据。
 
 它位于侧栏的**其他**分组，只有一个页面，不单独开窗口。设置移到全局设置窗口，后台持续监听开关在托盘弹窗里也有一行。页面挂载期间采样；开启后台监听后，页面关闭仍会采样并把历史写入磁盘。
 
@@ -8,29 +8,30 @@
 
 ## 入口与路由
 
-| 路由 / 窗口                   | 渲染内容                                                                           |
-| ----------------------------- | ---------------------------------------------------------------------------------- |
-| `/task-manager`               | 页面：带服务徽标、刷新与设置操作的标签栏，以及进程、性能、服务、连接、历史五个标签 |
-| 设置窗口的 `taskManager` 分区 | 采样间隔、收藏端口、后台持续监听、历史占用与清理、服务安装 / 更新 / 卸载           |
+| 路由 / 窗口                   | 渲染内容                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------ |
+| `/task-manager`               | 页面：带服务徽标、刷新与设置操作的标签栏，以及进程、性能、服务、启动项、连接、历史六个标签 |
+| 设置窗口的 `taskManager` 分区 | 采样间隔、收藏端口、后台持续监听、历史占用与清理、服务安装 / 更新 / 卸载                   |
 
-| 路径                                                           | 职责                                                                                                                                                                                                                                                                                                                                 |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/pages/task-manager/index.tsx`                             | `AppShell` 内的页面外壳                                                                                                                                                                                                                                                                                                              |
-| `src/pages/task-manager/task-manager-app.tsx`                  | 标签栏（含服务徽标、刷新、设置）、五个标签面板                                                                                                                                                                                                                                                                                       |
-| `src/pages/task-manager/tabs/processes.tsx`                    | 进程标签：Vitals 带、工具条、表格、内联详情面板、确认对话框                                                                                                                                                                                                                                                                          |
-| `src/pages/task-manager/tabs/performance.tsx`                  | 性能标签：设备列表、按设备切换的详情、60 个样本的窗口                                                                                                                                                                                                                                                                                |
-| `src/pages/task-manager/tabs/services.tsx`                     | 服务标签：轮询生命周期、搜索 / 筛选 / 排序状态、工具条操作与提示                                                                                                                                                                                                                                                                     |
-| `src/pages/task-manager/tabs/connections.tsx`                  | 连接标签：仅在激活且可见时 2 秒轮询、过滤、搜索、右键操作                                                                                                                                                                                                                                                                            |
-| `src/pages/task-manager/tabs/history.tsx`                      | 历史标签：范围切换、图表游标、所选时刻的繁忙进程表                                                                                                                                                                                                                                                                                   |
-| `src/components/task-manager/`                                 | 表格、工具条、行、详情内容与操作、右侧详情面板、Vitals 带、硬件概览、分隔条、右键菜单、服务表格与右键菜单、性能设备列表与各设备视图、服务徽标、连接标签的表格 / 工具条 / 菜单、历史图表与进程表、设置分区的控件（含 `settings-pinned-ports.tsx`）、`format.ts`                                                                       |
-| `src/hooks/use-task-manager.ts`                                | 一份共享 store：通道、设置、服务状态与操作                                                                                                                                                                                                                                                                                           |
-| `src/hooks/use-task-manager-{connections,history,settings}.ts` | 各标签的轮询与状态；`settings` 属于设置窗口                                                                                                                                                                                                                                                                                          |
-| `src/commands/services/task-manager/`                          | 二十七条 `argus_*` 命令的类型化封装与 DTO                                                                                                                                                                                                                                                                                            |
-| `src/lib/task-manager/`                                        | 纯逻辑：`process-search`、`process-sections`、`process-identity`、`process-history`、`performance-target`、`service-rows`、`connection-rows`、`pinned-ports`、`history-range`、`history-format`、`history-metrics`、`chart-history`、`chart-scale`、`chart-metrics`、`chart-memory`、`chart-colors`、`engine-grid`、`settings-event` |
-| `src/windows/settings/task-manager-section.tsx`                | 设置窗口的任务管理器分区                                                                                                                                                                                                                                                                                                             |
-| `src/windows/tray-menu/task-manager-row.tsx`                   | 托盘弹窗的后台持续监听行                                                                                                                                                                                                                                                                                                             |
-| `src-tauri/src/commands/argus.rs`                              | 薄命令层                                                                                                                                                                                                                                                                                                                             |
-| `src-tauri/src/argus/`                                         | `sampler.rs`（采样线程）、`service.rs`（状态、安装与断开路由）、`store.rs`（设置）、`mod.rs`（`ArgusState`）                                                                                                                                                                                                                         |
+| 路径                                                                   | 职责                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/pages/task-manager/index.tsx`                                     | `AppShell` 内的页面外壳                                                                                                                                                                                                                                                                                                                              |
+| `src/pages/task-manager/task-manager-app.tsx`                          | 标签栏（含服务徽标、刷新、设置）、六个标签面板                                                                                                                                                                                                                                                                                                       |
+| `src/pages/task-manager/tabs/processes.tsx`                            | 进程标签：Vitals 带、工具条、表格、内联详情面板、确认对话框                                                                                                                                                                                                                                                                                          |
+| `src/pages/task-manager/tabs/performance.tsx`                          | 性能标签：设备列表、按设备切换的详情、60 个样本的窗口                                                                                                                                                                                                                                                                                                |
+| `src/pages/task-manager/tabs/services.tsx`                             | 服务标签：轮询生命周期、搜索 / 筛选 / 排序状态、工具条操作与提示                                                                                                                                                                                                                                                                                     |
+| `src/pages/task-manager/tabs/startup.tsx`                              | 启动项标签：10 秒轮询、搜索、排序、启停                                                                                                                                                                                                                                                                                                              |
+| `src/pages/task-manager/tabs/connections.tsx`                          | 连接标签：仅在激活且可见时 2 秒轮询、过滤、搜索、右键操作                                                                                                                                                                                                                                                                                            |
+| `src/pages/task-manager/tabs/history.tsx`                              | 历史标签：范围切换、图表游标、所选时刻的繁忙进程表                                                                                                                                                                                                                                                                                                   |
+| `src/components/task-manager/`                                         | 表格、工具条、行、详情内容与操作、右侧详情面板、Vitals 带、硬件概览、分隔条、右键菜单、服务表格与右键菜单、性能设备列表与各设备视图、服务徽标、启动项与连接标签的表格 / 工具条 / 菜单、历史图表与进程表、设置分区的控件（含 `settings-pinned-ports.tsx`）、`format.ts`                                                                               |
+| `src/hooks/use-task-manager.ts`                                        | 一份共享 store：通道、设置、服务状态与操作                                                                                                                                                                                                                                                                                                           |
+| `src/hooks/use-task-manager-{startup,connections,history,settings}.ts` | 各标签的轮询与状态；`settings` 属于设置窗口                                                                                                                                                                                                                                                                                                          |
+| `src/commands/services/task-manager/`                                  | 二十九条 `argus_*` 命令的类型化封装与 DTO                                                                                                                                                                                                                                                                                                            |
+| `src/lib/task-manager/`                                                | 纯逻辑：`process-search`、`process-sections`、`process-identity`、`process-history`、`performance-target`、`service-rows`、`startup-rows`、`connection-rows`、`pinned-ports`、`history-range`、`history-format`、`history-metrics`、`chart-history`、`chart-scale`、`chart-metrics`、`chart-memory`、`chart-colors`、`engine-grid`、`settings-event` |
+| `src/windows/settings/task-manager-section.tsx`                        | 设置窗口的任务管理器分区                                                                                                                                                                                                                                                                                                                             |
+| `src/windows/tray-menu/task-manager-row.tsx`                           | 托盘弹窗的后台持续监听行                                                                                                                                                                                                                                                                                                                             |
+| `src-tauri/src/commands/argus.rs`                                      | 薄命令层                                                                                                                                                                                                                                                                                                                                             |
+| `src-tauri/src/argus/`                                                 | `sampler.rs`（采样线程）、`service.rs`（状态、安装与断开路由）、`store.rs`（设置）、`mod.rs`（`ArgusState`）                                                                                                                                                                                                                                         |
 
 页面本身没有 `standalonePaths` 条目，也没有窗口记录：全部内容都在主窗口的一个路由里。侧栏分组 `taskManager` 故意不在 `src/lib/sidebar-config.ts` 的 `GROUP_ORDER` 中，因此条目落在**其他**。
 
@@ -164,6 +165,27 @@
 - **权限路由。** 宿主先用自己的权限调用 SCM；只有 `access-denied` 且宿主未提权时，才把同一操作交给特权服务，服务回复为权威结果，宿主不会在本地重试。停止受保护服务与修改任何启动类型通常都需要管理员权限或特权服务。若已装服务协议较旧，会报告为需要更新，而不是给出误导性的权限不足。
 - **有意不做的项。** Argus 的行标记（置顶 / 笔记）、「转到进程」跳转，以及双击行跳到进程标签，都不在本期移植范围内；行上不保留任何需要它们的操作。
 
+## 启动项标签
+
+标签列出所有开机启动的程序，来源为五个注册表 / 文件夹位置加上打包应用任务：
+
+| 来源                              | 位置 id        | 范围                  |
+| --------------------------------- | -------------- | --------------------- |
+| `HKCU\…\CurrentVersion\Run`       | `hkcuRun`      | 当前用户              |
+| `HKLM\…\CurrentVersion\Run`       | `hklmRun`      | 所有用户              |
+| `HKLM\Software\WOW6432Node\…\Run` | `hklmRun32`    | 所有用户（32 位视图） |
+| `%APPDATA%` 下的启动文件夹        | `userFolder`   | 当前用户              |
+| `%ProgramData%` 下的启动文件夹    | `commonFolder` | 所有用户              |
+| AppModel 启动任务                 | `package`      | 当前用户              |
+
+每行显示名称（程序元数据或快捷方式名）、发布者、状态开关、位置与命令；目标可执行文件不存在时在名称旁标记。搜索匹配名称、条目、发布者、命令与描述；列可按名称、发布者、状态、位置或命令排序。列表每 10 秒轮询一次，且仅在标签激活、文档可见时进行。
+
+- **身份。** `id` 为 `<位置>|<条目>`，也是 `argus_startup_set_enabled` 收到的参数。格式错误或位置未知的 id 在接触注册表之前就被拒绝。
+- **启停**写入 12 字节的 `StartupApproved` 值，而不是改条目本身：首字节为偶数表示启用，首字节为奇数并带时间戳表示禁用，与 Windows 自带任务管理器一致。开关先乐观更新，写入失败时回滚并提示。
+- **权限。** 当前用户条目立即生效；所有用户条目需要管理员权限，失败按 `access-denied` 提示。被策略管理或当前不可更改的打包任务带 `blocked`，开关禁用。
+- **打包任务**从应用清单读取；单个任务读失败会跳过并记日志，不影响整张表。
+- **唯一管理者。** 本标签现在是应用唯一的启动项管理器；系统工具的启动项管理已移除。
+
 ## 连接标签
 
 标签列出每个 TCP 与 UDP 端点及其进程，数据来自 IPv4 / IPv6 的 `GetExtendedTcpTable` / `GetExtendedUdpTable`。行显示进程、协议、本地端点、远端端点、TCP 状态与 PID；IPv6 端点带方括号。列表每 2 秒轮询一次，且仅在标签激活、文档可见时进行；切回时立即刷新。
@@ -249,6 +271,8 @@
 | `argus_refresh`                   | —                                                                       | —                                     |
 | `argus_settings_get`              | —                                                                       | `ArgusSettings`                       |
 | `argus_settings_set`              | `{ settings }`                                                          | 实际写入的规范化设置                  |
+| `argus_startup_list`              | —                                                                       | `StartupItem[]`                       |
+| `argus_startup_set_enabled`       | `{ id, enabled }`                                                       | —                                     |
 | `argus_process_details`           | `{ pid }`                                                               | `ProcessDetails`                      |
 | `argus_icon`                      | `{ id }`                                                                | PNG data URL；图标尚未解析时为 `null` |
 | `argus_kill_process`              | `{ pid, createTime, force }`                                            | —                                     |
@@ -274,13 +298,13 @@
 
 所有操作都同时携带进程创建时间与 PID，因此 PID 被复用也不会作用到另一个进程。错误形如 `{ code, message, detail? }`；`message` 是英文，只用于日志，前端通过 `argusErrorKey` 按 `code` 翻译：
 
-| 错误码                | 含义                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `not-found`           | 进程已退出、PID 已被复用、服务已不存在，或历史时刻没有帧                             |
-| `invalid-input`       | 间隔越界、断开目标不是 IPv4 或端口为零、历史范围非法、服务动作未知，或目标就是本应用 |
-| `access-denied`       | 需要管理员权限或特权服务（包括断开连接）                                             |
-| `service-unavailable` | 服务未安装、未运行，或协议版本不兼容                                                 |
-| `internal`            | 其他 Windows 错误、注册表 / 文件 / COM 失败或聚合失败；`detail` 给出详情             |
+| 错误码                | 含义                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------- |
+| `not-found`           | 进程已退出、PID 已被复用、服务已不存在、启动项已消失，或历史时刻没有帧                                   |
+| `invalid-input`       | 间隔越界、启动项 id 格式错误、断开目标不是 IPv4 或端口为零、历史范围非法、服务动作未知，或目标就是本应用 |
+| `access-denied`       | 需要管理员权限或特权服务（包括机器级启动项与断开连接）                                                   |
+| `service-unavailable` | 服务未安装、未运行，或协议版本不兼容                                                                     |
+| `internal`            | 其他 Windows 错误、注册表 / 文件 / COM 失败或聚合失败；`detail` 给出详情                                 |
 
 ## 数据布局
 
@@ -326,6 +350,7 @@
 - **后台监听默认关闭。** 全新配置只在页面打开时采样，不写任何历史。可在设置窗口或托盘行开启。
 - **历史刻意做短。** 每 5 秒一帧、保留 7 天，一周历史只有几兆字节。采样器必须运行：后台监听关闭期间会留下缺口。
 - **断开连接范围有限。** 只能断开已建立的 IPv4 TCP 连接，且只能本地执行或经由特权服务。UDP 与 IPv6 连接可以查看但不能断开。
+- **启动项遵循 Windows 规则。** 所有用户条目需要管理员权限，被策略管理的打包任务不可更改，可执行文件已消失的条目仍会列出并标记。
 
 ## 故障排查
 
@@ -338,6 +363,7 @@
 | 结束系统进程提示权限不足   | 需要安装服务；提示里会写明                                                    |
 | 启停受保护服务提示权限不足 | 安装特权服务，或以管理员身份运行应用；列表下方有说明                          |
 | 修改启动类型提示权限不足   | 修改启动类型始终需要管理员权限或特权服务                                      |
+| 启动项开关提示权限不足     | 该条目属于所有用户，需要管理员权限                                            |
 | 服务徽标显示不兼容         | 已装服务是另一版协议；使用**更新服务**                                        |
 | 设置恢复默认               | `settings.json` 无法解析；在数据目录找 `settings.json.bak-*`                  |
 | 图表有空档                 | 该帧读不到值（速率需要两次采样），或记录器当时未运行；只有这里才会断开        |

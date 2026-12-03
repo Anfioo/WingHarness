@@ -16,9 +16,6 @@ where
     if flag.starts_with("--systools-elevation-helper") {
         return Some(crate::platform::elevation::run_helper(&args));
     }
-    if flag.starts_with("--systools-startup-helper") {
-        return crate::platform::startup_helper::run(&args);
-    }
     if flag.starts_with("--systools-system-settings-helper") {
         return crate::platform::system_settings_helper::run(&args);
     }
@@ -38,7 +35,6 @@ mod tests {
         assert_eq!(run_from_args(["Systools", "--unrelated"]), None);
         for flag in [
             "--systools-elevation-helper-v1",
-            "--systools-startup-helper-v1",
             "--systools-system-settings-helper-v1",
             "--systools-application-record-helper-v1",
         ] {

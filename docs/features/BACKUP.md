@@ -247,11 +247,12 @@ dropped or reset.
 
 ## External checklist and UI settings
 
-The 21 external/system records are never executed. They appear in the restore
+The 22 external/system records are never executed. They appear in the restore
 report as a checklist with their action (`rebuild`, `reinstall`, `relogin`,
 `skip`) and an English note:
 
-Windows credential-manager and SSH entries, the task manager service, Scoop links and installed apps, the system proxy, mise installs,
+Windows credential-manager and SSH entries, the task manager service and its
+startup entries, Scoop links and installed apps, the system proxy, mise installs,
 the CCS external projection, browser extensions, the Codeg server, the FRP
 runtime, vault unlock, the data-directory pointer, window state, the WebView2
 profile, machine state, Claude sessions, MCP tokens, logs and runtime caches.

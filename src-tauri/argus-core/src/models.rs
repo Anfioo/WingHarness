@@ -76,6 +76,33 @@ impl ArgusSettings {
     }
 }
 
+/// One program that starts at logon.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartupItem {
+    /// `<location>|<entry>`; pass back to `startup::set_enabled`.
+    pub id: String,
+    pub name: String,
+    /// Original registry value, shortcut name or packaged task identifier.
+    pub entry: String,
+    pub command: String,
+    /// Executable the command runs, when it could be resolved.
+    pub path: Option<String>,
+    /// `hkcuRun`, `hklmRun`, `hklmRun32`, `userFolder`, `commonFolder` or
+    /// `package`.
+    pub location: &'static str,
+    /// Applies to all users (needs administrator rights to change).
+    pub machine: bool,
+    pub enabled: bool,
+    /// `managed` or `unavailable`; None when the switch can be changed.
+    pub blocked: Option<&'static str>,
+    /// False when the target executable no longer exists.
+    pub exists: bool,
+    pub publisher: Option<String>,
+    pub description: Option<String>,
+    pub icon: Option<u32>,
+}
+
 /// One TCP or UDP endpoint with its owning process.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

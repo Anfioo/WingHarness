@@ -35,10 +35,6 @@ import type {
   PermanentDeleteBatchResult,
   PermanentDeleteCandidate,
   ScanNameExclusion,
-  StartupCatalog,
-  StartupChangePlan,
-  StartupChangeResult,
-  StartupChangeSelection,
   SystemSettingsCatalog,
   SystemSettingsChangePlan,
   SystemSettingsChangeResult,
@@ -46,42 +42,6 @@ import type {
   SystoolsPrefs,
   VolumeInfo,
 } from "./types";
-
-/** Every startup entry Windows knows about. */
-export async function systoolsStartupScan(): Promise<StartupCatalog> {
-  return await invokeCommand<Record<string, never>, StartupCatalog>("systools_startup_scan", {});
-}
-
-/** Stop an in-flight startup scan. */
-export async function systoolsStartupCancelScan(): Promise<void> {
-  return await invokeCommand<Record<string, never>, void>("systools_startup_cancel_scan", {});
-}
-
-/** Turn a startup selection into a reviewable change plan. */
-export async function systoolsStartupPrepareChange(
-  selection: StartupChangeSelection
-): Promise<StartupChangePlan> {
-  return await invokeCommand<{ selection: StartupChangeSelection }, StartupChangePlan>(
-    "systools_startup_prepare_change",
-    { selection }
-  );
-}
-
-/** Apply a prepared startup change plan. */
-export async function systoolsStartupExecuteChange(
-  planId: string,
-  authorizationPrompt: string
-): Promise<StartupChangeResult> {
-  return await invokeCommand<{ planId: string; authorizationPrompt: string }, StartupChangeResult>(
-    "systools_startup_execute_change",
-    { planId, authorizationPrompt }
-  );
-}
-
-/** Discard a prepared startup change plan. */
-export async function systoolsStartupCancelChange(): Promise<void> {
-  return await invokeCommand<Record<string, never>, void>("systools_startup_cancel_change", {});
-}
 
 /** Scan the installed applications available for uninstall. */
 export async function systoolsUninstallScan(): Promise<ApplicationUninstallScanResult> {

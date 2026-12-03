@@ -21,7 +21,7 @@ export const SYSTOOLS_TAB_EVENT = "systools-select-tab";
  * the window that is already on screen, and switches it to the requested tab
  * rather than stacking a second window.
  */
-export async function openSystoolsWindow(tab: SystoolsTab = "startup"): Promise<void> {
+export async function openSystoolsWindow(tab: SystoolsTab = "uninstall"): Promise<void> {
   const existing = await WebviewWindow.getByLabel(SYSTOOLS_WINDOW_LABEL);
   if (existing) {
     await showWindow(SYSTOOLS_WINDOW_LABEL);

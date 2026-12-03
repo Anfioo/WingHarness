@@ -984,6 +984,12 @@ pub(crate) const SKIPS: &[SkipSpec] = &[
         note: "Install the optional task manager service again.",
     },
     SkipSpec {
+        id: "system.argusStartup",
+        action: RestoreAction::Skip,
+        sensitivity: Sensitivity::Normal,
+        note: "Startup entries are not restored.",
+    },
+    SkipSpec {
         id: "system.scoopLinks",
         action: RestoreAction::Rebuild,
         sensitivity: Sensitivity::Normal,

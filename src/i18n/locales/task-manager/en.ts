@@ -3,6 +3,7 @@ const taskManager = {
     processes: "Processes",
     performance: "Performance",
     services: "Services",
+    startup: "Startup",
     connections: "Connections",
     history: "History",
   },
@@ -176,6 +177,54 @@ const taskManager = {
       error: "Could not read the service list.",
       noMatch: "No services match the current filters.",
       clear: "Clear filters",
+    },
+  },
+  startup: {
+    search: {
+      placeholder: "Search by name, publisher or command",
+      aria: "Search startup items",
+      clear: "Clear search",
+    },
+    column: {
+      name: "Name",
+      publisher: "Publisher",
+      status: "Status",
+      location: "Location",
+      command: "Command",
+    },
+    status: {
+      enabled: "Enabled",
+      disabled: "Disabled",
+      missing: "File missing",
+    },
+    location: {
+      hkcuRun: "Current user Run key",
+      hklmRun: "All users Run key",
+      hklmRun32: "All users Run key (32-bit)",
+      userFolder: "Startup folder (current user)",
+      commonFolder: "Startup folder (all users)",
+      package: "Packaged app",
+    },
+    blocked: {
+      managed: "This entry is managed by policy and cannot be changed.",
+      unavailable: "This entry cannot be changed right now.",
+    },
+    actions: {
+      enable: "Enable",
+      disable: "Disable",
+      openLocation: "Open file location",
+      copyCommand: "Copy command",
+    },
+    summary: "{{enabled}} of {{total}} enabled",
+    empty: {
+      none: "No startup items were found.",
+      noMatch: "No startup item matches the current search.",
+      clear: "Clear search",
+    },
+    toast: {
+      enabled: 'Enabled "{{name}}".',
+      disabled: 'Disabled "{{name}}".',
+      failed: 'Could not change "{{name}}".',
     },
   },
   connections: {

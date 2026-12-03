@@ -1,13 +1,14 @@
 # Task Manager
 
-The **任务管理器** (Task Manager) page shows what this machine is doing: five tabs
+The **任务管理器** (Task Manager) page shows what this machine is doing: six tabs
 over one shared snapshot — the process table with three views, a detail panel and
 process actions; a performance tab with CPU, memory, disk, network, GPU and
-battery detail views; the Windows Service Control Manager; every TCP and UDP
-endpoint; and the recorded history of the system charts. An optional Windows
-service adds actions on protected system processes, service control, connection
-reset and per-process network and disk traffic; without it the page still
-monitors everything that needs only the account's own rights.
+battery detail views; the Windows Service Control Manager; the programs that
+start at logon; every TCP and UDP endpoint; and the recorded history of the
+system charts. An optional Windows service adds actions on protected system
+processes, service control, connection reset and per-process network and disk
+traffic; without it the page still monitors everything that needs only the
+account's own rights.
 
 It sits in the sidebar under **其他** (Other) and is a single page — it opens no
 window of its own. Its settings live in the global Settings window, and its
@@ -26,29 +27,30 @@ what came across and what did not.
 
 ## Routes and files
 
-| Route / window                         | Renders                                                                                                                                            |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/task-manager`                        | The page: the tab strip with the service badge, refresh and settings actions, and the process, performance, services, connections and history tabs |
-| Settings window, `taskManager` section | Sampling interval, favorite ports, background monitoring, history usage and clearing, service install/update/uninstall                             |
+| Route / window                         | Renders                                                                                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/task-manager`                        | The page: the tab strip with the service badge, refresh and settings actions, and the process, performance, services, startup, connections and history tabs |
+| Settings window, `taskManager` section | Sampling interval, favorite ports, background monitoring, history usage and clearing, service install/update/uninstall                                      |
 
-| Path                                                           | Responsibility                                                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/pages/task-manager/index.tsx`                             | Page shell inside `AppShell`                                                                                                                                                                                                                                                                                                                                                         |
-| `src/pages/task-manager/task-manager-app.tsx`                  | Tab strip (with the service badge, refresh and settings), all five tab panels                                                                                                                                                                                                                                                                                                        |
-| `src/pages/task-manager/tabs/processes.tsx`                    | Process tab: the vitals band, toolbar, table, inline detail panel, confirmation dialogs                                                                                                                                                                                                                                                                                              |
-| `src/pages/task-manager/tabs/performance.tsx`                  | Performance tab: the device list, one detail view per device, the 60-sample window                                                                                                                                                                                                                                                                                                   |
-| `src/pages/task-manager/tabs/services.tsx`                     | Services tab: polling lifecycle, search / filter / sort state, toolbar actions, toasts                                                                                                                                                                                                                                                                                               |
-| `src/pages/task-manager/tabs/connections.tsx`                  | Connections tab: 2 s polling while active and visible, filters, search, context actions                                                                                                                                                                                                                                                                                              |
-| `src/pages/task-manager/tabs/history.tsx`                      | History tab: range switch, chart cursor, the busy-process table of the selected moment                                                                                                                                                                                                                                                                                               |
-| `src/components/task-manager/`                                 | Table, toolbar, row, detail body and actions, right-hand detail panel, vitals band, hardware overview, splitter, context menu, service table and menu, the performance device list and per-device views, service badge, connection tables/toolbars/menus, the history chart and process table, the settings partition's controls, including `settings-pinned-ports.tsx`, `format.ts` |
-| `src/hooks/use-task-manager.ts`                                | One shared store: channel, settings, service status, actions                                                                                                                                                                                                                                                                                                                         |
-| `src/hooks/use-task-manager-{connections,history,settings}.ts` | Per-tab polling and state; `settings` belongs to the Settings window                                                                                                                                                                                                                                                                                                                 |
-| `src/commands/services/task-manager/`                          | Typed wrappers over the twenty-seven `argus_*` commands and their DTOs                                                                                                                                                                                                                                                                                                               |
-| `src/lib/task-manager/`                                        | Pure logic: `process-search`, `process-sections`, `process-identity`, `process-history`, `performance-target`, `service-rows`, `connection-rows`, `pinned-ports`, `history-range`, `history-format`, `history-metrics`, `chart-history`, `chart-scale`, `chart-metrics`, `chart-memory`, `chart-colors`, `engine-grid`, `settings-event`                                             |
-| `src/windows/settings/task-manager-section.tsx`                | The task manager partition of the Settings window                                                                                                                                                                                                                                                                                                                                    |
-| `src/windows/tray-menu/task-manager-row.tsx`                   | The tray popup's background-monitoring row                                                                                                                                                                                                                                                                                                                                           |
-| `src-tauri/src/commands/argus.rs`                              | The thin command surface                                                                                                                                                                                                                                                                                                                                                             |
-| `src-tauri/src/argus/`                                         | `sampler.rs` (sampling thread), `service.rs` (status, install and connection routing), `store.rs` (settings), `mod.rs` (`ArgusState`)                                                                                                                                                                                                                                                |
+| Path                                                                   | Responsibility                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/pages/task-manager/index.tsx`                                     | Page shell inside `AppShell`                                                                                                                                                                                                                                                                                                                                                                     |
+| `src/pages/task-manager/task-manager-app.tsx`                          | Tab strip (with the service badge, refresh and settings), all six tab panels                                                                                                                                                                                                                                                                                                                     |
+| `src/pages/task-manager/tabs/processes.tsx`                            | Process tab: the vitals band, toolbar, table, inline detail panel, confirmation dialogs                                                                                                                                                                                                                                                                                                          |
+| `src/pages/task-manager/tabs/performance.tsx`                          | Performance tab: the device list, one detail view per device, the 60-sample window                                                                                                                                                                                                                                                                                                               |
+| `src/pages/task-manager/tabs/services.tsx`                             | Services tab: polling lifecycle, search / filter / sort state, toolbar actions, toasts                                                                                                                                                                                                                                                                                                           |
+| `src/pages/task-manager/tabs/startup.tsx`                              | Startup tab: 10 s polling, search, sort, enable/disable                                                                                                                                                                                                                                                                                                                                          |
+| `src/pages/task-manager/tabs/connections.tsx`                          | Connections tab: 2 s polling while active and visible, filters, search, context actions                                                                                                                                                                                                                                                                                                          |
+| `src/pages/task-manager/tabs/history.tsx`                              | History tab: range switch, chart cursor, the busy-process table of the selected moment                                                                                                                                                                                                                                                                                                           |
+| `src/components/task-manager/`                                         | Table, toolbar, row, detail body and actions, right-hand detail panel, vitals band, hardware overview, splitter, context menu, service table and menu, the performance device list and per-device views, service badge, startup and connection tables/toolbars/menus, the history chart and process table, the settings partition's controls, including `settings-pinned-ports.tsx`, `format.ts` |
+| `src/hooks/use-task-manager.ts`                                        | One shared store: channel, settings, service status, actions                                                                                                                                                                                                                                                                                                                                     |
+| `src/hooks/use-task-manager-{startup,connections,history,settings}.ts` | Per-tab polling and state; `settings` belongs to the Settings window                                                                                                                                                                                                                                                                                                                             |
+| `src/commands/services/task-manager/`                                  | Typed wrappers over the twenty-nine `argus_*` commands and their DTOs                                                                                                                                                                                                                                                                                                                            |
+| `src/lib/task-manager/`                                                | Pure logic: `process-search`, `process-sections`, `process-identity`, `process-history`, `performance-target`, `service-rows`, `startup-rows`, `connection-rows`, `pinned-ports`, `history-range`, `history-format`, `history-metrics`, `chart-history`, `chart-scale`, `chart-metrics`, `chart-memory`, `chart-colors`, `engine-grid`, `settings-event`                                         |
+| `src/windows/settings/task-manager-section.tsx`                        | The task manager partition of the Settings window                                                                                                                                                                                                                                                                                                                                                |
+| `src/windows/tray-menu/task-manager-row.tsx`                           | The tray popup's background-monitoring row                                                                                                                                                                                                                                                                                                                                                       |
+| `src-tauri/src/commands/argus.rs`                                      | The thin command surface                                                                                                                                                                                                                                                                                                                                                                         |
+| `src-tauri/src/argus/`                                                 | `sampler.rs` (sampling thread), `service.rs` (status, install and connection routing), `store.rs` (settings), `mod.rs` (`ArgusState`)                                                                                                                                                                                                                                                            |
 
 There is no `standalonePaths` entry and no window record for the page itself:
 everything is one route in the main window. The sidebar group `taskManager` is
@@ -326,6 +328,42 @@ list with no match for the current query or filter offers **Clear filters**.
   "go to process" jump and double-clicking a row to open the process tab are
   not part of this port; the row has no action that would need them.
 
+## Startup tab
+
+The tab lists every program that starts at logon, from five registry/folder
+sources plus packaged app tasks:
+
+| Source                               | Location id    | Scope                   |
+| ------------------------------------ | -------------- | ----------------------- |
+| `HKCU\…\CurrentVersion\Run`          | `hkcuRun`      | current user            |
+| `HKLM\…\CurrentVersion\Run`          | `hklmRun`      | all users               |
+| `HKLM\Software\WOW6432Node\…\Run`    | `hklmRun32`    | all users (32-bit view) |
+| Startup folder under `%APPDATA%`     | `userFolder`   | current user            |
+| Startup folder under `%ProgramData%` | `commonFolder` | all users               |
+| AppModel startup tasks               | `package`      | current user            |
+
+Each row shows the name (program metadata or the shortcut name), publisher,
+status switch, location and command; a missing executable is marked beside the
+name. Search matches the name, entry, publisher, command and description; the
+columns sort by name, publisher, status, location or command. The list polls
+every 10 seconds, and only while the tab is active and the document is visible.
+
+- **Identity.** `id` is `<location>|<entry>`, and it is what
+  `argus_startup_set_enabled` receives. A malformed id, or one naming no known
+  location, is refused before anything touches the registry.
+- **Enable/disable** writes the 12-byte `StartupApproved` value instead of
+  editing the entry: an even first byte enables, an odd first byte with a
+  timestamp disables, which is how Windows' own Task Manager does it. The switch
+  updates optimistically and is rolled back with a toast when the write fails.
+- **Rights.** Current-user entries change immediately. All-users entries need
+  administrator rights; the failure comes back as `access-denied` and is shown
+  as a toast. Packaged tasks that are policy-managed or unavailable carry
+  `blocked` and their switch is disabled.
+- **Packaged tasks** are read from the app manifest; one task that cannot be
+  read is skipped and logged without hiding the rest of the list.
+- **Single manager.** This tab is now the app's only startup manager; the
+  System Tools startup manager has been removed.
+
 ## Connections tab
 
 The tab lists every TCP and UDP endpoint with the process that owns it, read
@@ -492,6 +530,8 @@ no window and starts no webview.
 | `argus_refresh`                   | —                                                                      | —                                                      |
 | `argus_settings_get`              | —                                                                      | `ArgusSettings`                                        |
 | `argus_settings_set`              | `{ settings }`                                                         | The normalized settings that were written              |
+| `argus_startup_list`              | —                                                                      | `StartupItem[]`                                        |
+| `argus_startup_set_enabled`       | `{ id, enabled }`                                                      | —                                                      |
 | `argus_process_details`           | `{ pid }`                                                              | `ProcessDetails`                                       |
 | `argus_icon`                      | `{ id }`                                                               | A PNG data URL, or `null` while the icon is unresolved |
 | `argus_kill_process`              | `{ pid, createTime, force }`                                           | —                                                      |
@@ -522,13 +562,13 @@ reused PID cannot make the page act on a different process. Errors are
 `{ code, message, detail? }`; `message` is English for logs, and the frontend
 translates by `code` through `argusErrorKey`:
 
-| Code                  | Meaning                                                                                                                                                                      |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `not-found`           | The process has already exited, or its PID was reused, the service no longer exists, or the history moment has no frame                                                      |
-| `invalid-input`       | The interval is out of range, a connection reset target is not IPv4 or has a zero port, a history range is invalid, the service action is unknown, or the target is this app |
-| `access-denied`       | Administrator rights or the privileged service are required (including a connection reset)                                                                                   |
-| `service-unavailable` | The service is not installed or not running, or speaks another protocol                                                                                                      |
-| `internal`            | Another Windows error, a registry/file/COM failure or an aggregation failure; `detail` carries it                                                                            |
+| Code                  | Meaning                                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not-found`           | The process has already exited, or its PID was reused, the service no longer exists, a startup entry has vanished, or the history moment has no frame                                                   |
+| `invalid-input`       | The interval is out of range, a startup id is malformed, a connection reset target is not IPv4 or has a zero port, a history range is invalid, the service action is unknown, or the target is this app |
+| `access-denied`       | Administrator rights or the privileged service are required (including a machine-level startup entry and a connection reset)                                                                            |
+| `service-unavailable` | The service is not installed or not running, or speaks another protocol                                                                                                                                 |
+| `internal`            | Another Windows error, a registry/file/COM failure or an aggregation failure; `detail` carries it                                                                                                       |
 
 ## Data layout
 
@@ -611,6 +651,9 @@ No rules or automation store is part of this port.
 - **Connection reset is narrow.** Only established IPv4 TCP connections can be
   reset, and only locally or through the privileged service. UDP and IPv6
   connections can be inspected but not reset.
+- **Startup entries follow Windows rules.** All-users entries need
+  administrator rights, policy-managed packaged tasks cannot be changed, and an
+  entry whose executable is gone is still listed and marked.
 
 ## Troubleshooting
 
@@ -623,6 +666,7 @@ No rules or automation store is part of this port.
 | Ending a system process says access denied                  | Install the service; the message says so                                                                                       |
 | Starting or stopping a protected service says access denied | Install the service, or run the app as administrator; the page explains this under the list                                    |
 | Changing a service's startup type says access denied        | Startup-type changes always need administrator rights or the service                                                           |
+| A startup switch says access denied                         | The entry belongs to all users; it needs administrator rights                                                                  |
 | The service badge says incompatible                         | The installed service speaks another protocol; use **Update service**                                                          |
 | Settings reset to the defaults                              | `settings.json` could not be parsed; look for `settings.json.bak-*` in the data directory                                      |
 | Charts show gaps                                            | A reading was unavailable for that frame (rates need two samples), or the recorder was not running; the line breaks only there |
