@@ -8,7 +8,6 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -165,7 +164,11 @@ fn ensure_gitignore(root: &Path) -> Result<bool> {
 }
 
 fn run_git(root: &Path, args: &[&str]) -> std::io::Result<std::process::Output> {
-    Command::new("git").arg("-C").arg(root).args(args).output()
+    crate::proc::hidden("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .output()
 }
 
 fn git_failure(args: &[&str], output: &std::process::Output) -> AgentSyncError {

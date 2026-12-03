@@ -116,7 +116,7 @@ fn is_local_filesystem_path(url: &str) -> bool {
 /// can't disagree with what the OS would actually exec. `env_clear()` below
 /// runs after the program is chosen, so the lookup still uses the real PATH.
 fn base_command(cwd: &Path) -> Result<Command> {
-    let mut cmd = Command::new("git");
+    let mut cmd = crate::proc::hidden("git");
     cmd.current_dir(cwd);
     cmd.env_clear();
     for var in INHERITED_ENV_VARS {

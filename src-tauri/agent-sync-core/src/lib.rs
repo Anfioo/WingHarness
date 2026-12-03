@@ -15,6 +15,7 @@ pub mod mcp;
 pub mod model;
 pub mod operations;
 pub mod platform;
+pub mod proc;
 pub mod security;
 pub mod store;
 

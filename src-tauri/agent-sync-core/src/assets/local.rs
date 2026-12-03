@@ -11,7 +11,6 @@
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::Path;
-use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::assets::{
@@ -200,7 +199,7 @@ fn ensure_project_local_untracked(path: &Path) -> Result<()> {
     };
     let project_root = path.parent().unwrap_or_else(|| Path::new("."));
 
-    let output = Command::new("git")
+    let output = crate::proc::hidden("git")
         .arg("-C")
         .arg(project_root)
         .args(["ls-files", "--error-unmatch", "--", file_name])
