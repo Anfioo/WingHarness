@@ -1,4 +1,4 @@
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
@@ -154,13 +154,36 @@ fn drain_in_background<R: Read + Send + 'static>(mut pipe: R) -> Receiver<Vec<u8
 
 /// Run a git command with a timeout, draining stdout/stderr concurrently so a
 /// chatty command can't deadlock on a full pipe buffer while we wait.
-fn run(mut cmd: Command, timeout: Duration) -> Result<std::process::Output> {
+fn run(cmd: Command, timeout: Duration) -> Result<std::process::Output> {
+    run_with_input(cmd, timeout, None)
+}
+
+/// As [`run`], with an optional stdin payload. The payload is written on its
+/// own thread: a large enough `check-ignore --stdin` batch would otherwise fill
+/// the pipe and block the child before it ever reads it.
+fn run_with_input(
+    mut cmd: Command,
+    timeout: Duration,
+    input: Option<Vec<u8>>,
+) -> Result<std::process::Output> {
+    if input.is_some() {
+        cmd.stdin(Stdio::piped());
+    } else {
+        cmd.stdin(Stdio::null());
+    }
     let mut child = cmd
-        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|source| Error::Git(format!("could not run git: {source}")))?;
+
+    if let Some(input) = input
+        && let Some(mut stdin) = child.stdin.take()
+    {
+        std::thread::spawn(move || {
+            let _ = stdin.write_all(&input);
+        });
+    }
 
     let stdout_rx = child
         .stdout
@@ -528,6 +551,214 @@ pub fn diff_stat(root: &Path, from_rev: &str, to_rev: &str) -> Result<String> {
 pub fn rev_parse(root: &Path, rev: &str) -> Result<String> {
     let out = run_git(root, &["rev-parse", rev])?;
     Ok(out.trim().to_string())
+}
+
+/// Stage exactly the given repo-relative paths. The v2 publisher never uses
+/// `add -A`/`-f`: the digest it records must describe exactly what it commits.
+pub fn add_paths(root: &Path, paths: &[String]) -> Result<()> {
+    for chunk in paths.chunks(100) {
+        let mut args: Vec<&str> = vec!["add", "--"];
+        args.extend(chunk.iter().map(String::as_str));
+        run_git(root, &args)?;
+    }
+    Ok(())
+}
+
+/// Remove exactly the given repo-relative paths from the index and the working
+/// tree. `--ignore-unmatch` keeps a retry idempotent: a path that a previous
+/// attempt already removed is not an error.
+pub fn rm_paths(root: &Path, paths: &[String]) -> Result<()> {
+    for chunk in paths.chunks(100) {
+        let mut args: Vec<&str> = vec!["rm", "-r", "-q", "--ignore-unmatch", "--"];
+        args.extend(chunk.iter().map(String::as_str));
+        run_git(root, &args)?;
+    }
+    Ok(())
+}
+
+/// Whether `paths` have staged changes. Exit code 1 from `diff --cached
+/// --quiet` means "yes", which is a result rather than a failure.
+fn has_staged_changes(root: &Path, paths: &[String]) -> Result<bool> {
+    for chunk in paths.chunks(100) {
+        let mut args: Vec<&str> = vec!["diff", "--cached", "--quiet", "--"];
+        args.extend(chunk.iter().map(String::as_str));
+        let output = run_git_raw(root, &args, DEFAULT_TIMEOUT)?;
+        match output.status.code() {
+            Some(0) => continue,
+            Some(1) => return Ok(true),
+            _ => {
+                return Err(Error::Git(format!(
+                    "git {} failed: {}",
+                    args.join(" "),
+                    String::from_utf8_lossy(&output.stderr).trim()
+                )));
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Commit only the given paths. When they hold no staged change — a retry that
+/// reuses an already committed metadata file — the current HEAD is returned
+/// instead of failing, so the caller can keep the existing commit hash.
+pub fn commit_paths(root: &Path, paths: &[String], message: &str) -> Result<String> {
+    if paths.is_empty() {
+        return Err(Error::Git("cannot commit without a path".to_string()));
+    }
+    if has_staged_changes(root, paths)? {
+        let mut args: Vec<&str> = vec!["commit", "-m", message, "--"];
+        args.extend(paths.iter().map(String::as_str));
+        run_git(root, &args)?;
+    }
+    rev_parse(root, "HEAD")
+}
+
+/// Every path below `prefix` in the given revision, repo-relative and
+/// `/`-separated. An unknown revision is an error; a prefix with no files is
+/// an empty list.
+pub fn ls_tree(root: &Path, rev: &str, prefix: &str) -> Result<Vec<String>> {
+    reject_flaglike(rev, "revision")?;
+    reject_flaglike(prefix, "path")?;
+    let output = run_git(
+        root,
+        &["ls-tree", "-r", "-z", "--name-only", rev, "--", prefix],
+    )?;
+    Ok(output
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
+/// Porcelain status restricted to the given paths. Empty means the paths match
+/// HEAD and have no untracked siblings.
+pub fn status_paths(root: &Path, paths: &[String]) -> Result<String> {
+    if paths.is_empty() {
+        return Ok(String::new());
+    }
+    let mut args: Vec<&str> = vec![
+        "status",
+        "--porcelain",
+        "--untracked-files=normal",
+        "--",
+    ];
+    args.extend(paths.iter().map(String::as_str));
+    run_git(root, &args)
+}
+
+/// The ignore decision for exactly these repo-relative paths, with the user's
+/// global excludes file disabled. Publish must not depend on one machine's
+/// `~/.config/git/ignore`.
+pub fn check_ignore(root: &Path, paths: &[String]) -> Result<Vec<String>> {
+    check_ignore_with_excludes(root, paths, None)
+}
+
+/// As [`check_ignore`], but also consults `excludes_file` (the asset's
+/// `.skillignore`, already rewritten to repo-relative patterns). Passing
+/// `Some` replaces the global excludes file rather than adding to it.
+pub fn check_ignore_with_excludes(
+    root: &Path,
+    paths: &[String],
+    excludes_file: Option<&Path>,
+) -> Result<Vec<String>> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut cmd = base_command(root)?;
+    let excludes = excludes_file
+        .map(|path| path.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_default();
+    let config = format!("core.excludesFile={excludes}");
+    cmd.args([
+        "-c",
+        &config,
+        "check-ignore",
+        "--no-index",
+        "-z",
+        "--stdin",
+    ]);
+    let mut input = Vec::with_capacity(paths.iter().map(|path| path.len() + 1).sum());
+    for path in paths {
+        input.extend_from_slice(path.as_bytes());
+        input.push(0);
+    }
+    let output = run_with_input(cmd, DEFAULT_TIMEOUT, Some(input))?;
+    match output.status.code() {
+        Some(0) => Ok(String::from_utf8_lossy(&output.stdout)
+            .split('\0')
+            .filter(|path| !path.is_empty())
+            .map(str::to_string)
+            .collect()),
+        Some(1) => Ok(Vec::new()),
+        _ => Err(Error::Git(format!(
+            "git check-ignore failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ))),
+    }
+}
+
+/// The most recent commits touching any of the given paths, newest first, as
+/// `(hash, subject, unix timestamp)`.
+pub fn log_paths(
+    root: &Path,
+    paths: &[String],
+    limit: usize,
+) -> Result<Vec<(String, String, i64)>> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let limit = limit.max(1).to_string();
+    let mut args: Vec<&str> = vec![
+        "log",
+        "-z",
+        "--no-color",
+        "--format=%H%x1f%s%x1f%at",
+        "-n",
+        &limit,
+        "--",
+    ];
+    args.extend(paths.iter().map(String::as_str));
+    let output = run_git(root, &args)?;
+    let mut commits = Vec::new();
+    for record in output.split('\0').filter(|record| !record.is_empty()) {
+        let mut fields = record.splitn(3, '\u{1f}');
+        let (Some(hash), Some(subject), Some(at)) = (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        commits.push((
+            hash.to_string(),
+            subject.to_string(),
+            at.trim().parse().unwrap_or(0),
+        ));
+    }
+    Ok(commits)
+}
+
+/// Reset the index to `rev` while keeping the working tree: the abort path for
+/// a metadata commit that was not pushed yet.
+pub fn reset_mixed_to(root: &Path, rev: &str) -> Result<()> {
+    reject_flaglike(rev, "revision")?;
+    run_git(root, &["reset", "-q", "--mixed", rev])?;
+    Ok(())
+}
+
+/// Restore the given paths from the index (the same content `rev_parse` cache
+/// left there after [`reset_mixed_to`]).
+pub fn checkout_paths(root: &Path, paths: &[String]) -> Result<()> {
+    for chunk in paths.chunks(100) {
+        let mut args: Vec<&str> = vec!["checkout", "--"];
+        args.extend(chunk.iter().map(String::as_str));
+        run_git(root, &args)?;
+    }
+    Ok(())
+}
+
+/// Push the current branch with the network timeout and retries. The v2
+/// publisher calls this instead of the legacy whole-store `Store::push`.
+pub fn push_only(root: &Path) -> Result<()> {
+    let branch = current_branch(root)?;
+    push(root, &branch)
 }
 
 #[cfg(test)]

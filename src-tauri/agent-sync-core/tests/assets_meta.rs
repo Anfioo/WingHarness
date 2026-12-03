@@ -1,0 +1,215 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use agent_sync_core::assets::{
+    meta, repo, tree, AgentSyncErrorCode, AssetKind, AssetMeta, AssetState,
+};
+
+fn init_store() -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("repo");
+    repo::init(&root, None).unwrap();
+    (dir, root)
+}
+
+fn git(root: &Path, args: &[&str]) -> std::process::Output {
+    Command::new("git")
+        .current_dir(root)
+        .args(args)
+        .output()
+        .expect("run git")
+}
+
+fn git_ok(root: &Path, args: &[&str]) -> String {
+    let output = git(root, args);
+    assert!(
+        output.status.success(),
+        "git {args:?} failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn write(root: &Path, relative: &str, contents: &str) {
+    let path = root.join(relative);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, contents).unwrap();
+}
+
+fn sample(id: &str, version: &str, digest: Option<String>) -> AssetMeta {
+    AssetMeta {
+        schema: 1,
+        kind: AssetKind::Skill,
+        id: id.to_string(),
+        name: id.to_string(),
+        description: String::new(),
+        remark: String::new(),
+        version: version.to_string(),
+        deleted: false,
+        content_digest: digest,
+        entry: Some("SKILL.md".to_string()),
+        created_at: 100,
+        updated_at: 100,
+        base_global_version: None,
+        supported_agents: vec!["claude-code".to_string()],
+        large_files: Vec::new(),
+    }
+}
+
+#[test]
+fn assets_meta_round_trips_and_rejects_invalid_ids() {
+    let (_dir, root) = init_store();
+    let value = sample("web-search", "0.0.1", Some("sha256:abc".to_string()));
+    meta::write(&root, &value).unwrap();
+
+    let read = meta::read(&root, AssetKind::Skill, "web-search").unwrap();
+    assert_eq!(read, Some(value));
+    assert!(root.join("meta/skill/web-search.json").is_file(), "the file name is the id");
+
+    for bad in ["", "a", "Web-Search", "web_search", "-web", "web.search"] {
+        let error = meta::read(&root, AssetKind::Skill, bad).unwrap_err();
+        assert_eq!(error.code, AgentSyncErrorCode::InvalidInput, "id {bad:?}");
+        let mut value = sample("web-search", "0.0.1", None);
+        value.id = bad.to_string();
+        let error = meta::write(&root, &value).unwrap_err();
+        assert_eq!(error.code, AgentSyncErrorCode::InvalidInput, "id {bad:?}");
+    }
+}
+
+#[test]
+fn assets_meta_deleted_has_no_digest_and_reports_deleted() {
+    let (_dir, root) = init_store();
+    let mut value = sample("gone", "0.0.2", None);
+    value.deleted = true;
+    meta::write(&root, &value).unwrap();
+
+    let read = meta::read(&root, AssetKind::Skill, "gone").unwrap().unwrap();
+    assert!(read.deleted);
+    assert_eq!(read.content_digest, None);
+    assert_eq!(meta::state(&root, &read).unwrap(), AssetState::Deleted);
+}
+
+#[test]
+fn assets_meta_corrupt_is_read_as_none_but_never_overwritten() {
+    let (_dir, root) = init_store();
+    write(&root, "meta/skill/damaged.json", "{ this is not json");
+
+    assert_eq!(meta::read(&root, AssetKind::Skill, "damaged").unwrap(), None);
+
+    let error = meta::write(&root, &sample("damaged", "0.0.1", None)).unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::Internal);
+    assert!(
+        error.message.contains("refusing to overwrite"),
+        "unexpected message: {}",
+        error.message
+    );
+    let raw = fs::read_to_string(root.join("meta/skill/damaged.json")).unwrap();
+    assert_eq!(raw, "{ this is not json", "the damaged file must be left alone");
+}
+
+#[test]
+fn assets_meta_state_is_derived_from_the_committed_tree() {
+    let (_dir, root) = init_store();
+    write(&root, "skills/web-search/SKILL.md", "original\n");
+    let digest = tree::digest_tree(&root, AssetKind::Skill, "web-search").unwrap();
+    let value = sample("web-search", "0.0.1", Some(digest));
+    meta::write(&root, &value).unwrap();
+
+    // Written but not committed yet: the metadata already records this
+    // content, so the publication is incomplete.
+    assert_eq!(meta::state(&root, &value).unwrap(), AssetState::Pending);
+
+    git_ok(&root, &["add", "--", "skills/web-search/SKILL.md"]);
+    git_ok(&root, &["commit", "-m", "asset", "--", "skills/web-search/SKILL.md"]);
+    assert_eq!(meta::state(&root, &value).unwrap(), AssetState::Ready);
+
+    fs::write(root.join("skills/web-search/SKILL.md"), "edited by hand\n").unwrap();
+    assert_eq!(
+        meta::state(&root, &value).unwrap(),
+        AssetState::LocalChanges,
+        "a dirty working tree after a ready publish is local changes"
+    );
+}
+
+#[test]
+fn assets_meta_ignored_files_do_not_make_a_published_asset_dirty() {
+    let (_dir, root) = init_store();
+    write(&root, "skills/web-search/SKILL.md", "body\n");
+    write(&root, "skills/web-search/.skillignore", "drafts/\n");
+    write(&root, "skills/web-search/drafts/notes.md", "not published\n");
+
+    let set = tree::publish_set(&root, AssetKind::Skill, "web-search").unwrap();
+    assert!(!set.files.iter().any(|path| path.contains("drafts/")));
+    assert!(set.removed.is_empty());
+
+    let value = sample("web-search", "0.0.1", Some(set.digest.clone()));
+    meta::write(&root, &value).unwrap();
+    let mut add = vec!["add", "--"];
+    add.extend(set.files.iter().map(String::as_str));
+    git_ok(&root, &add);
+    let mut commit = vec!["commit", "-m", "asset", "--"];
+    commit.extend(set.files.iter().map(String::as_str));
+    git_ok(&root, &commit);
+
+    assert_eq!(
+        meta::state(&root, &value).unwrap(),
+        AssetState::Ready,
+        "an ignored, untracked draft must not count as a local change"
+    );
+}
+
+#[test]
+fn assets_meta_list_skips_corrupt_files_and_sorts_by_kind_then_id() {
+    let (_dir, root) = init_store();
+    meta::write(&root, &sample("zeta", "0.0.1", None)).unwrap();
+    let mut mcp = sample("alpha", "0.0.1", None);
+    mcp.kind = AssetKind::Mcp;
+    mcp.entry = None;
+    meta::write(&root, &mcp).unwrap();
+    write(&root, "meta/skill/broken.json", "not json");
+
+    let listed = meta::list(&root).unwrap();
+    assert_eq!(listed.len(), 2);
+    assert_eq!(listed[0].id, "zeta");
+    assert_eq!(listed[0].kind, AssetKind::Skill);
+    assert_eq!(listed[1].id, "alpha");
+
+    let summaries = meta::list_summaries(&root).unwrap();
+    assert_eq!(summaries.len(), 2);
+    assert_eq!(summaries[1].kind, AssetKind::Mcp);
+}
+
+#[test]
+fn assets_meta_detail_returns_the_tree_and_recent_commits() {
+    let (_dir, root) = init_store();
+    write(&root, "skills/web-search/SKILL.md", "body\n");
+    let digest = tree::digest_tree(&root, AssetKind::Skill, "web-search").unwrap();
+    meta::write(&root, &sample("web-search", "0.0.1", Some(digest))).unwrap();
+
+    git_ok(&root, &["add", "--", "skills/web-search/SKILL.md", "meta/skill/web-search.json"]);
+    git_ok(&root, &[
+        "commit",
+        "-m",
+        "skill(web-search): publish (v0.0.1)",
+        "--",
+        "skills/web-search/SKILL.md",
+        "meta/skill/web-search.json",
+    ]);
+
+    let detail = meta::detail(&root, AssetKind::Skill, "web-search").unwrap();
+    assert_eq!(detail.meta.version, "0.0.1");
+    assert_eq!(detail.files.len(), 1);
+    assert_eq!(detail.files[0].relative_path, "SKILL.md");
+    assert!(
+        detail
+            .recent_commits
+            .iter()
+            .any(|commit| commit.message.contains("skill(web-search)")),
+        "expected the asset commit in {:?}",
+        detail.recent_commits
+    );
+
+    let error = meta::detail(&root, AssetKind::Skill, "nope").unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::AssetNotFound);
+}
