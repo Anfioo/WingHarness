@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::assets::{AgentSyncError, AgentSyncErrorCode, WrittenFile};
 use crate::error::{Error, Result};
 use crate::model::{AgentId, ContentForm, Scope};
 use crate::platform;
@@ -180,6 +181,12 @@ pub(super) fn write_atomic(
     final_contents: &str,
     mode: u32,
 ) -> Result<()> {
+    write_atomic_bytes(root, target, final_contents.as_bytes(), mode)
+}
+
+/// [`write_atomic`] for raw bytes. Directory assets are copied byte for byte —
+/// decoding them as text first would corrupt any binary attachment.
+fn write_atomic_bytes(root: &Path, target: &Path, bytes: &[u8], mode: u32) -> Result<()> {
     path_guard::reject_if_symlink(target)?;
     path_guard::revalidate_within(root, target)?;
     let parent = target
@@ -199,11 +206,10 @@ pub(super) fn write_atomic(
     let result = (|| {
         {
             let mut f = platform::open_create_new(&tmp_path, mode)?;
-            f.write_all(final_contents.as_bytes())
-                .map_err(|source| Error::Io {
-                    path: tmp_path.clone(),
-                    source,
-                })?;
+            f.write_all(bytes).map_err(|source| Error::Io {
+                path: tmp_path.clone(),
+                source,
+            })?;
         }
         path_guard::reject_if_symlink(target)?;
         path_guard::revalidate_within(root, target)?;
@@ -259,6 +265,175 @@ pub fn write_item(
     Ok((target, action))
 }
 
+/// Copy one directory asset into an agent root, one file at a time.
+///
+/// This is the v2 directory-asset primitive. `ContentForm::Directory` on
+/// [`write_item`] means "the target file *is* the complete content", which is
+/// a different thing: it must never be used to copy a whole asset directory.
+/// Every file is written with [`write_atomic_bytes`] and recorded in the
+/// agent/scope manifest under `relative_dir/<file>` as
+/// [`TrackedContent::Whole`], so uninstall can delete exactly what was
+/// written and nothing the user added later.
+pub fn write_asset_tree(
+    root: &Path,
+    state_root: &Path,
+    agent: AgentId,
+    scope: Scope,
+    relative_dir: &Path,
+    files: &[(String, Vec<u8>)],
+) -> crate::assets::Result<Vec<WrittenFile>> {
+    let manifest_path = Manifest::path_for_root(state_root, agent, scope);
+    let mut manifest = Manifest::load(&manifest_path);
+    let mut written = Vec::new();
+    let mut failure = None;
+
+    // `revalidate_within` canonicalizes the root, so it has to exist before
+    // the first write. `write_item` does the same for single-file targets.
+    if let Err(source) = fs::create_dir_all(root) {
+        return Err(map_write_error(
+            "creating the agent root",
+            Error::Io {
+                path: root.to_path_buf(),
+                source,
+            },
+        ));
+    }
+
+    for (relative, bytes) in files {
+        let target = match path_guard::ensure_within(root, &relative_dir.join(relative)) {
+            Ok(target) => target,
+            Err(error) => {
+                failure = Some(map_write_error("validating an asset file path", error));
+                break;
+            }
+        };
+        if let Err(error) = write_atomic_bytes(root, &target, bytes, 0o644) {
+            failure = Some(map_write_error("writing an asset file", error));
+            break;
+        }
+        let key = slash_path(&relative_dir.join(relative));
+        manifest.record_bytes(&key, TrackedContent::Whole, bytes);
+        written.push(WrittenFile {
+            path: key,
+            digest: content_digest(bytes),
+            size: bytes.len() as u64,
+            tracked: "whole".to_string(),
+        });
+    }
+
+    let saved = manifest.save(&manifest_path);
+    match failure {
+        Some(error) => {
+            let _ = saved;
+            Err(error)
+        }
+        None => {
+            saved.map_err(|error| map_write_error("recording the asset tree", error))?;
+            Ok(written)
+        }
+    }
+}
+
+/// Delete the files of one directory asset that are both recorded in
+/// `manifest` and still exactly what was written there. Files the user added
+/// later, or edited after installation, are never touched. Empty directories
+/// left behind are pruned up to (but not including) `root`.
+pub fn delete_asset_tree(
+    root: &Path,
+    _state_root: &Path,
+    relative_dir: &Path,
+    manifest: &Manifest,
+) -> crate::assets::Result<Vec<String>> {
+    let prefix = format!("{}/", slash_path(relative_dir));
+    let mut removed = Vec::new();
+    let mut affected_dirs: Vec<PathBuf> = Vec::new();
+
+    for key in manifest.tracked_paths() {
+        let Some(relative) = key.strip_prefix(&prefix) else {
+            continue;
+        };
+        if relative.is_empty() {
+            continue;
+        }
+        let target =
+            path_guard::ensure_within(root, &relative_dir.join(relative)).map_err(|error| {
+                map_write_error("validating an asset file path before deleting it", error)
+            })?;
+        match fs::read(&target) {
+            Ok(bytes) => {
+                if !manifest.owns_bytes(key, TrackedContent::Whole, &bytes) {
+                    continue;
+                }
+                fs::remove_file(&target).map_err(|source| {
+                    map_write_error(
+                        "deleting an asset file",
+                        Error::Io {
+                            path: target.clone(),
+                            source,
+                        },
+                    )
+                })?;
+                removed.push(key.to_string());
+                if let Some(parent) = target.parent() {
+                    affected_dirs.push(parent.to_path_buf());
+                }
+            }
+            // Already gone: the manifest entry is still stale, so report it
+            // for the caller to forget.
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+                removed.push(key.to_string());
+            }
+            Err(source) => {
+                return Err(map_write_error(
+                    "reading an asset file before deleting it",
+                    Error::Io {
+                        path: target.clone(),
+                        source,
+                    },
+                ));
+            }
+        }
+    }
+
+    affected_dirs.push(root.join(relative_dir));
+    for dir in affected_dirs {
+        prune_empty_dirs(root, &dir);
+    }
+
+    Ok(removed)
+}
+
+/// Remove `dir` and then each empty parent, stopping at `root`.
+fn prune_empty_dirs(root: &Path, dir: &Path) {
+    let mut current = dir.to_path_buf();
+    while current != root && current.starts_with(root) {
+        match fs::remove_dir(&current) {
+            Ok(()) => {}
+            // Non-empty or already gone: stop climbing.
+            Err(_) => break,
+        }
+        match current.parent() {
+            Some(parent) => current = parent.to_path_buf(),
+            None => break,
+        }
+    }
+}
+
+/// Forward-slash spelling of a relative path, for manifest keys and the
+/// `installMap` — backslashes would make a Windows key impossible to match
+/// against the repo-relative spelling used everywhere else.
+pub fn slash_path(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+fn map_write_error(context: &str, error: Error) -> AgentSyncError {
+    let code = match error {
+        Error::PathEscape { .. } | Error::SymlinkEscape(_) => AgentSyncErrorCode::PathEscape,
+        _ => AgentSyncErrorCode::Internal,
+    };
+    AgentSyncError::new(code, format!("{context}: {error}"))
+}
+
 /// What a manifest entry's digest covers.
 ///
 /// The distinction is the whole reason single-file agents can be tracked at
@@ -303,9 +478,13 @@ impl TrackedContent {
 /// again recognize (and therefore never clean up) a file it had written. 64
 /// bits was also thin for what this decides, which is "may I delete this
 /// file?".
-fn digest(tracked: TrackedContent, contents: &str) -> String {
+fn digest_bytes(tracked: TrackedContent, contents: &[u8]) -> String {
+    format!("{}{}", tracked.prefix(), sha256_hex(contents))
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(contents.as_bytes());
+    hasher.update(bytes);
     let digest = hasher.finalize();
     // `sha2` 0.11 changed digest output type. Encode explicitly.
     let mut hex = String::with_capacity(64);
@@ -313,7 +492,12 @@ fn digest(tracked: TrackedContent, contents: &str) -> String {
         use std::fmt::Write;
         write!(&mut hex, "{:02x}", b).expect("hex write");
     }
-    format!("{}{}", tracked.prefix(), hex)
+    hex
+}
+
+/// The plain `sha256:<hex>` digest recorded in `installMap.files[].digest`.
+pub fn content_digest(bytes: &[u8]) -> String {
+    format!("sha256:{}", sha256_hex(bytes))
 }
 
 /// Whether `raw` is a digest this build knows how to compare against.
@@ -368,7 +552,14 @@ impl Default for Manifest {
 
 impl Manifest {
     pub fn path_for(agent: AgentId, scope: Scope) -> PathBuf {
-        Store::state_dir().join(format!("{}-{:?}.toml", agent.as_str(), scope).to_lowercase())
+        Self::path_for_root(&Store::state_dir(), agent, scope)
+    }
+
+    /// The manifest file under an explicit state root. The v2 asset engine
+    /// keeps its provenance under `<data dir>/agent-sync/state` rather than
+    /// the v1 `~/.shaic/state`, and must never mix the two.
+    pub fn path_for_root(state_root: &Path, agent: AgentId, scope: Scope) -> PathBuf {
+        state_root.join(format!("{}-{:?}.toml", agent.as_str(), scope).to_lowercase())
     }
 
     /// Separate manifest file for MCP servers, keyed by server *name* rather
@@ -448,8 +639,14 @@ impl Manifest {
     /// says whether that is the whole file or only the managed region — see
     /// `TrackedContent`.
     pub fn record(&mut self, relative_path: &str, tracked: TrackedContent, contents: &str) {
+        self.record_bytes(relative_path, tracked, contents.as_bytes());
+    }
+
+    /// [`Manifest::record`] for raw bytes — directory assets may carry binary
+    /// attachments that must not be round-tripped through `String`.
+    pub fn record_bytes(&mut self, relative_path: &str, tracked: TrackedContent, contents: &[u8]) {
         self.entries
-            .insert(relative_path.to_string(), digest(tracked, contents));
+            .insert(relative_path.to_string(), digest_bytes(tracked, contents));
     }
 
     pub fn forget(&mut self, relative_path: &str) {
@@ -462,9 +659,14 @@ impl Manifest {
     /// `TrackedContent::ManagedRegion`; a digest recorded under one is never
     /// accepted for the other.
     pub fn owns(&self, relative_path: &str, tracked: TrackedContent, contents: &str) -> bool {
+        self.owns_bytes(relative_path, tracked, contents.as_bytes())
+    }
+
+    /// [`Manifest::owns`] for raw bytes.
+    pub fn owns_bytes(&self, relative_path: &str, tracked: TrackedContent, contents: &[u8]) -> bool {
         self.entries
             .get(relative_path)
-            .is_some_and(|recorded| *recorded == digest(tracked, contents))
+            .is_some_and(|recorded| *recorded == digest_bytes(tracked, contents))
     }
 
     /// A path is safe to delete only if the manifest tracks it as a *whole*

@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 use crate::adapters::common::canonical_item_name;
 use crate::adapters::subagent;
 use crate::adapters::{Agent, DiscoveredContent};
+use crate::assets::{meta as asset_meta, AssetKind, InstalledSelection};
 use crate::error::{Error, Result};
-use crate::model::{AgentId, ContentForm, Item, ItemKind, Scope};
+use crate::model::{AgentId, ContentForm, Frontmatter, Item, ItemKind, Scope};
 use crate::security::path_guard;
 use crate::store::Store;
 
@@ -73,6 +74,46 @@ pub fn plan_materialize(
     scope: Scope,
     project_root: &Path,
 ) -> Result<MaterializePlan> {
+    plan_materialize_inner(agent, store, scope, project_root, None)
+}
+
+/// [`plan_materialize`], restricted to the assets the user selected.
+///
+/// Two differences from the unfiltered pass, both deliberate:
+///
+/// - only the selected skills/agents are read, by id, so an unselected asset
+///   simply never enters the render — it is not treated as "removed";
+/// - no deletes are produced at all. Deletes belong to an explicit uninstall;
+///   deriving them from "did not render this round" would delete the
+///   unselected assets' files, which is exactly the accident the empty
+///   selection hard-stop exists to prevent.
+///
+/// An empty selection returns an empty plan before touching the store, the
+/// manifest or the filesystem.
+pub fn plan_materialize_selected(
+    agent: &dyn Agent,
+    store: &Store,
+    scope: Scope,
+    project_root: &Path,
+    selection: &InstalledSelection,
+) -> Result<MaterializePlan> {
+    if selection_is_empty(selection) {
+        return Ok(MaterializePlan::default());
+    }
+    plan_materialize_inner(agent, store, scope, project_root, Some(selection))
+}
+
+fn selection_is_empty(selection: &InstalledSelection) -> bool {
+    selection.skills.is_empty() && selection.mcp.is_empty() && selection.agents.is_empty()
+}
+
+fn plan_materialize_inner(
+    agent: &dyn Agent,
+    store: &Store,
+    scope: Scope,
+    project_root: &Path,
+    selection: Option<&InstalledSelection>,
+) -> Result<MaterializePlan> {
     let mut plan = MaterializePlan::default();
 
     if !agent.supported_scopes().contains(&scope) {
@@ -119,24 +160,52 @@ pub fn plan_materialize(
         // Rule pass when that form is live.
         let discovered = agent.discover_existing(kind, scope, project_root);
         let existing_form = determine_existing_form(&discovered);
-        if kind == ItemKind::Skill
-            && collapses_skill_into_rule(agent)
-            && existing_form == Some(ContentForm::SingleFile)
-        {
+        let collapses = collapses_skill_into_rule(agent)
+            && existing_form == Some(ContentForm::SingleFile);
+        if kind == ItemKind::Skill && collapses {
             continue;
         }
 
-        let mut items = items_for(store, kind, agent, scope, &mut plan.warnings)?;
-        if kind == ItemKind::Rule
-            && collapses_skill_into_rule(agent)
-            && existing_form == Some(ContentForm::SingleFile)
-        {
+        // A selection plan renders only the kinds the selection mentions. The
+        // Rule pass is the vehicle for selected skills on the collapsing
+        // single-file agents, so it stays even though "rules" is not a
+        // selectable asset kind. The unfiltered pass keeps folding skills into
+        // the Rule pass exactly as it always has.
+        let kind_selected = match selection {
+            None => true,
+            Some(selection) => match kind {
+                ItemKind::Skill => !selection.skills.is_empty(),
+                ItemKind::Subagent => !selection.agents.is_empty(),
+                _ => false,
+            },
+        };
+        let folds_skills = kind == ItemKind::Rule
+            && collapses
+            && selection.is_none_or(|selection| !selection.skills.is_empty());
+        if !kind_selected && !folds_skills {
+            continue;
+        }
+
+        let mut items = if kind_selected {
+            items_for(
+                store,
+                kind,
+                agent,
+                scope,
+                &mut plan.warnings,
+                selection,
+            )?
+        } else {
+            Vec::new()
+        };
+        if folds_skills {
             items.extend(items_for(
                 store,
                 ItemKind::Skill,
                 agent,
                 scope,
                 &mut plan.warnings,
+                selection,
             )?);
         }
         // Never write a Cursor `.cursor/agents/` copy that would shadow Claude
@@ -166,6 +235,14 @@ pub fn plan_materialize(
         // SingleFile managed region lives inside a file shaic must never
         // unlink, so an empty item set still has to splice an empty region
         // or stale content stays there forever.
+        //
+        // A selected pass is different: it only renders what was selected, so
+        // "no items loaded" usually means every selected id failed to load
+        // (and was warned about). Splicing an empty region there would wipe
+        // content the user never asked to remove.
+        if selection.is_some() && items.is_empty() {
+            continue;
+        }
         let rendered = if items.is_empty() {
             if existing_form != Some(ContentForm::SingleFile) {
                 continue;
@@ -209,23 +286,28 @@ pub fn plan_materialize(
     // can never qualify — see `Manifest::safe_to_delete` — so a legacy
     // single-file target that dropped out of the render output is read once
     // and then left alone.
-    for tracked in manifest.tracked_paths() {
-        if rendered_paths.iter().any(|p| p == tracked) {
-            continue;
-        }
-        let full = root.join(tracked);
-        match std::fs::read_to_string(&full) {
-            Ok(on_disk) => {
-                if manifest.safe_to_delete(tracked, &on_disk) {
-                    plan.deletes.push(PlannedDelete {
-                        relative_path: PathBuf::from(tracked),
-                    });
-                }
+    //
+    // A selection plan never deletes: an asset the user did not select must
+    // not lose its files just because it was not rendered this round.
+    if selection.is_none() {
+        for tracked in manifest.tracked_paths() {
+            if rendered_paths.iter().any(|p| p == tracked) {
+                continue;
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => plan
-                .skipped
-                .push(format!("could not check {tracked} for delete: {e}")),
+            let full = root.join(tracked);
+            match std::fs::read_to_string(&full) {
+                Ok(on_disk) => {
+                    if manifest.safe_to_delete(tracked, &on_disk) {
+                        plan.deletes.push(PlannedDelete {
+                            relative_path: PathBuf::from(tracked),
+                        });
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => plan
+                    .skipped
+                    .push(format!("could not check {tracked} for delete: {e}")),
+            }
         }
     }
 
@@ -245,7 +327,19 @@ fn items_for(
     agent: &dyn Agent,
     scope: Scope,
     warnings: &mut Vec<String>,
+    selection: Option<&InstalledSelection>,
 ) -> Result<Vec<Item>> {
+    if let Some(selection) = selection {
+        let ids = match kind {
+            ItemKind::Skill => &selection.skills,
+            ItemKind::Subagent => &selection.agents,
+            // Rules and commands are not selectable asset kinds; the v2
+            // selection never asks for them directly.
+            _ => return Ok(Vec::new()),
+        };
+        return items_for_selected(store, kind, agent, scope, ids, warnings);
+    }
+
     let (items, skipped) = store.list_items_with_skips(kind)?;
     warnings.extend(
         skipped
@@ -258,6 +352,159 @@ fn items_for(
             i.frontmatter.scope.contains(&scope) && item_targets_agent(i, agent, kind, scope)
         })
         .collect())
+}
+
+/// Load selected asset ids for one kind.
+///
+/// The asset id is authoritative: a copied `SKILL.md`/`AGENT.md` may carry a
+/// different frontmatter `name`, but the materialized file must be named after
+/// the id the user selected. `supported_agents` in the metadata, when present,
+/// is the targeting authority too — it is the set installation intersects
+/// with the chosen targets.
+fn items_for_selected(
+    store: &Store,
+    kind: ItemKind,
+    agent: &dyn Agent,
+    scope: Scope,
+    ids: &[String],
+    warnings: &mut Vec<String>,
+) -> Result<Vec<Item>> {
+    let mut ids: Vec<&String> = ids.iter().collect();
+    ids.sort();
+    ids.dedup();
+
+    let mut items = Vec::new();
+    for id in ids {
+        if crate::model::validate_name(id).is_err() {
+            warnings.push(format!("{kind:?} {id:?} isn't a valid asset id — skipped"));
+            continue;
+        }
+        let mut item = match load_selected_item(store, kind, id) {
+            Ok(Some(item)) => item,
+            Ok(None) => {
+                warnings.push(format!(
+                    "selected {kind:?} {id:?} was not found in the store — skipped"
+                ));
+                continue;
+            }
+            Err(error) => {
+                warnings.push(format!("could not read selected {kind:?} {id:?}: {error}"));
+                continue;
+            }
+        };
+
+        item.frontmatter.name = id.clone();
+        if let Some(meta) = asset_meta_for(store.root(), kind, id, warnings) {
+            item.frontmatter.name = meta.id.clone();
+            let agents: Vec<AgentId> = meta
+                .supported_agents
+                .iter()
+                .filter_map(|name| agent_from_str(name))
+                .collect();
+            if !agents.is_empty() {
+                item.frontmatter.agents = agents;
+            }
+        }
+
+        if item.frontmatter.scope.contains(&scope) && item_targets_agent(&item, agent, kind, scope) {
+            items.push(item);
+        }
+    }
+    Ok(items)
+}
+
+fn asset_meta_for(
+    store_root: &Path,
+    kind: ItemKind,
+    id: &str,
+    warnings: &mut Vec<String>,
+) -> Option<crate::assets::AssetMeta> {
+    let asset_kind = match kind {
+        ItemKind::Skill => AssetKind::Skill,
+        ItemKind::Subagent => AssetKind::Agent,
+        _ => return None,
+    };
+    match asset_meta::read(store_root, asset_kind, id) {
+        Ok(meta) => meta,
+        Err(error) => {
+            warnings.push(format!(
+                "could not read the metadata of {kind:?} {id:?}: {error}"
+            ));
+            None
+        }
+    }
+}
+
+/// Read one selected item from the v2 store layout.
+///
+/// Skills already live where the v1 `Store` expects them. Agent assets live
+/// at `agents/<id>/AGENT.md`, which the v1 `Store` does not know about, so
+/// that path is read and parsed directly before falling back to the store.
+fn load_selected_item(store: &Store, kind: ItemKind, id: &str) -> Result<Option<Item>> {
+    if kind == ItemKind::Subagent {
+        let entry = store.root().join("agents").join(id).join("AGENT.md");
+        if entry.is_file() {
+            let raw = std::fs::read_to_string(&entry).map_err(|source| Error::Io {
+                path: entry.clone(),
+                source,
+            })?;
+            return Ok(Some(item_from_asset_entry(ItemKind::Subagent, id, &raw)));
+        }
+    }
+    match store.load_item(kind, id) {
+        Ok(item) => Ok(Some(item)),
+        Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Parse an asset entry, falling back to a minimal item when the frontmatter
+/// is absent or holds fields this build does not know. The body is what gets
+/// rendered; the metadata supplies the name and targeting separately.
+fn item_from_asset_entry(kind: ItemKind, id: &str, raw: &str) -> Item {
+    if let Ok(item) = crate::store::parse_item(kind, raw) {
+        return item;
+    }
+    let body = strip_frontmatter(raw);
+    let frontmatter = Frontmatter {
+        name: id.to_string(),
+        description: String::new(),
+        applies_to: Vec::new(),
+        tags: Vec::new(),
+        scope: vec![Scope::Global, Scope::Project],
+        agents: match kind {
+            ItemKind::Subagent => ItemKind::SUBAGENT_AGENTS.to_vec(),
+            _ => AgentId::ALL.to_vec(),
+        },
+        tools: Vec::new(),
+        native: BTreeMap::new(),
+    };
+    // `id` is validated by the caller, and `Item::new` only rejects names that
+    // are not a single plain path component.
+    Item::new(kind, frontmatter, body)
+        .expect("a validated asset id is always a valid item name")
+}
+
+fn strip_frontmatter(raw: &str) -> String {
+    let raw = raw.strip_prefix('\u{feff}').unwrap_or(raw);
+    let rest = match raw.strip_prefix("---\r\n").or_else(|| raw.strip_prefix("---\n")) {
+        Some(rest) => rest,
+        None => return raw.to_string(),
+    };
+    if let Some(index) = rest.find("\r\n---\r\n") {
+        return rest[index + "\r\n---\r\n".len()..].trim_start().to_string();
+    }
+    if let Some(index) = rest.find("\n---\n") {
+        return rest[index + "\n---\n".len()..].trim_start().to_string();
+    }
+    raw.to_string()
+}
+
+fn agent_from_str(value: &str) -> Option<AgentId> {
+    AgentId::ALL
+        .iter()
+        .copied()
+        .find(|agent| agent.as_str() == value)
 }
 
 /// Whether `item` should materialize for `agent`. Usually this is just
