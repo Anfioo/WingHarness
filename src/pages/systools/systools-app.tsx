@@ -11,7 +11,6 @@ import { AnalysisTab } from "./tabs/analysis";
 import { DuplicatesTab } from "./tabs/duplicates";
 import { LargeFilesTab } from "./tabs/large-files";
 import { OptimizeTab } from "./tabs/optimize";
-import { StartupTab } from "./tabs/startup";
 import { UninstallTab } from "./tabs/uninstall";
 
 type SystoolsAppProps = {
@@ -20,8 +19,8 @@ type SystoolsAppProps = {
   inWindow?: boolean;
 };
 
-/** The shared six-tab systools surface, used by the page and the window. */
-export function SystoolsApp({ initialTab = "startup", inWindow }: SystoolsAppProps) {
+/** The shared five-tab systools surface, used by the page and the window. */
+export function SystoolsApp({ initialTab = "uninstall", inWindow }: SystoolsAppProps) {
   const { t } = useAppTranslation();
   const [activeTab, setActiveTab] = useState<SystoolsTab>(initialTab);
   const [standalone] = useState(() => inWindow ?? getCurrentWebviewWindow().label === "systools");
@@ -79,9 +78,6 @@ export function SystoolsApp({ initialTab = "startup", inWindow }: SystoolsAppPro
 
       {/* Every panel stays mounted so a scan's state survives a tab switch. */}
       <div className="min-h-0 flex-1">
-        <div hidden={activeTab !== "startup"} className="h-full">
-          <StartupTab />
-        </div>
         <div hidden={activeTab !== "uninstall"} className="h-full">
           <UninstallTab />
         </div>

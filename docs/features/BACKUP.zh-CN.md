@@ -73,15 +73,15 @@ header
 清单包含 7 个分组共 42 个可打包条目，另有 22 条外部/系统记录写入 manifest，但从不
 打包。
 
-| 分组         | 内容                                                                                           |
-| ------------ | ---------------------------------------------------------------------------------------------- |
-| `core`       | `config.json`、项目列表、侧栏、图标、托盘、插件、预览、端口、系统工具、Markdown 设置、界面偏好 |
-| `content`    | 笔记、邮件数据库与设置、moin 数据库/设置/分类、Claude 历史、Markdown 最近与会话文件            |
-| `workspace`  | 数据库工作区、Git、Subversion、API 客户端存储                                                  |
-| `dev`        | mise 配置、Scoop 清单、Scoop persist、插件 persist、Scoop 配置                                 |
-| `connection` | 服务器档案、SSH 主机密钥、FRP 档案                                                             |
-| `platform`   | 任务管理器、Clash、Clash 档案、Codeg                                                           |
-| `ai`         | CCS 供应商、MCP Hub、保险库文件                                                                |
+| 分组         | 内容                                                                                     |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `core`       | `config.json`、项目列表、侧栏、图标、托盘、插件、预览、系统工具、Markdown 设置、界面偏好 |
+| `content`    | 笔记、邮件数据库与设置、moin 数据库/设置/分类、Claude 历史、Markdown 最近与会话文件      |
+| `workspace`  | 数据库工作区、Git、Subversion、API 客户端存储                                            |
+| `dev`        | mise 配置、Scoop 清单、Scoop persist、插件 persist、Scoop 配置                           |
+| `connection` | 服务器档案、SSH 主机密钥、FRP 档案                                                       |
+| `platform`   | 任务管理器、Clash、Clash 档案、Codeg                                                     |
+| `ai`         | CCS 供应商、MCP Hub、保险库文件                                                          |
 
 档位内的条目可逐项勾选。必选条目（邮件与 moin 数据库、配置、保险库文件）不能取消。
 计划会扫描每一项的大小与文件数，并对缺失来源、空目录、超过 100,000 个文件或单文件

@@ -17,10 +17,36 @@ use crate::store;
 pub(crate) const ARCHIVE_EXTENSIONS: [&str; 8] =
     ["zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz"];
 
-/// The app's ProgID and its entry under `Applications`.
+/// The app's fallback ProgID and its entry under `Applications`.
 const PROGID: &str = "WingHarness.Archive";
+
+/// One ProgID per archive format, so Explorer can show that format's icon. The
+/// order matches [`ARCHIVE_EXTENSIONS`].
+const ARCHIVE_PROGIDS: [(&str, &str); 8] = [
+    ("zip", "WingHarness.Archive.zip"),
+    ("7z", "WingHarness.Archive.7z"),
+    ("rar", "WingHarness.Archive.rar"),
+    ("tar", "WingHarness.Archive.tar"),
+    ("gz", "WingHarness.Archive.gz"),
+    ("tgz", "WingHarness.Archive.tgz"),
+    ("bz2", "WingHarness.Archive.bz2"),
+    ("xz", "WingHarness.Archive.xz"),
+];
 const APPLICATION_KEY: &str = "Applications\\wingharness.exe";
 const CLASSES: &str = "Software\\Classes";
+
+/// The per-format icons in the bundle's resource directory. `bundle.resources`
+/// keeps the source path, so an installed app finds them under its own
+/// `resources\archive-icons` folder.
+#[cfg(windows)]
+const ICON_SUBDIR: &str = "resources\\archive-icons";
+
+/// Where an association write records an extension's previous default ProgID
+/// (an empty string means "there was none"), so disabling the integration or
+/// uninstalling can put it back. It lives inside the base ProgID tree, which
+/// the removal path deletes anyway.
+#[cfg(windows)]
+const ASSOCIATION_BACKUP: &str = "WingHarness.Archive\\Associations";
 
 struct Verb {
     key: &'static str,
@@ -89,7 +115,8 @@ pub fn status() -> ArchiveIntegrationStatus {
 ///
 /// Enabling rolls the keys back when a write or the settings save fails.
 /// Disabling removes only this app's verbs, ProgID, `OpenWithProgids` values and
-/// `Applications` entry, never the extension keys themselves.
+/// `Applications` entry, never the extension keys themselves; it first restores
+/// the default handler `associate` replaced.
 pub fn set_enabled(enabled: bool) -> ArchiveResult<ArchiveIntegrationStatus> {
     #[cfg(not(windows))]
     {
@@ -99,6 +126,23 @@ pub fn set_enabled(enabled: bool) -> ArchiveResult<ArchiveIntegrationStatus> {
     #[cfg(windows)]
     {
         windows_set_enabled(enabled)
+    }
+}
+
+/// Make WingHarness the default handler for the eight archive formats.
+///
+/// This is the explicit "associate" action: it turns the integration on, then
+/// writes each `.<ext>` default ProgID and backs the previous one up so that
+/// `set_enabled(false)` can put it back. A `UserChoice` written through
+/// Windows' *Default apps* still wins; the app never rewrites it.
+pub fn associate() -> ArchiveResult<ArchiveIntegrationStatus> {
+    #[cfg(not(windows))]
+    {
+        Ok(integration_status())
+    }
+    #[cfg(windows)]
+    {
+        windows_associate()
     }
 }
 
@@ -121,6 +165,16 @@ fn integration_status() -> ArchiveIntegrationStatus {
         .map(|command| !command.trim().is_empty())
         .unwrap_or(false);
 
+    // The format ProgIDs are written in the same pass as the base one, so a
+    // missing format ProgID means the manifest was only partially written.
+    let format_prog_ids_ok = ARCHIVE_PROGIDS.iter().all(|(_, prog_id)| {
+        CURRENT_USER
+            .open(format!("{CLASSES}\\{prog_id}\\shell\\open\\command"))
+            .and_then(|key| key.get_string(""))
+            .map(|command| !command.trim().is_empty())
+            .unwrap_or(false)
+    });
+
     let verb_ok = COMPRESS_ROOTS.iter().any(|(root, _)| {
         CURRENT_USER
             .open(format!("{CLASSES}\\{root}\\shell\\{}", COMPRESS_VERBS[0].key))
@@ -136,7 +190,7 @@ fn integration_status() -> ArchiveIntegrationStatus {
 
     ArchiveIntegrationStatus {
         supported: true,
-        enabled: prog_id_ok && verb_ok,
+        enabled: prog_id_ok && format_prog_ids_ok && verb_ok,
         error: None,
     }
 }
@@ -146,32 +200,62 @@ fn integration_status() -> ArchiveIntegrationStatus {
 ///
 /// Kept free of registry calls so the test suite can compare it with the NSIS
 /// uninstall hook on any platform.
+///
+/// `icons` is the installed `resources\archive-icons` folder, or `None` when the
+/// bundle did not provide it (a dev build, or an incomplete install). Without
+/// it every ProgID falls back to the executable's own icon.
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
-fn manifest(exe: &Path) -> Vec<(String, String, String)> {
+fn manifest(exe: &Path, icons: Option<&str>) -> Vec<(String, String, String)> {
     let exe = exe.display().to_string();
-    let icon = format!("\"{exe}\",0");
+    let exe_icon = format!("\"{exe}\",0");
     let open_command = format!("\"{exe}\" \"%1\"");
     let mut entries = Vec::new();
 
-    // The ProgID the extension `OpenWithProgids` values point at.
+    // The fallback ProgID: it carries the shared open command, and the status
+    // check reads it. It is not referenced by any extension any more.
     entries.push((
         PROGID.to_string(),
         String::new(),
         "WingHarness Archive".to_string(),
     ));
-    entries.push((PROGID.to_string(), "DefaultIcon".to_string(), icon.clone()));
+    entries.push((
+        format!("{PROGID}\\DefaultIcon"),
+        String::new(),
+        exe_icon.clone(),
+    ));
     entries.push((
         format!("{PROGID}\\shell\\open\\command"),
         String::new(),
         open_command.clone(),
     ));
 
-    // `OpenWithProgids` holds values, so uninstalling must delete the value and
-    // keep the extension key.
-    for extension in ARCHIVE_EXTENSIONS {
+    // One ProgID per extension: its own icon, the same open command, and an
+    // `OpenWithProgids` value that replaces the shared one. The value is what
+    // Explorer reads, and it is removed as a value on uninstall — never the
+    // extension key.
+    for (extension, prog_id) in ARCHIVE_PROGIDS {
+        let icon = match icons {
+            Some(dir) => format!("\"{dir}\\{extension}.ico\",0"),
+            None => exe_icon.clone(),
+        };
+        entries.push((
+            prog_id.to_string(),
+            String::new(),
+            "WingHarness Archive".to_string(),
+        ));
+        entries.push((
+            format!("{prog_id}\\DefaultIcon"),
+            String::new(),
+            icon,
+        ));
+        entries.push((
+            format!("{prog_id}\\shell\\open\\command"),
+            String::new(),
+            open_command.clone(),
+        ));
         entries.push((
             format!(".{extension}\\OpenWithProgids"),
-            PROGID.to_string(),
+            prog_id.to_string(),
             String::new(),
         ));
     }
@@ -183,9 +267,9 @@ fn manifest(exe: &Path) -> Vec<(String, String, String)> {
         "WingHarness".to_string(),
     ));
     entries.push((
-        APPLICATION_KEY.to_string(),
-        "DefaultIcon".to_string(),
-        icon.clone(),
+        format!("{APPLICATION_KEY}\\DefaultIcon"),
+        String::new(),
+        exe_icon.clone(),
     ));
     entries.push((
         format!("{APPLICATION_KEY}\\shell\\open\\command"),
@@ -204,7 +288,7 @@ fn manifest(exe: &Path) -> Vec<(String, String, String)> {
         for verb in COMPRESS_VERBS.iter() {
             entries.extend(verb_entries(
                 &format!("{root}\\shell\\{}", verb.key),
-                &icon,
+                &exe_icon,
                 &exe,
                 placeholder,
                 verb,
@@ -219,7 +303,7 @@ fn manifest(exe: &Path) -> Vec<(String, String, String)> {
                     "SystemFileAssociations\\.{extension}\\shell\\{}",
                     verb.key
                 ),
-                &icon,
+                &exe_icon,
                 &exe,
                 "%1",
                 verb,
@@ -265,8 +349,20 @@ fn verb_entries(
 /// The frozen key list `set_enabled` writes, for the tests and for the NSIS
 /// uninstall hook to mirror.
 #[cfg(test)]
-pub fn key_manifest(exe: &Path) -> Vec<(String, String, String)> {
-    manifest(exe)
+pub fn key_manifest(exe: &Path, icons: Option<&str>) -> Vec<(String, String, String)> {
+    manifest(exe, icons)
+}
+
+/// The installed per-format icon folder, or `None` when the bundle did not copy
+/// it (a dev build) or the install is incomplete. The manifest then falls back
+/// to the executable icon rather than registering a path that cannot load.
+#[cfg(windows)]
+fn installed_icon_dir(exe: &Path) -> Option<String> {
+    let dir = exe.parent()?.join(ICON_SUBDIR);
+    let complete = ARCHIVE_EXTENSIONS
+        .iter()
+        .all(|extension| dir.join(format!("{extension}.ico")).is_file());
+    complete.then(|| dir.display().to_string())
 }
 
 #[cfg(windows)]
@@ -320,6 +416,227 @@ fn windows_set_enabled(enabled: bool) -> ArchiveResult<ArchiveIntegrationStatus>
 }
 
 #[cfg(windows)]
+fn windows_associate() -> ArchiveResult<ArchiveIntegrationStatus> {
+    let exe = std::env::current_exe().map_err(|error| {
+        log::warn!("archive_integration_exe_failed error={error}");
+        ArchiveError::io("The application path could not be resolved.")
+    })?;
+
+    // The default ProgID must exist before an extension can point at it.
+    windows_set_enabled(true)?;
+
+    if let Err(error) = write_associations(&exe) {
+        log::warn!("archive_association_write_failed error={error}");
+        return Err(ArchiveError::io(
+            "The archive file associations could not be registered.",
+        ));
+    }
+
+    notify_shell_changed();
+    Ok(integration_status())
+}
+
+/// One registry value or key the associate write touched, for rollback.
+#[cfg(windows)]
+enum AssociationUndo {
+    Value {
+        path: String,
+        previous: Option<String>,
+    },
+    /// A `DefaultIcon` subkey this run created; rollback removes it.
+    Key(String),
+}
+
+/// Point every archive extension at its format ProgID and icon, recording the
+/// previous values first. The first backup wins: an earlier run's copy is kept,
+/// so the value restored on disable is the one the user had before WingHarness.
+///
+/// The per-extension `DefaultIcon` is what makes Explorer show the format icon
+/// while the default application still belongs to Windows' user choice; it is
+/// ignored on an extension whose `UserChoice` names another app.
+#[cfg(windows)]
+fn write_associations(exe: &Path) -> Result<(), String> {
+    use windows_registry::CURRENT_USER;
+
+    let backup_path = format!("{CLASSES}\\{ASSOCIATION_BACKUP}");
+    let backup = match CURRENT_USER.create(&backup_path) {
+        Ok(backup) => backup,
+        Err(error) => return Err(format!("Cannot create HKCU\\{backup_path}: {error}")),
+    };
+    let icons = installed_icon_dir(exe);
+    let mut undo: Vec<AssociationUndo> = Vec::new();
+
+    for (extension, prog_id) in ARCHIVE_PROGIDS {
+        let path = format!("{CLASSES}\\.{extension}");
+        let Some(key) = open_for_write(&path) else {
+            undo_associations(&undo);
+            return Err(format!("Cannot open HKCU\\{path} for writing"));
+        };
+        let previous = key.get_string("").ok();
+        if previous.as_deref() != Some(prog_id) {
+            if let Err(error) = remember_association(&backup, extension, &previous) {
+                undo_associations(&undo);
+                return Err(error);
+            }
+            undo.push(AssociationUndo::Value {
+                path: path.clone(),
+                previous,
+            });
+            if let Err(error) = key.set_string("", prog_id) {
+                undo_associations(&undo);
+                return Err(format!("Cannot write HKCU\\{path} default value: {error}"));
+            }
+        }
+
+        let Some(dir) = icons.as_deref() else {
+            continue;
+        };
+        let icon_path = format!("{path}\\DefaultIcon");
+        let icon_existed = CURRENT_USER.open(&icon_path).is_ok();
+        let icon_key = match CURRENT_USER.create(&icon_path) {
+            Ok(icon_key) => icon_key,
+            Err(error) => {
+                undo_associations(&undo);
+                return Err(format!("Cannot create HKCU\\{icon_path}: {error}"));
+            }
+        };
+        let own = format!("\"{dir}\\{extension}.ico\",0");
+        let previous_icon = icon_key.get_string("").ok();
+        if previous_icon.as_deref() == Some(own.as_str()) {
+            continue;
+        }
+        if let Err(error) =
+            remember_association(&backup, &format!("{extension}_icon"), &previous_icon)
+        {
+            undo_associations(&undo);
+            return Err(error);
+        }
+        // The written value marks the icon as ours, so disable does not undo a
+        // later change the user made elsewhere.
+        if let Err(error) = backup.set_string(&format!("{extension}_own"), &own) {
+            undo_associations(&undo);
+            return Err(format!(
+                "Cannot write HKCU\\{backup_path} value \"{extension}_own\": {error}"
+            ));
+        }
+        if !icon_existed {
+            undo.push(AssociationUndo::Key(icon_path.clone()));
+        }
+        undo.push(AssociationUndo::Value {
+            path: icon_path.clone(),
+            previous: previous_icon,
+        });
+        if let Err(error) = icon_key.set_string("", &own) {
+            undo_associations(&undo);
+            return Err(format!(
+                "Cannot write HKCU\\{icon_path} default value: {error}"
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+/// Records a previous value once; a later associate run must not overwrite the
+/// backup made by the first one.
+#[cfg(windows)]
+fn remember_association(
+    backup: &windows_registry::Key,
+    name: &str,
+    previous: &Option<String>,
+) -> Result<(), String> {
+    if backup.get_value(name).is_ok() {
+        return Ok(());
+    }
+    backup
+        .set_string(name, previous.as_deref().unwrap_or(""))
+        .map_err(|error| {
+            format!(
+                "Cannot write HKCU\\{CLASSES}\\{ASSOCIATION_BACKUP} value \"{name}\": {error}"
+            )
+        })
+}
+
+#[cfg(windows)]
+fn undo_associations(undo: &[AssociationUndo]) {
+    use windows_registry::CURRENT_USER;
+
+    for item in undo.iter().rev() {
+        match item {
+            AssociationUndo::Value { path, previous } => {
+                let Some(key) = open_for_write(path) else {
+                    continue;
+                };
+                let result = match previous {
+                    Some(value) => key.set_string("", value),
+                    None => key.remove_value(""),
+                };
+                if let Err(error) = result {
+                    log::warn!("archive_association_rollback_failed path={path} error={error}");
+                }
+            }
+            AssociationUndo::Key(path) => {
+                if let Err(error) = CURRENT_USER.remove_tree(path) {
+                    log::warn!("archive_association_rollback_key_failed path={path} error={error}");
+                }
+            }
+        }
+    }
+}
+
+/// Put back the default handler and icon `write_associations` replaced. A value
+/// the user changed afterwards is left alone: that later choice is theirs.
+#[cfg(windows)]
+fn restore_associations() {
+    use windows_registry::CURRENT_USER;
+
+    let backup_path = format!("{CLASSES}\\{ASSOCIATION_BACKUP}");
+    let Ok(backup) = CURRENT_USER.open(&backup_path) else {
+        return;
+    };
+
+    for (extension, prog_id) in ARCHIVE_PROGIDS {
+        if let Ok(previous) = backup.get_string(extension) {
+            let path = format!("{CLASSES}\\.{extension}");
+            if let Some(key) = open_for_write(&path) {
+                if key.get_string("").ok().as_deref() == Some(prog_id) {
+                    let result = if previous.is_empty() {
+                        key.remove_value("")
+                    } else {
+                        key.set_string("", &previous)
+                    };
+                    if let Err(error) = result {
+                        log::warn!("archive_association_restore_failed path={path} error={error}");
+                    }
+                }
+            }
+        }
+
+        let Ok(own) = backup.get_string(&format!("{extension}_own")) else {
+            continue;
+        };
+        let icon_path = format!("{CLASSES}\\.{extension}\\DefaultIcon");
+        let Some(key) = open_for_write(&icon_path) else {
+            continue;
+        };
+        if key.get_string("").ok().as_deref() != Some(own.as_str()) {
+            continue;
+        }
+        let previous = backup
+            .get_string(&format!("{extension}_icon"))
+            .unwrap_or_default();
+        let result = if previous.is_empty() {
+            key.remove_value("")
+        } else {
+            key.set_string("", &previous)
+        };
+        if let Err(error) = result {
+            log::warn!("archive_association_icon_restore_failed path={icon_path} error={error}");
+        }
+    }
+}
+
+#[cfg(windows)]
 fn persist_enabled(enabled: bool) -> ArchiveResult<()> {
     let mut settings = store::load()?;
     if settings.integration_enabled != enabled {
@@ -327,6 +644,16 @@ fn persist_enabled(enabled: bool) -> ArchiveResult<()> {
         store::save(settings)?;
     }
     Ok(())
+}
+
+/// Opens a key for changing or deleting values. `Key::open` requests read
+/// access only, so `remove_value` and `set_string` on that handle would fail
+/// with access denied.
+#[cfg(windows)]
+fn open_for_write(path: &str) -> Option<windows_registry::Key> {
+    use windows_registry::CURRENT_USER;
+
+    CURRENT_USER.options().read().write().open(path).ok()
 }
 
 #[cfg(windows)]
@@ -337,8 +664,9 @@ fn write_manifest(exe: &Path) -> Result<(), String> {
     // already existed are restored.
     let mut created: Vec<String> = Vec::new();
     let mut replaced: Vec<(String, String, Option<String>)> = Vec::new();
+    let icons = installed_icon_dir(exe);
 
-    for (relative, name, value) in manifest(exe) {
+    for (relative, name, value) in manifest(exe, icons.as_deref()) {
         let path = format!("{CLASSES}\\{relative}");
         let existed = CURRENT_USER.open(&path).is_ok();
         let key = match CURRENT_USER.create(&path) {
@@ -368,6 +696,37 @@ fn write_manifest(exe: &Path) -> Result<(), String> {
         }
     }
 
+    // Releases before the per-format ProgIDs registered the shared value on
+    // every extension. Keeping it next to the format value would show the app
+    // twice in "Open with", so it is removed; rollback restores it if a later
+    // step fails.
+    for extension in ARCHIVE_EXTENSIONS {
+        let path = format!("{CLASSES}\\.{extension}\\OpenWithProgids");
+        let Some(key) = open_for_write(&path) else {
+            continue;
+        };
+        if key.get_value(PROGID).is_err() {
+            continue;
+        }
+        if !created.iter().any(|known| known == &path)
+            && !replaced
+                .iter()
+                .any(|(key_path, value_name, _)| key_path == &path && value_name == PROGID)
+        {
+            replaced.push((
+                path.clone(),
+                PROGID.to_string(),
+                key.get_string(PROGID).ok(),
+            ));
+        }
+        if let Err(error) = key.remove_value(PROGID) {
+            roll_back(&created, &replaced);
+            return Err(format!(
+                "Cannot remove HKCU\\{path} value \"{PROGID}\": {error}"
+            ));
+        }
+    }
+
     Ok(())
 }
 
@@ -376,7 +735,7 @@ fn roll_back(created: &[String], replaced: &[(String, String, Option<String>)]) 
     use windows_registry::CURRENT_USER;
 
     for (path, name, previous) in replaced {
-        let Ok(key) = CURRENT_USER.open(path) else {
+        let Some(key) = open_for_write(path) else {
             continue;
         };
         let result = match previous {
@@ -399,7 +758,9 @@ fn roll_back(created: &[String], replaced: &[(String, String, Option<String>)]) 
 
 #[cfg(windows)]
 fn remove_manifest() {
-    use windows_registry::CURRENT_USER;
+    // Give each extension back the handler the associate action replaced
+    // before the backup key itself is removed with the base ProgID.
+    restore_associations();
 
     for (root, _) in COMPRESS_ROOTS {
         for verb in COMPRESS_VERBS.iter() {
@@ -417,18 +778,27 @@ fn remove_manifest() {
     }
 
     remove_tree(&format!("{CLASSES}\\{PROGID}"));
+    for (_, prog_id) in ARCHIVE_PROGIDS {
+        remove_tree(&format!("{CLASSES}\\{prog_id}"));
+    }
     remove_tree(&format!("{CLASSES}\\{APPLICATION_KEY}"));
 
-    for extension in ARCHIVE_EXTENSIONS {
+    // The shared value may survive from a release that predates the per-format
+    // ProgIDs; both names are removed if present.
+    for (extension, prog_id) in ARCHIVE_PROGIDS {
         let path = format!("{CLASSES}\\.{extension}\\OpenWithProgids");
-        let Ok(key) = CURRENT_USER.open(&path) else {
+        let Some(key) = open_for_write(&path) else {
             continue;
         };
-        if key.get_value(PROGID).is_err() {
-            continue;
-        }
-        if let Err(error) = key.remove_value(PROGID) {
-            log::warn!("archive_integration_remove_value_failed path={path} error={error}");
+        for name in [prog_id, PROGID] {
+            if key.get_value(name).is_err() {
+                continue;
+            }
+            if let Err(error) = key.remove_value(name) {
+                log::warn!(
+                    "archive_integration_remove_value_failed path={path} name={name} error={error}"
+                );
+            }
         }
     }
 }
@@ -461,9 +831,10 @@ mod tests {
     use super::*;
 
     const EXE: &str = r"C:\Program Files\WingHarness\wingharness.exe";
+    const ICONS: &str = r"C:\Program Files\WingHarness\resources\archive-icons";
 
     fn entries() -> Vec<(String, String, String)> {
-        key_manifest(Path::new(EXE))
+        key_manifest(Path::new(EXE), Some(ICONS))
     }
 
     fn find<'a>(
@@ -480,10 +851,20 @@ mod tests {
     #[test]
     fn manifest_covers_every_key_of_the_frozen_list() {
         let entries = entries();
-        // ProgID (3) + OpenWithProgids (8) + Applications (3) + SupportedTypes
-        // (8) + compress verbs (3 roots x 3 verbs x 5 values) + extract verbs
+        // Base ProgID (3) + format ProgIDs (8 x 3) + OpenWithProgids (8) +
+        // Applications (3) + SupportedTypes (8) + compress verbs
+        // (3 roots x 3 verbs x 5 values) + extract verbs
         // (8 extensions x 2 verbs x 5 values).
-        assert_eq!(entries.len(), 3 + 8 + 3 + 8 + 45 + 80);
+        assert_eq!(entries.len(), 3 + 24 + 8 + 3 + 8 + 45 + 80);
+    }
+
+    #[test]
+    fn the_format_prog_ids_pair_with_the_archive_extensions() {
+        assert_eq!(ARCHIVE_PROGIDS.len(), ARCHIVE_EXTENSIONS.len());
+        for (extension, prog_id) in ARCHIVE_PROGIDS {
+            assert!(ARCHIVE_EXTENSIONS.contains(&extension));
+            assert_eq!(prog_id, format!("WingHarness.Archive.{extension}"));
+        }
     }
 
     #[test]
@@ -494,7 +875,7 @@ mod tests {
             Some("WingHarness Archive")
         );
         assert_eq!(
-            find(&entries, "WingHarness.Archive", "DefaultIcon"),
+            find(&entries, r"WingHarness.Archive\DefaultIcon", ""),
             Some(r#""C:\Program Files\WingHarness\wingharness.exe",0"#)
         );
         assert_eq!(
@@ -504,11 +885,42 @@ mod tests {
     }
 
     #[test]
+    fn manifest_registers_one_prog_id_per_extension() {
+        let entries = entries();
+        for (extension, prog_id) in ARCHIVE_PROGIDS {
+            assert_eq!(find(&entries, prog_id, ""), Some("WingHarness Archive"));
+            let icon = format!(r#""{ICONS}\{extension}.ico",0"#);
+            assert_eq!(
+                find(&entries, &format!("{prog_id}\\DefaultIcon"), ""),
+                Some(icon.as_str())
+            );
+            assert_eq!(
+                find(&entries, &format!("{prog_id}\\shell\\open\\command"), ""),
+                Some(r#""C:\Program Files\WingHarness\wingharness.exe" "%1""#)
+            );
+        }
+    }
+
+    #[test]
+    fn manifest_falls_back_to_the_executable_icon_without_resources() {
+        let entries = key_manifest(Path::new(EXE), None);
+        for (_, prog_id) in ARCHIVE_PROGIDS {
+            assert_eq!(
+                find(&entries, &format!("{prog_id}\\DefaultIcon"), ""),
+                Some(r#""C:\Program Files\WingHarness\wingharness.exe",0"#)
+            );
+        }
+    }
+
+    #[test]
     fn manifest_registers_open_with_progids_as_values() {
         let entries = entries();
-        for extension in ARCHIVE_EXTENSIONS {
+        for (extension, prog_id) in ARCHIVE_PROGIDS {
             let key = format!(".{extension}\\OpenWithProgids");
-            assert_eq!(find(&entries, &key, "WingHarness.Archive"), Some(""));
+            assert_eq!(find(&entries, &key, prog_id), Some(""));
+            // The shared value must not survive next to the format value, or
+            // "Open with" would list the app twice.
+            assert_eq!(find(&entries, &key, PROGID), None);
         }
     }
 
@@ -518,7 +930,7 @@ mod tests {
         let application = "Applications\\wingharness.exe";
         assert_eq!(find(&entries, application, "FriendlyAppName"), Some("WingHarness"));
         assert_eq!(
-            find(&entries, application, "DefaultIcon"),
+            find(&entries, &format!("{application}\\DefaultIcon"), ""),
             Some(r#""C:\Program Files\WingHarness\wingharness.exe",0"#)
         );
         assert_eq!(
@@ -646,6 +1058,10 @@ mod tests {
             if line.starts_with(';') || line.starts_with('!') || line.is_empty() {
                 continue;
             }
+            if line.ends_with(':') {
+                // A label in the association-restore macro.
+                continue;
+            }
             let (kind, rest) = line
                 .split_once(' ')
                 .expect("the hook only holds directives");
@@ -655,6 +1071,9 @@ mod tests {
                 .step_by(2)
                 .collect();
             match kind {
+                // The restore macro reads the backup and writes it back; it
+                // touches no key the manifest owns.
+                "ReadRegStr" | "WriteRegStr" | "StrCmp" | "Goto" => continue,
                 "DeleteRegKey" => {
                     assert_eq!(quoted.len(), 1, "unexpected DeleteRegKey line: {line}");
                     deleted_keys.insert(
@@ -666,6 +1085,11 @@ mod tests {
                 }
                 "DeleteRegValue" => {
                     assert_eq!(quoted.len(), 2, "unexpected DeleteRegValue line: {line}");
+                    if quoted[1].is_empty() {
+                        // The association restore clears an extension's default
+                        // value; the manifest never writes extension defaults.
+                        continue;
+                    }
                     deleted_values.insert((
                         quoted[0]
                             .strip_prefix(classes)
@@ -683,6 +1107,13 @@ mod tests {
         for (key, name, _) in entries() {
             if key.ends_with("\\OpenWithProgids") {
                 expected_values.insert((key, name));
+            } else if let Some(prog_id) = ARCHIVE_PROGIDS
+                .iter()
+                .map(|(_, prog_id)| *prog_id)
+                .find(|prog_id| key == *prog_id || key.starts_with(&format!("{prog_id}\\")))
+            {
+                // Each format ProgID is removed as one tree.
+                expected_keys.insert(prog_id.to_string());
             } else if key.starts_with(PROGID) {
                 expected_keys.insert(PROGID.to_string());
             } else if key.starts_with(APPLICATION_KEY) {
@@ -716,6 +1147,23 @@ mod tests {
         let disabled = set_enabled(false).expect("disable");
         assert!(!disabled.enabled);
         assert!(!status().enabled);
+
+        // Status only reads the ProgIDs, so the "Open with" values need their
+        // own check: a key opened read-only would leave them behind silently.
+        for (extension, prog_id) in ARCHIVE_PROGIDS {
+            let path = format!("{CLASSES}\\.{extension}\\OpenWithProgids");
+            let Ok(key) = windows_registry::CURRENT_USER.open(&path) else {
+                continue;
+            };
+            assert!(
+                key.get_value(prog_id).is_err(),
+                "disable left {prog_id} on .{extension}"
+            );
+            assert!(
+                key.get_value(PROGID).is_err(),
+                "disable left the shared value on .{extension}"
+            );
+        }
 
         if was_enabled {
             set_enabled(true).expect("restore");

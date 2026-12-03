@@ -1,0 +1,151 @@
+name: "release-json"
+run-name: release-json ${{ github.event.release.tag_name || inputs.tag || 'latest draft' }}
+
+# Keeps the updater manifest (latest.json) in step with the release notes.
+#
+# Tauri writes latest.json during the build, with the release body as its
+# `notes`. Editing the body afterwards leaves the manifest stale, so this
+# workflow rewrites `notes` from the release and replaces the asset.
+#
+# GitHub does not trigger workflows for edits to draft releases. A draft is
+# therefore refreshed manually (workflow_dispatch, tag optional), and
+# automatically once it is published; edits to a published release also run it.
+# A release event uses the workflow from the tagged commit, so the automatic
+# path only covers tags created after this file reached the default branch.
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to refresh (empty picks the newest draft, then the latest release)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve the release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${EVENT_TAG:-${INPUT_TAG}}"
+          releases="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100")"
+
+          # A manual run without a tag targets the newest draft first: that is
+          # the release whose notes are still being edited.
+          if [ -z "${tag}" ]; then
+            tag="$(printf '%s' "${releases}" | jq -r '[.[] | select(.draft)][0].tag_name // empty')"
+          fi
+          if [ -z "${tag}" ]; then
+            tag="$(printf '%s' "${releases}" | jq -r '[.[] | select(.draft | not)][0].tag_name // empty')"
+          fi
+          if [ -z "${tag}" ]; then
+            echo "No draft or published release to refresh." >&2
+            exit 1
+          fi
+
+          # The list endpoint is the reliable lookup for a draft; a tag lookup
+          # can miss one. GITHUB_TOKEN has push access, so drafts are included.
+          release="$(printf '%s' "${releases}" | jq -c --arg tag "${tag}" '[.[] | select(.tag_name == $tag)][0] // empty')"
+          if [ -z "${release}" ]; then
+            echo "No release found for ${tag}." >&2
+            exit 1
+          fi
+
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "id=$(printf '%s' "${release}" | jq -r '.id')" >> "$GITHUB_OUTPUT"
+          echo "state=$(printf '%s' "${release}" | jq -r 'if .draft then "draft" else "published" end')" >> "$GITHUB_OUTPUT"
+
+          asset="$(printf '%s' "${release}" | jq -r '.assets[] | select(.name == "latest.json") | .id' | head -n 1)"
+          echo "asset=${asset}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "body<<WH_RELEASE_BODY_EOF"
+            printf '%s\n' "${release}" | jq -r '.body // ""'
+            echo "WH_RELEASE_BODY_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download the manifest
+        id: manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          ASSET_ID: ${{ steps.release.outputs.asset }}
+        run: |
+          dir="${RUNNER_TEMP}/release-json"
+          mkdir -p "${dir}"
+          echo "dir=${dir}" >> "$GITHUB_OUTPUT"
+
+          if [ -z "${ASSET_ID}" ]; then
+            echo "Release ${TAG} has no latest.json; nothing to refresh."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The asset endpoint serves drafts too; gh follows its redirect to
+          # the storage host.
+          gh api -H "Accept: application/octet-stream" \
+            "repos/${GITHUB_REPOSITORY}/releases/assets/${ASSET_ID}" > "${dir}/latest.json"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Apply the release notes
+        id: apply
+        if: steps.manifest.outputs.found == 'true'
+        shell: bash
+        env:
+          DIR: ${{ steps.manifest.outputs.dir }}
+          BODY: ${{ steps.release.outputs.body }}
+        run: |
+          file="${DIR}/latest.json"
+          # Compare inside jq: shell command substitution would strip the
+          # trailing newlines a release body can carry.
+          if jq -e --arg notes "${BODY}" '(.notes // "") == $notes' "${file}" > /dev/null; then
+            echo "The manifest notes already match the release body."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          mkdir -p "${DIR}/next"
+          jq --arg notes "${BODY}" '.notes = $notes' "${file}" > "${DIR}/next/latest.json"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Replace the manifest
+        if: steps.apply.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          STATE: ${{ steps.release.outputs.state }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+          ASSET_ID: ${{ steps.release.outputs.asset }}
+          FILE: ${{ steps.manifest.outputs.dir }}/next/latest.json
+        run: |
+          # GitHub has no asset update endpoint: the old file has to go first.
+          # The upload retries so a transient failure does not leave the
+          # release without a manifest.
+          gh api --method DELETE \
+            "repos/${GITHUB_REPOSITORY}/releases/assets/${ASSET_ID}"
+
+          curl --fail --silent --show-error \
+            --retry 5 --retry-delay 3 --retry-all-errors \
+            -X POST \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @"${FILE}" \
+            "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}/assets?name=latest.json"
+
+          {
+            echo "Refreshed latest.json for ${TAG} (${STATE})."
+            echo ""
+            echo "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          } >> "$GITHUB_STEP_SUMMARY"

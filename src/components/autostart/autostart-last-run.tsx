@@ -20,10 +20,10 @@ type AutostartLastRunProps = {
 };
 
 /** The backend writes ISO 8601 timestamps; an empty or odd value is shown as-is. */
-function formatTime(value: string): string {
+function formatTime(value: string, language: string): string {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(language);
 }
 
 /**
@@ -39,7 +39,7 @@ export function AutostartLastRun({
   onRunNow,
   onRefresh,
 }: AutostartLastRunProps) {
-  const { t } = useAppTranslation();
+  const { t, language } = useAppTranslation();
   const busy = testing || status.running;
 
   return (
@@ -71,10 +71,10 @@ export function AutostartLastRun({
               )}
             </Badge>
             <span className="text-muted-foreground">
-              {t("autostart.lastRun.startedAt")}: {formatTime(lastRun.startedAt)}
+              {t("autostart.lastRun.startedAt")}: {formatTime(lastRun.startedAt, language)}
             </span>
             <span className="text-muted-foreground">
-              {t("autostart.lastRun.finishedAt")}: {formatTime(lastRun.finishedAt)}
+              {t("autostart.lastRun.finishedAt")}: {formatTime(lastRun.finishedAt, language)}
             </span>
           </div>
 

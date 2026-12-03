@@ -45,6 +45,7 @@ export function RestorePreflightList({
 
   const selectable = (item: BackupPreflightItem) => item.action !== "skip" && !item.required;
   const lacksSpace = preflight.freeBytes < preflight.requiredBytes;
+  const nothingSelected = selectedIds.length === 0;
 
   return (
     <div className="space-y-4">
@@ -113,6 +114,7 @@ export function RestorePreflightList({
                               <li
                                 key={`${path}-${index}`}
                                 className="text-muted-foreground truncate font-mono text-xs"
+                                title={path}
                               >
                                 {path}
                               </li>
@@ -158,11 +160,10 @@ export function RestorePreflightList({
 
       <div className="space-y-2">
         <p className="text-muted-foreground text-sm">{t("backup.apply.replaceNote")}</p>
-        <Button
-          type="button"
-          disabled={busy || lacksSpace || selectedIds.length === 0}
-          onClick={onConfirm}
-        >
+        {nothingSelected && (
+          <p className="text-muted-foreground text-xs">{t("backup.preflight.nothingSelected")}</p>
+        )}
+        <Button type="button" disabled={busy || lacksSpace || nothingSelected} onClick={onConfirm}>
           {t("backup.common.confirm")}
         </Button>
       </div>

@@ -17,6 +17,7 @@ const backup = {
     done: "Done",
     dismiss: "Dismiss",
     busyClose: "A backup task is still running. Cancel it before closing the window.",
+    busyHint: "Tabs are unavailable while a backup is running.",
   },
   tier: {
     label: "Backup level",
@@ -78,10 +79,6 @@ const backup = {
       preview: {
         title: "File preview preferences",
         note: "Preview and Space key preferences.",
-      },
-      ports: {
-        title: "Pinned ports",
-        note: "Only the pinned-port filter; ports may already be in use.",
       },
       systools: {
         title: "System tools preferences",
@@ -369,6 +366,7 @@ const backup = {
   create: {
     output: "Save to",
     choose: "Choose file",
+    outputRequired: "Choose a destination before starting.",
     start: "Create backup",
     progress: "Progress",
     cancel: "Cancel",
@@ -425,6 +423,7 @@ const backup = {
     spaceFree: "Space available",
     noSpace: "Not enough free space on the target drive.",
     warning: "Warnings",
+    nothingSelected: "No restorable item is selected, so there is nothing to confirm.",
   },
   apply: {
     confirm: "Replace the selected data?",

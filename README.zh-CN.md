@@ -97,17 +97,17 @@ pnpm check          # prettier --check、eslint、tsc、vite build
 
 ## 页面与窗口
 
-| 路由 | 文件 | 类型 |
-|------|------|------|
-| `/` | `pages/start/index.tsx` | 主窗口 |
-| `/local-terminal` | `pages/local-terminal/index.tsx` | 主窗口 |
-| `/notes` | `pages/notes/index.tsx` | 主窗口 |
-| `/file-preview` | `pages/file-preview/index.tsx` | 主窗口 |
+| 路由              | 文件                             | 类型     |
+| ----------------- | -------------------------------- | -------- |
+| `/`               | `pages/start/index.tsx`          | 主窗口   |
+| `/local-terminal` | `pages/local-terminal/index.tsx` | 主窗口   |
+| `/notes`          | `pages/notes/index.tsx`          | 主窗口   |
+| `/file-preview`   | `pages/file-preview/index.tsx`   | 主窗口   |
 | `/preview-window` | `pages/preview-window/index.tsx` | 独立窗口 |
-| `/project` | `pages/project/index.tsx` | 主窗口 |
-| `/about` | `windows/about/index.tsx` | 独立窗口 |
-| `/settings` | `windows/settings/index.tsx` | 独立窗口 |
-| `/tray-menu` | `windows/tray-menu/index.tsx` | 独立窗口 |
+| `/project`        | `pages/project/index.tsx`        | 主窗口   |
+| `/about`          | `windows/about/index.tsx`        | 独立窗口 |
+| `/settings`       | `windows/settings/index.tsx`     | 独立窗口 |
+| `/tray-menu`      | `windows/tray-menu/index.tsx`    | 独立窗口 |
 
 主窗口页面由共享的 `AppShell` 包住；独立窗口路由写在 `standalonePaths` 里，自带
 外壳。`/preview-window` 声明为隐藏，由预览的空格代理显示。
@@ -137,53 +137,52 @@ pnpm dlx shadcn@latest add button
 每份文档都写两遍，英文与中文各一版（`X.md` / `X.zh-CN.md`）。跨功能的文档放在
 `docs/` 根目录，只与某一个功能相关的放在 `docs/features/` 下。
 
-| 文档 | 内容 |
-|------|------|
-| [docs/AUTO_UPDATE.md](./docs/AUTO_UPDATE.md) | 更新端点、签名密钥、GitHub Actions 发布流程 |
-| [docs/GLOBAL_SHORTCUT.md](./docs/GLOBAL_SHORTCUT.md) | 向操作系统注册快捷键 |
-| [docs/I18N.md](./docs/I18N.md) | i18next 配置与新增语言 |
-| [docs/UPSTREAM_PROJECTS.zh-CN.md](./docs/UPSTREAM_PROJECTS.zh-CN.md) | 所有上游项目、各自的许可证，以及移植记录 |
+| 文档                                                                 | 内容                                        |
+| -------------------------------------------------------------------- | ------------------------------------------- |
+| [docs/AUTO_UPDATE.md](./docs/AUTO_UPDATE.md)                         | 更新端点、签名密钥、GitHub Actions 发布流程 |
+| [docs/GLOBAL_SHORTCUT.md](./docs/GLOBAL_SHORTCUT.md)                 | 向操作系统注册快捷键                        |
+| [docs/I18N.md](./docs/I18N.md)                                       | i18next 配置与新增语言                      |
+| [docs/UPSTREAM_PROJECTS.zh-CN.md](./docs/UPSTREAM_PROJECTS.zh-CN.md) | 所有上游项目、各自的许可证，以及移植记录    |
 
 ### 功能文档
 
 功能文档随功能一起加入；下面这些同时也是移植时依据的规格，因此有几篇描述的是本
 仓库中尚未落地的页面。
 
-| 文档 | 内容 |
-|------|------|
-| [AI_CONFIG.zh-CN.md](./docs/features/AI_CONFIG.zh-CN.md) | AI 配置同步：以 git 仓库管理 skill、MCP 服务器与 agent，含扫描、密钥检查、两段提交、安装与拉取 |
-| [API_CLIENT.zh-CN.md](./docs/features/API_CLIENT.zh-CN.md) | 类 Postman 的 REST 客户端，由 OpenAPI 或 Swagger 文档驱动 |
-| [ARCHIVE.zh-CN.md](./docs/features/ARCHIVE.zh-CN.md) | 任务队列、嵌套与就地解压、六种压缩格式、资源管理器右键与打开方式集成 |
-| [AUTOSTART.zh-CN.md](./docs/features/AUTOSTART.zh-CN.md) | 启动分区：登录注册、管理员计划任务、模块启动顺序与已知限制 |
-| [BACKUP.zh-CN.md](./docs/features/BACKUP.zh-CN.md) | 加密 `.whz` 备份与恢复：三档、归档格式、预约恢复、路径改写、外部清单与项目数据库工作区 |
-| [CC_SWITCH.zh-CN.md](./docs/features/CC_SWITCH.zh-CN.md) | AI 编码 CLI 的供应商管理 |
-| [CLAUDE_CODE.zh-CN.md](./docs/features/CLAUDE_CODE.zh-CN.md) | Claude 对话、历史与工作流三个页面 |
-| [CODEG.zh-CN.md](./docs/features/CODEG.zh-CN.md) | 以原生子 webview 嵌入 Codeg：一个页面、把它自己的路由映射成页签、服务的归属、外观与语言同步，以及应用自行安装的发布归档 |
-| [DATABASE.zh-CN.md](./docs/features/DATABASE.zh-CN.md) | 数据源、带页签的数据源窗口（查询文件与页签持久化）、SQL 控制台、执行计划、表数据与对象管理 |
-| [FILE_PREVIEW.zh-CN.md](./docs/features/FILE_PREVIEW.zh-CN.md) | 预览引擎、独立空格窗口、文本编辑、支持的格式、如何新增一种格式 |
-| [FRP.zh-CN.md](./docs/features/FRP.zh-CN.md) | FRP 控制台：生成 `frpc` 配置、子进程与日志 |
-| [GIT.zh-CN.md](./docs/features/GIT.zh-CN.md) | 本地 Git 客户端，每个仓库一个窗口 |
-| [MCP_HUB.zh-CN.md](./docs/features/MCP_HUB.zh-CN.md) | 用一个本地端点聚合本地 MCP 服务器 |
-| [MD_EDITOR.zh-CN.md](./docs/features/MD_EDITOR.zh-CN.md) | 多标签 Markdown 编辑器，文件留在原处 |
-| [MEMORY.zh-CN.md](./docs/features/MEMORY.zh-CN.md) | 标题栏中的应用内存数字与工作集清理 |
-| [MISE.zh-CN.md](./docs/features/MISE.zh-CN.md) | mise 运行时、已装工具与版本、项目覆盖，以及全局与项目 mise 配置编辑 |
-| [MOIN.zh-CN.md](./docs/features/MOIN.zh-CN.md) | HTTP/HTTPS 下载、分段续传、队列、分类与 aria2 |
-| [MOIN_EXTENSION.zh-CN.md](./docs/features/MOIN_EXTENSION.zh-CN.md) | 浏览器下载捕获、配对、权限与隐私说明 |
-| [NOTES.zh-CN.md](./docs/features/NOTES.zh-CN.md) | 存放在数据目录中的 Markdown 笔记 |
-| [ONE_MAIL.zh-CN.md](./docs/features/ONE_MAIL.zh-CN.md) | IMAP/SMTP 邮件：账号、同步、按往来人聚合的会话、净化阅读、Markdown 写信、发件箱与设置 |
-| [PLUGINS.zh-CN.md](./docs/features/PLUGINS.zh-CN.md) | 插件即 Scoop 应用：清单文件、持久化目录，以及自动生成的设置界面 |
-| [PORTS.zh-CN.md](./docs/features/PORTS.zh-CN.md) | 本机监听的 TCP 端口、固定端口，以及结束占用端口的进程 |
-| [PROJECT.zh-CN.md](./docs/features/PROJECT.zh-CN.md) | 项目文件浏览与编辑 |
-| [RUNTIME.zh-CN.md](./docs/features/RUNTIME.zh-CN.md) | 下载并安装 mihomo 与 frpc 运行时 |
-| [SCOOP.zh-CN.md](./docs/features/SCOOP.zh-CN.md) | 安装 Scoop，管理两个目录与软链接、环境变量与代理，以及已装软件和桶 |
-| [SERVERS.zh-CN.md](./docs/features/SERVERS.zh-CN.md) | SSH / SFTP 服务器管理 |
-| [SVN.zh-CN.md](./docs/features/SVN.zh-CN.md) | 原生 Subversion 工作副本 |
-| [SYSTOOLS.zh-CN.md](./docs/features/SYSTOOLS.zh-CN.md) | Windows 系统维护控制台 |
-| [TASK_MANAGER.zh-CN.md](./docs/features/TASK_MANAGER.zh-CN.md) | 进程三视图、性能图表、服务管理、启动项、连接、历史回看与可选特权服务 |
-| [TERMINAL.zh-CN.md](./docs/features/TERMINAL.zh-CN.md) | 伪终端页面 |
-| [THIRD_PARTY_LICENSES.zh-CN.md](./docs/features/THIRD_PARTY_LICENSES.zh-CN.md) | 关于窗口中的第三方许可对话框 |
-| [TRAY_MENU.zh-CN.md](./docs/features/TRAY_MENU.zh-CN.md) | 托盘弹窗、它的应用二级菜单，以及挑选这些应用的 Scoop 页签 |
-| [VAULT.zh-CN.md](./docs/features/VAULT.zh-CN.md) | 凭据保险库：用一份加密文件保存服务器、邮件、数据库与 FRP 的秘密，解锁 / 锁定 / 记住本机、首次迁移与修复脚本 |
+| 文档                                                                           | 内容                                                                                                                    |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| [AI_CONFIG.zh-CN.md](./docs/features/AI_CONFIG.zh-CN.md)                       | AI 配置同步：以 git 仓库管理 skill、MCP 服务器与 agent，含扫描、密钥检查、两段提交、安装与拉取                                                                     |
+| [API_CLIENT.zh-CN.md](./docs/features/API_CLIENT.zh-CN.md)                     | 类 Postman 的 REST 客户端，由 OpenAPI 或 Swagger 文档驱动                                                               |
+| [ARCHIVE.zh-CN.md](./docs/features/ARCHIVE.zh-CN.md)                           | 任务队列、嵌套与就地解压、六种压缩格式、资源管理器右键与打开方式集成                                                    |
+| [AUTOSTART.zh-CN.md](./docs/features/AUTOSTART.zh-CN.md)                       | 启动分区：登录注册、管理员计划任务、模块启动顺序与已知限制                                                              |
+| [BACKUP.zh-CN.md](./docs/features/BACKUP.zh-CN.md)                             | 加密 `.whz` 备份与恢复：三档、归档格式、预约恢复、路径改写、外部清单与项目数据库工作区                                  |
+| [CC_SWITCH.zh-CN.md](./docs/features/CC_SWITCH.zh-CN.md)                       | AI 编码 CLI 的供应商管理                                                                                                |
+| [CLAUDE_CODE.zh-CN.md](./docs/features/CLAUDE_CODE.zh-CN.md)                   | Claude 对话、历史与工作流三个页面                                                                                       |
+| [CODEG.zh-CN.md](./docs/features/CODEG.zh-CN.md)                               | 以原生子 webview 嵌入 Codeg：一个页面、把它自己的路由映射成页签、服务的归属、外观与语言同步，以及应用自行安装的发布归档 |
+| [DATABASE.zh-CN.md](./docs/features/DATABASE.zh-CN.md)                         | 数据源、带页签的数据源窗口（查询文件与页签持久化）、SQL 控制台、执行计划、表数据与对象管理                              |
+| [FILE_PREVIEW.zh-CN.md](./docs/features/FILE_PREVIEW.zh-CN.md)                 | 预览引擎、独立空格窗口、文本编辑、支持的格式、如何新增一种格式                                                          |
+| [FRP.zh-CN.md](./docs/features/FRP.zh-CN.md)                                   | FRP 控制台：生成 `frpc` 配置、子进程与日志                                                                              |
+| [GIT.zh-CN.md](./docs/features/GIT.zh-CN.md)                                   | 本地 Git 客户端，每个仓库一个窗口                                                                                       |
+| [MCP_HUB.zh-CN.md](./docs/features/MCP_HUB.zh-CN.md)                           | 用一个本地端点聚合本地 MCP 服务器                                                                                       |
+| [MD_EDITOR.zh-CN.md](./docs/features/MD_EDITOR.zh-CN.md)                       | 多标签 Markdown 编辑器，文件留在原处                                                                                    |
+| [MEMORY.zh-CN.md](./docs/features/MEMORY.zh-CN.md)                             | 标题栏中的应用内存数字与工作集清理                                                                                      |
+| [MISE.zh-CN.md](./docs/features/MISE.zh-CN.md)                                 | mise 运行时、已装工具与版本、项目覆盖，以及全局与项目 mise 配置编辑                                                     |
+| [MOIN.zh-CN.md](./docs/features/MOIN.zh-CN.md)                                 | HTTP/HTTPS 下载、分段续传、队列、分类与 aria2                                                                           |
+| [MOIN_EXTENSION.zh-CN.md](./docs/features/MOIN_EXTENSION.zh-CN.md)             | 浏览器下载捕获、配对、权限与隐私说明                                                                                    |
+| [NOTES.zh-CN.md](./docs/features/NOTES.zh-CN.md)                               | 存放在数据目录中的 Markdown 笔记                                                                                        |
+| [ONE_MAIL.zh-CN.md](./docs/features/ONE_MAIL.zh-CN.md)                         | IMAP/SMTP 邮件：账号、同步、按往来人聚合的会话、净化阅读、Markdown 写信、发件箱与设置                                   |
+| [PLUGINS.zh-CN.md](./docs/features/PLUGINS.zh-CN.md)                           | 插件即 Scoop 应用：清单文件、持久化目录，以及自动生成的设置界面                                                         |
+| [PROJECT.zh-CN.md](./docs/features/PROJECT.zh-CN.md)                           | 项目文件浏览与编辑                                                                                                      |
+| [RUNTIME.zh-CN.md](./docs/features/RUNTIME.zh-CN.md)                           | 下载并安装 mihomo 与 frpc 运行时                                                                                        |
+| [SCOOP.zh-CN.md](./docs/features/SCOOP.zh-CN.md)                               | 安装 Scoop，管理两个目录与软链接、环境变量与代理，以及已装软件和桶                                                      |
+| [SERVERS.zh-CN.md](./docs/features/SERVERS.zh-CN.md)                           | SSH / SFTP 服务器管理                                                                                                   |
+| [SVN.zh-CN.md](./docs/features/SVN.zh-CN.md)                                   | 原生 Subversion 工作副本                                                                                                |
+| [SYSTOOLS.zh-CN.md](./docs/features/SYSTOOLS.zh-CN.md)                         | Windows 系统维护控制台                                                                                                  |
+| [TASK_MANAGER.zh-CN.md](./docs/features/TASK_MANAGER.zh-CN.md)                 | 进程三视图、性能图表、服务管理、启动项、连接、历史回看与可选特权服务                                                    |
+| [TERMINAL.zh-CN.md](./docs/features/TERMINAL.zh-CN.md)                         | 伪终端页面                                                                                                              |
+| [THIRD_PARTY_LICENSES.zh-CN.md](./docs/features/THIRD_PARTY_LICENSES.zh-CN.md) | 关于窗口中的第三方许可对话框                                                                                            |
+| [TRAY_MENU.zh-CN.md](./docs/features/TRAY_MENU.zh-CN.md)                       | 托盘弹窗、它的应用二级菜单，以及挑选这些应用的 Scoop 页签                                                               |
+| [VAULT.zh-CN.md](./docs/features/VAULT.zh-CN.md)                               | 凭据保险库：用一份加密文件保存服务器、邮件、数据库与 FRP 的秘密，解锁 / 锁定 / 记住本机、首次迁移与修复脚本             |
 
 ## 发布与自动更新
 

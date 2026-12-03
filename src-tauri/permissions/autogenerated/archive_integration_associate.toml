@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-archive-integration-associate"
+description = "Enables the archive_integration_associate command without any pre-configured scope."
+commands.allow = ["archive_integration_associate"]
+
+[[permission]]
+identifier = "deny-archive-integration-associate"
+description = "Denies the archive_integration_associate command without any pre-configured scope."
+commands.deny = ["archive_integration_associate"]

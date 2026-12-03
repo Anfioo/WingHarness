@@ -111,12 +111,6 @@ const UPSTREAMS: { name: string; license: string; url: string; module: string }[
     module: "src-tauri/svn-core",
   },
   {
-    name: "Porter",
-    license: "MIT",
-    url: "https://github.com/t21dev/porter-app",
-    module: "src-tauri/ports-core",
-  },
-  {
     name: "shaic",
     license: "MIT",
     url: "https://github.com/dariocurr/shaic",

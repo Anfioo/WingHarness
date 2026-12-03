@@ -14,6 +14,7 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useArchiveSettings } from "@/hooks/use-archive-settings";
 import { useArchiveTasks } from "@/hooks/use-archive-tasks";
 import { useArchiveUi } from "@/hooks/use-archive-ui";
+import { openSettingsSection } from "@/lib/window";
 
 /** Extensions the engine treats as archives when a path is dropped or picked. */
 const ARCHIVE_EXTENSIONS = new Set(["zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz"]);
@@ -58,7 +59,7 @@ export function ArchiveAddToolbar() {
   const { t } = useAppTranslation();
   const { tasks, loading, selectedId, enqueueExtract, start, cancelAll } = useArchiveTasks();
   const { tool } = useArchiveSettings();
-  const { openCompress, setSettingsOpen } = useArchiveUi();
+  const { openCompress } = useArchiveUi();
 
   const running = tasks.some((task) => task.status === "running");
   const busy = loading || running;
@@ -109,63 +110,65 @@ export function ArchiveAddToolbar() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex flex-wrap items-center gap-2 pb-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => void addFiles()}
-        >
-          <Plus />
-          {t("archive.tasks.addFiles")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => void addFolder()}
-        >
-          <FolderPlus />
-          {t("archive.tasks.addFolder")}
-        </Button>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 pb-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void addFiles()}
+          >
+            <Plus />
+            {t("archive.tasks.addFiles")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void addFolder()}
+          >
+            <FolderPlus />
+            {t("archive.tasks.addFolder")}
+          </Button>
 
-        <TooltippedButton
-          type="button"
-          variant="outline"
-          size="sm"
-          reason={toolReason}
-          disabled={loading || !toolReady}
-          onClick={() => openCompress(selected?.inputs ?? [])}
-        >
-          <PackagePlus />
-          {t("archive.compress.title")}
-        </TooltippedButton>
+          <TooltippedButton
+            type="button"
+            variant="outline"
+            size="sm"
+            reason={toolReason}
+            disabled={loading || !toolReady}
+            onClick={() => openCompress(selected?.inputs ?? [])}
+          >
+            <PackagePlus />
+            {t("archive.compress.title")}
+          </TooltippedButton>
 
-        <TooltippedButton
-          type="button"
-          size="sm"
-          reason={toolReason}
-          disabled={loading || !toolReady || startIds.length === 0}
-          onClick={() => void start(startIds)}
-        >
-          <Play />
-          {t("archive.tasks.start")}
-        </TooltippedButton>
+          <TooltippedButton
+            type="button"
+            size="sm"
+            reason={toolReason}
+            disabled={loading || !toolReady || startIds.length === 0}
+            onClick={() => void start(startIds)}
+          >
+            <Play />
+            {t("archive.tasks.start")}
+          </TooltippedButton>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={loading || !running}
-          onClick={() => void cancelAll()}
-        >
-          <Ban />
-          {t("archive.tasks.cancelAll")}
-        </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading || !running}
+            onClick={() => void cancelAll()}
+          >
+            <Ban />
+            {t("archive.tasks.cancelAll")}
+          </Button>
+        </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">
           {tool !== null && !toolReady && (
             <Badge variant="outline" className="text-destructive border-destructive/40 gap-1">
               <AlertTriangle />
@@ -180,7 +183,7 @@ export function ArchiveAddToolbar() {
             size="icon-sm"
             aria-label={t("archive.settings.title")}
             title={t("archive.settings.title")}
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => void openSettingsSection("archive")}
           >
             <Settings2 />
           </Button>

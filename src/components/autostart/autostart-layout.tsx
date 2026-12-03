@@ -43,11 +43,11 @@ export function AutostartField({ label, hint, icon, control, children }: Autosta
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0 space-y-0.5">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {icon}
           <p className="text-sm font-medium">{label}</p>
         </div>
-        {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+        {hint && <p className="text-muted-foreground text-xs break-words">{hint}</p>}
         {children}
       </div>
       {control && <div className="shrink-0">{control}</div>}

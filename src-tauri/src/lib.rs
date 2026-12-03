@@ -19,14 +19,15 @@ mod sidebar;
 mod theme;
 use tauri::{Emitter, Manager};
 
-// The three development plugins are referenced only in debug builds, so Cargo's
-// unused-dependency lint reports them in a release build. Naming them here
-// satisfies the lint without keeping any of their code in the binary.
-#[cfg(not(debug_assertions))]
+// The three development plugins exist only behind the `dev-instrumentation`
+// feature, which `scripts/tauri.mjs` turns on for `tauri dev`. Naming them in a
+// release build that enables the feature keeps Cargo's unused-dependency lint
+// quiet without keeping their code in the binary.
+#[cfg(all(feature = "dev-instrumentation", not(debug_assertions)))]
 use tauri_plugin_devdeck as _;
-#[cfg(not(debug_assertions))]
+#[cfg(all(feature = "dev-instrumentation", not(debug_assertions)))]
 use tauri_plugin_devtools as _;
-#[cfg(not(debug_assertions))]
+#[cfg(all(feature = "dev-instrumentation", not(debug_assertions)))]
 use tauri_plugin_pilot as _;
 
 /// The three development plugins are opt-in, one environment variable each, so
@@ -38,9 +39,10 @@ use tauri_plugin_pilot as _;
 ///
 /// They used to be registered unconditionally in debug builds; a debug startup
 /// can overflow the main thread's stack, so they are now asked for by name and
-/// can be bisected one at a time. Release builds never compile this function,
-/// which is what keeps all three crates out of the shipped binary.
-#[cfg(debug_assertions)]
+/// can be bisected one at a time. The whole function sits behind
+/// `dev-instrumentation`, which only `tauri dev` enables, so a packaged build
+/// never compiles or links any of the three crates.
+#[cfg(all(feature = "dev-instrumentation", debug_assertions))]
 fn with_dev_plugins<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     let mut builder = builder;
     // DevTools installs the tracing subscriber its plugin reads from, so its
@@ -59,7 +61,7 @@ fn with_dev_plugins<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Bui
 
 /// `1` or `true` (any case) enables the plugin; anything else, or an unset
 /// variable, leaves it off.
-#[cfg(debug_assertions)]
+#[cfg(all(feature = "dev-instrumentation", debug_assertions))]
 fn dev_flag(name: &str) -> bool {
     std::env::var(name).is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
 }
@@ -84,12 +86,13 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Development-only instrumentation: the resource monitor, CrabNebula
-    // DevTools and the tauri-pilot bridge. Each one is registered only when its
-    // environment variable is set (see `with_dev_plugins`); release builds
-    // leave the whole gated block out, so the linker drops all three crates.
+    // DevTools and the tauri-pilot bridge. The feature is enabled for `tauri
+    // dev` by `scripts/tauri.mjs`; inside it each plugin is registered only
+    // when its environment variable is set (see `with_dev_plugins`). A packaged
+    // build depends on none of the three crates.
     let builder = tauri::Builder::default();
 
-    #[cfg(debug_assertions)]
+    #[cfg(all(feature = "dev-instrumentation", debug_assertions))]
     let builder = with_dev_plugins(builder);
 
     let builder = builder
@@ -226,9 +229,6 @@ pub fn run() {
                 // presentation PDFs under `<data dir>/preview`, so the whole
                 // feature moves with the data directory like the others.
                 let _ = space_preview_core::paths::CONFIG_DIR.set(config::dir().join("preview"));
-                // The ports page keeps `settings.json` under `<data dir>/ports`,
-                // so the whole feature moves with the data directory.
-                let _ = ports_core::paths::CONFIG_DIR.set(config::dir().join("ports"));
                 // The archive page keeps `settings.json` under `<data dir>/archive`,
                 // for the same reason. The state owns the task queue and the
                 // settings snapshot; the integration switch is restored below.

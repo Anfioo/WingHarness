@@ -142,13 +142,13 @@ export function VaultPage() {
 
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold">{t("vault.title")}</h1>
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 space-y-1">
+          <h1 className="sr-only">{t("vault.title")}</h1>
           <p className="text-muted-foreground text-sm">{t("vault.subtitle")}</p>
         </div>
         {session && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
             <VaultAutoLockSelect
               value={config ? config.config.vault.autoLockMinutes : null}
               disabled={busy}
@@ -189,11 +189,20 @@ export function VaultPage() {
       {vault.loading && !status ? (
         <Skeleton className="h-24 w-full max-w-md rounded-lg" />
       ) : vault.error ? (
-        <p className="text-destructive text-sm">{t(vaultErrorKeyFromCode(vault.error))}</p>
+        <div className="flex min-h-0 flex-1 flex-col items-start gap-3 overflow-y-auto pr-1">
+          <p className="text-destructive text-sm">{t(vaultErrorKeyFromCode(vault.error))}</p>
+          <Button variant="outline" size="sm" onClick={() => void vault.refresh()}>
+            {t("vault.error.retry")}
+          </Button>
+        </div>
       ) : !status?.initialized ? (
-        <VaultSetupForm onCreated={() => void vault.refresh()} />
+        <div className="flex min-h-0 flex-1 overflow-y-auto">
+          <VaultSetupForm onCreated={() => void vault.refresh()} />
+        </div>
       ) : !session ? (
-        <VaultLockedView remembered={status.remembered} onUnlocked={() => void vault.refresh()} />
+        <div className="flex min-h-0 flex-1 overflow-y-auto">
+          <VaultLockedView onUnlocked={() => void vault.refresh()} />
+        </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
           <div className="relative max-w-sm">
@@ -207,7 +216,9 @@ export function VaultPage() {
             />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            {vault.entries.length === 0 ? (
+            {vault.loading && vault.entries.length === 0 ? (
+              <Skeleton className="h-24 w-full max-w-md rounded-lg" />
+            ) : vault.entries.length === 0 ? (
               <p className="text-muted-foreground text-sm">{t("vault.list.empty")}</p>
             ) : matches.length === 0 ? (
               <p className="text-muted-foreground text-sm">{t("vault.list.noMatch")}</p>

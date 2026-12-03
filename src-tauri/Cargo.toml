@@ -1,6 +1,6 @@
 [package]
 name = "wingharness"
-version = "0.0.30"
+version = "0.0.35"
 description = "WingHarness, a local-first desktop workspace built on Tauri."
 authors = ["Anfioo"]
 license = "AGPL-3.0-only"
@@ -24,7 +24,6 @@ members = [
     "mise-core",
     "db-core",
     "space-preview-core",
-    "ports-core",
     "moin-core",
     "one-mail-core",
     "vault-core",
@@ -49,6 +48,15 @@ strip = true
 # menu's "Developer Tools" entry needs. Debug builds have it regardless (the
 # cfg that guards the command accepts either).
 devtools = ["tauri/devtools"]
+
+# The development-only plugins registered in `lib.rs`. `scripts/tauri.mjs`
+# turns this on for `tauri dev`; packaged builds leave it off, so they neither
+# compile nor link any of the three.
+dev-instrumentation = [
+    "dep:tauri-plugin-devdeck",
+    "dep:tauri-plugin-devtools",
+    "dep:tauri-plugin-pilot",
+]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -102,9 +110,6 @@ db-core = { path = "db-core" }
 # The file preview page's upgraded engine and the Windows space agent: file
 # inspection, ranged reads, text write-back, presentations and icons.
 space-preview-core = { path = "space-preview-core" }
-# The ports page's engine: TCP listener enumeration, pinned ports and process
-# termination (Windows only).
-ports-core = { path = "ports-core" }
 # The moin download engine: HTTP tasks, resumable transfers and persistence.
 moin-core = { path = "moin-core" }
 # The one-mail engine: accounts, IMAP/SMTP transport, MIME parsing, conversation
@@ -137,16 +142,21 @@ tauri-plugin-process = "2.3.1"
 # Download-complete notifications for the moin engine. Registered in `lib.rs`
 # and allowed in `capabilities/default.json` (`notification:default`).
 tauri-plugin-notification = "2"
-# Development-only instrumentation, registered under `#[cfg(debug_assertions)]`
-# in `lib.rs` and enabled one environment variable at a time (`WH_DEVTOOLS`,
-# `WH_DEVDECK`, `WH_PILOT`; unset means off): the resource monitor (devdeck),
-# CrabNebula DevTools and the tauri-pilot UI-testing bridge. The dependency is
-# unconditional so the plugin permissions stay resolvable in every profile;
-# release builds never reference the plugins, so the linker drops their code and
-# the shipped binary is unchanged.
-tauri-plugin-devdeck = "1.0.0"
-tauri-plugin-devtools = "2.2.3"
-tauri-plugin-pilot = "0.8.2"
+# Development-only instrumentation behind the `dev-instrumentation` feature,
+# enabled by `scripts/tauri.mjs` for `tauri dev` only: the resource monitor
+# (devdeck), CrabNebula DevTools and the tauri-pilot UI-testing bridge. Their
+# capability entries live in `capabilities/dev-plugins.json`, which only the dev
+# config selects, so a packaged build never references them.
+#
+# Cargo still resolves optional dependencies in every profile, so the crates
+# must stay resolvable even when the feature is off. devdeck 1.0.0 was
+# withdrawn from crates.io (the registry index and the upstream repository are
+# both gone), so it is vendored unmodified under
+# `vendor/tauri-plugin-devdeck`; a clean checkout can no longer resolve it from
+# the registry. See that directory's UPSTREAM.md.
+tauri-plugin-devdeck = { path = "vendor/tauri-plugin-devdeck", optional = true }
+tauri-plugin-devtools = { version = "2.2.3", optional = true }
+tauri-plugin-pilot = { version = "0.8.2", optional = true }
 serde = { version = "1", features = ["derive"] }
 # preserve_order keeps insertion order (via indexmap) when rewriting JSON configs.
 serde_json = { version = "1", features = ["preserve_order"] }

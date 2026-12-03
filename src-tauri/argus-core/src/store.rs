@@ -14,19 +14,21 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ArgusError, ArgusResult};
-use crate::models::{ArgusSettings, DEFAULT_BACKGROUND_INTERVAL_MS, DEFAULT_INTERVAL_MS};
+use crate::models::{
+    ArgusSettings, DEFAULT_BACKGROUND_INTERVAL_MS, DEFAULT_INTERVAL_MS, DEFAULT_PINNED_PORTS,
+};
 use crate::paths;
 
 const SETTINGS_FILE: &str = "settings.json";
-const SETTINGS_VERSION: u32 = 2;
+const SETTINGS_VERSION: u32 = 3;
 
 /// Serialises the staged write, so two saves cannot interleave in the same
 /// `settings.json.tmp`.
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 /// The on-disk document. `version` is written for future migrations and
-/// ignored when reading: a version 1 file simply lacks the background fields,
-/// which the struct-level `default` supplies before the settings are clamped.
+/// ignored when reading: an older file simply lacks the newer fields, which
+/// the struct-level `default` supplies before the settings are clamped.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct StoredSettings {
@@ -34,6 +36,7 @@ struct StoredSettings {
     interval_ms: u64,
     background_monitoring: bool,
     background_interval_ms: u64,
+    pinned_ports: Vec<u16>,
 }
 
 impl Default for StoredSettings {
@@ -43,6 +46,7 @@ impl Default for StoredSettings {
             interval_ms: DEFAULT_INTERVAL_MS,
             background_monitoring: false,
             background_interval_ms: DEFAULT_BACKGROUND_INTERVAL_MS,
+            pinned_ports: DEFAULT_PINNED_PORTS.to_vec(),
         }
     }
 }
@@ -54,6 +58,7 @@ impl From<&ArgusSettings> for StoredSettings {
             interval_ms: settings.interval_ms,
             background_monitoring: settings.background_monitoring,
             background_interval_ms: settings.background_interval_ms,
+            pinned_ports: settings.pinned_ports.clone(),
         }
     }
 }
@@ -64,6 +69,7 @@ impl From<StoredSettings> for ArgusSettings {
             interval_ms: stored.interval_ms,
             background_monitoring: stored.background_monitoring,
             background_interval_ms: stored.background_interval_ms,
+            pinned_ports: stored.pinned_ports,
         }
         .clamped()
     }
@@ -211,6 +217,8 @@ mod tests {
                 interval_ms: 1500,
                 background_monitoring: true,
                 background_interval_ms: 15_000,
+                pinned_ports: vec![3000, 9000],
+                ..ArgusSettings::default()
             },
         )
         .unwrap();
@@ -219,6 +227,7 @@ mod tests {
         assert_eq!(loaded.interval_ms, 1500);
         assert!(loaded.background_monitoring);
         assert_eq!(loaded.background_interval_ms, 15_000);
+        assert_eq!(loaded.pinned_ports, vec![3000, 9000]);
         assert!(!temp_file(&directory).exists());
         let _ = std::fs::remove_dir_all(&directory);
     }
@@ -242,9 +251,27 @@ mod tests {
         // Saving writes the current version and the new fields.
         save_at(&directory, loaded).unwrap();
         let raw = std::fs::read_to_string(settings_file(&directory)).unwrap();
-        assert!(raw.contains("\"version\": 2"));
+        assert!(raw.contains("\"version\": 3"));
         assert!(raw.contains("\"backgroundMonitoring\""));
         assert!(raw.contains("\"backgroundIntervalMs\""));
+        assert!(raw.contains("\"pinnedPorts\""));
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn version_two_file_without_pinned_ports_gets_the_defaults() {
+        let directory = temp_dir("version-two");
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(
+            settings_file(&directory),
+            br#"{ "version": 2, "intervalMs": 2000, "backgroundMonitoring": true, "backgroundIntervalMs": 7000 }"#,
+        )
+        .unwrap();
+        let loaded = load_at(&directory).unwrap();
+        assert_eq!(loaded.interval_ms, 2000);
+        assert!(loaded.background_monitoring);
+        assert_eq!(loaded.background_interval_ms, 7000);
+        assert_eq!(loaded.pinned_ports, DEFAULT_PINNED_PORTS);
         let _ = std::fs::remove_dir_all(&directory);
     }
 

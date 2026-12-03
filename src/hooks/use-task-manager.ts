@@ -8,6 +8,7 @@ import {
   argusServiceStatus,
   argusSetEfficiency,
   argusSetInterval,
+  argusSetPinnedPorts,
   argusSetPriority,
   argusSettingsGet,
   argusSnapshotStart,
@@ -20,6 +21,7 @@ import {
   type Snapshot,
   type TreeKillReport,
 } from "@/commands";
+import { DEFAULT_PINNED_PORTS } from "@/lib/task-manager/pinned-ports";
 import { subscribeTaskManagerSettings } from "@/lib/task-manager/settings-event";
 
 export type TaskManagerTab =
@@ -40,6 +42,7 @@ export type TaskManagerState = {
   revealProcess: (pid: number) => void;
   clearReveal: () => void;
   setInterval: (ms: number) => Promise<void>;
+  setPinnedPorts: (ports: number[]) => Promise<void>;
   refresh: () => Promise<void>;
   reloadService: () => Promise<void>;
   installService: () => Promise<void>;
@@ -67,6 +70,7 @@ const DEFAULT_SETTINGS: ArgusSettings = {
   intervalMs: 1000,
   backgroundMonitoring: false,
   backgroundIntervalMs: 5000,
+  pinnedPorts: [...DEFAULT_PINNED_PORTS],
 };
 
 const INITIAL_VIEW: TaskManagerView = {
@@ -142,6 +146,15 @@ class TaskManagerStore {
       this.update({ settings: await argusSetInterval(ms), error: null });
     } catch (failure) {
       this.update({ error: toArgusError(failure) });
+    }
+  };
+
+  setPinnedPorts = async (ports: number[]): Promise<void> => {
+    try {
+      this.update({ settings: await argusSetPinnedPorts(ports), error: null });
+    } catch (failure) {
+      this.update({ error: toArgusError(failure) });
+      throw failure;
     }
   };
 
@@ -285,6 +298,7 @@ const actions = {
   revealProcess: (pid: number) => store.revealProcess(pid),
   clearReveal: () => store.clearReveal(),
   setInterval: (ms: number) => store.setInterval(ms),
+  setPinnedPorts: (ports: number[]) => store.setPinnedPorts(ports),
   refresh: () => store.refresh(),
   reloadService: () => store.reloadService(),
   installService: () => store.installService(),

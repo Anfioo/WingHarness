@@ -21,29 +21,29 @@ below.
 
 ## What came from where
 
-| This crate | Argus `crates/argus-core/src/` |
-| --- | --- |
-| `src/process.rs` | `process.rs` (the `WebViewInfo` / `WebViewRole` / `GpuEngineUsage` view types moved in from `webview.rs` and `gpu_process.rs`) |
-| `src/system.rs` | `system.rs` |
-| `src/cpu.rs` | `cpu.rs` |
-| `src/collector.rs` | `collector.rs` (history and rules hooks removed) |
-| `src/app_windows.rs`, `src/webview.rs`, `src/meta.rs` | the same files |
-| `src/details.rs`, `src/actions.rs`, `src/privilege.rs` | the same files |
-| `src/image_paths.rs` | `paths.rs`, renamed to leave `paths.rs` for the data directory |
-| `src/nt.rs`, `src/util.rs`, `src/pdh.rs` | the same files |
-| `src/gpu_process.rs`, `src/net_process.rs`, `src/disk_process.rs` | the same files |
-| `src/services.rs` | `services.rs` (the `tr!` stop-timeout message replaced by English) |
-| `src/startup.rs`, `src/startup/packaged.rs` | `startup.rs`, `startup/packaged.rs` |
-| `src/connections.rs` | `connections.rs` |
-| `src/history.rs` | `history.rs` (UI-facing aggregation kept, history-page hooks removed) |
-| `src/diagnostics.rs` | `diagnostics.rs`, with the i18n layer removed |
-| `src/hardware/*` | `hardware/*`, minus `sensors` and `kernel_sensors` (battery is included) |
-| `src/lib.rs` | `lib.rs` |
-| `src/error.rs`, `src/models.rs`, `src/paths.rs`, `src/store.rs` | No direct counterpart; written for this app |
+| This crate                                                        | Argus `crates/argus-core/src/`                                                                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `src/process.rs`                                                  | `process.rs` (the `WebViewInfo` / `WebViewRole` / `GpuEngineUsage` view types moved in from `webview.rs` and `gpu_process.rs`) |
+| `src/system.rs`                                                   | `system.rs`                                                                                                                    |
+| `src/cpu.rs`                                                      | `cpu.rs`                                                                                                                       |
+| `src/collector.rs`                                                | `collector.rs` (history and rules hooks removed)                                                                               |
+| `src/app_windows.rs`, `src/webview.rs`, `src/meta.rs`             | the same files                                                                                                                 |
+| `src/details.rs`, `src/actions.rs`, `src/privilege.rs`            | the same files                                                                                                                 |
+| `src/image_paths.rs`                                              | `paths.rs`, renamed to leave `paths.rs` for the data directory                                                                 |
+| `src/nt.rs`, `src/util.rs`, `src/pdh.rs`                          | the same files                                                                                                                 |
+| `src/gpu_process.rs`, `src/net_process.rs`, `src/disk_process.rs` | the same files                                                                                                                 |
+| `src/services.rs`                                                 | `services.rs` (the `tr!` stop-timeout message replaced by English)                                                             |
+| `src/startup.rs`, `src/startup/packaged.rs`                       | `startup.rs`, `startup/packaged.rs`                                                                                            |
+| `src/connections.rs`                                              | `connections.rs`                                                                                                               |
+| `src/history.rs`                                                  | `history.rs` (UI-facing aggregation kept, history-page hooks removed)                                                          |
+| `src/diagnostics.rs`                                              | `diagnostics.rs`, with the i18n layer removed                                                                                  |
+| `src/hardware/*`                                                  | `hardware/*`, minus `sensors` and `kernel_sensors` (battery is included)                                                       |
+| `src/lib.rs`                                                      | `lib.rs`                                                                                                                       |
+| `src/error.rs`, `src/models.rs`, `src/paths.rs`, `src/store.rs`   | No direct counterpart; written for this app                                                                                    |
 
 The host glue is not in this crate: `src-tauri/src/commands/argus.rs` and
 `src-tauri/src/argus/` are a rewrite of upstream's
-`src-tauri/src/{sampler,commands,settings}.rs` for the twenty-eight-command
+`src-tauri/src/{sampler,commands,settings}.rs` for the twenty-nine-command
 surface this app needs.
 
 ## Divergences at import

@@ -30,8 +30,6 @@ export const DEFAULT_GROUP_NAMES: Record<AppRouteGroup, string> = {
   frp: "FRP",
   // Same deal again: the Markdown editor is listed in 「其他」.
   mdEditor: "Markdown",
-  // Same deal again: the ports page is listed in 「其他」.
-  ports: "端口",
   // Same deal again: the task manager is listed in 「其他」.
   taskManager: "任务管理器",
   // Same deal again: the mail page is listed in 「其他」.

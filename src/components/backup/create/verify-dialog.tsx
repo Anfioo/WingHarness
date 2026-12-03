@@ -93,7 +93,7 @@ export function VerifyDialog({ entry, onOpenChange }: VerifyDialogProps) {
 
   return (
     <Dialog open={entry !== null} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("backup.verify.title")}</DialogTitle>
           <DialogDescription className="break-all">{entry?.path}</DialogDescription>

@@ -5,7 +5,22 @@ import {
   connectionKey,
   connectionStats,
   filterConnections,
+  type ConnectionRow,
 } from "./connection-rows";
+
+function placeholder(localPort: number): ConnectionRow {
+  return {
+    protocol: "tcp",
+    ipv6: false,
+    localAddress: "",
+    localPort,
+    remoteAddress: null,
+    remotePort: null,
+    state: null,
+    pid: 0,
+    placeholder: true,
+  };
+}
 
 function connection(overrides: Partial<Connection> = {}): Connection {
   return {
@@ -39,6 +54,19 @@ describe("connectionKey", () => {
     expect(connectionKey(connection({ remoteAddress: null, remotePort: null }))).toBe(
       "tcp|127.0.0.1|5000|||42"
     );
+  });
+
+  it("keeps placeholder keys distinct from real and other placeholder rows", () => {
+    const real = connection({
+      localAddress: "",
+      localPort: 3000,
+      remoteAddress: null,
+      remotePort: null,
+      state: null,
+      pid: 0,
+    });
+    expect(connectionKey(placeholder(3000))).not.toBe(connectionKey(real));
+    expect(connectionKey(placeholder(3000))).not.toBe(connectionKey(placeholder(5173)));
   });
 });
 
@@ -94,6 +122,67 @@ describe("filterConnections", () => {
     ]);
     expect(filterConnections(connections, "all", "web", processes)).toEqual([listening, browser]);
     expect(filterConnections(connections, "all", "missing", processes)).toEqual([]);
+  });
+});
+
+describe("pinned filter", () => {
+  const processes = new Map<number, ProcessRow>([
+    [42, process("browser.exe", "Web browser")],
+    [7, process("dns.exe")],
+  ]);
+  const listening = connection({ state: "listen", remoteAddress: null, remotePort: null });
+  const browser = connection();
+  const udp = connection({
+    protocol: "udp",
+    state: null,
+    localAddress: "0.0.0.0",
+    localPort: 8080,
+    remoteAddress: null,
+    remotePort: null,
+    pid: 7,
+  });
+  const dns = connection({
+    localAddress: "10.0.0.5",
+    localPort: 8080,
+    remoteAddress: "8.8.8.8",
+    remotePort: 53,
+    pid: 7,
+  });
+  const connections = [listening, browser, udp, dns];
+  const pinnedPorts = [8080, 3000, 5173];
+
+  it("matches TCP and UDP rows by local port and adds placeholders for the rest", () => {
+    expect(filterConnections(connections, "pinned", "", processes, pinnedPorts)).toEqual([
+      udp,
+      dns,
+      placeholder(3000),
+      placeholder(5173),
+    ]);
+  });
+
+  it("matches a digits-only query against placeholder ports", () => {
+    expect(filterConnections(connections, "pinned", "3000", processes, pinnedPorts)).toEqual([
+      placeholder(3000),
+    ]);
+    expect(filterConnections(connections, "pinned", "8080", processes, pinnedPorts)).toEqual([
+      udp,
+      dns,
+    ]);
+    expect(filterConnections(connections, "pinned", "443", processes, pinnedPorts)).toEqual([]);
+  });
+
+  it("excludes placeholders for a non-numeric query", () => {
+    expect(filterConnections(connections, "pinned", "missing", processes, pinnedPorts)).toEqual([]);
+    // Real rows still match text as usual.
+    expect(filterConnections(connections, "pinned", "dns", processes, pinnedPorts)).toEqual([
+      udp,
+      dns,
+    ]);
+  });
+
+  it("adds no placeholders for other filters or an empty pinned list", () => {
+    expect(filterConnections(connections, "all", "", processes, pinnedPorts)).toHaveLength(4);
+    expect(filterConnections(connections, "pinned", "", processes)).toEqual([]);
   });
 });
 

@@ -128,7 +128,7 @@ export function AutostartAppSwitches({
           if (!open) setConfirmingAdmin(false);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{t("autostart.app.enableAdminTitle")}</AlertDialogTitle>
             <AlertDialogDescription>

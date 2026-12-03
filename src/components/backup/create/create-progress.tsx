@@ -44,7 +44,7 @@ export function CreateProgress({ progress, cancelling, onCancel }: CreateProgres
             ? `${formatBytes(progress.bytesDone)} / ${formatBytes(progress.bytesTotal)}`
             : progress && progress.total > 0
               ? `${progress.current} / ${progress.total}`
-              : t("backup.password.deriving")}
+              : t("backup.status.phase.plan")}
         </span>
         <Button type="button" variant="outline" size="sm" disabled={cancelling} onClick={onCancel}>
           {cancelling ? t("backup.create.cancelling") : t("backup.create.cancel")}

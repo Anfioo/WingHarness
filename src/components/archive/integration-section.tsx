@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Link2 } from "lucide-react";
 import { openPath } from "@/commands";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,8 +18,9 @@ const ARCHIVE_EXTENSIONS = ["zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz"]
 
 export function ArchiveIntegrationSection() {
   const { t } = useAppTranslation();
-  const { integration, error, setIntegration } = useArchiveSettings();
+  const { integration, error, setIntegration, associate } = useArchiveSettings();
   const [pending, setPending] = useState(false);
+  const [associating, setAssociating] = useState(false);
   const [tick, setTick] = useState(0);
   const requested = useRef<boolean | null>(null);
   const handledTick = useRef(0);
@@ -53,6 +54,15 @@ export function ArchiveIntegrationSection() {
     } catch (failure) {
       console.error("Failed to open the default apps settings:", failure);
     }
+  };
+
+  const associateFormats = async () => {
+    if (!integration?.supported || pending || associating) return;
+    setAssociating(true);
+    const status = await associate();
+    setAssociating(false);
+    if (status) toast.success(t("archive.toast.associated"));
+    else toast.error(t("archive.errors.io"));
   };
 
   const backendError = integration?.supported === true && integration.error !== null;
@@ -91,10 +101,22 @@ export function ArchiveIntegrationSection() {
         </p>
       )}
 
-      <Button type="button" variant="outline" size="sm" onClick={() => void openDefaultApps()}>
-        <ExternalLink />
-        {t("archive.settings.openDefaultApps")}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void associateFormats()}
+          disabled={!integration?.supported || pending || associating}
+        >
+          <Link2 />
+          {t("archive.settings.associate")}
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => void openDefaultApps()}>
+          <ExternalLink />
+          {t("archive.settings.openDefaultApps")}
+        </Button>
+      </div>
     </section>
   );
 }

@@ -57,9 +57,12 @@ policy, reconnect toggle and a free-form note. Every profile gets its own
   UI masks both and config previews / verify output are redacted. A locked vault
   makes start, verify and import return `vault-locked`, which the page answers
   with the unlock dialog. Deleting a profile or tunnel removes its entries.
-- The generated `frpc.toml` never contains a secret: `token` and `secretKey` are
+- For a runtime that resolves environment templates (official `frpc`), the
+  generated `frpc.toml` carries no plaintext secret: `token` and `secretKey` are
   `{{ .Envs.WH_FRP_TOKEN }}` / `{{ .Envs.WH_FRP_SECRET_<n> }}`, and the values
-  are passed in the child process environment at verify and start.
+  are passed in the child process environment at verify and start. The NFrp
+  client the runtime installer publishes does not resolve templates, so for it
+  the generated file carries the values directly.
 - Changing anything that affects the generated config bumps the profile's
   `configRevision`. A running profile then shows **需重启** (restart required)
   until it is restarted.
@@ -158,10 +161,11 @@ configurable in Settings; moving it takes effect after a restart):
 `frp.json` is written atomically (temp file + rename). A file that cannot be
 parsed is moved to `frp.json.bak-<unix>` and replaced with an empty workspace
 instead of blocking the page. It contains no credential: the token and the
-tunnel secret keys are in the vault, and `frpc.toml` references them through
-environment-variable templates. A `frpc` without template support (older than
-0.51) rejects that file at `frpc verify` with `config-invalid` and the original
-output; the app never writes the secret back to disk as a fallback.
+tunnel secret keys are in the vault. A runtime with environment-template support
+(official `frpc`) sees them only through `{{ .Envs.* }}` templates in
+`frpc.toml`. The NFrp client the installer publishes is detected from its
+`--version` banner and does not resolve templates, so its generated config
+carries the values directly.
 
 ## Commands
 

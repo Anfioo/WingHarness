@@ -300,7 +300,7 @@ function CompressForm() {
         {sources.length > 0 && (
           <ul className="max-h-32 space-y-1 overflow-y-auto rounded-md border p-2">
             {sources.map((path, index) => (
-              <li key={`${path}-${index}`} className="flex items-center gap-2">
+              <li key={`${path}-${index}`} className="flex min-w-0 items-center gap-2">
                 <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>
                   {path}
                 </span>
@@ -392,16 +392,21 @@ function CompressForm() {
 
       <div className="space-y-1.5">
         <Label htmlFor={outputId}>{t("archive.compress.output")}</Label>
-        <div className="flex gap-2">
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
           <Input
             id={outputId}
             value={output}
             onChange={(event) =>
               setOutputDraft(event.target.value.trim() === "" ? null : event.target.value)
             }
-            className="font-mono text-xs"
+            className="min-w-0 flex-1 font-mono text-xs"
           />
-          <Button type="button" variant="outline" onClick={() => void browseOutput()}>
+          <Button
+            type="button"
+            variant="outline"
+            className="shrink-0"
+            onClick={() => void browseOutput()}
+          >
             <FolderOpen />
             {t("archive.settings.browse")}
           </Button>

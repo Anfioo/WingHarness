@@ -27,7 +27,7 @@ export interface ScanNameExclusion {
   kind: "file" | "folder";
 }
 
-/** Persisted user preferences, shared by all six tools. */
+/** Persisted user preferences, shared by all five tools. */
 export interface SystoolsPrefs {
   excludedPaths: string[];
   excludedNames: ScanNameExclusion[];
@@ -40,11 +40,6 @@ export type VolumeInfo = Record<string, unknown>;
 export type DirectorySelectionOutcome = Record<string, unknown>;
 export type PermanentDeleteCandidate = Record<string, unknown>;
 export type PermanentDeleteBatchResult = Record<string, unknown>;
-
-export type StartupCatalog = Record<string, unknown>;
-export type StartupChangeSelection = Record<string, unknown>;
-export type StartupChangePlan = Record<string, unknown>;
-export type StartupChangeResult = Record<string, unknown>;
 
 export type ApplicationUninstallScanResult = Record<string, unknown>;
 export type ApplicationUninstallIdentity = Record<string, unknown>;

@@ -19,7 +19,6 @@ import {
   Network,
   Download,
   Package,
-  Plug,
   Send,
   Server,
   Sparkles,
@@ -39,7 +38,6 @@ export type AppRouteGroup =
   | "servers"
   | "frp"
   | "mdEditor"
-  | "ports"
   | "taskManager"
   | "oneMail"
   | "moin"
@@ -78,7 +76,6 @@ export type AppRouteId =
   | "filePreview"
   | "project"
   | "mdEditor"
-  | "ports"
   | "taskManager"
   | "oneMail"
   | "moin"
@@ -183,21 +180,10 @@ const routeTable: AppRoute[] = [
     title: "系统工具",
     navLabel: "系统工具",
     description:
-      "把 Windows 上常见的系统清理与维护集中到一页：启动项、卸载与残留、系统优化、磁盘分析、重复文件与大文件。每个页签独立扫描，扫描状态在切换页签时保留；也可以单独在新窗口打开，重复打开只会聚焦已开的那个窗口。",
+      "把 Windows 上常见的系统清理与维护集中到一页：卸载与残留、系统优化、磁盘分析、重复文件与大文件。每个页签独立扫描，扫描状态在切换页签时保留；也可以单独在新窗口打开，重复打开只会聚焦已开的那个窗口。",
     icon: Wrench,
-    scope: "Windows 系统工具 / 六个页签",
-    items: ["启动项", "卸载与残留", "系统优化", "磁盘分析", "重复文件", "大文件"],
-  },
-  {
-    id: "ports",
-    group: "ports",
-    path: "/ports",
-    title: "端口",
-    navLabel: "端口",
-    description: "查看本机监听的 TCP 端口，定位并结束占用端口的进程。",
-    icon: Plug,
-    scope: "本机",
-    items: ["监听端口", "固定端口", "结束进程"],
+    scope: "Windows 系统工具 / 五个页签",
+    items: ["卸载与残留", "系统优化", "磁盘分析", "重复文件", "大文件"],
   },
   {
     id: "taskManager",

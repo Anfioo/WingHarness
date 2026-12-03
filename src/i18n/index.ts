@@ -15,8 +15,6 @@ import systoolsEn from "./locales/systools/en";
 import systoolsZh from "./locales/systools/zh";
 import mdEditorEn from "./locales/md-editor/en";
 import mdEditorZh from "./locales/md-editor/zh";
-import portsEn from "./locales/ports/en";
-import portsZh from "./locales/ports/zh";
 import runtimeEn from "./locales/runtime/en";
 import runtimeZh from "./locales/runtime/zh";
 import moinEn from "./locales/moin/en";
@@ -58,7 +56,6 @@ i18n
           clash: clashEn,
           systools: systoolsEn,
           mdEditor: mdEditorEn,
-          ports: portsEn,
           runtime: runtimeEn,
           moin: moinEn,
           mise: miseEn,
@@ -83,7 +80,6 @@ i18n
           clash: clashZh,
           systools: systoolsZh,
           mdEditor: mdEditorZh,
-          ports: portsZh,
           runtime: runtimeZh,
           moin: moinZh,
           mise: miseZh,

@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils.ts";
 import { TitleBar } from "@/components/title-bar.tsx";
 import { WindowFrame } from "@/components/window-frame.tsx";
 import { AppearanceSection } from "./appearance-section.tsx";
+import { ArchiveSection } from "./archive-section.tsx";
 import { AutostartSection } from "./autostart-section.tsx";
 import { ShortcutSection } from "./shortcut-section.tsx";
 import { TerminalSection } from "./terminal-section.tsx";
@@ -14,7 +15,6 @@ import { FilePreviewSection } from "./file-preview-section.tsx";
 import { EditorSection } from "./editor-section.tsx";
 import { CcsAppConfigSection } from "./ccs-app-config-section.tsx";
 import { MdEditorSection } from "./md-editor-section.tsx";
-import { PortsSection } from "./ports-section.tsx";
 import { RuntimeSection } from "./runtime-section.tsx";
 import { DownloadSection } from "./download-section.tsx";
 import { CodegSection } from "./codeg-section.tsx";
@@ -31,7 +31,7 @@ import {
   ScanEye,
   SquarePen,
   FileText,
-  Plug,
+  FileArchive,
   Cpu,
   Download,
   Code2,
@@ -49,6 +49,7 @@ import {
 
 type SettingSection =
   | "appearance"
+  | "archive"
   | "autostart"
   | "shortcut"
   | "terminal"
@@ -59,7 +60,6 @@ type SettingSection =
   | "editor"
   | "mdEditor"
   | "ccs"
-  | "ports"
   | "runtime"
   | "download"
   | "oneMail"
@@ -69,6 +69,7 @@ type SettingSection =
 
 const SECTION_IDS: readonly SettingSection[] = [
   "appearance",
+  "archive",
   "autostart",
   "shortcut",
   "terminal",
@@ -79,7 +80,6 @@ const SECTION_IDS: readonly SettingSection[] = [
   "editor",
   "mdEditor",
   "ccs",
-  "ports",
   "runtime",
   "download",
   "oneMail",
@@ -124,6 +124,11 @@ export default function SettingsPage() {
       id: "appearance" as SettingSection,
       label: t("settings.appearance.title"),
       icon: Palette,
+    },
+    {
+      id: "archive" as SettingSection,
+      label: t("archive.settings.title"),
+      icon: FileArchive,
     },
     {
       id: "autostart" as SettingSection,
@@ -186,11 +191,6 @@ export default function SettingsPage() {
       icon: FileText,
     },
     {
-      id: "ports" as SettingSection,
-      label: t("ports.title"),
-      icon: Plug,
-    },
-    {
       id: "taskManager" as SettingSection,
       label: t("taskManager.settings.menuLabel"),
       icon: Activity,
@@ -246,9 +246,11 @@ export default function SettingsPage() {
         </nav>
       </aside>
 
-      <div className="flex-1 overflow-auto">
+      <div className="min-w-0 flex-1 overflow-auto">
         <div className="p-4">
           {activeSection === "appearance" && <AppearanceSection />}
+
+          {activeSection === "archive" && <ArchiveSection />}
 
           {activeSection === "autostart" && <AutostartSection />}
 
@@ -273,8 +275,6 @@ export default function SettingsPage() {
           {activeSection === "editor" && <EditorSection />}
 
           {activeSection === "mdEditor" && <MdEditorSection />}
-
-          {activeSection === "ports" && <PortsSection />}
 
           {activeSection === "taskManager" && <TaskManagerSection />}
 

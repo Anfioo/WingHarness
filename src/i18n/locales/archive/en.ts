@@ -100,6 +100,7 @@ const archive = {
     integration: "Explorer integration",
     integrationHint:
       "Adds classic context-menu entries and an Open with entry. Turn it off to remove them.",
+    associate: "Associate archive files",
     saved: "Settings saved.",
     save: "Save",
     openDefaultApps: "Open default apps",
@@ -120,6 +121,7 @@ const archive = {
     added: "Added {{count}} task(s).",
     integrationOn: "Explorer integration is on.",
     integrationOff: "Explorer integration is off.",
+    associated: "Archive formats are now associated with WingHarness.",
   },
 };
 

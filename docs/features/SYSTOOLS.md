@@ -1,27 +1,26 @@
 # System Tools
 
-The **系统工具** (System tools) page is a Windows maintenance console: startup
-entries, application uninstall and leftovers, reversible system settings, disk
-analysis, duplicate files and large files. It sits in the sidebar under
-**工作台**, and it can detach into its own window at `/systools-window?tab=…`.
+The **系统工具** (System tools) page is a Windows maintenance console:
+application uninstall and leftovers, reversible system settings, disk analysis,
+duplicate files and large files. It sits in the sidebar under **工作台**, and it
+can detach into its own window at `/systools-window?tab=…`.
 
 The module is adapted from [MangoDisk](https://github.com/harry0703/MangoDisk)
 (GPL-3.0-only); its portions remain under GPL-3.0-only and are included in this
 AGPL-3.0-only project under GPLv3 §13. The engine is
 [`src-tauri/systools-core`](../../src-tauri/systools-core).
 
-## The six tabs
+## The five tabs
 
-| Key | English | 中文 |
-| --- | --- | --- |
-| `startup` | Startup | 启动项 |
-| `uninstall` | Uninstall | 卸载与残留 |
-| `optimize` | Optimize | 系统优化 |
-| `analysis` | Analysis | 磁盘分析 |
-| `duplicates` | Duplicates | 重复文件 |
-| `largeFiles` | Large files | 大文件 |
+| Key          | English     | 中文       |
+| ------------ | ----------- | ---------- |
+| `uninstall`  | Uninstall   | 卸载与残留 |
+| `optimize`   | Optimize    | 系统优化   |
+| `analysis`   | Analysis    | 磁盘分析   |
+| `duplicates` | Duplicates  | 重复文件   |
+| `largeFiles` | Large files | 大文件     |
 
-All six panels stay mounted while hidden, so a scan survives a tab switch. There
+All five panels stay mounted while hidden, so a scan survives a tab switch. There
 is only ever one window: opening the page again focuses the existing window and
 sends it `systools-select-tab`.
 
@@ -34,7 +33,7 @@ page tabs (src/pages/systools/tabs/*)
             └─ systools-core/src/commands.rs      thin façade
                  ├─ storage/analysis, duplicates, large_files, index
                  ├─ applications/uninstall, leftovers
-                 ├─ startup, system_settings
+                 ├─ system_settings
                  ├─ filesystem (permanent delete, exclusions)
                  └─ platform/  ── trait Platform ── WindowsPlatform (only impl)
 ```
@@ -60,29 +59,28 @@ systools_analysis_scan { path, refresh, excludedPaths, excludedNames, scanMode }
 
 ## Commands
 
-| Group | Commands |
-| --- | --- |
-| Analysis | `systools_analysis_scan`, `_cancel`, `_remainder_list`, `_remainder_release`, `_export`, `_delete_entries` |
-| Duplicates | `systools_duplicates_scan`, `_cancel`, `_page`, `_delete` |
-| Large files | `systools_large_files_scan`, `_filter`, `_cancel`, `_delete` |
-| Optimize | `systools_system_settings_scan`, `_cancel_scan`, `_prepare_change`, `_execute_change` |
-| Startup | `systools_startup_scan`, `_cancel_scan`, `_prepare_change`, `_execute_change`, `_cancel_change` |
+| Group                   | Commands                                                                                                                                                                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Analysis                | `systools_analysis_scan`, `_cancel`, `_remainder_list`, `_remainder_release`, `_export`, `_delete_entries`                                                                                                                                |
+| Duplicates              | `systools_duplicates_scan`, `_cancel`, `_page`, `_delete`                                                                                                                                                                                 |
+| Large files             | `systools_large_files_scan`, `_filter`, `_cancel`, `_delete`                                                                                                                                                                              |
+| Optimize                | `systools_system_settings_scan`, `_cancel_scan`, `_prepare_change`, `_execute_change`                                                                                                                                                     |
 | Uninstall and leftovers | `systools_uninstall_scan`, `_cancel_scan`, `_describe_identity`, `_close_applications`, `_prepare_batch`, `_execute_batch`, `_cancel_execution`, `_remove_record`, `_open_windows_apps`, `systools_leftovers_scan`, `_execute`, `_cancel` |
-| Shared | `systools_volumes_list`, `_system_disk`, `_filter_directory_paths`, `_reveal_in_file_manager`, `_open_*_entry`, `_file_icons`, `_application_icons` |
-| Preferences | `systools_prefs_get`, `systools_prefs_set` |
+| Shared                  | `systools_volumes_list`, `_system_disk`, `_filter_directory_paths`, `_reveal_in_file_manager`, `_open_*_entry`, `_file_icons`, `_application_icons`                                                                                       |
+| Preferences             | `systools_prefs_get`, `systools_prefs_set`                                                                                                                                                                                                |
 
 **Every mutation is a plan.** `scan` observes, `prepare_change` compiles a plan
 with an expiry and a per-item skip list, `execute_change` applies it by plan id.
-A startup plan expires after five minutes, and an item that changed since the scan
-is skipped rather than forced through.
+A plan expires after five minutes, and an item that changed since the scan is
+skipped rather than forced through.
 
 ## Elevation
 
 Operations that need administrator rights — machine-scope settings, services,
 scheduled tasks, machine-wide uninstall, registration removal — are performed by
 the same executable relaunched elevated with
-`--systools-elevation-helper` (or `--systools-startup-helper`,
-`--systools-system-settings-helper`, `--systools-application-record-helper`).
+`--systools-elevation-helper` (or `--systools-system-settings-helper`,
+`--systools-application-record-helper`).
 Those flags are handled before Tauri initialises, so the helper never opens a
 window.
 
@@ -151,15 +149,6 @@ registry path from the user. Before the first change the ledger records the
 original and optimized values, and a restore is only offered while the live value
 still matches the ledger.
 
-**Startup.** Seven sources: per-user Run, per-user startup folder, common startup
-folder, scheduled tasks, services, packaged startup tasks, and an advanced
-autoruns pass. Every item carries a capability — toggleable, elevation required,
-remove only, system managed, policy managed, or view only — and changes are queued
-in the UI, compiled into a plan, applied, then re-read to report a verified state.
-The list is one row per owning application, hides system-managed services until
-**Show system startup items** is ticked, and filters by enabled, disabled and
-leftovers.
-
 **Applications and leftovers.** The inventory merges registry, MSI, Appx, winget,
 Steam, Scoop and Chocolatey registrations. Uninstalling supports silent,
 interactive and external-client execution, a dry run, and records history. The
@@ -191,15 +180,14 @@ anything behind a link are refused as targets.
 
 ## Troubleshooting
 
-| Symptom | Likely cause |
-| --- | --- |
-| "not allowed by ACL" on any `systools_*` call | Missing from `build.rs` or `capabilities/default.json` |
-| A second window never appears | By design — the one window is reused and told which tab to show |
-| The window always opens on 启动项 | `?tab=` is missing or not one of the six keys |
-| A startup toggle is silently skipped | The plan skipped it: elevation required, catalogue expired (5 min), or the item changed |
-| Optimize says the change cannot be restored | The ledger is missing or the live value no longer matches the original |
-| Analysis totals dwarf Explorer's | `Standard` mode counts allocated bytes and includes protected system folders |
-| A scan hangs on a cloud folder | A placeholder attribute or reparse point was not short-circuited |
-| "persistenceFailed" when saving preferences | The data directory is not writable |
-| Duplicate scans are slow every launch | The hash cache is in memory only |
-| Delete refuses with "Windows manages this file" | A page or hibernation file was selected |
+| Symptom                                         | Likely cause                                                                 |
+| ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| "not allowed by ACL" on any `systools_*` call   | Missing from `build.rs` or `capabilities/default.json`                       |
+| A second window never appears                   | By design — the one window is reused and told which tab to show              |
+| The window always opens on 卸载与残留           | `?tab=` is missing or not one of the five keys                               |
+| Optimize says the change cannot be restored     | The ledger is missing or the live value no longer matches the original       |
+| Analysis totals dwarf Explorer's                | `Standard` mode counts allocated bytes and includes protected system folders |
+| A scan hangs on a cloud folder                  | A placeholder attribute or reparse point was not short-circuited             |
+| "persistenceFailed" when saving preferences     | The data directory is not writable                                           |
+| Duplicate scans are slow every launch           | The hash cache is in memory only                                             |
+| Delete refuses with "Windows manages this file" | A page or hibernation file was selected                                      |

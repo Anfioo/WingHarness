@@ -16,18 +16,20 @@ Both are listed as reference-only in
 
 | Route | Renders |
 | --- | --- |
-| `/archive` | The page: toolbar, drop zone, task list, console, settings sheet, compression dialog |
+| `/archive` | The page: toolbar, drop zone, task list, console and compression dialog |
 
 | Path | Responsibility |
 | --- | --- |
-| `src/pages/archive/index.tsx` | Page shell; assembles the toolbar, the drop zone, the task list and console, and the two overlays |
+| `src/pages/archive/index.tsx` | Page shell; assembles the toolbar, the drop zone, the task list and console, and the compression dialog |
+| `src/windows/settings/archive-section.tsx` | The archive partition of the Settings window; renders the same settings form |
 | `src/components/archive/` | `add-toolbar`, `drop-zone`, `task-list`, `task-card`, `console-panel`, `settings-panel`, `compress-dialog`, `integration-section` |
 | `src/hooks/use-archive-tasks.ts` | Module-level task store: snapshot, the three event subscriptions, launch drain and the task actions |
 | `src/hooks/use-archive-settings.ts` | Settings, tool status and integration state; a save reads the persisted document before merging so a stale snapshot cannot overwrite a newer value |
-| `src/hooks/use-archive-ui.ts` | Module-level UI state for the settings sheet, the compression dialog and the console |
-| `src/commands/services/archive/` | Typed wrappers over the sixteen `archive_*` commands and their DTOs |
+| `src/hooks/use-archive-ui.ts` | Module-level UI state for the compression dialog and the console |
+| `src/commands/services/archive/` | Typed wrappers over the seventeen `archive_*` commands and their DTOs |
 | `src/i18n/locales/archive/` | The `archive.*` namespace, English and Chinese, key-for-key identical |
 | `src-tauri/archive-core/src/` | `detect`, `store`, `queue`, `extract`, `compress`, `formats`, `targets`, `launch`, `integration`, `proc`, `trash` |
+| `src-tauri/resources/archive-icons/` | One `.ico` per archive format, bundled into the installer for the Explorer file icons |
 | `src-tauri/windows/installer-hooks.nsh` | `NSIS_HOOK_PREUNINSTALL`: removes every HKCU key the integration writes |
 
 There is no `standalonePaths` entry and no window record: everything happens in
@@ -42,7 +44,6 @@ the main window, and the sidebar group is the existing `workspace`.
 ├── drop zone     whole-page drop target, wraps the list and the console
 │   ├── task list  empty state, batch actions, one card per task
 │   └── console    the selected task's log ring, collapsed to a header
-├── settings sheet
 └── compression dialog
 ```
 
@@ -67,11 +68,12 @@ the main window, and the sidebar group is the existing `workspace`.
 - **Console** — the selected task's last 500 lines, followed while scrolled to
   the bottom. **Clear** hides lines locally from the highest sequence number
   already shown; the engine's ring is untouched, so the next line still appears.
-- **Settings sheet** — 7-Zip path (empty means auto-detect), **Detect again**,
-  double-click mode, the default `extract-to` directory, nested extraction,
-  single-subfolder flatten, concurrency, compression level, threads, and the
-  Explorer integration switch. A failed integration toggle rolls the switch
-  back and shows the error.
+- **Settings** — the archive partition of the system Settings window, opened by
+  the toolbar's gear or from the Settings sidebar. It holds 7-Zip path (empty
+  means auto-detect), **Detect again**, double-click mode, the default
+  `extract-to` directory, nested extraction, single-subfolder flatten,
+  concurrency, compression level, threads, and the Explorer integration switch.
+  A failed integration toggle rolls the switch back and shows the error.
 - **Compression dialog** — source list with its own Add files / Add folder,
   format, level, threads, optional password with confirmation, and output path.
   The dialog validates locally (compound suffix, output suffix, stream input
@@ -229,11 +231,22 @@ same-name file is renamed (`name_1.ext`) instead of overwritten or skipped.
 
 File association (Open with):
 
-- ProgID `HKCU\Software\Classes\WingHarness.Archive` — default value
-  `WingHarness Archive`, `DefaultIcon` `"<exe>",0`, `shell\open\command`
-  `"<exe>" "%1"`.
-- For each of the eight extensions, the value `WingHarness.Archive` under
-  `.<ext>\OpenWithProgids` (an empty `REG_SZ`).
+- `HKCU\Software\Classes\WingHarness.Archive` — the fallback ProgID: default
+  value `WingHarness Archive`, `DefaultIcon` `"<exe>",0`, `shell\open\command`
+  `"<exe>" "%1"`. The status check reads this key.
+- One ProgID per extension, `HKCU\Software\Classes\WingHarness.Archive.<ext>` —
+  default value `WingHarness Archive`, `DefaultIcon` pointing at that format's
+  own icon, `shell\open\command` `"<exe>" "%1"`. The eight `.ico` files live in
+  `src-tauri/resources/archive-icons/` and are bundled under
+  `$RESOURCES/resources/archive-icons/`; the manifest resolves that folder from
+  the executable's own directory, never a hard-coded drive. A build without the
+  resources (a dev build, or an incomplete install) falls back to `"<exe>",0`.
+- For each of the eight extensions, the value `WingHarness.Archive.<ext>` under
+  `.<ext>\OpenWithProgids` (an empty `REG_SZ`). Enabling also removes the shared
+  `WingHarness.Archive` value an older release wrote there, so the "Open with"
+  list does not show the app twice. The switch alone never writes
+  `.<ext>\DefaultIcon` or a default value on `.<ext>`; the associate action
+  below does.
 - `HKCU\Software\Classes\Applications\wingharness.exe` — `FriendlyAppName`,
   `DefaultIcon`, `shell\open\command`, and a `SupportedTypes\.<ext>` entry for
   each extension, so the Open-with list shows the app name stably.
@@ -241,21 +254,46 @@ File association (Open with):
 `UserChoice` is never written: the default application stays the user's choice,
 and the page only opens Windows' *Default apps* settings.
 
+**Associate archive files** — the button in the integration section turns the
+integration on, then writes two things for every extension: the `.<ext>` default
+ProgID (the per-user default handler) and `.<ext>\DefaultIcon` pointing at that
+format's icon. The icon is what makes Explorer show the per-format picture even
+when Windows has not been told a default application; on an extension whose
+`UserChoice` names another app, that app's icon still wins. The previous values
+are recorded once under `WingHarness.Archive\Associations` (an empty value means
+there was none). Turning the integration off, or uninstalling, restores them,
+but only values that still match what this action wrote; a handler or icon the
+user changed later is left alone. Windows' `UserChoice` always wins over the
+extension default, so the *default application* changes only for a format the
+user confirms in *Default apps*; the icon does not need that confirmation.
+
+Upgrading from a release that registered only the shared `WingHarness.Archive`:
+the extension values are replaced the next time the keys are written (toggling
+the integration on, or the startup rewrite). Explorer then shows each format's
+icon once the user's `UserChoice` names the format ProgID. A `UserChoice` that
+still names the old shared ProgID keeps showing the executable's icon until the
+user picks WingHarness again for that extension in *Default apps*. That value is
+hash-protected and belongs to the user, so the app never rewrites it. Icon
+caches can outlive `SHChangeNotify`; if an icon does not change, restart Explorer
+or sign out and back in.
+
 Lifecycle:
 
 - **On** — write all keys, verify the ProgID and a verb read back, persist
   `integrationEnabled = true`, then call `SHChangeNotify(SHCNE_ASSOCCHANGED)`.
   A failed write rolls the keys back.
-- **Off** — remove the same list (including the `OpenWithProgids` **values** and
-  the `Applications` tree), persist `false`, then `SHChangeNotify`.
+- **Off** — restore the extension defaults the associate action replaced, then
+  remove the same list (including the `OpenWithProgids` **values** and the
+  `Applications` tree), persist `false`, then `SHChangeNotify`.
 - **Startup** — when `integrationEnabled` is true the keys are rewritten
   best-effort, so an upgrade or reinstall that ran the uninstall hook cannot
   silently lose them.
-- **Uninstall** — `installer-hooks.nsh` removes the same list, key for key. A
-  test compares the hook and the runtime manifest in both directions.
-- **Status** — enabled means the ProgID's open command and at least one verb can
-  be read back; a partially written set reads as disabled. Other platforms
-  report `supported: false`.
+- **Uninstall** — `installer-hooks.nsh` removes the same list, key for key,
+  after restoring the association backups. A test compares the hook and the
+  runtime manifest in both directions.
+- **Status** — enabled means the fallback ProgID's open command, every format
+  ProgID's open command and at least one verb can be read back; a partially
+  written set reads as disabled. Other platforms report `supported: false`.
 
 ## Double-click and launches
 

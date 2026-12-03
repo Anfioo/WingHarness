@@ -7,6 +7,7 @@ import type { Connection, ProcessRow } from "@/commands";
 import { Badge } from "@/components/ui/badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { connectionEndpoint, connectionKey } from "@/hooks/use-task-manager-connections";
+import type { ConnectionRow } from "@/lib/task-manager/connection-rows";
 import { processLabel } from "@/lib/task-manager/process-identity";
 import { cn } from "@/lib/utils";
 import { ConnectionsContextMenu } from "./connections-context-menu";
@@ -48,13 +49,17 @@ export function ConnectionsTable({
   rows,
   processes,
   serviceReady,
+  pinnedPorts,
+  onTogglePin,
   onReveal,
   onKill,
   onClose,
 }: {
-  rows: Connection[];
+  rows: ConnectionRow[];
   processes: ReadonlyMap<number, ProcessRow>;
   serviceReady: boolean;
+  pinnedPorts: ReadonlySet<number>;
+  onTogglePin: (port: number) => void;
   onReveal: (connection: Connection) => void;
   onKill: (connection: Connection, process: ProcessRow) => void;
   onClose: (connection: Connection) => void;
@@ -115,14 +120,13 @@ export function ConnectionsTable({
         </div>
 
         {sorted.map((connection) => {
-          const process = processes.get(connection.pid);
-          const local = connectionEndpoint(
-            connection.localAddress,
-            connection.localPort,
-            connection.ipv6
-          );
+          const placeholder = connection.placeholder === true;
+          const process = placeholder ? undefined : processes.get(connection.pid);
+          const local = placeholder
+            ? `*:${connection.localPort}`
+            : connectionEndpoint(connection.localAddress, connection.localPort, connection.ipv6);
           const remote =
-            connection.remoteAddress === null
+            placeholder || connection.remoteAddress === null
               ? "—"
               : connectionEndpoint(
                   connection.remoteAddress,
@@ -135,6 +139,8 @@ export function ConnectionsTable({
               connection={connection}
               process={process}
               serviceReady={serviceReady}
+              pinned={pinnedPorts.has(connection.localPort)}
+              onTogglePin={onTogglePin}
               onReveal={onReveal}
               onKill={onKill}
               onClose={onClose}
@@ -151,32 +157,44 @@ export function ConnectionsTable({
                   ) : (
                     <span className="bg-muted size-4 shrink-0 rounded" aria-hidden />
                   )}
-                  <span className="truncate" title={process ? processLabel(process) : undefined}>
-                    {process ? processLabel(process) : `PID ${connection.pid}`}
+                  <span
+                    className={cn("truncate", placeholder && "text-muted-foreground")}
+                    title={process ? processLabel(process) : undefined}
+                  >
+                    {placeholder ? "—" : process ? processLabel(process) : `PID ${connection.pid}`}
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
-                  <span>{t(`taskManager.connections.protocol.${connection.protocol}`)}</span>
-                  {connection.ipv6 && (
+                  <span className={cn(placeholder && "text-muted-foreground")}>
+                    {placeholder
+                      ? "—"
+                      : t(`taskManager.connections.protocol.${connection.protocol}`)}
+                  </span>
+                  {!placeholder && connection.ipv6 && (
                     <Badge variant="secondary" className="px-1 py-0 text-[10px] font-normal">
                       {t("taskManager.connections.protocol.ipv6")}
                     </Badge>
                   )}
                 </div>
-                <span className="truncate font-mono" title={local}>
+                <span
+                  className={cn("truncate font-mono", placeholder && "text-muted-foreground")}
+                  title={placeholder ? t("taskManager.connections.hints.notListening") : local}
+                >
                   {local}
                 </span>
                 <span
                   className={cn(
                     "truncate font-mono",
-                    connection.remoteAddress === null && "text-muted-foreground"
+                    (placeholder || connection.remoteAddress === null) && "text-muted-foreground"
                   )}
                   title={remote}
                 >
                   {remote}
                 </span>
-                <ConnectionsStatus state={connection.state} />
-                <span className="text-muted-foreground text-right font-mono">{connection.pid}</span>
+                <ConnectionsStatus state={connection.state} placeholder={placeholder} />
+                <span className="text-muted-foreground text-right font-mono">
+                  {placeholder ? "—" : connection.pid}
+                </span>
               </div>
             </ConnectionsContextMenu>
           );

@@ -74,7 +74,7 @@ export function VaultEntryDialog({ entry, value, open, onSave, onClose }: VaultE
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !busy && close()}>
-      <DialogContent>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("vault.entry.edit")}</DialogTitle>
           <DialogDescription>

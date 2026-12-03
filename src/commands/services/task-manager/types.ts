@@ -22,6 +22,8 @@ export type ArgusSettings = {
   backgroundMonitoring: boolean;
   /** Background sampling interval, 1000–60000 ms. */
   backgroundIntervalMs: number;
+  /** Local ports shown by the Favorites filter, 1–65535. */
+  pinnedPorts: number[];
 };
 
 /** One program that starts at logon. */

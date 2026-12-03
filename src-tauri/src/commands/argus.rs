@@ -213,6 +213,26 @@ pub fn argus_set_background_monitoring(
     Ok(settings)
 }
 
+/// Replaces the favorite ports shown by the connections tab. Only settings
+/// change: the sampler's interval and background mode stay as they are.
+#[tauri::command]
+pub fn argus_set_pinned_ports(
+    app: tauri::AppHandle,
+    state: State<'_, ArgusState>,
+    ports: Vec<u16>,
+) -> Result<ArgusSettings, ArgusError> {
+    let settings = {
+        let mut settings = state.settings().clone();
+        settings.pinned_ports = ports;
+        settings.clamped()
+    };
+    let settings = store::set(settings)?;
+    *state.settings() = settings.clone();
+    app.emit("argus-settings-changed", &settings)
+        .map_err(|error| ArgusError::internal(format!("Could not broadcast settings: {error}")))?;
+    Ok(settings)
+}
+
 #[tauri::command(async)]
 pub fn argus_process_details(pid: u32) -> Result<ProcessDetails, ArgusError> {
     if !details::exists(pid) {

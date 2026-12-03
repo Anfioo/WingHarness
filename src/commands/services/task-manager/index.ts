@@ -131,6 +131,11 @@ export function argusSetBackgroundMonitoring(enabled: boolean): Promise<ArgusSet
   });
 }
 
+/** Replaces the favorite ports; returns the normalized settings. */
+export function argusSetPinnedPorts(ports: number[]): Promise<ArgusSettings> {
+  return invokeCommand<{ ports: number[] }, ArgusSettings>("argus_set_pinned_ports", { ports });
+}
+
 export function argusProcessDetails(pid: number): Promise<ProcessDetails> {
   return invokeCommand<{ pid: number }, ProcessDetails>("argus_process_details", { pid });
 }

@@ -18,9 +18,8 @@ AGPL-3.0-only combined work under GPLv3 §13.
 ## Divergences at import
 
 - Windows only: the macOS and Linux code paths were not carried over.
-- Disk analysis, duplicate/large-file cleanup, startup items, application
-  uninstall and system settings were kept; unrelated MangoDisk features were
-  not.
+- Disk analysis, duplicate/large-file cleanup, application uninstall and
+  system settings were kept; unrelated MangoDisk features were not.
 - The frontend is a React rewrite for this app's shell, not a copy of
   MangoDisk's Vue pages.
 

@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   archiveErrorKey,
+  archiveIntegrationAssociate,
   archiveIntegrationSet,
   archiveIntegrationStatus,
   archiveSettingsGet,
@@ -27,6 +28,8 @@ export type ArchiveSettingsStore = {
   save(patch: Partial<ArchiveSettings>): Promise<void>;
   reprobe(): Promise<void>;
   setIntegration(enabled: boolean): Promise<void>;
+  /** Register WingHarness as the default handler; null when the write failed. */
+  associate(): Promise<ArchiveIntegrationStatus | null>;
 };
 
 export function useArchiveSettings(): ArchiveSettingsStore {
@@ -124,9 +127,42 @@ export function useArchiveSettings(): ArchiveSettingsStore {
     }
   }, []);
 
+  const associate = useCallback(async () => {
+    try {
+      const status = await archiveIntegrationAssociate();
+      // The action also turns the integration on and persists that, so both
+      // documents are re-read rather than patched locally.
+      const [nextSettings, nextIntegration] = await Promise.all([
+        archiveSettingsGet(),
+        archiveIntegrationStatus(),
+      ]);
+      if (!mounted.current) return status;
+      settingsRef.current = nextSettings;
+      setSettings(nextSettings);
+      setIntegrationStatus(nextIntegration);
+      setError(null);
+      return status;
+    } catch (failure) {
+      if (!mounted.current) return null;
+      setError(archiveErrorKey(failure));
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     void reload();
   }, [reload]);
 
-  return { settings, tool, integration, loading, error, reload, save, reprobe, setIntegration };
+  return {
+    settings,
+    tool,
+    integration,
+    loading,
+    error,
+    reload,
+    save,
+    reprobe,
+    setIntegration,
+    associate,
+  };
 }

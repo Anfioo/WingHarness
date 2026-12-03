@@ -1,4 +1,4 @@
-// The archive settings sheet: the 7-Zip path and tool status, the double-click
+// The archive settings form: the 7-Zip path and tool status, the double-click
 // behaviour, extraction defaults and the performance knobs. Every field is a
 // draft; one Save button writes the whole patch, so a half-made change is never
 // persisted and a rejected save leaves the draft on screen.
@@ -13,12 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useArchiveSettings } from "@/hooks/use-archive-settings";
-import { useArchiveUi } from "@/hooks/use-archive-ui";
 import { cn } from "@/lib/utils";
 import { ArchiveIntegrationSection } from "./integration-section";
 
@@ -73,7 +71,6 @@ function clampField(raw: string, fallback: number, min: number, max: number): nu
 export function ArchiveSettingsPanel() {
   const { t } = useAppTranslation();
   const { settings, tool, loading, error, save, reprobe } = useArchiveSettings();
-  const { settingsOpen, setSettingsOpen } = useArchiveUi();
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveTick, setSaveTick] = useState(0);
@@ -87,12 +84,9 @@ export function ArchiveSettingsPanel() {
   const levelId = useId();
   const threadsId = useId();
 
-  // Reopening the sheet starts from the stored document; edits made since the
-  // last save are deliberately discarded.
   useEffect(() => {
-    if (!settingsOpen) return;
     setDraft(settings ? draftFrom(settings) : null);
-  }, [settingsOpen, settings]);
+  }, [settings]);
 
   // `save` reports through the hook's `error`; the tick marks the attempt so a
   // repeated failure still surfaces a second toast.
@@ -184,227 +178,209 @@ export function ArchiveSettingsPanel() {
           : t("archive.errors.tool-unavailable");
 
   return (
-    <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>{t("archive.settings.title")}</SheetTitle>
-        </SheetHeader>
+    <div className="w-full min-w-0 space-y-5">
+      {error && (
+        <p className="text-destructive text-sm" role="alert">
+          {t(error)}
+        </p>
+      )}
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
-          {error && (
-            <p className="text-destructive text-sm" role="alert">
-              {t(error)}
-            </p>
-          )}
+      {loading && draft === null ? (
+        <div className="space-y-3">
+          {[0, 1, 2, 3].map((index) => (
+            <Skeleton key={index} className="h-10 w-full" />
+          ))}
+        </div>
+      ) : (
+        draft && (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor={toolId}>{t("archive.settings.toolPath")}</Label>
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
+                <Input
+                  id={toolId}
+                  value={draft.toolPath}
+                  placeholder={t("archive.settings.autoDetect")}
+                  onChange={(event) => update({ toolPath: event.target.value })}
+                  className="min-w-0 flex-1 font-mono text-xs"
+                />
+                <Button type="button" variant="outline" onClick={() => void browseTool()}>
+                  <FolderOpen />
+                  {t("archive.settings.browse")}
+                </Button>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => void detect()}
+                >
+                  <RefreshCw />
+                  {t("archive.tool.reprobe")}
+                </Button>
+              </div>
 
-          {loading && draft === null ? (
-            <div className="space-y-3">
-              {[0, 1, 2, 3].map((index) => (
-                <Skeleton key={index} className="h-10 w-full" />
-              ))}
-            </div>
-          ) : (
-            draft && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor={toolId}>{t("archive.settings.toolPath")}</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id={toolId}
-                      value={draft.toolPath}
-                      placeholder={t("archive.settings.autoDetect")}
-                      onChange={(event) => update({ toolPath: event.target.value })}
-                      className="font-mono text-xs"
-                    />
-                    <Button type="button" variant="outline" onClick={() => void browseTool()}>
-                      <FolderOpen />
-                      {t("archive.settings.browse")}
-                    </Button>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={saving}
-                      onClick={() => void detect()}
-                    >
-                      <RefreshCw />
-                      {t("archive.tool.reprobe")}
-                    </Button>
-                  </div>
-
-                  <div className="rounded-md border p-3 text-sm">
-                    {tool === null ? (
-                      <Skeleton className="h-4 w-40" />
-                    ) : (
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={cn(
-                              "size-2 shrink-0 rounded-full",
-                              toolReady ? "bg-emerald-500" : "bg-destructive"
-                            )}
-                          />
-                          <span className="font-medium">{toolLabel}</span>
-                        </div>
-                        {tool.version && (
-                          <p className="text-muted-foreground text-xs">
-                            {t("archive.tool.version", { version: tool.version })}
-                          </p>
+              <div className="rounded-md border p-3 text-sm">
+                {tool === null ? (
+                  <Skeleton className="h-4 w-40" />
+                ) : (
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "size-2 shrink-0 rounded-full",
+                          toolReady ? "bg-emerald-500" : "bg-destructive"
                         )}
-                        {tool.path && (
-                          <p
-                            className="text-muted-foreground truncate font-mono text-xs"
-                            title={tool.path}
-                          >
-                            {t("archive.tool.path")}: {tool.path}
-                          </p>
-                        )}
-                        {tool.source && (
-                          <p className="text-muted-foreground text-xs">
-                            {t(`archive.tool.source.${tool.source}`)}
-                          </p>
-                        )}
-                        {!tool.minimumOk && (
-                          <p className="text-xs">{t("archive.tool.installGuide")}</p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <Separator />
-
-                <div className="space-y-2">
-                  <span className="text-sm font-medium">
-                    {t("archive.settings.doubleClickMode")}
-                  </span>
-                  <RadioGroup
-                    value={draft.doubleClickMode}
-                    onValueChange={(value) =>
-                      update({ doubleClickMode: value as ArchiveDoubleClickMode })
-                    }
-                    aria-label={t("archive.settings.doubleClickMode")}
-                  >
-                    {DOUBLE_CLICK_MODES.map((mode) => {
-                      const id = `archive-mode-${mode}`;
-                      return (
-                        <div key={mode} className="flex items-center gap-2">
-                          <RadioGroupItem value={mode} id={id} />
-                          <Label htmlFor={id}>
-                            {t(`archive.settings.modes.${MODE_LABEL_KEY[mode]}`)}
-                          </Label>
-                        </div>
-                      );
-                    })}
-                  </RadioGroup>
-                </div>
-
-                {draft.doubleClickMode === "extract-to" && (
-                  <div className="space-y-2">
-                    <Label htmlFor={directoryId}>{t("archive.settings.extractToDirectory")}</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id={directoryId}
-                        readOnly
-                        value={draft.extractToDirectory}
-                        placeholder={t("archive.settings.autoDetect")}
-                        className="font-mono text-xs"
                       />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => void browseDirectory()}
-                      >
-                        <FolderOpen />
-                        {t("archive.settings.browse")}
-                      </Button>
+                      <span className="font-medium">{toolLabel}</span>
                     </div>
-                    <p className="text-muted-foreground text-xs">
-                      {t("archive.settings.extractToDirectoryHint")}
-                    </p>
+                    {tool.version && (
+                      <p className="text-muted-foreground text-xs">
+                        {t("archive.tool.version", { version: tool.version })}
+                      </p>
+                    )}
+                    {tool.path && (
+                      <p
+                        className="text-muted-foreground truncate font-mono text-xs"
+                        title={tool.path}
+                      >
+                        {t("archive.tool.path")}: {tool.path}
+                      </p>
+                    )}
+                    {tool.source && (
+                      <p className="text-muted-foreground text-xs">
+                        {t(`archive.tool.source.${tool.source}`)}
+                      </p>
+                    )}
+                    {!tool.minimumOk && <p className="text-xs">{t("archive.tool.installGuide")}</p>}
                   </div>
                 )}
+              </div>
+            </div>
 
-                <Separator />
+            <Separator />
 
-                <div className="flex items-center justify-between gap-3">
-                  <Label htmlFor={nestedId}>{t("archive.settings.nested")}</Label>
-                  <Switch
-                    id={nestedId}
-                    checked={draft.nestedExtraction}
-                    onCheckedChange={(checked) => update({ nestedExtraction: checked })}
+            <div className="space-y-2">
+              <span className="text-sm font-medium">{t("archive.settings.doubleClickMode")}</span>
+              <RadioGroup
+                value={draft.doubleClickMode}
+                onValueChange={(value) =>
+                  update({ doubleClickMode: value as ArchiveDoubleClickMode })
+                }
+                aria-label={t("archive.settings.doubleClickMode")}
+              >
+                {DOUBLE_CLICK_MODES.map((mode) => {
+                  const id = `archive-mode-${mode}`;
+                  return (
+                    <div key={mode} className="flex items-center gap-2">
+                      <RadioGroupItem value={mode} id={id} />
+                      <Label htmlFor={id}>
+                        {t(`archive.settings.modes.${MODE_LABEL_KEY[mode]}`)}
+                      </Label>
+                    </div>
+                  );
+                })}
+              </RadioGroup>
+            </div>
+
+            {draft.doubleClickMode === "extract-to" && (
+              <div className="space-y-2">
+                <Label htmlFor={directoryId}>{t("archive.settings.extractToDirectory")}</Label>
+                <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
+                  <Input
+                    id={directoryId}
+                    readOnly
+                    value={draft.extractToDirectory}
+                    placeholder={t("archive.settings.autoDetect")}
+                    className="min-w-0 flex-1 font-mono text-xs"
                   />
+                  <Button type="button" variant="outline" onClick={() => void browseDirectory()}>
+                    <FolderOpen />
+                    {t("archive.settings.browse")}
+                  </Button>
                 </div>
-                <div className="flex items-center justify-between gap-3">
-                  <Label htmlFor={flattenId}>{t("archive.settings.flatten")}</Label>
-                  <Switch
-                    id={flattenId}
-                    checked={draft.flattenSingleSubdir}
-                    onCheckedChange={(checked) => update({ flattenSingleSubdir: checked })}
-                  />
-                </div>
+                <p className="text-muted-foreground text-xs">
+                  {t("archive.settings.extractToDirectoryHint")}
+                </p>
+              </div>
+            )}
 
-                <Separator />
+            <Separator />
 
-                <div className="space-y-4">
-                  <div className="grid grid-cols-[1fr_auto] items-center gap-3">
-                    <Label htmlFor={concurrencyId}>{t("archive.settings.concurrency")}</Label>
-                    <Input
-                      id={concurrencyId}
-                      type="number"
-                      inputMode="numeric"
-                      min={MIN_CONCURRENCY}
-                      max={MAX_CONCURRENCY}
-                      value={draft.concurrency}
-                      onChange={(event) => update({ concurrency: event.target.value })}
-                      className="w-24"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[1fr_auto] items-center gap-3">
-                    <Label htmlFor={levelId}>{t("archive.settings.compressionLevel")}</Label>
-                    <Input
-                      id={levelId}
-                      type="number"
-                      inputMode="numeric"
-                      min={MIN_LEVEL}
-                      max={MAX_LEVEL}
-                      value={draft.compressionLevel}
-                      onChange={(event) => update({ compressionLevel: event.target.value })}
-                      className="w-24"
-                    />
-                  </div>
-                  <div className="grid grid-cols-[1fr_auto] items-center gap-3">
-                    <Label htmlFor={threadsId}>{t("archive.compress.threads")}</Label>
-                    <Input
-                      id={threadsId}
-                      type="number"
-                      inputMode="numeric"
-                      min={MIN_THREADS}
-                      max={MAX_THREADS}
-                      value={draft.threads}
-                      placeholder={t("archive.compress.threadsHint")}
-                      onChange={(event) => update({ threads: event.target.value })}
-                      className="w-24"
-                    />
-                  </div>
-                </div>
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor={nestedId}>{t("archive.settings.nested")}</Label>
+              <Switch
+                id={nestedId}
+                checked={draft.nestedExtraction}
+                onCheckedChange={(checked) => update({ nestedExtraction: checked })}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor={flattenId}>{t("archive.settings.flatten")}</Label>
+              <Switch
+                id={flattenId}
+                checked={draft.flattenSingleSubdir}
+                onCheckedChange={(checked) => update({ flattenSingleSubdir: checked })}
+              />
+            </div>
 
-                <Separator />
+            <Separator />
 
-                <ArchiveIntegrationSection />
-              </>
-            )
-          )}
-        </div>
+            <div className="space-y-4">
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                <Label htmlFor={concurrencyId}>{t("archive.settings.concurrency")}</Label>
+                <Input
+                  id={concurrencyId}
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_CONCURRENCY}
+                  max={MAX_CONCURRENCY}
+                  value={draft.concurrency}
+                  onChange={(event) => update({ concurrency: event.target.value })}
+                  className="w-full sm:w-24"
+                />
+              </div>
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                <Label htmlFor={levelId}>{t("archive.settings.compressionLevel")}</Label>
+                <Input
+                  id={levelId}
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_LEVEL}
+                  max={MAX_LEVEL}
+                  value={draft.compressionLevel}
+                  onChange={(event) => update({ compressionLevel: event.target.value })}
+                  className="w-full sm:w-24"
+                />
+              </div>
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                <Label htmlFor={threadsId}>{t("archive.compress.threads")}</Label>
+                <Input
+                  id={threadsId}
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_THREADS}
+                  max={MAX_THREADS}
+                  value={draft.threads}
+                  placeholder={t("archive.compress.threadsHint")}
+                  onChange={(event) => update({ threads: event.target.value })}
+                  className="w-full sm:w-24"
+                />
+              </div>
+            </div>
 
-        <SheetFooter className="border-t">
-          <Button type="button" disabled={!draft || saving} onClick={() => void onSave()}>
-            {t("archive.settings.save")}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+            <Separator />
+
+            <ArchiveIntegrationSection />
+          </>
+        )
+      )}
+
+      <Button type="button" disabled={!draft || saving} onClick={() => void onSave()}>
+        {t("archive.settings.save")}
+      </Button>
+    </div>
   );
 }

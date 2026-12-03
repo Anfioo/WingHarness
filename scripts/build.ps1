@@ -57,9 +57,13 @@ if (-not [Uri]::IsWellFormedUriString($UpdaterEndpoint, [UriKind]::Absolute)) {
     throw "UpdaterEndpoint must be an absolute URL: $UpdaterEndpoint"
 }
 
-$pnpm = Get-Command "pnpm.cmd" -ErrorAction SilentlyContinue
+# Prefer the `pnpm` shim; some setups only expose the batch file.
+$pnpm = Get-Command "pnpm" -ErrorAction SilentlyContinue
 if ($null -eq $pnpm) {
-    throw "pnpm.cmd was not found. Install pnpm before building WingHarness."
+    $pnpm = Get-Command "pnpm.cmd" -ErrorAction SilentlyContinue
+}
+if ($null -eq $pnpm) {
+    throw "pnpm was not found. Install pnpm before building WingHarness."
 }
 
 $privateKey = Get-TauriSigningKey -Path $PrivateKeyPath -Name "Private key"

@@ -79,7 +79,7 @@ export function VaultChangePasswordDialog({
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && !busy && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("vault.changePassword.title")}</DialogTitle>
           <DialogDescription>{t("vault.setup.warning")}</DialogDescription>

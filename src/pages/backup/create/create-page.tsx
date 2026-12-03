@@ -96,7 +96,7 @@ export function BackupCreatePage() {
   };
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 pb-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-6">
       <TierPicker value={create.tier} onChange={create.setTier} disabled={create.busy} />
 
       <ItemList
@@ -119,7 +119,7 @@ export function BackupCreatePage() {
 
       <div className="space-y-1.5">
         <Label htmlFor="backup-output">{t("backup.create.output")}</Label>
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             id="backup-output"
             value={create.outputPath}
@@ -130,12 +130,16 @@ export function BackupCreatePage() {
           <Button
             type="button"
             variant="outline"
+            className="shrink-0"
             disabled={create.busy}
             onClick={() => void chooseOutput()}
           >
             {t("backup.create.choose")}
           </Button>
         </div>
+        {!create.outputPath.trim() && (
+          <p className="text-muted-foreground text-xs">{t("backup.create.outputRequired")}</p>
+        )}
       </div>
 
       {create.error && <p className="text-destructive text-sm">{t(create.error)}</p>}
@@ -179,7 +183,7 @@ export function BackupCreatePage() {
         open={restoreEntry !== null}
         onOpenChange={(open) => !open && setRestoreEntry(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{t("backup.restore.title")}</AlertDialogTitle>
             <AlertDialogDescription>{t("backup.restore.restartRequired")}</AlertDialogDescription>
@@ -197,7 +201,7 @@ export function BackupCreatePage() {
         open={forgetEntry !== null}
         onOpenChange={(open) => !open && setForgetEntry(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{t("backup.history.forget")}</AlertDialogTitle>
             <AlertDialogDescription>{t("backup.history.confirmForget")}</AlertDialogDescription>

@@ -79,8 +79,9 @@ ciphertext.
   opening the window still asks for the password once. "Lock and forget"
   (`vault_lock(forget = true)`) deletes the keychain entry.
 - **Password policy:** at least 12 characters, entered twice at setup. There is
-  no recovery key. If the OS keychain entry is gone and the password is
-  forgotten, the vault cannot be opened.
+  no recovery key: if the password is forgotten, the vault cannot be opened.
+  The remembered device key only saves entering the password; it cannot re-key
+  the vault. Changing the password always requires the current one.
 - **Locking** clears the key and every decrypted entry. Manual lock, the idle
   timer and application exit all call `vault_lock(false)`; only an explicit
   "forget this device" removes the keychain entry. The idle timeout is
@@ -161,12 +162,13 @@ user's own file.
 | Database | `hasSavedPassword` comes from the vault; the URL password segment is hidden. The badge and eye button open the vault window at the entry                                                                   | `db_set_password` writes the vault; saving a URL-only source moves any `user:password` into the vault and rewrites the URL without the password                  | Deleting a data source removes its entry         |
 | FRP      | `hasToken` / `hasSecretKey`; the UI masks both and shows the same badge and eye button                                                                                                                     | A token omitted or `null` is kept, an empty string clears it, a value replaces it; a secret tunnel's `secretKey` is kept when omitted and replaced when supplied | Deleting a profile or tunnel removes its entries |
 
-`frpc.toml` never contains a secret. The generated file references
-`{{ .Envs.WH_FRP_TOKEN }}` and `{{ .Envs.WH_FRP_SECRET_<n> }}`, and `frp_start` /
-`frp_verify` pass the values in the child process environment. A `frpc` older
-than the environment-template support (0.51+) fails `frpc verify` with
-`config-invalid` and the original output; the app does not fall back to writing
-the secret to disk.
+For a runtime that resolves environment templates (official `frpc`), the
+generated `frpc.toml` references `{{ .Envs.WH_FRP_TOKEN }}` and
+`{{ .Envs.WH_FRP_SECRET_<n> }}`, and `frp_start` / `frp_verify` pass the values
+in the child process environment. The NFrp client the runtime installer
+publishes does not resolve templates and sends the template text itself, so for
+that runtime the app writes the values into `frpc.toml` directly; the file stays
+in the per-profile directory under the user's own data directory.
 
 A batch "start all" in the main FRP page asks for the vault password before
 starting when any profile or tunnel actually has a stored secret. The tray
@@ -272,5 +274,5 @@ first start or by the repair script after the user confirms.
   Closing it ends viewing access but is not the same as locking the vault:
   module operations may keep using the remembered device key or the unlocked
   state until the idle timeout.
-- **The vault password** is unrecoverable once the OS keychain entry is gone;
-  the four modules' credentials then have to be re-entered.
+- **The vault password** is unrecoverable; forgetting it means the four
+  modules' credentials have to be re-entered.

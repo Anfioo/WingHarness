@@ -2,7 +2,7 @@
 	"$schema": "https://schema.tauri.app/config/2",
 	"productName": "WingHarness",
 	"mainBinaryName": "wingharness",
-	"version": "0.0.30",
+	"version": "0.0.35",
 	"identifier": "com.anfioo.wingharness",
 	"build": {
 		"beforeDevCommand": "pnpm dev",
@@ -69,7 +69,11 @@
 			}
 		],
 		"security": {
-			"csp": null
+			"csp": null,
+			"capabilities": [
+				"default",
+				"desktop-capability"
+			]
 		}
 	},
 	"bundle": {
@@ -92,6 +96,9 @@
 			"icons/128x128@2x.png",
 			"icons/icon.icns",
 			"icons/icon.ico"
+		],
+		"resources": [
+			"resources/archive-icons/*.ico"
 		]
 	}
 }

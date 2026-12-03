@@ -1,0 +1,10 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = """
+Allows the app to open the devdeck window and send page reports to it.
+
+Add it to the capability of the window that calls `startDevdeck()` or `openDevdeck()`.
+devdeck is a development tool: register the plugin only in debug builds, under `#[cfg(debug_assertions)]`.
+"""
+permissions = ["allow-open", "allow-report"]

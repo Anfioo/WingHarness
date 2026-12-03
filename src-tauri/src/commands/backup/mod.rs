@@ -24,7 +24,7 @@ use backup_core::create::{CreateHooks, CreateInput};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub mod inventory;
-use crate::commands::scoop::scoop_status;
+use crate::commands::scoop::{scoop_status, ScoopStatusView};
 
 /// The single task slot. The frontend reads a snapshot through
 /// `backup_status` when it remounts; the running task owns the cancel token.
@@ -147,18 +147,24 @@ fn scoop_root(target: &str, root: &str) -> Option<PathBuf> {
     None
 }
 
-fn backup_paths() -> Result<BackupPaths, BackupError> {
+/// The backup store directory. Cheap: unlike [`backup_paths`] it does not read
+/// the Scoop roots, so commands that only touch stored files avoid paying for a
+/// Scoop status read (a PowerShell launch plus one git summary per bucket).
+fn backup_dir() -> Result<PathBuf, BackupError> {
     if backup_core::paths::CONFIG_DIR.get().is_none() {
         return Err(BackupError::internal(
             "The backup data directory is unavailable.",
         ));
     }
-    let status = scoop_status();
+    Ok(crate::config::dir().join("backup"))
+}
+
+fn backup_paths_with(status: &ScoopStatusView) -> Result<BackupPaths, BackupError> {
     let home = backup_core::paths::home_dir();
     Ok(BackupPaths {
         data_dir: crate::config::dir(),
         default_dir: crate::config::default_dir(),
-        backup_dir: crate::config::dir().join("backup"),
+        backup_dir: backup_dir()?,
         home: home.clone(),
         downloads_dir: backup_core::paths::downloads_dir(),
         scoop_root: scoop_root(&status.target, &status.root),
@@ -168,6 +174,10 @@ fn backup_paths() -> Result<BackupPaths, BackupError> {
         mise_config: home.join(".config").join("mise").join("config.toml"),
         scoop_config: home.join(".config").join("scoop").join("config.json"),
     })
+}
+
+fn backup_paths() -> Result<BackupPaths, BackupError> {
+    backup_paths_with(&scoop_status())
 }
 
 fn restore_paths(project_root: Option<String>) -> Result<RestorePaths, BackupError> {
@@ -209,16 +219,29 @@ impl CreateHooks for CodegHooks {
 // ---------------------------------------------------------------------------
 
 /// Build the catalog plan for a tier. Reads sizes; never asks for a password.
+///
+/// The scan walks every source directory and asks the Scoop CLI for its
+/// inventory, so it runs on a blocking worker: a synchronous command would
+/// hold the main thread and freeze the window while the plan loads.
 #[tauri::command]
-pub fn backup_plan(input: BackupPlanInput) -> Result<BackupPlan, BackupError> {
-    let paths = backup_paths()?;
-    let plan_input = PlanInput {
-        tier: input.tier,
-        project_root: input.project_root,
-        paths,
-        scoop_inventory: inventory::scoop_inventory(),
-    };
-    backup_core::catalog::plan(&plan_input)
+pub async fn backup_plan(input: BackupPlanInput) -> Result<BackupPlan, BackupError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let status = scoop_status();
+        let paths = backup_paths_with(&status)?;
+        let plan_input = PlanInput {
+            tier: input.tier,
+            project_root: input.project_root,
+            paths,
+            scoop_inventory: inventory::scoop_inventory(&status),
+        };
+        backup_core::catalog::plan(&plan_input)
+    })
+    .await
+    .unwrap_or_else(|error| {
+        Err(BackupError::internal(format!(
+            "The backup plan task stopped unexpectedly: {error}"
+        )))
+    })
 }
 
 /// Run a create to completion. Progress, completion and failure travel as
@@ -228,7 +251,6 @@ pub async fn backup_create(
     app: AppHandle,
     input: BackupCreateInput,
 ) -> Result<BackupHistoryEntry, BackupError> {
-    let paths = backup_paths()?;
     let info = app_info(&app);
     let cancel = {
         let state = app.state::<BackupState>();
@@ -242,20 +264,24 @@ pub async fn backup_create(
     let _ = app.emit("backup:quiesce", serde_json::json!({ "reason": "create" }));
     tokio::time::sleep(Duration::from_secs(1)).await;
 
-    let create_input = CreateInput {
-        path: PathBuf::from(&input.path),
-        tier: input.tier,
-        selected_ids: input.selected_ids,
-        password: input.password,
-        confirm_secrets: input.confirm_secrets,
-        project_root: input.project_root,
-        ui_settings: input.ui_settings,
-        scoop_inventory: inventory::scoop_inventory(),
-    };
     // The engine's progress callback and hook trait carry no `Send` bound,
     // so the run happens on a blocking worker and the command only awaits it.
+    // The path and Scoop reads happen there too: the status read launches
+    // PowerShell and git, which must not hold up the caller's thread.
     let worker_app = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
+        let status = scoop_status();
+        let paths = backup_paths_with(&status)?;
+        let create_input = CreateInput {
+            path: PathBuf::from(&input.path),
+            tier: input.tier,
+            selected_ids: input.selected_ids,
+            password: input.password,
+            confirm_secrets: input.confirm_secrets,
+            project_root: input.project_root,
+            ui_settings: input.ui_settings,
+            scoop_inventory: inventory::scoop_inventory(&status),
+        };
         let mut hooks = CodegHooks {
             app: worker_app.clone(),
         };
@@ -313,8 +339,7 @@ pub fn backup_status(app: AppHandle) -> BackupTaskStatus {
 /// The recent backups, newest first.
 #[tauri::command]
 pub fn backup_history() -> Result<Vec<BackupHistoryEntry>, BackupError> {
-    let paths = backup_paths()?;
-    backup_core::history::list(&paths.backup_dir)
+    backup_core::history::list(&backup_dir()?)
 }
 
 /// Read the header (no password) or decrypt the manifest too (password).
@@ -464,8 +489,11 @@ pub fn backup_cancel_restore(app: AppHandle) -> BackupRestoreStatus {
 }
 
 /// Remove `.whbak` copies, stale scratch directories or history entries.
+///
+/// Deleting a restore's leftovers can touch many files, so the sweep runs on a
+/// blocking worker instead of holding the main thread.
 #[tauri::command]
-pub fn backup_cleanup(
+pub async fn backup_cleanup(
     app: AppHandle,
     input: BackupCleanupInput,
 ) -> Result<BackupCleanupResult, BackupError> {
@@ -476,24 +504,32 @@ pub fn backup_cleanup(
     if state.snapshot().state == BackupTaskState::Running {
         return Err(BackupError::already_running());
     }
-    let paths = backup_paths()?;
-    let report = backup_core::paths::report_path()?;
-    // The engine's frozen sweep clears the whole history. A single-entry forget
-    // is the one case it cannot express, so it goes to the store directly
-    // instead of falling through to the full clear.
-    if input.what == CleanupWhat::History {
-        if let Some(id) = input.history_id.as_deref() {
-            let removed = backup_core::history::remove(&paths.backup_dir, Some(id))?;
-            return Ok(BackupCleanupResult {
-                deleted: removed
-                    .into_iter()
-                    .map(|entry_id| format!("history:{entry_id}"))
-                    .collect(),
-                failed: Vec::new(),
-            });
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = backup_dir()?;
+        let report = backup_core::paths::report_path()?;
+        // The engine's frozen sweep clears the whole history. A single-entry forget
+        // is the one case it cannot express, so it goes to the store directly
+        // instead of falling through to the full clear.
+        if input.what == CleanupWhat::History {
+            if let Some(id) = input.history_id.as_deref() {
+                let removed = backup_core::history::remove(&dir, Some(id))?;
+                return Ok(BackupCleanupResult {
+                    deleted: removed
+                        .into_iter()
+                        .map(|entry_id| format!("history:{entry_id}"))
+                        .collect(),
+                    failed: Vec::new(),
+                });
+            }
         }
-    }
-    backup_core::cleanup::cleanup(input.what, &paths.backup_dir, &report)
+        backup_core::cleanup::cleanup(input.what, &dir, &report)
+    })
+    .await
+    .unwrap_or_else(|error| {
+        Err(BackupError::internal(format!(
+            "The cleanup task stopped unexpectedly: {error}"
+        )))
+    })
 }
 
 /// Take the UI settings a restore restored. The frontend applies them to
@@ -502,10 +538,10 @@ pub fn backup_cleanup(
 pub fn backup_take_ui_settings(
     app: AppHandle,
 ) -> Result<Option<std::collections::BTreeMap<String, String>>, BackupError> {
-    let paths = backup_paths()?;
+    let dir = backup_dir()?;
     let state = app.state::<BackupState>();
     let _guard = lock(&state.ui_settings_lock);
-    backup_core::external::take_ui_settings(&paths.backup_dir)
+    backup_core::external::take_ui_settings(&dir)
 }
 
 // ---------------------------------------------------------------------------

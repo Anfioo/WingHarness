@@ -4,6 +4,11 @@
 //! artifact rebuilt from it. Every write is verified by the `frpc` the profile
 //! would actually run, so an invalid combination is caught before a process
 //! ever starts and enters its reconnect loop.
+//!
+//! Secrets normally reach the file as `{{ .Envs.* }}` templates. A runtime that
+//! does not resolve templates (the NFrp build the installer ships) gets the
+//! values written into the file instead; `runtimes::supports_env_templates`
+//! decides which form is generated.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -107,22 +112,38 @@ const TOKEN_TEMPLATE: &str = "{{ .Envs.WH_FRP_TOKEN }}";
 #[derive(Debug, Clone, Copy)]
 enum SecretMode {
     Redacted,
-    Runtime,
+    /// The file carries `{{ .Envs.* }}` templates and the values ride in `env`.
+    Templated,
+    /// The runtime does not resolve templates, so the values go into the file.
+    Literal,
 }
 
 /// Build the redacted config the detail drawer shows. The real token and
 /// `secretKey` values never reach it; [`generate_runtime`] is the form `frpc`
-/// itself runs, and it carries env templates instead.
+/// itself runs.
 pub fn preview_toml(profile: &FrpProfile, tunnels: &[Tunnel]) -> FrpResult<String> {
     generate_with(profile, tunnels, SecretMode::Redacted).map(|(content, _)| content)
 }
 
 /// Build the runtime config and the environment values its templates consume.
+///
+/// `env_templates` comes from [`crate::runtimes::supports_env_templates`]: when
+/// it is false the secrets are written into the content and `env` stays empty,
+/// because the child would never substitute a template.
 pub fn generate_runtime(
     profile: &FrpProfile,
     tunnels: &[Tunnel],
+    env_templates: bool,
 ) -> FrpResult<(String, BTreeMap<String, zeroize::Zeroizing<String>>)> {
-    generate_with(profile, tunnels, SecretMode::Runtime)
+    generate_with(
+        profile,
+        tunnels,
+        if env_templates {
+            SecretMode::Templated
+        } else {
+            SecretMode::Literal
+        },
+    )
 }
 
 fn generate_with(
@@ -133,7 +154,7 @@ fn generate_with(
     let mut env = BTreeMap::new();
     let token = match mode {
         SecretMode::Redacted => REDACTED.to_string(),
-        SecretMode::Runtime if profile.has_token => {
+        SecretMode::Templated if profile.has_token => {
             let value = crate::secrets::required(
                 crate::secrets::token(&profile.id)?,
                 "token",
@@ -141,7 +162,13 @@ fn generate_with(
             env.insert(TOKEN_ENV.to_string(), value);
             TOKEN_TEMPLATE.to_string()
         }
-        SecretMode::Runtime => String::new(),
+        SecretMode::Literal if profile.has_token => crate::secrets::required(
+            crate::secrets::token(&profile.id)?,
+            "token",
+        )?
+        .as_str()
+        .to_string(),
+        SecretMode::Templated | SecretMode::Literal => String::new(),
     };
 
     let mut proxies = Vec::new();
@@ -200,7 +227,11 @@ pub fn verify_and_save(workspace: &Workspace, profile_id: &str) -> FrpResult<Ver
         .find(|profile| profile.id == profile_id)
         .ok_or_else(|| FrpError::not_found("profile", profile_id))?;
     let runtime = crate::runtimes::resolve_for_profile(profile, workspace)?;
-    let (content, env) = generate_runtime(profile, &workspace.tunnels)?;
+    let (content, env) = generate_runtime(
+        profile,
+        &workspace.tunnels,
+        crate::runtimes::supports_env_templates(&runtime),
+    )?;
 
     let directory = paths::ensure_profile_dir(profile_id)?;
     let temp_path = directory.join(format!("frpc.verify.{}.toml", uuid::Uuid::new_v4()));
@@ -295,12 +326,12 @@ fn to_entry(
         secret_key: None,
     };
 
-    // The secret itself never reaches the file: the preview masks it and the
-    // runtime file carries an env template whose value rides in `env`.
+    // The preview masks the secret; a templated runtime file carries an env
+    // template whose value rides in `env`, and a literal one carries the value.
     let mut secret_key = |tunnel_id: &str| -> FrpResult<String> {
         match mode {
             SecretMode::Redacted => Ok(REDACTED.to_string()),
-            SecretMode::Runtime => {
+            SecretMode::Templated => {
                 let index = *secret_index;
                 *secret_index += 1;
                 let name = secret_env_name(index);
@@ -311,6 +342,12 @@ fn to_entry(
                 env.insert(name.clone(), value);
                 Ok(format!("{{{{ .Envs.{name} }}}}"))
             }
+            SecretMode::Literal => Ok(crate::secrets::required(
+                crate::secrets::secret_key(tunnel_id)?,
+                "secretKey",
+            )?
+            .as_str()
+            .to_string()),
         }
     };
 
@@ -556,7 +593,7 @@ mod tests {
             crate::secrets::save_token(&profile(), "super-secret-token").expect("seed token");
 
             let (content, env) =
-                generate_runtime(&profile(), &[port_tunnel("ssh", 6000)]).expect("generate");
+                generate_runtime(&profile(), &[port_tunnel("ssh", 6000)], true).expect("generate");
             assert!(content.contains("token = \"{{ .Envs.WH_FRP_TOKEN }}\""));
             assert!(!content.contains("super-secret-token"));
             assert_eq!(
@@ -567,11 +604,49 @@ mod tests {
     }
 
     #[test]
+    fn a_template_less_runtime_gets_the_token_inlined() {
+        with_vault("frp-config-literal-token", || {
+            crate::secrets::save_token(&profile(), "super-secret-token").expect("seed token");
+
+            let (content, env) =
+                generate_runtime(&profile(), &[port_tunnel("ssh", 6000)], false)
+                    .expect("generate");
+            assert!(content.contains("token = \"super-secret-token\""));
+            assert!(!content.contains(".Envs."));
+            assert!(env.is_empty());
+        });
+    }
+
+    #[test]
+    fn a_template_less_runtime_gets_secret_keys_inlined() {
+        with_vault("frp-config-literal-secret", || {
+            crate::secrets::save_token(&profile(), "home-token").expect("seed token");
+            let server = tunnel(
+                "secret_ssh",
+                TunnelType::Stcp,
+                TunnelOptions::Secret {
+                    secret_key: String::new(),
+                    role: SecretRole::Server,
+                    server_name: None,
+                },
+            );
+            crate::secrets::save_secret_key(&server.id, &server.name, "Home", "shared-key")
+                .expect("seed key");
+
+            let (content, env) =
+                generate_runtime(&profile(), &[server], false).expect("generate");
+            assert!(content.contains("secretKey = \"shared-key\""));
+            assert!(!content.contains(".Envs."));
+            assert!(env.is_empty());
+        });
+    }
+
+    #[test]
     fn runtime_config_of_a_locked_vault_reports_vault_locked() {
         // The profile claims a token and no isolated engine is injected, so the
         // vault is locked and the launch must fail instead of running without
         // credentials.
-        let error = generate_runtime(&profile(), &[]).expect_err("locked vault");
+        let error = generate_runtime(&profile(), &[], true).expect_err("locked vault");
         assert_eq!(error.code, crate::error::FrpErrorCode::VaultLocked);
     }
 
@@ -579,7 +654,7 @@ mod tests {
     fn runtime_config_of_a_missing_entry_reports_the_field() {
         with_vault("frp-config-missing", || {
             // The flag says a token exists but nothing was stored.
-            let error = generate_runtime(&profile(), &[]).expect_err("missing token");
+            let error = generate_runtime(&profile(), &[], true).expect_err("missing token");
             assert_eq!(error.code, crate::error::FrpErrorCode::InvalidInput);
             assert_eq!(
                 error.detail.as_ref().and_then(|detail| detail.get("field")),
@@ -665,7 +740,8 @@ mod tests {
                     .expect("seed key");
             }
 
-            let (raw, env) = generate_runtime(&profile(), &[server, visitor]).expect("generate");
+            let (raw, env) =
+                generate_runtime(&profile(), &[server, visitor], true).expect("generate");
             assert!(!raw.contains("role ="));
             assert!(!raw.contains("shared-key"));
             assert_eq!(

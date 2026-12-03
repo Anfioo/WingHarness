@@ -92,10 +92,18 @@ export function BackupContent({ restoreMode }: { restoreMode: boolean }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-border flex shrink-0 gap-1 border-b px-4 py-2">
+        {createBusy && (
+          <span id="backup-tabs-busy" className="sr-only">
+            {t("backup.tabs.busyHint")}
+          </span>
+        )}
         {TABS.map((id) => (
           <button
             key={id}
             type="button"
+            aria-disabled={createBusy || undefined}
+            aria-describedby={createBusy ? "backup-tabs-busy" : undefined}
+            title={createBusy ? t("backup.tabs.busyHint") : undefined}
             disabled={createBusy}
             onClick={() => setTab(id)}
             className={cn(

@@ -682,11 +682,6 @@ export {
   systoolsPrefsGet,
   systoolsPrefsSet,
   systoolsRevealInFileManager,
-  systoolsStartupCancelChange,
-  systoolsStartupCancelScan,
-  systoolsStartupExecuteChange,
-  systoolsStartupPrepareChange,
-  systoolsStartupScan,
   systoolsSystemDisk,
   systoolsSystemSettingsCancelScan,
   systoolsSystemSettingsExecuteChange,
@@ -734,10 +729,6 @@ export type {
   PermanentDeleteBatchResult,
   PermanentDeleteCandidate,
   ScanNameExclusion,
-  StartupCatalog,
-  StartupChangePlan,
-  StartupChangeResult,
-  StartupChangeSelection,
   SystoolsError,
   SystoolsErrorCode,
   SystoolsPrefs,
@@ -981,35 +972,9 @@ export type {
 } from "./services/frp/types";
 export { frpErrorCode, isFrpError } from "./services/frp/types";
 export {
-  portsDetail,
-  portsKill,
-  portsKillElevated,
-  portsList,
-  portsPinnedScan,
-  portsSettingsGet,
-  portsSettingsSet,
-} from "./services/ports";
-export {
-  DEFAULT_PINNED_PORTS,
-  MAX_PINNED_PORTS,
-  isPortsError,
-  portsErrorCode,
-} from "./services/ports/types";
-export type {
-  PortDetail,
-  PortEntry,
-  PortGrouping,
-  PortsError,
-  PortsErrorCode,
-  PortsSettings,
-  PortStatus,
-  ProcessBrief,
-  ProcessDetail,
-  Protocol,
-} from "./services/ports/types";
-export {
   archiveEnqueueCompress,
   archiveEnqueueExtract,
+  archiveIntegrationAssociate,
   archiveIntegrationSet,
   archiveIntegrationStatus,
   archiveLaunchDrain,
@@ -1068,6 +1033,7 @@ export {
   argusSetBackgroundMonitoring,
   argusSetEfficiency,
   argusSetInterval,
+  argusSetPinnedPorts,
   argusSetPriority,
   argusSettingsGet,
   argusSettingsSet,

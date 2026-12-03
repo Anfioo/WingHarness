@@ -87,15 +87,15 @@ carries the first three.
 The catalog has 42 packable items in seven groups, plus 22 external/system
 records that are written to the manifest but never packed.
 
-| Group        | Covers                                                                                                                       |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `core`       | `config.json`, projects list, sidebar, icons, tray, plugins, preview, ports, system tools, Markdown settings, UI preferences |
-| `content`    | Notes, mail database and settings, moin database/settings/categories, Claude history, Markdown recent and session files      |
-| `workspace`  | Databases workspace, Git, Subversion and API client stores                                                                   |
-| `dev`        | mise configuration, Scoop inventory, Scoop persist, plugin persist, Scoop config                                             |
-| `connection` | Server profiles, SSH host keys, FRP profiles                                                                                 |
-| `platform`   | Task manager, Clash, Clash profiles, Codeg                                                                                   |
-| `ai`         | CCS providers, MCP Hub, vault file                                                                                           |
+| Group        | Covers                                                                                                                  |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `core`       | `config.json`, projects list, sidebar, icons, tray, plugins, preview, system tools, Markdown settings, UI preferences   |
+| `content`    | Notes, mail database and settings, moin database/settings/categories, Claude history, Markdown recent and session files |
+| `workspace`  | Databases workspace, Git, Subversion and API client stores                                                              |
+| `dev`        | mise configuration, Scoop inventory, Scoop persist, plugin persist, Scoop config                                        |
+| `connection` | Server profiles, SSH host keys, FRP profiles                                                                            |
+| `platform`   | Task manager, Clash, Clash profiles, Codeg                                                                              |
+| `ai`         | CCS providers, MCP Hub, vault file                                                                                      |
 
 Items are selectable individually within a tier. Required items (the mail and
 moin databases, config, the vault file) cannot be deselected. The plan scans
@@ -252,7 +252,7 @@ report as a checklist with their action (`rebuild`, `reinstall`, `relogin`,
 `skip`) and an English note:
 
 Windows credential-manager and SSH entries, the task manager service and its
-startup entry, Scoop links and installed apps, the system proxy, mise installs,
+startup entries, Scoop links and installed apps, the system proxy, mise installs,
 the CCS external projection, browser extensions, the Codeg server, the FRP
 runtime, vault unlock, the data-directory pointer, window state, the WebView2
 profile, machine state, Claude sessions, MCP tokens, logs and runtime caches.

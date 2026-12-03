@@ -241,6 +241,9 @@ export function HomeTab({
 
   const proxyOn = Boolean(sysProxy?.enabled);
   const canToggleProxy = Boolean(sysProxy?.supported) && (running || proxyOn);
+  /** What Windows is pointed at, or — while the proxy is off — what the
+   * compiled profile names, so the card still shows its real configuration. */
+  const proxyServer = sysProxy?.supported ? (sysProxy.server ?? sysProxy.target) : null;
   const proxyText = !sysProxy?.supported
     ? t("clash.runtime.unsupported")
     : proxyOn
@@ -397,9 +400,14 @@ export function HomeTab({
                   {proxyText}
                 </div>
               </div>
-              {proxyOn && sysProxy?.server && (
-                <span className="text-muted-foreground/70 shrink-0 font-mono text-[11px]">
-                  {sysProxy.server}
+              {proxyServer && (
+                <span
+                  className={cn(
+                    "shrink-0 font-mono text-[11px]",
+                    proxyOn ? "text-muted-foreground/70" : "text-muted-foreground/50"
+                  )}
+                >
+                  {proxyServer}
                 </span>
               )}
               <Switch
@@ -416,10 +424,7 @@ export function HomeTab({
               <CardTitle icon={ShieldCheck}>{t("clash.home.clashInfo")}</CardTitle>
               <dl className="mt-2 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 text-xs">
                 <InfoRow label={t("clash.home.coreVersion")} value={coreVersion ?? "—"} />
-                <InfoRow
-                  label={t("clash.home.systemProxyAddress")}
-                  value={sysProxy?.server ?? "—"}
-                />
+                <InfoRow label={t("clash.home.systemProxyAddress")} value={proxyServer ?? "—"} />
                 <InfoRow label={t("clash.home.mixedPort")} value={mixedPort ?? "—"} />
                 <InfoRow
                   label={t("clash.home.uptime")}

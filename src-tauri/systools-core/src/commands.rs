@@ -1,40 +1,6 @@
 use crate::error::SystoolsResult;
 use crate::models::{ScanNameExclusion, SystoolsPrefs};
 
-// Startup items.
-
-#[tauri::command]
-pub async fn systools_startup_scan(
-    app: tauri::AppHandle,
-) -> SystoolsResult<crate::startup::models::StartupCatalog> {
-    crate::startup::commands::scan(&app).await
-}
-
-#[tauri::command]
-pub fn systools_startup_cancel_scan() -> SystoolsResult<()> {
-    crate::startup::commands::cancel_scan()
-}
-
-#[tauri::command]
-pub async fn systools_startup_prepare_change(
-    selection: crate::startup::models::StartupChangeSelection,
-) -> SystoolsResult<crate::startup::models::StartupChangePlan> {
-    crate::startup::commands::prepare_change(selection).await
-}
-
-#[tauri::command]
-pub async fn systools_startup_execute_change(
-    plan_id: String,
-    authorization_prompt: String,
-) -> SystoolsResult<crate::startup::models::StartupChangeResult> {
-    crate::startup::commands::execute_change(plan_id, authorization_prompt).await
-}
-
-#[tauri::command]
-pub fn systools_startup_cancel_change() -> SystoolsResult<()> {
-    crate::startup::commands::cancel_change()
-}
-
 // Application uninstall.
 
 #[tauri::command]

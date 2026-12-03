@@ -16,10 +16,6 @@ background-monitoring switch also has a row in the tray popup. Sampling runs
 while the page is mounted; background monitoring keeps it running after the page
 closes and records history to disk.
 
-Two other pages overlap this one on purpose: `systools` has its own startup
-manager, and `ports` has its own listener table. This page does not replace
-either; see [SYSTOOLS.md](./SYSTOOLS.md) and [PORTS.md](./PORTS.md).
-
 The engines are [`src-tauri/argus-core`](../../src-tauri/argus-core) (crate
 `argus-core`, library `argus_core`) and
 [`src-tauri/argus-service`](../../src-tauri/argus-service) (crate
@@ -31,30 +27,30 @@ what came across and what did not.
 
 ## Routes and files
 
-| Route / window | Renders |
-| --- | --- |
-| `/task-manager` | The page: the tab strip with the service badge, refresh and settings actions, and the process, performance, services, startup, connections and history tabs |
-| Settings window, `taskManager` section | Sampling interval, background monitoring, history usage and clearing, service install/update/uninstall |
+| Route / window                         | Renders                                                                                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/task-manager`                        | The page: the tab strip with the service badge, refresh and settings actions, and the process, performance, services, startup, connections and history tabs |
+| Settings window, `taskManager` section | Sampling interval, favorite ports, background monitoring, history usage and clearing, service install/update/uninstall                                      |
 
-| Path | Responsibility |
-| --- | --- |
-| `src/pages/task-manager/index.tsx` | Page shell inside `AppShell` |
-| `src/pages/task-manager/task-manager-app.tsx` | Tab strip (with the service badge, refresh and settings), all six tab panels |
-| `src/pages/task-manager/tabs/processes.tsx` | Process tab: the vitals band, toolbar, table, inline detail panel, confirmation dialogs |
-| `src/pages/task-manager/tabs/performance.tsx` | Performance tab: the device list, one detail view per device, the 60-sample window |
-| `src/pages/task-manager/tabs/services.tsx` | Services tab: polling lifecycle, search / filter / sort state, toolbar actions, toasts |
-| `src/pages/task-manager/tabs/startup.tsx` | Startup tab: 10 s polling, search, sort, enable/disable |
-| `src/pages/task-manager/tabs/connections.tsx` | Connections tab: 2 s polling while active and visible, filters, search, context actions |
-| `src/pages/task-manager/tabs/history.tsx` | History tab: range switch, chart cursor, the busy-process table of the selected moment |
-| `src/components/task-manager/` | Table, toolbar, row, detail body and actions, right-hand detail panel, vitals band, hardware overview, splitter, context menu, service table and menu, the performance device list and per-device views, service badge, startup and connection tables/toolbars/menus, the history chart and process table, the settings partition's controls, `format.ts` |
-| `src/hooks/use-task-manager.ts` | One shared store: channel, settings, service status, actions |
-| `src/hooks/use-task-manager-{startup,connections,history,settings}.ts` | Per-tab polling and state; `settings` belongs to the Settings window |
-| `src/commands/services/task-manager/` | Typed wrappers over the twenty-eight `argus_*` commands and their DTOs |
-| `src/lib/task-manager/` | Pure logic: `process-search`, `process-sections`, `process-identity`, `process-history`, `performance-target`, `service-rows`, `startup-rows`, `connection-rows`, `history-range`, `history-format`, `history-metrics`, `chart-history`, `chart-scale`, `chart-metrics`, `chart-memory`, `chart-colors`, `engine-grid`, `settings-event` |
-| `src/windows/settings/task-manager-section.tsx` | The task manager partition of the Settings window |
-| `src/windows/tray-menu/task-manager-row.tsx` | The tray popup's background-monitoring row |
-| `src-tauri/src/commands/argus.rs` | The thin command surface |
-| `src-tauri/src/argus/` | `sampler.rs` (sampling thread), `service.rs` (status, install and connection routing), `store.rs` (settings), `mod.rs` (`ArgusState`) |
+| Path                                                                   | Responsibility                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/pages/task-manager/index.tsx`                                     | Page shell inside `AppShell`                                                                                                                                                                                                                                                                                                                                                                     |
+| `src/pages/task-manager/task-manager-app.tsx`                          | Tab strip (with the service badge, refresh and settings), all six tab panels                                                                                                                                                                                                                                                                                                                     |
+| `src/pages/task-manager/tabs/processes.tsx`                            | Process tab: the vitals band, toolbar, table, inline detail panel, confirmation dialogs                                                                                                                                                                                                                                                                                                          |
+| `src/pages/task-manager/tabs/performance.tsx`                          | Performance tab: the device list, one detail view per device, the 60-sample window                                                                                                                                                                                                                                                                                                               |
+| `src/pages/task-manager/tabs/services.tsx`                             | Services tab: polling lifecycle, search / filter / sort state, toolbar actions, toasts                                                                                                                                                                                                                                                                                                           |
+| `src/pages/task-manager/tabs/startup.tsx`                              | Startup tab: 10 s polling, search, sort, enable/disable                                                                                                                                                                                                                                                                                                                                          |
+| `src/pages/task-manager/tabs/connections.tsx`                          | Connections tab: 2 s polling while active and visible, filters, search, context actions                                                                                                                                                                                                                                                                                                          |
+| `src/pages/task-manager/tabs/history.tsx`                              | History tab: range switch, chart cursor, the busy-process table of the selected moment                                                                                                                                                                                                                                                                                                           |
+| `src/components/task-manager/`                                         | Table, toolbar, row, detail body and actions, right-hand detail panel, vitals band, hardware overview, splitter, context menu, service table and menu, the performance device list and per-device views, service badge, startup and connection tables/toolbars/menus, the history chart and process table, the settings partition's controls, including `settings-pinned-ports.tsx`, `format.ts` |
+| `src/hooks/use-task-manager.ts`                                        | One shared store: channel, settings, service status, actions                                                                                                                                                                                                                                                                                                                                     |
+| `src/hooks/use-task-manager-{startup,connections,history,settings}.ts` | Per-tab polling and state; `settings` belongs to the Settings window                                                                                                                                                                                                                                                                                                                             |
+| `src/commands/services/task-manager/`                                  | Typed wrappers over the twenty-nine `argus_*` commands and their DTOs                                                                                                                                                                                                                                                                                                                            |
+| `src/lib/task-manager/`                                                | Pure logic: `process-search`, `process-sections`, `process-identity`, `process-history`, `performance-target`, `service-rows`, `startup-rows`, `connection-rows`, `pinned-ports`, `history-range`, `history-format`, `history-metrics`, `chart-history`, `chart-scale`, `chart-metrics`, `chart-memory`, `chart-colors`, `engine-grid`, `settings-event`                                         |
+| `src/windows/settings/task-manager-section.tsx`                        | The task manager partition of the Settings window                                                                                                                                                                                                                                                                                                                                                |
+| `src/windows/tray-menu/task-manager-row.tsx`                           | The tray popup's background-monitoring row                                                                                                                                                                                                                                                                                                                                                       |
+| `src-tauri/src/commands/argus.rs`                                      | The thin command surface                                                                                                                                                                                                                                                                                                                                                                         |
+| `src-tauri/src/argus/`                                                 | `sampler.rs` (sampling thread), `service.rs` (status, install and connection routing), `store.rs` (settings), `mod.rs` (`ArgusState`)                                                                                                                                                                                                                                                            |
 
 There is no `standalonePaths` entry and no window record for the page itself:
 everything is one route in the main window. The sidebar group `taskManager` is
@@ -112,13 +108,13 @@ network — and a fifth for the busiest GPU when the machine has one. Each card
 shows its title, a secondary reading, the current figure in the unit that suits
 it, and the last 60 samples as a sparkline:
 
-| Card | Main figure | Secondary | Chart |
-| --- | --- | --- | --- |
-| CPU | current utilization, % | current clock, GHz | total CPU utilization |
-| Memory | used GB of installed GB | utilization, % | used bytes against installed |
-| Disk | read + write rate of every disk | the busiest disk's active time, % | summed read + write rate |
-| Network | receive + send rate of every adapter | `↓ received · ↑ sent` | summed transfer rate |
-| GPU | the busiest GPU's utilization, % | its temperature, °C | that GPU's utilization |
+| Card    | Main figure                          | Secondary                         | Chart                        |
+| ------- | ------------------------------------ | --------------------------------- | ---------------------------- |
+| CPU     | current utilization, %               | current clock, GHz                | total CPU utilization        |
+| Memory  | used GB of installed GB              | utilization, %                    | used bytes against installed |
+| Disk    | read + write rate of every disk      | the busiest disk's active time, % | summed read + write rate     |
+| Network | receive + send rate of every adapter | `↓ received · ↑ sent`             | summed transfer rate         |
+| GPU     | the busiest GPU's utilization, %     | its temperature, °C               | that GPU's utilization       |
 
 The band keeps its own 60-sample window (`chart-history.ts`), pushed once per
 snapshot like the performance tab's, so it spans 60 × the sampling interval and
@@ -132,11 +128,11 @@ show.
 
 ### Views
 
-| View | Rows |
-| --- | --- |
-| **Apps** | One collapsible group per application (processes that own an app window, plus their children), collapsed by default; the rest follow as individual processes |
-| **Process tree** | The parent/child tree, indented and expanded by default; a node collapses its subtree |
-| **List** | Every process flat |
+| View             | Rows                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Apps**         | One collapsible group per application (processes that own an app window, plus their children), collapsed by default; the rest follow as individual processes |
+| **Process tree** | The parent/child tree, indented and expanded by default; a node collapses its subtree                                                                        |
+| **List**         | Every process flat                                                                                                                                           |
 
 `buildProcessRows` in `src/lib/task-manager/process-sections.ts` builds all
 three from one snapshot. The tree walks the parent chain with an explicit stack
@@ -201,12 +197,12 @@ that overview by itself.
 
 ### Actions
 
-| Action | Behaviour |
-| --- | --- |
-| **End task** | Confirmation dialog, then `argus_kill_process` |
-| **End process tree** | Confirmation names the child count, then `argus_kill_process_tree` |
-| **Priority** | Submenu (idle … realtime); realtime asks for a second confirmation, then `argus_set_priority` |
-| **Efficiency mode** | On/off toggle, then `argus_set_efficiency` |
+| Action               | Behaviour                                                                                     |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| **End task**         | Confirmation dialog, then `argus_kill_process`                                                |
+| **End process tree** | Confirmation names the child count, then `argus_kill_process_tree`                            |
+| **Priority**         | Submenu (idle … realtime); realtime asks for a second confirmation, then `argus_set_priority` |
+| **Efficiency mode**  | On/off toggle, then `argus_set_efficiency`                                                    |
 
 The page never ends its own process: the host rejects that PID, and the menu
 disables the action on the executable the page runs from. Ending a system
@@ -280,7 +276,7 @@ header and the same 32 px row height as the process table.
   when one exists, so a localized Windows shows the localized text.
 - **Polling is tab- and visibility-scoped.** The tab fetches immediately when
   it becomes the selected tab and then every 3 seconds, but only while the tab
-  is selected *and* `document.visibilityState` is `visible`. Switching to
+  is selected _and_ `document.visibilityState` is `visible`. Switching to
   Processes or Performance, hiding the page or unmounting the tab clears the
   timer; becoming visible again fetches at once. The fetched list lives in the
   tab's own component state — it is not part of `Snapshot` or the shared
@@ -307,13 +303,13 @@ list with no match for the current query or filter offers **Clear filters**.
 
 ### Actions
 
-| Action | Behaviour |
-| --- | --- |
-| **Start / Stop / Restart** | Toolbar buttons act on the selected row; the context menu acts on the right-clicked one |
-| **Startup type** | Context submenu: Automatic, Automatic (delayed start), Manual, Disabled; the current one is checked |
-| **Copy service name** | Copies the key name |
-| **Open file location** | Splits the executable out of the service command line and reveals it with `systools_reveal_in_file_manager` |
-| **Open Services** | Launches `mmc.exe services.msc` as a separate process |
+| Action                     | Behaviour                                                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Start / Stop / Restart** | Toolbar buttons act on the selected row; the context menu acts on the right-clicked one                     |
+| **Startup type**           | Context submenu: Automatic, Automatic (delayed start), Manual, Disabled; the current one is checked         |
+| **Copy service name**      | Copies the key name                                                                                         |
+| **Open file location**     | Splits the executable out of the service command line and reveals it with `systools_reveal_in_file_manager` |
+| **Open Services**          | Launches `mmc.exe services.msc` as a separate process                                                       |
 
 - **Disabled rules.** A service in a pending state (or with an action already
   in flight) cannot be acted on. Start is disabled while it runs; stop and
@@ -337,14 +333,14 @@ list with no match for the current query or filter offers **Clear filters**.
 The tab lists every program that starts at logon, from five registry/folder
 sources plus packaged app tasks:
 
-| Source | Location id | Scope |
-| --- | --- | --- |
-| `HKCU\…\CurrentVersion\Run` | `hkcuRun` | current user |
-| `HKLM\…\CurrentVersion\Run` | `hklmRun` | all users |
-| `HKLM\Software\WOW6432Node\…\Run` | `hklmRun32` | all users (32-bit view) |
-| Startup folder under `%APPDATA%` | `userFolder` | current user |
-| Startup folder under `%ProgramData%` | `commonFolder` | all users |
-| AppModel startup tasks | `package` | current user |
+| Source                               | Location id    | Scope                   |
+| ------------------------------------ | -------------- | ----------------------- |
+| `HKCU\…\CurrentVersion\Run`          | `hkcuRun`      | current user            |
+| `HKLM\…\CurrentVersion\Run`          | `hklmRun`      | all users               |
+| `HKLM\Software\WOW6432Node\…\Run`    | `hklmRun32`    | all users (32-bit view) |
+| Startup folder under `%APPDATA%`     | `userFolder`   | current user            |
+| Startup folder under `%ProgramData%` | `commonFolder` | all users               |
+| AppModel startup tasks               | `package`      | current user            |
 
 Each row shows the name (program metadata or the shortcut name), publisher,
 status switch, location and command; a missing executable is marked beside the
@@ -365,10 +361,8 @@ every 10 seconds, and only while the tab is active and the document is visible.
   `blocked` and their switch is disabled.
 - **Packaged tasks** are read from the app manifest; one task that cannot be
   read is skipped and logged without hiding the rest of the list.
-- **Coexistence.** The `systools` page has its own startup manager with a
-  different model (scan, plan, apply). Both read the same Windows state; this
-  tab is the Task Manager-style per-entry switch, and neither replaces the
-  other.
+- **Single manager.** This tab is now the app's only startup manager; the
+  System Tools startup manager has been removed.
 
 ## Connections tab
 
@@ -378,13 +372,21 @@ the process, protocol, local endpoint, remote endpoint, TCP state and PID;
 IPv6 endpoints are bracketed. The list polls every 2 seconds, and only while
 the tab is active and the document is visible; switching back refreshes at once.
 
-- **Filters** — All / Listening / Established / UDP. They match exactly:
-  pending TCP states appear only under All.
+- **Filters** — All / Listening / Established / UDP / Favorites. They match
+  exactly: pending TCP states appear only under All. Favorites matches the
+  **local** port of both TCP and UDP rows against the pinned list. For every
+  pinned port with no matching endpoint, a placeholder row is appended with
+  `*:<port>`, a **Not listening** badge and no process; only unpinning is
+  offered in its context menu.
 - **Search** — a digits-only query matches the local port, the remote port or
   the PID exactly; anything else matches a substring of the local and remote
-  addresses, the process name or its description.
+  addresses, the process name or its description. A placeholder matches only a
+  digits-only query equal to its port; text never matches it.
 - **Sorting** — click a header to sort by process, protocol, local endpoint,
   remote endpoint, state or PID; the default is local port ascending.
+- **Pinning** — right-click any row to add or remove its local port from
+  Favorites. The list is also editable in the Settings window's task manager
+  partition; every change is saved and broadcast as `argus-settings-changed`.
 - **Go to process** hands the PID to the process tab through the shared
   `revealPid`; the process row is selected there. Ending a process asks first
   and reports a process that has already exited instead of failing silently.
@@ -394,9 +396,9 @@ the tab is active and the document is visible; switching back refreshes at once.
   routes the same request to the service, whose answer is authoritative and is
   never retried locally. UDP, IPv6 and non-established rows expose no reset.
 - **Copy** copies the local or remote endpoint.
-- **Coexistence.** The `ports` page owns TCP listeners, pinning and ending the
-  process behind a port. This tab is the Task Manager-style full endpoint list;
-  both pages read live state and stay independent.
+- **Coexistence.** The former ports page has been removed, and its
+  `<data dir>/ports/settings.json` is no longer read. Pinned ports now live in
+  the task manager settings; this tab remains the full live endpoint list.
 
 ## History tab
 
@@ -436,12 +438,13 @@ panel any more.
 
 The partition holds:
 
-| Control | Behaviour |
-| --- | --- |
-| Sampling interval | 250 / 500 / 1000 / 2000 / 5000 ms; saves immediately |
-| Background monitoring | One switch for sampling and history; 5 / 10 / 15 / 30 s presets (or the saved value) |
-| History storage | Current size and oldest record, retry, and clear with confirmation |
-| Privileged service | Status, recheck, install, update and uninstall |
+| Control               | Behaviour                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| Sampling interval     | 250 / 500 / 1000 / 2000 / 5000 ms; saves immediately                                     |
+| Favorite ports        | Numeric add, removable chips, reset to defaults and a count out of 50; saves immediately |
+| Background monitoring | One switch for sampling and history; 5 / 10 / 15 / 30 s presets (or the saved value)     |
+| History storage       | Current size and oldest record, retry, and clear with confirmation                       |
+| Privileged service    | Status, recheck, install, update and uninstall                                           |
 
 - Every setting saves at once; a failed save toasts and leaves the previous
   value in place. The backend clamps both intervals and broadcasts
@@ -496,11 +499,11 @@ no window and starts no webview.
 
 ### Install, update and uninstall
 
-| Action | What happens |
-| --- | --- |
-| **Install** | Confirmation, then one UAC prompt (`ShellExecuteExW` with `runas`). The helper copies the payload to `%ProgramFiles%\WingHarness Privileged[ Dev]`, records the installing account's SID in `owner.sid`, creates and starts the service, and restricts the directory to Administrators/SYSTEM |
-| **Update** | The same UAC path replaces the binary and restarts the service; offered after an app upgrade when the installed service speaks another protocol |
-| **Uninstall** | One UAC prompt, then the service is stopped, deleted, and its binary, `owner.sid` and lock file are removed; the directory is removed only if it is empty |
+| Action        | What happens                                                                                                                                                                                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Install**   | Confirmation, then one UAC prompt (`ShellExecuteExW` with `runas`). The helper copies the payload to `%ProgramFiles%\WingHarness Privileged[ Dev]`, records the installing account's SID in `owner.sid`, creates and starts the service, and restricts the directory to Administrators/SYSTEM |
+| **Update**    | The same UAC path replaces the binary and restarts the service; offered after an app upgrade when the installed service speaks another protocol                                                                                                                                               |
+| **Uninstall** | One UAC prompt, then the service is stopped, deleted, and its binary, `owner.sid` and lock file are removed; the directory is removed only if it is empty                                                                                                                                     |
 
 - Cancelling the UAC prompt changes nothing. The action's failure is toasted
   from its error code; a cancellation currently arrives as `access-denied` and
@@ -518,36 +521,37 @@ no window and starts no webview.
 
 ## Commands
 
-| Command | Arguments | Returns |
-| --- | --- | --- |
-| `argus_snapshot_start` | `{ channel, intervalMs }` | — |
-| `argus_snapshot_stop` | — | — |
-| `argus_set_interval` | `{ intervalMs }` | `ArgusSettings` |
-| `argus_refresh` | — | — |
-| `argus_settings_get` | — | `ArgusSettings` |
-| `argus_settings_set` | `{ settings }` | The normalized settings that were written |
-| `argus_process_details` | `{ pid }` | `ProcessDetails` |
-| `argus_icon` | `{ id }` | A PNG data URL, or `null` while the icon is unresolved |
-| `argus_kill_process` | `{ pid, createTime, force }` | — |
-| `argus_kill_process_tree` | `{ pid, createTime }` | `TreeKillReport` |
-| `argus_set_priority` | `{ pid, createTime, priority }` | The priority the process ended up with |
-| `argus_set_efficiency` | `{ pid, createTime, on }` | — |
-| `argus_service_status` | — | `ServiceStatus` |
-| `argus_service_manage` | `{ action }` (`install` / `uninstall` / `update`) | `ServiceStatus` |
-| `argus_services_list` | — | `ServiceInfo[]` |
-| `argus_service_control` | `{ name, action }` (`start` / `stop` / `restart`) | — |
-| `argus_service_start_type` | `{ name, startType }` (`auto` / `autoDelayed` / `manual` / `disabled`) | — |
-| `argus_services_console` | — | — |
-| `argus_startup_list` | — | `StartupItem[]` |
-| `argus_startup_set_enabled` | `{ id, enabled }` | — |
-| `argus_connections_list` | — | `Connection[]` |
-| `argus_connections_close` | `{ localAddress, localPort, remoteAddress, remotePort }` | — |
-| `argus_history_range` | — | `[first, last]` Unix ms, or `null` |
-| `argus_history_series` | `{ from, to, buckets }` | `HistoryPoint[]` |
-| `argus_history_moment` | `{ ts }` | `HistoryMoment \| null` |
-| `argus_history_usage` | — | `HistoryUsage` |
-| `argus_history_clear` | — | — |
-| `argus_set_background_monitoring` | `{ enabled }` | `ArgusSettings` |
+| Command                           | Arguments                                                              | Returns                                                |
+| --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------ |
+| `argus_snapshot_start`            | `{ channel, intervalMs }`                                              | —                                                      |
+| `argus_snapshot_stop`             | —                                                                      | —                                                      |
+| `argus_set_interval`              | `{ intervalMs }`                                                       | `ArgusSettings`                                        |
+| `argus_set_pinned_ports`          | `{ ports }`                                                            | `ArgusSettings` with the saved favorites               |
+| `argus_refresh`                   | —                                                                      | —                                                      |
+| `argus_settings_get`              | —                                                                      | `ArgusSettings`                                        |
+| `argus_settings_set`              | `{ settings }`                                                         | The normalized settings that were written              |
+| `argus_startup_list`              | —                                                                      | `StartupItem[]`                                        |
+| `argus_startup_set_enabled`       | `{ id, enabled }`                                                      | —                                                      |
+| `argus_process_details`           | `{ pid }`                                                              | `ProcessDetails`                                       |
+| `argus_icon`                      | `{ id }`                                                               | A PNG data URL, or `null` while the icon is unresolved |
+| `argus_kill_process`              | `{ pid, createTime, force }`                                           | —                                                      |
+| `argus_kill_process_tree`         | `{ pid, createTime }`                                                  | `TreeKillReport`                                       |
+| `argus_set_priority`              | `{ pid, createTime, priority }`                                        | The priority the process ended up with                 |
+| `argus_set_efficiency`            | `{ pid, createTime, on }`                                              | —                                                      |
+| `argus_service_status`            | —                                                                      | `ServiceStatus`                                        |
+| `argus_service_manage`            | `{ action }` (`install` / `uninstall` / `update`)                      | `ServiceStatus`                                        |
+| `argus_services_list`             | —                                                                      | `ServiceInfo[]`                                        |
+| `argus_service_control`           | `{ name, action }` (`start` / `stop` / `restart`)                      | —                                                      |
+| `argus_service_start_type`        | `{ name, startType }` (`auto` / `autoDelayed` / `manual` / `disabled`) | —                                                      |
+| `argus_services_console`          | —                                                                      | —                                                      |
+| `argus_connections_list`          | —                                                                      | `Connection[]`                                         |
+| `argus_connections_close`         | `{ localAddress, localPort, remoteAddress, remotePort }`               | —                                                      |
+| `argus_history_range`             | —                                                                      | `[first, last]` Unix ms, or `null`                     |
+| `argus_history_series`            | `{ from, to, buckets }`                                                | `HistoryPoint[]`                                       |
+| `argus_history_moment`            | `{ ts }`                                                               | `HistoryMoment \| null`                                |
+| `argus_history_usage`             | —                                                                      | `HistoryUsage`                                         |
+| `argus_history_clear`             | —                                                                      | —                                                      |
+| `argus_set_background_monitoring` | `{ enabled }`                                                          | `ArgusSettings`                                        |
 
 A command is only callable once it is named in all four lists: `all_commands!`
 in `src/invoke.rs`, `COMMANDS` in `build.rs`, `capabilities/default.json`, and
@@ -558,13 +562,13 @@ reused PID cannot make the page act on a different process. Errors are
 `{ code, message, detail? }`; `message` is English for logs, and the frontend
 translates by `code` through `argusErrorKey`:
 
-| Code | Meaning |
-| --- | --- |
-| `not-found` | The process has already exited, or its PID was reused, the service no longer exists, a startup entry has vanished, or the history moment has no frame |
-| `invalid-input` | The interval is out of range, a startup id is malformed, a connection reset target is not IPv4 or has a zero port, a history range is invalid, the service action is unknown, or the target is this app |
-| `access-denied` | Administrator rights or the privileged service are required (including a machine-level startup entry and a connection reset) |
-| `service-unavailable` | The service is not installed or not running, or speaks another protocol |
-| `internal` | Another Windows error, a registry/file/COM failure or an aggregation failure; `detail` carries it |
+| Code                  | Meaning                                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not-found`           | The process has already exited, or its PID was reused, the service no longer exists, a startup entry has vanished, or the history moment has no frame                                                   |
+| `invalid-input`       | The interval is out of range, a startup id is malformed, a connection reset target is not IPv4 or has a zero port, a history range is invalid, the service action is unknown, or the target is this app |
+| `access-denied`       | Administrator rights or the privileged service are required (including a machine-level startup entry and a connection reset)                                                                            |
+| `service-unavailable` | The service is not installed or not running, or speaks another protocol                                                                                                                                 |
+| `internal`            | Another Windows error, a registry/file/COM failure or an aggregation failure; `detail` carries it                                                                                                       |
 
 ## Data layout
 
@@ -577,18 +581,19 @@ translates by `code` through `argusErrorKey`:
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "intervalMs": 1000,
   "backgroundMonitoring": false,
-  "backgroundIntervalMs": 5000
+  "backgroundIntervalMs": 5000,
+  "pinnedPorts": [3000, 5173, 5432, 8080, 27017]
 }
 ```
 
 `version` is written for future migrations and ignored on read. A version-1 file
-simply lacks the background fields, which take their defaults and are written
-back as version 2 on the next save. The directory is
-`argus_core::paths::CONFIG_DIR`, set once in `src-tauri/src/lib.rs` to
-`config::dir().join("argus")`.
+lacks the background fields and a version-2 file lacks `pinnedPorts`; the
+missing fields take their defaults and are written back as version 3 on the next
+save. The directory is `argus_core::paths::CONFIG_DIR`, set once in
+`src-tauri/src/lib.rs` to `config::dir().join("argus")`.
 
 - **Missing file** — the defaults, and nothing is written.
 - **Write** — staged as `settings.json.tmp`, flushed with `sync_all`, then
@@ -597,8 +602,12 @@ back as version 2 on the next save. The directory is
   replaced by the defaults in memory, so a hand-edited file never wedges the
   page.
 - **Validation** — `intervalMs` is clamped to 250–5000 and
-  `backgroundIntervalMs` to 1000–60000 on read and on write; unknown fields and
-  a future `version` are ignored.
+  `backgroundIntervalMs` to 1000–60000 on read and on write. `pinnedPorts` keeps
+  ports in 1–65535, drops zero, sorts ascending, deduplicates and caps the list
+  at 50; the default is `[3000, 5173, 5432, 8080, 27017]`. Unknown fields and a
+  future `version` are ignored.
+- **Old ports file** — the removed ports page's `<data dir>/ports/settings.json`
+  is no longer read or backed up; favorites live only in this document.
 - **History** is the one persisted-data exception on this page: day files live
   under the same data directory (never `localStorage`), one frame every 5
   seconds, seven days kept. They are written only while background monitoring
@@ -644,27 +653,27 @@ No rules or automation store is part of this port.
   connections can be inspected but not reset.
 - **Startup entries follow Windows rules.** All-users entries need
   administrator rights, policy-managed packaged tasks cannot be changed, and an
-  entry whose executable is gone is marked but still listed.
+  entry whose executable is gone is still listed and marked.
 
 ## Troubleshooting
 
-| Symptom | Likely cause |
-| --- | --- |
-| "not allowed by ACL" | The command is missing from `build.rs` or `capabilities/default.json` |
-| The table stays empty | `argus_snapshot_start` failed — read the English `message` in the dev console |
-| No frames after returning to the page | The previous sampler thread exited; the next start replaces it, so reload the page and report it if it repeats |
-| The network column is missing | The privileged service is not installed or not running |
-| Ending a system process says access denied | Install the service; the message says so |
-| Starting or stopping a protected service says access denied | Install the service, or run the app as administrator; the page explains this under the list |
-| Changing a service's startup type says access denied | Startup-type changes always need administrator rights or the service |
-| The service badge says incompatible | The installed service speaks another protocol; use **Update service** |
-| Settings reset to the defaults | `settings.json` could not be parsed; look for `settings.json.bak-*` in the data directory |
-| Charts show gaps | A reading was unavailable for that frame (rates need two samples), or the recorder was not running; the line breaks only there |
-| History stays empty | Background monitoring is off (the tab says so and links to the Settings partition), or no frame has been recorded yet |
-| **Close connection** is disabled | The row is not an established IPv4 TCP connection, or the privileged service is not running and authorized |
-| A startup switch says access denied | The entry belongs to all users; it needs administrator rights |
-| The tray row and the Settings window disagree | The settings event did not arrive; both listen to `argus-settings-changed`, so reload the window and report it |
-| Efficiency mode has no visible effect | Check it in Windows 11's Task Manager; Windows 10 does not show the badge |
+| Symptom                                                     | Likely cause                                                                                                                   |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| "not allowed by ACL"                                        | The command is missing from `build.rs` or `capabilities/default.json`                                                          |
+| The table stays empty                                       | `argus_snapshot_start` failed — read the English `message` in the dev console                                                  |
+| No frames after returning to the page                       | The previous sampler thread exited; the next start replaces it, so reload the page and report it if it repeats                 |
+| The network column is missing                               | The privileged service is not installed or not running                                                                         |
+| Ending a system process says access denied                  | Install the service; the message says so                                                                                       |
+| Starting or stopping a protected service says access denied | Install the service, or run the app as administrator; the page explains this under the list                                    |
+| Changing a service's startup type says access denied        | Startup-type changes always need administrator rights or the service                                                           |
+| A startup switch says access denied                         | The entry belongs to all users; it needs administrator rights                                                                  |
+| The service badge says incompatible                         | The installed service speaks another protocol; use **Update service**                                                          |
+| Settings reset to the defaults                              | `settings.json` could not be parsed; look for `settings.json.bak-*` in the data directory                                      |
+| Charts show gaps                                            | A reading was unavailable for that frame (rates need two samples), or the recorder was not running; the line breaks only there |
+| History stays empty                                         | Background monitoring is off (the tab says so and links to the Settings partition), or no frame has been recorded yet          |
+| **Close connection** is disabled                            | The row is not an established IPv4 TCP connection, or the privileged service is not running and authorized                     |
+| The tray row and the Settings window disagree               | The settings event did not arrive; both listen to `argus-settings-changed`, so reload the window and report it                 |
+| Efficiency mode has no visible effect                       | Check it in Windows 11's Task Manager; Windows 10 does not show the badge                                                      |
 
 ## Licence
 

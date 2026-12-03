@@ -38,8 +38,14 @@ export function RestoreReport({ report, onRestart }: RestoreReportProps) {
                   </span>
                 </div>
                 {item.target && (
-                  <div className="text-muted-foreground truncate font-mono text-xs">
-                    {item.target}
+                  <div className="flex min-w-0 items-center gap-1">
+                    <span
+                      className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs"
+                      title={item.target}
+                    >
+                      {item.target}
+                    </span>
+                    <CopyButton value={item.target} />
                   </div>
                 )}
                 {item.backup && (
@@ -47,7 +53,10 @@ export function RestoreReport({ report, onRestart }: RestoreReportProps) {
                     <span className="text-muted-foreground shrink-0 text-xs">
                       {t("backup.report.backups")}
                     </span>
-                    <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs">
+                    <span
+                      className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs"
+                      title={item.backup}
+                    >
                       {item.backup}
                     </span>
                     <CopyButton value={item.backup} />
@@ -76,7 +85,10 @@ export function RestoreReport({ report, onRestart }: RestoreReportProps) {
           <ul className="space-y-1">
             {report.backups.map((path) => (
               <li key={path} className="flex min-w-0 items-center gap-1">
-                <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs">
+                <span
+                  className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs"
+                  title={path}
+                >
                   {path}
                 </span>
                 <CopyButton value={path} />
@@ -112,7 +124,9 @@ export function RestoreReport({ report, onRestart }: RestoreReportProps) {
         </Button>
         <span className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs">
           <FileText className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate font-mono">{report.reportPath}</span>
+          <span className="truncate font-mono" title={report.reportPath}>
+            {report.reportPath}
+          </span>
           <CopyButton value={report.reportPath} />
         </span>
       </div>

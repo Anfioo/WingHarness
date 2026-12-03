@@ -16,16 +16,14 @@ const vault = {
     description: "输入保险库密码以查看已保存的凭据。本窗口会保持解锁，直到关闭。",
     password: "保险库密码",
     unlock: "解锁",
-    forgot: "忘记密码？",
-    resetting: "正在重设…",
   },
   setup: {
     title: "创建保险库",
-    description: "设置一个保护所有已保存凭据的密码。如果忘记密码且本机未记住，将无法恢复。",
+    description: "设置一个保护所有已保存凭据的密码。密码一旦忘记，保险库将无法恢复。",
     password: "密码（至少 12 个字符）",
     confirm: "确认密码",
     remember: "在此设备记住",
-    warning: "忘记密码时，只能通过保存在本机的密钥重设。",
+    warning: "忘记密码后保险库无法恢复，所有已保存的凭据都需要重新输入。",
     submit: "创建保险库",
   },
   unlock: {
@@ -103,6 +101,7 @@ const vault = {
     close: "关闭",
   },
   error: {
+    retry: "重试",
     locked: "保险库已锁定，请先解锁。",
     notInitialized: "保险库尚未初始化。",
     alreadyInitialized: "保险库已存在。",

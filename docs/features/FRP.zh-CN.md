@@ -50,9 +50,10 @@
   按隧道 id 索引）。`frp.json` 与列表响应只有 `hasToken` / `hasSecretKey`；
   界面把两者都掩码，配置预览与 verify 输出会替换为 `***`。锁定时启动、校验与导入
   返回 `vault-locked`，页面弹出解锁对话框。删除档案或隧道会清理其条目。
-- 生成的 `frpc.toml` 永远不含秘密：`token` 与 `secretKey` 写成
-  `{{ .Envs.WH_FRP_TOKEN }}` / `{{ .Envs.WH_FRP_SECRET_<n> }}`，校验与启动时通过
-  子进程环境传入值。
+- 对支持环境变量模板的运行时（官方 `frpc`），生成的 `frpc.toml` 不含明文秘密：
+  `token` 与 `secretKey` 写成 `{{ .Envs.WH_FRP_TOKEN }}` /
+  `{{ .Envs.WH_FRP_SECRET_<n> }}`，校验与启动时通过子进程环境传入值。运行时安装器
+  发布的 NFrp 客户端不解析模板，对它生成的文件会直接携带这些值。
 - 任何影响生成配置的修改都会递增 `configRevision`；运行中的档案随后显示
   「需重启」，直到手动重启。
 - 删除档案时先停止子进程，再级联删除其隧道、生成的配置、pid 记录与日志目录。
@@ -138,9 +139,9 @@ options 形态必须与类型匹配：表单、存储层与 TOML 生成共用同
 
 `frp.json` 采用临时文件 + rename 原子写入；无法解析的文件会被改名为
 `frp.json.bak-<unix>` 后用空工作区继续，页面不会因此打不开。文件里没有凭据：
-token 与隧道密钥在保险库中，`frpc.toml` 通过环境变量模板引用它们。不支持模板的
-`frpc`（0.51 以前）会在 `frpc verify` 时以 `config-invalid` 拒绝该文件并带回原始
-输出；应用不会退回把秘密写进磁盘。
+token 与隧道密钥在保险库中。支持环境变量模板的运行时（官方 `frpc`）只通过
+`frpc.toml` 里的 `{{ .Envs.* }}` 模板读取它们；运行时安装器发布的 NFrp 不解析
+模板（按 `--version` 横幅识别），因此对它生成的配置会直接写入所需的值。
 
 ## 命令
 

@@ -18,18 +18,16 @@ const vault = {
       "Enter the vault password to see the saved credentials. This window stays unlocked until you close it.",
     password: "Vault password",
     unlock: "Unlock",
-    forgot: "Forgot the password?",
-    resetting: "Resetting…",
   },
   setup: {
     title: "Create the vault",
     description:
-      "Choose a password that protects every saved credential. If you lose it and this device is not remembered, the vault cannot be recovered.",
+      "Choose a password that protects every saved credential. If you lose it, the vault cannot be recovered.",
     password: "Password (at least 12 characters)",
     confirm: "Confirm password",
     remember: "Remember this device",
     warning:
-      "If you forget the password, the vault can only be reset through the key saved on this device.",
+      "If you forget the password, the vault cannot be recovered. Every saved credential has to be entered again.",
     submit: "Create vault",
   },
   unlock: {
@@ -108,6 +106,7 @@ const vault = {
     close: "Close",
   },
   error: {
+    retry: "Retry",
     locked: "The vault is locked. Unlock it to continue.",
     notInitialized: "The vault has not been set up yet.",
     alreadyInitialized: "The vault already exists.",

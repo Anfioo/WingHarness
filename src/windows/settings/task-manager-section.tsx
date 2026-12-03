@@ -8,6 +8,7 @@ import { RefreshCw } from "lucide-react";
 import { SettingsBackground } from "@/components/task-manager/settings-background";
 import { SettingsHistory } from "@/components/task-manager/settings-history";
 import { SettingsInterval } from "@/components/task-manager/settings-interval";
+import { SettingsPinnedPorts } from "@/components/task-manager/settings-pinned-ports";
 import { SettingsService } from "@/components/task-manager/settings-service";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -73,6 +74,12 @@ export function TaskManagerSection() {
         intervalMs={settings.intervalMs}
         disabled={saving}
         onChange={(intervalMs) => void controller.saveInterval(intervalMs)}
+      />
+
+      <SettingsPinnedPorts
+        ports={settings.pinnedPorts}
+        disabled={saving}
+        onChange={(ports) => void controller.savePinnedPorts(ports)}
       />
 
       <SettingsBackground
