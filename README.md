@@ -156,7 +156,7 @@ repository yet.
 
 | Guide | What it covers |
 |-------|----------------|
-| [AI_CONFIG.md](./docs/features/AI_CONFIG.md) | AI config sync: placeholder page; the engine is an isolated workspace crate |
+| [AI_CONFIG.md](./docs/features/AI_CONFIG.md) | AI config sync: a git repository of skills, MCP servers and agents, with scan, secret check, two-commit publish, install and pull |
 | [API_CLIENT.md](./docs/features/API_CLIENT.md) | Postman-like REST client driven by an OpenAPI or Swagger document |
 | [ARCHIVE.md](./docs/features/ARCHIVE.md) | Task queue, nested and in-place extraction, six compression formats, Explorer context menu and open-with integration |
 | [AUTOSTART.md](./docs/features/AUTOSTART.md) | Startup section: sign-in registration, the administrator task, module startup order, and the known limits |

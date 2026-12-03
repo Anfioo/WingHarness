@@ -151,7 +151,7 @@ pnpm dlx shadcn@latest add button
 
 | 文档 | 内容 |
 |------|------|
-| [AI_CONFIG.zh-CN.md](./docs/features/AI_CONFIG.zh-CN.md) | AI 配置同步：占位页面；引擎是独立的 workspace crate |
+| [AI_CONFIG.zh-CN.md](./docs/features/AI_CONFIG.zh-CN.md) | AI 配置同步：以 git 仓库管理 skill、MCP 服务器与 agent，含扫描、密钥检查、两段提交、安装与拉取 |
 | [API_CLIENT.zh-CN.md](./docs/features/API_CLIENT.zh-CN.md) | 类 Postman 的 REST 客户端，由 OpenAPI 或 Swagger 文档驱动 |
 | [ARCHIVE.zh-CN.md](./docs/features/ARCHIVE.zh-CN.md) | 任务队列、嵌套与就地解压、六种压缩格式、资源管理器右键与打开方式集成 |
 | [AUTOSTART.zh-CN.md](./docs/features/AUTOSTART.zh-CN.md) | 启动分区：登录注册、管理员计划任务、模块启动顺序与已知限制 |
