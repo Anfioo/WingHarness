@@ -59,10 +59,11 @@ const COLUMN_COUNT = 6;
 
 function formatTime(value: number, language: string): string {
   if (!value) return "—";
+  // The backend reports Unix seconds, not milliseconds.
   try {
-    return new Date(value).toLocaleString(language);
+    return new Date(value * 1000).toLocaleString(language);
   } catch {
-    return new Date(value).toLocaleString();
+    return new Date(value * 1000).toLocaleString();
   }
 }
 
