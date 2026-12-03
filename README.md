@@ -231,6 +231,8 @@ from an upstream project.
   <img src="https://contrib.rocks/image?repo=Anfioo/WingHarness" alt="WingHarness contributors" />
 </a>
 
+![Repobeats analytics](https://repobeats.axiom.co/api/embed/Anfioo/WingHarness.svg "Repobeats analytics image")
+
 ## ⭐ Star History
 
 <a href="https://www.star-history.com/?repos=Anfioo%2FWingHarness&type=date&releases=&legend=bottom-right">

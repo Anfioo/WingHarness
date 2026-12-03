@@ -220,6 +220,8 @@ GNU Affero 通用公共许可证第 3 版（仅此版本，AGPL-3.0-only）。�
   <img src="https://contrib.rocks/image?repo=Anfioo/WingHarness" alt="WingHarness 贡献者" />
 </a>
 
+![Repobeats analytics](https://repobeats.axiom.co/api/embed/Anfioo/WingHarness.svg "Repobeats analytics image")
+
 ## ⭐ Star 历史
 
 <a href="https://www.star-history.com/?repos=Anfioo%2FWingHarness&type=date&releases=&legend=bottom-right">
