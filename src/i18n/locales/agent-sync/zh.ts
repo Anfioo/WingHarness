@@ -161,7 +161,6 @@ const agentSync = {
   },
   install: {
     title: "安装",
-    placeholder: "资产勾选、目标 agent 与安装功能随 W2 提供。",
     empty: "请至少勾选一个资产再安装。",
     selection: "已选资产",
     targets: "目标 agent",
@@ -178,7 +177,6 @@ const agentSync = {
   },
   schedule: {
     title: "定时同步",
-    placeholder: "定时设置随 W2 提供。",
     enabled: "按计划同步",
     interval: "间隔（分钟）",
     intervalHint: "应用运行期间每分钟检查一次。",

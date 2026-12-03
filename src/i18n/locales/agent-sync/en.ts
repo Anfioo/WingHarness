@@ -168,7 +168,6 @@ const agentSync = {
   },
   install: {
     title: "Install",
-    placeholder: "Asset selection, target agents and installation arrive with W2.",
     empty: "Select at least one asset to install.",
     selection: "Selected assets",
     targets: "Target agents",
@@ -185,7 +184,6 @@ const agentSync = {
   },
   schedule: {
     title: "Scheduled sync",
-    placeholder: "The schedule controls arrive with W2.",
     enabled: "Sync on a schedule",
     interval: "Interval (minutes)",
     intervalHint: "The app checks once a minute while it is running.",
