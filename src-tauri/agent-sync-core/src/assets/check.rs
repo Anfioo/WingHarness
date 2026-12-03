@@ -244,7 +244,7 @@ pub fn check_with_rules(
     let mut scanned = Vec::new();
 
     for file in &collected.files {
-        let repo_path = tree::repo_relative(kind, id, &file.relative);
+        let repo_path = tree::repo_relative(kind, id, &file.relative_path);
         let absolute = root.join(&repo_path);
         let bytes = match fs::read(&absolute) {
             Ok(bytes) => bytes,
@@ -262,7 +262,7 @@ pub fn check_with_rules(
         let name = absolute
             .file_name()
             .and_then(|name| name.to_str())
-            .unwrap_or(&file.relative);
+            .unwrap_or(&file.relative_path);
         let input = CheckFile {
             path: &repo_path,
             name,
@@ -282,9 +282,9 @@ pub fn check_with_rules(
 
     scanned.sort();
     let mut ignored: Vec<String> = collected
-        .ignored
+        .excluded
         .iter()
-        .map(|relative| tree::repo_relative(kind, id, relative))
+        .map(|excluded| tree::repo_relative(kind, id, &excluded.path))
         .collect();
     ignored.sort();
 
@@ -293,6 +293,18 @@ pub fn check_with_rules(
             "the {} asset {id} has no files to check",
             crate::assets::meta::kind_key(kind)
         )));
+    }
+
+    // MCP definitions can carry account passwords or tokens in `env`,
+    // `command`, `args` or `url`. Scanning cannot promise to recognise them,
+    // so the report always carries an explicit warning for MCP assets.
+    if kind == AssetKind::Mcp {
+        warnings.push(CheckFinding {
+            path: tree::repo_relative(kind, id, &tree::entry_name(kind, id)),
+            rule: "mcp-credentials".to_string(),
+            message: "MCP definitions may contain account passwords or tokens in env, command, args or url; scanning cannot guarantee detection — review before publishing".to_string(),
+            blocked: false,
+        });
     }
 
     Ok(CheckReport {

@@ -51,9 +51,9 @@ pub fn default_global() -> GlobalLocal {
         installed: InstalledSelection::default(),
         install_targets: Vec::new(),
         install_map: Vec::new(),
+        source_map: Vec::new(),
         trust: Vec::new(),
         schedule: default_schedule(),
-        ignore_overrides: Vec::new(),
         last_sync: None,
     }
 }

@@ -12,6 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::assets::tree::DEFAULT_STORE_IGNORES;
 use crate::assets::{AgentSyncError, AgentSyncErrorCode, RepoStatus, Result};
 use crate::error::Error as StoreError;
 use crate::store::git;
@@ -24,19 +25,12 @@ const V1_MARKER_FILE: &str = ".shaic-store.toml";
 const STORE_SCHEMA: u32 = 2;
 const STORE_KIND: &str = "agent-sync-store";
 const INITIAL_COMMIT_MESSAGE: &str = "chore: initialize agent-sync store";
+const MIGRATION_COMMIT_MESSAGE: &str = "chore: migrate agent-sync store layout";
 
-/// The built-in ignores every store carries. Kept small and explicit: the
-/// checker is the real backstop, this only keeps obvious secrets and
-/// machine-local directories out of a history the user may publish.
-const DEFAULT_IGNORES: &[&str] = &[
-    ".env",
-    ".env.*",
-    "*.pem",
-    "*.key",
-    "id_rsa*",
-    ".DS_Store",
-    "node_modules/",
-];
+/// Byte fidelity: git must never normalise line endings in a store, or the
+/// recorded file digests would stop matching the checkout on another machine.
+const GITATTRIBUTES_FILE: &str = ".gitattributes";
+const GITATTRIBUTES_CONTENT: &str = "* -text\n";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Marker {
@@ -129,13 +123,51 @@ fn write_marker(root: &Path) -> Result<()> {
     })
 }
 
-/// Append any missing default ignore lines. Returns `true` when the file
-/// changed.
-fn ensure_gitignore(root: &Path) -> Result<bool> {
+/// The store layout migration: no generated `.gitignore`, a `.gitattributes`
+/// that disables text conversion, and a store-local `core.autocrlf=false`.
+///
+/// An existing `.gitignore` is removed only when every non-empty line is one
+/// of the patterns older builds generated. A user-edited file is left alone.
+struct LayoutChanges {
+    gitattributes_written: bool,
+    gitignore_removed: bool,
+}
+
+impl LayoutChanges {
+    fn changed(&self) -> bool {
+        self.gitattributes_written || self.gitignore_removed
+    }
+}
+
+fn prepare_layout(root: &Path) -> Result<LayoutChanges> {
+    let attributes = root.join(GITATTRIBUTES_FILE);
+    let gitattributes_written = if attributes.is_file() {
+        false
+    } else {
+        fs::write(&attributes, GITATTRIBUTES_CONTENT).map_err(|source| {
+            internal(format!(
+                "cannot write {}: {source}",
+                attributes.display()
+            ))
+        })?;
+        true
+    };
+
+    let gitignore_removed = remove_generated_gitignore(root)?;
+
+    git_ok(root, &["config", "core.autocrlf", "false"])?;
+
+    Ok(LayoutChanges {
+        gitattributes_written,
+        gitignore_removed,
+    })
+}
+
+fn remove_generated_gitignore(root: &Path) -> Result<bool> {
     let path = root.join(".gitignore");
-    let mut content = match fs::read_to_string(&path) {
+    let content = match fs::read_to_string(&path) {
         Ok(content) => content,
-        Err(source) if source.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(source) => {
             return Err(internal(format!(
                 "cannot read {}: {source}",
@@ -143,24 +175,69 @@ fn ensure_gitignore(root: &Path) -> Result<bool> {
             )));
         }
     };
-    let mut changed = false;
-    for line in DEFAULT_IGNORES {
-        if content.lines().any(|existing| existing.trim() == *line) {
-            continue;
-        }
-        if !content.is_empty() && !content.ends_with('\n') {
-            content.push('\n');
-        }
-        content.push_str(line);
-        content.push('\n');
-        changed = true;
+    let lines: Vec<&str> = content
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    // A generated file has exactly the old built-in set: every line is one of
+    // the patterns *and* the full set is present. Anything else is user
+    // content and stays untouched.
+    let generated = !lines.is_empty()
+        && lines
+            .iter()
+            .all(|line| DEFAULT_STORE_IGNORES.contains(line))
+        && DEFAULT_STORE_IGNORES
+            .iter()
+            .all(|pattern| lines.contains(pattern));
+    if !generated {
+        // User content or a custom ignore rule: never touch it.
+        return Ok(false);
     }
-    if changed || !path.is_file() {
-        fs::write(&path, content)
-            .map_err(|source| internal(format!("cannot write {}: {source}", path.display())))?;
-        changed = true;
+    fs::remove_file(&path)
+        .map_err(|source| internal(format!("cannot remove {}: {source}", path.display())))?;
+    Ok(true)
+}
+
+/// Commit a layout migration so an existing store does not keep a dirty
+/// working tree or a tracked generated `.gitignore`.
+fn commit_layout(root: &Path, changes: &LayoutChanges) -> Result<()> {
+    if !changes.changed() {
+        return Ok(());
     }
-    Ok(changed)
+    let mut paths = vec![GITATTRIBUTES_FILE];
+    if changes.gitattributes_written {
+        git_ok(root, &["add", "-f", "--", GITATTRIBUTES_FILE])?;
+    }
+    if changes.gitignore_removed {
+        // `--ignore-unmatch` keeps a store that never tracked it working.
+        let _ = run_git(root, &["rm", "-q", "--ignore-unmatch", "--", ".gitignore"]);
+        paths.push(".gitignore");
+    }
+
+    // Commit only the layout paths, never whatever else the user may have
+    // staged.
+    let staged = {
+        let mut args = vec!["diff", "--cached", "--quiet", "--"];
+        args.extend(paths.iter().copied());
+        run_git(root, &args)
+            .map_err(|source| internal(format!("could not run git diff: {source}")))?
+    };
+    match staged.status.code() {
+        Some(0) => Ok(()),
+        Some(1) => {
+            let mut args = vec!["commit", "-m", MIGRATION_COMMIT_MESSAGE, "--"];
+            args.extend(paths.iter().copied());
+            git_ok(root, &args)?;
+            Ok(())
+        }
+        _ => Err(git_failure(&["diff", "--cached", "--quiet"], &staged)),
+    }
+}
+
+fn migrate_layout(root: &Path) -> Result<()> {
+    let changes = prepare_layout(root)?;
+    commit_layout(root, &changes)
 }
 
 fn run_git(root: &Path, args: &[&str]) -> std::io::Result<std::process::Output> {
@@ -219,9 +296,12 @@ fn has_staged_changes(root: &Path) -> Result<bool> {
 }
 
 fn commit_initial(root: &Path) -> Result<()> {
-    git_ok(root, &["add", "--", MARKER_FILE, ".gitignore"])?;
-    // A clone can already contain an identical `.gitignore`; there is then
-    // nothing to record beyond the marker we just wrote, but guard anyway.
+    git_ok(
+        root,
+        &["add", "-f", "--", MARKER_FILE, GITATTRIBUTES_FILE],
+    )?;
+    // A clone can already contain identical files; there is then nothing to
+    // record beyond the marker we just wrote, but guard anyway.
     if !has_staged_changes(root)? {
         return Ok(());
     }
@@ -271,6 +351,8 @@ pub fn init(root: &Path, remote: Option<&str>) -> Result<RepoStatus> {
         // Reuse only a correct v2 store; `load_marker` refuses v1 and any
         // other schema, which is exactly what Q4 asks for.
         load_marker(root)?;
+        ensure_identity(root);
+        migrate_layout(root)?;
         return status(root);
     }
 
@@ -291,8 +373,12 @@ pub fn init(root: &Path, remote: Option<&str>) -> Result<RepoStatus> {
         git::clone(url, root)
             .map_err(|error| map_store_error(error, "cloning the agent-sync store"))?;
         // A cloned store may already be initialized: keep its marker and
-        // history untouched instead of adding an initial commit on top.
+        // history untouched instead of adding an initial commit on top, but
+        // migrate its layout (remove a generated `.gitignore`, add the
+        // attributes file) in one commit.
         if load_marker(root)?.is_some() {
+            ensure_identity(root);
+            migrate_layout(root)?;
             return status(root);
         }
     } else {
@@ -307,7 +393,7 @@ pub fn init(root: &Path, remote: Option<&str>) -> Result<RepoStatus> {
     }
 
     write_marker(root)?;
-    ensure_gitignore(root)?;
+    prepare_layout(root)?;
     ensure_identity(root);
     commit_initial(root)?;
 
@@ -328,8 +414,14 @@ pub fn init(root: &Path, remote: Option<&str>) -> Result<RepoStatus> {
 }
 
 /// Open an initialized store, refusing anything that is not schema 2.
+///
+/// Opening also finishes the layout migration (`.gitattributes`, no generated
+/// `.gitignore`, `core.autocrlf=false`) so an older clone reaches the same
+/// byte-fidelity contract before any pull or publish.
 pub fn open(root: &Path) -> Result<RepoStatus> {
     ensure_openable(root)?;
+    ensure_identity(root);
+    migrate_layout(root)?;
     status(root)
 }
 

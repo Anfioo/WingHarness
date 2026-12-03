@@ -553,11 +553,24 @@ pub fn rev_parse(root: &Path, rev: &str) -> Result<String> {
     Ok(out.trim().to_string())
 }
 
-/// Stage exactly the given repo-relative paths. The v2 publisher never uses
-/// `add -A`/`-f`: the digest it records must describe exactly what it commits.
+/// Read one file's bytes from a revision without touching the working tree.
+/// The path is repository-relative and must already be known to be safe.
+pub fn show_file(root: &Path, rev: &str, path: &str) -> Result<String> {
+    reject_flaglike(rev, "revision")?;
+    reject_flaglike(path, "path")?;
+    let spec = format!("{rev}:{path}");
+    run_git(root, &["cat-file", "blob", &spec])
+}
+
+/// Stage exactly the given repo-relative paths.
+///
+/// `-f` is deliberate: the app evaluator already decided the publish set, so
+/// neither a global excludes file nor `.git/info/exclude` may silently drop one
+/// of its files from the commit. The path list is always explicit — never
+/// `add -A` — so unrelated working-tree files stay out.
 pub fn add_paths(root: &Path, paths: &[String]) -> Result<()> {
     for chunk in paths.chunks(100) {
-        let mut args: Vec<&str> = vec!["add", "--"];
+        let mut args: Vec<&str> = vec!["add", "-f", "--"];
         args.extend(chunk.iter().map(String::as_str));
         run_git(root, &args)?;
     }
@@ -646,16 +659,18 @@ pub fn status_paths(root: &Path, paths: &[String]) -> Result<String> {
     run_git(root, &args)
 }
 
-/// The ignore decision for exactly these repo-relative paths, with the user's
-/// global excludes file disabled. Publish must not depend on one machine's
-/// `~/.config/git/ignore`.
+/// The git layer's ignore decision for exactly these repo-relative paths, with
+/// the user's global excludes file disabled.
+///
+/// Diagnostics only: the app's own evaluator decides the publish set, so
+/// neither publish nor scan calls this. It stays for callers that want to
+/// explain why an inherited git rule would have hidden a path.
 pub fn check_ignore(root: &Path, paths: &[String]) -> Result<Vec<String>> {
     check_ignore_with_excludes(root, paths, None)
 }
 
-/// As [`check_ignore`], but also consults `excludes_file` (the asset's
-/// `.skillignore`, already rewritten to repo-relative patterns). Passing
-/// `Some` replaces the global excludes file rather than adding to it.
+/// As [`check_ignore`], with an explicit excludes file replacing the global
+/// one. Kept alongside [`check_ignore`] for diagnostics.
 pub fn check_ignore_with_excludes(
     root: &Path,
     paths: &[String],

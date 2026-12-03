@@ -85,6 +85,11 @@ pub enum AssetKind {
 }
 
 /// The metadata file of one asset (`meta/<type>/<id>.json`).
+///
+/// Schema 2 adds the persisted file index (`files`), the user's asset-level
+/// `exclude` / `include` patterns, and makes `contentDigest` equal to the
+/// digest derived from `files`. Schema 1 files are still readable: they simply
+/// carry no file index and no patterns.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetMeta {
@@ -99,6 +104,16 @@ pub struct AssetMeta {
     pub deleted: bool,
     pub content_digest: Option<String>,
     pub entry: Option<String>,
+    /// The exact publishable file set, sorted by asset-relative path.
+    #[serde(default)]
+    pub files: Vec<AssetFile>,
+    /// Asset-relative paths or simple globs the user excluded from publishing.
+    #[serde(default)]
+    pub exclude: Vec<String>,
+    /// Asset-relative paths or simple globs that re-admit built-in ignored
+    /// files. They never bypass the sensitive-file rule.
+    #[serde(default)]
+    pub include: Vec<String>,
     pub created_at: i64,
     pub updated_at: i64,
     pub base_global_version: Option<String>,
@@ -110,6 +125,9 @@ pub struct AssetMeta {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetFile {
+    // `path` is accepted as a legacy/alternate spelling; this build writes
+    // `relativePath`.
+    #[serde(alias = "path")]
     pub relative_path: String,
     pub digest: String,
     pub size: u64,
@@ -167,6 +185,35 @@ pub struct RepoStatus {
     pub clean: bool,
 }
 
+/// One file the ignore evaluator excluded from an asset.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExcludedFile {
+    /// Asset-relative path, `/`-separated.
+    pub path: String,
+    /// The built-in pattern or the user's `exclude` pattern that matched.
+    pub rule: String,
+    /// `builtin`, `exclude`, or `legacy` (an old `.skillignore` file).
+    pub layer: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScanFileStatus {
+    Added,
+    Modified,
+    Removed,
+    Unchanged,
+}
+
+/// One file-level step of a scan, compared with the previous metadata.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanFileChange {
+    pub path: String,
+    pub status: ScanFileStatus,
+}
+
 /// The result of scanning this machine's agent directories.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -174,6 +221,9 @@ pub struct ScanReport {
     pub assets: Vec<ScannedAsset>,
     pub skipped: Vec<String>,
     pub conflicts: Vec<String>,
+    /// The source locations the scan found, ready for `global.local.json`.
+    #[serde(default)]
+    pub source_map: Vec<GlobalSourceMapEntry>,
 }
 
 /// `<data dir>/agent-sync/global.local.json`.
@@ -186,10 +236,34 @@ pub struct GlobalLocal {
     pub installed: InstalledSelection,
     pub install_targets: Vec<String>,
     pub install_map: Vec<InstallMapEntry>,
+    /// Where each asset was discovered on this machine. Paths stay local and
+    /// are never written into the store repository.
+    #[serde(default)]
+    pub source_map: Vec<GlobalSourceMapEntry>,
     pub trust: Vec<TrustEntry>,
     pub schedule: ScheduleSettings,
-    pub ignore_overrides: Vec<String>,
     pub last_sync: Option<SyncRecord>,
+}
+
+/// One agent-side source of a global asset.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalSourceRef {
+    pub agent: String,
+    pub scope: String,
+    /// The source root; the full path is `root + relativePath`.
+    pub root: String,
+    /// The actual source path below the root (`skills/<id>` or a file path).
+    pub relative_path: String,
+    pub priority: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalSourceMapEntry {
+    pub asset_type: AssetKind,
+    pub asset_id: String,
+    pub sources: Vec<GlobalSourceRef>,
 }
 
 /// A project's `.agent-sync.local.json`; P2 only reads this structure.
@@ -354,7 +428,15 @@ pub struct ScannedAsset {
     pub id: String,
     pub source: String,
     pub status: ScanStatus,
+    /// The publishable files (the ignore evaluator already removed the rest).
     pub files: Vec<AssetFile>,
+    /// Per-file added / modified / removed / unchanged, compared with the
+    /// metadata that existed before the scan.
+    #[serde(default)]
+    pub changes: Vec<ScanFileChange>,
+    /// Files the ignore evaluator left out, with the rule that matched.
+    #[serde(default)]
+    pub excluded: Vec<ExcludedFile>,
     pub conflicts: Vec<String>,
 }
 

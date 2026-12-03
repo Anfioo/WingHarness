@@ -16,7 +16,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use agent_sync_core::assets::{
     self, AgentSyncError, AgentSyncErrorCode, AgentSyncStatus, AssetDetail, AssetKind,
-    AssetState, AssetSummary, CheckReport, GlobalLocal, InstallMapEntry, InstallOutcome,
+    AssetSummary, CheckReport, GlobalLocal, GlobalSourceMapEntry, InstallMapEntry, InstallOutcome,
     InstallRequest, InstalledSelection, PublishOutcome, PublishRequest, PushOutcome, RepoStatus,
     ScanOptions, ScanReport, ScheduleSettings, SyncOutcome, UninstallOutcome, UninstallRequest,
 };
@@ -270,108 +270,34 @@ fn init_impl(dir: &Path, remote: Option<&str>) -> Result<RepoStatus, AgentSyncEr
 }
 
 fn assets_impl(dir: &Path) -> Result<Vec<AssetSummary>, AgentSyncError> {
-    let store = store_root(dir);
-    let mut summaries = assets::meta::list_summaries(&store)?;
-    summaries.extend(draft_summaries(&store, &summaries));
-    Ok(summaries)
+    // A scan writes working-tree metadata at `0.0.0`, so the list derives the
+    // unpublished state from the metadata itself instead of counting drafts.
+    assets::meta::list_summaries(&store_root(dir))
 }
 
-/// The scan writes its results into the repository working tree without
-/// metadata; the first publish creates the metadata. Until then the asset
-/// would be invisible to the list (and so unpublishable), so expose every
-/// working-tree draft that has no metadata yet as `local_changes`. The version
-/// is the `0.0.0` base the first publish bumps to `0.0.1`.
-fn draft_summaries(store: &Path, published: &[AssetSummary]) -> Vec<AssetSummary> {
-    let published: std::collections::HashSet<(AssetKind, String)> = published
-        .iter()
-        .map(|summary| (summary.kind, summary.id.clone()))
-        .collect();
+/// Run the scan and record where each asset was found in the machine-local
+/// source ledger. `sourceMap` never reaches the store repository.
+fn scan_impl(
+    dir: &Path,
+    options: &ScanOptions,
+) -> Result<ScanReport, AgentSyncError> {
+    let report = assets::scan::scan_global(&store_root(dir), options)?;
+    let mut global = load_global(dir)?;
+    merge_source_map(&mut global.source_map, &report.source_map);
+    save_global(dir, &global)?;
+    Ok(report)
+}
 
-    let mut drafts: Vec<(AssetKind, String, i64)> = Vec::new();
-    for (kind, directory, entry) in [
-        (AssetKind::Skill, "skills", "SKILL.md"),
-        (AssetKind::Agent, "agents", "AGENT.md"),
-    ] {
-        let Ok(entries) = fs::read_dir(store.join(directory)) else {
-            continue;
-        };
-        for item in entries.flatten() {
-            let path = item.path();
-            if !path.is_dir() {
-                continue;
-            }
-            let Some(id) = path.file_name().and_then(|name| name.to_str()) else {
-                continue;
-            };
-            if !path.join(entry).is_file() || assets::meta::validate_id(id).is_err() {
-                continue;
-            }
-            if !published.contains(&(kind, id.to_string())) {
-                drafts.push((kind, id.to_string(), modified_secs(&path.join(entry))));
-            }
-        }
-    }
-
-    let Ok(entries) = fs::read_dir(store.join("mcp")) else {
-        return drafts
-            .into_iter()
-            .map(|(kind, id, updated_at)| draft_summary(kind, id, updated_at))
-            .collect();
-    };
-    for item in entries.flatten() {
-        let path = item.path();
-        if !path.is_file() || path.extension().and_then(|ext| ext.to_str()) != Some("toml") {
-            continue;
-        }
-        let Some(id) = path.file_stem().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if assets::meta::validate_id(id).is_err()
-            || published.contains(&(AssetKind::Mcp, id.to_string()))
+fn merge_source_map(existing: &mut Vec<GlobalSourceMapEntry>, incoming: &[GlobalSourceMapEntry]) {
+    for entry in incoming {
+        match existing
+            .iter_mut()
+            .find(|old| old.asset_type == entry.asset_type && old.asset_id == entry.asset_id)
         {
-            continue;
+            Some(slot) => *slot = entry.clone(),
+            None => existing.push(entry.clone()),
         }
-        drafts.push((AssetKind::Mcp, id.to_string(), modified_secs(&path)));
     }
-
-    drafts.sort_by(|a, b| {
-        kind_rank(a.0)
-            .cmp(&kind_rank(b.0))
-            .then_with(|| a.1.cmp(&b.1))
-    });
-    drafts
-        .into_iter()
-        .map(|(kind, id, updated_at)| draft_summary(kind, id, updated_at))
-        .collect()
-}
-
-fn draft_summary(kind: AssetKind, id: String, updated_at: i64) -> AssetSummary {
-    AssetSummary {
-        kind,
-        name: id.clone(),
-        id,
-        version: "0.0.0".to_string(),
-        state: AssetState::LocalChanges,
-        description: String::new(),
-        updated_at,
-    }
-}
-
-fn kind_rank(kind: AssetKind) -> u8 {
-    match kind {
-        AssetKind::Skill => 0,
-        AssetKind::Mcp => 1,
-        AssetKind::Agent => 2,
-    }
-}
-
-fn modified_secs(path: &Path) -> i64 {
-    fs::metadata(path)
-        .and_then(|metadata| metadata.modified())
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map(|elapsed| elapsed.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 fn detail_impl(dir: &Path, kind: AssetKind, id: &str) -> Result<AssetDetail, AgentSyncError> {
@@ -575,10 +501,7 @@ pub async fn agent_sync_scan(
     options: ScanOptions,
     state: State<'_, AgentSyncState>,
 ) -> Result<ScanReport, AgentSyncError> {
-    run_blocking(&state, move |dir| {
-        assets::scan::scan_global(&store_root(dir), &options)
-    })
-    .await
+    run_blocking(&state, move |dir| scan_impl(dir, &options)).await
 }
 
 #[tauri::command]

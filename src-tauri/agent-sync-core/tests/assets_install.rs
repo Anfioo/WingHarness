@@ -39,7 +39,7 @@ fn new_repo(temp: &Path) -> PathBuf {
 
 fn asset_meta(kind: AssetKind, id: &str, entry: &str, supported: &[&str]) -> AssetMeta {
     AssetMeta {
-        schema: 1,
+        schema: meta::META_SCHEMA,
         kind,
         id: id.to_string(),
         name: id.to_string(),
@@ -49,6 +49,9 @@ fn asset_meta(kind: AssetKind, id: &str, entry: &str, supported: &[&str]) -> Ass
         deleted: false,
         content_digest: None,
         entry: Some(entry.to_string()),
+        files: Vec::new(),
+        exclude: Vec::new(),
+        include: Vec::new(),
         created_at: 0,
         updated_at: 0,
         base_global_version: None,
@@ -83,7 +86,9 @@ fn write_asset(
         AssetKind::Agent => "AGENT.md",
         _ => "SKILL.md",
     }, supported);
-    meta.content_digest = Some(tree::digest_tree(root, kind, id).unwrap());
+    let collected = tree::collect_tree(root, kind, id).unwrap();
+    meta.files = collected.files;
+    meta.content_digest = Some(collected.digest);
     meta::write(root, &meta).unwrap();
     commit_all(root, &format!("add {}/{}", meta::kind_key(kind), id));
     meta

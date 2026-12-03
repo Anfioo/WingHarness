@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use agent_sync_core::assets::{
-    meta, repo, tree, AgentSyncErrorCode, AssetKind, AssetMeta, AssetState,
+    meta, repo, tree, AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta, AssetState,
 };
 
 fn init_store() -> (tempfile::TempDir, PathBuf) {
@@ -39,7 +39,7 @@ fn write(root: &Path, relative: &str, contents: &str) {
 
 fn sample(id: &str, version: &str, digest: Option<String>) -> AssetMeta {
     AssetMeta {
-        schema: 1,
+        schema: meta::META_SCHEMA,
         kind: AssetKind::Skill,
         id: id.to_string(),
         name: id.to_string(),
@@ -49,6 +49,9 @@ fn sample(id: &str, version: &str, digest: Option<String>) -> AssetMeta {
         deleted: false,
         content_digest: digest,
         entry: Some("SKILL.md".to_string()),
+        files: Vec::new(),
+        exclude: Vec::new(),
+        include: Vec::new(),
         created_at: 100,
         updated_at: 100,
         base_global_version: None,
@@ -133,17 +136,39 @@ fn assets_meta_state_is_derived_from_the_committed_tree() {
 }
 
 #[test]
-fn assets_meta_ignored_files_do_not_make_a_published_asset_dirty() {
+fn assets_meta_excluded_files_do_not_make_a_published_asset_dirty() {
     let (_dir, root) = init_store();
     write(&root, "skills/web-search/SKILL.md", "body\n");
     write(&root, "skills/web-search/.skillignore", "drafts/\n");
     write(&root, "skills/web-search/drafts/notes.md", "not published\n");
 
+    // The rule now lives in metadata, not in the old `.skillignore` file.
+    // `.skillignore` itself is a legacy file the evaluator always excludes.
+    let mut rules = sample("web-search", "0.0.1", None);
+    rules.exclude = vec!["drafts/".to_string()];
+    meta::write(&root, &rules).unwrap();
+
+    let collected = tree::collect_tree(&root, AssetKind::Skill, "web-search").unwrap();
+    assert!(
+        !collected
+            .files
+            .iter()
+            .any(|file| file.relative_path.contains("drafts/"))
+    );
+    assert!(
+        !collected
+            .files
+            .iter()
+            .any(|file| file.relative_path == ".skillignore")
+    );
+
     let set = tree::publish_set(&root, AssetKind::Skill, "web-search").unwrap();
     assert!(!set.files.iter().any(|path| path.contains("drafts/")));
     assert!(set.removed.is_empty());
 
-    let value = sample("web-search", "0.0.1", Some(set.digest.clone()));
+    let mut value = rules;
+    value.files = collected.files;
+    value.content_digest = Some(set.digest.clone());
     meta::write(&root, &value).unwrap();
     let mut add = vec!["add", "--"];
     add.extend(set.files.iter().map(String::as_str));
@@ -155,8 +180,97 @@ fn assets_meta_ignored_files_do_not_make_a_published_asset_dirty() {
     assert_eq!(
         meta::state(&root, &value).unwrap(),
         AssetState::Ready,
-        "an ignored, untracked draft must not count as a local change"
+        "an excluded, untracked file must not count as a local change"
     );
+}
+
+#[test]
+fn assets_meta_digest_must_match_the_file_index() {
+    let (_dir, root) = init_store();
+    write(&root, "skills/web-search/SKILL.md", "body\n");
+    let collected = tree::collect_tree(&root, AssetKind::Skill, "web-search").unwrap();
+
+    let mut value = sample("web-search", "0.0.1", Some("sha256:wrong".to_string()));
+    value.files = collected.files.clone();
+    let error = meta::write(&root, &value).unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::InvalidInput);
+
+    value.content_digest = Some(collected.digest.clone());
+    meta::write(&root, &value).unwrap();
+    let read = meta::read(&root, AssetKind::Skill, "web-search")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        read.content_digest.as_deref(),
+        Some(tree::digest_from_files(AssetKind::Skill, &read.files).as_str())
+    );
+}
+
+#[test]
+fn assets_meta_exclude_and_include_precedence() {
+    let (_dir, root) = init_store();
+    write(&root, "skills/web-search/SKILL.md", "body\n");
+    write(&root, "skills/web-search/.env", "SECRET=1\n");
+    write(&root, "skills/web-search/secrets/a.config", "token\n");
+    write(&root, "skills/web-search/secrets/nested/key.json", "{}\n");
+    write(&root, "skills/web-search/notes.md", "notes\n");
+
+    // include re-admits a built-in ignored file.
+    let mut value = sample("web-search", "0.0.1", None);
+    value.include = vec![".env".to_string()];
+    meta::write(&root, &value).unwrap();
+    let collected = tree::collect_tree(&root, AssetKind::Skill, "web-search").unwrap();
+    assert!(
+        collected
+            .files
+            .iter()
+            .any(|file| file.relative_path == ".env"),
+        "include should re-admit .env: {:?}",
+        collected.files
+    );
+
+    // exclude wins over include for the same path.
+    value.exclude = vec![".env".to_string()];
+    meta::write(&root, &value).unwrap();
+    let collected = tree::collect_tree(&root, AssetKind::Skill, "web-search").unwrap();
+    assert!(
+        !collected
+            .files
+            .iter()
+            .any(|file| file.relative_path == ".env"),
+        "exclude must win over include"
+    );
+
+    // A simple glob excludes a nested path; the entry can never be excluded.
+    value.exclude = vec!["secrets/*.json".to_string()];
+    meta::write(&root, &value).unwrap();
+    let checked = tree::collect_tree(&root, AssetKind::Skill, "web-search").unwrap();
+    assert!(
+        checked
+            .files
+            .iter()
+            .any(|file| file.relative_path == "secrets/a.config"),
+        "a non-matching glob must not drop the file"
+    );
+
+    // `**` crosses directories.
+    value.exclude = vec!["**/*.json".to_string()];
+    meta::write(&root, &value).unwrap();
+    let collected = tree::collect_tree(&root, AssetKind::Skill, "web-search").unwrap();
+    assert!(
+        !collected
+            .files
+            .iter()
+            .any(|file| file.relative_path.ends_with(".json")),
+        "a ** glob should exclude a nested file: {:?}",
+        collected.files
+    );
+
+    value.exclude = vec!["SKILL.md".to_string()];
+    meta::write(&root, &value).unwrap();
+    // The metadata file is writable, but the evaluator refuses to collect it.
+    let error = tree::collect_tree(&root, AssetKind::Skill, "web-search").unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::InvalidInput);
 }
 
 #[test]

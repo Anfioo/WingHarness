@@ -45,7 +45,7 @@ export function agentSyncInit(remote: string | null): Promise<RepoStatus> {
   return invokeCommand<{ remote: string | null }, RepoStatus>("agent_sync_init", { remote });
 }
 
-/** Scans this machine's agent directories into the repository draft. */
+/** Scans this machine's agent directories into the repository working tree. */
 export function agentSyncScan(options: ScanOptions): Promise<ScanReport> {
   return invokeCommand<{ options: ScanOptions }, ScanReport>("agent_sync_scan", { options });
 }

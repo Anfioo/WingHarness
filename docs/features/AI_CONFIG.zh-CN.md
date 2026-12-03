@@ -11,13 +11,19 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 ## 仓库
 
 仓库就是一个普通的 git 仓库，克隆或创建在 `<数据目录>/agent-sync/repo`。v2 仓库
-带有 `.agent-sync-store.json` 标记（`schema: 2`）与 `.gitignore`，两者都由初始
-提交写入。缺少标记或仍是 v1 的仓库会被拒绝——页面提示新建仓库，而不迁移旧仓库。
+带有 `.agent-sync-store.json` 标记（`schema: 2`）与 `.gitattributes`（内容为
+`* -text`），两者都由初始提交写入，同时把仓库本地的 `core.autocrlf` 设为
+`false`。文件摘要是字节摘要，这两项设置保证换一台机器 checkout 出来的内容仍然一致。
+缺少标记或仍是 v1 的仓库会被拒绝——页面提示新建仓库，而不迁移旧仓库。
+
+仓库**不再生成 `.gitignore`**。内置忽略只存在于应用的判定器里；发布时用路径限定的
+`git add -f` 提交显式文件集，因此继承的全局 excludes 不会漏掉资产文件。旧仓库的
+`.gitignore` 只有在每一行都属于旧版生成的内置规则时才删除，用户自定义内容不会被改动。
 
 ```text
 <repo>/
   .agent-sync-store.json
-  .gitignore
+  .gitattributes
   meta/skill/<id>.json        每个资产一个元数据文件
   meta/mcp/<id>.json
   meta/agent/<id>.json
@@ -26,8 +32,12 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
   mcp/<id>.toml
 ```
 
-`meta.content_digest` 是已提交资产树的摘要。列表里显示的状态由元数据与 `HEAD`
-现算，不落盘，因此发布不会额外产生第三次「状态」提交。
+每个元数据文件是该资产的唯一事实源。schema 2 增加 `files[]`（`relativePath`、
+`digest`、`size`）、`exclude[]` 与 `include[]`。`contentDigest` 是由 `files[]`
+推导的缓存：与自身索引不一致的文件会被当作损坏 / `pending`。schema 1 元数据仍可
+读取，下一次扫描或发布时升级。`files[]` 按路径排序、使用资产相对路径和 `/` 分隔；
+MCP 资产的索引只有它自己的 `<id>.toml`。列表里显示的状态由元数据与 `HEAD` 现算，
+不落盘，因此发布不会额外产生第三次「状态」提交。
 
 ## 流程
 
@@ -38,8 +48,8 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 
 ### 扫描
 
-**扫描本机**读取已安装 agent 工具的全局目录，把归一化结果按原字节复制进仓库工作区
-作为草稿；不做重新渲染。
+**扫描本机**读取已安装 agent 工具的全局目录，把胜出的内容直接写进仓库工作区；
+不做重新渲染。
 
 - skill：Claude Code、Codex 与 OpenCode 全局根目录下的 `skills/`。缺少
   `SKILL.md` 的目录会被跳过并报告。
@@ -48,20 +58,38 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 - MCP：agent 工具自身配置文件里的服务器条目；每个服务器写成一个
   `mcp/<id>.toml`。
 
-来源按 agent 排序；低优先级来源内容不同会被报告为冲突。`.gitignore` 与资产自己的
-`.skillignore` 生效；符号链接与超大文件会被跳过并给出原因；仓库里标记 `deleted`
-的资产不会被重新导入。
+没有独立的草稿区，也没有 `.skillignore`。扫描、检查与发布共用应用侧的同一个判定器：
 
-草稿在首次发布前没有元数据：资产列表以版本 `0.0.0` 和 `local_changes` 状态显示
-它，因此可以检查并发布。**用本机文件覆盖**会用本地副本替换冲突的草稿。
+1. 内置忽略（`.env`、`.env.*`、`*.pem`、`*.key`、`id_rsa*`、`.DS_Store`、
+   `node_modules/`，以及旧的 `.skillignore`）；
+2. `meta.include[]` 显式重新纳入被内置忽略的文件；
+3. `meta.exclude[]` 再排除，且优先于 `include`。
+
+只有可发布文件会被复制进仓库，因此 `.env` 不会躺在工作区，也不参与摘要——带
+`.env` 的 skill 不再显示假冲突。入口文件（`SKILL.md`、`AGENT.md`、`<id>.toml`）
+永远不能被排除；空资产会被拒绝。`include` 只解除内置忽略，检查器的敏感文件规则
+仍会拦住重新纳入的 `.env`，除非发布时显式允许密钥。
+
+扫描在工作区创建或刷新 `meta/<type>/<id>.json`。新资产版本为 `0.0.0`；已有资产
+保留版本。扫描刷新 `files[]` 与 `contentDigest`，保留用户的 `exclude[]`、
+`include[]`、`name`、`description` 与 `remark`。报告逐文件列出新增 / 修改 /
+删除 / 未变，列出被排除文件及命中的规则与层级，并记录每个资产的来源位置。
+
+来源按 agent 排序；低优先级来源的可发布摘要不同会被报告为冲突。符号链接、嵌套
+`.git` 与超大文件会被跳过并给出原因；仓库里标记 `deleted` 的资产不会被重新导入。
+
+扫描会写脏仓库工作区，从扫描到发布之间都是未发布状态；拉取与推送需要先发布或放弃
+这些改动。
 
 ### 检查
 
 检查器对资产的发布集逐文件运行：
 
 - **阻断**：`.env` 文件、PEM 私钥、`sk-` API key 与 AWS `AKIA` 访问密钥 ID。
-- **警告**：其他可疑内容，包括无法扫描的二进制文件。
-- **忽略**：被仓库或资产忽略规则排除的文件。
+  通过 `include[]` 重新纳入的文件仍会被检查并在此阻断；发布它需要显式允许密钥。
+- **警告**：其他可疑内容，包括无法扫描的二进制文件。每个 MCP 资产还会带一条警告：
+  `env`、`command`、`args` 或 `url` 可能包含账户密码或 token，扫描不保证能发现。
+- **已排除**：被内置规则或 `exclude[]` 排除的文件。
 - **已扫描**：检查器读过的每个文件。
 
 报告保存在 `reports/last-check.json`，**检查报告**标签显示最近一次结果。存在阻断项
@@ -72,9 +100,14 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 
 一次发布永远是两个提交，顺序固定：
 
-1. **元数据**——版本递增（默认 patch）、新的 `content_digest`、`deleted: false`；
-2. **资产**——资产树，严格按发布集暂存新增与删除（`git add -- <paths>`、
-   `git rm --ignore-unmatch -- <removed>`）。
+1. **元数据**——版本递增（默认 patch）、重建的 `files[]` 索引、与之匹配的
+   `contentDigest`、`deleted: false`，并保留用户的 `exclude`/`include`；
+2. **资产**——资产树，严格按发布集暂存新增与删除（`git add -f -- <paths>`、
+   `git rm --ignore-unmatch -- <removed>`）。`-f` 是路径限定的，绝不使用 `-A`：
+   发布集已由判定器决定，继承的 ignore 不得漏文件，无关文件也不会被暂存。
+
+资产提交后，发布器会校验 `HEAD` 树与 `files[]` 完全一致；不一致时资产保持
+`pending`，重试沿用同一版本完成。
 
 资产文件会先复制到 `state/staging/<kind>/<id>-<version>/` 的暂存快照，因此资产提交
 失败后可以用同一版本重试，而不必重新读取源目录。资产提交失败时资产列表显示
@@ -131,9 +164,14 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
   repo/                 git 克隆
   state/                按 agent 的 manifest 与发布暂存快照
   reports/last-check.json
-  global.local.json     本机账本：已安装选择集、目标、installMap、信任、
-                        定时、ignoreOverrides、lastSync
+  global.local.json     本机账本：已安装选择集、目标、installMap、sourceMap、
+                        信任、定时、lastSync
 ```
+
+`sourceMap` 记录每个资产的发现来源：每条来源含 `agent`、`scope`、`root`、
+`relativePath` 与 `priority`，完整路径是 `root + relativePath`。这些路径只存在
+本机，绝不写进仓库。扫描会刷新它，因此不用重新发现就能回答「这个资产来自哪个
+agent、哪个文件夹」。
 
 `global.local.json` 是本机文件，永不提交。它原子写入；损坏的文件会被移到一边，
 而不是被信任。
@@ -155,8 +193,8 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 - **项目范围（P2）** 未实现，项目标签只是占位。
 - **MCP 选择集不物化**：安装对 MCP 选择只给出警告，拉取只更新仓库；本次发布不会把
   MCP 写进 agent 配置。
-- **带被忽略附件的资产** 可能在每次扫描时都报告冲突：扫描侧候选摘要覆盖了仓库忽略
-  规则排除的文件，而已发布树的摘要不包含它们。这是已知的移植遗留项。
+- **MCP 凭据不自动识别或脱敏**：检查器会警告 MCP 定义可能含账户密码或 token，
+  但扫描不保证能发现；发布前需由用户自行确认。
 - **`kept_by_user` 尚未从扫描中排除**：卸载时保留的文件可能被后续扫描重新导入。
 - **删除资产** 没有 UI 入口；引擎支持墓碑流程，但没有命令调用它。
 - **二进制与超大文件** 无法做密钥扫描；拉取写入前会要求确认。

@@ -14,14 +14,23 @@ worktree and no per-project selection yet.
 
 The repository is a normal git repository, cloned to or created under
 `<data dir>/agent-sync/repo`. A v2 repository carries a
-`.agent-sync-store.json` marker (`schema: 2`) and a `.gitignore`; both are
-written by the initial commit. A repository with a missing or v1 marker is
-refused — the page asks for a new repository instead of migrating the old one.
+`.agent-sync-store.json` marker (`schema: 2`) and a `.gitattributes` with
+`* -text`; both are written by the initial commit, and the store's local
+`core.autocrlf` is set to `false`. File digests are byte hashes, so those two
+settings are what keep a checkout on another machine identical. A repository
+with a missing or v1 marker is refused — the page asks for a new repository
+instead of migrating the old one.
+
+The repository has **no generated `.gitignore`**. Built-in ignores live only in
+the app's evaluator, and publishing commits an explicit, path-limited file set
+with `git add -f`, so an inherited global exclude can never drop an asset file.
+An existing store's `.gitignore` is removed only when every line in it is one of
+the patterns older builds generated; user content is left alone.
 
 ```text
 <repo>/
   .agent-sync-store.json
-  .gitignore
+  .gitattributes
   meta/skill/<id>.json        metadata, one file per asset
   meta/mcp/<id>.json
   meta/agent/<id>.json
@@ -30,9 +39,15 @@ refused — the page asks for a new repository instead of migrating the old one.
   mcp/<id>.toml
 ```
 
-`meta.content_digest` is the digest of the committed asset tree. The asset
-state shown in the list is derived from the metadata and `HEAD`; it is never
-persisted, so a publish does not add a third "state" commit.
+Each metadata file is the single source of truth for that asset. Schema 2 adds
+`files[]` (`relativePath`, `digest`, `size`), `exclude[]` and `include[]`.
+`contentDigest` is a cache derived from `files[]`: a file that disagrees with
+its own index is treated as damaged/`pending`. A schema 1 metadata file is still
+readable; the next scan or publish upgrades it. `files[]` is sorted by path and
+holds asset-relative, `/`-separated paths; an MCP asset's index is its single
+`<id>.toml` file. The asset state shown in the list is derived from the metadata
+and `HEAD`; it is never persisted, so a publish does not add a third "state"
+commit.
 
 ## Workflow
 
@@ -45,7 +60,7 @@ field is empty. A cloned v2 repository is reused as-is; `remote` is recorded in
 ### Scan
 
 **Scan this machine** reads the global directories of the installed agent
-tools and copies the winners into the repository working tree as drafts. The
+tools and writes the winners directly into the repository working tree. The
 source bytes are copied verbatim; nothing is re-rendered.
 
 - Skills: `skills/` under the Claude Code, Codex and OpenCode global roots.
@@ -56,25 +71,49 @@ source bytes are copied verbatim; nothing is re-rendered.
 - MCP: the server entries of the agent tool's own configuration file; each
   server becomes one `mcp/<id>.toml`.
 
-Sources are ranked per agent; a lower-priority source with a different digest
-is reported as a conflict. `.gitignore` and an asset's `.skillignore` are
-honoured, symbolic links and oversized files are skipped with a reason, and an
-asset marked `deleted` in the repository is never re-imported.
+There is no separate draft area and no `.skillignore`. One app-side evaluator
+decides the publishable set for scan, check and publish:
 
-A draft has no metadata until its first publish: the asset list shows it with
-version `0.0.0` and the `local_changes` state, so it can be checked and
-published. **Overwrite with this machine** replaces a conflicting draft with
-the local copy.
+1. built-in ignores (`.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`,
+   `.DS_Store`, `node_modules/`, and a legacy `.skillignore`);
+2. `meta.include[]` re-admits a built-in-ignored file;
+3. `meta.exclude[]` then removes files and wins over `include`.
+
+Only publishable files are copied into the repository, so `.env` never lands in
+the working tree and never takes part in the digest — a skill with a local
+`.env` no longer looks conflicted. The entry file (`SKILL.md`, `AGENT.md`,
+`<id>.toml`) can never be excluded, and an empty asset is refused. `include`
+only bypasses the built-in ignore; the checker's sensitive-file rule still
+blocks a re-admitted `.env` unless the publish explicitly allows secrets.
+
+The scan creates or refreshes `meta/<type>/<id>.json` in the working tree. A
+new asset starts at version `0.0.0`; an existing asset keeps its version. The
+scan refreshes `files[]` and `contentDigest` and preserves the user's
+`exclude[]`, `include[]`, `name`, `description` and `remark`. The report lists
+each file as added / modified / removed / unchanged, lists the excluded files
+with the rule and layer that matched, and records where each asset was found.
+
+Sources are ranked per agent; a lower-priority source whose publishable digest
+differs is reported as a conflict. Symbolic links, nested `.git` trees and
+oversized files are skipped with a reason, and an asset marked `deleted` in the
+repository is never re-imported.
+
+Because the scan writes into the working tree, the repository is dirty from
+the scan until the publish. Pull and push therefore require the unpublished
+change to be published or aborted first.
 
 ### Check
 
 The checker runs per file over the asset's publish set:
 
 - **Blocked**: `.env` files, PEM private keys, `sk-` API keys and AWS `AKIA`
-  access key IDs.
+  access key IDs. A file re-admitted through `include[]` is still checked and
+  still blocked here; publishing it needs the explicit allow-secrets switch.
 - **Warnings**: other suspicious content, including binary files that cannot
-  be scanned.
-- **Ignored**: files excluded by the repository or asset ignore rules.
+  be scanned. Every MCP asset also carries a warning that `env`, `command`,
+  `args` or `url` may contain account passwords or tokens and that scanning
+  cannot guarantee detection.
+- **Excluded**: files the built-in or `exclude[]` rules left out.
 - **Scanned**: every file the checker read.
 
 The report is stored as `reports/last-check.json` and the **Check report** tab
@@ -86,10 +125,17 @@ a publish always runs the check again; the dialog can never bypass it.
 
 A publish is always two commits, in this order:
 
-1. **metadata** — version bump (patch by default), new `content_digest`,
-   `deleted: false`;
+1. **metadata** — version bump (patch by default), the rebuilt `files[]` index,
+   the matching `contentDigest`, `deleted: false`, and the user's
+   `exclude`/`include` preserved;
 2. **asset** — the asset tree, added and removed strictly from the publish
-   set (`git add -- <paths>`, `git rm --ignore-unmatch -- <removed>`).
+   set (`git add -f -- <paths>`, `git rm --ignore-unmatch -- <removed>`). The
+   `-f` is path-limited and never `-A`: the evaluator already chose the set, so
+   no inherited ignore may drop a file, and no unrelated file is staged.
+
+After the asset commit the publisher verifies that the `HEAD` tree is exactly
+`files[]`; a mismatch leaves the asset `pending` and the retry completes the
+same version.
 
 The asset files are first copied to a staging snapshot under
 `state/staging/<kind>/<id>-<version>/`, so a failed asset commit can be retried
@@ -160,8 +206,14 @@ Everything lives under the configured data directory:
   state/                per-agent manifests and publish staging snapshots
   reports/last-check.json
   global.local.json     machine-local ledger: installed selection, targets,
-                        installMap, trust, schedule, ignoreOverrides, lastSync
+                        installMap, sourceMap, trust, schedule, lastSync
 ```
+
+`sourceMap` records where each asset was discovered: per source an `agent`,
+`scope`, `root`, `relativePath` and `priority`. The full path is
+`root + relativePath`; it is stored only on this machine and never in the
+repository. The scan refreshes it, so it answers "which agent and folder did
+this asset come from" without rescanning to rediscover it.
 
 `global.local.json` is machine-local and is never committed. It is written
 atomically, and a corrupt file is moved aside rather than trusted.
@@ -189,10 +241,9 @@ inside the app only; no git hook is installed.
 - **MCP selection is not materialized.** Install warns for MCP selections and
   pull only updates the repository; MCP files are not written into agent
   configs by this release.
-- **Assets with ignored attachments** can be reported as a scan conflict on
-  every scan: the scanner's candidate digest covers files that the repository
-  ignore rules exclude, while the published tree digest does not. This is a
-  known porting item.
+- **MCP credentials are not detected or redacted.** The checker warns that an
+  MCP definition may carry account passwords or tokens, but scanning cannot
+  guarantee detection; the user must review before publishing.
 - **`kept_by_user` is not yet excluded from scans.** A file kept during
   uninstall can be imported again by a later scan.
 - **Deleting an asset** is not exposed in the UI; the engine supports the

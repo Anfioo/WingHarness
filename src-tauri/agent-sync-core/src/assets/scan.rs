@@ -3,22 +3,29 @@
 //! The scan reads skills, subagents and MCP servers from each agent's global
 //! location, normalizes the same asset coming from several agents into one
 //! candidate (highest-priority agent wins, differences are reported), and
-//! copies the winning bytes into the store working tree. It never writes
-//! metadata, never commits and never deletes a whole asset: publishing owns
-//! those steps.
+//! writes the winning publishable files directly into the store working tree.
+//!
+//! There is no separate draft area. The same [`tree::AssetIgnoreRules`] that
+//! publish and check use decides which source files are publishable, so an
+//! ignored file is never copied into the repository and never takes part in
+//! the scan digest. A new asset gets a working-tree metadata file at version
+//! `0.0.0`; an existing one keeps its version and its user-edited
+//! `exclude` / `include` / `name` / `description` / `remark`. Publishing owns
+//! the version bump and the commits.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use walkdir::WalkDir;
 
 use crate::adapters::{self, McpConfigFormat};
 use crate::assets::{
-    AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, Result, ScanOptions, ScanReport,
-    ScanStatus, ScannedAsset, meta, repo, tree,
+    meta, repo, tree, AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta,
+    GlobalSourceMapEntry, GlobalSourceRef, Result, ScanFileChange, ScanFileStatus, ScanOptions,
+    ScanReport, ScanStatus, ScannedAsset,
 };
 use crate::mcp::{EnvValue, McpServer};
 use crate::model::{AgentId, Scope};
@@ -72,56 +79,38 @@ fn source_priority(agent: AgentId) -> u8 {
     }
 }
 
+fn now_secs() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0)
+}
+
 /// One asset discovered at one agent.
 struct Candidate {
     kind: AssetKind,
     id: String,
     agent: AgentId,
     origin: PathBuf,
+    /// The source root the `relative` path hangs off (`root + relative` is the
+    /// full source path).
+    source_root: PathBuf,
+    source_relative: String,
     /// Asset-relative files with `/` separators: `SKILL.md`, attachments, or
     /// `AGENT.md`, or `<id>.toml` for an MCP server.
     files: Vec<(String, Vec<u8>)>,
-    file_meta: Vec<AssetFile>,
-    digest: String,
 }
 
-fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(out, "{byte:02x}");
+impl Candidate {
+    fn source(&self) -> GlobalSourceRef {
+        GlobalSourceRef {
+            agent: self.agent.as_str().to_string(),
+            scope: "global".to_string(),
+            root: self.source_root.display().to_string(),
+            relative_path: self.source_relative.clone(),
+            priority: source_priority(self.agent) as u32,
+        }
     }
-    out
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    hex(&Sha256::digest(bytes))
-}
-
-fn asset_file(relative_path: &str, bytes: &[u8]) -> AssetFile {
-    AssetFile {
-        relative_path: relative_path.to_string(),
-        digest: format!("sha256:{}", sha256_hex(bytes)),
-        size: bytes.len() as u64,
-    }
-}
-
-/// The directory-tree digest of data-design §5.3: sorted lines of
-/// `<sha256>  <size>  <relative path>` hashed again. `publish`/`tree` compute
-/// the same value over the committed tree, which is what makes the scan's
-/// new/changed/unchanged decision comparable.
-fn tree_digest(files: &[(String, Vec<u8>)]) -> String {
-    let mut sorted: Vec<&(String, Vec<u8>)> = files.iter().collect();
-    sorted.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut lines = String::new();
-    for (path, bytes) in sorted {
-        lines.push_str(&format!("{}  {}  {path}\n", sha256_hex(bytes), bytes.len()));
-    }
-    format!("sha256:{}", sha256_hex(lines.as_bytes()))
-}
-
-fn single_file_digest(bytes: &[u8]) -> String {
-    format!("sha256:{}", sha256_hex(bytes))
 }
 
 /// Turn a source name into an asset ID (`[a-z0-9][a-z0-9-]{1,63}`).
@@ -149,21 +138,6 @@ fn normalize_id(raw: &str) -> Option<String> {
     if out.len() < 2 { None } else { Some(out) }
 }
 
-fn asset_entry_path(store_root: &Path, kind: AssetKind, id: &str) -> PathBuf {
-    match kind {
-        AssetKind::Skill => store_root.join("skills").join(id).join(SKILL_ENTRY),
-        AssetKind::Agent => store_root.join("agents").join(id).join(AGENT_ENTRY),
-        AssetKind::Mcp => store_root.join("mcp").join(format!("{id}.toml")),
-    }
-}
-
-fn meta_path(store_root: &Path, kind: AssetKind, id: &str) -> PathBuf {
-    store_root
-        .join("meta")
-        .join(kind_key(kind))
-        .join(format!("{id}.json"))
-}
-
 fn has_git_component(path: &Path) -> bool {
     path.components()
         .any(|component| component.as_os_str() == ".git")
@@ -185,6 +159,22 @@ fn relative_path(dir: &Path, path: &Path) -> Option<String> {
         }
     }
     if out.is_empty() { None } else { Some(out) }
+}
+
+/// The pair stored in `sourceMap`: the source root plus the actual relative
+/// path. A grouped skill (`skills/<group>/<name>`) keeps its real path instead
+/// of the `root + id` guess.
+fn source_location(root: &Path, path: &Path) -> (PathBuf, String) {
+    if let Some(relative) = relative_path(root, path) {
+        return (root.to_path_buf(), relative);
+    }
+    let parent = path.parent().unwrap_or(root).to_path_buf();
+    let relative = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+        .to_string();
+    (parent, relative)
 }
 
 /// Read every file below `dir`, skipping symlinks, nested `.git` trees and
@@ -267,6 +257,7 @@ fn skill_candidate(
     agent: AgentId,
     id: String,
     dir: &Path,
+    root: &Path,
     skipped: &mut Vec<String>,
 ) -> Option<Candidate> {
     let files = collect_directory(dir, skipped);
@@ -277,19 +268,15 @@ fn skill_candidate(
         ));
         return None;
     }
-    let file_meta = files
-        .iter()
-        .map(|(path, bytes)| asset_file(path, bytes))
-        .collect();
-    let digest = tree_digest(&files);
+    let (source_root, source_relative) = source_location(root, dir);
     Some(Candidate {
         kind: AssetKind::Skill,
         id,
         agent,
         origin: dir.to_path_buf(),
+        source_root,
+        source_relative,
         files,
-        file_meta,
-        digest,
     })
 }
 
@@ -343,7 +330,7 @@ fn discover_skills(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<Stri
                 ));
                 continue;
             };
-            if let Some(candidate) = skill_candidate(agent, id, dir, skipped) {
+            if let Some(candidate) = skill_candidate(agent, id, dir, &root, skipped) {
                 out.push(candidate);
             }
         }
@@ -354,6 +341,7 @@ fn agent_candidate(
     agent: AgentId,
     id: String,
     source: &Path,
+    root: &Path,
     skipped: &mut Vec<String>,
 ) -> Option<Candidate> {
     let metadata = match fs::metadata(source) {
@@ -383,36 +371,34 @@ fn agent_candidate(
             return None;
         }
     };
-    let files = vec![(AGENT_ENTRY.to_string(), bytes)];
-    let file_meta = vec![asset_file(AGENT_ENTRY, &files[0].1)];
-    let digest = tree_digest(&files);
+    let (source_root, source_relative) = source_location(root, source);
     Some(Candidate {
         kind: AssetKind::Agent,
         id,
         agent,
         origin: source.to_path_buf(),
-        files,
-        file_meta,
-        digest,
+        source_root,
+        source_relative,
+        files: vec![(AGENT_ENTRY.to_string(), bytes)],
     })
 }
 
 fn discover_agents(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<String>) {
     // Only markdown subagents are imported: Codex stores subagents as TOML,
     // which cannot be the markdown `AGENT.md` payload the asset layout stores.
-    let mut sources: Vec<(AgentId, PathBuf)> = Vec::new();
+    let mut sources: Vec<(AgentId, PathBuf, PathBuf)> = Vec::new();
     for agent in [AgentId::ClaudeCode, AgentId::OpenCode] {
         let Some(root) = adapters::by_id(agent).root(Scope::Global, home) else {
             continue;
         };
-        sources.push((agent, root.join("agents")));
+        sources.push((agent, root.clone(), root.join("agents")));
         if agent == AgentId::OpenCode {
             // OpenCode historically used the singular directory as well.
-            sources.push((agent, root.join("agent")));
+            sources.push((agent, root.clone(), root.join("agent")));
         }
     }
 
-    for (agent, dir) in sources {
+    for (agent, root, dir) in sources {
         if !dir.is_dir() {
             continue;
         }
@@ -448,7 +434,7 @@ fn discover_agents(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<Stri
                 ));
                 continue;
             };
-            if let Some(candidate) = agent_candidate(agent, id, entry.path(), skipped) {
+            if let Some(candidate) = agent_candidate(agent, id, entry.path(), &root, skipped) {
                 out.push(candidate);
             }
         }
@@ -646,16 +632,18 @@ fn mcp_candidate(
         bytes.push(b'\n');
     }
     let relative = format!("{id}.toml");
-    let file_meta = vec![asset_file(&relative, &bytes)];
-    let digest = single_file_digest(&bytes);
+    let (source_root, source_relative) = source_location(
+        origin.parent().unwrap_or(origin),
+        origin,
+    );
     Ok(Candidate {
         kind: AssetKind::Mcp,
         id: id.to_string(),
         agent,
         origin: origin.to_path_buf(),
+        source_root,
+        source_relative,
         files: vec![(relative, bytes)],
-        file_meta,
-        digest,
     })
 }
 
@@ -725,10 +713,18 @@ fn remove_stale_files(dir: &Path, keep: &BTreeSet<String>) {
     }
 }
 
-fn write_candidate(store_root: &Path, candidate: &Candidate) -> Result<()> {
-    let base = match candidate.kind {
-        AssetKind::Skill => store_root.join("skills").join(&candidate.id),
-        AssetKind::Agent => store_root.join("agents").join(&candidate.id),
+/// Write only the publishable files into the store working tree and mirror the
+/// source set exactly: a file the evaluator excluded (including one an earlier
+/// scan copied) is removed here.
+fn write_candidate(
+    store_root: &Path,
+    kind: AssetKind,
+    id: &str,
+    files: &[(String, Vec<u8>)],
+) -> Result<()> {
+    let base = match kind {
+        AssetKind::Skill => store_root.join("skills").join(id),
+        AssetKind::Agent => store_root.join("agents").join(id),
         AssetKind::Mcp => store_root.join("mcp"),
     };
     fs::create_dir_all(&base).map_err(|source| {
@@ -738,12 +734,8 @@ fn write_candidate(store_root: &Path, candidate: &Candidate) -> Result<()> {
         ))
     })?;
 
-    let keep: BTreeSet<String> = candidate
-        .files
-        .iter()
-        .map(|(path, _)| path.clone())
-        .collect();
-    for (relative, bytes) in &candidate.files {
+    let keep: BTreeSet<String> = files.iter().map(|(path, _)| path.clone()).collect();
+    for (relative, bytes) in files {
         let target = safe_relative_path(&base, relative).ok_or_else(|| {
             internal(format!(
                 "refusing to write the unexpected asset path {relative:?}"
@@ -765,17 +757,103 @@ fn write_candidate(store_root: &Path, candidate: &Candidate) -> Result<()> {
         })?;
     }
 
-    // A draft that replaces an existing asset must mirror the source file
-    // set, or a removed attachment would survive into the next publish.
-    if candidate.kind != AssetKind::Mcp {
+    if kind != AssetKind::Mcp {
         remove_stale_files(&base, &keep);
     }
     Ok(())
 }
 
+fn build_meta(
+    kind: AssetKind,
+    id: &str,
+    existing: Option<&AssetMeta>,
+    files: &[AssetFile],
+) -> AssetMeta {
+    let now = now_secs();
+    let digest = tree::digest_from_files(kind, files);
+    AssetMeta {
+        schema: meta::META_SCHEMA,
+        kind,
+        id: id.to_string(),
+        name: existing
+            .map(|meta| meta.name.clone())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| id.to_string()),
+        description: existing
+            .map(|meta| meta.description.clone())
+            .unwrap_or_default(),
+        remark: existing.map(|meta| meta.remark.clone()).unwrap_or_default(),
+        version: existing
+            .map(|meta| meta.version.clone())
+            .filter(|version| !version.is_empty())
+            .unwrap_or_else(|| "0.0.0".to_string()),
+        deleted: false,
+        content_digest: Some(digest),
+        entry: match kind {
+            AssetKind::Mcp => None,
+            _ => Some(tree::entry_name(kind, id)),
+        },
+        files: files.to_vec(),
+        exclude: existing
+            .map(|meta| meta.exclude.clone())
+            .unwrap_or_default(),
+        include: existing
+            .map(|meta| meta.include.clone())
+            .unwrap_or_default(),
+        created_at: existing.map(|meta| meta.created_at).unwrap_or(now),
+        updated_at: now,
+        base_global_version: existing.and_then(|meta| meta.base_global_version.clone()),
+        // Scan does not filter or fill this yet; it is preserved as-is.
+        supported_agents: existing
+            .map(|meta| meta.supported_agents.clone())
+            .unwrap_or_default(),
+        large_files: existing
+            .map(|meta| meta.large_files.clone())
+            .unwrap_or_default(),
+    }
+}
+
+/// Per-file status against the previous metadata index.
+fn diff_files(existing: &[AssetFile], current: &[AssetFile]) -> Vec<ScanFileChange> {
+    let before: BTreeMap<&str, &str> = existing
+        .iter()
+        .map(|file| (file.relative_path.as_str(), file.digest.as_str()))
+        .collect();
+    let after: BTreeMap<&str, &str> = current
+        .iter()
+        .map(|file| (file.relative_path.as_str(), file.digest.as_str()))
+        .collect();
+
+    let mut changes = BTreeMap::new();
+    for (path, digest) in &after {
+        let status = match before.get(path) {
+            None => ScanFileStatus::Added,
+            Some(previous) if previous == digest => ScanFileStatus::Unchanged,
+            Some(_) => ScanFileStatus::Modified,
+        };
+        changes.insert(*path, status);
+    }
+    for path in before.keys() {
+        if !after.contains_key(path) {
+            changes.insert(*path, ScanFileStatus::Removed);
+        }
+    }
+
+    changes
+        .into_iter()
+        .map(|(path, status)| ScanFileChange {
+            path: path.to_string(),
+            status,
+        })
+        .collect()
+}
+
 /// Scan this machine's global agent directories and write the normalized
-/// results into the store working tree as drafts (no metadata, no commit).
+/// publishable files plus working-tree metadata into the store.
 pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanReport> {
+    // `overwrite` described the old draft-conflict flow; the scan now always
+    // writes the publishable set, so the flag no longer changes behaviour.
+    let _ = options;
     repo::ensure_openable(store_root)?;
 
     let mut skipped: Vec<String> = Vec::new();
@@ -802,6 +880,7 @@ pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanRepor
     }
 
     let mut assets = Vec::new();
+    let mut source_map = Vec::new();
     for (_, mut group) in groups {
         group.sort_by(|a, b| {
             source_priority(a.agent)
@@ -809,76 +888,111 @@ pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanRepor
                 .then_with(|| a.origin.cmp(&b.origin))
         });
 
-        let (winner, losers) = match group.split_first() {
-            Some((winner, losers)) => (winner, losers),
-            None => continue,
+        let Some(winner) = group.first() else {
+            continue;
         };
-
-        let mut asset_conflicts = Vec::new();
-        for loser in losers {
-            if loser.digest != winner.digest {
-                let message = format!(
-                    "{}/{}: the {} source at {} differs from the winning {} source",
-                    kind_key(winner.kind),
-                    winner.id,
-                    loser.agent.as_str(),
-                    loser.origin.display(),
-                    winner.agent.as_str()
-                );
-                conflicts.push(message.clone());
-                asset_conflicts.push(message);
-            }
-        }
+        let kind = winner.kind;
+        let id = winner.id.clone();
+        let existing = meta::read(store_root, kind, &id)?;
 
         // A tombstoned asset is never re-imported: that would undo a publish
-        // deletion on the next scan. `meta::read` is the B1 API; the file
-        // existence check keeps a store without metadata (all drafts) from
-        // calling into it.
-        if meta_path(store_root, winner.kind, &winner.id).is_file()
-            && let Some(meta) = meta::read(store_root, winner.kind, &winner.id)?
-            && meta.deleted
-        {
+        // deletion on the next scan.
+        if existing.as_ref().is_some_and(|meta| meta.deleted) {
             skipped.push(format!(
                 "{}/{}: marked deleted in the store, not re-imported",
-                kind_key(winner.kind),
-                winner.id
+                kind_key(kind),
+                id
             ));
             continue;
         }
 
-        let exists = asset_entry_path(store_root, winner.kind, &winner.id).is_file();
-        let status = if !exists {
-            write_candidate(store_root, winner)?;
-            ScanStatus::New
-        } else {
-            // `collect_tree` is the authority for what the repository draft
-            // currently contains; comparing digests avoids rewriting an
-            // unchanged, possibly large, tree.
-            let existing = tree::collect_tree(store_root, winner.kind, &winner.id)?;
-            if existing.digest == winner.digest {
-                ScanStatus::Unchanged
-            } else if options.overwrite {
-                write_candidate(store_root, winner)?;
-                ScanStatus::Changed
-            } else {
+        // The user's patterns come from the working-tree metadata, not from
+        // the source directory. `exclude` wins over `include`; an entry file
+        // in `exclude` is rejected here.
+        let rules = tree::rules_for_meta(kind, &id, existing.as_ref())?;
+
+        // Evaluate every source with the same rules so a conflict means "the
+        // publishable content differs", not "one source has a local .env".
+        let mut evaluated = Vec::with_capacity(group.len());
+        for candidate in &group {
+            let (files, excluded) = tree::evaluate_source_files(&rules, &candidate.files);
+            let digest = tree::digest_from_files(kind, &files);
+            evaluated.push((files, excluded, digest));
+        }
+        let winner_digest = evaluated[0].2.clone();
+
+        let mut asset_conflicts = Vec::new();
+        for (index, candidate) in group.iter().enumerate().skip(1) {
+            if evaluated[index].2 != winner_digest {
                 let message = format!(
-                    "{}/{}: the repository draft differs from the {} source; rescan with overwrite to replace it",
-                    kind_key(winner.kind),
-                    winner.id,
+                    "{}/{}: the {} source at {} differs from the winning {} source",
+                    kind_key(kind),
+                    id,
+                    candidate.agent.as_str(),
+                    candidate.origin.display(),
                     winner.agent.as_str()
                 );
                 conflicts.push(message.clone());
                 asset_conflicts.push(message);
-                ScanStatus::Conflict
             }
+        }
+
+        let (winner_files, winner_excluded, new_digest) = evaluated.remove(0);
+        let keep: HashSet<&str> = winner_files
+            .iter()
+            .map(|file| file.relative_path.as_str())
+            .collect();
+        let writable: Vec<(String, Vec<u8>)> = winner
+            .files
+            .iter()
+            .filter(|(path, _)| keep.contains(path.as_str()))
+            .cloned()
+            .collect();
+        write_candidate(store_root, kind, &id, &writable)?;
+
+        let changes = diff_files(
+            existing
+                .as_ref()
+                .map(|meta| meta.files.as_slice())
+                .unwrap_or(&[]),
+            &winner_files,
+        );
+
+        // A re-scan with identical publishable content and an already current
+        // schema-2 metadata file is a no-op; rewriting it would only bump
+        // `updated_at` and leave the repository dirty for nothing.
+        let metadata_current = existing.as_ref().is_some_and(|meta| {
+            meta.schema == meta::META_SCHEMA
+                && meta.content_digest.as_deref() == Some(new_digest.as_str())
+                && meta.files == winner_files
+        });
+        if !metadata_current {
+            let new_meta = build_meta(kind, &id, existing.as_ref(), &winner_files);
+            meta::write(store_root, &new_meta)?;
+        }
+
+        source_map.push(GlobalSourceMapEntry {
+            asset_type: kind,
+            asset_id: id.clone(),
+            sources: group.iter().map(Candidate::source).collect(),
+        });
+
+        let status = match &existing {
+            None => ScanStatus::New,
+            Some(meta) if meta.content_digest.as_deref() == Some(new_digest.as_str()) => {
+                ScanStatus::Unchanged
+            }
+            Some(_) => ScanStatus::Changed,
         };
 
         assets.push(ScannedAsset {
-            kind: winner.kind,
-            id: winner.id.clone(),
+            kind,
+            id,
             source: winner.agent.as_str().to_string(),
             status,
-            files: winner.file_meta.clone(),
+            files: winner_files,
+            changes,
+            excluded: winner_excluded,
             conflicts: asset_conflicts,
         });
     }
@@ -895,5 +1009,6 @@ pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanRepor
         assets,
         skipped: dedup(skipped),
         conflicts: dedup(conflicts),
+        source_map,
     })
 }

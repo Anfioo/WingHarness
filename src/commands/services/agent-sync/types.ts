@@ -31,6 +31,10 @@ export type AssetMeta = {
   deleted: boolean;
   contentDigest: string | null;
   entry: string | null;
+  /** The persisted publishable file index, sorted by relative path. */
+  files: AssetFile[];
+  exclude: string[];
+  include: string[];
   createdAt: number;
   updatedAt: number;
   baseGlobalVersion: string | null;
@@ -81,10 +85,27 @@ export type RepoStatus = {
   clean: boolean;
 };
 
+export type ExcludedFile = {
+  /** Asset-relative path, `/`-separated. */
+  path: string;
+  /** The built-in or user `exclude` pattern that matched. */
+  rule: string;
+  /** `builtin`, `exclude`, or `legacy` (an old `.skillignore` file). */
+  layer: string;
+};
+
+export type ScanFileStatus = "added" | "modified" | "removed" | "unchanged";
+
+export type ScanFileChange = {
+  path: string;
+  status: ScanFileStatus;
+};
+
 export type ScanReport = {
   assets: ScannedAsset[];
   skipped: string[];
   conflicts: string[];
+  sourceMap: GlobalSourceMapEntry[];
 };
 
 export type InstalledSelection = {
@@ -136,6 +157,21 @@ export type SyncRecord = {
   message: string | null;
 };
 
+export type GlobalSourceRef = {
+  agent: string;
+  scope: string;
+  /** The source root; the full path is `root + relativePath`. */
+  root: string;
+  relativePath: string;
+  priority: number;
+};
+
+export type GlobalSourceMapEntry = {
+  assetType: AssetKind;
+  assetId: string;
+  sources: GlobalSourceRef[];
+};
+
 export type GlobalLocal = {
   schema: number;
   remote: string | null;
@@ -143,9 +179,9 @@ export type GlobalLocal = {
   installed: InstalledSelection;
   installTargets: string[];
   installMap: InstallMapEntry[];
+  sourceMap: GlobalSourceMapEntry[];
   trust: TrustEntry[];
   schedule: ScheduleSettings;
-  ignoreOverrides: string[];
   lastSync: SyncRecord | null;
 };
 
@@ -239,7 +275,10 @@ export type ScannedAsset = {
   id: string;
   source: string;
   status: ScanStatus;
+  /** The publishable files (the ignore evaluator already removed the rest). */
   files: AssetFile[];
+  changes: ScanFileChange[];
+  excluded: ExcludedFile[];
   conflicts: string[];
 };
 

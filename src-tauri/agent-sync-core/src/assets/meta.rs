@@ -20,7 +20,11 @@ use crate::store::git;
 use super::tree;
 
 /// The metadata schema this build writes and understands.
-pub const META_SCHEMA: u32 = 1;
+pub const META_SCHEMA: u32 = 2;
+/// The schema written before the file index existed. It is still readable (no
+/// `files`, no `exclude`, no `include`) and is upgraded on the next scan or
+/// publish.
+pub const LEGACY_META_SCHEMA: u32 = 1;
 
 /// The wire/directory name of an asset kind (`skill` / `mcp` / `agent`).
 pub fn kind_key(kind: AssetKind) -> &'static str {
@@ -113,11 +117,11 @@ pub fn read(root: &Path, kind: AssetKind, id: &str) -> Result<Option<AssetMeta>>
             return Ok(None);
         }
     };
-    if meta.schema != META_SCHEMA {
+    if meta.schema != META_SCHEMA && meta.schema != LEGACY_META_SCHEMA {
         return Err(AgentSyncError::new(
             AgentSyncErrorCode::RepoSchemaUnsupported,
             format!(
-                "{} declares metadata schema {}; this build only reads schema {META_SCHEMA}",
+                "{} declares metadata schema {}; this build reads schema {LEGACY_META_SCHEMA} and {META_SCHEMA}",
                 path.display(),
                 meta.schema
             ),
@@ -146,6 +150,17 @@ pub fn write(root: &Path, meta: &AssetMeta) -> Result<()> {
             "refusing to write asset metadata with schema {}",
             meta.schema
         )));
+    }
+    // `contentDigest` is a cache of `files[]`, never a second source of truth.
+    if meta.content_digest.is_some() && !meta.files.is_empty() {
+        let derived = tree::digest_from_files(meta.kind, &meta.files);
+        if meta.content_digest.as_deref() != Some(derived.as_str()) {
+            return Err(invalid(format!(
+                "the contentDigest of {}/{} does not match its files[] index",
+                kind_key(meta.kind),
+                meta.id
+            )));
+        }
     }
     let path = meta_path(root, meta.kind, &meta.id);
     if path.exists() && read(root, meta.kind, &meta.id)?.is_none() {
@@ -263,9 +278,16 @@ pub fn detail(root: &Path, kind: AssetKind, id: &str) -> Result<AssetDetail> {
             format!("the {} asset {id} does not exist", kind_key(kind)),
         )
     })?;
-    let files = tree::collect_tree(root, kind, id)
-        .map(|tree| tree.files)
-        .unwrap_or_default();
+    // Schema 2 metadata is the authoritative file index. Only a legacy
+    // (schema 1) asset, or a scan-created one that has no index yet, falls back
+    // to a live workspace collection.
+    let files = if meta.files.is_empty() {
+        tree::collect_tree(root, kind, id)
+            .map(|tree| tree.files)
+            .unwrap_or_default()
+    } else {
+        meta.files.clone()
+    };
 
     let paths = vec![
         meta_rel_path(kind, id),
@@ -303,9 +325,21 @@ pub fn state(root: &Path, meta: &AssetMeta) -> Result<AssetState> {
     if meta.deleted {
         return Ok(AssetState::Deleted);
     }
+    // `0.0.0` is the scan's unpublished base: such an asset has never been
+    // committed, so it is a local change, not a pending publication.
+    if meta.version == "0.0.0" {
+        return Ok(AssetState::LocalChanges);
+    }
     let Some(expected) = meta.content_digest.as_deref() else {
         return Ok(AssetState::Pending);
     };
+    // A metadata file whose cached digest disagrees with its own file index is
+    // damaged or half-written; nothing derived from it can be trusted.
+    if !meta.files.is_empty()
+        && tree::digest_from_files(meta.kind, &meta.files) != expected
+    {
+        return Ok(AssetState::Pending);
+    }
 
     let set = match tree::publish_set(root, meta.kind, &meta.id) {
         Ok(set) => set,
