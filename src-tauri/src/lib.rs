@@ -29,6 +29,41 @@ use tauri_plugin_devtools as _;
 #[cfg(not(debug_assertions))]
 use tauri_plugin_pilot as _;
 
+/// The three development plugins are opt-in, one environment variable each, so
+/// a plain `pnpm tauri dev` starts without any of them:
+///
+/// - `WH_DEVTOOLS=1` — CrabNebula DevTools
+/// - `WH_DEVDECK=1` — the resource monitor
+/// - `WH_PILOT=1` — the tauri-pilot UI-testing bridge
+///
+/// They used to be registered unconditionally in debug builds; a debug startup
+/// can overflow the main thread's stack, so they are now asked for by name and
+/// can be bisected one at a time. Release builds never compile this function,
+/// which is what keeps all three crates out of the shipped binary.
+#[cfg(debug_assertions)]
+fn with_dev_plugins<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    let mut builder = builder;
+    // DevTools installs the tracing subscriber its plugin reads from, so its
+    // `init` runs before it is mounted.
+    if dev_flag("WH_DEVTOOLS") {
+        builder = builder.plugin(tauri_plugin_devtools::init());
+    }
+    if dev_flag("WH_DEVDECK") {
+        builder = builder.plugin(tauri_plugin_devdeck::init());
+    }
+    if dev_flag("WH_PILOT") {
+        builder = builder.plugin(tauri_plugin_pilot::init());
+    }
+    builder
+}
+
+/// `1` or `true` (any case) enables the plugin; anything else, or an unset
+/// variable, leaves it off.
+#[cfg(debug_assertions)]
+fn dev_flag(name: &str) -> bool {
+    std::env::var(name).is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+}
+
 /// Build the `main` window from its `tauri.conf.json` record. It is declared
 /// with `create: false` because a restore boot must not mount it at all; in
 /// normal mode the setup hook builds it once the restore marker is ruled out.
@@ -49,21 +84,13 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Development-only instrumentation: the resource monitor, CrabNebula
-    // DevTools and the tauri-pilot bridge. Registration is what keeps them out
-    // of release builds — nothing here is referenced when debug assertions are
-    // off, so the linker leaves all three crates out of the binary. `devtools`
-    // is initialised before the builder because it installs the tracing
-    // subscriber the plugin reads from.
-    #[cfg(debug_assertions)]
-    let devtools = tauri_plugin_devtools::init();
-
+    // DevTools and the tauri-pilot bridge. Each one is registered only when its
+    // environment variable is set (see `with_dev_plugins`); release builds
+    // leave the whole gated block out, so the linker drops all three crates.
     let builder = tauri::Builder::default();
 
     #[cfg(debug_assertions)]
-    let builder = builder
-        .plugin(devtools)
-        .plugin(tauri_plugin_devdeck::init())
-        .plugin(tauri_plugin_pilot::init());
+    let builder = with_dev_plugins(builder);
 
     let builder = builder
         .setup(|app| {

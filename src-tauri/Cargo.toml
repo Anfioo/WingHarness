@@ -138,11 +138,12 @@ tauri-plugin-process = "2.3.1"
 # and allowed in `capabilities/default.json` (`notification:default`).
 tauri-plugin-notification = "2"
 # Development-only instrumentation, registered under `#[cfg(debug_assertions)]`
-# in `lib.rs`: the resource monitor (devdeck), CrabNebula DevTools and the
-# tauri-pilot UI-testing bridge. The dependency is unconditional so the plugin
-# permissions stay resolvable in every profile; release builds never reference
-# the plugins, so the linker drops their code and the shipped binary is
-# unchanged.
+# in `lib.rs` and enabled one environment variable at a time (`WH_DEVTOOLS`,
+# `WH_DEVDECK`, `WH_PILOT`; unset means off): the resource monitor (devdeck),
+# CrabNebula DevTools and the tauri-pilot UI-testing bridge. The dependency is
+# unconditional so the plugin permissions stay resolvable in every profile;
+# release builds never reference the plugins, so the linker drops their code and
+# the shipped binary is unchanged.
 tauri-plugin-devdeck = "1.0.0"
 tauri-plugin-devtools = "2.2.3"
 tauri-plugin-pilot = "0.8.2"
