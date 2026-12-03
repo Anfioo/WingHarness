@@ -48,9 +48,11 @@ export default {
       direct: "Direct",
     },
     modeOffline: "Start the core to switch modes",
-    protected: "Your traffic is protected",
+    protected: "System proxy is on",
     inactive: "System proxy is off",
-    enableHint: "Turn it on to route this machine through the core",
+    pendingCore: "On — it takes effect when the core starts",
+    pendingActive: "On — not in force yet",
+    foreign: "The system proxy was turned on by another program",
     unsupported: "System proxy control is Windows-only",
   },
   output: {

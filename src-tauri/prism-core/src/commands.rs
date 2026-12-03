@@ -538,20 +538,29 @@ pub fn clash_sys_proxy() -> Result<SysProxyStatus, String> {
 }
 
 /// Point Windows at the core's mixed port, or stop pointing it there.
+///
+/// The choice is saved even when no core is running: there is no port to point
+/// Windows at yet, and the next core start will claim it. The saved choice is
+/// what the switch shows, so it does not read back as off after a restart.
 #[tauri::command]
-pub async fn clash_sys_proxy_set(enabled: bool) -> Result<(), String> {
+pub async fn clash_sys_proxy_set(
+    state: State<'_, ClashState>,
+    enabled: bool,
+) -> Result<(), String> {
     if !enabled {
         sysproxy::disable()?;
         return settings::set_sys_proxy(false);
     }
-    let view = runtime::view().await?;
-    let port = view.http_port.ok_or_else(|| {
-        "The core is not listening on an HTTP port; set mixed-port or port in the profile"
-            .to_string()
-    })?;
-    sysproxy::enable(port)?;
-    // Remembered only after Windows took the change, so the next core start
-    // repeats something that actually worked.
+    if core::running(&state.core) {
+        let view = runtime::view().await?;
+        let port = view.http_port.ok_or_else(|| {
+            "The core is not listening on an HTTP port; set mixed-port or port in the profile"
+                .to_string()
+        })?;
+        sysproxy::enable(port)?;
+    }
+    // Saved last: a running core must first take the change, while with no
+    // core the choice is all that can be kept for the next start.
     settings::set_sys_proxy(true)
 }
 

@@ -48,9 +48,11 @@ export default {
       direct: "直接连接",
     },
     modeOffline: "启动核心后可切换运行模式",
-    protected: "已准备好保护您的流量",
+    protected: "系统代理已开启",
     inactive: "系统代理已关闭",
-    enableHint: "开启后本机流量将走内核",
+    pendingCore: "已开启，启动核心后生效",
+    pendingActive: "已开启，但尚未生效",
+    foreign: "系统代理已被其他程序开启",
     unsupported: "系统代理控制仅支持 Windows",
   },
   output: {
