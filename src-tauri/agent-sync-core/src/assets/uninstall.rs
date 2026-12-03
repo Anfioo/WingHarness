@@ -1,16 +1,623 @@
 //! Safe uninstallation with digest matching and region re-rendering.
 //!
-//! A0 freezes the signature; the implementation lands with B4.
+//! Deletion authorization comes from the per-agent manifest and the
+//! install-map ledger together: a file is removed only when the manifest
+//! records it as a whole file the app wrote, the on-disk bytes still match the
+//! digest the install map recorded, and the path is inside the agent root the
+//! target names. Anything that no longer matches enters `uninstall_blocked`
+//! and the user chooses one of the two exits:
+//!
+//! - `keep`: leave every file where it is, forget the manifest entries and
+//!   drop the asset from `installed` / `installMap` (`kept_by_user`);
+//! - `force`: delete the files anyway.
+//!
+//! Managed regions are never unlinked. They belong to the `(agent, scope,
+//! file)` materialization plan, not to one asset, so removing one asset
+//! re-renders the region from the remaining install-map selection — every
+//! other asset's content stays, and the file's hand-written text outside the
+//! markers is preserved.
 
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 
-use crate::assets::{AgentSyncError, GlobalLocal, Result, UninstallOutcome, UninstallRequest};
+use crate::adapters::{self, Agent};
+use crate::assets::{
+    AgentSyncError, AgentSyncErrorCode, AssetKind, BlockedFile, GlobalLocal, InstalledSelection,
+    Result, UninstallMode, UninstallOutcome, UninstallRequest, local, meta,
+};
+use crate::materialize::plan::plan_materialize_selected;
+use crate::materialize::writer::{self, Manifest, TrackedContent};
+use crate::model::{AgentId, ContentForm, Scope};
+use crate::store::Store;
+
+/// The install-map target form of a copied directory tree.
+const FORM_DIRECTORY: &str = "directory";
+/// The install-map target form of a shared file carrying a managed region.
+const FORM_SINGLE_FILE: &str = "single-file";
+/// The install-map file tracking kind of a managed region.
+const TRACKED_REGION: &str = "region";
+
+fn map_writer_error(error: crate::error::Error) -> AgentSyncError {
+    let code = match error {
+        crate::error::Error::PathEscape { .. } | crate::error::Error::SymlinkEscape(_) => {
+            AgentSyncErrorCode::PathEscape
+        }
+        _ => AgentSyncErrorCode::Internal,
+    };
+    AgentSyncError::new(code, error.to_string())
+}
+
+fn parse_agent(value: &str) -> Option<AgentId> {
+    AgentId::ALL
+        .iter()
+        .copied()
+        .find(|agent| agent.as_str() == value)
+}
+
+fn scope_from_str(value: &str) -> Option<Scope> {
+    match value {
+        "global" => Some(Scope::Global),
+        "project" => Some(Scope::Project),
+        _ => None,
+    }
+}
+
+fn asset_label(kind: AssetKind, id: &str) -> String {
+    format!("{}/{}", meta::kind_key(kind), id)
+}
+
+/// The requested assets in the page's grouping order, deduplicated.
+fn requested_assets(selection: &InstalledSelection) -> Vec<(AssetKind, String)> {
+    let mut out: Vec<(AssetKind, String)> = Vec::new();
+    for (kind, ids) in [
+        (AssetKind::Skill, &selection.skills),
+        (AssetKind::Mcp, &selection.mcp),
+        (AssetKind::Agent, &selection.agents),
+    ] {
+        let mut ids: Vec<&String> = ids.iter().collect();
+        ids.sort();
+        ids.dedup();
+        for id in ids {
+            out.push((kind, id.clone()));
+        }
+    }
+    out
+}
+
+fn is_processed(processed: &[(AssetKind, String)], kind: AssetKind, id: &str) -> bool {
+    processed
+        .iter()
+        .any(|(processed_kind, processed_id)| *processed_kind == kind && processed_id == id)
+}
+
+/// Rebuild the still-installed selection from the install map.
+///
+/// The install map is the "what is actually on disk" ledger, so it is the
+/// authority for re-rendering a region after one asset leaves; `installed` is
+/// only the user's checkboxes and may legitimately lag behind it.
+fn remaining_selection(
+    local: &GlobalLocal,
+    processed: &[(AssetKind, String)],
+) -> InstalledSelection {
+    let mut selection = InstalledSelection::default();
+    for entry in &local.install_map {
+        if is_processed(processed, entry.asset_type, &entry.asset_id) {
+            continue;
+        }
+        match entry.asset_type {
+            AssetKind::Skill => selection.skills.push(entry.asset_id.clone()),
+            AssetKind::Mcp => selection.mcp.push(entry.asset_id.clone()),
+            AssetKind::Agent => selection.agents.push(entry.asset_id.clone()),
+        }
+    }
+    selection.skills.sort();
+    selection.skills.dedup();
+    selection.mcp.sort();
+    selection.mcp.dedup();
+    selection.agents.sort();
+    selection.agents.dedup();
+    selection
+}
+
+fn remove_from_installed(installed: &mut InstalledSelection, processed: &[(AssetKind, String)]) {
+    installed
+        .skills
+        .retain(|id| !is_processed(processed, AssetKind::Skill, id));
+    installed
+        .mcp
+        .retain(|id| !is_processed(processed, AssetKind::Mcp, id));
+    installed
+        .agents
+        .retain(|id| !is_processed(processed, AssetKind::Agent, id));
+}
+
+/// `<data dir>/agent-sync/global.local.json`, the same location the install
+/// path writes. `state_root` is `<data dir>/agent-sync/state`.
+fn global_local_path(state_root: &Path) -> PathBuf {
+    match state_root.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join("global.local.json"),
+        _ => state_root.join("global.local.json"),
+    }
+}
+
+/// The deepest directory whose suffix is exactly `manifest_key`.
+fn split_root(path: &Path, manifest_key: &str) -> Option<PathBuf> {
+    if !path.is_absolute() {
+        return None;
+    }
+    let target: Vec<_> = path.components().collect();
+    let suffix: Vec<_> = Path::new(manifest_key).components().collect();
+    if suffix.is_empty() || suffix.len() >= target.len() {
+        return None;
+    }
+    let start = target.len() - suffix.len();
+    for (left, right) in target[start..].iter().zip(&suffix) {
+        if left.as_os_str() != right.as_os_str() {
+            return None;
+        }
+    }
+    let mut root = PathBuf::new();
+    for component in &target[..start] {
+        root.push(component.as_os_str());
+    }
+    Some(root)
+}
+
+/// The project root an adapter needs to resolve the same agent root the
+/// install map recorded. Global targets never consult it.
+fn project_root_for(agent: &dyn Agent, scope: Scope, root: &Path) -> PathBuf {
+    if scope == Scope::Global {
+        return PathBuf::new();
+    }
+    let mut candidates = vec![root.to_path_buf()];
+    if let Some(parent) = root.parent() {
+        candidates.push(parent.to_path_buf());
+    }
+    for candidate in candidates {
+        if agent.root(Scope::Project, &candidate).as_deref() == Some(root) {
+            return candidate;
+        }
+    }
+    root.to_path_buf()
+}
+
+/// One whole file the uninstall will remove (or whose stale record it will
+/// forget).
+struct Deletion {
+    agent: AgentId,
+    scope: Scope,
+    root: PathBuf,
+    manifest_key: String,
+    absolute: PathBuf,
+    /// Set for directory-form targets so the emptied asset directory is
+    /// pruned after the files are gone.
+    directory_target: Option<PathBuf>,
+    exists: bool,
+}
+
+/// One managed region that must be re-rendered after its contributing asset
+/// is gone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct RegionTarget {
+    agent: AgentId,
+    scope: Scope,
+    root: PathBuf,
+    manifest_key: String,
+    absolute: PathBuf,
+}
+
+/// Lazily loaded per-`(agent, scope)` manifests under the v2 state root.
+struct ManifestBook<'a> {
+    state_root: &'a Path,
+    entries: Vec<((AgentId, Scope), Manifest)>,
+}
+
+impl<'a> ManifestBook<'a> {
+    fn new(state_root: &'a Path) -> Self {
+        Self {
+            state_root,
+            entries: Vec::new(),
+        }
+    }
+
+    fn get(&mut self, agent: AgentId, scope: Scope) -> &mut Manifest {
+        let index = match self
+            .entries
+            .iter()
+            .position(|((entry_agent, entry_scope), _)| {
+                *entry_agent == agent && *entry_scope == scope
+            }) {
+            Some(index) => index,
+            None => {
+                let path = Manifest::path_for_root(self.state_root, agent, scope);
+                self.entries.push(((agent, scope), Manifest::load(&path)));
+                self.entries.len() - 1
+            }
+        };
+        &mut self.entries[index].1
+    }
+
+    fn save_all(&self) -> Result<()> {
+        for ((agent, scope), manifest) in &self.entries {
+            manifest
+                .save(&Manifest::path_for_root(self.state_root, *agent, *scope))
+                .map_err(map_writer_error)?;
+        }
+        Ok(())
+    }
+}
 
 pub fn uninstall(
-    _store_root: &Path,
-    _state_root: &Path,
-    _request: &UninstallRequest,
-    _local: &mut GlobalLocal,
+    store_root: &Path,
+    state_root: &Path,
+    request: &UninstallRequest,
+    local: &mut GlobalLocal,
 ) -> Result<UninstallOutcome> {
-    Err(AgentSyncError::not_implemented())
+    let mut outcome = UninstallOutcome {
+        removed: Vec::new(),
+        kept: Vec::new(),
+        blocked: Vec::new(),
+        warnings: Vec::new(),
+    };
+
+    let requested = requested_assets(&request.selection);
+    if requested.is_empty() {
+        return Ok(outcome);
+    }
+
+    let mut book = ManifestBook::new(state_root);
+    let mut processed: Vec<(AssetKind, String)> = Vec::new();
+    let mut regions: Vec<RegionTarget> = Vec::new();
+
+    for (kind, id) in &requested {
+        let Some(entry) = local
+            .install_map
+            .iter()
+            .find(|entry| entry.asset_type == *kind && entry.asset_id == *id)
+            .cloned()
+        else {
+            outcome.warnings.push(format!(
+                "{} is not installed on this machine; nothing to remove",
+                asset_label(*kind, id)
+            ));
+            processed.push((*kind, id.clone()));
+            continue;
+        };
+
+        let mut blocked: Vec<BlockedFile> = Vec::new();
+        let mut deletions: Vec<Deletion> = Vec::new();
+        let mut asset_regions: Vec<RegionTarget> = Vec::new();
+        let mut kept: Vec<String> = Vec::new();
+        let mut keep_manifest_keys: Vec<(AgentId, Scope, String)> = Vec::new();
+
+        for target in &entry.targets {
+            let Some(agent) = parse_agent(&target.agent) else {
+                blocked.push(BlockedFile {
+                    path: target.path.clone(),
+                    reason: format!("unknown agent {:?}", target.agent),
+                });
+                continue;
+            };
+            let Some(scope) = scope_from_str(&target.scope) else {
+                blocked.push(BlockedFile {
+                    path: target.path.clone(),
+                    reason: format!("unknown scope {:?}", target.scope),
+                });
+                continue;
+            };
+
+            for file in &target.files {
+                let absolute = if target.form == FORM_DIRECTORY {
+                    PathBuf::from(&target.path).join(&file.path)
+                } else {
+                    PathBuf::from(&target.path)
+                };
+                let Some(root) = split_root(&absolute, &file.manifest_key) else {
+                    blocked.push(BlockedFile {
+                        path: absolute.display().to_string(),
+                        reason: format!(
+                            "the destination path does not end with its manifest key {:?}",
+                            file.manifest_key
+                        ),
+                    });
+                    continue;
+                };
+
+                // `keep` touches no file at all, so an unreadable file is
+                // still exactly what the user asked to leave alone.
+                if request.mode == UninstallMode::Keep {
+                    kept.push(absolute.display().to_string());
+                    keep_manifest_keys.push((agent, scope, file.manifest_key.clone()));
+                    continue;
+                }
+
+                let bytes = match fs::read(&absolute) {
+                    Ok(bytes) => Some(bytes),
+                    Err(source) if source.kind() == std::io::ErrorKind::NotFound => None,
+                    Err(source) => {
+                        blocked.push(BlockedFile {
+                            path: absolute.display().to_string(),
+                            reason: format!("cannot read the file before deleting it: {source}"),
+                        });
+                        continue;
+                    }
+                };
+
+                let region = file.tracked == TRACKED_REGION || target.form == FORM_SINGLE_FILE;
+                match request.mode {
+                    UninstallMode::Keep => unreachable!("handled above"),
+                    _ if region => {
+                        asset_regions.push(RegionTarget {
+                            agent,
+                            scope,
+                            root,
+                            manifest_key: file.manifest_key.clone(),
+                            absolute,
+                        });
+                    }
+                    UninstallMode::Force => {
+                        deletions.push(Deletion {
+                            agent,
+                            scope,
+                            root,
+                            manifest_key: file.manifest_key.clone(),
+                            absolute: absolute.clone(),
+                            directory_target: (target.form == FORM_DIRECTORY)
+                                .then(|| PathBuf::from(&target.path)),
+                            exists: bytes.is_some(),
+                        });
+                    }
+                    UninstallMode::Normal => {
+                        let Some(bytes) = bytes else {
+                            // The record is stale: nothing is on disk, so
+                            // forgetting it is the whole cleanup.
+                            deletions.push(Deletion {
+                                agent,
+                                scope,
+                                root,
+                                manifest_key: file.manifest_key.clone(),
+                                absolute: absolute.clone(),
+                                directory_target: (target.form == FORM_DIRECTORY)
+                                    .then(|| PathBuf::from(&target.path)),
+                                exists: false,
+                            });
+                            continue;
+                        };
+                        let digest_matches = writer::content_digest(&bytes) == file.digest;
+                        let owns = book.get(agent, scope).owns_bytes(
+                            &file.manifest_key,
+                            TrackedContent::Whole,
+                            &bytes,
+                        );
+                        if digest_matches && owns {
+                            deletions.push(Deletion {
+                                agent,
+                                scope,
+                                root,
+                                manifest_key: file.manifest_key.clone(),
+                                absolute: absolute.clone(),
+                                directory_target: (target.form == FORM_DIRECTORY)
+                                    .then(|| PathBuf::from(&target.path)),
+                                exists: true,
+                            });
+                        } else {
+                            blocked.push(BlockedFile {
+                                path: absolute.display().to_string(),
+                                reason: if digest_matches {
+                                    "the manifest does not record this file, so agent-sync cannot prove it wrote it"
+                                        .to_string()
+                                } else {
+                                    "the file was modified on this machine — refusing to delete it"
+                                        .to_string()
+                                },
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        // A blocked asset is kept whole: nothing was deleted yet, so the
+        // ledger and the files stay consistent and the user can pick an exit.
+        if request.mode == UninstallMode::Normal && !blocked.is_empty() {
+            outcome.blocked.extend(blocked);
+            continue;
+        }
+
+        if request.mode == UninstallMode::Keep {
+            outcome.warnings.extend(
+                blocked
+                    .iter()
+                    .map(|file| format!("{}: {}", file.path, file.reason)),
+            );
+            for (agent, scope, key) in keep_manifest_keys {
+                book.get(agent, scope).forget(&key);
+            }
+            outcome.kept.extend(kept);
+            processed.push((*kind, id.clone()));
+            continue;
+        }
+
+        let mut directory_targets: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for deletion in deletions {
+            if deletion.exists {
+                if let Err(source) = fs::remove_file(&deletion.absolute) {
+                    blocked.push(BlockedFile {
+                        path: deletion.absolute.display().to_string(),
+                        reason: format!("cannot delete the file: {source}"),
+                    });
+                    continue;
+                }
+            }
+            outcome
+                .removed
+                .push(deletion.absolute.display().to_string());
+            book.get(deletion.agent, deletion.scope)
+                .forget(&deletion.manifest_key);
+            if let Some(directory) = deletion.directory_target {
+                directory_targets.push((deletion.root, directory));
+            }
+        }
+
+        // A failed delete keeps the asset in the ledger; the files that did
+        // disappear are already gone and their stale manifest entries are
+        // re-cleaned on the next attempt.
+        if !blocked.is_empty() {
+            outcome.blocked.extend(blocked);
+            continue;
+        }
+
+        for (root, directory) in directory_targets {
+            prune_empty_dirs(&root, &directory);
+        }
+        for region in asset_regions {
+            if !regions.contains(&region) {
+                regions.push(region);
+            }
+        }
+        processed.push((*kind, id.clone()));
+    }
+
+    if !regions.is_empty() {
+        let store = Store::open(store_root)
+            .map_err(|error| map_writer_error_with("opening the repository", error))?;
+        let remaining = remaining_selection(local, &processed);
+        for region in &regions {
+            re_render_region(&store, &mut book, region, &remaining, &mut outcome)?;
+        }
+    }
+
+    if !processed.is_empty() {
+        local
+            .install_map
+            .retain(|entry| !is_processed(&processed, entry.asset_type, &entry.asset_id));
+        remove_from_installed(&mut local.installed, &processed);
+        book.save_all()?;
+        let path = global_local_path(state_root);
+        local::write_global_atomic(&path, local)?;
+    }
+
+    Ok(outcome)
+}
+
+fn map_writer_error_with(context: &str, error: crate::error::Error) -> AgentSyncError {
+    let mapped = map_writer_error(error);
+    AgentSyncError::new(mapped.code, format!("{context}: {}", mapped.message))
+}
+
+/// Re-render one managed region from the remaining selection.
+///
+/// The region write comes from B3's selection planner, so every remaining
+/// asset contributes exactly as the install path would render it. The plan's
+/// own deletes are ignored: an uninstall only changes the region it names.
+fn re_render_region(
+    store: &Store,
+    book: &mut ManifestBook<'_>,
+    region: &RegionTarget,
+    remaining: &InstalledSelection,
+    outcome: &mut UninstallOutcome,
+) -> Result<()> {
+    let agent = adapters::by_id(region.agent);
+    let project_root = project_root_for(agent, region.scope, &region.root);
+    let plan = plan_materialize_selected(agent, store, region.scope, &project_root, remaining)
+        .map_err(|error| {
+            map_writer_error_with(
+                &format!(
+                    "re-rendering the managed region {}",
+                    region.absolute.display()
+                ),
+                error,
+            )
+        })?;
+    outcome.warnings.extend(plan.warnings);
+
+    let contents = plan
+        .writes
+        .iter()
+        .filter(|write| write.form == ContentForm::SingleFile)
+        .find(|write| region.root.join(&write.relative_path) == region.absolute)
+        .map(|write| write.contents.clone())
+        .unwrap_or_default();
+
+    // Do not create a file just to hold an empty region when nothing is left
+    // and the target never existed.
+    if contents.trim().is_empty() && !region.absolute.is_file() {
+        book.get(region.agent, region.scope)
+            .forget(&region.manifest_key);
+        return Ok(());
+    }
+
+    writer::write_item(
+        &region.root,
+        Path::new(&region.manifest_key),
+        ContentForm::SingleFile,
+        &contents,
+    )
+    .map_err(map_writer_error)?;
+    book.get(region.agent, region.scope).record(
+        &region.manifest_key,
+        TrackedContent::ManagedRegion,
+        contents.trim(),
+    );
+    Ok(())
+}
+
+/// Remove `directory` and its empty parents, stopping before `root`.
+fn prune_empty_dirs(root: &Path, directory: &Path) {
+    if directory == root || !directory.starts_with(root) || !directory.is_dir() {
+        return;
+    }
+    if let Ok(entries) = fs::read_dir(directory) {
+        for entry in entries.flatten() {
+            if entry
+                .file_type()
+                .map(|file_type| file_type.is_dir())
+                .unwrap_or(false)
+            {
+                prune_empty_dirs(root, &entry.path());
+            }
+        }
+    }
+    let _ = fs::remove_dir(directory);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn absolute(path: &str) -> PathBuf {
+        std::env::temp_dir()
+            .join("wingharness-agent-sync-test")
+            .join(path)
+    }
+
+    #[test]
+    fn split_root_strips_the_manifest_key() {
+        let base = absolute(".claude");
+        let root = split_root(&base.join("skills/web-search"), "skills/web-search").unwrap();
+        assert_eq!(root, base);
+    }
+
+    #[test]
+    fn split_root_rejects_a_mismatch() {
+        assert!(split_root(&absolute(".claude/x"), "skills/web-search").is_none());
+    }
+
+    #[test]
+    fn split_root_rejects_relative_paths() {
+        assert!(split_root(Path::new(".cursorrules"), ".cursorrules").is_none());
+    }
+
+    #[test]
+    fn project_root_matches_the_adapter_root() {
+        let project = absolute("project");
+        let claude = adapters::by_id(AgentId::ClaudeCode);
+        assert_eq!(
+            project_root_for(claude, Scope::Project, &project.join(".claude")),
+            project
+        );
+
+        let cursor = adapters::by_id(AgentId::Cursor);
+        assert_eq!(project_root_for(cursor, Scope::Project, &project), project);
+    }
 }
