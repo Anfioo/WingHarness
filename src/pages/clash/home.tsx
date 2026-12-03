@@ -239,18 +239,27 @@ export function HomeTab({
   const delay = current?.delay ?? null;
   const activeConnections = connections?.connections.length ?? null;
 
-  const proxyOn = Boolean(sysProxy?.enabled);
-  const canToggleProxy = Boolean(sysProxy?.supported) && (running || proxyOn);
-  /** What Windows is pointed at, or — while the proxy is off — what the
-   * compiled profile names, so the card still shows its real configuration. */
-  const proxyServer = sysProxy?.supported ? (sysProxy.server ?? sysProxy.target) : null;
-  const proxyText = !sysProxy?.supported
-    ? t("clash.runtime.unsupported")
-    : proxyOn
-      ? t("clash.runtime.protected")
-      : running
-        ? t("clash.runtime.inactive")
-        : t("clash.runtime.enableHint");
+  /** The user's saved choice; the switch shows this across launches. */
+  const proxyWanted = Boolean(sysProxy?.desired);
+  /** Whether Windows is actually pointed at a proxy right now. */
+  const proxyActive = Boolean(sysProxy?.enabled);
+  const canToggleProxy = Boolean(sysProxy?.supported);
+  /** Windows' proxy address while it is on; there is nothing to show while off. */
+  const proxyServer = sysProxy?.server ?? null;
+  const proxyText =
+    sysProxy === null
+      ? "—"
+      : !sysProxy.supported
+        ? t("clash.runtime.unsupported")
+        : proxyWanted
+          ? proxyActive
+            ? t("clash.runtime.protected")
+            : running
+              ? t("clash.runtime.pendingActive")
+              : t("clash.runtime.pendingCore")
+          : proxyActive
+            ? t("clash.runtime.foreign")
+            : t("clash.runtime.inactive");
 
   const location = [ip?.region, ip?.city].filter(Boolean).join(", ");
   const coordinates =
@@ -382,36 +391,35 @@ export function HomeTab({
               <span
                 className={cn(
                   "flex size-8 shrink-0 items-center justify-center rounded-md",
-                  proxyOn
+                  proxyActive
                     ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                     : "bg-muted/70 text-muted-foreground"
                 )}
               >
-                {proxyOn ? <ShieldCheck className="size-4" /> : <ShieldOff className="size-4" />}
+                {proxyActive ? (
+                  <ShieldCheck className="size-4" />
+                ) : (
+                  <ShieldOff className="size-4" />
+                )}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium">{t("clash.runtime.sysProxy")}</div>
                 <div
                   className={cn(
                     "mt-0.5 truncate text-xs",
-                    proxyOn ? "text-foreground" : "text-muted-foreground"
+                    proxyWanted || proxyActive ? "text-foreground" : "text-muted-foreground"
                   )}
                 >
                   {proxyText}
                 </div>
               </div>
-              {proxyServer && (
-                <span
-                  className={cn(
-                    "shrink-0 font-mono text-[11px]",
-                    proxyOn ? "text-muted-foreground/70" : "text-muted-foreground/50"
-                  )}
-                >
+              {proxyActive && proxyServer && (
+                <span className="text-muted-foreground/70 shrink-0 font-mono text-[11px]">
                   {proxyServer}
                 </span>
               )}
               <Switch
-                checked={proxyOn}
+                checked={proxyWanted}
                 disabled={proxyBusy || !canToggleProxy}
                 onCheckedChange={onToggleSysProxy}
                 aria-label={t("clash.runtime.sysProxy")}

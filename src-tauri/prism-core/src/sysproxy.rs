@@ -22,9 +22,9 @@ pub struct SysProxyStatus {
     pub enabled: bool,
     /// That proxy's address, e.g. `127.0.0.1:7890`.
     pub server: Option<String>,
-    /// The address the compiled output names, available before the core starts
-    /// so the page can show the configuration it has rather than a blank.
-    pub target: Option<String>,
+    /// The user's saved choice. Kept across runs even while no core can put it
+    /// in force, so the page can show the same setting on the next launch.
+    pub desired: bool,
 }
 
 pub fn status() -> SysProxyStatus {
@@ -33,7 +33,7 @@ pub fn status() -> SysProxyStatus {
         supported: cfg!(windows),
         enabled: server.is_some(),
         server,
-        target: crate::core::configured_proxy_address(),
+        desired: crate::settings::wants_sys_proxy(),
     }
 }
 

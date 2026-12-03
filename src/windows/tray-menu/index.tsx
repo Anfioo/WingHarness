@@ -339,9 +339,6 @@ export default function TrayMenuPage() {
   }, [loadApps, panel]);
 
   const running = Boolean(core?.running);
-  /** What Windows is pointed at, or — while the proxy is off — what the
-      compiled profile names, so the row still shows its real configuration. */
-  const proxyServer = sysProxy?.supported ? (sysProxy.server ?? sysProxy.target) : null;
   /** How many apps the second-level menu lists: the pinned and the rest, minus
       the ones the user hid. */
   const visibleAppCount = apps
@@ -452,7 +449,7 @@ export default function TrayMenuPage() {
 
   const toggleSysProxy = useCallback(() => {
     if (!sysProxy) return;
-    void runAction("sysproxy", () => clashSysProxySet(!sysProxy.enabled));
+    void runAction("sysproxy", () => clashSysProxySet(!sysProxy.desired));
   }, [runAction, sysProxy]);
 
   const changeMode = useCallback(
@@ -688,17 +685,12 @@ export default function TrayMenuPage() {
         <ToggleRow
           icon={ShieldCheck}
           label={t("clash.runtime.sysProxy")}
-          checked={Boolean(sysProxy?.enabled)}
-          disabled={busy !== null || !sysProxy?.supported || (!running && !sysProxy?.enabled)}
+          checked={Boolean(sysProxy?.desired)}
+          disabled={busy !== null || !sysProxy?.supported}
           trailing={
-            proxyServer ? (
-              <span
-                className={cn(
-                  "truncate font-mono text-[10px]",
-                  sysProxy?.enabled ? "text-muted-foreground/70" : "text-muted-foreground/50"
-                )}
-              >
-                {proxyServer}
+            sysProxy?.enabled && sysProxy.server ? (
+              <span className="text-muted-foreground/70 truncate font-mono text-[10px]">
+                {sysProxy.server}
               </span>
             ) : !sysProxy?.supported ? (
               <span className="text-muted-foreground/70 truncate text-[10px]">
