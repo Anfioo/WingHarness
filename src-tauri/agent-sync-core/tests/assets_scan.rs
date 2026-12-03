@@ -2,12 +2,23 @@
 //!
 //! The scan cases share one process environment (`HOME` and
 //! `XDG_CONFIG_HOME` isolate them from the real agent directories), so they
-//! live in one `#[test]` function: integration-test functions in one binary
-//! run concurrently by default.
+//! serialize on `SCAN_ENV_LOCK`: integration-test functions in one binary run
+//! concurrently by default, and setting the process environment from two of
+//! them at once would point the scanner at the other test's temporary home.
 
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::{Mutex, MutexGuard};
+
+/// Serializes every test that rewrites the process environment.
+static SCAN_ENV_LOCK: Mutex<()> = Mutex::new(());
+
+fn lock_scan_env() -> MutexGuard<'static, ()> {
+    SCAN_ENV_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 use agent_sync_core::assets::{
     AgentSyncErrorCode, AssetKind, GlobalLocal, InstalledSelection, ProjectLocal, ScanOptions,
@@ -235,6 +246,7 @@ fn assets_scan_project_local_round_trips_and_checks_git_tracking() {
 
 #[test]
 fn assets_scan_scan_imports_global_assets_byte_for_byte_and_reports_conflicts() {
+    let _env = lock_scan_env();
     let home = tempfile::tempdir().unwrap();
     unsafe {
         std::env::set_var("HOME", home.path());
@@ -388,11 +400,10 @@ fn assets_scan_scan_imports_global_assets_byte_for_byte_and_reports_conflicts() 
     assert!(skipped.contains("flat skill file"), "{skipped}");
 }
 
-/// Needs B1's `tree::collect_tree` and `meta::read`; enabled by W1-C once the
-/// B1 track has landed.
+/// Needs B1's `tree::collect_tree` and `meta::read`.
 #[test]
-#[ignore = "requires B1 assets::tree and assets::meta"]
 fn assets_scan_scan_reports_a_conflict_against_the_repository_draft() {
+    let _env = lock_scan_env();
     let home = tempfile::tempdir().unwrap();
     unsafe {
         std::env::set_var("HOME", home.path());
@@ -438,10 +449,10 @@ fn assets_scan_scan_reports_a_conflict_against_the_repository_draft() {
     );
 }
 
-/// Needs B1's `meta::read`; enabled by W1-C.
+/// Needs B1's `meta::read`.
 #[test]
-#[ignore = "requires B1 assets::meta"]
 fn assets_scan_scan_skips_a_tombstoned_asset() {
+    let _env = lock_scan_env();
     let home = tempfile::tempdir().unwrap();
     unsafe {
         std::env::set_var("HOME", home.path());
