@@ -93,10 +93,13 @@ scan refreshes `files[]` and `contentDigest` and preserves the user's
 each file as added / modified / removed / unchanged, lists the excluded files
 with the rule and layer that matched, and records where each asset was found.
 
-Sources are ranked per agent; a lower-priority source whose publishable digest
-differs is reported as a conflict. Symbolic links, nested `.git` trees and
-oversized files are skipped with a reason, and an asset marked `deleted` in the
-repository is never re-imported.
+Sources are ranked per agent. For skills and agents, a lower-priority source
+whose publishable file digest differs is reported as a conflict. MCP compares a
+normalized transport signature (command, args, URL, bearer); `env`, `agents` and
+`scope` are source-local, so differently wired copies of the same server are not
+a conflict — the highest-priority source is used. Symbolic links, nested `.git`
+trees and oversized files are skipped with a reason, and an asset marked
+`deleted` in the repository is never re-imported.
 
 Because the scan writes into the working tree, the repository is dirty from
 the scan until the publish. Pull and push therefore require the unpublished

@@ -714,3 +714,105 @@ fn assets_scan_scan_skips_a_tombstoned_asset() {
             .any(|entry| entry.contains("marked deleted"))
     );
 }
+
+/// The same MCP server wired differently per agent (extra env, different command
+/// shape) is one normalized definition, not a conflict. Skills with identical
+/// publishable bytes follow the same rule.
+#[test]
+fn assets_scan_identical_normalized_sources_do_not_conflict() {
+    let _env = lock_scan_env();
+    let home = tempfile::tempdir().unwrap();
+    unsafe {
+        std::env::set_var("HOME", home.path());
+        std::env::set_var("XDG_CONFIG_HOME", home.path().join(".config"));
+    }
+
+    let claude = serde_json::json!({
+        "mcpServers": {
+            "agentmemory": {
+                "command": "cmd",
+                "args": ["/c", "npx", "-y", "@agentmemory/mcp"],
+                "env": {
+                    "AGENTMEMORY_URL": "http://localhost:3111",
+                    "AGENTMEMORY_SECRET": "${AGENTMEMORY_SECRET:-}",
+                    "AGENTMEMORY_TOOLS": "${AGENTMEMORY_TOOLS:-all}"
+                }
+            }
+        }
+    });
+    fs::write(
+        home.path().join(".claude.json"),
+        serde_json::to_string_pretty(&claude).unwrap(),
+    )
+    .unwrap();
+
+    let codex = home.path().join(".codex");
+    fs::create_dir_all(&codex).unwrap();
+    fs::write(
+        codex.join("config.toml"),
+        r#"
+[mcp_servers.agentmemory]
+command = "cmd"
+args = ["/c", "npx", "-y", "@agentmemory/mcp"]
+
+[mcp_servers.agentmemory.env]
+AGENTMEMORY_URL = "http://localhost:3111"
+"#,
+    )
+    .unwrap();
+
+    let opencode = home.path().join(".config/opencode");
+    fs::create_dir_all(&opencode).unwrap();
+    fs::write(
+        opencode.join("opencode.json"),
+        serde_json::to_string_pretty(&serde_json::json!({
+            "mcp": {
+                "agentmemory": {
+                    "type": "local",
+                    "command": ["cmd", "/c", "npx", "-y", "@agentmemory/mcp"],
+                    "enabled": true
+                }
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    // Identical skill bytes from two agents are also not a conflict.
+    for root in [home.path().join(".claude"), home.path().join(".codex")] {
+        let skill = root.join("skills/shared");
+        fs::create_dir_all(&skill).unwrap();
+        fs::write(skill.join("SKILL.md"), "same bytes\n").unwrap();
+    }
+
+    let store_home = tempfile::tempdir().unwrap();
+    let store = store_home.path().join("store");
+    repo::init(&store, None).unwrap();
+
+    let report = scan::scan_global(&store, &ScanOptions { overwrite: false }).unwrap();
+    assert!(
+        report.conflicts.is_empty(),
+        "identical normalized sources must not conflict: {:?}",
+        report.conflicts
+    );
+
+    let mcp = report
+        .assets
+        .iter()
+        .find(|asset| asset.kind == AssetKind::Mcp && asset.id == "agentmemory")
+        .expect("agentmemory should be reported");
+    assert_eq!(mcp.source, "claude-code");
+    assert!(mcp.conflicts.is_empty());
+    let published = fs::read_to_string(store.join("mcp/agentmemory.toml")).unwrap();
+    assert!(
+        published.contains("AGENTMEMORY_SECRET"),
+        "the winning source's env is kept: {published}"
+    );
+
+    let skill = report
+        .assets
+        .iter()
+        .find(|asset| asset.kind == AssetKind::Skill && asset.id == "shared")
+        .expect("shared should be reported");
+    assert!(skill.conflicts.is_empty());
+}

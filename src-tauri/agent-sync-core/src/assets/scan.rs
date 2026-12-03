@@ -19,6 +19,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use walkdir::WalkDir;
 
 use crate::adapters::{self, McpConfigFormat};
@@ -52,6 +53,16 @@ fn kind_key(kind: AssetKind) -> &'static str {
         AssetKind::Mcp => "mcp",
         AssetKind::Agent => "agent",
     }
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
 }
 
 /// Order the report lists assets the same way the page groups them.
@@ -99,6 +110,12 @@ struct Candidate {
     /// Asset-relative files with `/` separators: `SKILL.md`, attachments, or
     /// `AGENT.md`, or `<id>.toml` for an MCP server.
     files: Vec<(String, Vec<u8>)>,
+    /// What "the same definition" means across agents. `None` means compare
+    /// the publishable file digest (skills and agents). MCP uses a canonical
+    /// transport signature that leaves out source-local fields (`env`,
+    /// `agents`, `scope`), so differently wired copies of the same server do
+    /// not become a conflict.
+    conflict_digest: Option<String>,
 }
 
 impl Candidate {
@@ -277,6 +294,7 @@ fn skill_candidate(
         source_root,
         source_relative,
         files,
+        conflict_digest: None,
     })
 }
 
@@ -380,6 +398,7 @@ fn agent_candidate(
         source_root,
         source_relative,
         files: vec![(AGENT_ENTRY.to_string(), bytes)],
+        conflict_digest: None,
     })
 }
 
@@ -631,6 +650,19 @@ fn mcp_candidate(
     if !bytes.ends_with(b"\n") {
         bytes.push(b'\n');
     }
+
+    // Env values, the derived agent list and scope are how one machine wires
+    // the server, not part of its identity. Two agents with the same command /
+    // args / URL / bearer are the same server; the highest-priority source
+    // wins without a conflict.
+    let mut canonical = server.clone();
+    canonical.env.clear();
+    canonical.agents.clear();
+    canonical.scope.clear();
+    let canonical_bytes = toml::to_string_pretty(&canonical)
+        .map_err(|error| format!("cannot serialize the MCP conflict signature: {error}"))?;
+    let conflict_digest = sha256_hex(canonical_bytes.as_bytes());
+
     let relative = format!("{id}.toml");
     let (source_root, source_relative) = source_location(
         origin.parent().unwrap_or(origin),
@@ -644,6 +676,7 @@ fn mcp_candidate(
         source_root,
         source_relative,
         files: vec![(relative, bytes)],
+        conflict_digest: Some(conflict_digest),
     })
 }
 
@@ -917,13 +950,17 @@ pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanRepor
         for candidate in &group {
             let (files, excluded) = tree::evaluate_source_files(&rules, &candidate.files);
             let digest = tree::digest_from_files(kind, &files);
-            evaluated.push((files, excluded, digest));
+            let conflict_digest = candidate
+                .conflict_digest
+                .clone()
+                .unwrap_or_else(|| digest.clone());
+            evaluated.push((files, excluded, digest, conflict_digest));
         }
-        let winner_digest = evaluated[0].2.clone();
+        let winner_conflict = evaluated[0].3.clone();
 
         let mut asset_conflicts = Vec::new();
         for (index, candidate) in group.iter().enumerate().skip(1) {
-            if evaluated[index].2 != winner_digest {
+            if evaluated[index].3 != winner_conflict {
                 let message = format!(
                     "{}/{}: the {} source at {} differs from the winning {} source",
                     kind_key(kind),
@@ -937,7 +974,7 @@ pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanRepor
             }
         }
 
-        let (winner_files, winner_excluded, new_digest) = evaluated.remove(0);
+        let (winner_files, winner_excluded, new_digest, _) = evaluated.remove(0);
         let keep: HashSet<&str> = winner_files
             .iter()
             .map(|file| file.relative_path.as_str())
