@@ -196,11 +196,16 @@ The install tab lists the repository assets. The selection starts empty:
 with nothing selected, install plans no write and no delete. Before writing,
 the dialog asks the engine for a preflight plan: asset × agent × scope × path,
 the skipped targets and their reasons, MCP objects, and per-agent availability.
-The target list is the union of the selected assets' `supportedAgents`, so an
-agent outside that set is not shown; an agent inside it that another capability
-rejects (attachments, scope, transport) stays visible but greyed out with the
-engine's reason. The UI disables an agent from that result, not from a separate
-guess.
+The target list always shows every agent. Each agent can show more than one tag
+under its name, one per outcome. Assets the plan can install are a green
+supported tag. Assets inside `supportedAgents` that another capability rejects
+(attachments, scope, transport) are a grey unsupported tag; clicking it lists
+each one as `kind/id` followed by the engine's reason. Assets outside that set
+are a red disabled tag; clicking it lists each one as `kind/id` and says the
+agent is not enabled in the asset. Only an agent with a green tag can have its
+checkbox toggled. With no asset selected, or before a plan exists, every agent
+is a single red tag. The UI disables an agent from that result, not from a
+separate guess.
 
 **Install target** is either the global agent directories or one registered
 project. A project request names the immutable project id; the command layer

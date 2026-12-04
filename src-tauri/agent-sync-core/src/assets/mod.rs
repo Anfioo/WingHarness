@@ -640,8 +640,10 @@ pub struct TargetAvailability {
     pub asset_id: String,
     pub agent: String,
     /// True when the asset's `meta.supportedAgents` includes this agent
-    /// (an empty list means every agent). The UI shows only this set and
-    /// greys out the ones that are in it but another capability rejects.
+    /// (an empty list means every agent). The install list draws every
+    /// agent and groups that agent's assets: outside this set is a red
+    /// disabled tag, inside it but rejected by another capability is grey,
+    /// and available is green. One agent can show more than one of those tags.
     #[serde(default)]
     pub in_supported_agents: bool,
     pub available: bool,
