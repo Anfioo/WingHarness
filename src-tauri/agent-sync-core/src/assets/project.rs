@@ -632,6 +632,27 @@ pub fn merge_asset(
     )
     .map_err(|error| map_git_error("committing the merge", error))?;
 
+    // The project copy now corresponds to the merged main version: record it
+    // as the new base so the next project publish can merge again instead of
+    // tripping the "main moved on" rule.
+    if source.head_meta.base_global_version.as_deref() != Some(version.as_str()) {
+        let mut project_meta = source.head_meta.clone();
+        project_meta.base_global_version = Some(version.clone());
+        meta::write(source_root, &project_meta)?;
+        let project_meta_path = meta::meta_rel_path(kind, id);
+        git::add_paths(source_root, std::slice::from_ref(&project_meta_path))
+            .map_err(|error| map_git_error("staging the project base version", error))?;
+        git::commit_paths(
+            source_root,
+            std::slice::from_ref(&project_meta_path),
+            &format!("meta({label}): base v{version}"),
+        )
+        .map_err(|error| map_git_error("committing the project base version", error))?;
+        if git::has_remote(source_root) {
+            let _ = publish::push_only(source_root);
+        }
+    }
+
     let (pushed, message) = push_main_store(main_root);
     Ok(ForkOutcome {
         kind,

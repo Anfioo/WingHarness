@@ -759,3 +759,55 @@ fn a_pull_rewrite_keeps_the_recorded_source_instead_of_duplicating_the_entry() {
 
     let _ = temp;
 }
+
+#[test]
+fn a_project_can_merge_again_after_its_next_publish() {
+    let (temp, main, store, state, _project_root) = fixture();
+    project::fork_asset(&main, &store, AssetKind::Skill, "web-search", "main").unwrap();
+
+    let project_state = project::project_state_path(&state, "demo");
+    let skill = store.join("skills/web-search/SKILL.md");
+    fs::write(
+        &skill,
+        b"---\nname: web-search\ndescription: Search\n---\n\nProject v2.\n",
+    )
+    .unwrap();
+    let v2 = publish_asset(
+        &store,
+        &project_state,
+        AssetKind::Skill,
+        "web-search",
+        "project v2",
+    );
+    assert_eq!(v2, "0.0.2");
+    let first = project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
+    assert_eq!(first.action, "updated", "{}", first.message);
+    assert_eq!(subject(&main), "merge[demo](skill/web-search): v0.0.2");
+
+    // The merge records the merged version as the project's new base, so the
+    // next publish can merge again instead of hitting the "main moved on" rule.
+    let project_meta = meta::read(&store, AssetKind::Skill, "web-search")
+        .unwrap()
+        .unwrap();
+    assert_eq!(project_meta.base_global_version.as_deref(), Some("0.0.2"));
+    assert_eq!(subject(&store), "meta(skill/web-search): base v0.0.2");
+
+    fs::write(
+        &skill,
+        b"---\nname: web-search\ndescription: Search\n---\n\nProject v3.\n",
+    )
+    .unwrap();
+    let v3 = publish_asset(
+        &store,
+        &project_state,
+        AssetKind::Skill,
+        "web-search",
+        "project v3",
+    );
+    assert_eq!(v3, "0.0.3");
+    let second = project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
+    assert_eq!(second.action, "updated", "{}", second.message);
+    assert_eq!(subject(&main), "merge[demo](skill/web-search): v0.0.3");
+
+    let _ = temp;
+}

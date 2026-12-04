@@ -267,7 +267,9 @@ manifest 是删除授权的唯一来源；`installMap` 是资产级账本。只�
 `baseGlobalVersion` 时才允许覆盖；主库已经前进或存在本机改动时拒绝。主库缺失该资产
 时创建，内容相同是 `noop`。merge 后主库元数据清空 `baseGlobalVersion`（`null`）并
 沿用源版本。主分支同样尽力推送，本地提交语义与 fork 一致。项目 → 全局安装在物化全局
-目标之前会先执行 merge。
+目标之前会先执行 merge。merge 成功后项目副本把合并后的版本记为新的
+`baseGlobalVersion`，并提交 `meta(<type>/<id>): base v<版本>`，因此项目下次发布后
+仍可继续 merge，而不会触发「主库已前进」的拒绝。
 
 项目作用域的物化按项目隔离：manifest 与暂存快照位于
 `<数据目录>/agent-sync/state/projects/<projectId>/`（`<agent>.toml`、`staging/...`），

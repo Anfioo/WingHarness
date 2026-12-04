@@ -358,6 +358,10 @@ is created, and identical content is a `noop`. The merged main metadata clears
 `baseGlobalVersion` (`null`) and keeps the source version. The main branch is
 pushed best-effort, with the same local-commit semantics as a fork. Merging is
 what a project → global install runs before materializing the global target.
+After a successful merge the project copy records the merged version as its new
+`baseGlobalVersion` and commits it as `meta(<type>/<id>): base v<version>`, so
+the next project publish can merge again instead of tripping the "main moved
+on" rule.
 
 Project-scoped materialization is isolated per project: the manifests and
 staging snapshots live under `<data dir>/agent-sync/state/projects/<projectId>/`
