@@ -14,11 +14,15 @@ import claudeCodeIcon from "@/assets/agent-sync/claude-code.svg";
 import clineDarkIcon from "@/assets/agent-sync/cline-dark.svg";
 import clineIcon from "@/assets/agent-sync/cline.svg";
 import codexIcon from "@/assets/agent-sync/codex.svg";
+import copilotDarkIcon from "@/assets/agent-sync/copilot-dark.svg";
+import copilotIcon from "@/assets/agent-sync/copilot.svg";
 import cursorDarkIcon from "@/assets/agent-sync/cursor-dark.svg";
 import cursorIcon from "@/assets/agent-sync/cursor.svg";
 import geminiIcon from "@/assets/agent-sync/gemini.svg";
 import openCodeDarkIcon from "@/assets/agent-sync/opencode-dark.svg";
 import openCodeIcon from "@/assets/agent-sync/opencode.svg";
+import windsurfDarkIcon from "@/assets/agent-sync/windsurf-dark.svg";
+import windsurfIcon from "@/assets/agent-sync/windsurf.svg";
 import type {
   AssetKind,
   AssetState,
@@ -293,10 +297,10 @@ type AgentIcon = {
 };
 
 /**
- * Brand marks for the catalogued agents, taken from the codeg agent icon set.
- * Cursor, OpenCode, Antigravity and Cline include a dark glyph so the mark
- * stays visible on a dark surface. Windsurf and GitHub Copilot keep the
- * two-letter monogram until that set includes them.
+ * Brand marks for the catalogued agents. Claude Code, Cursor, Codex,
+ * OpenCode, Gemini, Antigravity and Cline come from the codeg agent icon set.
+ * Windsurf and GitHub Copilot come from Simple Icons (CC0). The monochrome
+ * marks include a dark glyph so they stay visible on a dark surface.
  */
 const AGENT_ICONS: Record<string, AgentIcon> = {
   "claude-code": { light: claudeCodeIcon },
@@ -305,6 +309,8 @@ const AGENT_ICONS: Record<string, AgentIcon> = {
   opencode: { light: openCodeIcon, dark: openCodeDarkIcon },
   gemini: { light: geminiIcon },
   antigravity: { light: antigravityIcon, dark: antigravityDarkIcon },
+  windsurf: { light: windsurfIcon, dark: windsurfDarkIcon },
+  copilot: { light: copilotIcon, dark: copilotDarkIcon },
   cline: { light: clineIcon, dark: clineDarkIcon },
 };
 
