@@ -639,14 +639,6 @@ fn mcp_candidate(
         env,
         url,
         bearer_token_env_var: bearer.map(EnvValue::Literal),
-        scope: vec![scope],
-        // A stdio server is usable by every agent; an HTTP-only shape is
-        // Codex/OpenCode-specific, so it stays with the agent that declared it.
-        agents: if has_stdio {
-            AgentId::ALL.to_vec()
-        } else {
-            vec![agent]
-        },
     };
     server.validate().map_err(|error| error.to_string())?;
 
@@ -657,14 +649,11 @@ fn mcp_candidate(
         bytes.push(b'\n');
     }
 
-    // Env values, the derived agent list and scope are how one machine wires
-    // the server, not part of its identity. Two agents with the same command /
-    // args / URL / bearer are the same server; the highest-priority source
-    // wins without a conflict.
+    // Env values are how one machine wires the server, not part of its
+    // identity. Two agents with the same command / args / URL / bearer are
+    // the same server; the highest-priority source wins without a conflict.
     let mut canonical = server.clone();
     canonical.env.clear();
-    canonical.agents.clear();
-    canonical.scope.clear();
     let canonical_bytes = toml::to_string_pretty(&canonical)
         .map_err(|error| format!("cannot serialize the MCP conflict signature: {error}"))?;
     let conflict_digest = sha256_hex(canonical_bytes.as_bytes());

@@ -181,7 +181,7 @@ fn require_project_store(dir: &Path, project_id: &str) -> Result<PathBuf, AgentS
         return Err(AgentSyncError::new(
             AgentSyncErrorCode::RepoNotInitialized,
             format!(
-                "the project store for {project_id:?} does not exist yet; create the project store first"
+                "the project store for {project_id:?} does not exist yet; save the project again in the projects tab to create it"
             ),
         ));
     }
@@ -471,27 +471,13 @@ fn resolve_project<'a>(
     Ok((project, root))
 }
 
-/// The store a project-scope plan reads from: the project store when it
-/// exists, the main store for a first-install preview (the fork creates the
-/// project store from the same assets).
-fn effective_project_store(dir: &Path, project_id: Option<&str>) -> PathBuf {
-    match project_id {
-        Some(id) => {
-            let store = project_store_root(dir, id);
-            if store.join(".git").exists() {
-                store
-            } else {
-                store_root(dir)
-            }
-        }
-        None => store_root(dir),
-    }
-}
-
 fn plan_impl(dir: &Path, request: &InstallRequest) -> Result<InstallPlan, AgentSyncError> {
     let local = load_global(dir)?;
     let (project_root, project_id) = resolve_install_target(&local, request.target.as_ref())?;
-    let store = effective_project_store(dir, project_id.as_deref());
+    let store = match project_id.as_deref() {
+        Some(id) => require_project_store(dir, id)?,
+        None => store_root(dir),
+    };
     assets::install::plan_install_with_ledger(
         &store,
         &state_root(dir),
@@ -752,12 +738,7 @@ fn project_assets_impl(
 ) -> Result<Vec<ProjectAssetSummary>, AgentSyncError> {
     let local = load_global(dir)?;
     resolve_project(&local, project_id)?;
-    let store = project_store_root(dir, project_id);
-    if !store.join(".git").exists() {
-        // No store yet: an empty list, not an error, so the tab can render
-        // before the first install.
-        return Ok(Vec::new());
-    }
+    let store = require_project_store(dir, project_id)?;
     assets::project::project_assets(&store)
 }
 
@@ -1525,6 +1506,41 @@ mod tests {
         let after_remove = load_global(&dir).unwrap();
         assert!(after_remove.projects.is_empty());
         assert!(!dir.join("projects").join("demo.local.json").exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn project_reads_reject_a_missing_project_store() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        assets::repo::init(&dir.join("repo"), None).unwrap();
+        let project_root = dir.join("project");
+        fs::create_dir_all(&project_root).unwrap();
+        let mut global = load_global(&dir).unwrap();
+        global.projects.push(ProjectRecord {
+            id: "demo".to_string(),
+            name: "Demo".to_string(),
+            root: project_root.display().to_string(),
+            branch: "demo".to_string(),
+            worktree_path: dir.join("repo-demo").display().to_string(),
+            updated_at: 0,
+        });
+        save_global(&dir, &global).unwrap();
+
+        let error = project_assets_impl(&dir, "demo").unwrap_err();
+        assert_eq!(error.code, AgentSyncErrorCode::RepoNotInitialized);
+
+        let request = InstallRequest {
+            selection: InstalledSelection::default(),
+            target: Some(InstallTargetRequest {
+                scope: "project".to_string(),
+                project_id: Some("demo".to_string()),
+            }),
+            trust: None,
+        };
+        let error = plan_impl(&dir, &request).unwrap_err();
+        assert_eq!(error.code, AgentSyncErrorCode::RepoNotInitialized);
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
-use crate::model::{AgentId, Scope, validate_name};
+use crate::model::validate_name;
 use crate::security::secrets;
 
 /// One MCP server definition in the canonical store. `command`/`args` and
@@ -31,15 +31,6 @@ pub struct McpServer {
     /// Materialized literally as the var name, not resolved into the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bearer_token_env_var: Option<EnvValue>,
-    /// Source-local context, not part of the store file. The install scope of
-    /// a v2 asset comes from `meta.supportedAgents`; this list stays in memory
-    /// for the v1 materializer, and an empty list means every scope.
-    #[serde(default, skip_serializing)]
-    pub scope: Vec<Scope>,
-    /// Source-local context, not part of the store file. An empty list means
-    /// every agent.
-    #[serde(default, skip_serializing)]
-    pub agents: Vec<AgentId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -55,7 +46,6 @@ impl McpServer {
         command: String,
         args: Vec<String>,
         env: BTreeMap<String, EnvValue>,
-        scope: Vec<Scope>,
     ) -> Result<Self> {
         validate_name(&name)?;
         let server = McpServer {
@@ -65,8 +55,6 @@ impl McpServer {
             env,
             url: None,
             bearer_token_env_var: None,
-            scope,
-            agents: AgentId::ALL.to_vec(),
         };
         server.validate()?;
         Ok(server)
@@ -165,7 +153,7 @@ pub fn resolve_bearer_env_var_name(server: &McpServer) -> Result<Option<String>>
 
 pub fn mcp_template(name: &str) -> String {
     format!(
-        "name = {name:?}\ncommand = \"\"\nargs = []\nscope = [\"global\", \"project\"]\n# Restrict supported agents by trimming this list.\nagents = [\"claude-code\", \"codex\", \"opencode\", \"cursor\", \"windsurf\", \"copilot\", \"gemini\", \"antigravity\", \"cline\"]\n\n# --- stdio transport (Cursor, Claude Code, Windsurf, Copilot) ---\n# command = \"npx\"\n# args = [\"-y\", \"@modelcontextprotocol/server-example\"]\n\n# --- HTTP transport (Codex) ---\n# url = \"https://mcp.example.com/\"\n# bearer_token_env_var = {{ secret = \"MCP_BEARER_TOKEN\" }}\n\n# Non-secret env values are plain strings. Real credentials use\n# `shaic mcp secret set <name>` and a {{ secret = \"...\" }} reference.\n[env]\n# API_TOKEN = {{ secret = \"API_TOKEN\" }}\n"
+        "name = {name:?}\ncommand = \"\"\nargs = []\n\n# --- stdio transport (Cursor, Claude Code, Windsurf, Copilot) ---\n# command = \"npx\"\n# args = [\"-y\", \"@modelcontextprotocol/server-example\"]\n\n# --- HTTP transport (Codex) ---\n# url = \"https://mcp.example.com/\"\n# bearer_token_env_var = {{ secret = \"MCP_BEARER_TOKEN\" }}\n\n# Non-secret env values are plain strings. Real credentials use\n# `shaic mcp secret set <name>` and a {{ secret = \"...\" }} reference.\n[env]\n# API_TOKEN = {{ secret = \"API_TOKEN\" }}\n"
     )
 }
 
@@ -185,28 +173,34 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_serialized_server_round_trips_the_store_fields_and_drops_source_context() {
-        // `scope` and `agents` describe where one machine found the server,
-        // not the server itself: the store file must not carry them, and a
-        // parsed file therefore reports them empty.
+    fn a_serialized_server_round_trips_the_store_fields() {
         let server = McpServer::new(
             "empty-env".to_string(),
             "npx".to_string(),
             vec![],
             BTreeMap::new(),
-            vec![Scope::Global],
         )
         .unwrap();
         let raw = toml::to_string_pretty(&server).unwrap();
         assert!(!raw.contains("scope"), "{raw}");
         assert!(!raw.contains("agents"), "{raw}");
         let parsed = parse_mcp_toml(&raw).unwrap();
-        assert_eq!(parsed.name, server.name);
-        assert_eq!(parsed.command, server.command);
-        assert_eq!(parsed.args, server.args);
-        assert_eq!(parsed.env, server.env);
-        assert!(parsed.scope.is_empty());
-        assert!(parsed.agents.is_empty());
+        assert_eq!(parsed, server);
+    }
+
+    #[test]
+    fn parses_a_store_file_without_source_context_keys() {
+        let raw = r#"
+name = "github"
+command = "npx"
+args = ["-y", "server-github"]
+
+[env]
+LOG_LEVEL = "debug"
+"#;
+        let server = parse_mcp_toml(raw).unwrap();
+        assert_eq!(server.name, "github");
+        assert_eq!(server.args, vec!["-y", "server-github"]);
     }
 
     #[test]
@@ -215,8 +209,6 @@ mod tests {
 name = "github"
 command = "npx"
 args = ["-y", "server-github"]
-scope = ["global", "project"]
-agents = ["claude-code"]
 
 [env]
 LOG_LEVEL = "debug"
@@ -242,8 +234,6 @@ command = ""
 args = []
 url = "https://mcp.example.com/"
 bearer_token_env_var = { secret = "MCP_BEARER_TOKEN" }
-scope = ["global", "project"]
-agents = ["codex"]
 
 [env]
 "#;
@@ -258,8 +248,6 @@ agents = ["codex"]
 name = "empty"
 command = ""
 args = []
-scope = ["global"]
-agents = []
 
 [env]
 "#;
@@ -276,7 +264,6 @@ agents = []
                 "LOG_LEVEL".to_string(),
                 EnvValue::Literal("debug".to_string()),
             )]),
-            vec![Scope::Project],
         )
         .unwrap();
         let resolved = resolve_env(&server).unwrap();
@@ -296,7 +283,6 @@ agents = []
                     secret: "shaic-test-secret-that-should-never-exist-4f9a1c".to_string(),
                 },
             )]),
-            vec![Scope::Project],
         )
         .unwrap();
         let err = resolve_env(&server).unwrap_err();
@@ -315,8 +301,6 @@ agents = []
             )]),
             url: Some("https://user:hunter2@mcp.example.com/".to_string()),
             bearer_token_env_var: None,
-            scope: vec![Scope::Project],
-            agents: AgentId::ALL.to_vec(),
         };
         let summary = server.transport_summary();
         assert!(summary.contains("npx -y server-example"), "{summary}");

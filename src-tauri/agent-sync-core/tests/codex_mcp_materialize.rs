@@ -4,7 +4,7 @@ use std::sync::{Mutex, OnceLock};
 use agent_sync_core::adapters::codex::Codex;
 use agent_sync_core::materialize::{WriteAction, apply_mcp, plan_mcp, reconcile_mcp};
 use agent_sync_core::mcp::{EnvValue, McpServer};
-use agent_sync_core::model::{AgentId, Scope};
+use agent_sync_core::model::Scope;
 use agent_sync_core::store::Store;
 
 /// Both tests mutate `HOME` — must not run in parallel with each other or
@@ -22,8 +22,6 @@ fn github_http_server() -> McpServer {
         env: BTreeMap::new(),
         url: Some("https://api.githubcopilot.com/mcp/".to_string()),
         bearer_token_env_var: Some(EnvValue::Literal("GITHUB_PAT".to_string())),
-        scope: vec![Scope::Global],
-        agents: vec![AgentId::Codex],
     }
 }
 
@@ -42,7 +40,6 @@ fn dual_transport_reconcile_preserves_stdio_when_codex_pulls_http() {
         "-y".to_string(),
         "@modelcontextprotocol/server-github".to_string(),
     ];
-    dual.agents = vec![AgentId::Codex, AgentId::Cursor];
     store.save_mcp_server(&dual).unwrap();
 
     let codex_config = home.path().join(".codex").join("config.toml");
@@ -66,10 +63,6 @@ bearer_token_env_var = "GITHUB_PAT"
         "stdio must survive Codex HTTP reconcile"
     );
     assert!(loaded.has_http());
-    assert!(
-        loaded.agents.is_empty(),
-        "agents are source-local context and must not survive a store round-trip"
-    );
 }
 
 #[test]
