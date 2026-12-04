@@ -4,8 +4,9 @@
 // panel.
 //
 // The inspector owns the per-asset actions: publish, abort, install and
-// uninstall. The page shell owns the publish and abort dialogs; the install and
-// uninstall dialogs live here because they are scoped to the selection.
+// uninstall. The page shell owns the publish and abort dialogs, and installing
+// opens the page's install tab with the asset preselected; the uninstall
+// dialog lives here because it is scoped to the selection.
 
 import {
   AlertTriangle,
@@ -43,7 +44,6 @@ import {
   formatTime,
   type Tone,
 } from "@/components/agent-sync/display";
-import { InstallDialog } from "@/components/agent-sync/install-dialog";
 import { UninstallDialog } from "@/components/agent-sync/uninstall-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -72,7 +72,7 @@ function assetKey(kind: AssetKind, id: string): string {
 
 export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
   const { t, language } = useAppTranslation();
-  const { status, assets } = useAgentSyncPage();
+  const { status, assets, openInstall, setTab } = useAgentSyncPage();
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -86,8 +86,6 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
   const [savingSupported, setSavingSupported] = useState(false);
   const [supportedError, setSupportedError] = useState<AgentSyncActionError | null>(null);
 
-  const [installOpen, setInstallOpen] = useState(false);
-  const [installSelection, setInstallSelection] = useState<AssetSummary[]>([]);
   const [uninstallOpen, setUninstallOpen] = useState(false);
   const [uninstallEntries, setUninstallEntries] = useState<InstallMapEntry[]>([]);
 
@@ -205,11 +203,9 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
   const projectName = (id: string) =>
     status.data?.global.projects.find((project) => project.id === id)?.name || id;
 
-  const openInstall = (preselect: boolean) => {
-    setInstallSelection(
-      preselect && selected !== null && selected.state === "ready" ? [selected] : []
-    );
-    setInstallOpen(true);
+  /** Jumps to the install tab with the selected asset prechecked. */
+  const installSelected = () => {
+    openInstall(selected !== null && selected.state === "ready" ? [selected] : []);
   };
 
   const openUninstall = () => {
@@ -269,7 +265,7 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
       return (
         <div className="space-y-2">
           <p className="text-muted-foreground text-xs">{t("agent-sync.assets.notInstalled")}</p>
-          <Button variant="outline" size="sm" onClick={() => openInstall(true)}>
+          <Button variant="outline" size="sm" onClick={installSelected}>
             <Download />
             {t("agent-sync.install.install")}
           </Button>
@@ -306,7 +302,7 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
           ))}
         </ul>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => openInstall(true)}>
+          <Button variant="outline" size="sm" onClick={installSelected}>
             <Download />
             {t("agent-sync.install.install")}
           </Button>
@@ -547,7 +543,7 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
                 <h2 className="text-sm font-semibold">{t("agent-sync.assets.title")}</h2>
                 <span className="text-muted-foreground text-xs tabular-nums">{counts.all}</span>
               </div>
-              <Button variant="outline" size="sm" onClick={() => openInstall(false)}>
+              <Button variant="outline" size="sm" onClick={() => setTab("install")}>
                 <Download />
                 {t("agent-sync.install.install")}
               </Button>
@@ -655,12 +651,6 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
           </section>
         </div>
       )}
-
-      <InstallDialog
-        open={installOpen}
-        onOpenChange={setInstallOpen}
-        initialSelection={installSelection}
-      />
 
       <UninstallDialog
         open={uninstallOpen}

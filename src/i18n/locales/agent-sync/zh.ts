@@ -20,6 +20,7 @@ const agentSync = {
   },
   tabs: {
     global: "资产",
+    install: "安装",
     project: "项目",
     decision: "决策",
     uninstall: "已安装",
@@ -210,7 +211,7 @@ const agentSync = {
     done: "仓库已更新。",
     none: "已是最新版本。",
     needsConfirm: "这些资产在远端发生了变化。写入本机前请先确认。",
-    confirmHint: "确认这些变化后，到「资产」标签运行安装即可写入本机。",
+    confirmHint: "确认这些变化后，到「安装」标签执行安装即可写入本机。",
     change: {
       updated: "已更新",
       deleted: "已删除",
@@ -278,6 +279,7 @@ const agentSync = {
     },
     targetRemoved: "目标未勾选",
     footerSummary: "{{assets}} 个资产 · {{agents}} 个 agent",
+    clear: "清空",
     trustTitle: "信任这个远端？",
     trustHint: "从这个提交第一次安装时需要确认一次；远端、提交或计划写入变化后会再次询问。",
     trustConfirm: "信任并安装",

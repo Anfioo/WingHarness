@@ -1,13 +1,14 @@
-// The install dialog: choose the assets, the scope and the target agents,
-// review a readable preflight plan, then install. It replaces the old inline
-// install panel, which repeated the asset list a second time on the page.
+// The install tab: choose the assets, the scope and the target agents, review
+// a readable preflight plan, then install. The asset selection lives in the
+// page context, so switching tabs keeps it; other tabs navigate here through
+// `openInstall(selection)`.
 //
-// The plan comes from the engine; the dialog only groups it for display. A
-// remote/commit that the trust record does not cover is confirmed inside this
-// dialog before the write runs.
+// The plan comes from the engine; the tab only groups it for display. A
+// remote/commit that the trust record does not cover is confirmed here before
+// the write runs.
 
 import { CheckCircle2, Download, RefreshCw, ShieldCheck } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
@@ -37,14 +38,6 @@ import {
 } from "@/components/agent-sync/display";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -54,15 +47,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { useAgentSyncPage } from "@/pages/ai-config/context";
 import { cn } from "@/lib/utils";
-
-export type InstallDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** Assets to preselect when the dialog opens. */
-  initialSelection: AssetSummary[];
-};
+import { useAgentSyncPage } from "./context";
 
 function assetKey(kind: AssetSummary["kind"], id: string): string {
   return `${kind}:${id}`;
@@ -110,11 +96,10 @@ function mcpByAgent(writes: McpInstallWrite[]): [string, McpInstallWrite[]][] {
   return Array.from(map.entries());
 }
 
-export function InstallDialog({ open, onOpenChange, initialSelection }: InstallDialogProps) {
+export function InstallTab() {
   const { t } = useAppTranslation();
-  const { status, assets, refreshAll } = useAgentSyncPage();
+  const { status, assets, installSelection, setInstallSelection, refreshAll } = useAgentSyncPage();
 
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
   const [targets, setTargets] = useState<string[]>([]);
   const [savingTargets, setSavingTargets] = useState(false);
   const [scope, setScope] = useState<InstallScope>("global");
@@ -128,36 +113,18 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
   const [outcome, setOutcome] = useState<InstallOutcome | null>(null);
   const [pendingTrust, setPendingTrust] = useState<TrustEntry | null>(null);
 
-  const initialRef = useRef(initialSelection);
-  useEffect(() => {
-    initialRef.current = initialSelection;
-  }, [initialSelection]);
-
-  // Reset only on the closed -> open transition, so a parent re-render while
-  // the dialog is open does not drop the user's selection.
-  useEffect(() => {
-    if (!open) return;
-    setSelectedKeys(new Set(initialRef.current.map((asset) => assetKey(asset.kind, asset.id))));
-    setScope("global");
-    setProjectId("");
-    setPlan(null);
-    setPlanLoading(false);
-    setPlanError(null);
-    setPlanErrorDetail(null);
-    setInstalling(false);
-    setSavingTargets(false);
-    setActionError(null);
-    setOutcome(null);
-    setPendingTrust(null);
-  }, [open]);
-
   const savedTargets = status.data?.global.installTargets ?? null;
   useEffect(() => {
     if (savedTargets !== null) setTargets(savedTargets);
   }, [savedTargets]);
 
-  const projects = useMemo(() => status.data?.global.projects ?? [], [status.data]);
+  const projects = status.data?.global.projects ?? [];
+
   const allAssets = useMemo(() => assets.data ?? [], [assets.data]);
+  const selectedKeys = useMemo(
+    () => new Set(installSelection.map((asset) => assetKey(asset.kind, asset.id))),
+    [installSelection]
+  );
   const selectedAssets = useMemo(
     () => allAssets.filter((asset) => selectedKeys.has(assetKey(asset.kind, asset.id))),
     [allAssets, selectedKeys]
@@ -205,7 +172,7 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
   );
 
   useEffect(() => {
-    if (!open || selectedAssets.length === 0 || (scope === "project" && projectId === "")) {
+    if (selectedAssets.length === 0 || (scope === "project" && projectId === "")) {
       setPlan(null);
       setPlanError(null);
       setPlanErrorDetail(null);
@@ -227,11 +194,12 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
         if (!disposed) setPlan(next);
       })
       .catch((cause: unknown) => {
-        if (disposed) return;
-        console.error("Failed to plan the agent-sync install:", cause);
-        setPlan(null);
-        setPlanError(isAgentSyncError(cause) ? cause.code : "unknown");
-        setPlanErrorDetail(isAgentSyncError(cause) ? cause.message : null);
+        if (!disposed) {
+          console.error("Failed to plan the agent-sync install:", cause);
+          setPlan(null);
+          setPlanError(isAgentSyncError(cause) ? cause.code : "unknown");
+          setPlanErrorDetail(isAgentSyncError(cause) ? cause.message : null);
+        }
       })
       .finally(() => {
         if (!disposed) setPlanLoading(false);
@@ -242,7 +210,7 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
     };
     // `planRequestKey` captures the selection, the targets and the scope.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planRequestKey, open]);
+  }, [planRequestKey]);
 
   const targetReady = scope === "global" || projectId !== "";
   const installableCount = selectedAssets.filter((asset) =>
@@ -279,13 +247,18 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
   };
 
   const toggleAsset = (asset: AssetSummary) => {
-    setSelectedKeys((previous) => {
-      const next = new Set(previous);
-      const key = assetKey(asset.kind, asset.id);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
+    const key = assetKey(asset.kind, asset.id);
+    setInstallSelection((previous) => {
+      const exists = previous.some((entry) => assetKey(entry.kind, entry.id) === key);
+      return exists
+        ? previous.filter((entry) => assetKey(entry.kind, entry.id) !== key)
+        : [...previous, asset];
     });
+    setOutcome(null);
+  };
+
+  const clearSelection = () => {
+    setInstallSelection([]);
     setOutcome(null);
   };
 
@@ -339,7 +312,8 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
   const renderAssetPicker = () => {
     if (assets.loading && assets.data === null) {
       return (
-        <div className="space-y-2">
+        <div className="space-y-2 p-3">
+          <div className="bg-muted/40 h-9 animate-pulse rounded-md" />
           <div className="bg-muted/40 h-9 animate-pulse rounded-md" />
           <div className="bg-muted/40 h-9 animate-pulse rounded-md" />
         </div>
@@ -347,15 +321,15 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
     }
 
     if (assets.error !== null) {
-      return <p className="text-destructive text-sm">{t(agentSyncErrorKey(assets.error))}</p>;
+      return <p className="text-destructive p-3 text-sm">{t(agentSyncErrorKey(assets.error))}</p>;
     }
 
     if (allAssets.length === 0) {
-      return <p className="text-muted-foreground text-sm">{t("agent-sync.assets.empty")}</p>;
+      return <p className="text-muted-foreground p-3 text-sm">{t("agent-sync.assets.empty")}</p>;
     }
 
     return (
-      <div className="border-border max-h-52 overflow-y-auto rounded-md border">
+      <div className="border-border mx-3 my-2 overflow-hidden rounded-md border">
         {KIND_ORDER.map((kind) => {
           const group = allAssets.filter((asset) => asset.kind === kind);
           if (group.length === 0) return null;
@@ -397,13 +371,59 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
     );
   };
 
+  const renderScope = () => (
+    <div className="grid gap-2">
+      <div className="space-y-1.5">
+        <Label>{t("agent-sync.install.scope")}</Label>
+        <Select
+          value={scope}
+          onValueChange={(value) => {
+            setScope(value as InstallScope);
+            setOutcome(null);
+          }}
+          disabled={installing}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="global">{t("agent-sync.install.scopeGlobal")}</SelectItem>
+            <SelectItem value="project">{t("agent-sync.install.scopeProject")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {scope === "project" && (
+        <div className="space-y-1.5">
+          <Label>{t("agent-sync.install.project")}</Label>
+          {projects.length === 0 ? (
+            <p className="text-muted-foreground text-xs">{t("agent-sync.install.noProjects")}</p>
+          ) : (
+            <Select value={projectId} onValueChange={setProjectId} disabled={installing}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                {projects.map((project) => (
+                  <SelectItem key={project.id} value={project.id}>
+                    {project.name || project.id} · {project.root}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   const renderTargets = () => (
     <div className="space-y-2">
       <div className="space-y-0.5">
         <h3 className="text-sm font-medium">{t("agent-sync.install.targets")}</h3>
         <p className="text-muted-foreground text-xs">{t("agent-sync.install.targetsHint")}</p>
       </div>
-      <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
         {displayAgents.map((agent) => {
           const unavailable = unavailableAgents.includes(agent);
           return (
@@ -471,7 +491,7 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
           </span>
         </div>
 
-        <div className="max-h-64 space-y-3 overflow-y-auto px-3 py-2">
+        <div className="space-y-3 px-3 py-2">
           {plan.writes.length === 0 && plan.mcpWrites.length === 0 && (
             <p className="text-muted-foreground">{t("agent-sync.install.planEmpty")}</p>
           )}
@@ -709,98 +729,61 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
   const showTrust = pendingTrust !== null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[88vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
-        <DialogHeader className="border-border shrink-0 border-b px-6 py-4">
-          <DialogTitle>{t("agent-sync.install.title")}</DialogTitle>
-          <DialogDescription>
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+        <div className="min-w-0 space-y-0.5">
+          <h2 className="text-sm font-semibold">{t("agent-sync.install.title")}</h2>
+          <p className="text-muted-foreground text-xs">
             {showTrust
-              ? t("agent-sync.install.trustHint")
+              ? t("agent-sync.install.trustTitle")
               : showOutcome
                 ? t("agent-sync.install.outcome")
                 : t("agent-sync.install.description")}
-          </DialogDescription>
-        </DialogHeader>
+          </p>
+        </div>
+        {!showTrust && !showOutcome && (
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t("agent-sync.install.selectedCount", { count: selectedAssets.length })}
+          </span>
+        )}
+      </section>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-4">
-          {showTrust ? (
-            renderTrust()
-          ) : showOutcome ? (
-            renderOutcome()
-          ) : (
-            <>
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-medium">{t("agent-sync.install.assets")}</h3>
-                  <span className="text-muted-foreground text-xs tabular-nums">
-                    {t("agent-sync.install.selectedCount", { count: selectedAssets.length })}
-                  </span>
-                </div>
-                {renderAssetPicker()}
-              </div>
+      {showTrust || showOutcome ? (
+        <section className="bg-card shadow-soft min-h-0 flex-1 space-y-4 overflow-y-auto rounded-lg border px-4 py-4">
+          {showTrust ? renderTrust() : renderOutcome()}
+        </section>
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:grid-rows-1">
+          <section className="bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
+            <header className="border-border flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">
+              <h3 className="text-sm font-semibold">{t("agent-sync.install.assets")}</h3>
+            </header>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label>{t("agent-sync.install.scope")}</Label>
-                  <Select
-                    value={scope}
-                    onValueChange={(value) => {
-                      setScope(value as InstallScope);
-                      setOutcome(null);
-                    }}
-                    disabled={installing}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="global">{t("agent-sync.install.scopeGlobal")}</SelectItem>
-                      <SelectItem value="project">
-                        {t("agent-sync.install.scopeProject")}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">{renderAssetPicker()}</div>
 
-                {scope === "project" && (
-                  <div className="space-y-1.5">
-                    <Label>{t("agent-sync.install.project")}</Label>
-                    {projects.length === 0 ? (
-                      <p className="text-muted-foreground text-xs">
-                        {t("agent-sync.install.noProjects")}
-                      </p>
-                    ) : (
-                      <Select value={projectId} onValueChange={setProjectId} disabled={installing}>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {projects.map((project) => (
-                            <SelectItem key={project.id} value={project.id}>
-                              {project.name || project.id} · {project.root}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </div>
-                )}
-              </div>
+            <div className="border-border shrink-0 border-t px-3 py-3">{renderScope()}</div>
+          </section>
 
+          <section className="bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-3">
               {renderTargets()}
-
               {renderPlan()}
-
               {actionError !== null && (
                 <p className="text-destructive text-xs">{t(agentSyncErrorKey(actionError))}</p>
               )}
-            </>
-          )}
+            </div>
+          </section>
         </div>
+      )}
 
-        <DialogFooter className="border-border shrink-0 border-t px-6 py-3 sm:justify-between">
-          {showTrust ? (
-            <>
+      <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5">
+        {showTrust ? (
+          <>
+            <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
+              <ShieldCheck className="size-3.5 shrink-0" />
+              <span className="truncate">{t("agent-sync.install.trustHint")}</span>
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={() => setPendingTrust(null)} disabled={installing}>
                 {t("agent-sync.common.cancel")}
               </Button>
@@ -813,48 +796,57 @@ export function InstallDialog({ open, onOpenChange, initialSelection }: InstallD
                   ? t("agent-sync.install.installing")
                   : t("agent-sync.install.trustConfirm")}
               </Button>
-            </>
-          ) : showOutcome ? (
-            <>
-              <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                <CheckCircle2 className="size-3.5" />
-                {t("agent-sync.install.outcomeHint")}
-              </span>
-              <Button onClick={() => onOpenChange(false)}>{t("agent-sync.install.done")}</Button>
-            </>
-          ) : (
-            <>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {t("agent-sync.install.footerSummary", {
-                  assets: selectedAssets.length,
-                  agents: targets.length,
-                })}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {savingTargets && (
-                  <span className="text-muted-foreground flex items-center gap-1 text-xs">
-                    <RefreshCw className="size-3 animate-spin" />
-                    {t("agent-sync.install.savingTargets")}
-                  </span>
-                )}
-                <Button variant="outline" onClick={() => onOpenChange(false)} disabled={installing}>
-                  {t("agent-sync.common.cancel")}
-                </Button>
-                <Button
-                  onClick={() => void runInstall(null)}
-                  disabled={!canInstall}
-                  title={selectedAssets.length === 0 ? t("agent-sync.install.empty") : undefined}
-                >
-                  {installing ? <RefreshCw className="animate-spin" /> : <Download />}
-                  {installing
-                    ? t("agent-sync.install.installing")
-                    : t("agent-sync.install.install")}
-                </Button>
-              </div>
-            </>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            </div>
+          </>
+        ) : showOutcome ? (
+          <>
+            <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              <CheckCircle2 className="size-3.5" />
+              {t("agent-sync.install.outcomeHint")}
+            </span>
+            <Button
+              onClick={() => {
+                setOutcome(null);
+                clearSelection();
+              }}
+            >
+              {t("agent-sync.install.done")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {t("agent-sync.install.footerSummary", {
+                assets: selectedAssets.length,
+                agents: targets.length,
+              })}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {savingTargets && (
+                <span className="text-muted-foreground flex items-center gap-1 text-xs">
+                  <RefreshCw className="size-3 animate-spin" />
+                  {t("agent-sync.install.savingTargets")}
+                </span>
+              )}
+              <Button
+                variant="outline"
+                onClick={clearSelection}
+                disabled={installing || selectedAssets.length === 0}
+              >
+                {t("agent-sync.install.clear")}
+              </Button>
+              <Button
+                onClick={() => void runInstall(null)}
+                disabled={!canInstall}
+                title={selectedAssets.length === 0 ? t("agent-sync.install.empty") : undefined}
+              >
+                {installing ? <RefreshCw className="animate-spin" /> : <Download />}
+                {installing ? t("agent-sync.install.installing") : t("agent-sync.install.install")}
+              </Button>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
   );
 }

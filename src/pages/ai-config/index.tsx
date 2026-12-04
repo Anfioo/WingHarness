@@ -8,13 +8,16 @@ import { CheckTab } from "./check-tab";
 import { AgentSyncPageProvider, useAgentSyncPage } from "./context";
 import { DecisionTab } from "./decision-tab";
 import { GlobalTab } from "./global-tab";
+import { InstallTab } from "./install-tab";
 import { ProjectTab } from "./project-tab";
 import { UninstallTab } from "./uninstall-tab";
 
 /**
- * The AI config sync page shell: the header and the five tabs. All backend
+ * The AI config sync page shell: the header and the six tabs. All backend
  * state lives in `AgentSyncPageProvider`, so the tabs share one status, one
  * asset list and one scan index, and a refresh anywhere updates every tab.
+ * The tab value is context state so other tabs can navigate programmatically
+ * (for example the workspace's Install button).
  */
 export default function AiConfigPage() {
   return (
@@ -28,9 +31,10 @@ export default function AiConfigPage() {
 
 function AiConfigContent() {
   const { t } = useAppTranslation();
-  const { status, scan, refreshAll } = useAgentSyncPage();
+  const { status, scan, tab, setTab, refreshAll } = useAgentSyncPage();
 
   const handleTabChange = (value: string) => {
+    setTab(value);
     if (value === "decision") {
       scan.refresh();
     } else if (value !== "global") {
@@ -61,12 +65,13 @@ function AiConfigContent() {
         </header>
 
         <Tabs
-          defaultValue="global"
+          value={tab}
           onValueChange={handleTabChange}
           className="flex min-h-0 flex-1 flex-col gap-3"
         >
           <TabsList className="shrink-0">
             <TabsTrigger value="global">{t("agent-sync.tabs.global")}</TabsTrigger>
+            <TabsTrigger value="install">{t("agent-sync.tabs.install")}</TabsTrigger>
             <TabsTrigger value="project">{t("agent-sync.tabs.project")}</TabsTrigger>
             <TabsTrigger value="decision">
               {t("agent-sync.tabs.decision")}
@@ -82,6 +87,10 @@ function AiConfigContent() {
 
           <TabsContent value="global" className="flex min-h-0 flex-1 flex-col">
             <GlobalTab />
+          </TabsContent>
+
+          <TabsContent value="install" className="flex min-h-0 flex-1 flex-col">
+            <InstallTab />
           </TabsContent>
 
           <TabsContent value="project" className="min-h-0 flex-1 overflow-y-auto">

@@ -1,9 +1,10 @@
 // One data source for every tab on the AI config sync page.
 //
-// The status, the asset list and the scan index are page-level state: the repo
-// strip, the asset workspace, the install dialog, the decision tab and the
-// installed list all read the same instances. A refresh anywhere refreshes the
-// page once, and an error is shown once instead of in every card.
+// The status, the asset list, the scan index, the active tab and the install
+// selection are page-level state: the repo strip, the asset workspace, the
+// install tab, the decision tab and the installed list all read the same
+// instances. A refresh anywhere refreshes the page once, and an error is shown
+// once instead of in every card.
 //
 // The `agent-sync:*` event subscriptions also live here; the page shell only
 // composes the header and the tabs.
@@ -16,7 +17,9 @@ import {
   useEffect,
   useMemo,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 import {
   AGENT_SYNC_PUBLISH_EVENT,
@@ -28,6 +31,7 @@ import {
   type AgentSyncPublishEvent,
   type AgentSyncStatusEvent,
   type AgentSyncSyncEvent,
+  type AssetSummary,
   type ScanIndex,
 } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -58,6 +62,14 @@ export type AgentSyncPageState = {
   activity: string | null;
   /** Refreshes the status, the assets and the scan index together. */
   refreshAll: () => void;
+  /** The active tab id; the workspace and dialogs navigate through this. */
+  tab: string;
+  setTab: (tab: string) => void;
+  /** The assets picked in the install tab; survives switching tabs. */
+  installSelection: AssetSummary[];
+  setInstallSelection: Dispatch<SetStateAction<AssetSummary[]>>;
+  /** Switches to the install tab with the given assets preselected. */
+  openInstall: (selection: AssetSummary[]) => void;
 };
 
 const AgentSyncPageContext = createContext<AgentSyncPageState | null>(null);
@@ -75,8 +87,20 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
   const [scanErrorDetail, setScanErrorDetail] = useState<string | null>(null);
   const [scanTicket, setScanTicket] = useState(0);
   const [activity, setActivity] = useState<string | null>(null);
+  const [tab, setTab] = useState("global");
+  const [installSelection, setInstallSelection] = useState<AssetSummary[]>([]);
 
   const scanRefresh = useCallback(() => setScanTicket((ticket) => ticket + 1), []);
+
+  const openInstall = useCallback(
+    (selection: AssetSummary[]) => {
+      setInstallSelection(selection);
+      setTab("install");
+      // The plan and the project list read the status; make it fresh.
+      refreshStatus();
+    },
+    [refreshStatus]
+  );
 
   useEffect(() => {
     let disposed = false;
@@ -148,8 +172,19 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<AgentSyncPageState>(
-    () => ({ status, assets, scan, activity, refreshAll }),
-    [activity, assets, refreshAll, scan, status]
+    () => ({
+      status,
+      assets,
+      scan,
+      activity,
+      refreshAll,
+      tab,
+      setTab,
+      installSelection,
+      setInstallSelection,
+      openInstall,
+    }),
+    [activity, assets, installSelection, openInstall, refreshAll, scan, status, tab]
   );
 
   return <AgentSyncPageContext.Provider value={value}>{children}</AgentSyncPageContext.Provider>;

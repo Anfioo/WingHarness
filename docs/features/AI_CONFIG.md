@@ -3,15 +3,16 @@
 The AI config sync page keeps this machine's AI tool assets — skills, MCP
 server definitions and subagents — in one git repository, and installs assets
 from that repository into the agent tools installed here. The page is at
-`/ai-config` (sidebar: **AI config sync**) and has five tabs: **Assets**,
-**Projects**, **Decision**, **Installed** and **Check report**.
+`/ai-config` (sidebar: **AI config sync**) and has six tabs: **Assets**,
+**Install**, **Projects**, **Decision**, **Installed** and **Check report**.
 
 The assets tab is a workspace: a searchable asset list on the left and an
 inspector on the right. The inspector carries the publish, install and
 uninstall actions for the selected asset and shows every target it is
-installed to. Installing is one dialog: choose assets, scope and target
-agents, review the preflight plan, then install. The decision tab uses the
-same list/inspector layout for scan candidates.
+installed to. The **Install** tab chooses assets, scope and target agents,
+reviews the preflight plan and installs; its selection survives switching
+tabs. The decision tab uses the same list/inspector layout for scan
+candidates.
 
 Installs can target the global agent directories or one registered project.
 The project tab maintains a machine-local registry (`id`, `name`, `root`); the
@@ -191,7 +192,7 @@ asset commit, so nothing is left behind.
 
 ### Install
 
-The install dialog lists the repository assets. The selection starts empty:
+The install tab lists the repository assets. The selection starts empty:
 with nothing selected, install plans no write and no delete. Before writing,
 the dialog asks the engine for a preflight plan: asset × agent × scope × path,
 the skipped targets and their reasons, MCP objects, and per-agent availability.
@@ -282,7 +283,7 @@ rest of the shared config file is untouched.
 **Pull** fetches the repository, scans every changed file of the installed
 assets, and materializes only when the trust record still matches. An incoming
 commit with a new remote/commit pair returns `needs_confirm` and only updates
-the repository; the user confirms through the install dialog, which writes the
+the repository; the user confirms through the install tab, which writes the
 changes with a fresh trust entry.
 
 An installed MCP server is followed like a file asset: a changed server that

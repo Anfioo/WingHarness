@@ -21,6 +21,7 @@ const agentSync = {
   },
   tabs: {
     global: "Assets",
+    install: "Install",
     project: "Projects",
     decision: "Decision",
     uninstall: "Installed",
@@ -222,7 +223,7 @@ const agentSync = {
     needsConfirm:
       "These assets changed on the remote. Review them before writing them to this machine.",
     confirmHint:
-      "Review the changes, then run Install in the assets tab to write them to this machine.",
+      "Review the changes, then run Install in the install tab to write them to this machine.",
     change: {
       updated: "Updated",
       deleted: "Deleted",
@@ -292,6 +293,7 @@ const agentSync = {
     },
     targetRemoved: "target not selected",
     footerSummary: "{{assets}} assets · {{agents}} agents",
+    clear: "Clear",
     trustTitle: "Trust this remote?",
     trustHint:
       "The first install from this commit asks once. A new remote, commit or planned write asks again.",
