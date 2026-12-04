@@ -19,12 +19,9 @@ use crate::store::git;
 
 use super::tree;
 
-/// The metadata schema this build writes and understands.
+/// The metadata schema this build writes and understands. Anything else is
+/// rejected: there is no older-format fallback.
 pub const META_SCHEMA: u32 = 2;
-/// The schema written before the file index existed. It is still readable (no
-/// `files`, no `exclude`, no `include`) and is upgraded on the next scan or
-/// publish.
-pub const LEGACY_META_SCHEMA: u32 = 1;
 
 /// The wire/directory name of an asset kind (`skill` / `mcp` / `agent`).
 pub fn kind_key(kind: AssetKind) -> &'static str {
@@ -91,9 +88,9 @@ pub fn meta_path(root: &Path, kind: AssetKind, id: &str) -> PathBuf {
         .join(format!("{id}.json"))
 }
 
-/// Read one metadata file. A missing file is `Ok(None)`; an unparsable file is
-/// reported on stderr and also yields `Ok(None)`, so a listing can continue —
-/// [`write`] still refuses to overwrite it.
+/// Read one metadata file. A missing file is `Ok(None)`; a file that cannot be
+/// parsed, declares another schema, or lacks the current file index is a clear
+/// error. Nothing is guessed or silently upgraded.
 pub fn read(root: &Path, kind: AssetKind, id: &str) -> Result<Option<AssetMeta>> {
     validate_id(id)?;
     let path = meta_path(root, kind, id);
@@ -107,25 +104,47 @@ pub fn read(root: &Path, kind: AssetKind, id: &str) -> Result<Option<AssetMeta>>
             )));
         }
     };
-    let meta: AssetMeta = match serde_json::from_str(&raw) {
-        Ok(meta) => meta,
-        Err(error) => {
-            eprintln!(
-                "agent-sync: ignoring unreadable asset metadata {}: {error}",
+    let meta: AssetMeta = serde_json::from_str(&raw).map_err(|error| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::RepoSchemaUnsupported,
+            format!(
+                "cannot parse the asset metadata {}: {error}; this build only reads schema {META_SCHEMA} metadata with a files[] index",
                 path.display()
-            );
-            return Ok(None);
-        }
-    };
-    if meta.schema != META_SCHEMA && meta.schema != LEGACY_META_SCHEMA {
+            ),
+        )
+    })?;
+    if meta.schema != META_SCHEMA {
         return Err(AgentSyncError::new(
             AgentSyncErrorCode::RepoSchemaUnsupported,
             format!(
-                "{} declares metadata schema {}; this build reads schema {LEGACY_META_SCHEMA} and {META_SCHEMA}",
+                "{} declares metadata schema {}; this build only reads schema {META_SCHEMA}",
                 path.display(),
                 meta.schema
             ),
         ));
+    }
+    if !meta.deleted {
+        if meta.files.is_empty() {
+            return Err(AgentSyncError::new(
+                AgentSyncErrorCode::RepoSchemaUnsupported,
+                format!(
+                    "{} has no files[] index; this build only reads schema {META_SCHEMA} metadata",
+                    path.display()
+                ),
+            ));
+        }
+        if meta.kind == AssetKind::Mcp {
+            let expected = format!("{id}.toml");
+            if meta.files.len() != 1 || meta.files[0].relative_path != expected {
+                return Err(AgentSyncError::new(
+                    AgentSyncErrorCode::RepoSchemaUnsupported,
+                    format!(
+                        "{} must contain exactly one files[] entry named {expected:?}",
+                        path.display()
+                    ),
+                ));
+            }
+        }
     }
     if meta.kind != kind || meta.id != id {
         return Err(invalid(format!(
@@ -151,23 +170,54 @@ pub fn write(root: &Path, meta: &AssetMeta) -> Result<()> {
             meta.schema
         )));
     }
+    let path = meta_path(root, meta.kind, &meta.id);
+    if path.exists() {
+        match read(root, meta.kind, &meta.id) {
+            Ok(Some(_)) => {}
+            Ok(None) | Err(_) => {
+                return Err(internal(format!(
+                    "the asset metadata {} is unreadable; refusing to overwrite it",
+                    path.display()
+                )));
+            }
+        }
+    }
+    if !meta.deleted {
+        if meta.files.is_empty() {
+            return Err(invalid(format!(
+                "the {}/{} metadata has no files[] index; a non-deleted asset needs its file list",
+                kind_key(meta.kind),
+                meta.id
+            )));
+        }
+        if meta.kind == AssetKind::Mcp {
+            let expected = format!("{}.toml", meta.id);
+            if meta.files.len() != 1 || meta.files[0].relative_path != expected {
+                return Err(invalid(format!(
+                    "the MCP metadata {}/{} must contain exactly one files[] entry named {expected:?}",
+                    kind_key(meta.kind),
+                    meta.id
+                )));
+            }
+        }
+    }
     // `contentDigest` is a cache of `files[]`, never a second source of truth.
-    if meta.content_digest.is_some() && !meta.files.is_empty() {
+    if let Some(expected) = meta.content_digest.as_deref() {
+        if meta.files.is_empty() {
+            return Err(invalid(format!(
+                "the {}/{} metadata has a contentDigest but no files[] index",
+                kind_key(meta.kind),
+                meta.id
+            )));
+        }
         let derived = tree::digest_from_files(meta.kind, &meta.files);
-        if meta.content_digest.as_deref() != Some(derived.as_str()) {
+        if expected != derived {
             return Err(invalid(format!(
                 "the contentDigest of {}/{} does not match its files[] index",
                 kind_key(meta.kind),
                 meta.id
             )));
         }
-    }
-    let path = meta_path(root, meta.kind, &meta.id);
-    if path.exists() && read(root, meta.kind, &meta.id)?.is_none() {
-        return Err(internal(format!(
-            "the asset metadata {} is unreadable; refusing to overwrite it",
-            path.display()
-        )));
     }
 
     let mut bytes = serde_json::to_vec_pretty(meta)
@@ -185,8 +235,11 @@ pub fn write(root: &Path, meta: &AssetMeta) -> Result<()> {
     })?;
     let mut temp = tempfile::NamedTempFile::new_in(parent)
         .map_err(|source| internal(format!("cannot create a temporary metadata file: {source}")))?;
-    temp.write_all(&bytes)
-        .map_err(|source| internal(format!("cannot write the temporary metadata file: {source}")))?;
+    temp.write_all(&bytes).map_err(|source| {
+        internal(format!(
+            "cannot write the temporary metadata file: {source}"
+        ))
+    })?;
     temp.as_file()
         .sync_all()
         .map_err(|source| internal(format!("cannot sync the metadata file: {source}")))?;
@@ -278,30 +331,16 @@ pub fn detail(root: &Path, kind: AssetKind, id: &str) -> Result<AssetDetail> {
             format!("the {} asset {id} does not exist", kind_key(kind)),
         )
     })?;
-    // Schema 2 metadata is the authoritative file index. Only a legacy
-    // (schema 1) asset, or a scan-created one that has no index yet, falls back
-    // to a live workspace collection.
-    let files = if meta.files.is_empty() {
-        tree::collect_tree(root, kind, id)
-            .map(|tree| tree.files)
-            .unwrap_or_default()
-    } else {
-        meta.files.clone()
-    };
+    // The metadata file index is authoritative. A deleted asset has no tree to
+    // show, so its empty file list is returned as-is instead of rescanning.
+    let files = meta.files.clone();
 
-    let paths = vec![
-        meta_rel_path(kind, id),
-        tree::asset_prefix(kind, id),
-    ];
+    let paths = vec![meta_rel_path(kind, id), tree::asset_prefix(kind, id)];
     let recent_commits = git::log_paths(root, &paths, 10)
         .map(|commits| {
             commits
                 .into_iter()
-                .map(|(hash, message, at)| CommitSummary {
-                    hash,
-                    message,
-                    at,
-                })
+                .map(|(hash, message, at)| CommitSummary { hash, message, at })
                 .collect()
         })
         .unwrap_or_default();
@@ -335,9 +374,7 @@ pub fn state(root: &Path, meta: &AssetMeta) -> Result<AssetState> {
     };
     // A metadata file whose cached digest disagrees with its own file index is
     // damaged or half-written; nothing derived from it can be trusted.
-    if !meta.files.is_empty()
-        && tree::digest_from_files(meta.kind, &meta.files) != expected
-    {
+    if tree::digest_from_files(meta.kind, &meta.files) != expected {
         return Ok(AssetState::Pending);
     }
 

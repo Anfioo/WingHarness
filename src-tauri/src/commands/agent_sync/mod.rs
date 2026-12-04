@@ -18,8 +18,8 @@ use agent_sync_core::assets::{
     self, AgentSyncError, AgentSyncErrorCode, AgentSyncStatus, AssetDetail, AssetKind,
     AssetSummary, CheckReport, GlobalLocal, GlobalSourceMapEntry, InstallMapEntry, InstallOutcome,
     InstallPlan, InstallRequest, InstallTargetRequest, InstalledSelection, ProjectRecord,
-    PublishOutcome, PublishRequest, PushOutcome, RepoStatus, ScanOptions, ScanReport,
-    ScheduleSettings, SupportedAgentsOutcome, SyncOutcome, UninstallOutcome, UninstallRequest,
+    PublishOutcome, PublishRequest, PushOutcome, RepoStatus, ScanReport, ScheduleSettings,
+    SupportedAgentsOutcome, SyncOutcome, UninstallOutcome, UninstallRequest,
 };
 use agent_sync_core::model::AgentId;
 use serde::Serialize;
@@ -280,8 +280,8 @@ fn assets_impl(dir: &Path) -> Result<Vec<AssetSummary>, AgentSyncError> {
 
 /// Run the scan and record where each asset was found in the machine-local
 /// source ledger. `sourceMap` never reaches the store repository.
-fn scan_impl(dir: &Path, options: &ScanOptions) -> Result<ScanReport, AgentSyncError> {
-    let report = assets::scan::scan_global(&store_root(dir), options)?;
+fn scan_impl(dir: &Path) -> Result<ScanReport, AgentSyncError> {
+    let report = assets::scan::scan_global(&store_root(dir))?;
     let mut global = load_global(dir)?;
     merge_source_map(&mut global.source_map, &report.source_map);
     save_global(dir, &global)?;
@@ -635,10 +635,9 @@ pub async fn agent_sync_init(
 
 #[tauri::command]
 pub async fn agent_sync_scan(
-    options: ScanOptions,
     state: State<'_, AgentSyncState>,
 ) -> Result<ScanReport, AgentSyncError> {
-    run_blocking(&state, move |dir| scan_impl(dir, &options)).await
+    run_blocking(&state, scan_impl).await
 }
 
 #[tauri::command]

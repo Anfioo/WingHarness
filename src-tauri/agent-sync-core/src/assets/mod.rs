@@ -87,10 +87,10 @@ pub enum AssetKind {
 
 /// The metadata file of one asset (`meta/<type>/<id>.json`).
 ///
-/// Schema 2 adds the persisted file index (`files`), the user's asset-level
-/// `exclude` / `include` patterns, and makes `contentDigest` equal to the
-/// digest derived from `files`. Schema 1 files are still readable: they simply
-/// carry no file index and no patterns.
+/// Schema 2 is the only accepted form: it carries the persisted file index
+/// (`files`), the user's asset-level `exclude` / `include` patterns, and makes
+/// `contentDigest` equal to the digest derived from `files`. There is no
+/// schema 1 fallback.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetMeta {
@@ -106,14 +106,11 @@ pub struct AssetMeta {
     pub content_digest: Option<String>,
     pub entry: Option<String>,
     /// The exact publishable file set, sorted by asset-relative path.
-    #[serde(default)]
     pub files: Vec<AssetFile>,
     /// Asset-relative paths or simple globs the user excluded from publishing.
-    #[serde(default)]
     pub exclude: Vec<String>,
     /// Asset-relative paths or simple globs that re-admit built-in ignored
     /// files. They never bypass the sensitive-file rule.
-    #[serde(default)]
     pub include: Vec<String>,
     pub created_at: i64,
     pub updated_at: i64,
@@ -126,9 +123,6 @@ pub struct AssetMeta {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetFile {
-    // `path` is accepted as a legacy/alternate spelling; this build writes
-    // `relativePath`.
-    #[serde(alias = "path")]
     pub relative_path: String,
     pub digest: String,
     pub size: u64,
@@ -194,7 +188,7 @@ pub struct ExcludedFile {
     pub path: String,
     /// The built-in pattern or the user's `exclude` pattern that matched.
     pub rule: String,
-    /// `builtin`, `exclude`, or `legacy` (an old `.skillignore` file).
+    /// `builtin` or `exclude`.
     pub layer: String,
 }
 
@@ -223,7 +217,6 @@ pub struct ScanReport {
     pub skipped: Vec<String>,
     pub conflicts: Vec<String>,
     /// The source locations the scan found, ready for `global.local.json`.
-    #[serde(default)]
     pub source_map: Vec<GlobalSourceMapEntry>,
 }
 
@@ -239,12 +232,10 @@ pub struct GlobalLocal {
     pub install_map: Vec<InstallMapEntry>,
     /// Where each asset was discovered on this machine. Paths stay local and
     /// are never written into the store repository.
-    #[serde(default)]
     pub source_map: Vec<GlobalSourceMapEntry>,
     /// Machine-local project registry. A project target is resolved to its
     /// root through this list; project-level scanning and branches are a later
     /// phase.
-    #[serde(default)]
     pub projects: Vec<ProjectRecord>,
     pub trust: Vec<TrustEntry>,
     pub schedule: ScheduleSettings,
@@ -300,13 +291,6 @@ pub struct ProjectLocal {
     pub schedule: ScheduleSettings,
     pub promoted_to_global: Vec<String>,
     pub last_sync: Option<SyncRecord>,
-}
-
-/// Options for [`scan::scan_global`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScanOptions {
-    pub overwrite: bool,
 }
 
 /// The assets the user chose to keep installed.
@@ -466,10 +450,8 @@ pub struct ScannedAsset {
     pub files: Vec<AssetFile>,
     /// Per-file added / modified / removed / unchanged, compared with the
     /// metadata that existed before the scan.
-    #[serde(default)]
     pub changes: Vec<ScanFileChange>,
     /// Files the ignore evaluator left out, with the rule that matched.
-    #[serde(default)]
     pub excluded: Vec<ExcludedFile>,
     pub conflicts: Vec<String>,
 }
@@ -520,7 +502,6 @@ pub struct InstalledTarget {
     pub agent: String,
     pub scope: String,
     /// Empty for a global target; the registry id for a project target.
-    #[serde(default)]
     pub project_id: String,
     pub path: String,
     pub form: String,
@@ -582,7 +563,6 @@ pub struct InstallWrite {
     pub agent: String,
     pub scope: String,
     /// Empty for a global target; the registry id for a project target.
-    #[serde(default)]
     pub project_id: String,
     pub path: String,
     pub form: String,
@@ -604,7 +584,6 @@ pub struct McpInstallWrite {
     pub agent: String,
     pub scope: String,
     /// Empty for a global target; the registry id for a project target.
-    #[serde(default)]
     pub project_id: String,
     /// The shared config file the object lives in.
     pub path: String,

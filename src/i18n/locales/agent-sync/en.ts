@@ -153,11 +153,6 @@ const agentSync = {
     empty: "Nothing was found to scan.",
     source: "Source",
     summary: "{{assets}} assets, {{skipped}} skipped",
-    overwrite: "Overwrite with this machine",
-    overwriteConfirm: "Overwrite and scan",
-    overwriteConfirmTitle: "Overwrite repository files?",
-    overwriteConfirmDescription:
-      "The repository draft will use this machine's files for the conflicting assets. This action cannot be undone here.",
     status: {
       new: "New",
       changed: "Changed",

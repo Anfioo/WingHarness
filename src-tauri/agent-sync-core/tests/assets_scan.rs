@@ -22,7 +22,7 @@ fn lock_scan_env() -> MutexGuard<'static, ()> {
 
 use agent_sync_core::assets::{
     AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta, Bump, GlobalLocal, GlobalSourceMapEntry,
-    GlobalSourceRef, InstalledSelection, ProjectLocal, PublishRequest, ScanOptions, ScanStatus,
+    GlobalSourceRef, InstalledSelection, ProjectLocal, PublishRequest, ScanStatus,
     ScheduleSettings, local, meta, publish, repo, scan,
 };
 
@@ -86,34 +86,27 @@ fn assets_scan_repo_init_writes_the_marker_and_an_initial_commit() {
 }
 
 #[test]
-fn assets_scan_repo_removes_a_generated_gitignore_but_keeps_custom_content() {
+fn assets_scan_repo_rejects_an_older_layout_without_migrating() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("store");
     repo::init(&root, None).unwrap();
 
-    // A file matching exactly the old generated set is removed on open.
-    let generated: String = agent_sync_core::assets::tree::DEFAULT_STORE_IGNORES
-        .iter()
-        .map(|line| format!("{line}\n"))
-        .collect();
-    fs::write(root.join(".gitignore"), &generated).unwrap();
-    assert!(git(&root, &["add", "-f", ".gitignore"]));
-    assert!(git(&root, &["commit", "-qm", "old generated ignore"]));
-    repo::open(&root).unwrap();
-    assert!(
-        !root.join(".gitignore").exists(),
-        "a generated .gitignore must be removed"
-    );
-    assert!(root.join(".gitattributes").is_file());
-
-    // User content is never removed.
+    // A store carrying a `.gitignore` is an older layout. Opening it must
+    // fail with a clear error; it is never silently migrated.
     fs::write(root.join(".gitignore"), "my-custom-dir/\n").unwrap();
     assert!(git(&root, &["add", "-f", ".gitignore"]));
-    assert!(git(&root, &["commit", "-qm", "custom ignore"]));
-    repo::open(&root).unwrap();
-    assert_eq!(
-        fs::read_to_string(root.join(".gitignore")).unwrap(),
-        "my-custom-dir/\n"
+    assert!(git(&root, &["commit", "-qm", "old layout"]));
+
+    let error = repo::open(&root).unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::RepoSchemaUnsupported);
+    assert!(
+        error.message.contains(".gitignore"),
+        "unexpected message: {}",
+        error.message
+    );
+    assert!(
+        root.join(".gitignore").exists(),
+        "an older layout must be left untouched for the user to handle"
     );
 }
 
@@ -202,7 +195,7 @@ fn sample_global() -> GlobalLocal {
 }
 
 #[test]
-fn assets_scan_local_global_round_trips_and_recovers_from_corruption() {
+fn assets_scan_local_global_round_trips_and_rejects_incompatible_state() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("agent-sync").join("global.local.json");
 
@@ -225,17 +218,19 @@ fn assets_scan_local_global_round_trips_and_recovers_from_corruption() {
         "skills/web-search"
     );
 
-    fs::write(&path, "{ this is not json").unwrap();
-    let recovered = local::read_global(&path).unwrap();
-    assert_eq!(recovered, local::default_global());
-
-    let backups: Vec<String> = fs::read_dir(path.parent().unwrap())
-        .unwrap()
-        .filter_map(|entry| entry.ok())
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| name.starts_with("global.local.json.bak-"))
-        .collect();
-    assert_eq!(backups.len(), 1, "expected one .bak file: {backups:?}");
+    // An older shape (missing sourceMap/projects) is not defaulted: it is a
+    // clear error and the file is left on disk for the user to inspect.
+    fs::write(
+        &path,
+        r#"{"schema":1,"remote":null,"repoPath":"","installed":{"skills":[],"mcp":[],"agents":[]},"installTargets":[],"installMap":[],"trust":[],"schedule":{"enabled":false,"intervalMinutes":0},"lastSync":null}"#,
+    )
+    .unwrap();
+    let error = local::read_global(&path).unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::RepoSchemaUnsupported);
+    assert!(
+        path.is_file(),
+        "incompatible local state must not be moved aside"
+    );
 }
 
 fn sample_project(root: &Path) -> ProjectLocal {
@@ -367,7 +362,7 @@ fn assets_scan_scan_imports_global_assets_byte_for_byte_and_reports_conflicts() 
     let store = store_home.path().join("store");
     repo::init(&store, None).unwrap();
 
-    let report = scan::scan_global(&store, &ScanOptions { overwrite: false }).unwrap();
+    let report = scan::scan_global(&store).unwrap();
 
     let skill = report
         .assets
@@ -555,7 +550,7 @@ fn assets_scan_scan_reports_changed_and_then_unchanged() {
     )
     .unwrap();
 
-    let report = scan::scan_global(&store, &ScanOptions { overwrite: false }).unwrap();
+    let report = scan::scan_global(&store).unwrap();
     let asset = report
         .assets
         .iter()
@@ -577,7 +572,7 @@ fn assets_scan_scan_reports_changed_and_then_unchanged() {
     assert_eq!(stored.remark, "keep me");
     assert_eq!(stored.version, "0.0.0");
 
-    let report = scan::scan_global(&store, &ScanOptions { overwrite: false }).unwrap();
+    let report = scan::scan_global(&store).unwrap();
     let asset = report
         .assets
         .iter()
@@ -606,7 +601,7 @@ fn assets_scan_env_is_not_copied_and_does_not_create_a_false_conflict() {
     let store = store_home.path().join("store");
     repo::init(&store, None).unwrap();
 
-    let first = scan::scan_global(&store, &ScanOptions { overwrite: false }).unwrap();
+    let first = scan::scan_global(&store).unwrap();
     let asset = first
         .assets
         .iter()
@@ -617,7 +612,7 @@ fn assets_scan_env_is_not_copied_and_does_not_create_a_false_conflict() {
     assert_eq!(asset.files.len(), 1);
     assert_eq!(asset.files[0].relative_path, "SKILL.md");
 
-    let second = scan::scan_global(&store, &ScanOptions { overwrite: false }).unwrap();
+    let second = scan::scan_global(&store).unwrap();
     let asset = second
         .assets
         .iter()
@@ -650,7 +645,7 @@ fn assets_scan_env_is_not_copied_and_does_not_create_a_false_conflict() {
     // version. The scan writes the new digest into the working-tree metadata;
     // the bump must still come from the metadata committed at HEAD.
     fs::write(skill.join("SKILL.md"), "body changed\n").unwrap();
-    let third = scan::scan_global(&store, &ScanOptions { overwrite: false }).unwrap();
+    let third = scan::scan_global(&store).unwrap();
     let asset = third
         .assets
         .iter()
@@ -691,7 +686,7 @@ fn assets_scan_scan_skips_a_tombstoned_asset() {
     repo::init(&store, None).unwrap();
     fs::create_dir_all(store.join("meta/skill")).unwrap();
     let meta = serde_json::json!({
-        "schema": 1,
+        "schema": 2,
         "type": "skill",
         "id": "demo-skill",
         "name": "Demo",
@@ -701,6 +696,9 @@ fn assets_scan_scan_skips_a_tombstoned_asset() {
         "deleted": true,
         "contentDigest": null,
         "entry": "SKILL.md",
+        "files": [],
+        "exclude": [],
+        "include": [],
         "createdAt": 0,
         "updatedAt": 0,
         "baseGlobalVersion": null,
@@ -713,7 +711,7 @@ fn assets_scan_scan_skips_a_tombstoned_asset() {
     )
     .unwrap();
 
-    let report = scan::scan_global(&store, &ScanOptions { overwrite: false }).unwrap();
+    let report = scan::scan_global(&store).unwrap();
     assert!(!report.assets.iter().any(|asset| asset.id == "demo-skill"));
     assert!(
         report
@@ -797,7 +795,7 @@ AGENTMEMORY_URL = "http://localhost:3111"
     let store = store_home.path().join("store");
     repo::init(&store, None).unwrap();
 
-    let report = scan::scan_global(&store, &ScanOptions { overwrite: false }).unwrap();
+    let report = scan::scan_global(&store).unwrap();
     assert!(
         report.conflicts.is_empty(),
         "identical normalized sources must not conflict: {:?}",

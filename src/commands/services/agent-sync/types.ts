@@ -90,7 +90,7 @@ export type ExcludedFile = {
   path: string;
   /** The built-in or user `exclude` pattern that matched. */
   rule: string;
-  /** `builtin`, `exclude`, or `legacy` (an old `.skillignore` file). */
+  /** `builtin` or `exclude`. */
   layer: string;
 };
 
@@ -223,10 +223,6 @@ export type ProjectLocal = {
   schedule: ScheduleSettings;
   promotedToGlobal: string[];
   lastSync: SyncRecord | null;
-};
-
-export type ScanOptions = {
-  overwrite: boolean;
 };
 
 export type InstallScope = "global" | "project";

@@ -25,8 +25,8 @@ use walkdir::WalkDir;
 use crate::adapters::{self, McpConfigFormat};
 use crate::assets::{
     AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta, GlobalSourceMapEntry,
-    GlobalSourceRef, Result, ScanFileChange, ScanFileStatus, ScanOptions, ScanReport, ScanStatus,
-    ScannedAsset, meta, repo, tree,
+    GlobalSourceRef, Result, ScanFileChange, ScanFileStatus, ScanReport, ScanStatus, ScannedAsset,
+    meta, repo, tree,
 };
 use crate::mcp::{EnvValue, McpServer};
 use crate::model::{AgentId, Scope};
@@ -797,8 +797,8 @@ fn write_candidate(
 ///
 /// A brand-new asset supports every agent it was found in (the deduplicated
 /// union of the group's source agents). An existing asset keeps the value the
-/// user already has — including an empty value, which means "all agents" for
-/// legacy metadata. A scan never narrows or widens that on its own.
+/// user already has; an empty list is the current "all agents" semantic. A
+/// scan never narrows or widens that on its own.
 fn scanned_supported_agents(existing: Option<&AssetMeta>, group: &[Candidate]) -> Vec<String> {
     if let Some(existing) = existing {
         return existing.supported_agents.clone();
@@ -899,10 +899,7 @@ fn diff_files(existing: &[AssetFile], current: &[AssetFile]) -> Vec<ScanFileChan
 
 /// Scan this machine's global agent directories and write the normalized
 /// publishable files plus working-tree metadata into the store.
-pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanReport> {
-    // `overwrite` described the old draft-conflict flow; the scan now always
-    // writes the publishable set, so the flag no longer changes behaviour.
-    let _ = options;
+pub fn scan_global(store_root: &Path) -> Result<ScanReport> {
     repo::ensure_openable(store_root)?;
 
     let mut skipped: Vec<String> = Vec::new();

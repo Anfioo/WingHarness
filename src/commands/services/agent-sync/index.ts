@@ -22,7 +22,6 @@ import type {
   PublishRequest,
   PushOutcome,
   RepoStatus,
-  ScanOptions,
   ScanReport,
   ScheduleSettings,
   SupportedAgentsOutcome,
@@ -49,8 +48,8 @@ export function agentSyncInit(remote: string | null): Promise<RepoStatus> {
 }
 
 /** Scans this machine's agent directories into the repository working tree. */
-export function agentSyncScan(options: ScanOptions): Promise<ScanReport> {
-  return invokeCommand<{ options: ScanOptions }, ScanReport>("agent_sync_scan", { options });
+export function agentSyncScan(): Promise<ScanReport> {
+  return invokeCommand<Record<string, never>, ScanReport>("agent_sync_scan", {});
 }
 
 /** Lists the assets known to the repository. */

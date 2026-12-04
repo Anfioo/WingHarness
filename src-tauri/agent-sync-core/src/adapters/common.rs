@@ -340,7 +340,11 @@ pub fn discover_unowned(
     let Some(root) = agent.root(scope, project_root) else {
         return Vec::new();
     };
-    let manifest = Manifest::load(&Manifest::path_for(agent.id(), scope));
+    let manifest = Manifest::load_for_discovery(&Manifest::path_for_root(
+        &crate::store::Store::state_dir(),
+        agent.id(),
+        scope,
+    ));
     agent
         .discover_existing(kind, scope, project_root)
         .into_iter()

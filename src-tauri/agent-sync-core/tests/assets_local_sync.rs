@@ -8,8 +8,8 @@ use std::process::Command;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use agent_sync_core::assets::{
-    AssetKind, AssetMeta, GlobalLocal, InstallMapEntry, InstalledSelection, ScanOptions,
-    UninstallMode, UninstallRequest, install, local, meta, publish, repo, scan, sync, tree,
+    AssetKind, AssetMeta, GlobalLocal, InstallMapEntry, InstalledSelection, UninstallMode,
+    UninstallRequest, install, local, meta, publish, repo, scan, sync, tree,
 };
 use agent_sync_core::materialize::writer;
 
@@ -204,7 +204,7 @@ fn scan_writes_the_union_of_source_agents_and_preserves_a_user_edit() {
         .unwrap();
     }
 
-    scan::scan_global(&root, &ScanOptions::default()).unwrap();
+    scan::scan_global(&root).unwrap();
     let scanned = meta::read(&root, AssetKind::Skill, "shared")
         .unwrap()
         .expect("metadata");
@@ -226,7 +226,7 @@ fn scan_writes_the_union_of_source_agents_and_preserves_a_user_edit() {
         )
         .unwrap();
     }
-    scan::scan_global(&root, &ScanOptions::default()).unwrap();
+    scan::scan_global(&root).unwrap();
     let rescanned = meta::read(&root, AssetKind::Skill, "shared")
         .unwrap()
         .expect("metadata");
@@ -610,7 +610,7 @@ fn mcp_json_install_merges_managed_keys_and_preserves_unknown_ones() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nargs = [\"-y\", \"server-github\"]\nscope = [\"project\"]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = [\"-y\", \"server-github\"]\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
         )],
         &["claude-code"],
     );
@@ -668,7 +668,7 @@ fn mcp_toml_install_preserves_unknown_tables_and_keys() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nscope = [\"project\"]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
         )],
         &["codex"],
     );
@@ -717,7 +717,7 @@ fn mcp_is_part_of_the_trust_digest_and_uninstall_removes_only_its_object() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nscope = [\"project\"]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
         )],
         &["claude-code"],
     );
@@ -800,7 +800,7 @@ fn pull_updates_an_installed_mcp_server_after_confirmation() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nscope = [\"global\"]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"global\"]\nagents = [\"claude-code\"]\n[env]\n",
         )],
         &["claude-code"],
     );
@@ -831,7 +831,7 @@ fn pull_updates_an_installed_mcp_server_after_confirmation() {
     clone_remote(&remote, &branch, &other);
     fs::write(
         other.join("mcp/github.toml"),
-        "name = \"github\"\ncommand = \"npx-v2\"\nscope = [\"global\"]\n",
+        "name = \"github\"\ncommand = \"npx-v2\"\nargs = []\nscope = [\"global\"]\nagents = [\"claude-code\"]\n[env]\n",
     )
     .unwrap();
     let mut updated_meta = meta::read(&other, AssetKind::Mcp, "github")
@@ -882,7 +882,7 @@ fn a_deleted_remote_mcp_is_reported_but_never_removed() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nscope = [\"project\"]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
         )],
         &["claude-code"],
     );
@@ -945,7 +945,7 @@ fn supported_agents_filters_mcp_and_reports_the_editable_reason() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nscope = [\"project\"]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
         )],
         &["claude-code"],
     );

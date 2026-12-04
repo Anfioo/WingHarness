@@ -26,8 +26,8 @@ instead of migrating the old one.
 The repository has **no generated `.gitignore`**. Built-in ignores live only in
 the app's evaluator, and publishing commits an explicit, path-limited file set
 with `git add -f`, so an inherited global exclude can never drop an asset file.
-An existing store's `.gitignore` is removed only when every line in it is one of
-the patterns older builds generated; user content is left alone.
+A store whose root carries a `.gitignore`, or lacks `.gitattributes`, is an
+older layout: it is refused with a clear error and never migrated in place.
 
 ```text
 <repo>/
@@ -41,15 +41,16 @@ the patterns older builds generated; user content is left alone.
   mcp/<id>.toml
 ```
 
-Each metadata file is the single source of truth for that asset. Schema 2 adds
-`files[]` (`relativePath`, `digest`, `size`), `exclude[]` and `include[]`.
-`contentDigest` is a cache derived from `files[]`: a file that disagrees with
-its own index is treated as damaged/`pending`. A schema 1 metadata file is still
-readable; the next scan or publish upgrades it. `files[]` is sorted by path and
-holds asset-relative, `/`-separated paths; an MCP asset's index is its single
-`<id>.toml` file. The asset state shown in the list is derived from the metadata
-and `HEAD`; it is never persisted, so a publish does not add a third "state"
-commit.
+Each metadata file is the single source of truth for that asset. Only schema 2
+is accepted, and it requires `files[]` (`relativePath`, `digest`, `size`),
+`exclude[]` and `include[]`; a schema 1 file, or one without a file index, is
+rejected with a clear error rather than upgraded. `contentDigest` is a cache
+derived from `files[]`: a file that disagrees with its own index is treated as
+damaged/`pending`. `files[]` is sorted by path and holds asset-relative,
+`/`-separated paths; an MCP asset's index is its single `<id>.toml` file, and a
+deleted tombstone may have an empty index and no digest. The asset state shown
+in the list is derived from the metadata and `HEAD`; it is never persisted, so a
+publish does not add a third "state" commit.
 
 ## Workflow
 
@@ -77,7 +78,7 @@ There is no separate draft area and no `.skillignore`. One app-side evaluator
 decides the publishable set for scan, check and publish:
 
 1. built-in ignores (`.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`,
-   `.DS_Store`, `node_modules/`, and a legacy `.skillignore`);
+   `.DS_Store`, `node_modules/`, and a stray `.skillignore`);
 2. `meta.include[]` re-admits a built-in-ignored file;
 3. `meta.exclude[]` then removes files and wins over `include`.
 
@@ -192,7 +193,7 @@ several projects.
   entry, no ledger target, no false "installed";
 - a managed region (`.cursorrules`, a legacy rules file) is planned as the
   union of the assets already installed into that `(agent, scope, project,
-  file)` plus the new selection. Installing C after A+B rewrites A+B+C; every
+file)` plus the new selection. Installing C after A+B rewrites A+B+C; every
   contributor's ledger digest follows the merged region.
 
 `meta.supportedAgents` (empty = all) is the first filter, followed by the
@@ -204,8 +205,9 @@ What was written is recorded in `global.local.json` (`installMap`): asset,
 version, content digest, and one target per `(agent, scope, projectId, path,
 form)`. An install only adds or updates the targets it wrote; a target it did
 not touch stays in the ledger (removing a target is an explicit uninstall).
-The manifest under `state/` is the deletion authority; `installMap` is the
-per-asset ledger. The status response re-checks every target against the disk
+The v2 manifest under `state/` is the deletion authority; `installMap` is the
+per-asset ledger. A manifest from an older format is an error, not a silent
+empty ledger. The status response re-checks every target against the disk
 and the panel shows `ok` / `modified` / `missing`, plus a `target removed`
 marker for a target whose agent is no longer selected. That check is read-only:
 it never deletes or rewrites anything.
@@ -282,7 +284,9 @@ repository. The scan refreshes it, so it answers "which agent and folder did
 this asset come from" without rescanning to rediscover it.
 
 `global.local.json` is machine-local and is never committed. It is written
-atomically, and a corrupt file is moved aside rather than trusted. Its
+atomically. Only a missing file falls back to the defaults: a present file that
+cannot be parsed (including an older shape with missing fields) is reported as
+an error and left in place, never silently defaulted or moved aside. Its
 `projects` list is the registry the project tab edits. Each registered project
 also gets a record at `<data dir>/agent-sync/projects/<id>.local.json` with its
 immutable id and root; nothing is written into the project directory until an
@@ -335,9 +339,11 @@ inside the app only; no git hook is installed.
 
 The crate derives from the `core/` crate of
 [shaic](https://github.com/dariocurr/shaic) v0.3.0 (MIT). The v2 asset layer is
-new; the v1 store, adapters and materializer are reused where they still fit.
-The MIT notice and upstream license stay in `licenses/shaic-LICENSE.txt`, and
-`agent-sync-core/UPSTREAM.md` records the port.
+the application path and accepts only the current on-disk formats; the v1 store
+and materializer remain behind the legacy CLI APIs and are never used to read
+the app's state. The MIT notice and upstream license stay in
+`licenses/shaic-LICENSE.txt`, and `agent-sync-core/UPSTREAM.md` records the
+port.
 
 ## Tests
 

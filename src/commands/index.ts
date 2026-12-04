@@ -1599,7 +1599,6 @@ export type {
   PublishSet,
   PushOutcome,
   RepoStatus,
-  ScanOptions,
   ScanReport,
   ScanStatus,
   ScannedAsset,

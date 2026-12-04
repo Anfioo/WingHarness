@@ -1498,7 +1498,7 @@ fn apply_directory_groups(
         };
 
         let manifest_path = Manifest::path_for_root(state_root, group.agent, group.scope);
-        let manifest = Manifest::load(&manifest_path);
+        let manifest = Manifest::load(&manifest_path).map_err(map_writer_error)?;
         let prefix = format!("{}/", writer::slash_path(&relative_dir));
         let mut allowed = Vec::new();
         for file in &group.files {
@@ -1657,7 +1657,7 @@ fn apply_single_writes(
             continue;
         };
         let manifest_path = Manifest::path_for_root(state_root, agent_id, scope);
-        let mut manifest = Manifest::load(&manifest_path);
+        let mut manifest = Manifest::load(&manifest_path).map_err(map_writer_error)?;
         let digest = writer::content_digest(&write.contents);
         let size = write.contents.len() as u64;
 

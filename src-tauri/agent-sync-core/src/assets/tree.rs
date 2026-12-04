@@ -33,19 +33,6 @@ use crate::store::git;
 const SKILL_ENTRY: &str = "SKILL.md";
 const AGENT_ENTRY: &str = "AGENT.md";
 
-/// The ignore lines older stores generated into `.gitignore`. They are kept
-/// here only so `repo` can recognise and remove a generated file safely; the
-/// evaluator's own built-ins are [`builtin_rule`].
-pub const DEFAULT_STORE_IGNORES: &[&str] = &[
-    ".env",
-    ".env.*",
-    "*.pem",
-    "*.key",
-    "id_rsa*",
-    ".DS_Store",
-    "node_modules/",
-];
-
 fn internal(message: impl Into<String>) -> AgentSyncError {
     AgentSyncError::new(AgentSyncErrorCode::Internal, message)
 }
@@ -319,13 +306,17 @@ fn validate_pattern(pattern: &str) -> Result<()> {
 }
 
 /// The built-in rule that excludes `relative`, and whether `include` may
-/// re-admit it. A legacy `.skillignore` is never re-admitted.
+/// re-admit it. A `.skillignore` file is never part of an asset: it was the
+/// old ignore format and is never re-admitted.
 fn builtin_rule(relative: &str) -> Option<(&'static str, bool)> {
     let name = relative.rsplit('/').next().unwrap_or(relative);
     if name == ".skillignore" {
         return Some((".skillignore", false));
     }
-    if relative.split('/').any(|component| component == "node_modules") {
+    if relative
+        .split('/')
+        .any(|component| component == "node_modules")
+    {
         return Some(("node_modules/", true));
     }
     if name == ".env" {
@@ -359,12 +350,7 @@ pub struct AssetIgnoreRules {
 impl AssetIgnoreRules {
     /// Build the rules for `kind/id`. The entry file is always protected and
     /// an empty asset is never publishable.
-    pub fn new(
-        kind: AssetKind,
-        id: &str,
-        exclude: &[String],
-        include: &[String],
-    ) -> Result<Self> {
+    pub fn new(kind: AssetKind, id: &str, exclude: &[String], include: &[String]) -> Result<Self> {
         for pattern in exclude.iter().chain(include.iter()) {
             validate_pattern(pattern)?;
         }
@@ -413,11 +399,7 @@ impl AssetIgnoreRules {
         Some(ExcludedFile {
             path: relative.to_string(),
             rule: rule.to_string(),
-            layer: if rule == ".skillignore" {
-                "legacy".to_string()
-            } else {
-                "builtin".to_string()
-            },
+            layer: "builtin".to_string(),
         })
     }
 

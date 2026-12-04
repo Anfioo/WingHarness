@@ -12,7 +12,6 @@ use crate::error::{Error, Result};
 use crate::model::{AgentId, ContentForm, Scope};
 use crate::platform;
 use crate::security::path_guard;
-use crate::store::Store;
 
 pub const BEGIN_MARKER: &str = "<!-- shaic:begin -->";
 pub const END_MARKER: &str = "<!-- shaic:end -->";
@@ -283,7 +282,8 @@ pub fn write_asset_tree(
     files: &[(String, Vec<u8>)],
 ) -> crate::assets::Result<Vec<WrittenFile>> {
     let manifest_path = Manifest::path_for_root(state_root, agent, scope);
-    let mut manifest = Manifest::load(&manifest_path);
+    let mut manifest = Manifest::load(&manifest_path)
+        .map_err(|error| map_write_error("loading the manifest", error))?;
     let mut written = Vec::new();
     let mut failure = None;
 
@@ -518,26 +518,19 @@ fn is_recognized_digest(raw: &str) -> bool {
         })
 }
 
-/// Current manifest format. Bumped whenever an entry's *meaning* changes, so
-/// the reader can tell "written by a shaic that meant something else" apart
-/// from "written by this one" instead of misreading old data as current.
+/// Current manifest format. This is the only format this build reads or
+/// writes; there is no older-version fallback.
 const MANIFEST_VERSION: u32 = 2;
 
 /// Per-machine record of what shaic itself last wrote, keyed by relative path
 /// (or, for MCP, by server name), so a rename/removal can be told apart from
-/// a hand-authored file with the same name. Lives under `Store::state_dir()`
-/// — never inside the git-tracked store, never synced.
+/// a hand-authored file with the same name. Lives under the agent-sync state
+/// root — never inside the git-tracked store, never synced.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Manifest {
-    /// See `MANIFEST_VERSION`. `#[serde(default)]` (to 0) so a v1 manifest,
-    /// which had no such field, parses and is then rejected by `load` as
-    /// "older format" rather than failing to deserialize at all.
-    #[serde(default)]
+    /// See `MANIFEST_VERSION`.
     version: u32,
-    /// Relative path -> `digest(...)`. A `String` rather than v1's `i64`,
-    /// which existed only to squeeze a `u64` hash through TOML's signed
-    /// integer type.
-    #[serde(default)]
+    /// Relative path -> `digest(...)`.
     entries: BTreeMap<String, String>,
 }
 
@@ -551,13 +544,8 @@ impl Default for Manifest {
 }
 
 impl Manifest {
-    pub fn path_for(agent: AgentId, scope: Scope) -> PathBuf {
-        Self::path_for_root(&Store::state_dir(), agent, scope)
-    }
-
     /// The manifest file under an explicit state root. The v2 asset engine
-    /// keeps its provenance under `<data dir>/agent-sync/state` rather than
-    /// the v1 `~/.shaic/state`, and must never mix the two.
+    /// keeps its provenance under `<data dir>/agent-sync/state`.
     pub fn path_for_root(state_root: &Path, agent: AgentId, scope: Scope) -> PathBuf {
         state_root.join(format!("{}-{:?}.toml", agent.as_str(), scope).to_lowercase())
     }
@@ -566,46 +554,57 @@ impl Manifest {
     /// than file path — same provenance mechanism (record a content hash,
     /// only ever delete what's still exactly what shaic last wrote), applied
     /// to JSON object keys within one shared file instead of whole files.
-    pub fn mcp_path_for(agent: AgentId, scope: Scope) -> PathBuf {
-        Self::mcp_path_for_root(&Store::state_dir(), agent, scope)
-    }
-
-    /// The v2 MCP manifest path under an explicit state root. Same provenance
-    /// mechanism as `path_for_root`, keyed by server name instead of file path.
     pub fn mcp_path_for_root(state_root: &Path, agent: AgentId, scope: Scope) -> PathBuf {
         state_root.join(format!("{}-{:?}-mcp.toml", agent.as_str(), scope).to_lowercase())
     }
 
-    /// Load, degrading to an empty manifest for anything this build can't
-    /// read with confidence: a missing file, an unparseable one (a crash or
-    /// full disk mid-write), or one written in a different format version.
+    /// Load a v2 manifest. A missing file is an empty manifest (a fresh
+    /// machine; nothing was written yet, so every path is untracked and
+    /// nothing can be deleted). A file that exists but is unreadable, fails to
+    /// parse, or declares another version is an error: this build never reads
+    /// an older format as if it were current.
     ///
-    /// Empty is always the safe degradation, and that property is worth
-    /// stating plainly because everything else here depends on it: an empty
-    /// manifest makes every path look *untracked*, and untracked means shaic
-    /// refuses to delete it. Losing the manifest can therefore only ever
-    /// leave stale files behind — it can never cause a deletion.
-    ///
-    /// Migration from v1 (`i64` `DefaultHasher` values, no `version` field)
-    /// is exactly that degradation: those entries are unreadable as digests,
-    /// so every path a v1 manifest tracked becomes untracked. The user may
-    /// have to remove one generation of orphaned agent files by hand; in
-    /// exchange, no upgrade path can ever delete a file shaic didn't write.
-    /// Individual entries whose digest shape isn't recognized are dropped for
-    /// the same reason, rather than lingering forever unmatched.
-    pub fn load(path: &Path) -> Manifest {
-        let parsed: Option<Manifest> = fs::read_to_string(path)
-            .ok()
-            .and_then(|raw| toml::from_str(&raw).ok());
-        match parsed {
-            Some(mut manifest) if manifest.version == MANIFEST_VERSION => {
-                manifest
-                    .entries
-                    .retain(|_, digest| is_recognized_digest(digest));
-                manifest
+    /// Individual entries whose digest shape isn't recognized are still
+    /// dropped, which is the conservative direction: an unrecognized entry
+    /// makes the path untracked and therefore undeletable, never the reverse.
+    pub fn load(path: &Path) -> Result<Manifest> {
+        let raw = match fs::read_to_string(path) {
+            Ok(raw) => raw,
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Manifest::default());
             }
-            _ => Manifest::default(),
+            Err(source) => {
+                return Err(Error::Io {
+                    path: path.to_path_buf(),
+                    source,
+                });
+            }
+        };
+        let mut manifest: Manifest = toml::from_str(&raw).map_err(|error| {
+            Error::Config(format!(
+                "{}: not a v{MANIFEST_VERSION} agent-sync manifest: {error}",
+                path.display()
+            ))
+        })?;
+        if manifest.version != MANIFEST_VERSION {
+            return Err(Error::Config(format!(
+                "{}: manifest version {}; this build only reads version {MANIFEST_VERSION}",
+                path.display(),
+                manifest.version
+            )));
         }
+        manifest
+            .entries
+            .retain(|_, digest| is_recognized_digest(digest));
+        Ok(manifest)
+    }
+
+    /// Discovery-only variant of [`Manifest::load`]. The `Agent` discovery
+    /// trait cannot return an error, and treating an unreadable manifest as
+    /// "no provenance" can only make a file look unowned — it never licenses a
+    /// deletion. Paths that write or delete use the strict `load` instead.
+    pub fn load_for_discovery(path: &Path) -> Manifest {
+        Self::load(path).unwrap_or_default()
     }
 
     /// Written via temp-file-then-rename so a crash or a full disk mid-write
@@ -811,7 +810,7 @@ mod tests {
         m.record("skills/a.md", TrackedContent::Whole, "content");
         m.save(&path).unwrap();
 
-        let loaded = Manifest::load(&path);
+        let loaded = Manifest::load(&path).unwrap();
         assert!(loaded.safe_to_delete("skills/a.md", "content"));
         assert_eq!(loaded.version, MANIFEST_VERSION);
     }
@@ -828,15 +827,33 @@ mod tests {
     }
 
     #[test]
-    fn a_v1_manifest_degrades_to_untracked_rather_than_being_misread() {
-        // The whole migration contract: an older manifest must never make
-        // shaic delete something, so every path it tracked reads as untracked.
+    fn a_v1_manifest_is_rejected_with_a_clear_error() {
+        // Older manifests are not silently treated as empty: reading one is an
+        // error so the incompatible state is visible instead of guessed at.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("manifest.toml");
         fs::write(&path, "[entries]\n\"skills/a.md\" = -42\n").unwrap();
-        let loaded = Manifest::load(&path);
-        assert!(!loaded.safe_to_delete("skills/a.md", "content"));
-        assert_eq!(loaded.tracked_paths().count(), 0);
+        let error = Manifest::load(&path).unwrap_err();
+        assert!(
+            error.to_string().contains("not a v2 agent-sync manifest"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn a_manifest_with_another_version_is_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("manifest.toml");
+        fs::write(
+            &path,
+            "version = 1\n[entries]\n\"skills/a.md\" = \"whole:abc\"\n",
+        )
+        .unwrap();
+        let error = Manifest::load(&path).unwrap_err();
+        assert!(
+            error.to_string().contains("manifest version 1"),
+            "unexpected error: {error}"
+        );
     }
 
     #[test]
@@ -848,7 +865,7 @@ mod tests {
             "version = 2\n[entries]\n\"skills/a.md\" = \"whole:not-hex\"\n\"skills/b.md\" = \"AABB\"\n",
         )
         .unwrap();
-        let loaded = Manifest::load(&path);
+        let loaded = Manifest::load(&path).unwrap();
         assert_eq!(loaded.tracked_paths().count(), 0);
     }
 

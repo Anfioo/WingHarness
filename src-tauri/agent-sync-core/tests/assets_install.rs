@@ -217,7 +217,8 @@ fn directory_skill_is_copied_file_by_file_and_recorded() {
         &state,
         AgentId::ClaudeCode,
         Scope::Project,
-    ));
+    ))
+    .unwrap();
     assert!(manifest.owns(
         "skills/web-search/references/notes.md",
         TrackedContent::Whole,
@@ -585,6 +586,9 @@ fn plan_materialize_selected_filters_the_selection_and_never_deletes() {
     )
     .unwrap();
     let mut meta = asset_meta(AssetKind::Agent, "reviewer", "AGENT.md", &["claude-code"]);
+    meta.files = tree::collect_tree(store.root(), AssetKind::Agent, "reviewer")
+        .unwrap()
+        .files;
     meta.content_digest = None;
     meta::write(store.root(), &meta).unwrap();
 
@@ -644,7 +648,8 @@ fn write_and_delete_asset_tree_only_touch_what_the_manifest_owns() {
         &state,
         AgentId::ClaudeCode,
         Scope::Project,
-    ));
+    ))
+    .unwrap();
     let removed = writer::delete_asset_tree(&root, &state, relative_dir, &manifest).unwrap();
     assert_eq!(removed, vec!["skills/demo/SKILL.md".to_string()]);
     assert!(!root.join("skills/demo/SKILL.md").exists());

@@ -38,6 +38,16 @@ fn internal(message: impl Into<String>) -> AgentSyncError {
     AgentSyncError::new(AgentSyncErrorCode::Internal, message)
 }
 
+fn map_manifest_error(error: crate::error::Error) -> AgentSyncError {
+    let code = match error {
+        crate::error::Error::PathEscape { .. } | crate::error::Error::SymlinkEscape(_) => {
+            AgentSyncErrorCode::PathEscape
+        }
+        _ => AgentSyncErrorCode::Internal,
+    };
+    AgentSyncError::new(code, error.to_string())
+}
+
 fn parse_agent(value: &str) -> Option<AgentId> {
     AgentId::ALL
         .iter()
@@ -612,7 +622,8 @@ pub fn apply_mcp_writes(
             }
         };
         let manifest_path = Manifest::mcp_path_for_root(state_root, agent_id, scope);
-        let mut manifest = Manifest::load(&manifest_path);
+        let mut manifest =
+            Manifest::load(&manifest_path).map_err(|error| map_manifest_error(error))?;
 
         for write in &writes {
             let Ok(merged) = serde_json::from_str::<Value>(&write.candidate) else {

@@ -216,7 +216,6 @@ export function GlobalTab() {
   const [scanning, setScanning] = useState(false);
   const [scanReport, setScanReport] = useState<ScanReport | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
-  const [overwriteOpen, setOverwriteOpen] = useState(false);
 
   const [pulling, setPulling] = useState(false);
   const [pullOutcome, setPullOutcome] = useState<SyncOutcome | null>(null);
@@ -265,11 +264,11 @@ export function GlobalTab() {
     }
   };
 
-  const runScan = async (overwrite: boolean) => {
+  const runScan = async () => {
     setScanning(true);
 
     try {
-      const report = await agentSyncScan({ overwrite });
+      const report = await agentSyncScan();
       setScanReport(report);
       setScanOpen(true);
       assets.refresh();
@@ -470,7 +469,7 @@ export function GlobalTab() {
         </dl>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void runScan(false)} disabled={busy}>
+          <Button variant="outline" size="sm" onClick={() => void runScan()} disabled={busy}>
             <ScanSearch className={scanning ? "animate-spin" : undefined} />
             {scanning ? t("agent-sync.scan.scanning") : t("agent-sync.scan.action")}
           </Button>
@@ -500,10 +499,6 @@ export function GlobalTab() {
     );
   };
 
-  const hasConflicts =
-    scanReport !== null &&
-    (scanReport.conflicts.length > 0 ||
-      scanReport.assets.some((asset) => asset.status === "conflict"));
   const pullChanged = pullOutcome?.changed ?? [];
 
   return (
@@ -548,42 +543,12 @@ export function GlobalTab() {
           )}
 
           <DialogFooter>
-            {hasConflicts && (
-              <Button variant="outline" onClick={() => setOverwriteOpen(true)} disabled={scanning}>
-                {t("agent-sync.scan.overwrite")}
-              </Button>
-            )}
             <Button variant="outline" onClick={() => setScanOpen(false)} disabled={scanning}>
               {t("agent-sync.common.close")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={overwriteOpen} onOpenChange={setOverwriteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("agent-sync.scan.overwriteConfirmTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("agent-sync.scan.overwriteConfirmDescription")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={scanning}>
-              {t("agent-sync.common.cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={scanning}
-              onClick={() => {
-                setOverwriteOpen(false);
-                void runScan(true);
-              }}
-            >
-              {t("agent-sync.scan.overwriteConfirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <Dialog open={pullOpen} onOpenChange={setPullOpen}>
         <DialogContent className="sm:max-w-xl">

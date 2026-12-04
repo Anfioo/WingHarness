@@ -146,10 +146,6 @@ const agentSync = {
     empty: "没有找到可扫描的内容。",
     source: "来源",
     summary: "{{assets}} 个资产，{{skipped}} 个跳过",
-    overwrite: "用本机文件覆盖",
-    overwriteConfirm: "覆盖并扫描",
-    overwriteConfirmTitle: "覆盖仓库文件？",
-    overwriteConfirmDescription: "仓库草稿会用本机文件替换冲突资产；此操作无法在这里撤销。",
     status: {
       new: "新增",
       changed: "有变更",

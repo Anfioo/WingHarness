@@ -189,7 +189,11 @@ pub fn plan_mcp(
         });
     }
 
-    let manifest = Manifest::load(&Manifest::mcp_path_for(agent.id(), scope));
+    let manifest = Manifest::load(&Manifest::mcp_path_for_root(
+        &Store::state_dir(),
+        agent.id(),
+        scope,
+    ))?;
     for tracked in manifest.tracked_paths() {
         if live_names.iter().any(|n| n == tracked) {
             continue;
@@ -289,8 +293,8 @@ pub fn apply_mcp(
         return Ok(report);
     }
     let mut object = read_managed_servers(&target)?;
-    let manifest_path = Manifest::mcp_path_for(agent.id(), scope);
-    let mut manifest = Manifest::load(&manifest_path);
+    let manifest_path = Manifest::mcp_path_for_root(&Store::state_dir(), agent.id(), scope);
+    let mut manifest = Manifest::load(&manifest_path)?;
 
     // Build every entry first, remembering (rather than propagating) the
     // first failure. The file is rewritten once, at the end, so bailing out

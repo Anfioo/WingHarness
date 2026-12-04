@@ -18,8 +18,9 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 缺少标记或仍是 v1 的仓库会被拒绝——页面提示新建仓库，而不迁移旧仓库。
 
 仓库**不再生成 `.gitignore`**。内置忽略只存在于应用的判定器里；发布时用路径限定的
-`git add -f` 提交显式文件集，因此继承的全局 excludes 不会漏掉资产文件。旧仓库的
-`.gitignore` 只有在每一行都属于旧版生成的内置规则时才删除，用户自定义内容不会被改动。
+`git add -f` 提交显式文件集，因此继承的全局 excludes 不会漏掉资产文件。仓库根带
+`.gitignore`、或缺少 `.gitattributes` 的，属于旧布局：会被明确报错拒绝，绝不会
+原地迁移。
 
 ```text
 <repo>/
@@ -33,12 +34,13 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
   mcp/<id>.toml
 ```
 
-每个元数据文件是该资产的唯一事实源。schema 2 增加 `files[]`（`relativePath`、
-`digest`、`size`）、`exclude[]` 与 `include[]`。`contentDigest` 是由 `files[]`
-推导的缓存：与自身索引不一致的文件会被当作损坏 / `pending`。schema 1 元数据仍可
-读取，下一次扫描或发布时升级。`files[]` 按路径排序、使用资产相对路径和 `/` 分隔；
-MCP 资产的索引只有它自己的 `<id>.toml`。列表里显示的状态由元数据与 `HEAD` 现算，
-不落盘，因此发布不会额外产生第三次「状态」提交。
+每个元数据文件是该资产的唯一事实源。只接受 schema 2，并且必须包含
+`files[]`（`relativePath`、`digest`、`size`）、`exclude[]` 与 `include[]`；
+schema 1 或缺少文件索引的元数据会被明确报错拒绝，而不是升级。`contentDigest`
+是由 `files[]` 推导的缓存：与自身索引不一致的文件会被当作损坏 / `pending`。
+`files[]` 按路径排序、使用资产相对路径和 `/` 分隔；MCP 资产的索引只有它自己的
+`<id>.toml`，已删除的墓碑可以没有索引和摘要。列表里显示的状态由元数据与 `HEAD`
+现算，不落盘，因此发布不会额外产生第三次「状态」提交。
 
 ## 流程
 
@@ -62,7 +64,7 @@ MCP 资产的索引只有它自己的 `<id>.toml`。列表里显示的状态由�
 没有独立的草稿区，也没有 `.skillignore`。扫描、检查与发布共用应用侧的同一个判定器：
 
 1. 内置忽略（`.env`、`.env.*`、`*.pem`、`*.key`、`id_rsa*`、`.DS_Store`、
-   `node_modules/`，以及旧的 `.skillignore`）；
+   `node_modules/`，以及残留的 `.skillignore`）；
 2. `meta.include[]` 显式重新纳入被内置忽略的文件；
 3. `meta.exclude[]` 再排除，且优先于 `include`。
 
@@ -157,8 +159,9 @@ patch，不暂存资产文件。
 
 写入了什么记录在 `global.local.json` 的 `installMap`：资产、版本、内容摘要，以及
 每个 `(agent, scope, projectId, path, form)` 目标。安装只新增或更新本次写入的目标；
-本次没有触及的旧目标保留在账本里（移除目标需要显式卸载）。`state/` 下的 manifest
-是删除授权的唯一来源；`installMap` 是资产级账本。状态响应会重新核对每个目标与磁盘，
+本次没有触及的旧目标保留在账本里（移除目标需要显式卸载）。`state/` 下的 v2
+manifest 是删除授权的唯一来源；`installMap` 是资产级账本。旧格式的 manifest 会
+明确报错，不会被当成空账本。状态响应会重新核对每个目标与磁盘，
 面板显示 `正常` / `已修改` / `缺失`，以及目标 agent 已不在选择集中时的
 `目标已移除` 标记。该核对只读，不删除、不重写任何内容。
 
@@ -216,8 +219,9 @@ patch，不暂存资产文件。
 本机，绝不写进仓库。扫描会刷新它，因此不用重新发现就能回答「这个资产来自哪个
 agent、哪个文件夹」。
 
-`global.local.json` 是本机文件，永不提交。它原子写入；损坏的文件会被移到一边，
-而不是被信任。其中的 `projects` 是项目标签维护的注册表。每个登记项目还会在
+`global.local.json` 是本机文件，永不提交。它原子写入；只有文件缺失时才使用默认值，
+存在但无法解析（包括缺少字段的旧形态）会明确报错并保留原文件，不会被静默默认化或
+移到一边。其中的 `projects` 是项目标签维护的注册表。每个登记项目还会在
 `<数据目录>/agent-sync/projects/<id>.local.json` 有一个记录，保存不可变 ID 与根目录；
 在真正安装到该项目之前，不会往项目目录里写任何东西。移除项目会删除该记录，但不会
 动项目里的文件。
@@ -254,9 +258,9 @@ agent、哪个文件夹」。
 ## 来源
 
 该 crate 派生自 [shaic](https://github.com/dariocurr/shaic) v0.3.0 的 `core/`
-crate（MIT）。v2 资产层是新写的；仍然适用的 v1 store、adapter 与 materializer
-被复用。MIT 声明与上游许可证文本保留在 `licenses/shaic-LICENSE.txt`，
-`agent-sync-core/UPSTREAM.md` 记录移植内容。
+crate（MIT）。v2 资产层是应用主路径，只接受当前落盘格式；v1 store 与 materializer
+只保留在旧 CLI API 后面，应用状态从不经过它们读取。MIT 声明与上游许可证文本保留在
+`licenses/shaic-LICENSE.txt`，`agent-sync-core/UPSTREAM.md` 记录移植内容。
 
 ## 测试
 

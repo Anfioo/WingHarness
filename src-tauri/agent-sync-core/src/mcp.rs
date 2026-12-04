@@ -20,11 +20,8 @@ use crate::security::secrets;
 #[serde(deny_unknown_fields)]
 pub struct McpServer {
     pub name: String,
-    #[serde(default)]
     pub command: String,
-    #[serde(default)]
     pub args: Vec<String>,
-    #[serde(default)]
     pub env: BTreeMap<String, EnvValue>,
     /// Hosted MCP endpoint for HTTP transport (Codex `[mcp_servers.*].url`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -34,18 +31,8 @@ pub struct McpServer {
     /// Materialized literally as the var name, not resolved into the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bearer_token_env_var: Option<EnvValue>,
-    #[serde(default = "default_scopes")]
     pub scope: Vec<Scope>,
-    #[serde(default = "default_agents")]
     pub agents: Vec<AgentId>,
-}
-
-fn default_scopes() -> Vec<Scope> {
-    vec![Scope::Global, Scope::Project]
-}
-
-fn default_agents() -> Vec<AgentId> {
-    AgentId::ALL.to_vec()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -72,7 +59,7 @@ impl McpServer {
             url: None,
             bearer_token_env_var: None,
             scope,
-            agents: default_agents(),
+            agents: AgentId::ALL.to_vec(),
         };
         server.validate()?;
         Ok(server)
@@ -171,7 +158,7 @@ pub fn resolve_bearer_env_var_name(server: &McpServer) -> Result<Option<String>>
 
 pub fn mcp_template(name: &str) -> String {
     format!(
-        "name = {name:?}\ncommand = \"\"\nargs = []\nscope = [\"global\", \"project\"]\n# agents = [\"claude-code\"]  # omit for every agent; restrict to keep a\n#                            # write-capable or agent-specific server out\n#                            # of agents it doesn't belong in.\n\n# --- stdio transport (Cursor, Claude Code, Windsurf, Copilot) ---\n# command = \"npx\"\n# args = [\"-y\", \"@modelcontextprotocol/server-example\"]\n\n# --- HTTP transport (Codex) ---\n# url = \"https://mcp.example.com/\"\n# bearer_token_env_var = {{ secret = \"MCP_BEARER_TOKEN\" }}\n# agents = [\"codex\"]\n\n# Non-secret env values are plain strings. Real credentials use\n# `shaic mcp secret set <name>` and a {{ secret = \"...\" }} reference.\n[env]\n# API_TOKEN = {{ secret = \"API_TOKEN\" }}\n"
+        "name = {name:?}\ncommand = \"\"\nargs = []\nscope = [\"global\", \"project\"]\n# Restrict supported agents by trimming this list.\nagents = [\"claude-code\", \"codex\", \"opencode\", \"cursor\", \"windsurf\", \"copilot\", \"gemini\", \"antigravity\", \"cline\"]\n\n# --- stdio transport (Cursor, Claude Code, Windsurf, Copilot) ---\n# command = \"npx\"\n# args = [\"-y\", \"@modelcontextprotocol/server-example\"]\n\n# --- HTTP transport (Codex) ---\n# url = \"https://mcp.example.com/\"\n# bearer_token_env_var = {{ secret = \"MCP_BEARER_TOKEN\" }}\n\n# Non-secret env values are plain strings. Real credentials use\n# `shaic mcp secret set <name>` and a {{ secret = \"...\" }} reference.\n[env]\n# API_TOKEN = {{ secret = \"API_TOKEN\" }}\n"
     )
 }
 
@@ -191,11 +178,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_serialized_server_round_trips_every_required_field() {
+        // The scan and `save_mcp_server` serialize this struct; the parser now
+        // requires `command`, `args`, `env`, `scope` and `agents`, so the
+        // emitted TOML must always carry them (even when empty).
+        let server = McpServer::new(
+            "empty-env".to_string(),
+            "npx".to_string(),
+            vec![],
+            BTreeMap::new(),
+            vec![Scope::Global],
+        )
+        .unwrap();
+        let raw = toml::to_string_pretty(&server).unwrap();
+        let parsed = parse_mcp_toml(&raw).unwrap();
+        assert_eq!(parsed, server);
+    }
+
+    #[test]
     fn parses_literal_and_secret_env_values() {
         let raw = r#"
 name = "github"
 command = "npx"
 args = ["-y", "server-github"]
+scope = ["global", "project"]
+agents = ["claude-code"]
 
 [env]
 LOG_LEVEL = "debug"
@@ -217,9 +224,14 @@ GITHUB_TOKEN = { secret = "GITHUB_TOKEN" }
     fn parses_http_codex_server() {
         let raw = r#"
 name = "remote-tools"
+command = ""
+args = []
 url = "https://mcp.example.com/"
 bearer_token_env_var = { secret = "MCP_BEARER_TOKEN" }
+scope = ["global", "project"]
 agents = ["codex"]
+
+[env]
 "#;
         let server = parse_mcp_toml(raw).unwrap();
         assert!(!server.has_stdio());
@@ -228,7 +240,15 @@ agents = ["codex"]
 
     #[test]
     fn rejects_server_with_no_transport() {
-        let raw = r#"name = "empty""#;
+        let raw = r#"
+name = "empty"
+command = ""
+args = []
+scope = ["global"]
+agents = []
+
+[env]
+"#;
         assert!(parse_mcp_toml(raw).is_err());
     }
 
@@ -282,7 +302,7 @@ agents = ["codex"]
             url: Some("https://user:hunter2@mcp.example.com/".to_string()),
             bearer_token_env_var: None,
             scope: vec![Scope::Project],
-            agents: default_agents(),
+            agents: AgentId::ALL.to_vec(),
         };
         let summary = server.transport_summary();
         assert!(summary.contains("npx -y server-example"), "{summary}");
