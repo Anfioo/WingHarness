@@ -610,6 +610,11 @@ pub struct TargetAvailability {
     pub asset_type: AssetKind,
     pub asset_id: String,
     pub agent: String,
+    /// True when the asset's `meta.supportedAgents` includes this agent
+    /// (an empty list means every agent). The UI shows only this set and
+    /// greys out the ones that are in it but another capability rejects.
+    #[serde(default)]
+    pub in_supported_agents: bool,
     pub available: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,

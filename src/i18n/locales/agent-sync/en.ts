@@ -21,7 +21,19 @@ const agentSync = {
   tabs: {
     global: "Global",
     project: "Project",
+    uninstall: "Uninstall",
     check: "Check report",
+  },
+  uninstallTab: {
+    title: "Installed assets",
+    description:
+      "Everything recorded in the install ledger, grouped by the global target and by project.",
+    empty: "Nothing is installed on this machine yet.",
+    global: "Global targets",
+    unknownProject: "Project record not found",
+    uninstallSelected: "Uninstall selected ({{count}})",
+    allTargetsHint:
+      "Uninstalling an asset removes every target recorded for it, global and project alike.",
   },
   project: {
     title: "Project registry",
@@ -32,7 +44,7 @@ const agentSync = {
     name: "Name",
     root: "Root",
     idHint:
-      "The ID is immutable and lowercase ([a-z0-9-]). The root is stored on this machine only.",
+      "Leave the ID empty to derive it from the root folder name; uppercase, spaces and path separators are normalized. The root is stored on this machine only.",
     addTitle: "Add a project",
     editTitle: "Edit project",
     add: "Add project",

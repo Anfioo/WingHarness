@@ -18,8 +18,9 @@ import { useAgentSyncStatus } from "@/hooks/use-agent-sync-status";
 import { CheckTab } from "./check-tab";
 import { GlobalTab } from "./global-tab";
 import { InstallPanel } from "./install-panel";
-import { ProjectTab } from "./project-tab";
+import { EMPTY_PROJECT_DRAFT, ProjectTab, type ProjectDraft } from "./project-tab";
 import { SchedulePanel } from "./schedule-panel";
+import { UninstallTab } from "./uninstall-tab";
 
 const SYNC_STEP_KEYS: Record<string, string> = {
   pulled: "agent-sync.events.pulled",
@@ -36,6 +37,8 @@ export default function AiConfigPage() {
   const { t } = useAppTranslation();
   const status = useAgentSyncStatus();
   const [eventMessage, setEventMessage] = useState<string | null>(null);
+  // The project form lives here so switching tabs does not discard it.
+  const [projectDraft, setProjectDraft] = useState<ProjectDraft>(EMPTY_PROJECT_DRAFT);
 
   useEffect(() => {
     const unlisteners = Promise.all([
@@ -93,6 +96,7 @@ export default function AiConfigPage() {
           <TabsList>
             <TabsTrigger value="global">{t("agent-sync.tabs.global")}</TabsTrigger>
             <TabsTrigger value="project">{t("agent-sync.tabs.project")}</TabsTrigger>
+            <TabsTrigger value="uninstall">{t("agent-sync.tabs.uninstall")}</TabsTrigger>
             <TabsTrigger value="check">{t("agent-sync.tabs.check")}</TabsTrigger>
           </TabsList>
 
@@ -103,7 +107,11 @@ export default function AiConfigPage() {
           </TabsContent>
 
           <TabsContent value="project">
-            <ProjectTab />
+            <ProjectTab draft={projectDraft} onDraftChange={setProjectDraft} />
+          </TabsContent>
+
+          <TabsContent value="uninstall">
+            <UninstallTab />
           </TabsContent>
 
           <TabsContent value="check">

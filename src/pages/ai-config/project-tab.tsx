@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useAgentSyncStatus } from "@/hooks/use-agent-sync-status";
 
-type Draft = {
+export type ProjectDraft = {
   id: string;
   name: string;
   root: string;
@@ -28,14 +28,31 @@ type Draft = {
   editing: boolean;
 };
 
-const EMPTY_DRAFT: Draft = { id: "", name: "", root: "", editing: false };
+export const EMPTY_PROJECT_DRAFT: ProjectDraft = {
+  id: "",
+  name: "",
+  root: "",
+  editing: false,
+};
 
-export function ProjectTab() {
+export type ProjectTabProps = {
+  /**
+   * The unsaved form lives in the page shell: the tab itself unmounts when
+   * another tab is active, and losing a half-typed project looked like data
+   * loss.
+   */
+  draft: ProjectDraft;
+  onDraftChange: (draft: ProjectDraft) => void;
+};
+
+export function ProjectTab({ draft, onDraftChange }: ProjectTabProps) {
   const { t } = useAppTranslation();
   const status = useAgentSyncStatus();
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AgentSyncActionError | null>(null);
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
+
+  const setDraft = onDraftChange;
 
   const projects = status.data?.global.projects ?? [];
 
@@ -43,23 +60,35 @@ export function ProjectTab() {
     console.error("Agent-sync project action failed:", cause);
     const code = isAgentSyncError(cause) ? cause.code : "unknown";
     setError(code);
+    setErrorDetail(isAgentSyncError(cause) ? cause.message : null);
     toast.error(t(agentSyncErrorKey(code)));
   };
 
+  const derivedId = draft.root
+    .trim()
+    .split(/[\\/]/)
+    .filter(Boolean)
+    .pop()
+    ?.toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
   const save = async () => {
-    if (draft.id.trim() === "" || draft.root.trim() === "") return;
+    if (draft.root.trim() === "") return;
     setBusy(true);
     setError(null);
+    setErrorDetail(null);
 
     try {
       const record: ProjectRecord = {
+        // Empty is fine: the backend derives the slug from the root folder.
         id: draft.id.trim(),
-        name: draft.name.trim() || draft.id.trim(),
+        name: draft.name.trim(),
         root: draft.root.trim(),
         updatedAt: 0,
       };
       await agentSyncProjectSave(record);
-      setDraft(EMPTY_DRAFT);
+      setDraft(EMPTY_PROJECT_DRAFT);
       status.refresh();
     } catch (cause: unknown) {
       reportError(cause);
@@ -98,9 +127,19 @@ export function ProjectTab() {
         <p className="text-muted-foreground text-sm">{t("agent-sync.project.description")}</p>
       </header>
 
-      {error !== null && <p className="text-destructive text-xs">{t(agentSyncErrorKey(error))}</p>}
+      {error !== null && (
+        <p className="text-destructive text-xs">
+          {t(agentSyncErrorKey(error))}
+          {errorDetail && <span className="text-muted-foreground"> — {errorDetail}</span>}
+        </p>
+      )}
+      {status.error !== null && (
+        <p className="text-destructive text-xs">{t(agentSyncErrorKey(status.error))}</p>
+      )}
 
-      {projects.length === 0 ? (
+      {status.loading && status.data === null ? (
+        <p className="text-muted-foreground text-sm">{t("agent-sync.loading")}</p>
+      ) : projects.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("agent-sync.project.empty")}</p>
       ) : (
         <ul className="space-y-1.5">
@@ -151,7 +190,7 @@ export function ProjectTab() {
             <Input
               id="agent-sync-project-id"
               value={draft.id}
-              placeholder="wingharness-argus"
+              placeholder={derivedId || "demo"}
               disabled={busy || draft.editing}
               onChange={(event) => setDraft({ ...draft, id: event.target.value })}
             />
@@ -161,7 +200,7 @@ export function ProjectTab() {
             <Input
               id="agent-sync-project-name"
               value={draft.name}
-              placeholder={draft.id || "WingHarness Argus"}
+              placeholder={draft.id || derivedId || "Demo"}
               disabled={busy}
               onChange={(event) => setDraft({ ...draft, name: event.target.value })}
             />
@@ -179,11 +218,7 @@ export function ProjectTab() {
         </div>
         <p className="text-muted-foreground text-xs">{t("agent-sync.project.idHint")}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            onClick={() => void save()}
-            disabled={busy || draft.id.trim() === "" || draft.root.trim() === ""}
-          >
+          <Button size="sm" onClick={() => void save()} disabled={busy || draft.root.trim() === ""}>
             {draft.editing ? <Pencil /> : <Plus />}
             {draft.editing ? t("agent-sync.project.save") : t("agent-sync.project.add")}
           </Button>
@@ -191,7 +226,7 @@ export function ProjectTab() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setDraft(EMPTY_DRAFT)}
+              onClick={() => setDraft(EMPTY_PROJECT_DRAFT)}
               disabled={busy}
             >
               {t("agent-sync.common.cancel")}

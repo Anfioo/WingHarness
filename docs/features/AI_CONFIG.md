@@ -3,8 +3,8 @@
 The AI config sync page keeps this machine's AI tool assets — skills, MCP
 server definitions and subagents — in one git repository, and installs assets
 from that repository into the agent tools installed here. The page is at
-`/ai-config` (sidebar: **AI config sync**) and has three tabs: **Global**,
-**Project** and **Check report**.
+`/ai-config` (sidebar: **AI config sync**) and has four tabs: **Global**,
+**Project**, **Uninstall** and **Check report**.
 
 Installs can target the global agent directories or one registered project.
 The project tab maintains a machine-local registry (`id`, `name`, `root`); the
@@ -169,8 +169,12 @@ asset commit, so nothing is left behind.
 The install panel lists the repository assets. The selection starts empty:
 with nothing selected, install plans no write and no delete. Before writing,
 the panel asks the engine for a preflight plan: asset × agent × scope × path,
-the skipped targets and their reasons, MCP objects, and per-agent availability
-(the UI disables an agent from that result, not from a separate guess).
+the skipped targets and their reasons, MCP objects, and per-agent availability.
+The target list is the union of the selected assets' `supportedAgents`, so an
+agent outside that set is not shown; an agent inside it that another capability
+rejects (attachments, scope, transport) stays visible but greyed out with the
+engine's reason. The UI disables an agent from that result, not from a separate
+guess.
 
 **Install target** is either the global agent directories or one registered
 project. A project request names the immutable project id; the command layer
@@ -205,9 +209,11 @@ What was written is recorded in `global.local.json` (`installMap`): asset,
 version, content digest, and one target per `(agent, scope, projectId, path,
 form)`. An install only adds or updates the targets it wrote; a target it did
 not touch stays in the ledger (removing a target is an explicit uninstall).
-The v2 manifest under `state/` is the deletion authority; `installMap` is the
-per-asset ledger. A manifest from an older format is an error, not a silent
-empty ledger. The status response re-checks every target against the disk
+The manifest under `state/` is the deletion authority; `installMap` is the
+per-asset ledger. Its version 3 shape groups project entries by project id; a
+version 2 flat manifest is migrated into the first project that touches it,
+while any newer or unknown version is an error rather than a silent empty
+ledger. The status response re-checks every target against the disk
 and the panel shows `ok` / `modified` / `missing`, plus a `target removed`
 marker for a target whose agent is no longer selected. That check is read-only:
 it never deletes or rewrites anything.
@@ -229,6 +235,13 @@ the planned writes (including MCP objects); any change to one of them asks
 again.
 
 ### Uninstall
+
+The **Uninstall** tab lists every asset in the install ledger, grouped by the
+global target and by project (each project shows its registered root). Every
+row shows the target agent, scope, path and the verified `ok`/`modified`/
+`missing` state. Selecting an asset opens the same safe-delete dialog as the
+install panel. An asset's ledger is per asset, so uninstalling it removes all
+of its targets — global and project alike; the tab says so explicitly.
 
 Uninstall removes the files recorded for the selected assets, but only when
 both the manifest entry and the installed digest still match. A file modified
@@ -276,6 +289,30 @@ Everything lives under the configured data directory:
                         installMap, sourceMap, projects, trust, schedule,
                         lastSync
 ```
+
+`state/` holds the provenance manifests, not the install ledger. There is a
+single file per agent, split by target and asset kind:
+
+```toml
+version = 4
+
+[global.skills]                # the global target
+"skills/shadcn/SKILL.md" = "whole:…"
+
+[global.mcp]
+agentmemory = "whole:…"
+
+[projects.demo.skills]         # project "demo"
+"skills/shadcn/SKILL.md" = "whole:…"
+```
+
+A `whole:` value covers the entire file the app wrote; `region:` covers only
+the managed block between `<!-- shaic:begin -->` and `<!-- shaic:end -->` in a
+shared file. MCP entries are keyed by server name and hash the redacted server
+object (env removed). Uninstall uses these digests to prove the app wrote the
+file and that it was not edited since. The previous version 2 and 3 files are
+migrated into this shape on first access. The asset, version, destination path
+and project id live in `global.local.json.installMap`, not here.
 
 `sourceMap` records where each asset was discovered: per source an `agent`,
 `scope`, `root`, `relativePath` and `priority`. The full path is

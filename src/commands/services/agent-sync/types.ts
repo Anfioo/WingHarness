@@ -347,6 +347,8 @@ export type TargetAvailability = {
   assetType: AssetKind;
   assetId: string;
   agent: string;
+  /** The asset's `meta.supportedAgents` includes this agent (empty = all). */
+  inSupportedAgents: boolean;
   available: boolean;
   reason?: string | null;
 };

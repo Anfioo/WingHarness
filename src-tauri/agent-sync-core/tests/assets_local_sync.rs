@@ -331,6 +331,13 @@ fn project_target_records_scope_and_project_id_and_retains_old_targets() {
             .all(|target| target.scope == "project" && target.project_id == "proj-1")
     );
 
+    // Project ownership is grouped by project id in the state file instead of
+    // being mixed into the global entries.
+    let manifest = fs::read_to_string(state.join("cursor.toml")).unwrap();
+    assert!(manifest.contains("version = 4"), "{manifest}");
+    assert!(manifest.contains("[projects.proj-1.skills]"), "{manifest}");
+    assert!(manifest.contains(".cursor/rules/shared.mdc"), "{manifest}");
+
     // Install again with only one target selected. The untouched target stays
     // in the ledger; target removal is an explicit uninstall.
     let plan = install::plan_install_with_ledger(
@@ -936,6 +943,60 @@ fn a_deleted_remote_mcp_is_reported_but_never_removed() {
 }
 
 #[test]
+fn a_plan_without_targets_still_reports_which_agents_are_available() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = new_repo(temp.path());
+    write_asset(
+        &root,
+        AssetKind::Mcp,
+        "github",
+        &[(
+            "github.toml",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
+        )],
+        &["claude-code"],
+    );
+    let project = temp.path().join("project");
+    fs::create_dir_all(&project).unwrap();
+    let state = state_root(temp.path());
+
+    let plan = install::plan_install(
+        &root,
+        &state,
+        &selection_mcp(&["github"]),
+        &[],
+        Some(&project),
+    )
+    .unwrap();
+
+    assert!(
+        plan.mcp_writes.is_empty(),
+        "nothing is selected to write yet"
+    );
+    assert!(
+        plan.targets
+            .iter()
+            .any(|target| target.agent == "claude-code" && target.available),
+        "the preflight must still tell the UI that claude-code can receive it: targets={:?} skipped={:?} warnings={:?}",
+        plan.targets,
+        plan.skipped,
+        plan.warnings
+    );
+    assert!(
+        plan.targets
+            .iter()
+            .any(|target| { target.agent == "cursor" && !target.available })
+    );
+    assert!(
+        plan.warnings
+            .iter()
+            .any(|warning| warning.contains("no install targets")),
+        "{:?}",
+        plan.warnings
+    );
+}
+
+#[test]
 fn supported_agents_filters_mcp_and_reports_the_editable_reason() {
     let temp = tempfile::tempdir().unwrap();
     let root = new_repo(temp.path());
@@ -970,9 +1031,45 @@ fn supported_agents_filters_mcp_and_reports_the_editable_reason() {
         "{:?}",
         plan.skipped
     );
-    assert!(
-        plan.targets
-            .iter()
-            .any(|target| { target.agent == "cursor" && !target.available })
+    assert!(plan.targets.iter().any(|target| {
+        target.agent == "cursor" && !target.in_supported_agents && !target.available
+    }));
+    assert!(plan.targets.iter().any(|target| {
+        target.agent == "claude-code" && target.in_supported_agents && target.available
+    }));
+}
+
+#[test]
+fn an_attachment_skip_stays_in_supported_agents_and_is_only_greyed_out() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = new_repo(temp.path());
+    write_asset(
+        &root,
+        AssetKind::Skill,
+        "with-files",
+        &[
+            ("SKILL.md", b"---\nname: with-files\n---\n\nBody.\n"),
+            ("notes.md", b"attachment\n"),
+        ],
+        &["claude-code", "cursor"],
     );
+    let project = temp.path().join("project");
+    fs::create_dir_all(&project).unwrap();
+    let state = state_root(temp.path());
+
+    let plan = install::plan_install(
+        &root,
+        &state,
+        &selection_skills(&["with-files"]),
+        &targets(&["claude-code", "cursor"]),
+        Some(&project),
+    )
+    .unwrap();
+
+    assert!(plan.targets.iter().any(|target| {
+        target.agent == "cursor" && target.in_supported_agents && !target.available
+    }));
+    assert!(plan.targets.iter().any(|target| {
+        target.agent == "claude-code" && target.in_supported_agents && target.available
+    }));
 }

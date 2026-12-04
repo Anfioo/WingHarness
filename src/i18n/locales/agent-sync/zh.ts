@@ -21,7 +21,17 @@ const agentSync = {
   tabs: {
     global: "全局",
     project: "项目",
+    uninstall: "卸载",
     check: "检查报告",
+  },
+  uninstallTab: {
+    title: "已安装资产",
+    description: "按全局目标与项目分组展示安装账本里的全部内容。",
+    empty: "本机还没有安装任何资产。",
+    global: "全局目标",
+    unknownProject: "找不到项目记录",
+    uninstallSelected: "卸载所选（{{count}}）",
+    allTargetsHint: "卸载一个资产会移除它的全部目标，包括全局和项目。",
   },
   project: {
     title: "项目注册表",
@@ -30,7 +40,8 @@ const agentSync = {
     id: "项目 ID",
     name: "名称",
     root: "根目录",
-    idHint: "项目 ID 不可修改，只能使用小写字母、数字与连字符（[a-z0-9-]）；根目录只保存在本机。",
+    idHint:
+      "项目 ID 可留空，会根据根目录名自动生成；大写、空格与路径分隔符会被规范成小写连字符。根目录只保存在本机。",
     addTitle: "添加项目",
     editTitle: "编辑项目",
     add: "添加项目",

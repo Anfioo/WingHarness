@@ -27,7 +27,7 @@ use crate::assets::{
     InstalledSelection, InstalledTarget, InstalledTargetState, Result, TargetAvailability,
     TrustEntry, local, meta, repo, tree,
 };
-use crate::materialize::writer::{self, Manifest, TrackedContent};
+use crate::materialize::writer::{self, AgentManifest, ManifestKind, TrackedContent};
 use crate::model::{AgentId, ContentForm, Frontmatter, Item, ItemKind, Scope};
 
 /// A directory asset copies its whole tree. `installMap.files[].tracked` is
@@ -136,10 +136,16 @@ pub fn plan_install_with_ledger(
     let project_id = project_id.unwrap_or_default();
     let target_agents = normalize_targets(targets, &mut plan);
     if target_agents.is_empty() {
+        // The preflight still reports which agents could receive the selected
+        // assets. Without that, the UI would have no availability data and
+        // would disable every agent, leaving the user unable to pick one.
         plan.warnings
-            .push("no known install targets were selected".to_string());
-        return Ok(plan);
+            .push("no install targets are selected yet; pick at least one agent".to_string());
     }
+    // Availability covers every agent, not only the currently selected set, so
+    // adding or removing a target does not make the other targets look
+    // unsupported.
+    let availability_targets = AgentId::ALL.to_vec();
 
     for id in sorted_unique(&selection.skills) {
         plan_skill(
@@ -147,6 +153,7 @@ pub fn plan_install_with_ledger(
             &mut plan,
             id,
             &target_agents,
+            &availability_targets,
             scope,
             project,
             project_id,
@@ -159,6 +166,7 @@ pub fn plan_install_with_ledger(
             &mut plan,
             id,
             &target_agents,
+            &availability_targets,
             scope,
             project,
             project_id,
@@ -179,6 +187,7 @@ pub fn plan_install_with_ledger(
         store_root,
         &selection.mcp,
         &target_agents,
+        &availability_targets,
         scope,
         project,
         project_id,
@@ -484,37 +493,6 @@ fn asset_label(kind: AssetKind, id: &str) -> String {
     format!("{}/{}", meta::kind_key(kind), id)
 }
 
-fn supported_targets(
-    meta: &AssetMeta,
-    targets: &[AgentId],
-    plan: &mut InstallPlan,
-    kind: AssetKind,
-) -> Vec<AgentId> {
-    let supported: Vec<AgentId> = if meta.supported_agents.is_empty() {
-        AgentId::ALL.to_vec()
-    } else {
-        meta.supported_agents
-            .iter()
-            .filter_map(|name| parse_agent(name))
-            .collect()
-    };
-    let mut chosen = Vec::new();
-    for agent in targets {
-        if supported.contains(agent) {
-            chosen.push(*agent);
-        } else {
-            let reason = format!(
-                "{}: {} is not in this asset's supportedAgents; edit supportedAgents in the asset detail to include it",
-                asset_label(kind, &meta.id),
-                agent.as_str()
-            );
-            plan.skipped.push(reason.clone());
-            record_target(plan, kind, &meta.id, *agent, false, Some(reason));
-        }
-    }
-    chosen
-}
-
 fn existing_form(
     agent: &dyn Agent,
     kind: ItemKind,
@@ -688,6 +666,7 @@ fn record_target(
     asset_type: AssetKind,
     asset_id: &str,
     agent: AgentId,
+    in_supported_agents: bool,
     available: bool,
     reason: Option<String>,
 ) {
@@ -695,6 +674,7 @@ fn record_target(
         asset_type,
         asset_id: asset_id.to_string(),
         agent: agent.as_str().to_string(),
+        in_supported_agents,
         available,
         reason,
     });
@@ -844,6 +824,7 @@ fn plan_skill(
     plan: &mut InstallPlan,
     id: &str,
     targets: &[AgentId],
+    availability_targets: &[AgentId],
     scope: Scope,
     project_root: &Path,
     project_id: &str,
@@ -852,10 +833,6 @@ fn plan_skill(
     let Some(meta) = ready_meta(store_root, plan, AssetKind::Skill, id)? else {
         return Ok(());
     };
-    let chosen = supported_targets(&meta, targets, plan, AssetKind::Skill);
-    if chosen.is_empty() {
-        return Ok(());
-    }
 
     let collected = tree::collect_tree(store_root, AssetKind::Skill, id)?;
     let source_dir = store_root.join(tree::asset_dir_rel(AssetKind::Skill, id));
@@ -866,25 +843,97 @@ fn plan_skill(
             entry_path.display()
         ))
     })?;
-    let item = item_for_asset(&meta, ItemKind::Skill, &entry_text, plan)?;
+    let mut item_plan = InstallPlan::default();
+    let item = item_for_asset(&meta, ItemKind::Skill, &entry_text, &mut item_plan)?;
+    plan.warnings.extend(item_plan.warnings);
+    let supported = supported_agents_of(&meta);
 
-    for agent_id in chosen {
-        let agent = adapters::by_id(agent_id);
-        let Some(root) = agent.root(scope, project_root) else {
-            let reason = format!(
-                "skill/{id}: {} has no resolvable {} root on this machine",
-                agent.display_name(),
-                scope_str(scope)
+    for agent_id in availability_targets {
+        let selected = targets.contains(agent_id);
+        let record = |plan: &mut InstallPlan,
+                      in_supported_agents: bool,
+                      available: bool,
+                      reason: Option<String>| {
+            record_target(
+                plan,
+                AssetKind::Skill,
+                id,
+                *agent_id,
+                in_supported_agents,
+                available,
+                reason.clone(),
             );
-            plan.skipped.push(reason.clone());
-            record_target(plan, AssetKind::Skill, id, agent_id, false, Some(reason));
+            if selected && !available {
+                if let Some(reason) = reason {
+                    plan.skipped.push(reason);
+                }
+            }
+        };
+
+        if !supported.contains(agent_id) {
+            let reason = format!(
+                "skill/{id}: {} is not in this asset's supportedAgents; edit supportedAgents in the asset detail to include it",
+                agent_id.as_str()
+            );
+            record(plan, false, false, Some(reason));
+            continue;
+        }
+        let agent = adapters::by_id(*agent_id);
+        if !agent.supported_kinds().contains(&ItemKind::Skill) {
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "skill/{id}: {} does not support skills",
+                    agent.display_name()
+                )),
+            );
+            continue;
+        }
+        if agent.experimental_read_only() {
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "skill/{id}: {} is experimental and read-only",
+                    agent.display_name()
+                )),
+            );
+            continue;
+        }
+        if !agent.supported_scopes().contains(&scope) {
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "skill/{id}: {} does not support {} scope",
+                    agent.display_name(),
+                    scope_str(scope)
+                )),
+            );
+            continue;
+        }
+        let Some(root) = agent.root(scope, project_root) else {
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "skill/{id}: {} has no resolvable {} root on this machine",
+                    agent.display_name(),
+                    scope_str(scope)
+                )),
+            );
             continue;
         };
 
         let form_preference =
-            preferred_form(AssetKind::Skill, agent_id, scope, project_id, install_map);
+            preferred_form(AssetKind::Skill, *agent_id, scope, project_id, install_map);
         match render_skill_for_agent(
-            agent_id,
+            *agent_id,
             &meta,
             &item,
             &collected,
@@ -897,23 +946,25 @@ fn plan_skill(
                 relative_dir,
                 files,
             } => {
-                for (relative, bytes) in files {
-                    let manifest_key = writer::slash_path(&relative_dir.join(&relative));
-                    push_write(
-                        plan,
-                        agent_id,
-                        scope,
-                        project_id,
-                        &root,
-                        manifest_key,
-                        bytes,
-                        AssetKind::Skill,
-                        id,
-                        FORM_DIRECTORY,
-                        "whole",
-                    );
+                if selected {
+                    for (relative, bytes) in files {
+                        let manifest_key = writer::slash_path(&relative_dir.join(&relative));
+                        push_write(
+                            plan,
+                            *agent_id,
+                            scope,
+                            project_id,
+                            &root,
+                            manifest_key,
+                            bytes,
+                            AssetKind::Skill,
+                            id,
+                            FORM_DIRECTORY,
+                            "whole",
+                        );
+                    }
                 }
-                record_target(plan, AssetKind::Skill, id, agent_id, true, None);
+                record(plan, true, true, None);
             }
             SkillRender::Single {
                 manifest_key,
@@ -921,25 +972,24 @@ fn plan_skill(
                 tracked,
                 contents,
             } => {
-                push_write(
-                    plan,
-                    agent_id,
-                    scope,
-                    project_id,
-                    &root,
-                    manifest_key,
-                    contents,
-                    AssetKind::Skill,
-                    id,
-                    form,
-                    tracked,
-                );
-                record_target(plan, AssetKind::Skill, id, agent_id, true, None);
+                if selected {
+                    push_write(
+                        plan,
+                        *agent_id,
+                        scope,
+                        project_id,
+                        &root,
+                        manifest_key,
+                        contents,
+                        AssetKind::Skill,
+                        id,
+                        form,
+                        tracked,
+                    );
+                }
+                record(plan, true, true, None);
             }
-            SkillRender::Skip(reason) => {
-                plan.skipped.push(reason.clone());
-                record_target(plan, AssetKind::Skill, id, agent_id, false, Some(reason));
-            }
+            SkillRender::Skip(reason) => record(plan, true, false, Some(reason)),
         }
     }
     Ok(())
@@ -950,6 +1000,7 @@ fn plan_agent(
     plan: &mut InstallPlan,
     id: &str,
     targets: &[AgentId],
+    availability_targets: &[AgentId],
     scope: Scope,
     project_root: &Path,
     project_id: &str,
@@ -957,10 +1008,6 @@ fn plan_agent(
     let Some(meta) = ready_meta(store_root, plan, AssetKind::Agent, id)? else {
         return Ok(());
     };
-    let chosen = supported_targets(&meta, targets, plan, AssetKind::Agent);
-    if chosen.is_empty() {
-        return Ok(());
-    }
 
     let collected = tree::collect_tree(store_root, AssetKind::Agent, id)?;
     let source_dir = store_root.join(tree::asset_dir_rel(AssetKind::Agent, id));
@@ -974,36 +1021,90 @@ fn plan_agent(
     // Only the item name matters here: every existing subagent adapter
     // renders one file named after it, and the entry bytes are copied
     // verbatim rather than re-rendered.
-    let item = item_for_asset(&meta, ItemKind::Subagent, "", plan)?;
+    let mut item_plan = InstallPlan::default();
+    let item = item_for_asset(&meta, ItemKind::Subagent, "", &mut item_plan)?;
+    plan.warnings.extend(item_plan.warnings);
+    let supported = supported_agents_of(&meta);
 
-    for agent_id in chosen {
-        let agent = adapters::by_id(agent_id);
-        if !agent.supported_kinds().contains(&ItemKind::Subagent) {
-            let reason = format!(
-                "agent/{id}: {} does not support subagents",
-                agent.display_name()
+    for agent_id in availability_targets {
+        let selected = targets.contains(agent_id);
+        let record = |plan: &mut InstallPlan,
+                      in_supported_agents: bool,
+                      available: bool,
+                      reason: Option<String>| {
+            record_target(
+                plan,
+                AssetKind::Agent,
+                id,
+                *agent_id,
+                in_supported_agents,
+                available,
+                reason.clone(),
             );
-            plan.skipped.push(reason.clone());
-            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
+            if selected && !available {
+                if let Some(reason) = reason {
+                    plan.skipped.push(reason);
+                }
+            }
+        };
+
+        if !supported.contains(agent_id) {
+            let reason = format!(
+                "agent/{id}: {} is not in this asset's supportedAgents; edit supportedAgents in the asset detail to include it",
+                agent_id.as_str()
+            );
+            record(plan, false, false, Some(reason));
+            continue;
+        }
+        let agent = adapters::by_id(*agent_id);
+        if !agent.supported_kinds().contains(&ItemKind::Subagent) {
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "agent/{id}: {} does not support subagents",
+                    agent.display_name()
+                )),
+            );
             continue;
         }
         if agent.experimental_read_only() {
-            let reason = format!(
-                "agent/{id}: {} is experimental and read-only",
-                agent.display_name()
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "agent/{id}: {} is experimental and read-only",
+                    agent.display_name()
+                )),
             );
-            plan.skipped.push(reason.clone());
-            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
+            continue;
+        }
+        if !agent.supported_scopes().contains(&scope) {
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "agent/{id}: {} does not support {} scope",
+                    agent.display_name(),
+                    scope_str(scope)
+                )),
+            );
             continue;
         }
         let Some(root) = agent.root(scope, project_root) else {
-            let reason = format!(
-                "agent/{id}: {} has no resolvable {} root on this machine",
-                agent.display_name(),
-                scope_str(scope)
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "agent/{id}: {} has no resolvable {} root on this machine",
+                    agent.display_name(),
+                    scope_str(scope)
+                )),
             );
-            plan.skipped.push(reason.clone());
-            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
             continue;
         };
 
@@ -1014,52 +1115,63 @@ fn plan_agent(
             Some(ContentForm::Directory),
         );
         let Some(file) = rendered.into_iter().next() else {
-            let reason = format!(
-                "agent/{id}: {} renders no subagent destination",
-                agent.display_name()
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "agent/{id}: {} renders no subagent destination",
+                    agent.display_name()
+                )),
             );
-            plan.skipped.push(reason.clone());
-            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
             continue;
         };
         if file.relative_path.extension().and_then(|ext| ext.to_str()) != Some("md") {
-            let reason = format!(
-                "agent/{id}: {} stores subagents as {}, which is not the markdown AGENT.md asset; skipped",
-                agent.display_name(),
-                file.relative_path.display()
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "agent/{id}: {} stores subagents as {}, which is not the markdown AGENT.md asset; skipped",
+                    agent.display_name(),
+                    file.relative_path.display()
+                )),
             );
-            plan.skipped.push(reason.clone());
-            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
             continue;
         }
         // The same Q2 B policy as skills: a single-file subagent cannot carry
         // attachments, so skip it entirely rather than claim a partial install.
         if collected.files.len() > 1 {
-            let reason = format!(
-                "agent/{id}: {} accepts a single file and this agent asset has {} attachment(s); skipped",
-                agent.display_name(),
-                collected.files.len() - 1
+            record(
+                plan,
+                true,
+                false,
+                Some(format!(
+                    "agent/{id}: {} accepts a single file and this agent asset has {} attachment(s); skipped",
+                    agent.display_name(),
+                    collected.files.len() - 1
+                )),
             );
-            plan.skipped.push(reason.clone());
-            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
             continue;
         }
 
-        let manifest_key = writer::slash_path(&file.relative_path);
-        push_write(
-            plan,
-            agent_id,
-            scope,
-            project_id,
-            &root,
-            manifest_key,
-            entry_bytes.clone(),
-            AssetKind::Agent,
-            id,
-            FORM_WHOLE_FILE,
-            "whole",
-        );
-        record_target(plan, AssetKind::Agent, id, agent_id, true, None);
+        if selected {
+            let manifest_key = writer::slash_path(&file.relative_path);
+            push_write(
+                plan,
+                *agent_id,
+                scope,
+                project_id,
+                &root,
+                manifest_key,
+                entry_bytes.clone(),
+                AssetKind::Agent,
+                id,
+                FORM_WHOLE_FILE,
+                "whole",
+            );
+        }
+        record(plan, true, true, None);
     }
     Ok(())
 }
@@ -1450,6 +1562,7 @@ fn apply_directory_groups(
                     agent: agent_id,
                     scope,
                     project_id: write.project_id.clone(),
+                    asset_type: write.asset_type,
                     files: Vec::new(),
                 });
                 groups.last_mut().expect("just pushed")
@@ -1497,8 +1610,8 @@ fn apply_directory_groups(
             continue;
         };
 
-        let manifest_path = Manifest::path_for_root(state_root, group.agent, group.scope);
-        let manifest = Manifest::load(&manifest_path).map_err(map_writer_error)?;
+        let manifest = AgentManifest::load(state_root, group.agent, &group.project_id)
+            .map_err(map_writer_error)?;
         let prefix = format!("{}/", writer::slash_path(&relative_dir));
         let mut allowed = Vec::new();
         for file in &group.files {
@@ -1509,7 +1622,14 @@ fn apply_directory_groups(
                 });
                 continue;
             }
-            match check_whole_file(&root, &manifest, &file.manifest_key, &file.contents) {
+            match check_whole_file(
+                &root,
+                &manifest,
+                &group.project_id,
+                ManifestKind::for_asset(group.asset_type),
+                &file.manifest_key,
+                &file.contents,
+            ) {
                 Ok(()) => {
                     let relative = file
                         .manifest_key
@@ -1532,6 +1652,8 @@ fn apply_directory_groups(
             state_root,
             group.agent,
             group.scope,
+            &group.project_id,
+            group.asset_type,
             &relative_dir,
             &allowed,
         )?;
@@ -1610,6 +1732,7 @@ struct DirectoryGroup {
     agent: AgentId,
     scope: Scope,
     project_id: String,
+    asset_type: AssetKind,
     files: Vec<PendingFile>,
 }
 
@@ -1641,13 +1764,13 @@ fn apply_single_writes(
             });
             continue;
         };
-        let Some(scope) = scope_from_str(&write.scope) else {
+        if scope_from_str(&write.scope).is_none() {
             outcome.blocked.push(BlockedFile {
                 path: write.path.clone(),
                 reason: format!("unknown scope {:?}", write.scope),
             });
             continue;
-        };
+        }
         let target = Path::new(&write.path);
         let Some(root) = split_root(target, &write.manifest_key) else {
             outcome.blocked.push(BlockedFile {
@@ -1656,8 +1779,10 @@ fn apply_single_writes(
             });
             continue;
         };
-        let manifest_path = Manifest::path_for_root(state_root, agent_id, scope);
-        let mut manifest = Manifest::load(&manifest_path).map_err(map_writer_error)?;
+        let mut manifest = AgentManifest::load(state_root, agent_id, &write.project_id)
+            .map_err(map_writer_error)?;
+        let manifest_path = AgentManifest::path_for_agent(state_root, agent_id);
+        let kind = ManifestKind::for_asset(write.asset_type);
         let digest = writer::content_digest(&write.contents);
         let size = write.contents.len() as u64;
 
@@ -1687,7 +1812,9 @@ fn apply_single_writes(
                 &text,
             )
             .map_err(map_writer_error)?;
-            manifest.record(
+            manifest.record_in(
+                &write.project_id,
+                kind,
                 &write.manifest_key,
                 TrackedContent::ManagedRegion,
                 text.trim(),
@@ -1697,9 +1824,14 @@ fn apply_single_writes(
                 .map_err(|error| map_writer_error(error))?;
             written.insert(write.path.clone(), (digest.clone(), size));
         } else {
-            if let Err(reason) =
-                check_whole_file(&root, &manifest, &write.manifest_key, &write.contents)
-            {
+            if let Err(reason) = check_whole_file(
+                &root,
+                &manifest,
+                &write.project_id,
+                kind,
+                &write.manifest_key,
+                &write.contents,
+            ) {
                 outcome.blocked.push(BlockedFile {
                     path: write.path.clone(),
                     reason,
@@ -1723,7 +1855,9 @@ fn apply_single_writes(
                 &text,
             )
             .map_err(map_writer_error)?;
-            manifest.record_bytes(
+            manifest.record_bytes_in(
+                &write.project_id,
+                kind,
                 &write.manifest_key,
                 TrackedContent::Whole,
                 write.contents.as_slice(),
@@ -1762,7 +1896,9 @@ fn apply_single_writes(
 /// file must not look like a conflict.
 fn check_whole_file(
     root: &Path,
-    manifest: &Manifest,
+    manifest: &AgentManifest,
+    project_id: &str,
+    kind: ManifestKind,
     manifest_key: &str,
     contents: &[u8],
 ) -> std::result::Result<(), String> {
@@ -1777,7 +1913,15 @@ fn check_whole_file(
             ));
         }
     };
-    if existing == contents || manifest.owns_bytes(manifest_key, TrackedContent::Whole, &existing) {
+    if existing == contents
+        || manifest.owns_bytes_in(
+            project_id,
+            kind,
+            manifest_key,
+            TrackedContent::Whole,
+            &existing,
+        )
+    {
         return Ok(());
     }
     Err(format!(

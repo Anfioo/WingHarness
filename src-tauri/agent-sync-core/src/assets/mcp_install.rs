@@ -27,7 +27,7 @@ use crate::assets::{
     AgentSyncError, AgentSyncErrorCode, AssetKind, BlockedFile, InstallFile, InstallMapEntry,
     InstallOutcome, InstallPlan, InstalledTarget, McpInstallWrite, Result, meta,
 };
-use crate::materialize::writer::{self, Manifest, TrackedContent};
+use crate::materialize::writer::{self, AgentManifest, ManifestKind, TrackedContent};
 use crate::mcp::{McpServer, resolve_bearer_env_var_name, resolve_env};
 use crate::model::{AgentId, Scope};
 
@@ -139,6 +139,7 @@ pub fn plan_mcp_selected(
     store_root: &Path,
     ids: &[String],
     targets: &[AgentId],
+    availability_targets: &[AgentId],
     scope: Scope,
     project_root: &Path,
     project_id: &str,
@@ -176,92 +177,107 @@ pub fn plan_mcp_selected(
         let supported = supported_agents_of(&asset_meta);
         let credential_warning = !server.env.is_empty() || server.bearer_token_env_var.is_some();
 
-        for agent_id in targets {
-            if !supported.contains(agent_id) {
-                let reason = format!(
-                    "mcp/{id}: {} is not in this asset's supportedAgents; edit supportedAgents to include it",
-                    agent_id.as_str()
-                );
-                plan.skipped.push(reason.clone());
+        for agent_id in availability_targets {
+            let selected = targets.contains(agent_id);
+            let record = |plan: &mut InstallPlan,
+                          in_supported_agents: bool,
+                          available: bool,
+                          reason: Option<String>| {
                 plan.targets.push(crate::assets::TargetAvailability {
                     asset_type: AssetKind::Mcp,
                     asset_id: id.clone(),
                     agent: agent_id.as_str().to_string(),
-                    available: false,
-                    reason: Some(reason),
+                    in_supported_agents,
+                    available,
+                    reason: reason.clone(),
                 });
+                if selected && !available {
+                    if let Some(reason) = reason {
+                        plan.skipped.push(reason);
+                    }
+                }
+            };
+
+            if !supported.contains(agent_id) {
+                record(
+                    plan,
+                    false,
+                    false,
+                    Some(format!(
+                        "mcp/{id}: {} is not in this asset's supportedAgents; edit supportedAgents to include it",
+                        agent_id.as_str()
+                    )),
+                );
                 continue;
             }
             let agent = adapters::by_id(*agent_id);
             let Some(target) = agent.mcp_target(scope, project_root) else {
-                let reason = format!(
-                    "mcp/{id}: {} has no MCP config for {} scope on this machine",
-                    agent.display_name(),
-                    scope_str(scope)
+                record(
+                    plan,
+                    true,
+                    false,
+                    Some(format!(
+                        "mcp/{id}: {} has no MCP config for {} scope on this machine",
+                        agent.display_name(),
+                        scope_str(scope)
+                    )),
                 );
-                plan.skipped.push(reason.clone());
-                plan.targets.push(crate::assets::TargetAvailability {
-                    asset_type: AssetKind::Mcp,
-                    asset_id: id.clone(),
-                    agent: agent_id.as_str().to_string(),
-                    available: false,
-                    reason: Some(reason),
-                });
                 continue;
             };
             let capability = capability(*agent_id);
             if !server.has_stdio() && !server.has_http() {
-                plan.skipped.push(format!(
-                    "mcp/{id}: the server has neither a command nor a URL"
-                ));
+                record(
+                    plan,
+                    true,
+                    false,
+                    Some(format!(
+                        "mcp/{id}: the server has neither a command nor a URL"
+                    )),
+                );
                 continue;
             }
             if server.has_http() && !capability.http {
-                let reason = format!(
-                    "mcp/{id}: {} does not support HTTP MCP servers; skipped",
-                    agent.display_name()
+                record(
+                    plan,
+                    true,
+                    false,
+                    Some(format!(
+                        "mcp/{id}: {} does not support HTTP MCP servers; skipped",
+                        agent.display_name()
+                    )),
                 );
-                plan.skipped.push(reason.clone());
-                plan.targets.push(crate::assets::TargetAvailability {
-                    asset_type: AssetKind::Mcp,
-                    asset_id: id.clone(),
-                    agent: agent_id.as_str().to_string(),
-                    available: false,
-                    reason: Some(reason),
-                });
                 continue;
             }
             if server.has_stdio() && !capability.stdio {
-                let reason = format!(
-                    "mcp/{id}: {} does not support stdio MCP servers; skipped",
-                    agent.display_name()
+                record(
+                    plan,
+                    true,
+                    false,
+                    Some(format!(
+                        "mcp/{id}: {} does not support stdio MCP servers; skipped",
+                        agent.display_name()
+                    )),
                 );
-                plan.skipped.push(reason.clone());
-                plan.targets.push(crate::assets::TargetAvailability {
-                    asset_type: AssetKind::Mcp,
-                    asset_id: id.clone(),
-                    agent: agent_id.as_str().to_string(),
-                    available: false,
-                    reason: Some(reason),
-                });
                 continue;
             }
 
             let candidate = match render_entry(&server, *agent_id, &target.format) {
                 Ok(candidate) => candidate,
                 Err(error) => {
-                    let reason = format!("mcp/{id}: {}", error.message);
-                    plan.skipped.push(reason.clone());
-                    plan.targets.push(crate::assets::TargetAvailability {
-                        asset_type: AssetKind::Mcp,
-                        asset_id: id.clone(),
-                        agent: agent_id.as_str().to_string(),
-                        available: false,
-                        reason: Some(reason),
-                    });
+                    record(
+                        plan,
+                        true,
+                        false,
+                        Some(format!("mcp/{id}: {}", error.message)),
+                    );
                     continue;
                 }
             };
+            if !selected {
+                record(plan, true, true, None);
+                continue;
+            }
+
             let existing = read_servers(&target)?;
             let existing_entry = existing.get(&server.name);
             let merged = merge_entry(existing_entry, &candidate, &target.format);
@@ -283,13 +299,7 @@ pub fn plan_mcp_selected(
                 credential_warning,
                 candidate: serde_json::to_string(&merged).unwrap_or_default(),
             });
-            plan.targets.push(crate::assets::TargetAvailability {
-                asset_type: AssetKind::Mcp,
-                asset_id: id.clone(),
-                agent: agent_id.as_str().to_string(),
-                available: true,
-                reason: None,
-            });
+            record(plan, true, true, None);
         }
     }
     Ok(())
@@ -582,7 +592,7 @@ pub fn apply_mcp_writes(
             .push(write);
     }
 
-    for ((agent_name, scope_name, _project_id, path), writes) in groups {
+    for ((agent_name, scope_name, project_id, path), writes) in groups {
         let Some(agent_id) = parse_agent(&agent_name) else {
             for _write in &writes {
                 outcome.blocked.push(BlockedFile {
@@ -621,9 +631,9 @@ pub fn apply_mcp_writes(
                 continue;
             }
         };
-        let manifest_path = Manifest::mcp_path_for_root(state_root, agent_id, scope);
+        let manifest_path = AgentManifest::path_for_agent(state_root, agent_id);
         let mut manifest =
-            Manifest::load(&manifest_path).map_err(|error| map_manifest_error(error))?;
+            AgentManifest::load(state_root, agent_id, &project_id).map_err(map_manifest_error)?;
 
         for write in &writes {
             let Ok(merged) = serde_json::from_str::<Value>(&write.candidate) else {
@@ -634,7 +644,13 @@ pub fn apply_mcp_writes(
                 continue;
             };
             let key = server_manifest_key(&merged);
-            manifest.record(&write.server, TrackedContent::Whole, &key);
+            manifest.record_in(
+                &write.project_id,
+                ManifestKind::Mcp,
+                &write.server,
+                TrackedContent::Whole,
+                &key,
+            );
             servers.insert(write.server.clone(), merged);
         }
 

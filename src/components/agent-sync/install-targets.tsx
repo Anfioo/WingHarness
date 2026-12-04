@@ -22,16 +22,27 @@ export const AGENT_IDS = [
 ] as const;
 
 export type InstallTargetsProps = {
+  /** Agents to render: the selected assets' supportedAgents union. */
+  agents: readonly string[];
   /** The saved target set. */
   selected: string[];
-  /** Agents that no selected asset declares support for. */
+  /** Agents in `agents` whose capability rejects the current selection. */
   unavailable: string[];
+  /** Why each unavailable agent cannot be used, from the engine plan. */
+  reasons?: Partial<Record<string, string>>;
   /** True while the set is being persisted or another action runs. */
   disabled: boolean;
   onToggle: (agent: string, checked: boolean) => void;
 };
 
-export function InstallTargets({ selected, unavailable, disabled, onToggle }: InstallTargetsProps) {
+export function InstallTargets({
+  agents,
+  selected,
+  unavailable,
+  reasons,
+  disabled,
+  onToggle,
+}: InstallTargetsProps) {
   const { t } = useAppTranslation();
 
   return (
@@ -42,14 +53,18 @@ export function InstallTargets({ selected, unavailable, disabled, onToggle }: In
       </div>
 
       <div className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
-        {AGENT_IDS.map((agent) => {
+        {agents.map((agent) => {
           const isUnavailable = unavailable.includes(agent);
           const isDisabled = disabled || isUnavailable;
 
           return (
             <label
               key={agent}
-              title={isUnavailable ? t("agent-sync.install.targetsHint") : undefined}
+              title={
+                isUnavailable
+                  ? (reasons?.[agent] ?? t("agent-sync.install.targetsHint"))
+                  : undefined
+              }
               className={cn(
                 "border-border flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs",
                 isDisabled ? "opacity-60" : "hover:bg-accent/30 cursor-pointer"

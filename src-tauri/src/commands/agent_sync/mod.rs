@@ -245,6 +245,21 @@ fn status_impl(dir: &Path) -> Result<AgentSyncStatus, AgentSyncError> {
     if repo.initialized && global.remote.is_none() {
         global.remote = repo.remote.clone();
     }
+
+    // `projects/*.local.json` is the durable copy of the registry. If the
+    // global ledger was lost or reset (for example by an older build), recover
+    // the projects instead of showing an empty registry.
+    let mut repaired = false;
+    for record in assets::local::read_project_records(dir) {
+        if !global.projects.iter().any(|known| known.id == record.id) {
+            global.projects.push(record);
+            repaired = true;
+        }
+    }
+    if repaired {
+        save_global(dir, &global)?;
+    }
+
     let assets = if repo.initialized {
         assets::meta::list_summaries(&store)?.len()
     } else {
@@ -491,18 +506,33 @@ fn schedule_impl(
 /// scan the project, create a branch or write a worktree. The project's own
 /// `.agent-sync.local.json` is updated when it can be, so the project knows its
 /// immutable id; a write failure does not lose the registry entry.
-fn project_save_impl(dir: &Path, project: &ProjectRecord) -> Result<ProjectRecord, AgentSyncError> {
-    let id = project.id.trim();
-    if id.is_empty()
-        || !id
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-    {
-        return Err(AgentSyncError::new(
-            AgentSyncErrorCode::InvalidInput,
-            "a project id must be a lowercase slug ([a-z0-9-])",
-        ));
+/// Turn a user-typed project id or a folder name into the immutable registry
+/// slug. Uppercase, spaces, dots and path separators become `-` instead of
+/// making the whole save fail; an empty id is derived from the root's folder
+/// name (`D:\Demo` -> `demo`).
+fn project_id_slug(raw: &str) -> String {
+    let mut out = String::new();
+    for ch in raw.chars() {
+        let ch = ch.to_ascii_lowercase();
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch);
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
     }
+    while out.ends_with('-') {
+        out.pop();
+    }
+    if out.len() > 64 {
+        out.truncate(64);
+        while out.ends_with('-') {
+            out.pop();
+        }
+    }
+    out
+}
+
+fn project_save_impl(dir: &Path, project: &ProjectRecord) -> Result<ProjectRecord, AgentSyncError> {
     let root = project.root.trim();
     if root.is_empty() {
         return Err(AgentSyncError::new(
@@ -511,10 +541,27 @@ fn project_save_impl(dir: &Path, project: &ProjectRecord) -> Result<ProjectRecor
         ));
     }
 
+    let typed_id = project.id.trim();
+    let source = if typed_id.is_empty() {
+        Path::new(root)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default()
+    } else {
+        typed_id
+    };
+    let id = project_id_slug(source);
+    if id.is_empty() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            "cannot derive a project id; enter one explicitly",
+        ));
+    }
+
     let record = ProjectRecord {
-        id: id.to_string(),
+        id: id.clone(),
         name: if project.name.trim().is_empty() {
-            id.to_string()
+            id
         } else {
             project.name.trim().to_string()
         },
@@ -789,4 +836,106 @@ pub async fn agent_sync_schedule_set(
     state: State<'_, AgentSyncState>,
 ) -> Result<ScheduleSettings, AgentSyncError> {
     run_blocking(&state, move |dir| schedule_impl(dir, &settings)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn scratch_dir() -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!(
+            "wingharness-agent-sync-{}-{nanos}",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn a_project_id_is_derived_or_normalized_instead_of_rejected() {
+        assert_eq!(project_id_slug("Demo"), "demo");
+        assert_eq!(project_id_slug("D:\\Demo"), "d-demo");
+        assert_eq!(project_id_slug("My Project"), "my-project");
+        assert_eq!(project_id_slug(""), "");
+
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let project = ProjectRecord {
+            id: String::new(),
+            name: String::new(),
+            root: dir.join("Demo").display().to_string(),
+            updated_at: 0,
+        };
+        let saved = project_save_impl(&dir, &project).unwrap();
+        assert_eq!(saved.id, "demo");
+        assert_eq!(saved.name, "demo");
+        assert!(dir.join("projects").join("demo.local.json").is_file());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_lost_global_ledger_recovers_projects_from_their_records() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let project = ProjectRecord {
+            id: String::new(),
+            name: String::new(),
+            root: dir.join("Demo").display().to_string(),
+            updated_at: 0,
+        };
+        project_save_impl(&dir, &project).unwrap();
+        fs::remove_file(dir.join("global.local.json")).unwrap();
+
+        let status = status_impl(&dir).unwrap();
+        assert_eq!(
+            status.global.projects.len(),
+            1,
+            "{:?}",
+            status.global.projects
+        );
+        assert_eq!(status.global.projects[0].id, "demo");
+        assert_eq!(status.global.projects[0].root, project.root);
+        assert!(
+            dir.join("global.local.json").is_file(),
+            "the ledger self-heals"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_project_survives_a_later_target_save() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let project = ProjectRecord {
+            id: "demo".to_string(),
+            name: "Demo".to_string(),
+            root: dir.join("project").display().to_string(),
+            updated_at: 0,
+        };
+        project_save_impl(&dir, &project).unwrap();
+        assert!(dir.join("projects").join("demo.local.json").is_file());
+
+        // This is the sequence the install panel uses when the user picks an
+        // agent. It reloads the ledger; it must not erase the registry.
+        let mut global = load_global(&dir).unwrap();
+        global.install_targets = vec!["claude-code".to_string()];
+        save_global(&dir, &global).unwrap();
+
+        let reloaded = load_global(&dir).unwrap();
+        assert_eq!(reloaded.projects.len(), 1, "{:?}", reloaded.projects);
+        assert_eq!(reloaded.projects[0].id, "demo");
+        assert_eq!(reloaded.install_targets, vec!["claude-code"]);
+
+        project_remove_impl(&dir, "demo").unwrap();
+        let after_remove = load_global(&dir).unwrap();
+        assert!(after_remove.projects.is_empty());
+        assert!(!dir.join("projects").join("demo.local.json").exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

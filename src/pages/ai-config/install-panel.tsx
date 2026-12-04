@@ -123,6 +123,7 @@ export function InstallPanel() {
   const [plan, setPlan] = useState<InstallPlan | null>(null);
   const [planLoading, setPlanLoading] = useState(false);
   const [planError, setPlanError] = useState<AgentSyncActionError | null>(null);
+  const [planErrorDetail, setPlanErrorDetail] = useState<string | null>(null);
 
   const savedTargets = status.data?.global.installTargets ?? null;
   useEffect(() => {
@@ -140,12 +141,37 @@ export function InstallPanel() {
 
   // Target availability comes from the engine's own plan, not a separate
   // client-side guess about supportedAgents.
+  // The target list is the union of the selected assets' supportedAgents.
+  // Agents outside it are not shown; agents inside it that another capability
+  // rejects stay visible but greyed out.
+  const displayAgents = useMemo(() => {
+    if (plan === null) return AGENT_IDS;
+    const supported = new Set(
+      plan.targets.filter((target) => target.inSupportedAgents).map((target) => target.agent)
+    );
+    return AGENT_IDS.filter((agent) => supported.has(agent));
+  }, [plan]);
+
   const unavailableAgents = useMemo(() => {
     if (plan === null) return [];
-    return AGENT_IDS.filter(
+    return displayAgents.filter(
       (agent) => !plan.targets.some((target) => target.agent === agent && target.available)
     );
-  }, [plan]);
+  }, [plan, displayAgents]);
+
+  const unavailableReasons = useMemo(() => {
+    const reasons: Partial<Record<string, string>> = {};
+    if (plan === null) return reasons;
+    for (const agent of unavailableAgents) {
+      const unique = new Set(
+        plan.targets
+          .filter((target) => target.agent === agent && !target.available && target.reason)
+          .map((target) => target.reason as string)
+      );
+      if (unique.size > 0) reasons[agent] = Array.from(unique).join("; ");
+    }
+    return reasons;
+  }, [plan, unavailableAgents]);
 
   const assetTargets = useMemo(
     () =>
@@ -185,6 +211,7 @@ export function InstallPanel() {
     if (selectedAssets.length === 0 || (scope === "project" && projectId === "")) {
       setPlan(null);
       setPlanError(null);
+      setPlanErrorDetail(null);
       setPlanLoading(false);
       return;
     }
@@ -192,6 +219,7 @@ export function InstallPanel() {
     let disposed = false;
     setPlanLoading(true);
     setPlanError(null);
+    setPlanErrorDetail(null);
 
     agentSyncInstallPlan({
       selection: buildSelection(selectedAssets),
@@ -206,6 +234,7 @@ export function InstallPanel() {
         console.error("Failed to plan the agent-sync install:", cause);
         setPlan(null);
         setPlanError(isAgentSyncError(cause) ? cause.code : "unknown");
+        setPlanErrorDetail(isAgentSyncError(cause) ? cause.message : null);
       })
       .finally(() => {
         if (!disposed) setPlanLoading(false);
@@ -603,8 +632,10 @@ export function InstallPanel() {
           </div>
 
           <InstallTargets
+            agents={displayAgents}
             selected={targets}
             unavailable={unavailableAgents}
+            reasons={unavailableReasons}
             disabled={installing || savingTargets}
             onToggle={(agent, checked) => void handleToggleTarget(agent, checked)}
           />
@@ -618,7 +649,12 @@ export function InstallPanel() {
                 </span>
               )}
               {planError !== null && (
-                <span className="text-destructive text-xs">{t(agentSyncErrorKey(planError))}</span>
+                <span className="text-destructive text-xs">
+                  {t(agentSyncErrorKey(planError))}
+                  {planErrorDetail && (
+                    <span className="text-muted-foreground"> — {planErrorDetail}</span>
+                  )}
+                </span>
               )}
             </div>
 

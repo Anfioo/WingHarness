@@ -13,7 +13,7 @@ use agent_sync_core::assets::{
     AssetKind, AssetMeta, InstalledSelection, install, local, meta, repo, tree,
 };
 use agent_sync_core::materialize::plan::{plan_materialize, plan_materialize_selected};
-use agent_sync_core::materialize::writer::{self, Manifest, TrackedContent};
+use agent_sync_core::materialize::writer::{self, AgentManifest, ManifestKind, TrackedContent};
 use agent_sync_core::model::{AgentId, Frontmatter, Item, ItemKind, Scope};
 use agent_sync_core::store::Store;
 
@@ -213,13 +213,10 @@ fn directory_skill_is_copied_file_by_file_and_recorded() {
             .contains("Search well.")
     );
 
-    let manifest = Manifest::load(&Manifest::path_for_root(
-        &state,
-        AgentId::ClaudeCode,
-        Scope::Project,
-    ))
-    .unwrap();
-    assert!(manifest.owns(
+    let manifest = AgentManifest::load(&state, AgentId::ClaudeCode, "").unwrap();
+    assert!(manifest.owns_in(
+        "",
+        ManifestKind::Skill,
         "skills/web-search/references/notes.md",
         TrackedContent::Whole,
         "reference notes\n"
@@ -625,6 +622,8 @@ fn write_and_delete_asset_tree_only_touch_what_the_manifest_owns() {
         &state,
         AgentId::ClaudeCode,
         Scope::Project,
+        "",
+        AssetKind::Skill,
         relative_dir,
         &files,
     )
@@ -644,13 +643,16 @@ fn write_and_delete_asset_tree_only_touch_what_the_manifest_owns() {
     fs::write(root.join("skills/demo/user.md"), "mine\n").unwrap();
     fs::write(root.join("skills/demo/refs/notes.md"), "edited\n").unwrap();
 
-    let manifest = Manifest::load(&Manifest::path_for_root(
+    let manifest = AgentManifest::load(&state, AgentId::ClaudeCode, "").unwrap();
+    let removed = writer::delete_asset_tree(
+        &root,
         &state,
-        AgentId::ClaudeCode,
-        Scope::Project,
-    ))
+        "",
+        ManifestKind::Skill,
+        relative_dir,
+        &manifest,
+    )
     .unwrap();
-    let removed = writer::delete_asset_tree(&root, &state, relative_dir, &manifest).unwrap();
     assert_eq!(removed, vec!["skills/demo/SKILL.md".to_string()]);
     assert!(!root.join("skills/demo/SKILL.md").exists());
     assert!(
