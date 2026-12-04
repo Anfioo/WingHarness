@@ -143,6 +143,18 @@ untouched through any number of scans. Import does not commit or push; the
 working tree is dirty from the import until the publish, and pull and push
 require the unpublished change to be published or aborted first.
 
+**Project scan** uses the same engine with the project scope. The Decision tab
+switches between **Global** and **Project**; with the project scope selected,
+the project dropdown comes from the registry and only that project's
+project-level directories are read (`.claude/skills`, the project MCP configs,
+and so on). The result is a `ScanIndex` with the same shape, written to
+`<data dir>/agent-sync/scan/<projectId>/index.json` — a different file from the
+global index, so decisions in one scope never touch the other. Decisions and
+import behave identically; a project import writes the candidate into the
+project store's working tree (`repo-<projectId>`), and the candidate's sources
+carry `scope: "project"`. Publishing that imported asset from the project
+assets tab commits it to the project branch.
+
 ### Check
 
 The checker runs per file over the asset's publish set:
@@ -258,6 +270,67 @@ confirmation. The trust record binds the remote, the commit and the digest of
 the planned writes (including MCP objects); any change to one of them asks
 again.
 
+### Project stores
+
+Installing into a project works on a store of its own. The first project
+install creates `<data dir>/agent-sync/repo-<projectId>` as a git worktree of
+the main repository: the worktree starts detached at the main store's HEAD,
+moves to an orphan branch named after the project id, clears the copied files,
+and commits only `.agent-sync-store.json` and `.gitattributes` as
+`chore: initialize project store <projectId>`. The project branch therefore
+carries only the assets that were forked into it, not the main store's history.
+
+- The project id is validated against `[a-z0-9][a-z0-9-]{1,63}` and a reserved
+  branch word; the same check runs when the project is saved and before the
+  store is created.
+- A branch already checked out in another worktree, a branch that exists
+  without a worktree, and a `repo-<projectId>` directory that is not a valid
+  schema 2 store are all explicit errors; the app never guesses or repairs them.
+- An existing valid store is reused; nothing is deleted or recreated.
+
+**Forking** copies each selected asset's publishable files from the main store
+into the project store and commits twice, in this order: the metadata
+(`meta(<type>/<id>): fork v<version>`) and then the asset
+(`<type>(<id>): <subject> (v<version>)`), where `<subject>` is taken from the
+main store's latest asset commit for the same asset (the publisher's trailing
+` (v…)` is dropped) and degrades to `publish` when no such commit exists. The
+forked metadata records, for the first time, `baseGlobalVersion`: the main-store
+version the copy was taken from. `name`, `description`, `remark`,
+`supportedAgents`, `exclude` and `include` are carried over unchanged.
+
+A re-fork follows three rules:
+
+- the project copy already carries the same version and content → `noop`;
+- the main store moved on → the project copy is overwritten with the new
+  version, `baseGlobalVersion` follows it, and the two commits are written
+  again with the main store's current subject;
+- the project copy carries local changes at the same base version → the fork
+  is skipped with the reason; a project edit is never silently overwritten.
+
+After the commits the project branch is pushed to `origin/<projectId>`
+best-effort. A missing remote or a failed push keeps the local commits and the
+outcome records `pushed: false` with the reason — the same `committed_unpushed`
+semantics the global publisher uses.
+
+Project-scoped materialization is isolated per project: the manifests and
+staging snapshots live under `<data dir>/agent-sync/state/projects/<projectId>/`
+(`<agent>.toml`, `staging/...`), so two projects that install the same asset
+never share one manifest. The global ledger still records every project target
+with its `projectId`, and uninstall reads the per-project manifest to prove it
+wrote the file.
+
+The **Project assets** tab shows one project at a time: the worktree path, the
+branch, HEAD, whether the worktree is clean and how many commits are not pushed
+yet, then the project store's asset list (`version`, `baseGlobalVersion`,
+derived state and `supportedAgents`). Each asset row can **Update fork** (the
+re-fork rules above) and **Publish** (the normal two-commit publish with the
+project store as the root and `<state>/projects/<projectId>/` as its staging
+root). Removing a project worktree or branch is deliberately not available yet
+(TODO); the project tab's remove only drops the registry record.
+
+Deletion of a project worktree or branch, automatic re-fork after a main-store
+pull, and promoting a project branch back into the main store are deferred.
+
 ### Uninstall
 
 The **Installed** tab lists every asset in the install ledger, grouped by the
@@ -305,13 +378,17 @@ Everything lives under the configured data directory:
 
 ```text
 <data dir>/agent-sync/
-  repo/                 the git clone
+  repo/                 the main store (a git clone or a local repository)
+  repo-<projectId>/     one worktree per project, on branch <projectId>
   state/                per-agent manifests and publish staging snapshots
+  state/projects/<projectId>/  one project's manifests and staging
+  scan/index.json       the global scan index
+  scan/<projectId>/index.json  one project's scan index
   projects/<id>.local.json  per-project record of the registry
   reports/last-check.json
   global.local.json     machine-local ledger: installed selection, targets,
                         installMap, sourceMap, projects, trust, schedule,
-                        lastSync
+                        lastSync (schema 2)
 ```
 
 `state/` holds the provenance manifests, not the install ledger. There is a
@@ -332,7 +409,9 @@ agentmemory = "whole:…"
 
 A `whole:` value covers the entire file the app wrote; `region:` covers only
 the managed block between `<!-- shaic:begin -->` and `<!-- shaic:end -->` in a
-shared file. MCP entries are keyed by server name and hash the redacted server
+shared file. A project install writes its own manifest under
+`state/projects/<projectId>/<agent>.toml`; the global manifest never records a
+project target, and two projects never share one file. MCP entries are keyed by server name and hash the redacted server
 object (env removed). Uninstall uses these digests to prove the app wrote the
 file and that it was not edited since. Only this shape is read; an older file
 is an error and can simply be removed. The asset, version, destination path
@@ -345,14 +424,16 @@ repository. The scan refreshes it, so it answers "which agent and folder did
 this asset come from" without rescanning to rediscover it.
 
 `global.local.json` is machine-local and is never committed. It is written
-atomically. Only a missing file falls back to the defaults: a present file that
-cannot be parsed (including an older shape with missing fields) is reported as
-an error and left in place, never silently defaulted or moved aside. Its
-`projects` list is the registry the project tab edits. Each registered project
-also gets a record at `<data dir>/agent-sync/projects/<id>.local.json` with its
-immutable id and root; nothing is written into the project directory until an
-install actually targets it. Removing a project deletes that record but leaves
-the project's files alone.
+atomically and only accepts schema 2; a missing file falls back to the defaults,
+while a present file that cannot be parsed (including an older shape or schema
+1) is reported as an error and left in place, never silently defaulted or
+migrated. Its `projects` list is the registry the project tab edits; each record
+carries the project `branch` and, once the store exists, its `worktreePath`.
+Each registered project also gets a record at
+`<data dir>/agent-sync/projects/<id>.local.json` with its immutable id and
+root; nothing is written into the project directory until an install actually
+targets it. Removing a project deletes that record but leaves the project's
+files, worktree and branch alone (TODO).
 
 ## Security
 
@@ -373,9 +454,12 @@ inside the app only; no git hook is installed.
 
 ## Known limitations
 
-- **Project level logic is partial.** The registry, project target and ledger
-  work; project scanning, its branch/worktree and project pull do not exist
-  yet.
+- **Project level logic is partial.** The registry, the project store
+  (worktree and orphan branch), forking, project installation, project
+  scanning/decisions/import, project publishing and the per-project manifests
+  work. Removing a project worktree or branch is not available yet (TODO), a
+  main-store pull does not re-fork automatically, and a project branch cannot
+  be promoted back into the main store.
 - **Deletion is deferred.** A remote deletion, a removed install target and a
   stale file are recorded/displayed but never deleted by an install or pull.
   Only the explicit uninstall removes files or MCP objects.

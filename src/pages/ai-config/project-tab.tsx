@@ -109,6 +109,10 @@ export function ProjectTab() {
         id: draft.id.trim(),
         name: draft.name.trim(),
         root: draft.root.trim(),
+        // The backend fills the branch and worktree path once the project
+        // store is created by the first project install.
+        branch: "",
+        worktreePath: "",
         updatedAt: 0,
       };
       await agentSyncProjectSave(record);

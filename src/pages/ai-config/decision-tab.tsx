@@ -11,11 +11,17 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
+  agentSyncProjectScan,
+  agentSyncProjectScanDecision,
+  agentSyncProjectScanImport,
+  agentSyncProjectScanIndex,
   agentSyncScan,
   agentSyncScanIgnore,
   agentSyncScanImport,
   isAgentSyncError,
+  type AgentSyncActionError,
   type ScanDecision,
+  type ScanIndex,
   type ScanIndexAsset,
   type ScanIndexStatus,
 } from "@/commands";
@@ -38,6 +44,13 @@ import {
 } from "@/components/agent-sync/display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useAgentSyncPage } from "./context";
@@ -78,15 +91,70 @@ function assetLabel(asset: ScanIndexAsset): string {
 
 export function DecisionTab() {
   const { t, language } = useAppTranslation();
-  const { scan, refreshAll } = useAgentSyncPage();
+  const { scan, refreshAll, status } = useAgentSyncPage();
 
+  const [scope, setScope] = useState<"global" | "project">("global");
+  const [projectId, setProjectId] = useState("");
+  const [projectIndex, setProjectIndex] = useState<ScanIndex | null>(null);
+  const [projectLoading, setProjectLoading] = useState(false);
+  const [projectError, setProjectError] = useState<AgentSyncActionError | null>(null);
+  const [projectErrorDetail, setProjectErrorDetail] = useState<string | null>(null);
+  const [projectTicket, setProjectTicket] = useState(0);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [decisionFilter, setDecisionFilter] = useState<DecisionFilter>("all");
   const [scanning, setScanning] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
-  const index = scan.data;
+  const projects = useMemo(() => status.data?.global.projects ?? [], [status.data]);
+  const isProject = scope === "project";
+
+  // Keep a valid project selected while the project scope is active.
+  useEffect(() => {
+    if (projects.length === 0) {
+      if (projectId !== "") setProjectId("");
+      return;
+    }
+    if (!projects.some((project) => project.id === projectId)) {
+      setProjectId(projects[0].id);
+    }
+  }, [projects, projectId]);
+
+  // Load the project index when the project scope or the project changes.
+  // It is a different file from the global index and never mixes with it.
+  useEffect(() => {
+    if (!isProject || projectId === "") return;
+    let disposed = false;
+    setProjectLoading(true);
+    setProjectError(null);
+    setProjectErrorDetail(null);
+    setProjectIndex(null);
+
+    agentSyncProjectScanIndex(projectId)
+      .then((next) => {
+        if (!disposed) setProjectIndex(next);
+      })
+      .catch((cause: unknown) => {
+        if (disposed) return;
+        console.error("Failed to load the project scan index:", cause);
+        setProjectError(isAgentSyncError(cause) ? cause.code : "unknown");
+        setProjectErrorDetail(isAgentSyncError(cause) ? cause.message : null);
+      })
+      .finally(() => {
+        if (!disposed) setProjectLoading(false);
+      });
+
+    return () => {
+      disposed = true;
+    };
+  }, [isProject, projectId, projectTicket]);
+
+  const index = isProject ? projectIndex : scan.data;
+  const indexLoading = isProject ? projectLoading : scan.loading;
+  const indexError = isProject ? projectError : scan.error;
+  const indexErrorDetail = isProject ? projectErrorDetail : scan.errorDetail;
+  const refreshIndex = isProject ? () => setProjectTicket((ticket) => ticket + 1) : scan.refresh;
+  const canScan = !isProject || projectId !== "";
   const assets = useMemo(() => index?.assets ?? [], [index]);
 
   const counts = useMemo(() => {
@@ -168,11 +236,17 @@ export function DecisionTab() {
   };
 
   const runScan = async () => {
+    if (!canScan) return;
     setScanning(true);
 
     try {
-      const next = await agentSyncScan();
-      scan.apply(next);
+      if (isProject) {
+        const next = await agentSyncProjectScan(projectId);
+        setProjectIndex(next);
+      } else {
+        const next = await agentSyncScan();
+        scan.apply(next);
+      }
       toast.success(t("agent-sync.decision.scanned"));
     } catch (cause: unknown) {
       showError(cause);
@@ -182,17 +256,24 @@ export function DecisionTab() {
   };
 
   const importAsset = async (asset: ScanIndexAsset) => {
+    if (isProject && projectId === "") return;
     setBusyKey(assetKey(asset));
 
     try {
-      const outcome = await agentSyncScanImport(asset.kind, asset.id);
+      const outcome = isProject
+        ? await agentSyncProjectScanImport(projectId, asset.kind, asset.id)
+        : await agentSyncScanImport(asset.kind, asset.id);
       toast.success(
         t("agent-sync.decision.importedToast", {
           version: outcome.version,
           files: outcome.files,
         })
       );
-      refreshAll();
+      if (isProject) {
+        setProjectTicket((ticket) => ticket + 1);
+      } else {
+        refreshAll();
+      }
     } catch (cause: unknown) {
       showError(cause);
     } finally {
@@ -201,11 +282,18 @@ export function DecisionTab() {
   };
 
   const ignoreAsset = async (asset: ScanIndexAsset) => {
+    if (isProject && projectId === "") return;
     setBusyKey(assetKey(asset));
 
     try {
-      const next = await agentSyncScanIgnore(asset.kind, asset.id);
-      scan.apply(next);
+      const next = isProject
+        ? await agentSyncProjectScanDecision(projectId, asset.kind, asset.id, "ignore")
+        : await agentSyncScanIgnore(asset.kind, asset.id);
+      if (isProject) {
+        setProjectIndex(next);
+      } else {
+        scan.apply(next);
+      }
       toast.success(t("agent-sync.decision.ignoredToast"));
     } catch (cause: unknown) {
       showError(cause);
@@ -446,7 +534,7 @@ export function DecisionTab() {
         <h2 className="text-sm font-semibold">{t("agent-sync.decision.neverScannedTitle")}</h2>
         <p className="text-muted-foreground text-sm">{t("agent-sync.decision.neverScanned")}</p>
       </div>
-      <Button onClick={() => void runScan()} disabled={scanning}>
+      <Button onClick={() => void runScan()} disabled={scanning || !canScan}>
         <ScanSearch className={scanning ? "animate-spin" : undefined} />
         {scanning ? t("agent-sync.scan.scanning") : t("agent-sync.scan.action")}
       </Button>
@@ -472,6 +560,49 @@ export function DecisionTab() {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={scope}
+            onValueChange={(value) => {
+              setScope(value as "global" | "project");
+              setSelectedKey(null);
+            }}
+          >
+            <SelectTrigger className="h-8 w-32 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="global">{t("agent-sync.decision.scopeGlobal")}</SelectItem>
+              <SelectItem value="project">{t("agent-sync.decision.scopeProject")}</SelectItem>
+            </SelectContent>
+          </Select>
+          {isProject &&
+            (projects.length === 0 ? (
+              <span className="text-muted-foreground text-xs">
+                {t("agent-sync.decision.noProjects")}
+              </span>
+            ) : (
+              <Select
+                value={projectId}
+                onValueChange={(value) => {
+                  setProjectId(value);
+                  setSelectedKey(null);
+                }}
+              >
+                <SelectTrigger className="h-8 w-48 text-xs">
+                  <SelectValue placeholder={t("agent-sync.decision.selectProject")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {projects.map((project) => (
+                    <SelectItem key={project.id} value={project.id}>
+                      {project.name || project.id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ))}
+        </div>
+
         {index !== null && index.assets.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {STATUS_ORDER.map((status) =>
@@ -486,37 +617,37 @@ export function DecisionTab() {
         )}
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={scan.refresh} disabled={scan.loading}>
-            <RefreshCw className={scan.loading ? "animate-spin" : undefined} />
-            {scan.loading ? t("agent-sync.refreshing") : t("agent-sync.common.refresh")}
+          <Button variant="outline" size="sm" onClick={refreshIndex} disabled={indexLoading}>
+            <RefreshCw className={indexLoading ? "animate-spin" : undefined} />
+            {indexLoading ? t("agent-sync.refreshing") : t("agent-sync.common.refresh")}
           </Button>
-          <Button size="sm" onClick={() => void runScan()} disabled={scanning}>
+          <Button size="sm" onClick={() => void runScan()} disabled={scanning || !canScan}>
             <ScanSearch className={scanning ? "animate-spin" : undefined} />
             {scanning ? t("agent-sync.scan.scanning") : t("agent-sync.scan.action")}
           </Button>
         </div>
       </section>
 
-      {scan.error !== null && (
+      {indexError !== null && (
         <section className="border-destructive/40 bg-destructive/5 shrink-0 rounded-lg border px-3 py-2">
           <div className="flex flex-wrap items-center gap-2">
             <AlertTriangle className="text-destructive size-4 shrink-0" />
             <span className="text-destructive min-w-0 flex-1 text-sm">
-              {t(agentSyncErrorKey(scan.error))}
+              {t(agentSyncErrorKey(indexError))}
             </span>
-            <Button variant="outline" size="sm" onClick={scan.refresh} disabled={scan.loading}>
+            <Button variant="outline" size="sm" onClick={refreshIndex} disabled={indexLoading}>
               {t("agent-sync.common.retry")}
             </Button>
           </div>
-          {scan.errorDetail && (
+          {indexErrorDetail && (
             <p className="text-muted-foreground mt-1 font-mono text-xs break-all">
-              {scan.errorDetail}
+              {indexErrorDetail}
             </p>
           )}
         </section>
       )}
 
-      {scan.loading && index === null ? (
+      {indexLoading && index === null ? (
         <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:grid-rows-1">
           <div className="bg-card flex flex-col gap-2 rounded-lg border p-3">
             <Skeleton className="h-8 w-full" />

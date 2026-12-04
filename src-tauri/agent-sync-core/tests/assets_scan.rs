@@ -163,7 +163,7 @@ fn assets_scan_repo_init_clones_and_pushes_the_initial_commit() {
 
 fn sample_global() -> GlobalLocal {
     GlobalLocal {
-        schema: 1,
+        schema: 2,
         remote: Some("git@example.com:me/assets.git".to_string()),
         repo_path: "/data/agent-sync/repo".to_string(),
         installed: InstalledSelection {
@@ -201,7 +201,7 @@ fn assets_scan_local_global_round_trips_and_rejects_incompatible_state() {
 
     let defaults = local::read_global(&path).unwrap();
     assert_eq!(defaults, local::default_global());
-    assert_eq!(defaults.schema, 1);
+    assert_eq!(defaults.schema, 2);
     assert!(!defaults.schedule.enabled);
 
     let value = sample_global();
@@ -222,7 +222,7 @@ fn assets_scan_local_global_round_trips_and_rejects_incompatible_state() {
     // clear error and the file is left on disk for the user to inspect.
     fs::write(
         &path,
-        r#"{"schema":1,"remote":null,"repoPath":"","installed":{"skills":[],"mcp":[],"agents":[]},"installTargets":[],"installMap":[],"trust":[],"schedule":{"enabled":false,"intervalMinutes":0},"lastSync":null}"#,
+        r#"{"schema":2,"remote":null,"repoPath":"","installed":{"skills":[],"mcp":[],"agents":[]},"installTargets":[],"installMap":[],"trust":[],"schedule":{"enabled":false,"intervalMinutes":0},"lastSync":null}"#,
     )
     .unwrap();
     let error = local::read_global(&path).unwrap_err();
@@ -231,11 +231,23 @@ fn assets_scan_local_global_round_trips_and_rejects_incompatible_state() {
         path.is_file(),
         "incompatible local state must not be moved aside"
     );
+
+    // Schema 1 predates the project store fields and is refused, not migrated.
+    let mut old = serde_json::to_value(sample_global()).unwrap();
+    old["schema"] = serde_json::json!(1);
+    fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+    let error = local::read_global(&path).unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::RepoSchemaUnsupported);
+    assert!(
+        error.message.contains("schema 2"),
+        "unexpected message: {}",
+        error.message
+    );
 }
 
 fn sample_project(root: &Path) -> ProjectLocal {
     ProjectLocal {
-        schema: 1,
+        schema: 2,
         project_id: "demo".to_string(),
         project_root: root.display().to_string(),
         remote: None,

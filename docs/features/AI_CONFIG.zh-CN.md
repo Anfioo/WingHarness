@@ -109,6 +109,14 @@ Claude Code → `["claude-code", "codex"]`），而不只是胜出者。已有�
 只有入库会写仓库工作区，反复扫描不会弄脏仓库。入库不提交、不推送；从入库到发布
 之间工作区是未发布状态，拉取与推送需要先发布或放弃这些改动。
 
+**项目扫描**使用同一引擎的项目作用域。决策标签可在**全局**与**项目**之间切换；
+选择项目作用域后，项目下拉来自注册表，只读取该项目的项目级目录（`.claude/skills`、
+项目级 MCP 配置等）。结果是与全局同构的 `ScanIndex`，写到
+`<数据目录>/agent-sync/scan/<projectId>/index.json`——与全局索引是两个不同的文件，
+一个作用域的决策不会影响另一个。决策与入库行为一致；项目入库把候选写进项目库
+（`repo-<projectId>`）的工作区，候选来源带 `scope: "project"`。入库后的资产可以在
+项目资产标签中发布到项目分支。
+
 ### 检查
 
 检查器对资产的发布集逐文件运行：
@@ -194,6 +202,51 @@ Claude Code → `["claude-code", "codex"]`），而不只是胜出者。已有�
 仓库有远端时，首次安装到新 commit 会要求确认。信任记录绑定远端、commit 与本次计划
 写入的摘要（含 MCP 对象）；三者任一变化都会再次询问。
 
+### 项目库
+
+安装到项目时使用项目自己的库。首次项目安装会在
+`<数据目录>/agent-sync/repo-<projectId>` 创建主仓库的一个 git worktree：工作树先以
+detached 方式停在主库 HEAD，随后切到以项目 ID 命名的孤儿分支，清空复制来的文件，
+只提交 `.agent-sync-store.json` 与 `.gitattributes`，消息为
+`chore: initialize project store <projectId>`。因此项目分支只携带 fork 进来的资产，
+不包含主库历史。
+
+- 项目 ID 必须匹配 `[a-z0-9][a-z0-9-]{1,63}` 且不是保留的分支名；保存项目时与创建
+  项目库前都会校验。
+- 分支已被其它 worktree 占用、分支存在但没有 worktree、或 `repo-<projectId>` 不是
+  合法的 schema 2 库，都会明确报错；应用不会猜测或自动修复。
+- 已存在的合法项目库直接复用，不删除、不重建。
+
+**Fork** 按主库元数据的 `files[]` 把所选资产的可发布文件逐字节复制进项目库，并顺序
+产生两个提交：先是元数据（`meta(<type>/<id>): fork v<版本>`），再是资产
+（`<type>(<id>): <subject> (v<版本>)`）。`<subject>` 取自该资产在主库中最新的资产
+提交主题（去掉发布器追加的 ` (v…)`），找不到时退化为 `publish`。fork 后的元数据首次
+写入 `baseGlobalVersion`，记录来源的主库版本；`name`、`description`、`remark`、
+`supportedAgents`、`exclude` 与 `include` 原样带过来。
+
+重新 fork 遵循三条规则：
+
+- 项目副本已是同一版本且内容相同 → `noop`；
+- 主库已前进 → 用新版本覆盖项目副本，`baseGlobalVersion` 跟随更新，并按主库当前主题
+  重新写两个提交；
+- 项目副本在同一基础版本上存在本机改动 → 跳过并给出原因，绝不静默覆盖项目改动。
+
+提交后尽力推送到 `origin/<projectId>`。没有远端或推送失败时保留本地提交，结果中记录
+`pushed: false` 与原因——与全局发布器的 `committed_unpushed` 语义一致。
+
+项目作用域的物化按项目隔离：manifest 与暂存快照位于
+`<数据目录>/agent-sync/state/projects/<projectId>/`（`<agent>.toml`、`staging/...`），
+两个安装同一资产的项目不会共用一个 manifest。全局账本仍以 `projectId` 记录每个项目
+目标；卸载时会读取项目 manifest 来证明文件是应用写的。
+
+**项目资产**标签一次展示一个项目：worktree 路径、分支、HEAD、工作树是否干净、还有
+多少提交未推送，以及项目库的资产列表（`version`、`baseGlobalVersion`、派生状态与
+`supportedAgents`）。每行资产可以**更新 fork**（上述重新 fork 规则）和**发布**
+（以项目库为根的常规两段提交，暂存目录为 `<state>/projects/<projectId>/`）。删除
+项目 worktree 或分支暂不提供（TODO）；项目标签的移除只删除注册表记录。
+
+删除项目 worktree / 分支、主库拉取后自动 re-fork、以及把项目分支提升回主库都延后。
+
 ### 卸载
 
 **已安装**标签按全局目标与项目分组列出安装账本里的全部资产（项目组显示登记的根目录），
@@ -229,12 +282,16 @@ Claude Code → `["claude-code", "codex"]`），而不只是胜出者。已有�
 
 ```text
 <数据目录>/agent-sync/
-  repo/                 git 克隆
+  repo/                 主库（git 克隆或本地仓库）
+  repo-<projectId>/     每个项目一个 worktree，位于分支 <projectId>
   state/                按 agent 的 manifest 与发布暂存快照
+  state/projects/<projectId>/  单个项目的 manifest 与暂存
+  scan/index.json       全局扫描索引
+  scan/<projectId>/index.json  单个项目的扫描索引
   projects/<id>.local.json  注册表中每个项目的记录
   reports/last-check.json
   global.local.json     本机账本：已安装选择集、目标、installMap、sourceMap、
-                        projects、信任、定时、lastSync
+                        projects、信任、定时、lastSync（schema 2）
 ```
 
 `state/` 是来源/删除授权记录，不是安装账本。每个 agent 一个文件，按目标和资产类型分组：
@@ -252,6 +309,9 @@ agentmemory = "whole:…"
 "skills/shadcn/SKILL.md" = "whole:…"
 ```
 
+项目安装把自己的 manifest 写在 `state/projects/<projectId>/<agent>.toml`；全局
+manifest 永不记录项目目标，两个项目也永不共用一个文件。
+
 `whole:` 是应用写过的整文件摘要，`region:` 是共享文件里
 `<!-- shaic:begin -->` 与 `<!-- shaic:end -->` 之间受管块的摘要。MCP 条目按 server
 名记录，摘要排除 `env`。卸载时用这些摘要证明文件确实是应用写的、且没有被手改。
@@ -263,12 +323,13 @@ agentmemory = "whole:…"
 本机，绝不写进仓库。扫描会刷新它，因此不用重新发现就能回答「这个资产来自哪个
 agent、哪个文件夹」。
 
-`global.local.json` 是本机文件，永不提交。它原子写入；只有文件缺失时才使用默认值，
-存在但无法解析（包括缺少字段的旧形态）会明确报错并保留原文件，不会被静默默认化或
-移到一边。其中的 `projects` 是项目标签维护的注册表。每个登记项目还会在
+`global.local.json` 是本机文件，永不提交。它原子写入，只接受 schema 2；只有文件
+缺失时才使用默认值，存在但无法解析（包括旧形态或 schema 1）会明确报错并保留原文件，
+不会被静默默认化或迁移。其中的 `projects` 是项目标签维护的注册表；每条记录带项目
+`branch`，项目库创建后还带 `worktreePath`。每个登记项目还会在
 `<数据目录>/agent-sync/projects/<id>.local.json` 有一个记录，保存不可变 ID 与根目录；
-在真正安装到该项目之前，不会往项目目录里写任何东西。移除项目会删除该记录，但不会
-动项目里的文件。
+在真正安装到该项目之前，不会往项目目录里写任何东西。移除项目只删除该记录，不动项目
+里的文件、worktree 与分支（TODO）。
 
 ## 安全
 
@@ -284,8 +345,9 @@ agent、哪个文件夹」。
 
 ## 已知限制
 
-- **项目级逻辑只做了一部分**：注册表、项目目标与账本可用；项目扫描、项目分支 /
-  worktree 与项目拉取尚未实现。
+- **项目级逻辑只做了一部分**：注册表、项目库（worktree 与孤儿分支）、fork、项目
+  安装、项目扫描/决策/入库、项目发布与按项目 manifest 均可用；删除项目 worktree 或
+  分支暂未提供（TODO），主库拉取不会自动 re-fork，项目分支也不能提升回主库。
 - **删除推迟**：远端删除、target 移除与 stale 文件只会被记录/展示，安装或拉取不会
   删除它们；只有显式卸载会删除文件或 MCP 对象。
 - **MCP 凭据原样写入**：本轮 `env` / secret 值不进入 vault、不做脱敏或 agent 原生

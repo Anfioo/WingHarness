@@ -1268,6 +1268,24 @@ pub fn apply_install(
     local: &mut GlobalLocal,
     trust: Option<&TrustEntry>,
 ) -> Result<InstallOutcome> {
+    apply_install_in(store_root, state_root, state_root, plan, local, trust)
+}
+
+/// As [`apply_install`], with an explicit manifest root.
+///
+/// The ledger (`global.local.json`) always derives from the canonical
+/// `state_root`; the materialization manifests and staging live under
+/// `manifest_root`. A project install passes
+/// `<data dir>/agent-sync/state/projects/<projectId>`, so two projects that
+/// install the same asset never share one manifest.
+pub fn apply_install_in(
+    store_root: &Path,
+    state_root: &Path,
+    manifest_root: &Path,
+    plan: &InstallPlan,
+    local: &mut GlobalLocal,
+    trust: Option<&TrustEntry>,
+) -> Result<InstallOutcome> {
     let mut outcome = InstallOutcome {
         installed: Vec::new(),
         warnings: plan.warnings.clone(),
@@ -1298,7 +1316,7 @@ pub fn apply_install(
 
     apply_directory_groups(
         store_root,
-        state_root,
+        manifest_root,
         plan,
         &mut assets,
         &mut written,
@@ -1306,7 +1324,7 @@ pub fn apply_install(
     )?;
     apply_single_writes(
         store_root,
-        state_root,
+        manifest_root,
         plan,
         &mut assets,
         &mut written,
@@ -1316,7 +1334,7 @@ pub fn apply_install(
     // MCP is the same lifecycle: write shared config objects, record their
     // provenance in the v2 manifest and return their install-map targets.
     let mcp_entries =
-        crate::assets::mcp_install::apply_mcp_writes(store_root, state_root, plan, &mut outcome)?;
+        crate::assets::mcp_install::apply_mcp_writes(store_root, manifest_root, plan, &mut outcome)?;
 
     // Build the install-map entries, resolving each asset's version and
     // content digest from the repository metadata one final time.

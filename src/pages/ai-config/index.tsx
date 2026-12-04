@@ -9,6 +9,7 @@ import { AgentSyncPageProvider, useAgentSyncPage } from "./context";
 import { DecisionTab } from "./decision-tab";
 import { GlobalTab } from "./global-tab";
 import { InstallTab } from "./install-tab";
+import { ProjectAssetsTab } from "./project-assets-tab";
 import { ProjectTab } from "./project-tab";
 import { UninstallTab } from "./uninstall-tab";
 
@@ -73,6 +74,7 @@ function AiConfigContent() {
             <TabsTrigger value="global">{t("agent-sync.tabs.global")}</TabsTrigger>
             <TabsTrigger value="install">{t("agent-sync.tabs.install")}</TabsTrigger>
             <TabsTrigger value="project">{t("agent-sync.tabs.project")}</TabsTrigger>
+            <TabsTrigger value="project-assets">{t("agent-sync.tabs.projectAssets")}</TabsTrigger>
             <TabsTrigger value="decision">
               {t("agent-sync.tabs.decision")}
               {pendingDecisions > 0 && (
@@ -95,6 +97,10 @@ function AiConfigContent() {
 
           <TabsContent value="project" className="min-h-0 flex-1 overflow-y-auto">
             <ProjectTab />
+          </TabsContent>
+
+          <TabsContent value="project-assets" className="min-h-0 flex-1 overflow-y-auto">
+            <ProjectAssetsTab />
           </TabsContent>
 
           <TabsContent value="decision" className="flex min-h-0 flex-1 flex-col">

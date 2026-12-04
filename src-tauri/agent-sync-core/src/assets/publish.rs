@@ -555,7 +555,11 @@ pub fn push_only(root: &Path) -> Result<PushOutcome> {
 /// the working tree, so the version being bumped must come from HEAD — not
 /// from the scanned working copy — or a normal edit would republish under the
 /// old version.
-fn read_head_meta(root: &Path, kind: AssetKind, id: &str) -> Result<Option<AssetMeta>> {
+pub(crate) fn read_head_meta(
+    root: &Path,
+    kind: AssetKind,
+    id: &str,
+) -> Result<Option<AssetMeta>> {
     if git::rev_parse(root, "HEAD").is_err() {
         return Ok(None);
     }

@@ -248,6 +248,50 @@ pub fn import_candidate(
     kind: AssetKind,
     id: &str,
 ) -> Result<ScanImportOutcome> {
+    let home = crate::platform::home_dir().ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            "no home directory on this machine — the global sources cannot be re-read",
+        )
+    })?;
+    import_from(
+        store_root,
+        crate::model::Scope::Global,
+        &home,
+        index_path,
+        kind,
+        id,
+    )
+}
+
+/// Import one indexed candidate of a *project* scan into the store working
+/// tree. Same verification and write path as [`import_candidate`]; the source
+/// is re-read from the project root instead of the home directory.
+pub fn import_project_candidate(
+    store_root: &Path,
+    project_root: &Path,
+    index_path: &Path,
+    kind: AssetKind,
+    id: &str,
+) -> Result<ScanImportOutcome> {
+    import_from(
+        store_root,
+        crate::model::Scope::Project,
+        project_root,
+        index_path,
+        kind,
+        id,
+    )
+}
+
+fn import_from(
+    store_root: &Path,
+    scope: crate::model::Scope,
+    base: &Path,
+    index_path: &Path,
+    kind: AssetKind,
+    id: &str,
+) -> Result<ScanImportOutcome> {
     repo::ensure_openable(store_root)?;
     let index = scan_index::read_index(index_path)?.ok_or_else(|| {
         not_found(format!(
@@ -293,7 +337,7 @@ pub fn import_candidate(
         .sources
         .iter()
         .find(|source| source.agent == entry.winner);
-    let (candidates, _) = scan::discover_candidates();
+    let (candidates, _) = scan::discover_candidates(scope, base);
     let source = candidates
         .iter()
         .find(|candidate| {

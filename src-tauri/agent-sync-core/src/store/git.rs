@@ -589,6 +589,15 @@ pub fn rm_paths(root: &Path, paths: &[String]) -> Result<()> {
     Ok(())
 }
 
+/// Empty the index and the working tree of the whole checkout (`git rm -rf .`).
+/// The project-store creation runs this inside a fresh worktree, whose files
+/// are all copies of the main store's HEAD; the main store itself is never
+/// touched.
+pub fn rm_all(root: &Path) -> Result<()> {
+    run_git(root, &["rm", "-r", "-f", "-q", "--ignore-unmatch", "--", "."])?;
+    Ok(())
+}
+
 /// Whether `paths` have staged changes. Exit code 1 from `diff --cached
 /// --quiet` means "yes", which is a result rather than a failure.
 fn has_staged_changes(root: &Path, paths: &[String]) -> Result<bool> {
@@ -774,6 +783,69 @@ pub fn checkout_paths(root: &Path, paths: &[String]) -> Result<()> {
 pub fn push_only(root: &Path) -> Result<()> {
     let branch = current_branch(root)?;
     push(root, &branch)
+}
+
+/// Add a detached worktree of `root` at `path`. The worktree checks out the
+/// main repository's current HEAD without taking any branch, which is the
+/// starting point for an orphan project branch.
+pub fn worktree_add_detached(root: &Path, path: &Path) -> Result<()> {
+    let target = path.to_string_lossy().into_owned();
+    run_git(root, &["worktree", "add", "--detach", "--", &target])?;
+    Ok(())
+}
+
+/// Every branch checked out in any worktree of `root`, from the porcelain
+/// listing. Git refuses to check out the same branch twice, so callers use
+/// this to report "branch already in use" before attempting a checkout.
+pub fn worktree_branches(root: &Path) -> Result<Vec<String>> {
+    let output = run_git(root, &["worktree", "list", "--porcelain"])?;
+    let mut branches = Vec::new();
+    for line in output.lines() {
+        if let Some(branch) = line.strip_prefix("branch ") {
+            let branch = branch
+                .strip_prefix("refs/heads/")
+                .unwrap_or(branch)
+                .to_string();
+            if !branch.is_empty() {
+                branches.push(branch);
+            }
+        }
+    }
+    Ok(branches)
+}
+
+/// Whether the local branch `refs/heads/<branch>` exists in `root`.
+pub fn local_branch_exists(root: &Path, branch: &str) -> Result<bool> {
+    reject_flaglike(branch, "branch")?;
+    let target = format!("refs/heads/{branch}");
+    Ok(run_git(root, &["rev-parse", "--verify", "--quiet", &target]).is_ok())
+}
+
+/// Start an orphan branch: `HEAD` moves to an unborn `branch` while the index
+/// and the working tree keep their current content. Callers clear both before
+/// the first commit so the branch's history starts from a single root commit.
+pub fn checkout_orphan(root: &Path, branch: &str) -> Result<()> {
+    reject_flaglike(branch, "branch")?;
+    // `checkout --orphan` does not accept a `--` separator: the next argument
+    // is always the new branch, and an optional start point may follow.
+    run_git(root, &["checkout", "--orphan", branch])?;
+    Ok(())
+}
+
+/// The subject line of the most recent commit whose message contains
+/// `pattern`, or `None` when nothing matches. The fork path uses it to carry
+/// the upstream asset's subject into the forked asset commit.
+pub fn log_latest_subject(root: &Path, pattern: &str) -> Result<Option<String>> {
+    let output = run_git(
+        root,
+        &["log", "--no-color", "--format=%s", "--grep", pattern, "-n", "1"],
+    )?;
+    let subject = output.trim();
+    if subject.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(subject.to_string()))
+    }
 }
 
 #[cfg(test)]

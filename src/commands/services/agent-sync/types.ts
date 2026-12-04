@@ -206,7 +206,47 @@ export type ProjectRecord = {
   id: string;
   name: string;
   root: string;
+  /** The project store branch; the id itself. */
+  branch: string;
+  /** The project store worktree directory, once it has been created. */
+  worktreePath: string;
   updatedAt: number;
+};
+
+/** The status card of one project store (`repo-<projectId>`). */
+export type ProjectStoreStatus = {
+  projectId: string;
+  path: string;
+  initialized: boolean;
+  branch: string;
+  head: string | null;
+  clean: boolean;
+  /** Commits that have not reached `origin/<branch>` yet. */
+  commitsAhead: number;
+  remote: string | null;
+};
+
+/** One row of the project store's asset list. */
+export type ProjectAssetSummary = {
+  kind: AssetKind;
+  id: string;
+  name: string;
+  version: string;
+  /** The main-store version this fork was taken from. */
+  baseGlobalVersion: string | null;
+  state: AssetState;
+  supportedAgents: string[];
+};
+
+/** The result of one fork (install-time or explicit re-fork). */
+export type ForkOutcome = {
+  kind: AssetKind;
+  id: string;
+  /** `created`, `updated`, `noop` or `skipped`. */
+  action: string;
+  version: string | null;
+  pushed: boolean;
+  message: string;
 };
 
 export type GlobalLocal = {
