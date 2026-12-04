@@ -19,10 +19,21 @@ const agentSync = {
     refresh: "Refresh",
     retry: "Retry",
   },
+  preview: {
+    title: "File preview",
+    tabContent: "Content",
+    tabDiff: "Changes",
+    loading: "Loading…",
+    loadFailed: "Could not load the file.",
+    binaryUnsupported: "This file is binary or is not valid UTF-8 text.",
+    fileTooLarge: "This file is too large to preview here.",
+    noCommittedDiff: "This file has no committed diff.",
+  },
   tabs: {
     global: "Assets",
     install: "Install",
     project: "Projects",
+    projectAssets: "Project assets",
     decision: "Decision",
     uninstall: "Installed",
     check: "Check report",
@@ -58,6 +69,30 @@ const agentSync = {
     removeConfirmTitle: "Remove this project?",
     removeConfirmDescription:
       "The registry entry for {{name}} is removed. Files already installed into the project are left in place.",
+  },
+  projectAssets: {
+    title: "Project assets",
+    description:
+      "Each project gets its own store: a worktree of the main repository on a branch named after the project. Assets are forked from the main store and pushed to that branch.",
+    project: "Project",
+    selectProject: "Select a project",
+    noProjects: "No projects registered yet. Add one in the projects tab.",
+    notInitialized: "The project store does not exist yet",
+    notInitializedHint:
+      "Install an asset into this project from the install tab; the store is created on the first install.",
+    branch: "Branch",
+    head: "HEAD",
+    clean: "Clean",
+    dirty: "Uncommitted changes",
+    ahead: "{{count}} unpushed",
+    noRemote: "The main repository has no remote, so the project branch stays local.",
+    push: "Push branch",
+    pushed: "The project branch was pushed.",
+    pushFailed: "The project branch could not be pushed.",
+    uninstallUnavailable:
+      "Uninstalling project assets is not available from here yet; use the Installed tab.",
+    todoDelete:
+      "TODO: removing a project worktree or branch is not available yet; remove it with plain git.",
   },
   repo: {
     remote: "Remote",
@@ -97,6 +132,7 @@ const agentSync = {
     fileCount: "{{count}} files",
     fileList: "Files ({{count}})",
     files: "Files",
+    previewHint: "View file content and diff",
     search: "Search assets…",
     filterAll: "All",
     noResults: "No asset matches the search.",
@@ -176,6 +212,8 @@ const agentSync = {
     lastScan: "Last scan: {{time}}",
     neverScanned: "This machine has not been scanned yet.",
     neverScannedTitle: "No scan index yet",
+    noProjects: "No projects registered yet.",
+    selectProject: "Select a project",
     scanned: "Scan finished.",
     pendingCount: "{{count}} awaiting a decision",
     candidates: "Candidates",
@@ -204,6 +242,7 @@ const agentSync = {
     scopeProject: "project",
     changes: "File changes",
     noChanges: "No file changes.",
+    viewFile: "View file",
     showFiles: "Show candidate files",
     change: {
       added: "added",

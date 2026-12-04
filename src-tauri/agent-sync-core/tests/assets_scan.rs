@@ -25,6 +25,7 @@ use agent_sync_core::assets::{
     GlobalSourceRef, InstalledSelection, ProjectLocal, PublishRequest, ScanIndexStatus,
     ScheduleSettings, local, meta, publish, repo, scan, scan_import,
 };
+use agent_sync_core::model::Scope;
 
 fn init_git(dir: &Path) {
     let status = Command::new("git")
@@ -163,7 +164,7 @@ fn assets_scan_repo_init_clones_and_pushes_the_initial_commit() {
 
 fn sample_global() -> GlobalLocal {
     GlobalLocal {
-        schema: 1,
+        schema: 2,
         remote: Some("git@example.com:me/assets.git".to_string()),
         repo_path: "/data/agent-sync/repo".to_string(),
         installed: InstalledSelection {
@@ -201,7 +202,7 @@ fn assets_scan_local_global_round_trips_and_rejects_incompatible_state() {
 
     let defaults = local::read_global(&path).unwrap();
     assert_eq!(defaults, local::default_global());
-    assert_eq!(defaults.schema, 1);
+    assert_eq!(defaults.schema, 2);
     assert!(!defaults.schedule.enabled);
 
     let value = sample_global();
@@ -222,7 +223,7 @@ fn assets_scan_local_global_round_trips_and_rejects_incompatible_state() {
     // clear error and the file is left on disk for the user to inspect.
     fs::write(
         &path,
-        r#"{"schema":1,"remote":null,"repoPath":"","installed":{"skills":[],"mcp":[],"agents":[]},"installTargets":[],"installMap":[],"trust":[],"schedule":{"enabled":false,"intervalMinutes":0},"lastSync":null}"#,
+        r#"{"schema":2,"remote":null,"repoPath":"","installed":{"skills":[],"mcp":[],"agents":[]},"installTargets":[],"installMap":[],"trust":[],"schedule":{"enabled":false,"intervalMinutes":0},"lastSync":null}"#,
     )
     .unwrap();
     let error = local::read_global(&path).unwrap_err();
@@ -231,11 +232,23 @@ fn assets_scan_local_global_round_trips_and_rejects_incompatible_state() {
         path.is_file(),
         "incompatible local state must not be moved aside"
     );
+
+    // Schema 1 predates the project store fields and is refused, not migrated.
+    let mut old = serde_json::to_value(sample_global()).unwrap();
+    old["schema"] = serde_json::json!(1);
+    fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+    let error = local::read_global(&path).unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::RepoSchemaUnsupported);
+    assert!(
+        error.message.contains("schema 2"),
+        "unexpected message: {}",
+        error.message
+    );
 }
 
 fn sample_project(root: &Path) -> ProjectLocal {
     ProjectLocal {
-        schema: 1,
+        schema: 2,
         project_id: "demo".to_string(),
         project_root: root.display().to_string(),
         remote: None,
@@ -551,7 +564,6 @@ fn assets_scan_scan_reports_changed_and_then_unchanged() {
             exclude: Vec::new(),
             include: Vec::new(),
             created_at: 1,
-            updated_at: 1,
             base_global_version: None,
             supported_agents: Vec::new(),
             large_files: Vec::new(),
@@ -719,7 +731,6 @@ fn assets_scan_scan_skips_a_tombstoned_asset() {
         "exclude": [],
         "include": [],
         "createdAt": 0,
-        "updatedAt": 0,
         "baseGlobalVersion": null,
         "supportedAgents": [],
         "largeFiles": []
@@ -844,4 +855,129 @@ AGENTMEMORY_URL = "http://localhost:3111"
         .find(|asset| asset.kind == AssetKind::Skill && asset.id == "shared")
         .expect("shared should be indexed");
     assert!(skill.conflicts.is_empty());
+}
+
+#[test]
+fn candidate_file_content_reads_global_and_project_sources_and_reports_errors() {
+    let _env = lock_scan_env();
+    let home = tempfile::tempdir().unwrap();
+    unsafe {
+        std::env::set_var("HOME", home.path());
+        std::env::set_var("XDG_CONFIG_HOME", home.path().join(".config"));
+    }
+
+    // --- global scope: a skill under the fake home ---
+    let global_skill = home.path().join(".claude/skills/global-skill");
+    fs::create_dir_all(&global_skill).unwrap();
+    fs::write(
+        global_skill.join("SKILL.md"),
+        "---\nname: global-skill\n---\n\nGlobal body.\n",
+    )
+    .unwrap();
+    let content = scan::candidate_file_content(
+        Scope::Global,
+        home.path(),
+        AssetKind::Skill,
+        "global-skill",
+        "SKILL.md",
+    )
+    .unwrap();
+    assert!(content.contains("Global body."), "{content}");
+
+    // --- project scope: a skill and an MCP server ---
+    let project = tempfile::tempdir().unwrap();
+    let project_skill = project.path().join(".claude/skills/project-skill");
+    fs::create_dir_all(&project_skill).unwrap();
+    fs::write(
+        project_skill.join("SKILL.md"),
+        "---\nname: project-skill\n---\n\nProject body.\n",
+    )
+    .unwrap();
+    let content = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Skill,
+        "project-skill",
+        "SKILL.md",
+    )
+    .unwrap();
+    assert!(content.contains("Project body."), "{content}");
+
+    fs::write(
+        project.path().join(".mcp.json"),
+        r#"{"mcpServers":{"demo-tool":{"command":"npx","args":["-y","demo"]}}}"#,
+    )
+    .unwrap();
+    let mcp = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Mcp,
+        "demo-tool",
+        "demo-tool.toml",
+    )
+    .unwrap();
+    assert!(mcp.contains("command = \"npx\""), "{mcp}");
+    assert!(!mcp.contains("scope ="), "scope is source-local: {mcp}");
+    assert!(!mcp.contains("agents ="), "agents are source-local: {mcp}");
+
+    // --- missing candidate ---
+    let error = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Skill,
+        "does-not-exist",
+        "SKILL.md",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::AssetNotFound);
+
+    // --- missing file inside an existing candidate ---
+    let error = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Skill,
+        "project-skill",
+        "notes.md",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::AssetNotFound);
+
+    // --- a file that is not UTF-8 text ---
+    fs::write(project_skill.join("blob.bin"), [0xff, 0xfe, 0xfd]).unwrap();
+    let error = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Skill,
+        "project-skill",
+        "blob.bin",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::InvalidInput);
+    assert!(error.message.contains("UTF-8"), "{}", error.message);
+
+    // --- a candidate file above the preview limit (the serialized MCP file) ---
+    let huge = "x".repeat(5 * 1024 * 1024 + 64);
+    fs::write(
+        project.path().join(".mcp.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "mcpServers": {
+                "huge-tool": {
+                    "command": "npx",
+                    "env": { "BIG": huge }
+                }
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let error = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Mcp,
+        "huge-tool",
+        "huge-tool.toml",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::InvalidInput);
+    assert!(error.message.contains("preview limit"), "{}", error.message);
 }

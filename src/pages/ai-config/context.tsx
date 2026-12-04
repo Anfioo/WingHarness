@@ -68,8 +68,10 @@ export type AgentSyncPageState = {
   /** The assets picked in the install tab; survives switching tabs. */
   installSelection: AssetSummary[];
   setInstallSelection: Dispatch<SetStateAction<AssetSummary[]>>;
+  /** The project the install tab should preselect; `null` leaves the scope alone. */
+  installProjectId: string | null;
   /** Switches to the install tab with the given assets preselected. */
-  openInstall: (selection: AssetSummary[]) => void;
+  openInstall: (selection: AssetSummary[], projectId?: string) => void;
 };
 
 const AgentSyncPageContext = createContext<AgentSyncPageState | null>(null);
@@ -89,12 +91,14 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
   const [activity, setActivity] = useState<string | null>(null);
   const [tab, setTab] = useState("global");
   const [installSelection, setInstallSelection] = useState<AssetSummary[]>([]);
+  const [installProjectId, setInstallProjectId] = useState<string | null>(null);
 
   const scanRefresh = useCallback(() => setScanTicket((ticket) => ticket + 1), []);
 
   const openInstall = useCallback(
-    (selection: AssetSummary[]) => {
+    (selection: AssetSummary[], projectId?: string) => {
       setInstallSelection(selection);
+      setInstallProjectId(projectId ?? null);
       setTab("install");
       // The plan and the project list read the status; make it fresh.
       refreshStatus();
@@ -182,9 +186,20 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
       setTab,
       installSelection,
       setInstallSelection,
+      installProjectId,
       openInstall,
     }),
-    [activity, assets, installSelection, openInstall, refreshAll, scan, status, tab]
+    [
+      activity,
+      assets,
+      installProjectId,
+      installSelection,
+      openInstall,
+      refreshAll,
+      scan,
+      status,
+      tab,
+    ]
   );
 
   return <AgentSyncPageContext.Provider value={value}>{children}</AgentSyncPageContext.Provider>;

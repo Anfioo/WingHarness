@@ -25,7 +25,6 @@ fn server(name: &str) -> McpServer {
             "LOG_LEVEL".to_string(),
             EnvValue::Literal("debug".to_string()),
         )]),
-        vec![Scope::Project],
     )
     .unwrap()
 }
@@ -153,7 +152,6 @@ fn mcp_hardening_missing_dir_symlink_escape_bad_shape_and_noop() {
                     secret: "shaic-test-secret-never-set-9f2c".to_string(),
                 },
             )]),
-            vec![Scope::Project],
         )
         .unwrap();
         store.save_mcp_server(&secret_server).unwrap();
@@ -194,7 +192,6 @@ fn mcp_hardening_missing_dir_symlink_escape_bad_shape_and_noop() {
                     secret: "shaic-test-secret-never-set-leaky".to_string(),
                 },
             )]),
-            vec![Scope::Project],
         )
         .unwrap();
         store.save_mcp_server(&secret_server).unwrap();
@@ -273,7 +270,6 @@ fn mcp_hardening_missing_dir_symlink_escape_bad_shape_and_noop() {
             "npx".to_string(),
             vec!["-y".to_string()],
             BTreeMap::new(),
-            vec![Scope::Global],
         )
         .unwrap();
         store.save_mcp_server(&global_server).unwrap();

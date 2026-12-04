@@ -115,7 +115,6 @@ fn opencode_materialize_and_reconcile() {
                 "npx".to_string(),
                 vec!["-y".to_string(), "@playwright/mcp@latest".to_string()],
                 BTreeMap::new(),
-                vec![Scope::Project],
             )
             .unwrap(),
         )
@@ -168,7 +167,6 @@ fn opencode_materialize_and_reconcile() {
                 "npx".to_string(),
                 vec!["-y".to_string(), "xdg-tool".to_string()],
                 BTreeMap::new(),
-                vec![Scope::Global],
             )
             .unwrap(),
         )

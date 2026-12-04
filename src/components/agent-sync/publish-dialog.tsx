@@ -6,10 +6,7 @@ import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
-  agentSyncCheck,
   agentSyncErrorKey,
-  agentSyncPublish,
-  agentSyncPush,
   isAgentSyncError,
   type AgentSyncActionError,
   type AssetSummary,
@@ -17,6 +14,7 @@ import {
   type CheckReport,
   type PublishOutcome,
   type PublishRequest,
+  type PushOutcome,
 } from "@/commands";
 import { CheckReport as CheckReportView } from "@/components/agent-sync/check-report";
 import { Button } from "@/components/ui/button";
@@ -40,10 +38,18 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 
+/** The store the dialog publishes into: global or one project store. */
+export type PublishBackend = {
+  check: (request: PublishRequest) => Promise<CheckReport>;
+  publish: (request: PublishRequest) => Promise<PublishOutcome>;
+  push: () => Promise<PushOutcome>;
+};
+
 export type PublishDialogProps = {
   asset: AssetSummary | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  backend: PublishBackend;
   /** Called after a commit or an abort so the page refreshes its data. */
   onChanged: () => void;
 };
@@ -77,7 +83,13 @@ function nextVersion(version: string, bump: Bump): string {
   return `${major}.${minor}.${patch}`;
 }
 
-export function PublishDialog({ asset, open, onOpenChange, onChanged }: PublishDialogProps) {
+export function PublishDialog({
+  asset,
+  open,
+  onOpenChange,
+  backend,
+  onChanged,
+}: PublishDialogProps) {
   const { t } = useAppTranslation();
   const [subject, setSubject] = useState("");
   const [bump, setBump] = useState<Bump>("patch");
@@ -141,7 +153,7 @@ export function PublishDialog({ asset, open, onOpenChange, onChanged }: PublishD
     setConfirmWarnings(false);
 
     try {
-      const next = await agentSyncCheck(buildRequest());
+      const next = await backend.check(buildRequest());
       setReport(next);
     } catch (cause: unknown) {
       setReport(null);
@@ -158,7 +170,7 @@ export function PublishDialog({ asset, open, onOpenChange, onChanged }: PublishD
     setPublishError(null);
 
     try {
-      const result = await agentSyncPublish(buildRequest());
+      const result = await backend.publish(buildRequest());
       setOutcome(result);
       onChanged();
 
@@ -181,7 +193,7 @@ export function PublishDialog({ asset, open, onOpenChange, onChanged }: PublishD
     setPushBusy(true);
 
     try {
-      const result = await agentSyncPush();
+      const result = await backend.push();
       if (result.pushed) {
         toast.success(t("agent-sync.publish.ready"));
         onChanged();

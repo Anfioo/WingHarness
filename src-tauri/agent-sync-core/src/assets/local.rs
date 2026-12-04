@@ -21,7 +21,10 @@ use crate::assets::{
 /// git commands and the `.gitignore` entry use.
 pub const PROJECT_LOCAL_FILE: &str = ".agent-sync.local.json";
 
-const LOCAL_SCHEMA: u32 = 1;
+/// The only local-state schema this build reads and writes. Schema 1 predates
+/// the project stores (`branch` / `worktreePath` on every project record) and
+/// is refused, never migrated.
+const LOCAL_SCHEMA: u32 = 2;
 
 fn internal(message: impl Into<String>) -> AgentSyncError {
     AgentSyncError::new(AgentSyncErrorCode::Internal, message)

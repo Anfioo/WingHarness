@@ -15,7 +15,6 @@ fn server(name: &str, command: &str) -> McpServer {
             "LOG_LEVEL".to_string(),
             EnvValue::Literal("debug".to_string()),
         )]),
-        vec![Scope::Project],
     )
     .unwrap()
 }

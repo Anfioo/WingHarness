@@ -15,6 +15,7 @@ pub mod install;
 pub mod local;
 pub mod mcp_install;
 pub mod meta;
+pub mod project;
 pub mod publish;
 pub mod repo;
 pub mod scan;
@@ -115,7 +116,6 @@ pub struct AssetMeta {
     /// files. They never bypass the sensitive-file rule.
     pub include: Vec<String>,
     pub created_at: i64,
-    pub updated_at: i64,
     pub base_global_version: Option<String>,
     pub supported_agents: Vec<String>,
     pub large_files: Vec<LargeFile>,
@@ -325,13 +325,61 @@ pub struct GlobalSourceMapEntry {
 ///
 /// `id` is immutable once created; it is the value `installMap.targets[]`
 /// and the install request refer to. `root` is the project's absolute path.
+/// `branch` is the project's fork branch (the id itself) and `worktreePath`
+/// is the project store directory, filled in when the store is created.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectRecord {
     pub id: String,
     pub name: String,
     pub root: String,
+    pub branch: String,
+    pub worktree_path: String,
     pub updated_at: i64,
+}
+
+/// The status card of one project store (`repo-<projectId>`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectStoreStatus {
+    pub project_id: String,
+    pub path: String,
+    /// The worktree exists and is a valid schema 2 store.
+    pub initialized: bool,
+    pub branch: String,
+    pub head: Option<String>,
+    pub clean: bool,
+    /// Commits that have not reached `origin/<branch>`; all local commits
+    /// while the remote branch does not exist yet.
+    pub commits_ahead: usize,
+    pub remote: Option<String>,
+}
+
+/// One row of the project store's asset list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectAssetSummary {
+    pub kind: AssetKind,
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    /// The main-store version this fork was taken from.
+    pub base_global_version: Option<String>,
+    pub state: AssetState,
+    pub supported_agents: Vec<String>,
+}
+
+/// The result of one fork (install-time or explicit re-fork).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForkOutcome {
+    pub kind: AssetKind,
+    pub id: String,
+    /// `created`, `updated`, `noop` or `skipped`.
+    pub action: String,
+    pub version: Option<String>,
+    pub pushed: bool,
+    pub message: String,
 }
 
 /// A project's `.agent-sync.local.json`; P2 only reads this structure.
@@ -465,7 +513,6 @@ pub struct AssetSummary {
     pub version: String,
     pub state: AssetState,
     pub description: String,
-    pub updated_at: i64,
 }
 
 /// One asset's detail view: metadata, tree and recent commits.

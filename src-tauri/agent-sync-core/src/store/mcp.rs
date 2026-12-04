@@ -142,7 +142,6 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::model::Scope;
 
     fn server_with_args(name: &str, args: Vec<&str>) -> McpServer {
         McpServer::new(
@@ -150,7 +149,6 @@ mod tests {
             "npx".to_string(),
             args.into_iter().map(str::to_string).collect(),
             BTreeMap::new(),
-            vec![Scope::Project],
         )
         .unwrap()
     }

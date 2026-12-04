@@ -53,7 +53,6 @@ fn sample(id: &str, version: &str, digest: Option<String>) -> AssetMeta {
         exclude: Vec::new(),
         include: Vec::new(),
         created_at: 100,
-        updated_at: 100,
         base_global_version: None,
         supported_agents: vec!["claude-code".to_string()],
         large_files: Vec::new(),
@@ -141,7 +140,6 @@ fn assets_meta_rejects_an_older_schema_or_missing_file_index() {
         "contentDigest": "sha256:abc",
         "entry": "SKILL.md",
         "createdAt": 0,
-        "updatedAt": 0,
         "baseGlobalVersion": null,
         "supportedAgents": [],
         "largeFiles": []

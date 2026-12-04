@@ -68,7 +68,6 @@ fn asset_meta(kind: AssetKind, id: &str, entry: &str, supported: &[&str]) -> Ass
         exclude: Vec::new(),
         include: Vec::new(),
         created_at: 0,
-        updated_at: 0,
         base_global_version: None,
         supported_agents: supported.iter().map(|agent| (*agent).to_string()).collect(),
         large_files: Vec::new(),

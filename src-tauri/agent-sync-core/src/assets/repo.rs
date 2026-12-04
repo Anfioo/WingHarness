@@ -27,7 +27,7 @@ const INITIAL_COMMIT_MESSAGE: &str = "chore: initialize agent-sync store";
 
 /// Byte fidelity: git must never normalise line endings in a store, or the
 /// recorded file digests would stop matching the checkout on another machine.
-const GITATTRIBUTES_FILE: &str = ".gitattributes";
+pub(crate) const GITATTRIBUTES_FILE: &str = ".gitattributes";
 const GITATTRIBUTES_CONTENT: &str = "* -text\n";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -103,6 +103,21 @@ fn load_marker(root: &Path) -> Result<Option<Marker>> {
 }
 
 fn write_marker(root: &Path) -> Result<()> {
+    write_marker_at(root)
+}
+
+/// Write the marker and the byte-fidelity layout files of a fresh store.
+///
+/// The project stores are created inside a detached worktree of the main
+/// repository and then committed as an orphan branch, so they need exactly the
+/// same two files (and no third) a `repo::init` store starts with.
+pub(crate) fn write_fresh_layout(root: &Path) -> Result<()> {
+    write_marker_at(root)?;
+    prepare_new_layout(root)?;
+    Ok(())
+}
+
+fn write_marker_at(root: &Path) -> Result<()> {
     let marker = Marker {
         schema: STORE_SCHEMA,
         kind: STORE_KIND.to_string(),

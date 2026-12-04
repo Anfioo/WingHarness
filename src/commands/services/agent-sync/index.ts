@@ -14,14 +14,18 @@ import type {
   AssetKind,
   AssetSummary,
   CheckReport,
+  ForkOutcome,
   InstallOutcome,
   InstallPlan,
   InstallRequest,
+  ProjectAssetSummary,
   ProjectRecord,
+  ProjectStoreStatus,
   PublishOutcome,
   PublishRequest,
   PushOutcome,
   RepoStatus,
+  ScanDecision,
   ScanImportOutcome,
   ScanIndex,
   ScheduleSettings,
@@ -143,6 +147,161 @@ export function agentSyncProjectSave(project: ProjectRecord): Promise<ProjectRec
 /** Removes one project from the registry; installed targets are untouched. */
 export function agentSyncProjectRemove(id: string): Promise<void> {
   return invokeCommand<{ id: string }, void>("agent_sync_project_remove", { id });
+}
+
+/** The project store's status card: path, branch, HEAD, cleanliness, ahead. */
+export function agentSyncProjectStoreStatus(projectId: string): Promise<ProjectStoreStatus> {
+  return invokeCommand<{ projectId: string }, ProjectStoreStatus>(
+    "agent_sync_project_store_status",
+    { projectId }
+  );
+}
+
+/** The project store's asset list. */
+export function agentSyncProjectAssets(projectId: string): Promise<ProjectAssetSummary[]> {
+  return invokeCommand<{ projectId: string }, ProjectAssetSummary[]>("agent_sync_project_assets", {
+    projectId,
+  });
+}
+
+/** Re-forks one asset from the main store into the project store. */
+export function agentSyncProjectFork(
+  projectId: string,
+  kind: AssetKind,
+  id: string
+): Promise<ForkOutcome> {
+  return invokeCommand<{ projectId: string; kind: AssetKind; id: string }, ForkOutcome>(
+    "agent_sync_project_fork",
+    { projectId, kind, id }
+  );
+}
+
+/** Publishes one asset from the project store to the project branch. */
+export function agentSyncProjectPublish(
+  projectId: string,
+  request: PublishRequest
+): Promise<PublishOutcome> {
+  return invokeCommand<{ projectId: string; request: PublishRequest }, PublishOutcome>(
+    "agent_sync_project_publish",
+    { projectId, request }
+  );
+}
+
+/** Scans one project's project-level directories into the project's index. */
+export function agentSyncProjectScan(projectId: string): Promise<ScanIndex> {
+  return invokeCommand<{ projectId: string }, ScanIndex>("agent_sync_project_scan", { projectId });
+}
+
+/** Reads the project scan index; `null` when this project has not scanned. */
+export function agentSyncProjectScanIndex(projectId: string): Promise<ScanIndex | null> {
+  return invokeCommand<{ projectId: string }, ScanIndex | null>("agent_sync_project_scan_index", {
+    projectId,
+  });
+}
+
+/** Marks one project candidate's decision; writes only the project index. */
+export function agentSyncProjectScanDecision(
+  projectId: string,
+  kind: AssetKind,
+  id: string,
+  decision: ScanDecision
+): Promise<ScanIndex> {
+  return invokeCommand<
+    { projectId: string; kind: AssetKind; id: string; decision: ScanDecision },
+    ScanIndex
+  >("agent_sync_project_scan_decision", { projectId, kind, id, decision });
+}
+
+/** Imports one project candidate into the project store working tree. */
+export function agentSyncProjectScanImport(
+  projectId: string,
+  kind: AssetKind,
+  id: string
+): Promise<ScanImportOutcome> {
+  return invokeCommand<{ projectId: string; kind: AssetKind; id: string }, ScanImportOutcome>(
+    "agent_sync_project_scan_import",
+    { projectId, kind, id }
+  );
+}
+
+/** Loads one project asset's metadata, files and recent commits. */
+export function agentSyncProjectAssetDetail(
+  projectId: string,
+  kind: AssetKind,
+  id: string
+): Promise<AssetDetail> {
+  return invokeCommand<{ projectId: string; kind: AssetKind; id: string }, AssetDetail>(
+    "agent_sync_project_asset_detail",
+    { projectId, kind, id }
+  );
+}
+
+/** Runs the pre-commit checker for one project asset without committing. */
+export function agentSyncProjectCheck(
+  projectId: string,
+  request: PublishRequest
+): Promise<CheckReport> {
+  return invokeCommand<{ projectId: string; request: PublishRequest }, CheckReport>(
+    "agent_sync_project_check",
+    { projectId, request }
+  );
+}
+
+/** Aborts an unpublished project metadata commit and clears its staging snapshot. */
+export function agentSyncProjectAbort(
+  projectId: string,
+  kind: AssetKind,
+  id: string
+): Promise<void> {
+  return invokeCommand<{ projectId: string; kind: AssetKind; id: string }, void>(
+    "agent_sync_project_abort",
+    { projectId, kind, id }
+  );
+}
+
+/** Edits one project asset's supported agents as a metadata-only commit. */
+export function agentSyncProjectSupportedAgentsSet(
+  projectId: string,
+  kind: AssetKind,
+  id: string,
+  agents: string[]
+): Promise<SupportedAgentsOutcome> {
+  return invokeCommand<
+    { projectId: string; kind: AssetKind; id: string; agents: string[] },
+    SupportedAgentsOutcome
+  >("agent_sync_project_supported_agents_set", { projectId, kind, id, agents });
+}
+
+/** Retries a push for the project branch's local commits. */
+export function agentSyncProjectPush(projectId: string): Promise<PushOutcome> {
+  return invokeCommand<{ projectId: string }, PushOutcome>("agent_sync_project_push", {
+    projectId,
+  });
+}
+
+/** Reads one scanned candidate's file content from the global index. */
+export function agentSyncScanCandidateContent(
+  kind: AssetKind,
+  id: string,
+  relativePath: string
+): Promise<string> {
+  return invokeCommand<{ kind: AssetKind; id: string; relativePath: string }, string>(
+    "agent_sync_scan_candidate_content",
+    { kind, id, relativePath }
+  );
+}
+
+/** Reads one project-scanned candidate's file content from the project index. */
+export function agentSyncProjectScanCandidateContent(
+  projectId: string,
+  kind: AssetKind,
+  id: string,
+  relativePath: string
+): Promise<string> {
+  return invokeCommand<
+    { projectId: string; kind: AssetKind; id: string; relativePath: string },
+    string
+  >("agent_sync_project_scan_candidate_content", { projectId, kind, id, relativePath });
 }
 
 /** Edits one asset's supported agents as a metadata-only commit. */

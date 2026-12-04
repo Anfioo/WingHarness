@@ -218,9 +218,13 @@ struct RegionTarget {
 }
 
 /// Lazily loaded one-file-per-agent manifests under the v2 state root.
+///
+/// Global manifests live directly under the state root; a project target's
+/// manifest lives under `<state>/projects/<projectId>/`, so two projects that
+/// install the same asset never share one manifest.
 struct AgentManifestBook<'a> {
     state_root: &'a Path,
-    entries: Vec<(AgentId, AgentManifest)>,
+    entries: Vec<(AgentId, String, AgentManifest)>,
 }
 
 impl<'a> AgentManifestBook<'a> {
@@ -231,27 +235,38 @@ impl<'a> AgentManifestBook<'a> {
         }
     }
 
-    fn get(&mut self, agent: AgentId) -> Result<&mut AgentManifest> {
+    fn root_for(&self, project_id: &str) -> PathBuf {
+        if project_id.is_empty() {
+            self.state_root.to_path_buf()
+        } else {
+            self.state_root.join("projects").join(project_id)
+        }
+    }
+
+    fn get(&mut self, agent: AgentId, project_id: &str) -> Result<&mut AgentManifest> {
         let index = match self
             .entries
             .iter()
-            .position(|(entry_agent, _)| *entry_agent == agent)
+            .position(|(entry_agent, entry_project, _)| {
+                *entry_agent == agent && entry_project == project_id
+            })
         {
             Some(index) => index,
             None => {
-                let manifest =
-                    AgentManifest::load(self.state_root, agent).map_err(map_writer_error)?;
-                self.entries.push((agent, manifest));
+                let root = self.root_for(project_id);
+                let manifest = AgentManifest::load(&root, agent).map_err(map_writer_error)?;
+                self.entries.push((agent, project_id.to_string(), manifest));
                 self.entries.len() - 1
             }
         };
-        Ok(&mut self.entries[index].1)
+        Ok(&mut self.entries[index].2)
     }
 
     fn save_all(&self) -> Result<()> {
-        for (agent, manifest) in &self.entries {
+        for (agent, project_id, manifest) in &self.entries {
+            let root = self.root_for(project_id);
             manifest
-                .save(&AgentManifest::path_for_agent(self.state_root, *agent))
+                .save(&AgentManifest::path_for_agent(&root, *agent))
                 .map_err(map_writer_error)?;
         }
         Ok(())
@@ -324,7 +339,7 @@ pub fn uninstall(
                     let label = format!("{}#{}", target.path, file.manifest_key);
                     if request.mode == UninstallMode::Keep {
                         kept.push(label);
-                        book.get(agent)?.forget_in(
+                        book.get(agent, &target.project_id)?.forget_in(
                             &target.project_id,
                             ManifestKind::Mcp,
                             &file.manifest_key,
@@ -342,7 +357,7 @@ pub fn uninstall(
                             // Already gone: forgetting the record is the whole
                             // cleanup, and it is safe even if another target
                             // later blocks.
-                            book.get(agent)?.forget_in(
+                            book.get(agent, &target.project_id)?.forget_in(
                                 &target.project_id,
                                 ManifestKind::Mcp,
                                 &file.manifest_key,
@@ -352,7 +367,7 @@ pub fn uninstall(
                         Ok(Some(entry)) => {
                             let key = mcp_install::server_manifest_key(&entry);
                             let digest = writer::content_digest(key.as_bytes());
-                            let owns = book.get(agent)?.owns_in(
+                            let owns = book.get(agent, &target.project_id)?.owns_in(
                                 &target.project_id,
                                 ManifestKind::Mcp,
                                 &file.manifest_key,
@@ -476,7 +491,7 @@ pub fn uninstall(
                             continue;
                         };
                         let digest_matches = writer::content_digest(&bytes) == file.digest;
-                        let owns = book.get(agent)?.owns_bytes_in(
+                        let owns = book.get(agent, &target.project_id)?.owns_bytes_in(
                             &target.project_id,
                             ManifestKind::for_asset(entry.asset_type),
                             &file.manifest_key,
@@ -529,7 +544,7 @@ pub fn uninstall(
                 });
                 continue;
             }
-            book.get(agent)?
+            book.get(agent, &project_id)?
                 .forget_in(&project_id, ManifestKind::Mcp, &server);
             outcome.removed.push(label);
         }
@@ -551,7 +566,7 @@ pub fn uninstall(
                 .into_iter()
                 .map(|(agent, _scope, project_id, kind, key)| (agent, project_id, kind, key))
             {
-                book.get(agent)?.forget_in(&project_id, kind, &key);
+                book.get(agent, &project_id)?.forget_in(&project_id, kind, &key);
             }
             outcome.kept.extend(kept);
             processed.push((*kind, id.clone()));
@@ -572,7 +587,7 @@ pub fn uninstall(
             outcome
                 .removed
                 .push(deletion.absolute.display().to_string());
-            book.get(deletion.agent)?.forget_in(
+            book.get(deletion.agent, &deletion.project_id)?.forget_in(
                 &deletion.project_id,
                 deletion.kind,
                 &deletion.manifest_key,
@@ -697,7 +712,7 @@ fn re_render_region(
     // Do not create a file just to hold an empty region when nothing is left
     // and the target never existed.
     if contents.trim().is_empty() && !region.absolute.is_file() {
-        book.get(region.agent)?
+        book.get(region.agent, &region.project_id)?
             .forget_in(&region.project_id, region.kind, &region.manifest_key);
         return Ok(());
     }
@@ -709,7 +724,7 @@ fn re_render_region(
         &contents,
     )
     .map_err(map_writer_error)?;
-    book.get(region.agent)?.record_in(
+    book.get(region.agent, &region.project_id)?.record_in(
         &region.project_id,
         region.kind,
         &region.manifest_key,

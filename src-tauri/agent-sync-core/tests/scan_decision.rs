@@ -70,7 +70,6 @@ fn write_repo_asset(
         exclude,
         include: Vec::new(),
         created_at: 1,
-        updated_at: 1,
         base_global_version: None,
         supported_agents: Vec::new(),
         large_files: Vec::new(),

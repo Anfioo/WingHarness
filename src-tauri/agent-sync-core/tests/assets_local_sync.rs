@@ -56,7 +56,6 @@ fn asset_meta(kind: AssetKind, id: &str, entry: Option<&str>, supported: &[&str]
         exclude: Vec::new(),
         include: Vec::new(),
         created_at: 0,
-        updated_at: 0,
         base_global_version: None,
         supported_agents: supported.iter().map(|agent| (*agent).to_string()).collect(),
         large_files: Vec::new(),
@@ -620,7 +619,7 @@ fn mcp_json_install_merges_managed_keys_and_preserves_unknown_ones() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nargs = [\"-y\", \"server-github\"]\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = [\"-y\", \"server-github\"]\n[env]\n",
         )],
         &["claude-code"],
     );
@@ -678,7 +677,7 @@ fn mcp_toml_install_preserves_unknown_tables_and_keys() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\n[env]\n",
         )],
         &["codex"],
     );
@@ -727,7 +726,7 @@ fn mcp_is_part_of_the_trust_digest_and_uninstall_removes_only_its_object() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\n[env]\n",
         )],
         &["claude-code"],
     );
@@ -810,7 +809,7 @@ fn pull_updates_an_installed_mcp_server_after_confirmation() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"global\"]\nagents = [\"claude-code\"]\n[env]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\n[env]\n",
         )],
         &["claude-code"],
     );
@@ -841,7 +840,7 @@ fn pull_updates_an_installed_mcp_server_after_confirmation() {
     clone_remote(&remote, &branch, &other);
     fs::write(
         other.join("mcp/github.toml"),
-        "name = \"github\"\ncommand = \"npx-v2\"\nargs = []\nscope = [\"global\"]\nagents = [\"claude-code\"]\n[env]\n",
+        "name = \"github\"\ncommand = \"npx-v2\"\nargs = []\n[env]\n",
     )
     .unwrap();
     let mut updated_meta = meta::read(&other, AssetKind::Mcp, "github")
@@ -892,7 +891,7 @@ fn a_deleted_remote_mcp_is_reported_but_never_removed() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\n[env]\n",
         )],
         &["claude-code"],
     );
@@ -955,7 +954,7 @@ fn a_plan_without_targets_still_reports_which_agents_are_available() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\n[env]\n",
         )],
         &["claude-code"],
     );
@@ -1009,7 +1008,7 @@ fn supported_agents_filters_mcp_and_reports_the_editable_reason() {
         "github",
         &[(
             "github.toml",
-            b"name = \"github\"\ncommand = \"npx\"\nargs = []\nscope = [\"project\"]\nagents = [\"claude-code\"]\n[env]\n",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = []\n[env]\n",
         )],
         &["claude-code"],
     );
