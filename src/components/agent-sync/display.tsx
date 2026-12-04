@@ -8,6 +8,21 @@
 import { Bot, Check, Copy, Plug, Sparkles, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import antigravityDarkIcon from "@/assets/agent-sync/antigravity-dark.svg";
+import antigravityIcon from "@/assets/agent-sync/antigravity.svg";
+import claudeCodeIcon from "@/assets/agent-sync/claude-code.svg";
+import clineDarkIcon from "@/assets/agent-sync/cline-dark.svg";
+import clineIcon from "@/assets/agent-sync/cline.svg";
+import codexIcon from "@/assets/agent-sync/codex.svg";
+import copilotDarkIcon from "@/assets/agent-sync/copilot-dark.svg";
+import copilotIcon from "@/assets/agent-sync/copilot.svg";
+import cursorDarkIcon from "@/assets/agent-sync/cursor-dark.svg";
+import cursorIcon from "@/assets/agent-sync/cursor.svg";
+import geminiIcon from "@/assets/agent-sync/gemini.svg";
+import openCodeDarkIcon from "@/assets/agent-sync/opencode-dark.svg";
+import openCodeIcon from "@/assets/agent-sync/opencode.svg";
+import windsurfDarkIcon from "@/assets/agent-sync/windsurf-dark.svg";
+import windsurfIcon from "@/assets/agent-sync/windsurf.svg";
 import type {
   AssetKind,
   AssetState,
@@ -274,12 +289,79 @@ export function KindBadge({ kind, className }: { kind: AssetKind; className?: st
   );
 }
 
+type AgentIcon = {
+  /** Glyph for a light surface. */
+  light: string;
+  /** Glyph for a dark surface, when the light glyph would disappear. */
+  dark?: string;
+};
+
+/**
+ * Brand marks for the catalogued agents. Claude Code, Cursor, Codex,
+ * OpenCode, Gemini, Antigravity and Cline come from the codeg agent icon set.
+ * Windsurf and GitHub Copilot come from Simple Icons (CC0). The monochrome
+ * marks include a dark glyph so they stay visible on a dark surface.
+ */
+const AGENT_ICONS: Record<string, AgentIcon> = {
+  "claude-code": { light: claudeCodeIcon },
+  cursor: { light: cursorIcon, dark: cursorDarkIcon },
+  codex: { light: codexIcon },
+  opencode: { light: openCodeIcon, dark: openCodeDarkIcon },
+  gemini: { light: geminiIcon },
+  antigravity: { light: antigravityIcon, dark: antigravityDarkIcon },
+  windsurf: { light: windsurfIcon, dark: windsurfDarkIcon },
+  copilot: { light: copilotIcon, dark: copilotDarkIcon },
+  cline: { light: clineIcon, dark: clineDarkIcon },
+};
+
 function agentMark(agent: string): string {
   const name = agentLabel(agent).replace(/[^A-Za-z]/g, "");
   return (name.slice(0, 2) || agent.slice(0, 2)).toUpperCase();
 }
 
-/** An agent's display name with a neutral monogram, never the raw id alone. */
+function AgentMark({ agent }: { agent: string }) {
+  const icon = AGENT_ICONS[agent];
+  if (!icon) {
+    return (
+      <span className="bg-secondary text-secondary-foreground flex size-4 shrink-0 items-center justify-center rounded text-[9px] font-semibold">
+        {agentMark(agent)}
+      </span>
+    );
+  }
+
+  if (!icon.dark) {
+    return (
+      <img
+        src={icon.light}
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="block size-4 shrink-0 object-contain"
+      />
+    );
+  }
+
+  return (
+    <span className="relative block size-4 shrink-0">
+      <img
+        src={icon.light}
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="block size-4 object-contain dark:hidden"
+      />
+      <img
+        src={icon.dark}
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="absolute inset-0 hidden size-4 object-contain dark:block"
+      />
+    </span>
+  );
+}
+
+/** An agent's display name with its brand mark, never the raw id alone. */
 export function AgentChip({ agent, className }: { agent: string; className?: string }) {
   return (
     <span
@@ -289,9 +371,7 @@ export function AgentChip({ agent, className }: { agent: string; className?: str
         className
       )}
     >
-      <span className="bg-secondary text-secondary-foreground flex size-4 shrink-0 items-center justify-center rounded text-[9px] font-semibold">
-        {agentMark(agent)}
-      </span>
+      <AgentMark agent={agent} />
       <span className="truncate">{agentLabel(agent)}</span>
     </span>
   );

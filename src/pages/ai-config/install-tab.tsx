@@ -17,6 +17,7 @@ import {
   agentSyncTargetsSet,
   isAgentSyncError,
   type AgentSyncActionError,
+  type AssetKind,
   type AssetSummary,
   type InstallMapEntry,
   type InstallOutcome,
@@ -35,10 +36,12 @@ import {
   KindIcon,
   PathText,
   StateBadge,
+  ToneBadge,
 } from "@/components/agent-sync/display";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -96,6 +99,144 @@ function mcpByAgent(writes: McpInstallWrite[]): [string, McpInstallWrite[]][] {
   return Array.from(map.entries());
 }
 
+type TargetTag = "disabled" | "unsupported" | "supported";
+
+type TargetAssetLine = {
+  assetType: AssetKind;
+  assetId: string;
+  /** Engine text, untranslated. Only an unsupported asset carries one. */
+  reason?: string;
+};
+
+type TargetChip = {
+  tag: TargetTag;
+  /** Fixed copy when this tag has no per-asset list. */
+  summaryKey?: string;
+  lines: TargetAssetLine[];
+};
+
+type TargetTagView = {
+  chips: TargetChip[];
+  selectable: boolean;
+};
+
+const TARGET_TAG_TONE: Record<TargetTag, "destructive" | "muted" | "emerald"> = {
+  disabled: "destructive",
+  unsupported: "muted",
+  supported: "emerald",
+};
+
+const TARGET_TAG_KEY: Record<TargetTag, string> = {
+  disabled: "agent-sync.install.targetDisabled",
+  unsupported: "agent-sync.install.targetUnsupported",
+  supported: "agent-sync.install.targetSupported",
+};
+
+const TARGET_TAG_ORDER: TargetTag[] = ["supported", "unsupported", "disabled"];
+
+const TARGET_TAG_RANK: Record<TargetTag, number> = {
+  supported: 2,
+  unsupported: 1,
+  disabled: 0,
+};
+
+function compareAssetLines(left: TargetAssetLine, right: TargetAssetLine): number {
+  const byKind = KIND_ORDER.indexOf(left.assetType) - KIND_ORDER.indexOf(right.assetType);
+  if (byKind !== 0) return byKind;
+  return left.assetId.localeCompare(right.assetId);
+}
+
+/**
+ * The engine prefixes every reason with `kind/id: `, but the popover already
+ * prints that prefix itself. Drop the engine's copy so the line reads
+ * `kind/id: reason` instead of `kind/id: kind/id: reason`.
+ */
+function engineReason(
+  assetType: AssetKind,
+  assetId: string,
+  reason?: string | null
+): string | undefined {
+  const text = reason?.trim();
+  if (!text) return undefined;
+  const prefix = `${assetType}/${assetId}: `;
+  const bare = text.startsWith(prefix) ? text.slice(prefix.length).trim() : text;
+  return bare || undefined;
+}
+
+function fixedTag(key: string): TargetTagView {
+  return {
+    chips: [{ tag: "disabled", summaryKey: key, lines: [] }],
+    selectable: false,
+  };
+}
+
+/**
+ * Tags under one target agent. The list always draws every agent.
+ * No selection: one red tag, asking for an asset. No plan yet: one red tag,
+ * still planning. A returned plan splits that agent's assets by outcome:
+ * green when the asset can install, grey when it is supported but refused,
+ * and red when the row sits outside supportedAgents. Grey keeps the engine
+ * reason, untranslated. Red uses the fixed "not enabled" copy. `matchSelection`
+ * is false while this plan belongs to another request, so the previous tags stay up.
+ */
+function targetTagView(
+  agent: string,
+  plan: InstallPlan | null,
+  selectedKeys: Set<string>,
+  hasSelection: boolean,
+  matchSelection: boolean
+): TargetTagView {
+  if (!hasSelection) return fixedTag("agent-sync.install.targetSelectAssets");
+  if (plan === null) return fixedTag("agent-sync.install.planLoading");
+
+  const rows = plan.targets.filter((target) => {
+    if (target.agent !== agent) return false;
+    if (!matchSelection) return true;
+    return selectedKeys.has(assetKey(target.assetType, target.assetId));
+  });
+
+  const byAsset = new Map<string, { tag: TargetTag; line: TargetAssetLine }>();
+  for (const target of rows) {
+    const key = assetKey(target.assetType, target.assetId);
+    const reason = engineReason(target.assetType, target.assetId, target.reason);
+    const next: { tag: TargetTag; line: TargetAssetLine } = target.available
+      ? { tag: "supported", line: { assetType: target.assetType, assetId: target.assetId } }
+      : target.inSupportedAgents
+        ? {
+            tag: "unsupported",
+            line: { assetType: target.assetType, assetId: target.assetId, reason },
+          }
+        : { tag: "disabled", line: { assetType: target.assetType, assetId: target.assetId } };
+
+    const existing = byAsset.get(key);
+    if (!existing || TARGET_TAG_RANK[next.tag] > TARGET_TAG_RANK[existing.tag]) {
+      byAsset.set(key, next);
+      continue;
+    }
+    if (
+      existing.tag === next.tag &&
+      next.line.reason &&
+      next.line.reason !== existing.line.reason
+    ) {
+      existing.line.reason = existing.line.reason
+        ? `${existing.line.reason}; ${next.line.reason}`
+        : next.line.reason;
+    }
+  }
+
+  const chips: TargetChip[] = [];
+  for (const tag of TARGET_TAG_ORDER) {
+    const lines = Array.from(byAsset.values())
+      .filter((entry) => entry.tag === tag)
+      .map((entry) => entry.line)
+      .sort(compareAssetLines);
+    if (lines.length > 0) chips.push({ tag, lines });
+  }
+
+  if (chips.length === 0) return fixedTag("agent-sync.install.targetNotEnabled");
+  return { chips, selectable: chips.some((chip) => chip.tag === "supported") };
+}
+
 export function InstallTab() {
   const { t } = useAppTranslation();
   const { status, assets, installSelection, setInstallSelection, installProjectId, refreshAll } =
@@ -106,6 +247,9 @@ export function InstallTab() {
   const [scope, setScope] = useState<InstallScope>("global");
   const [projectId, setProjectId] = useState("");
   const [plan, setPlan] = useState<InstallPlan | null>(null);
+  // Which request `plan` answers. A selection change still holds the previous
+  // plan until this matches, so tags keep that result and every checkbox stays off.
+  const [planKey, setPlanKey] = useState<string | null>(null);
   const [planLoading, setPlanLoading] = useState(false);
   const [planError, setPlanError] = useState<AgentSyncActionError | null>(null);
   const [planErrorDetail, setPlanErrorDetail] = useState<string | null>(null);
@@ -140,35 +284,6 @@ export function InstallTab() {
     [allAssets, selectedKeys]
   );
 
-  const displayAgents = useMemo(() => {
-    if (plan === null) return AGENT_IDS;
-    const supported = new Set(
-      plan.targets.filter((target) => target.inSupportedAgents).map((target) => target.agent)
-    );
-    return AGENT_IDS.filter((agent) => supported.has(agent));
-  }, [plan]);
-
-  const unavailableAgents = useMemo(() => {
-    if (plan === null) return [];
-    return displayAgents.filter(
-      (agent) => !plan.targets.some((target) => target.agent === agent && target.available)
-    );
-  }, [plan, displayAgents]);
-
-  const unavailableReasons = useMemo(() => {
-    const reasons: Partial<Record<string, string>> = {};
-    if (plan === null) return reasons;
-    for (const agent of unavailableAgents) {
-      const unique = new Set(
-        plan.targets
-          .filter((target) => target.agent === agent && !target.available && target.reason)
-          .map((target) => target.reason as string)
-      );
-      if (unique.size > 0) reasons[agent] = Array.from(unique).join("; ");
-    }
-    return reasons;
-  }, [plan, unavailableAgents]);
-
   const planRequestKey = useMemo(
     () =>
       JSON.stringify({
@@ -180,10 +295,22 @@ export function InstallTab() {
       }),
     [selectedAssets, savedTargets, scope, projectId]
   );
+  // False on the render that changes the selection, before the effect marks the
+  // request in flight. Tags keep the previous plan and every checkbox stays off.
+  const planCurrent = plan !== null && planKey === planRequestKey;
+
+  const targetViews = useMemo(() => {
+    const keys = new Set(selectedAssets.map((asset) => assetKey(asset.kind, asset.id)));
+    return AGENT_IDS.map((agent) => ({
+      agent,
+      ...targetTagView(agent, plan, keys, selectedAssets.length > 0, planCurrent),
+    }));
+  }, [plan, planCurrent, selectedAssets]);
 
   useEffect(() => {
     if (selectedAssets.length === 0 || (scope === "project" && projectId === "")) {
       setPlan(null);
+      setPlanKey(null);
       setPlanError(null);
       setPlanErrorDetail(null);
       setPlanLoading(false);
@@ -201,12 +328,16 @@ export function InstallTab() {
       trust: null,
     })
       .then((next) => {
-        if (!disposed) setPlan(next);
+        if (!disposed) {
+          setPlan(next);
+          setPlanKey(planRequestKey);
+        }
       })
       .catch((cause: unknown) => {
         if (!disposed) {
           console.error("Failed to plan the agent-sync install:", cause);
           setPlan(null);
+          setPlanKey(planRequestKey);
           setPlanError(isAgentSyncError(cause) ? cause.code : "unknown");
           setPlanErrorDetail(isAgentSyncError(cause) ? cause.message : null);
         }
@@ -237,7 +368,7 @@ export function InstallTab() {
     targets.length > 0 &&
     installableCount > 0 &&
     targetReady &&
-    plan !== null &&
+    planCurrent &&
     !planLoading &&
     !installing &&
     !savingTargets &&
@@ -433,32 +564,74 @@ export function InstallTab() {
         <h3 className="text-sm font-medium">{t("agent-sync.install.targets")}</h3>
         <p className="text-muted-foreground text-xs">{t("agent-sync.install.targetsHint")}</p>
       </div>
-      <div className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
-        {displayAgents.map((agent) => {
-          const unavailable = unavailableAgents.includes(agent);
+      <div className="grid gap-2 md:grid-cols-2">
+        {targetViews.map((view) => {
+          const canToggle =
+            view.selectable && planCurrent && !planLoading && !installing && !savingTargets;
+
           return (
-            <label
-              key={agent}
-              className={cn(
-                "border-border flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs",
-                unavailable ? "opacity-60" : "hover:bg-accent/30 cursor-pointer"
-              )}
+            <div
+              key={view.agent}
+              className="border-border flex min-w-0 flex-col gap-1.5 rounded-md border px-2.5 py-2 text-xs"
             >
-              <Checkbox
-                className="mt-0.5"
-                checked={targets.includes(agent)}
-                disabled={unavailable || installing || savingTargets}
-                onCheckedChange={(checked) => void handleToggleTarget(agent, checked === true)}
-              />
-              <span className="min-w-0 space-y-0.5">
-                <AgentChip agent={agent} className="border-0 bg-transparent p-0" />
-                {unavailable && unavailableReasons[agent] && (
-                  <span className="text-muted-foreground block text-[11px] leading-snug">
-                    {unavailableReasons[agent]}
-                  </span>
-                )}
-              </span>
-            </label>
+              <div className="flex min-w-0 items-center gap-2">
+                <Checkbox
+                  className="shrink-0"
+                  checked={targets.includes(view.agent)}
+                  disabled={!canToggle}
+                  onCheckedChange={(checked) => {
+                    if (!canToggle) return;
+                    void handleToggleTarget(view.agent, checked === true);
+                  }}
+                />
+                <AgentChip agent={view.agent} className="border-0 bg-transparent p-0" />
+              </div>
+              <div className="flex flex-wrap gap-1 pl-6">
+                {view.chips.map((chip) => (
+                  <Popover key={chip.tag}>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0"
+                      >
+                        <ToneBadge tone={TARGET_TAG_TONE[chip.tag]}>
+                          {t(TARGET_TAG_KEY[chip.tag])}
+                        </ToneBadge>
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="start"
+                      className="w-max max-w-[min(24rem,calc(100vw-2rem))] p-3 text-left text-xs leading-relaxed break-words"
+                      onOpenAutoFocus={(event) => event.preventDefault()}
+                      onCloseAutoFocus={(event) => event.preventDefault()}
+                    >
+                      {chip.summaryKey ? (
+                        t(chip.summaryKey)
+                      ) : (
+                        <ul className="max-h-64 space-y-1 overflow-y-auto">
+                          {chip.lines.map((line) => {
+                            const reason =
+                              chip.tag === "disabled"
+                                ? t("agent-sync.install.targetNotEnabled")
+                                : line.reason;
+                            return (
+                              <li key={`${line.assetType}/${line.assetId}`} className="break-words">
+                                <span className="font-medium">
+                                  {line.assetType}/{line.assetId}
+                                </span>
+                                {reason ? (
+                                  <span className="text-muted-foreground">: {reason}</span>
+                                ) : null}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </PopoverContent>
+                  </Popover>
+                ))}
+              </div>
+            </div>
           );
         })}
       </div>
@@ -470,11 +643,11 @@ export function InstallTab() {
       return <p className="text-muted-foreground text-sm">{t("agent-sync.install.empty")}</p>;
     }
 
-    if (planLoading) {
-      return <p className="text-muted-foreground text-sm">{t("agent-sync.install.planLoading")}</p>;
+    if (scope === "project" && projectId === "") {
+      return <p className="text-muted-foreground text-sm">{t("agent-sync.install.noProjects")}</p>;
     }
 
-    if (planError !== null) {
+    if (planError !== null && planKey === planRequestKey && plan === null) {
       return (
         <p className="text-destructive text-sm">
           {t(agentSyncErrorKey(planError))}
@@ -483,11 +656,11 @@ export function InstallTab() {
       );
     }
 
-    if (scope === "project" && projectId === "") {
-      return <p className="text-muted-foreground text-sm">{t("agent-sync.install.noProjects")}</p>;
+    // A selection change still holds the previous plan until the new request
+    // lands. Show planning instead of that plan's file list.
+    if (!planCurrent || plan === null) {
+      return <p className="text-muted-foreground text-sm">{t("agent-sync.install.planLoading")}</p>;
     }
-
-    if (plan === null) return null;
 
     return (
       <div className="border-border overflow-hidden rounded-md border text-xs">
