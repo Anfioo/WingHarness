@@ -4,11 +4,12 @@
 // camelCase on the wire except the metadata `type` and the enum values, which
 // keep their documented spellings (skill/mcp/agent, ready/pending/deleted/
 // local_changes, normal/keep/force, major/minor/patch, new/changed/unchanged/
-// conflict/skipped).
+// conflict/removed, pending/imported/ignore).
 
 export type AssetKind = "skill" | "mcp" | "agent";
 export type AssetState = "ready" | "pending" | "deleted" | "local_changes";
-export type ScanStatus = "new" | "changed" | "unchanged" | "conflict" | "skipped";
+export type ScanIndexStatus = "new" | "changed" | "unchanged" | "conflict" | "removed";
+export type ScanDecision = "pending" | "imported" | "ignore";
 export type UninstallMode = "normal" | "keep" | "force";
 export type Bump = "major" | "minor" | "patch";
 
@@ -101,11 +102,37 @@ export type ScanFileChange = {
   status: ScanFileStatus;
 };
 
-export type ScanReport = {
-  assets: ScannedAsset[];
+export type ScanIndexAsset = {
+  kind: AssetKind;
+  id: string;
+  status: ScanIndexStatus;
+  decision: ScanDecision;
+  /** The normalized winning source agent. */
+  winner: string;
+  sources: GlobalSourceRef[];
+  /** The repository asset's version, when it already exists. */
+  existingVersion: string | null;
+  /** The digest of the candidate's publishable file set. */
+  candidateDigest: string;
+  files: AssetFile[];
+  changes: ScanFileChange[];
+  excluded: ExcludedFile[];
+  conflicts: string[];
+};
+
+export type ScanIndex = {
+  schema: number;
+  scannedAt: number;
+  assets: ScanIndexAsset[];
   skipped: string[];
   conflicts: string[];
-  sourceMap: GlobalSourceMapEntry[];
+};
+
+export type ScanImportOutcome = {
+  kind: AssetKind;
+  id: string;
+  version: string;
+  files: number;
 };
 
 export type InstalledSelection = {
@@ -284,18 +311,6 @@ export type AssetDetail = {
   meta: AssetMeta;
   files: AssetFile[];
   recentCommits: CommitSummary[];
-};
-
-export type ScannedAsset = {
-  kind: AssetKind;
-  id: string;
-  source: string;
-  status: ScanStatus;
-  /** The publishable files (the ignore evaluator already removed the rest). */
-  files: AssetFile[];
-  changes: ScanFileChange[];
-  excluded: ExcludedFile[];
-  conflicts: string[];
 };
 
 export type PublishRequest = {

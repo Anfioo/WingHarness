@@ -18,7 +18,7 @@ import {
   type UninstallMode,
   type UninstallOutcome,
 } from "@/commands";
-import { Badge } from "@/components/ui/badge";
+import { KindIcon, PathText } from "@/components/agent-sync/display";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,12 +29,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-
-const KIND_KEYS: Record<AssetKind, string> = {
-  skill: "agent-sync.assets.kind.skill",
-  mcp: "agent-sync.assets.kind.mcp",
-  agent: "agent-sync.assets.kind.agent",
-};
 
 function assetKey(kind: AssetKind, id: string): string {
   return `${kind}:${id}`;
@@ -126,8 +120,8 @@ export function UninstallDialog({ open, onOpenChange, entries, onFinished }: Uni
                 key={assetKey(entry.assetType, entry.assetId)}
                 className="flex flex-wrap items-center gap-2 text-xs"
               >
-                <Badge variant="outline">{t(KIND_KEYS[entry.assetType])}</Badge>
-                <span className="font-mono break-all">{entry.assetId}</span>
+                <KindIcon kind={entry.assetType} className="size-6" />
+                <span className="min-w-0 flex-1 truncate font-medium">{entry.assetId}</span>
                 <span className="text-muted-foreground font-mono">{entry.version}</span>
               </li>
             ))}
@@ -138,11 +132,8 @@ export function UninstallDialog({ open, onOpenChange, entries, onFinished }: Uni
               <h3 className="text-xs font-medium">{t("agent-sync.assets.files")}</h3>
               <ul className="space-y-0.5">
                 {files.map((path) => (
-                  <li
-                    key={path}
-                    className="text-muted-foreground font-mono text-[11px] break-all select-text"
-                  >
-                    {path}
+                  <li key={path}>
+                    <PathText path={path} maxLength={72} copyable />
                   </li>
                 ))}
               </ul>
@@ -157,8 +148,8 @@ export function UninstallDialog({ open, onOpenChange, entries, onFinished }: Uni
                 <h4 className="text-xs font-medium">{t("agent-sync.install.uninstall")}</h4>
                 <ul className="space-y-0.5">
                   {outcome.removed.map((path) => (
-                    <li key={path} className="font-mono text-[11px] break-all">
-                      {path}
+                    <li key={path}>
+                      <PathText path={path} maxLength={72} />
                     </li>
                   ))}
                 </ul>
@@ -170,8 +161,8 @@ export function UninstallDialog({ open, onOpenChange, entries, onFinished }: Uni
                 <h4 className="text-xs font-medium">{t("agent-sync.install.modeKeep")}</h4>
                 <ul className="space-y-0.5">
                   {outcome.kept.map((path) => (
-                    <li key={path} className="font-mono text-[11px] break-all">
-                      {path}
+                    <li key={path}>
+                      <PathText path={path} maxLength={72} />
                     </li>
                   ))}
                 </ul>
@@ -185,8 +176,8 @@ export function UninstallDialog({ open, onOpenChange, entries, onFinished }: Uni
                 </h4>
                 <ul className="space-y-0.5">
                   {outcome.blocked.map((file) => (
-                    <li key={file.path} className="break-all">
-                      <span className="font-mono text-[11px]">{file.path}</span>
+                    <li key={file.path} className="flex flex-wrap items-baseline gap-1">
+                      <PathText path={file.path} maxLength={64} />
                       {file.reason && (
                         <span className="text-muted-foreground text-xs"> — {file.reason}</span>
                       )}

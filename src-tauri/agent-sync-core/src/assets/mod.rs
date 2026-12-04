@@ -18,6 +18,8 @@ pub mod meta;
 pub mod publish;
 pub mod repo;
 pub mod scan;
+pub mod scan_import;
+pub mod scan_index;
 pub mod sync;
 pub mod tree;
 pub mod uninstall;
@@ -209,15 +211,71 @@ pub struct ScanFileChange {
     pub status: ScanFileStatus,
 }
 
-/// The result of scanning this machine's agent directories.
+/// How one candidate compares with the repository working tree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScanIndexStatus {
+    New,
+    Changed,
+    Unchanged,
+    Conflict,
+    Removed,
+}
+
+/// What the user decided for one candidate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScanDecision {
+    Pending,
+    Imported,
+    Ignore,
+}
+
+/// One candidate in the machine-local scan index.
+///
+/// The index stores digests, sizes and paths only — never file content. Import
+/// re-reads the winning source and verifies these digests before writing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ScanReport {
-    pub assets: Vec<ScannedAsset>,
+pub struct ScanIndexAsset {
+    pub kind: AssetKind,
+    pub id: String,
+    pub status: ScanIndexStatus,
+    pub decision: ScanDecision,
+    /// The normalized winning source agent.
+    pub winner: String,
+    pub sources: Vec<GlobalSourceRef>,
+    /// The repository asset's version, when it already exists.
+    pub existing_version: Option<String>,
+    /// The digest of the candidate's publishable file set.
+    pub candidate_digest: String,
+    /// The publishable file set (already filtered by the ignore evaluator).
+    pub files: Vec<AssetFile>,
+    /// Per-file added / modified / removed / unchanged against the repository.
+    pub changes: Vec<ScanFileChange>,
+    pub excluded: Vec<ExcludedFile>,
+    pub conflicts: Vec<String>,
+}
+
+/// `<data dir>/agent-sync/scan/index.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanIndex {
+    pub schema: u32,
+    pub scanned_at: i64,
+    pub assets: Vec<ScanIndexAsset>,
     pub skipped: Vec<String>,
     pub conflicts: Vec<String>,
-    /// The source locations the scan found, ready for `global.local.json`.
-    pub source_map: Vec<GlobalSourceMapEntry>,
+}
+
+/// The result of importing one candidate into the repository working tree.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanImportOutcome {
+    pub kind: AssetKind,
+    pub id: String,
+    pub version: String,
+    pub files: usize,
 }
 
 /// `<data dir>/agent-sync/global.local.json`.
@@ -425,35 +483,6 @@ pub struct CommitSummary {
     pub hash: String,
     pub message: String,
     pub at: i64,
-}
-
-/// How a scanned source compares with the repository draft.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ScanStatus {
-    New,
-    Changed,
-    Unchanged,
-    Conflict,
-    Skipped,
-}
-
-/// One asset found by a scan.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScannedAsset {
-    pub kind: AssetKind,
-    pub id: String,
-    pub source: String,
-    pub status: ScanStatus,
-    /// The publishable files (the ignore evaluator already removed the rest).
-    pub files: Vec<AssetFile>,
-    /// Per-file added / modified / removed / unchanged, compared with the
-    /// metadata that existed before the scan.
-    pub changes: Vec<ScanFileChange>,
-    /// Files the ignore evaluator left out, with the rule that matched.
-    pub excluded: Vec<ExcludedFile>,
-    pub conflicts: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

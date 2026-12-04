@@ -22,7 +22,8 @@ import type {
   PublishRequest,
   PushOutcome,
   RepoStatus,
-  ScanReport,
+  ScanImportOutcome,
+  ScanIndex,
   ScheduleSettings,
   SupportedAgentsOutcome,
   SyncOutcome,
@@ -47,9 +48,30 @@ export function agentSyncInit(remote: string | null): Promise<RepoStatus> {
   return invokeCommand<{ remote: string | null }, RepoStatus>("agent_sync_init", { remote });
 }
 
-/** Scans this machine's agent directories into the repository working tree. */
-export function agentSyncScan(): Promise<ScanReport> {
-  return invokeCommand<Record<string, never>, ScanReport>("agent_sync_scan", {});
+/** Scans this machine into the local index; the repository is not written. */
+export function agentSyncScan(): Promise<ScanIndex> {
+  return invokeCommand<Record<string, never>, ScanIndex>("agent_sync_scan", {});
+}
+
+/** Reads the index the last scan wrote; `null` when this machine has none. */
+export function agentSyncScanIndex(): Promise<ScanIndex | null> {
+  return invokeCommand<Record<string, never>, ScanIndex | null>("agent_sync_scan_index", {});
+}
+
+/** Writes one scanned candidate into the repository working tree. */
+export function agentSyncScanImport(kind: AssetKind, id: string): Promise<ScanImportOutcome> {
+  return invokeCommand<{ kind: AssetKind; id: string }, ScanImportOutcome>(
+    "agent_sync_scan_import",
+    { kind, id }
+  );
+}
+
+/** Marks one indexed candidate as ignored; writes only the index. */
+export function agentSyncScanIgnore(kind: AssetKind, id: string): Promise<ScanIndex> {
+  return invokeCommand<{ kind: AssetKind; id: string }, ScanIndex>("agent_sync_scan_ignore", {
+    kind,
+    id,
+  });
 }
 
 /** Lists the assets known to the repository. */

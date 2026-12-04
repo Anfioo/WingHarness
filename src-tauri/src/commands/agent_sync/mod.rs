@@ -5,8 +5,8 @@
 //!
 //! The state owns `<data dir>/agent-sync`, which is where the engine keeps its
 //! repository clone (`repo/`), the per-machine manifest (`state/`), the last
-//! check report (`reports/`) and `global.local.json`. Nothing here writes
-//! outside that directory.
+//! check report (`reports/`), the scan index (`scan/index.json`) and
+//! `global.local.json`. Nothing here writes outside that directory.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,8 +18,9 @@ use agent_sync_core::assets::{
     self, AgentSyncError, AgentSyncErrorCode, AgentSyncStatus, AssetDetail, AssetKind,
     AssetSummary, CheckReport, GlobalLocal, GlobalSourceMapEntry, InstallMapEntry, InstallOutcome,
     InstallPlan, InstallRequest, InstallTargetRequest, InstalledSelection, ProjectRecord,
-    PublishOutcome, PublishRequest, PushOutcome, RepoStatus, ScanReport, ScheduleSettings,
-    SupportedAgentsOutcome, SyncOutcome, UninstallOutcome, UninstallRequest,
+    PublishOutcome, PublishRequest, PushOutcome, RepoStatus, ScanDecision, ScanImportOutcome,
+    ScanIndex, ScheduleSettings, SupportedAgentsOutcome, SyncOutcome, UninstallOutcome,
+    UninstallRequest,
 };
 use agent_sync_core::model::AgentId;
 use serde::Serialize;
@@ -157,6 +158,11 @@ fn last_check_path(dir: &Path) -> PathBuf {
     dir.join("reports").join("last-check.json")
 }
 
+/// The machine-local scan index; the decision tab reads it after a restart.
+fn scan_index_path(dir: &Path) -> PathBuf {
+    dir.join("scan").join("index.json")
+}
+
 fn load_global(dir: &Path) -> Result<GlobalLocal, AgentSyncError> {
     assets::local::read_global(&local_path(dir))
 }
@@ -274,19 +280,46 @@ fn init_impl(dir: &Path, remote: Option<&str>) -> Result<RepoStatus, AgentSyncEr
 }
 
 fn assets_impl(dir: &Path) -> Result<Vec<AssetSummary>, AgentSyncError> {
-    // A scan writes working-tree metadata at `0.0.0`, so the list derives the
-    // unpublished state from the metadata itself instead of counting drafts.
+    // An import writes working-tree metadata at `0.0.0`, so the list derives
+    // the unpublished state from the metadata itself instead of counting drafts.
     assets::meta::list_summaries(&store_root(dir))
 }
 
 /// Run the scan and record where each asset was found in the machine-local
-/// source ledger. `sourceMap` never reaches the store repository.
-fn scan_impl(dir: &Path) -> Result<ScanReport, AgentSyncError> {
-    let report = assets::scan::scan_global(&store_root(dir))?;
+/// source ledger. The scan itself only writes the index; `sourceMap` never
+/// reaches the store repository.
+fn scan_impl(dir: &Path) -> Result<ScanIndex, AgentSyncError> {
+    let index = assets::scan::scan_global(&store_root(dir), &scan_index_path(dir))?;
     let mut global = load_global(dir)?;
-    merge_source_map(&mut global.source_map, &report.source_map);
+    let discovered: Vec<GlobalSourceMapEntry> = index
+        .assets
+        .iter()
+        .filter(|asset| !asset.sources.is_empty())
+        .map(|asset| GlobalSourceMapEntry {
+            asset_type: asset.kind,
+            asset_id: asset.id.clone(),
+            sources: asset.sources.clone(),
+        })
+        .collect();
+    merge_source_map(&mut global.source_map, &discovered);
     save_global(dir, &global)?;
-    Ok(report)
+    Ok(index)
+}
+
+fn scan_index_impl(dir: &Path) -> Result<Option<ScanIndex>, AgentSyncError> {
+    assets::scan_index::read_index(&scan_index_path(dir))
+}
+
+fn scan_import_impl(
+    dir: &Path,
+    kind: AssetKind,
+    id: &str,
+) -> Result<ScanImportOutcome, AgentSyncError> {
+    assets::scan_import::import_candidate(&store_root(dir), &scan_index_path(dir), kind, id)
+}
+
+fn scan_ignore_impl(dir: &Path, kind: AssetKind, id: &str) -> Result<ScanIndex, AgentSyncError> {
+    assets::scan_index::mark_decision(&scan_index_path(dir), kind, id, ScanDecision::Ignore)
 }
 
 fn merge_source_map(existing: &mut Vec<GlobalSourceMapEntry>, incoming: &[GlobalSourceMapEntry]) {
@@ -669,8 +702,37 @@ pub async fn agent_sync_init(
 #[tauri::command]
 pub async fn agent_sync_scan(
     state: State<'_, AgentSyncState>,
-) -> Result<ScanReport, AgentSyncError> {
+) -> Result<ScanIndex, AgentSyncError> {
     run_blocking(&state, scan_impl).await
+}
+
+/// Read the index the last scan wrote; `null` means this machine has not
+/// scanned yet.
+#[tauri::command]
+pub async fn agent_sync_scan_index(
+    state: State<'_, AgentSyncState>,
+) -> Result<Option<ScanIndex>, AgentSyncError> {
+    run_blocking(&state, scan_index_impl).await
+}
+
+/// Write one scanned candidate into the repository working tree.
+#[tauri::command]
+pub async fn agent_sync_scan_import(
+    kind: AssetKind,
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<ScanImportOutcome, AgentSyncError> {
+    run_blocking(&state, move |dir| scan_import_impl(dir, kind, &id)).await
+}
+
+/// Mark one indexed candidate as ignored. Writes only the index.
+#[tauri::command]
+pub async fn agent_sync_scan_ignore(
+    kind: AssetKind,
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<ScanIndex, AgentSyncError> {
+    run_blocking(&state, move |dir| scan_ignore_impl(dir, kind, &id)).await
 }
 
 #[tauri::command]

@@ -1,7 +1,7 @@
-// The uninstall tab: everything the install ledger says is on this machine,
+// The installed tab: everything the install ledger says is on this machine,
 // grouped by the global target and by project. Uninstalling an asset removes
 // every target recorded for it; the dialog applies the same safe-delete rules
-// as the install panel.
+// as the install flow.
 
 import { Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -11,37 +11,41 @@ import {
   type InstallMapEntry,
   type InstalledTargetState,
 } from "@/commands";
+import {
+  AgentChip,
+  KindIcon,
+  PathText,
+  ToneBadge,
+  type Tone,
+} from "@/components/agent-sync/display";
 import { UninstallDialog } from "@/components/agent-sync/uninstall-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { useAgentSyncStatus } from "@/hooks/use-agent-sync-status";
+import { useAgentSyncPage } from "./context";
 import { cn } from "@/lib/utils";
 
-const KIND_KEYS: Record<AssetKind, string> = {
-  skill: "agent-sync.assets.kind.skill",
-  mcp: "agent-sync.assets.kind.mcp",
-  agent: "agent-sync.assets.kind.agent",
+const VERIFY_TONES: Record<string, Tone> = {
+  ok: "emerald",
+  modified: "amber",
+  missing: "destructive",
 };
 
 function assetKey(kind: AssetKind, id: string): string {
   return `${kind}:${id}`;
 }
 
-function targetKey(target: InstalledTargetState): string {
-  return `${target.agent}:${target.scope}:${target.projectId}:${target.path}`;
-}
-
 type Group = {
   key: string;
   label: string;
   hint?: string;
+  missing?: boolean;
   entries: InstallMapEntry[];
 };
 
 export function UninstallTab() {
   const { t } = useAppTranslation();
-  const status = useAgentSyncStatus();
+  const { status } = useAgentSyncPage();
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [dialogEntries, setDialogEntries] = useState<InstallMapEntry[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -49,6 +53,7 @@ export function UninstallTab() {
   const installMap = useMemo(() => status.data?.global.installMap ?? [], [status.data]);
   const projects = useMemo(() => status.data?.global.projects ?? [], [status.data]);
   const states = useMemo(() => status.data?.installStates ?? [], [status.data]);
+  const targets = useMemo(() => status.data?.global.installTargets ?? [], [status.data]);
 
   const groups = useMemo<Group[]>(() => {
     const global: InstallMapEntry[] = [];
@@ -59,7 +64,7 @@ export function UninstallTab() {
       for (const target of entry.targets) {
         if (target.scope !== "project" || !target.projectId) continue;
         const list = byProject.get(target.projectId) ?? [];
-        if (!list.some((existing) => existing === entry)) list.push(entry);
+        if (!list.includes(entry)) list.push(entry);
         byProject.set(target.projectId, list);
       }
     }
@@ -73,7 +78,8 @@ export function UninstallTab() {
       result.push({
         key: `project:${id}`,
         label: project?.name || id,
-        hint: project?.root ?? t("agent-sync.uninstallTab.unknownProject"),
+        hint: project?.root,
+        missing: project === undefined,
         entries,
       });
     }
@@ -105,51 +111,87 @@ export function UninstallTab() {
       (state) => state.assetType === entry.assetType && state.assetId === entry.assetId
     );
 
+  const scopeLabel = (state: InstalledTargetState) => {
+    if (state.scope === "global") return t("agent-sync.install.scopeGlobalShort");
+    const project = projects.find((candidate) => candidate.id === state.projectId);
+    return `${t("agent-sync.install.scopeProjectShort")} · ${project?.name || state.projectId}`;
+  };
+
   const renderEntry = (entry: InstallMapEntry) => {
     const key = assetKey(entry.assetType, entry.assetId);
     const checked = selected.has(key);
+    const inputId = `agent-sync-uninstall-${key.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 
     return (
-      <div
-        key={key}
-        className={cn(
-          "border-border space-y-1 rounded-md border px-3 py-2 text-xs",
-          checked && "border-destructive/40 bg-destructive/5"
-        )}
-      >
-        <label className="flex cursor-pointer flex-wrap items-center gap-2">
-          <input
-            type="checkbox"
-            className="accent-primary size-4 shrink-0"
+      <li key={key} className={cn("px-4 py-2.5", checked && "bg-destructive/5")}>
+        <div className="flex items-start gap-2.5">
+          <Checkbox
+            id={inputId}
+            className="mt-0.5"
             checked={checked}
-            onChange={() => toggle(entry)}
+            onCheckedChange={() => toggle(entry)}
           />
-          <Badge variant="outline">{t(KIND_KEYS[entry.assetType])}</Badge>
-          <span className="font-mono break-all">{entry.assetId}</span>
-          <span className="text-muted-foreground font-mono">{entry.version}</span>
-        </label>
-        <ul className="ml-6 space-y-0.5">
-          {statesFor(entry).map((state) => (
-            <li key={targetKey(state)} className="break-all">
-              <span className="text-muted-foreground">
-                {state.agent} · {state.scope}
-                {state.projectId ? ` · ${state.projectId}` : ""} · {state.form}
-              </span>{" "}
-              <span className="font-mono">{state.path}</span>{" "}
-              <Badge variant="outline">{t(`agent-sync.install.verify.${state.status}`)}</Badge>
-            </li>
-          ))}
-        </ul>
-      </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <label htmlFor={inputId} className="flex cursor-pointer flex-wrap items-center gap-2">
+              <KindIcon kind={entry.assetType} className="size-6" />
+              <span className="text-sm font-medium break-all">{entry.assetId}</span>
+              <span className="text-muted-foreground font-mono text-xs">{entry.version}</span>
+            </label>
+
+            {statesFor(entry).length > 0 && (
+              <ul className="space-y-1">
+                {statesFor(entry).map((state) => (
+                  <li
+                    key={`${state.agent}:${state.scope}:${state.projectId}:${state.path}`}
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+                  >
+                    <AgentChip agent={state.agent} />
+                    <span className="text-muted-foreground">{scopeLabel(state)}</span>
+                    <ToneBadge tone={VERIFY_TONES[state.status] ?? "muted"}>
+                      {t(`agent-sync.install.verify.${state.status}`, {
+                        defaultValue: state.status,
+                      })}
+                    </ToneBadge>
+                    {!targets.includes(state.agent) && (
+                      <ToneBadge tone="amber">{t("agent-sync.install.targetRemoved")}</ToneBadge>
+                    )}
+                    <PathText path={state.path} maxLength={64} copyable />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </li>
     );
   };
 
   return (
-    <section className="border-border bg-card shadow-soft space-y-4 rounded-lg border p-4">
-      <header className="space-y-1">
-        <h2 className="text-sm font-medium">{t("agent-sync.uninstallTab.title")}</h2>
-        <p className="text-muted-foreground text-sm">{t("agent-sync.uninstallTab.description")}</p>
-      </header>
+    <div className="space-y-3">
+      <section className="bg-card shadow-soft flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+        <div className="min-w-0 space-y-0.5">
+          <h2 className="text-sm font-semibold">{t("agent-sync.uninstallTab.title")}</h2>
+          <p className="text-muted-foreground text-xs">
+            {t("agent-sync.uninstallTab.description")}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t("agent-sync.install.selectedCount", { count: selectedEntries.length })}
+          </span>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={openDialog}
+            disabled={selectedEntries.length === 0}
+          >
+            <Trash2 />
+            {t("agent-sync.uninstallTab.uninstallSelected", {
+              count: selectedEntries.length,
+            })}
+          </Button>
+        </div>
+      </section>
 
       {status.error !== null && (
         <p className="text-destructive text-xs">{t(agentSyncErrorKey(status.error))}</p>
@@ -158,41 +200,36 @@ export function UninstallTab() {
       {status.loading && status.data === null ? (
         <p className="text-muted-foreground text-sm">{t("agent-sync.loading")}</p>
       ) : groups.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("agent-sync.uninstallTab.empty")}</p>
+        <section className="border-border bg-card shadow-soft flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-12 text-center">
+          <p className="text-muted-foreground text-sm">{t("agent-sync.uninstallTab.empty")}</p>
+        </section>
       ) : (
-        <div className="space-y-3">
+        <>
           {groups.map((group) => (
-            <div key={group.key} className="space-y-1.5">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <h3 className="text-sm font-medium">{group.label}</h3>
-                {group.hint && (
-                  <span className="text-muted-foreground font-mono text-xs break-all">
-                    {group.hint}
+            <section
+              key={group.key}
+              className="bg-card shadow-soft overflow-hidden rounded-lg border"
+            >
+              <header className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
+                <h3 className="text-sm font-semibold">{group.label}</h3>
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  {group.entries.length}
+                </span>
+                {group.hint && <PathText path={group.hint} maxLength={64} className="ml-1" />}
+                {group.missing && (
+                  <span className="text-muted-foreground text-xs">
+                    {t("agent-sync.uninstallTab.unknownProject")}
                   </span>
                 )}
-              </div>
-              <div className="grid gap-1.5 lg:grid-cols-2">{group.entries.map(renderEntry)}</div>
-            </div>
+              </header>
+              <ul className="divide-border divide-y">{group.entries.map(renderEntry)}</ul>
+            </section>
           ))}
-        </div>
+          <p className="text-muted-foreground px-1 text-xs">
+            {t("agent-sync.uninstallTab.allTargetsHint")}
+          </p>
+        </>
       )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={openDialog}
-          disabled={selectedEntries.length === 0}
-        >
-          <Trash2 />
-          {t("agent-sync.uninstallTab.uninstallSelected", {
-            count: selectedEntries.length,
-          })}
-        </Button>
-        <span className="text-muted-foreground text-xs">
-          {t("agent-sync.uninstallTab.allTargetsHint")}
-        </span>
-      </div>
 
       <UninstallDialog
         open={dialogOpen}
@@ -207,6 +244,6 @@ export function UninstallTab() {
         }}
         onFinished={status.refresh}
       />
-    </section>
+    </div>
   );
 }

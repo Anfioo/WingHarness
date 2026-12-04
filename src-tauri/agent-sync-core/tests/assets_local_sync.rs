@@ -9,7 +9,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use agent_sync_core::assets::{
     AssetKind, AssetMeta, GlobalLocal, InstallMapEntry, InstalledSelection, UninstallMode,
-    UninstallRequest, install, local, meta, publish, repo, scan, sync, tree,
+    UninstallRequest, install, local, meta, publish, repo, scan, scan_import, sync, tree,
 };
 use agent_sync_core::materialize::writer;
 
@@ -204,7 +204,9 @@ fn scan_writes_the_union_of_source_agents_and_preserves_a_user_edit() {
         .unwrap();
     }
 
-    scan::scan_global(&root).unwrap();
+    let index_path = temp.path().join("scan/index.json");
+    scan::scan_global(&root, &index_path).unwrap();
+    scan_import::import_candidate(&root, &index_path, AssetKind::Skill, "shared").unwrap();
     let scanned = meta::read(&root, AssetKind::Skill, "shared")
         .unwrap()
         .expect("metadata");
@@ -214,8 +216,8 @@ fn scan_writes_the_union_of_source_agents_and_preserves_a_user_edit() {
         "a new asset records every source agent, not only the winner"
     );
 
-    // The user narrows the set; a later scan must not overwrite it, even when
-    // the content changes.
+    // The user narrows the set; a later import must not overwrite it, even
+    // when the content changes.
     let mut edited = scanned;
     edited.supported_agents = vec!["cursor".to_string()];
     meta::write(&root, &edited).unwrap();
@@ -226,7 +228,8 @@ fn scan_writes_the_union_of_source_agents_and_preserves_a_user_edit() {
         )
         .unwrap();
     }
-    scan::scan_global(&root).unwrap();
+    scan::scan_global(&root, &index_path).unwrap();
+    scan_import::import_candidate(&root, &index_path, AssetKind::Skill, "shared").unwrap();
     let rescanned = meta::read(&root, AssetKind::Skill, "shared")
         .unwrap()
         .expect("metadata");

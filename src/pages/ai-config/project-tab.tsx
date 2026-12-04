@@ -1,8 +1,7 @@
 // The project tab: the machine-local project registry used by project-scoped
-// installs. It only maintains and displays `{ id, name, root }`; project-level
-// scanning and branches are a later phase.
+// installs. Adding and editing happen in a dialog; the list is the page.
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { FolderGit2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -13,14 +12,32 @@ import {
   type AgentSyncActionError,
   type ProjectRecord,
 } from "@/commands";
-import { Badge } from "@/components/ui/badge";
+import { PathText } from "@/components/agent-sync/display";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { useAgentSyncStatus } from "@/hooks/use-agent-sync-status";
+import { useAgentSyncPage } from "./context";
 
-export type ProjectDraft = {
+type ProjectDraft = {
   id: string;
   name: string;
   root: string;
@@ -28,31 +45,19 @@ export type ProjectDraft = {
   editing: boolean;
 };
 
-export const EMPTY_PROJECT_DRAFT: ProjectDraft = {
-  id: "",
-  name: "",
-  root: "",
-  editing: false,
-};
+const EMPTY_DRAFT: ProjectDraft = { id: "", name: "", root: "", editing: false };
 
-export type ProjectTabProps = {
-  /**
-   * The unsaved form lives in the page shell: the tab itself unmounts when
-   * another tab is active, and losing a half-typed project looked like data
-   * loss.
-   */
-  draft: ProjectDraft;
-  onDraftChange: (draft: ProjectDraft) => void;
-};
-
-export function ProjectTab({ draft, onDraftChange }: ProjectTabProps) {
+export function ProjectTab() {
   const { t } = useAppTranslation();
-  const status = useAgentSyncStatus();
+  const { status } = useAgentSyncPage();
+
+  const [draft, setDraft] = useState<ProjectDraft>(EMPTY_DRAFT);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AgentSyncActionError | null>(null);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
-
-  const setDraft = onDraftChange;
+  const [removeTarget, setRemoveTarget] = useState<ProjectRecord | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   const projects = status.data?.global.projects ?? [];
 
@@ -73,6 +78,25 @@ export function ProjectTab({ draft, onDraftChange }: ProjectTabProps) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+  const openAdd = () => {
+    setDraft(EMPTY_DRAFT);
+    setError(null);
+    setErrorDetail(null);
+    setDialogOpen(true);
+  };
+
+  const openEdit = (project: ProjectRecord) => {
+    setDraft({
+      id: project.id,
+      name: project.name,
+      root: project.root,
+      editing: true,
+    });
+    setError(null);
+    setErrorDetail(null);
+    setDialogOpen(true);
+  };
+
   const save = async () => {
     if (draft.root.trim() === "") return;
     setBusy(true);
@@ -88,7 +112,8 @@ export function ProjectTab({ draft, onDraftChange }: ProjectTabProps) {
         updatedAt: 0,
       };
       await agentSyncProjectSave(record);
-      setDraft(EMPTY_PROJECT_DRAFT);
+      setDialogOpen(false);
+      setDraft(EMPTY_DRAFT);
       status.refresh();
     } catch (cause: unknown) {
       reportError(cause);
@@ -97,35 +122,98 @@ export function ProjectTab({ draft, onDraftChange }: ProjectTabProps) {
     }
   };
 
-  const remove = async (project: ProjectRecord) => {
-    setBusy(true);
+  const remove = async () => {
+    const project = removeTarget;
+    if (project === null) return;
+
+    setRemoving(true);
     setError(null);
 
     try {
       await agentSyncProjectRemove(project.id);
+      setRemoveTarget(null);
       status.refresh();
     } catch (cause: unknown) {
       reportError(cause);
     } finally {
-      setBusy(false);
+      setRemoving(false);
     }
   };
 
-  const startEdit = (project: ProjectRecord) => {
-    setDraft({
-      id: project.id,
-      name: project.name,
-      root: project.root,
-      editing: true,
-    });
+  const renderContent = () => {
+    if (status.loading && status.data === null) {
+      return <p className="text-muted-foreground text-sm">{t("agent-sync.loading")}</p>;
+    }
+
+    if (projects.length === 0) {
+      return (
+        <section className="border-border bg-card shadow-soft flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center">
+          <span className="bg-muted text-muted-foreground flex size-11 items-center justify-center rounded-full">
+            <FolderGit2 className="size-5" />
+          </span>
+          <p className="text-muted-foreground text-sm">{t("agent-sync.project.empty")}</p>
+          <Button size="sm" onClick={openAdd}>
+            <Plus />
+            {t("agent-sync.project.add")}
+          </Button>
+        </section>
+      );
+    }
+
+    return (
+      <section className="bg-card shadow-soft overflow-hidden rounded-lg border">
+        <ul className="divide-border divide-y">
+          {projects.map((project) => (
+            <li key={project.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+              <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+                <FolderGit2 className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium break-words">
+                    {project.name || project.id}
+                  </span>
+                  <span className="border-border text-muted-foreground rounded border px-1 py-0.5 font-mono text-[11px]">
+                    {project.id}
+                  </span>
+                </div>
+                <PathText path={project.root} maxLength={88} copyable />
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button variant="ghost" size="sm" onClick={() => openEdit(project)} disabled={busy}>
+                  <Pencil />
+                  {t("agent-sync.project.edit")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => setRemoveTarget(project)}
+                  disabled={busy}
+                >
+                  <Trash2 />
+                  {t("agent-sync.project.remove")}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
   };
 
   return (
-    <section className="border-border bg-card shadow-soft space-y-4 rounded-lg border p-4">
-      <header className="space-y-1">
-        <h2 className="text-sm font-medium">{t("agent-sync.project.title")}</h2>
-        <p className="text-muted-foreground text-sm">{t("agent-sync.project.description")}</p>
-      </header>
+    <div className="space-y-3">
+      <section className="bg-card shadow-soft flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+        <div className="min-w-0 space-y-0.5">
+          <h2 className="text-sm font-semibold">{t("agent-sync.project.title")}</h2>
+          <p className="text-muted-foreground text-xs">{t("agent-sync.project.description")}</p>
+        </div>
+        <Button size="sm" onClick={openAdd}>
+          <Plus />
+          {t("agent-sync.project.add")}
+        </Button>
+      </section>
 
       {error !== null && (
         <p className="text-destructive text-xs">
@@ -137,103 +225,101 @@ export function ProjectTab({ draft, onDraftChange }: ProjectTabProps) {
         <p className="text-destructive text-xs">{t(agentSyncErrorKey(status.error))}</p>
       )}
 
-      {status.loading && status.data === null ? (
-        <p className="text-muted-foreground text-sm">{t("agent-sync.loading")}</p>
-      ) : projects.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("agent-sync.project.empty")}</p>
-      ) : (
-        <ul className="space-y-1.5">
-          {projects.map((project) => (
-            <li
-              key={project.id}
-              className="border-border flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-xs"
-            >
-              <Badge variant="outline" className="font-mono">
-                {project.id}
-              </Badge>
-              <span className="font-medium break-words">{project.name || project.id}</span>
-              <span className="text-muted-foreground font-mono break-all">{project.root}</span>
-              <span className="ml-auto flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => startEdit(project)}
-                  disabled={busy}
-                  title={t("agent-sync.project.edit")}
-                >
-                  <Pencil />
-                  {t("agent-sync.project.edit")}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => void remove(project)}
-                  disabled={busy}
-                  title={t("agent-sync.project.remove")}
-                >
-                  <Trash2 />
-                  {t("agent-sync.project.remove")}
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {renderContent()}
 
-      <div className="border-border space-y-2 border-t pt-4">
-        <h3 className="text-sm font-medium">
-          {draft.editing ? t("agent-sync.project.editTitle") : t("agent-sync.project.addTitle")}
-        </h3>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="agent-sync-project-id">{t("agent-sync.project.id")}</Label>
-            <Input
-              id="agent-sync-project-id"
-              value={draft.id}
-              placeholder={derivedId || "demo"}
-              disabled={busy || draft.editing}
-              onChange={(event) => setDraft({ ...draft, id: event.target.value })}
-            />
+      <Dialog open={dialogOpen} onOpenChange={(open) => !busy && setDialogOpen(open)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {draft.editing ? t("agent-sync.project.editTitle") : t("agent-sync.project.addTitle")}
+            </DialogTitle>
+            <DialogDescription>{t("agent-sync.project.idHint")}</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="agent-sync-project-root">{t("agent-sync.project.root")}</Label>
+              <Input
+                id="agent-sync-project-root"
+                value={draft.root}
+                placeholder="D:/WingHarness"
+                autoFocus
+                disabled={busy}
+                onChange={(event) => setDraft({ ...draft, root: event.target.value })}
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="agent-sync-project-id">{t("agent-sync.project.id")}</Label>
+                <Input
+                  id="agent-sync-project-id"
+                  value={draft.id}
+                  placeholder={derivedId || "demo"}
+                  disabled={busy || draft.editing}
+                  onChange={(event) => setDraft({ ...draft, id: event.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="agent-sync-project-name">{t("agent-sync.project.name")}</Label>
+                <Input
+                  id="agent-sync-project-name"
+                  value={draft.name}
+                  placeholder={draft.id || derivedId || "Demo"}
+                  disabled={busy}
+                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                />
+              </div>
+            </div>
+
+            {error !== null && (
+              <p className="text-destructive text-xs">{t(agentSyncErrorKey(error))}</p>
+            )}
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="agent-sync-project-name">{t("agent-sync.project.name")}</Label>
-            <Input
-              id="agent-sync-project-name"
-              value={draft.name}
-              placeholder={draft.id || derivedId || "Demo"}
-              disabled={busy}
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="agent-sync-project-root">{t("agent-sync.project.root")}</Label>
-            <Input
-              id="agent-sync-project-root"
-              value={draft.root}
-              placeholder="D:/WingHarness-argus"
-              disabled={busy}
-              onChange={(event) => setDraft({ ...draft, root: event.target.value })}
-            />
-          </div>
-        </div>
-        <p className="text-muted-foreground text-xs">{t("agent-sync.project.idHint")}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => void save()} disabled={busy || draft.root.trim() === ""}>
-            {draft.editing ? <Pencil /> : <Plus />}
-            {draft.editing ? t("agent-sync.project.save") : t("agent-sync.project.add")}
-          </Button>
-          {draft.editing && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setDraft(EMPTY_PROJECT_DRAFT)}
-              disabled={busy}
-            >
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={busy}>
               {t("agent-sync.common.cancel")}
             </Button>
-          )}
-        </div>
-      </div>
-    </section>
+            <Button onClick={() => void save()} disabled={busy || draft.root.trim() === ""}>
+              {draft.editing ? <Pencil /> : <Plus />}
+              {draft.editing ? t("agent-sync.project.save") : t("agent-sync.project.add")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={removeTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !removing) setRemoveTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("agent-sync.project.removeConfirmTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("agent-sync.project.removeConfirmDescription", {
+                name: removeTarget?.name || removeTarget?.id || "",
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removing}>
+              {t("agent-sync.common.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={removing}
+              onClick={(event) => {
+                event.preventDefault();
+                void remove();
+              }}
+            >
+              {removing ? t("agent-sync.project.removing") : t("agent-sync.project.remove")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   );
 }

@@ -3,8 +3,15 @@
 The AI config sync page keeps this machine's AI tool assets — skills, MCP
 server definitions and subagents — in one git repository, and installs assets
 from that repository into the agent tools installed here. The page is at
-`/ai-config` (sidebar: **AI config sync**) and has four tabs: **Global**,
-**Project**, **Uninstall** and **Check report**.
+`/ai-config` (sidebar: **AI config sync**) and has five tabs: **Assets**,
+**Projects**, **Decision**, **Installed** and **Check report**.
+
+The assets tab is a workspace: a searchable asset list on the left and an
+inspector on the right. The inspector carries the publish, install and
+uninstall actions for the selected asset and shows every target it is
+installed to. Installing is one dialog: choose assets, scope and target
+agents, review the preflight plan, then install. The decision tab uses the
+same list/inspector layout for scan candidates.
 
 Installs can target the global agent directories or one registered project.
 The project tab maintains a machine-local registry (`id`, `name`, `root`); the
@@ -62,9 +69,12 @@ field is empty. A cloned v2 repository is reused as-is; `remote` is recorded in
 
 ### Scan
 
-**Scan this machine** reads the global directories of the installed agent
-tools and writes the winners directly into the repository working tree. The
-source bytes are copied verbatim; nothing is re-rendered.
+**Scan this machine** (in the **Decision** tab) reads the global directories of
+the installed agent tools and writes a machine-local index at
+`<data dir>/agent-sync/scan/index.json`. It never writes the repository: no
+asset file, no metadata and no `AssetState` changes. A newly discovered asset
+therefore shows as `new`, not as a local change, until the user imports it.
+The source bytes are copied verbatim on import; nothing is re-rendered.
 
 - Skills: `skills/` under the Claude Code, Codex and OpenCode global roots.
   A directory without `SKILL.md` is skipped and reported.
@@ -82,26 +92,40 @@ decides the publishable set for scan, check and publish:
 2. `meta.include[]` re-admits a built-in-ignored file;
 3. `meta.exclude[]` then removes files and wins over `include`.
 
-Only publishable files are copied into the repository, so `.env` never lands in
-the working tree and never takes part in the digest — a skill with a local
-`.env` no longer looks conflicted. The entry file (`SKILL.md`, `AGENT.md`,
-`<id>.toml`) can never be excluded, and an empty asset is refused. `include`
-only bypasses the built-in ignore; the checker's sensitive-file rule still
-blocks a re-admitted `.env` unless the publish explicitly allows secrets.
+Only publishable files are copied into the repository on import, so `.env`
+never lands in the working tree and never takes part in the digest — a skill
+with a local `.env` no longer looks conflicted. The entry file (`SKILL.md`,
+`AGENT.md`, `<id>.toml`) can never be excluded, and an empty asset is refused.
+`include` only bypasses the built-in ignore; the checker's sensitive-file rule
+still blocks a re-admitted `.env` unless the publish explicitly allows secrets.
 
-The scan creates or refreshes `meta/<type>/<id>.json` in the working tree. A
-new asset starts at version `0.0.0`; an existing asset keeps its version. The
-scan refreshes `files[]` and `contentDigest` and preserves the user's
-`exclude[]`, `include[]`, `name`, `description` and `remark`. The report lists
-each file as added / modified / removed / unchanged, lists the excluded files
-with the rule and layer that matched, and records where each asset was found.
+The index lists each candidate with its kind, id, status (`new`, `changed`,
+`unchanged`, `conflict`, `removed`), decision (`pending`, `imported`,
+`ignore`), winning source, every source (`agent`, `scope`, `root`,
+`relativePath`), the repository version it compares with, the candidate
+digest, the publishable files, the per-file changes, the excluded files and
+any conflicts. Import creates or refreshes `meta/<type>/<id>.json` in the
+working tree: a new asset starts at version `0.0.0`; an existing asset keeps
+its version, `name`, `description`, `remark`, `exclude` and `include`, and
+only `files[]` / `contentDigest` / `updatedAt` change. Before writing anything,
+import re-reads the winning source and verifies every indexed file digest; a
+source that changed after the scan is refused with a "scan again" error and
+nothing is written.
+
+`removed` means the repository has the asset but this scan found no source for
+it. It is display-only: the files are never deleted and the candidate cannot be
+imported. Ignoring a candidate writes only the index. An ignored candidate
+stays ignored on a re-scan while its digest is unchanged; a changed candidate
+returns to `pending`. Import marks the candidate `imported`, and the next scan
+judges it again from the repository content (`unchanged` once the import
+matches).
 
 `supportedAgents` has two rules. A brand-new asset records the deduplicated
 union of every agent whose source produced it (for example Codex + Claude
 Code → `["claude-code", "codex"]`), not only the winner. An existing asset
 keeps the value it already has, including an empty value, which means "every
-agent"; a scan never narrows or widens what the user chose. The asset detail
-edits the list and saves it as a metadata-only commit
+agent"; neither a scan nor an import narrows or widens what the user chose.
+The asset detail edits the list and saves it as a metadata-only commit
 (`meta(skill/<id>): supported agents: …`) with a patch bump, without staging
 asset files.
 
@@ -113,9 +137,10 @@ a conflict — the highest-priority source is used. Symbolic links, nested `.git
 trees and oversized files are skipped with a reason, and an asset marked
 `deleted` in the repository is never re-imported.
 
-Because the scan writes into the working tree, the repository is dirty from
-the scan until the publish. Pull and push therefore require the unpublished
-change to be published or aborted first.
+Because only import writes into the working tree, the repository stays
+untouched through any number of scans. Import does not commit or push; the
+working tree is dirty from the import until the publish, and pull and push
+require the unpublished change to be published or aborted first.
 
 ### Check
 
@@ -166,9 +191,9 @@ asset commit, so nothing is left behind.
 
 ### Install
 
-The install panel lists the repository assets. The selection starts empty:
+The install dialog lists the repository assets. The selection starts empty:
 with nothing selected, install plans no write and no delete. Before writing,
-the panel asks the engine for a preflight plan: asset × agent × scope × path,
+the dialog asks the engine for a preflight plan: asset × agent × scope × path,
 the skipped targets and their reasons, MCP objects, and per-agent availability.
 The target list is the union of the selected assets' `supportedAgents`, so an
 agent outside that set is not shown; an agent inside it that another capability
@@ -223,9 +248,9 @@ agent's JSON or TOML config. Unknown keys (`enabled`, `timeout`, `headers`,
 `auth`, other servers) are preserved, a `.bak` copy is written first, and the
 write is atomic. The target is recorded with `form: "mcp-object"`, the config
 file as `path` and the server name as `entry`. `env` and secret values are
-written as-is in this round; the plan and UI carry an explicit
-**TODO: MCP credential policy** warning, and the trust gate still shows the
-transport (command/args or URL, never env values).
+written as-is in this round; the plan and the UI warn that these values are
+written unchanged, and the trust gate still shows the transport
+(command/args or URL, never env values).
 
 When the repository has a remote, the first install into a new commit asks for
 confirmation. The trust record binds the remote, the commit and the digest of
@@ -234,11 +259,11 @@ again.
 
 ### Uninstall
 
-The **Uninstall** tab lists every asset in the install ledger, grouped by the
+The **Installed** tab lists every asset in the install ledger, grouped by the
 global target and by project (each project shows its registered root). Every
 row shows the target agent, scope, path and the verified `ok`/`modified`/
 `missing` state. Selecting an asset opens the same safe-delete dialog as the
-install panel. An asset's ledger is per asset, so uninstalling it removes all
+install flow. An asset's ledger is per asset, so uninstalling it removes all
 of its targets — global and project alike; the tab says so explicitly.
 
 Uninstall removes the files recorded for the selected assets, but only when
@@ -257,7 +282,7 @@ rest of the shared config file is untouched.
 **Pull** fetches the repository, scans every changed file of the installed
 assets, and materializes only when the trust record still matches. An incoming
 commit with a new remote/commit pair returns `needs_confirm` and only updates
-the repository; the user confirms through the install panel, which writes the
+the repository; the user confirms through the install dialog, which writes the
 changes with a fresh trust entry.
 
 An installed MCP server is followed like a file asset: a changed server that

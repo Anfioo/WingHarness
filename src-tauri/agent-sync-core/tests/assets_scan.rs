@@ -22,8 +22,8 @@ fn lock_scan_env() -> MutexGuard<'static, ()> {
 
 use agent_sync_core::assets::{
     AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta, Bump, GlobalLocal, GlobalSourceMapEntry,
-    GlobalSourceRef, InstalledSelection, ProjectLocal, PublishRequest, ScanStatus,
-    ScheduleSettings, local, meta, publish, repo, scan,
+    GlobalSourceRef, InstalledSelection, ProjectLocal, PublishRequest, ScanIndexStatus,
+    ScheduleSettings, local, meta, publish, repo, scan, scan_import,
 };
 
 fn init_git(dir: &Path) {
@@ -361,16 +361,26 @@ fn assets_scan_scan_imports_global_assets_byte_for_byte_and_reports_conflicts() 
     let store_home = tempfile::tempdir().unwrap();
     let store = store_home.path().join("store");
     repo::init(&store, None).unwrap();
+    let index_path = store_home.path().join("scan").join("index.json");
 
-    let report = scan::scan_global(&store).unwrap();
+    let index = scan::scan_global(&store, &index_path).unwrap();
 
-    let skill = report
+    // The scan itself never touches the repository working tree.
+    assert!(repo::status(&store).unwrap().clean);
+    assert!(!store.join("skills/demo-skill/SKILL.md").exists());
+    assert!(
+        meta::read(&store, AssetKind::Skill, "demo-skill")
+            .unwrap()
+            .is_none()
+    );
+
+    let skill = index
         .assets
         .iter()
         .find(|asset| asset.kind == AssetKind::Skill && asset.id == "demo-skill")
-        .expect("demo-skill should be reported");
-    assert_eq!(skill.status, ScanStatus::New);
-    assert_eq!(skill.source, "claude-code");
+        .expect("demo-skill should be indexed");
+    assert_eq!(skill.status, ScanIndexStatus::Conflict);
+    assert_eq!(skill.winner, "claude-code");
     let skill_paths: Vec<&str> = skill
         .files
         .iter()
@@ -384,33 +394,38 @@ fn assets_scan_scan_imports_global_assets_byte_for_byte_and_reports_conflicts() 
         "the codex source differs and must be reported"
     );
     assert!(
-        report
+        index
             .conflicts
             .iter()
             .any(|conflict| conflict.contains("codex") && conflict.contains("claude-code")),
         "conflict list did not name both sources: {:?}",
-        report.conflicts
+        index.conflicts
     );
 
-    assert!(report.assets.iter().any(|asset| {
-        asset.kind == AssetKind::Skill && asset.id == "my-skill" && asset.status == ScanStatus::New
+    assert!(index.assets.iter().any(|asset| {
+        asset.kind == AssetKind::Skill
+            && asset.id == "my-skill"
+            && asset.status == ScanIndexStatus::New
     }));
-    let agent = report
+    let agent = index
         .assets
         .iter()
         .find(|asset| asset.kind == AssetKind::Agent && asset.id == "reviewer")
-        .expect("reviewer should be reported");
-    assert_eq!(agent.status, ScanStatus::New);
+        .expect("reviewer should be indexed");
+    assert_eq!(agent.status, ScanIndexStatus::New);
     assert_eq!(agent.files[0].relative_path, "AGENT.md");
-    let mcp = report
+    let mcp = index
         .assets
         .iter()
         .find(|asset| asset.kind == AssetKind::Mcp && asset.id == "github")
-        .expect("github should be reported");
-    assert_eq!(mcp.status, ScanStatus::New);
+        .expect("github should be indexed");
+    assert_eq!(mcp.status, ScanIndexStatus::New);
     assert_eq!(mcp.files[0].relative_path, "github.toml");
 
-    // Bytes are preserved exactly, and the skipped files never land.
+    // Importing copies the indexed bytes exactly; skipped files never land.
+    scan_import::import_candidate(&store, &index_path, AssetKind::Skill, "demo-skill").unwrap();
+    scan_import::import_candidate(&store, &index_path, AssetKind::Agent, "reviewer").unwrap();
+    scan_import::import_candidate(&store, &index_path, AssetKind::Mcp, "github").unwrap();
     assert_eq!(
         fs::read(store.join("skills/demo-skill/SKILL.md")).unwrap(),
         entry_a.to_vec()
@@ -432,7 +447,7 @@ fn assets_scan_scan_imports_global_assets_byte_for_byte_and_reports_conflicts() 
             .excluded
             .iter()
             .any(|file| file.path == ".env" && file.layer == "builtin"),
-        "the report should list the excluded .env: {:?}",
+        "the index should list the excluded .env: {:?}",
         skill.excluded
     );
     assert_eq!(
@@ -452,12 +467,11 @@ fn assets_scan_scan_imports_global_assets_byte_for_byte_and_reports_conflicts() 
     assert_eq!(server.command, "npx");
     assert_eq!(server.args, vec!["-y", "server-github"]);
 
-    // The scan writes working-tree metadata at 0.0.0 for every asset, so the
-    // list can show it as an unpublished local change. The working tree is
-    // dirty until a publish commits it.
+    // Import writes working-tree metadata at 0.0.0 for every asset; the
+    // repository is dirty until a publish commits it.
     let stored = meta::read(&store, AssetKind::Skill, "demo-skill")
         .unwrap()
-        .expect("the scan creates the metadata");
+        .expect("the import creates the metadata");
     assert_eq!(stored.version, "0.0.0");
     assert_eq!(stored.schema, meta::META_SCHEMA);
     assert_eq!(
@@ -475,13 +489,8 @@ fn assets_scan_scan_imports_global_assets_byte_for_byte_and_reports_conflicts() 
     assert_eq!(stored_paths, vec!["SKILL.md", "reference/api.md"]);
     assert!(!repo::status(&store).unwrap().clean);
 
-    // The source ledger records the root plus the real relative path.
-    let source_map = report
-        .source_map
-        .iter()
-        .find(|entry| entry.asset_type == AssetKind::Skill && entry.asset_id == "demo-skill")
-        .expect("demo-skill should be in the source map");
-    let claude_source = source_map
+    // The index records the root plus the real relative path.
+    let claude_source = skill
         .sources
         .iter()
         .find(|source| source.agent == "claude-code")
@@ -492,7 +501,7 @@ fn assets_scan_scan_imports_global_assets_byte_for_byte_and_reports_conflicts() 
     );
     assert_eq!(claude_source.relative_path, "skills/demo-skill");
 
-    let skipped = report.skipped.join("\n");
+    let skipped = index.skipped.join("\n");
     assert!(skipped.contains("nested .git"), "{skipped}");
     assert!(skipped.contains("oversized"), "{skipped}");
     assert!(skipped.contains("flat skill file"), "{skipped}");
@@ -550,35 +559,40 @@ fn assets_scan_scan_reports_changed_and_then_unchanged() {
     )
     .unwrap();
 
-    let report = scan::scan_global(&store).unwrap();
-    let asset = report
+    let index_path = store_home.path().join("scan").join("index.json");
+    let index = scan::scan_global(&store, &index_path).unwrap();
+    let asset = index
         .assets
         .iter()
         .find(|asset| asset.id == "demo-skill")
         .unwrap();
-    assert_eq!(asset.status, ScanStatus::Changed);
+    assert_eq!(asset.status, ScanIndexStatus::Changed);
     assert!(asset.changes.iter().any(|change| {
         change.path == "SKILL.md"
             && change.status == agent_sync_core::assets::ScanFileStatus::Modified
     }));
+    // The scan itself did not write the repository.
+    assert!(!store.join("skills/demo-skill/SKILL.md").exists());
+
+    scan_import::import_candidate(&store, &index_path, AssetKind::Skill, "demo-skill").unwrap();
     assert_eq!(
         fs::read_to_string(store.join("skills/demo-skill/SKILL.md")).unwrap(),
         "from the machine\n"
     );
-    // The user's remark survives the refresh.
+    // The user's remark and version survive the import.
     let stored = meta::read(&store, AssetKind::Skill, "demo-skill")
         .unwrap()
         .unwrap();
     assert_eq!(stored.remark, "keep me");
     assert_eq!(stored.version, "0.0.0");
 
-    let report = scan::scan_global(&store).unwrap();
-    let asset = report
+    let index = scan::scan_global(&store, &index_path).unwrap();
+    let asset = index
         .assets
         .iter()
         .find(|asset| asset.id == "demo-skill")
         .unwrap();
-    assert_eq!(asset.status, ScanStatus::Unchanged);
+    assert_eq!(asset.status, ScanIndexStatus::Unchanged);
 }
 
 /// An ignored `.env` is not copied and never makes the next scan look
@@ -600,19 +614,20 @@ fn assets_scan_env_is_not_copied_and_does_not_create_a_false_conflict() {
     let store_home = tempfile::tempdir().unwrap();
     let store = store_home.path().join("store");
     repo::init(&store, None).unwrap();
+    let index_path = store_home.path().join("scan").join("index.json");
 
-    let first = scan::scan_global(&store).unwrap();
+    let first = scan::scan_global(&store, &index_path).unwrap();
     let asset = first
         .assets
         .iter()
         .find(|asset| asset.id == "demo-skill")
         .unwrap();
-    assert_eq!(asset.status, ScanStatus::New);
+    assert_eq!(asset.status, ScanIndexStatus::New);
     assert!(!store.join("skills/demo-skill/.env").exists());
     assert_eq!(asset.files.len(), 1);
     assert_eq!(asset.files[0].relative_path, "SKILL.md");
 
-    let second = scan::scan_global(&store).unwrap();
+    let second = scan::scan_global(&store, &index_path).unwrap();
     let asset = second
         .assets
         .iter()
@@ -620,13 +635,16 @@ fn assets_scan_env_is_not_copied_and_does_not_create_a_false_conflict() {
         .unwrap();
     assert_eq!(
         asset.status,
-        ScanStatus::Unchanged,
-        "the .env must not take part in the scan digest"
+        ScanIndexStatus::New,
+        "the repository is untouched until the user imports"
     );
+    assert_eq!(asset.files.len(), 1, "the .env must not enter the index");
     assert!(second.conflicts.is_empty());
 
-    // The scan-created metadata is unpublished at 0.0.0; the first publish
+    // The import-created metadata is unpublished at 0.0.0; the first publish
     // bumps it to 0.0.1.
+    scan_import::import_candidate(&store, &index_path, AssetKind::Skill, "demo-skill").unwrap();
+    assert!(!store.join("skills/demo-skill/.env").exists());
     let outcome = publish::publish(
         &store,
         &store_home.path().join("state"),
@@ -641,18 +659,19 @@ fn assets_scan_env_is_not_copied_and_does_not_create_a_false_conflict() {
     .unwrap();
     assert_eq!(outcome.version, "0.0.1");
 
-    // A normal scan of an already-published asset must publish the next
-    // version. The scan writes the new digest into the working-tree metadata;
-    // the bump must still come from the metadata committed at HEAD.
+    // A normal scan of an already-published asset reports the change; import
+    // refreshes the working-tree metadata and the next publish bumps it. The
+    // bump must still come from the metadata committed at HEAD.
     fs::write(skill.join("SKILL.md"), "body changed\n").unwrap();
-    let third = scan::scan_global(&store).unwrap();
+    let third = scan::scan_global(&store, &index_path).unwrap();
     let asset = third
         .assets
         .iter()
         .find(|asset| asset.id == "demo-skill")
         .unwrap();
-    assert_eq!(asset.status, ScanStatus::Changed);
+    assert_eq!(asset.status, ScanIndexStatus::Changed);
 
+    scan_import::import_candidate(&store, &index_path, AssetKind::Skill, "demo-skill").unwrap();
     let outcome = publish::publish(
         &store,
         &store_home.path().join("state"),
@@ -711,10 +730,11 @@ fn assets_scan_scan_skips_a_tombstoned_asset() {
     )
     .unwrap();
 
-    let report = scan::scan_global(&store).unwrap();
-    assert!(!report.assets.iter().any(|asset| asset.id == "demo-skill"));
+    let index_path = store_home.path().join("scan").join("index.json");
+    let index = scan::scan_global(&store, &index_path).unwrap();
+    assert!(!index.assets.iter().any(|asset| asset.id == "demo-skill"));
     assert!(
-        report
+        index
             .skipped
             .iter()
             .any(|entry| entry.contains("marked deleted"))
@@ -795,30 +815,33 @@ AGENTMEMORY_URL = "http://localhost:3111"
     let store = store_home.path().join("store");
     repo::init(&store, None).unwrap();
 
-    let report = scan::scan_global(&store).unwrap();
+    let index_path = store_home.path().join("scan").join("index.json");
+    let index = scan::scan_global(&store, &index_path).unwrap();
     assert!(
-        report.conflicts.is_empty(),
+        index.conflicts.is_empty(),
         "identical normalized sources must not conflict: {:?}",
-        report.conflicts
+        index.conflicts
     );
 
-    let mcp = report
+    let mcp = index
         .assets
         .iter()
         .find(|asset| asset.kind == AssetKind::Mcp && asset.id == "agentmemory")
-        .expect("agentmemory should be reported");
-    assert_eq!(mcp.source, "claude-code");
+        .expect("agentmemory should be indexed");
+    assert_eq!(mcp.winner, "claude-code");
     assert!(mcp.conflicts.is_empty());
+
+    scan_import::import_candidate(&store, &index_path, AssetKind::Mcp, "agentmemory").unwrap();
     let published = fs::read_to_string(store.join("mcp/agentmemory.toml")).unwrap();
     assert!(
         published.contains("AGENTMEMORY_SECRET"),
         "the winning source's env is kept: {published}"
     );
 
-    let skill = report
+    let skill = index
         .assets
         .iter()
         .find(|asset| asset.kind == AssetKind::Skill && asset.id == "shared")
-        .expect("shared should be reported");
+        .expect("shared should be indexed");
     assert!(skill.conflicts.is_empty());
 }

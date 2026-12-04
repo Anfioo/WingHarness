@@ -1,9 +1,8 @@
-// The scheduled-sync panel: the enable switch, the interval in whole minutes
-// and the last sync record. Only `intervalMinutes` is exposed — the engine runs
-// its own one-minute check loop while the app is running, so no cron expression
-// exists anywhere in this UI.
+// The scheduled-sync bar: one compact line for the switch, the interval and
+// the last run. Only `intervalMinutes` is exposed — the engine runs its own
+// one-minute check loop while the app is running.
 
-import { AlertTriangle, RefreshCw, Save } from "lucide-react";
+import { CalendarClock, RefreshCw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -12,26 +11,17 @@ import {
   isAgentSyncError,
   type AgentSyncActionError,
 } from "@/commands";
-import { Badge } from "@/components/ui/badge";
+import { ToneBadge, formatTime } from "@/components/agent-sync/display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { useAgentSyncStatus } from "@/hooks/use-agent-sync-status";
-
-function formatSyncTime(value: number, language: string): string {
-  if (!value) return "—";
-  try {
-    return new Date(value * 1000).toLocaleString(language);
-  } catch {
-    return new Date(value * 1000).toLocaleString();
-  }
-}
+import { useAgentSyncPage } from "./context";
 
 export function SchedulePanel() {
   const { t, language } = useAppTranslation();
-  const status = useAgentSyncStatus();
+  const { status } = useAgentSyncPage();
 
   const [enabled, setEnabled] = useState(false);
   const [interval, setIntervalValue] = useState("60");
@@ -65,6 +55,7 @@ export function SchedulePanel() {
       setEnabled(saved.enabled);
       setIntervalValue(String(saved.intervalMinutes));
       status.refresh();
+      toast.success(t("agent-sync.schedule.saved"));
     } catch (cause: unknown) {
       console.error("Agent-sync schedule save failed:", cause);
       const code = isAgentSyncError(cause) ? cause.code : "unknown";
@@ -75,98 +66,86 @@ export function SchedulePanel() {
     }
   };
 
+  if (status.loading && settings === null) {
+    return (
+      <section className="bg-card shadow-soft flex shrink-0 items-center gap-3 rounded-lg border px-4 py-2.5">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="ml-auto h-4 w-48" />
+      </section>
+    );
+  }
+
+  if (settings === null) return null;
+
   return (
-    <section className="border-border bg-card shadow-soft space-y-4 rounded-lg border p-4">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-medium">{t("agent-sync.schedule.title")}</h2>
-        <Button variant="outline" size="sm" onClick={status.refresh} disabled={status.loading}>
-          <RefreshCw className={status.loading ? "animate-spin" : undefined} />
-          {t("agent-sync.common.refresh")}
+    <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-2 text-xs">
+      <div className="flex items-center gap-1.5">
+        <CalendarClock className="text-muted-foreground size-4" />
+        <span className="text-sm font-medium">{t("agent-sync.schedule.title")}</span>
+      </div>
+
+      <label className="flex cursor-pointer items-center gap-2">
+        <Switch
+          id="agent-sync-schedule-enabled"
+          checked={enabled}
+          onCheckedChange={setEnabled}
+          disabled={saving}
+        />
+        <span className="text-muted-foreground">{t("agent-sync.schedule.enabled")}</span>
+      </label>
+
+      <div className="flex items-center gap-1.5">
+        <Input
+          id="agent-sync-schedule-interval"
+          type="number"
+          min={1}
+          step={1}
+          inputMode="numeric"
+          aria-label={t("agent-sync.schedule.interval")}
+          className="h-7 w-16 text-xs"
+          value={interval}
+          onChange={(event) => setIntervalValue(event.target.value)}
+          disabled={saving}
+        />
+        <span className="text-muted-foreground">{t("agent-sync.schedule.minutes")}</span>
+      </div>
+
+      {dirty && (
+        <Button size="xs" onClick={() => void handleSave()} disabled={!canSave}>
+          {saving ? <RefreshCw className="animate-spin" /> : <Save />}
+          {saving ? t("agent-sync.schedule.saving") : t("agent-sync.schedule.save")}
         </Button>
-      </header>
-
-      {status.error !== null && (
-        <div className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-          <AlertTriangle className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1 break-words">{t(agentSyncErrorKey(status.error))}</span>
-          <Button variant="outline" size="sm" onClick={status.refresh} disabled={status.loading}>
-            {t("agent-sync.common.retry")}
-          </Button>
-        </div>
       )}
 
-      {status.loading && settings === null && (
-        <p className="text-muted-foreground text-sm">{t("agent-sync.loading")}</p>
-      )}
-
-      {settings !== null && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Switch
-              id="agent-sync-schedule-enabled"
-              checked={enabled}
-              onCheckedChange={setEnabled}
-              disabled={saving}
-            />
-            <Label htmlFor="agent-sync-schedule-enabled">{t("agent-sync.schedule.enabled")}</Label>
-          </div>
-
-          <div className="space-y-1.5 sm:max-w-sm">
-            <Label htmlFor="agent-sync-schedule-interval">
-              {t("agent-sync.schedule.interval")}
-            </Label>
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                id="agent-sync-schedule-interval"
-                type="number"
-                min={1}
-                step={1}
-                inputMode="numeric"
-                className="w-32"
-                value={interval}
-                onChange={(event) => setIntervalValue(event.target.value)}
-                disabled={saving}
-              />
-              <Button size="sm" onClick={() => void handleSave()} disabled={!canSave}>
-                {saving ? <RefreshCw className="animate-spin" /> : <Save />}
-                {saving ? t("agent-sync.schedule.saving") : t("agent-sync.schedule.save")}
-              </Button>
-            </div>
-            <p className="text-muted-foreground text-xs">{t("agent-sync.schedule.intervalHint")}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-muted-foreground">{t("agent-sync.schedule.lastSync")}:</span>
-            {lastSync === null ? (
-              <span className="text-muted-foreground">{t("agent-sync.schedule.never")}</span>
-            ) : (
-              <>
-                <span className="tabular-nums">{formatSyncTime(lastSync.at, language)}</span>
-                <Badge
-                  variant="outline"
-                  className={
-                    lastSyncOk
-                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                      : "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                  }
-                >
-                  {lastSyncOk
-                    ? t("agent-sync.schedule.resultOk")
-                    : t("agent-sync.schedule.resultFailed")}
-                </Badge>
-                {lastSync.message && (
-                  <span className="text-muted-foreground min-w-0 break-all">
-                    {lastSync.message}
-                  </span>
-                )}
-              </>
+      <div className="text-muted-foreground ml-auto flex min-w-0 items-center gap-1.5">
+        <span>{t("agent-sync.schedule.lastSync")}:</span>
+        {lastSync === null ? (
+          <span>{t("agent-sync.schedule.never")}</span>
+        ) : (
+          <>
+            <span className="tabular-nums">{formatTime(lastSync.at, language)}</span>
+            <ToneBadge tone={lastSyncOk ? "emerald" : "amber"}>
+              {lastSyncOk
+                ? t("agent-sync.schedule.resultOk")
+                : t("agent-sync.schedule.resultFailed")}
+            </ToneBadge>
+            {lastSync.message && (
+              <span className="max-w-64 truncate" title={lastSync.message}>
+                {lastSync.message}
+              </span>
             )}
-          </div>
+          </>
+        )}
+      </div>
 
-          {saveError !== null && (
-            <p className="text-destructive text-xs">{t(agentSyncErrorKey(saveError))}</p>
-          )}
-        </div>
+      {saveError !== null && (
+        <p className="text-destructive w-full text-xs">{t(agentSyncErrorKey(saveError))}</p>
+      )}
+      {!validInterval && (
+        <p className="text-destructive w-full text-xs">
+          {t("agent-sync.schedule.invalidInterval")}
+        </p>
       )}
     </section>
   );
