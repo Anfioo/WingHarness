@@ -1,20 +1,20 @@
-// The install tab: choose the assets, the scope and the target agents, review
-// a readable preflight plan, then install. The asset selection lives in the
-// page context, so switching tabs keeps it; other tabs navigate here through
-// `openInstall(selection)`.
+// The install tab: pick one agent and the source/target pair, then choose the
+// source's assets, review the preflight plan and install.
 //
-// The plan comes from the engine; the tab only groups it for display. A
-// remote/commit that the trust record does not cover is confirmed here before
-// the write runs.
+// The asset selection lives in the page context so switching tabs keeps it; a
+// workspace navigates here through `openInstall(selection, preset)`. The plan
+// comes from the engine; the tab only groups it for display and reads the
+// per-asset availability the engine already computed. A remote/commit that the
+// trust record does not cover is confirmed here before the write runs.
 
-import { CheckCircle2, Download, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
   agentSyncInstall,
   agentSyncInstallPlan,
-  agentSyncTargetsSet,
+  agentSyncProjectAssets,
   isAgentSyncError,
   type AgentSyncActionError,
   type AssetKind,
@@ -23,9 +23,13 @@ import {
   type InstallOutcome,
   type InstallPlan,
   type InstallScope,
+  type InstallSourceRequest,
+  type InstallTargetRequest,
   type InstallWrite,
   type InstalledSelection,
   type McpInstallWrite,
+  type ProjectAssetSummary,
+  type TargetAvailability,
   type TrustEntry,
 } from "@/commands";
 import {
@@ -37,6 +41,7 @@ import {
   PathText,
   StateBadge,
   ToneBadge,
+  agentLabel,
 } from "@/components/agent-sync/display";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -65,6 +70,18 @@ function buildSelection(assets: AssetSummary[]): InstalledSelection {
     else selection.agents.push(asset.id);
   }
   return selection;
+}
+
+/** The project asset list has no description; the picker renders one shape. */
+function toSummary(asset: ProjectAssetSummary): AssetSummary {
+  return {
+    kind: asset.kind,
+    id: asset.id,
+    name: asset.name,
+    version: asset.version,
+    state: asset.state,
+    description: "",
+  };
 }
 
 function filePaths(entries: InstallMapEntry[]): string[] {
@@ -99,53 +116,6 @@ function mcpByAgent(writes: McpInstallWrite[]): [string, McpInstallWrite[]][] {
   return Array.from(map.entries());
 }
 
-type TargetTag = "disabled" | "unsupported" | "supported";
-
-type TargetAssetLine = {
-  assetType: AssetKind;
-  assetId: string;
-  /** Engine text, untranslated. Only an unsupported asset carries one. */
-  reason?: string;
-};
-
-type TargetChip = {
-  tag: TargetTag;
-  /** Fixed copy when this tag has no per-asset list. */
-  summaryKey?: string;
-  lines: TargetAssetLine[];
-};
-
-type TargetTagView = {
-  chips: TargetChip[];
-  selectable: boolean;
-};
-
-const TARGET_TAG_TONE: Record<TargetTag, "destructive" | "muted" | "emerald"> = {
-  disabled: "destructive",
-  unsupported: "muted",
-  supported: "emerald",
-};
-
-const TARGET_TAG_KEY: Record<TargetTag, string> = {
-  disabled: "agent-sync.install.targetDisabled",
-  unsupported: "agent-sync.install.targetUnsupported",
-  supported: "agent-sync.install.targetSupported",
-};
-
-const TARGET_TAG_ORDER: TargetTag[] = ["supported", "unsupported", "disabled"];
-
-const TARGET_TAG_RANK: Record<TargetTag, number> = {
-  supported: 2,
-  unsupported: 1,
-  disabled: 0,
-};
-
-function compareAssetLines(left: TargetAssetLine, right: TargetAssetLine): number {
-  const byKind = KIND_ORDER.indexOf(left.assetType) - KIND_ORDER.indexOf(right.assetType);
-  if (byKind !== 0) return byKind;
-  return left.assetId.localeCompare(right.assetId);
-}
-
 /**
  * The engine prefixes every reason with `kind/id: `, but the popover already
  * prints that prefix itself. Drop the engine's copy so the line reads
@@ -163,92 +133,82 @@ function engineReason(
   return bare || undefined;
 }
 
-function fixedTag(key: string): TargetTagView {
-  return {
-    chips: [{ tag: "disabled", summaryKey: key, lines: [] }],
-    selectable: false,
-  };
+/** The engine's skipped line for one asset, without its `kind/id:` prefix. */
+function skippedReason(plan: InstallPlan, asset: AssetSummary): string | undefined {
+  const prefix = `${asset.kind}/${asset.id}: `;
+  const line = plan.skipped.find((reason) => reason.startsWith(prefix));
+  return line?.slice(prefix.length).trim() || undefined;
 }
 
-/**
- * Tags under one target agent. The list always draws every agent.
- * No selection: one red tag, asking for an asset. No plan yet: one red tag,
- * still planning. A returned plan splits that agent's assets by outcome:
- * green when the asset can install, grey when it is supported but refused,
- * and red when the row sits outside supportedAgents. Grey keeps the engine
- * reason, untranslated. Red uses the fixed "not enabled" copy. `matchSelection`
- * is false while this plan belongs to another request, so the previous tags stay up.
- */
-function targetTagView(
-  agent: string,
+type AssetAvailability = {
+  available: boolean;
+  inSupportedAgents: boolean;
+  /** Engine text, untranslated; only a rejected asset carries one. */
+  reason: string | null;
+  /** True while the availability plan has not answered for this request. */
+  pending: boolean;
+};
+
+function unavailableReason(
   plan: InstallPlan | null,
-  selectedKeys: Set<string>,
-  hasSelection: boolean,
-  matchSelection: boolean
-): TargetTagView {
-  if (!hasSelection) return fixedTag("agent-sync.install.targetSelectAssets");
-  if (plan === null) return fixedTag("agent-sync.install.planLoading");
+  agent: string,
+  asset: AssetSummary
+): string | null {
+  if (plan === null) return null;
+  const target = plan.targets.find(
+    (candidate) =>
+      candidate.agent === agent &&
+      candidate.assetType === asset.kind &&
+      candidate.assetId === asset.id
+  );
+  if (target) return engineReason(asset.kind, asset.id, target.reason) ?? null;
+  return skippedReason(plan, asset) ?? null;
+}
 
-  const rows = plan.targets.filter((target) => {
-    if (target.agent !== agent) return false;
-    if (!matchSelection) return true;
-    return selectedKeys.has(assetKey(target.assetType, target.assetId));
-  });
-
-  const byAsset = new Map<string, { tag: TargetTag; line: TargetAssetLine }>();
-  for (const target of rows) {
-    const key = assetKey(target.assetType, target.assetId);
-    const reason = engineReason(target.assetType, target.assetId, target.reason);
-    const next: { tag: TargetTag; line: TargetAssetLine } = target.available
-      ? { tag: "supported", line: { assetType: target.assetType, assetId: target.assetId } }
-      : target.inSupportedAgents
-        ? {
-            tag: "unsupported",
-            line: { assetType: target.assetType, assetId: target.assetId, reason },
-          }
-        : { tag: "disabled", line: { assetType: target.assetType, assetId: target.assetId } };
-
-    const existing = byAsset.get(key);
-    if (!existing || TARGET_TAG_RANK[next.tag] > TARGET_TAG_RANK[existing.tag]) {
-      byAsset.set(key, next);
-      continue;
-    }
-    if (
-      existing.tag === next.tag &&
-      next.line.reason &&
-      next.line.reason !== existing.line.reason
-    ) {
-      existing.line.reason = existing.line.reason
-        ? `${existing.line.reason}; ${next.line.reason}`
-        : next.line.reason;
-    }
-  }
-
-  const chips: TargetChip[] = [];
-  for (const tag of TARGET_TAG_ORDER) {
-    const lines = Array.from(byAsset.values())
-      .filter((entry) => entry.tag === tag)
-      .map((entry) => entry.line)
-      .sort(compareAssetLines);
-    if (lines.length > 0) chips.push({ tag, lines });
-  }
-
-  if (chips.length === 0) return fixedTag("agent-sync.install.targetNotEnabled");
-  return { chips, selectable: chips.some((chip) => chip.tag === "supported") };
+function targetFor(
+  plan: InstallPlan | null,
+  agent: string,
+  asset: AssetSummary
+): TargetAvailability | null {
+  if (plan === null) return null;
+  return (
+    plan.targets.find(
+      (candidate) =>
+        candidate.agent === agent &&
+        candidate.assetType === asset.kind &&
+        candidate.assetId === asset.id
+    ) ?? null
+  );
 }
 
 export function InstallTab() {
   const { t } = useAppTranslation();
-  const { status, assets, installSelection, setInstallSelection, installProjectId, refreshAll } =
-    useAgentSyncPage();
+  const {
+    status,
+    assets,
+    installSelection,
+    setInstallSelection,
+    installSourceProjectId,
+    installTargetProjectId,
+    refreshAll,
+  } = useAgentSyncPage();
 
-  const [targets, setTargets] = useState<string[]>([]);
-  const [savingTargets, setSavingTargets] = useState(false);
-  const [scope, setScope] = useState<InstallScope>("global");
-  const [projectId, setProjectId] = useState("");
+  const [step, setStep] = useState<1 | 2>(1);
+  const [agent, setAgent] = useState<string>(AGENT_IDS[0] ?? "claude-code");
+  const [sourceScope, setSourceScope] = useState<InstallScope>("global");
+  const [sourceProjectId, setSourceProjectId] = useState("");
+  const [targetScope, setTargetScope] = useState<InstallScope>("global");
+  const [targetProjectId, setTargetProjectId] = useState("");
+
+  const [projectAssets, setProjectAssets] = useState<AssetSummary[] | null>(null);
+  const [projectLoading, setProjectLoading] = useState(false);
+  const [projectError, setProjectError] = useState<AgentSyncActionError | null>(null);
+  const [projectErrorDetail, setProjectErrorDetail] = useState<string | null>(null);
+  const [projectTicket, setProjectTicket] = useState(0);
+
+  const [availability, setAvailability] = useState<{ plan: InstallPlan; key: string } | null>(null);
+  const [availabilityError, setAvailabilityError] = useState<AgentSyncActionError | null>(null);
   const [plan, setPlan] = useState<InstallPlan | null>(null);
-  // Which request `plan` answers. A selection change still holds the previous
-  // plan until this matches, so tags keep that result and every checkbox stays off.
   const [planKey, setPlanKey] = useState<string | null>(null);
   const [planLoading, setPlanLoading] = useState(false);
   const [planError, setPlanError] = useState<AgentSyncActionError | null>(null);
@@ -258,57 +218,232 @@ export function InstallTab() {
   const [outcome, setOutcome] = useState<InstallOutcome | null>(null);
   const [pendingTrust, setPendingTrust] = useState<TrustEntry | null>(null);
 
-  // A workspace can preselect the install target. This runs only when the id
-  // changes, so a manual scope change afterwards is left alone; `null` (a
-  // plain install) also leaves the current scope alone.
-  useEffect(() => {
-    if (installProjectId === null) return;
-    setScope("project");
-    setProjectId(installProjectId);
-  }, [installProjectId]);
-
-  const savedTargets = status.data?.global.installTargets ?? null;
-  useEffect(() => {
-    if (savedTargets !== null) setTargets(savedTargets);
-  }, [savedTargets]);
-
   const projects = status.data?.global.projects ?? [];
 
-  const allAssets = useMemo(() => assets.data ?? [], [assets.data]);
+  // A workspace can preselect the source and/or target project. A change to
+  // the preset is the only thing these effects follow; a manual choice
+  // afterwards is left alone until the workspace navigates in again.
+  useEffect(() => {
+    setSourceScope(installSourceProjectId ? "project" : "global");
+    setSourceProjectId(installSourceProjectId ?? "");
+  }, [installSourceProjectId]);
+  useEffect(() => {
+    setTargetScope(installTargetProjectId ? "project" : "global");
+    setTargetProjectId(installTargetProjectId ?? "");
+  }, [installTargetProjectId]);
+
+  // A different source means a different asset list; the previous selection
+  // cannot be carried over. Target or agent changes keep it.
+  const changeSourceScope = (value: InstallScope) => {
+    setSourceScope(value);
+    setSourceProjectId(value === "project" ? sourceProjectId : "");
+    setInstallSelection([]);
+    setOutcome(null);
+  };
+  const changeSourceProject = (value: string) => {
+    setSourceProjectId(value);
+    setInstallSelection([]);
+    setOutcome(null);
+  };
+  const changeTargetScope = (value: InstallScope) => {
+    setTargetScope(value);
+    setTargetProjectId(value === "project" ? targetProjectId : "");
+    setOutcome(null);
+  };
+  const changeTargetProject = (value: string) => {
+    setTargetProjectId(value);
+    setOutcome(null);
+  };
+
+  const sourceReady = sourceScope === "global" || sourceProjectId !== "";
+  const targetReady = targetScope === "global" || targetProjectId !== "";
+
+  const sourceRequest = useMemo<InstallSourceRequest>(
+    () => ({
+      scope: sourceScope,
+      projectId: sourceScope === "project" ? sourceProjectId : null,
+    }),
+    [sourceProjectId, sourceScope]
+  );
+  const targetRequest = useMemo<InstallTargetRequest>(
+    () => ({
+      scope: targetScope,
+      projectId: targetScope === "project" ? targetProjectId : null,
+    }),
+    [targetProjectId, targetScope]
+  );
+
+  // Load a project source's assets when step 2 needs them.
+  useEffect(() => {
+    if (step !== 2 || sourceScope !== "project" || sourceProjectId === "") {
+      setProjectAssets(null);
+      setProjectLoading(false);
+      setProjectError(null);
+      setProjectErrorDetail(null);
+      return;
+    }
+
+    let disposed = false;
+    setProjectLoading(true);
+    setProjectError(null);
+    setProjectErrorDetail(null);
+
+    agentSyncProjectAssets(sourceProjectId)
+      .then((next) => {
+        if (!disposed) setProjectAssets(next.map(toSummary));
+      })
+      .catch((cause: unknown) => {
+        if (disposed) return;
+        console.error("Failed to load the project assets:", cause);
+        setProjectAssets(null);
+        setProjectError(isAgentSyncError(cause) ? cause.code : "unknown");
+        setProjectErrorDetail(isAgentSyncError(cause) ? cause.message : null);
+      })
+      .finally(() => {
+        if (!disposed) setProjectLoading(false);
+      });
+
+    return () => {
+      disposed = true;
+    };
+  }, [projectTicket, sourceProjectId, sourceScope, step]);
+
+  const sourceAssets = useMemo(
+    () => (sourceScope === "global" ? (assets.data ?? []) : (projectAssets ?? [])),
+    [assets.data, projectAssets, sourceScope]
+  );
+  const sourceLoading =
+    sourceScope === "global" ? assets.loading && assets.data === null : projectLoading;
+  const sourceError = sourceScope === "global" ? assets.error : projectError;
+  const sourceErrorDetail = sourceScope === "global" ? null : projectErrorDetail;
+
   const selectedKeys = useMemo(
     () => new Set(installSelection.map((asset) => assetKey(asset.kind, asset.id))),
     [installSelection]
   );
   const selectedAssets = useMemo(
-    () => allAssets.filter((asset) => selectedKeys.has(assetKey(asset.kind, asset.id))),
-    [allAssets, selectedKeys]
+    () => sourceAssets.filter((asset) => selectedKeys.has(assetKey(asset.kind, asset.id))),
+    [selectedKeys, sourceAssets]
   );
 
-  const planRequestKey = useMemo(
-    () =>
-      JSON.stringify({
-        selection: selectedAssets.map((asset) => assetKey(asset.kind, asset.id)),
-        // The engine plans with the saved target set.
-        targets: savedTargets ?? [],
-        scope,
-        projectId: scope === "project" ? projectId : "",
-      }),
-    [selectedAssets, savedTargets, scope, projectId]
-  );
-  // False on the render that changes the selection, before the effect marks the
-  // request in flight. Tags keep the previous plan and every checkbox stays off.
-  const planCurrent = plan !== null && planKey === planRequestKey;
-
-  const targetViews = useMemo(() => {
-    const keys = new Set(selectedAssets.map((asset) => assetKey(asset.kind, asset.id)));
-    return AGENT_IDS.map((agent) => ({
+  // Availability is one plan over every source asset; the engine already
+  // answers per (asset, agent). The preview plan below is the actual selection.
+  const availabilityRequestKey = useMemo(() => {
+    if (sourceAssets.length === 0) return null;
+    return JSON.stringify({
+      source: sourceRequest,
+      target: targetRequest,
       agent,
-      ...targetTagView(agent, plan, keys, selectedAssets.length > 0, planCurrent),
-    }));
-  }, [plan, planCurrent, selectedAssets]);
+      assets: sourceAssets.map((asset) => assetKey(asset.kind, asset.id)),
+    });
+  }, [agent, sourceAssets, sourceRequest, targetRequest]);
+
+  const availabilityCurrent =
+    availability !== null &&
+    availabilityRequestKey !== null &&
+    availability.key === availabilityRequestKey;
 
   useEffect(() => {
-    if (selectedAssets.length === 0 || (scope === "project" && projectId === "")) {
+    if (step !== 2 || availabilityRequestKey === null || !sourceReady || !targetReady) {
+      setAvailability(null);
+      setAvailabilityError(null);
+      return;
+    }
+
+    let disposed = false;
+    setAvailabilityError(null);
+
+    agentSyncInstallPlan({
+      selection: buildSelection(sourceAssets),
+      source: sourceRequest,
+      target: targetRequest,
+      agent,
+      trust: null,
+    })
+      .then((next) => {
+        if (!disposed) setAvailability({ plan: next, key: availabilityRequestKey });
+      })
+      .catch((cause: unknown) => {
+        if (disposed) return;
+        console.error("Failed to check the agent-sync availability:", cause);
+        setAvailability(null);
+        setAvailabilityError(isAgentSyncError(cause) ? cause.code : "unknown");
+      });
+
+    return () => {
+      disposed = true;
+    };
+    // `availabilityRequestKey` captures the source, target, agent and assets.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availabilityRequestKey, sourceReady, step, targetReady]);
+
+  const availabilityMap = useMemo(() => {
+    const map = new Map<string, AssetAvailability>();
+    for (const asset of sourceAssets) {
+      const key = assetKey(asset.kind, asset.id);
+      if (asset.state !== "ready") {
+        map.set(key, {
+          available: false,
+          inSupportedAgents: true,
+          reason: availabilityCurrent
+            ? unavailableReason(availability?.plan ?? null, agent, asset)
+            : null,
+          pending: !availabilityCurrent,
+        });
+        continue;
+      }
+      if (!availabilityCurrent) {
+        map.set(key, {
+          available: false,
+          inSupportedAgents: true,
+          reason: null,
+          pending: true,
+        });
+        continue;
+      }
+      const target = targetFor(availability?.plan ?? null, agent, asset);
+      map.set(key, {
+        available: target?.available ?? false,
+        inSupportedAgents: target?.inSupportedAgents ?? true,
+        reason: target?.available
+          ? null
+          : (unavailableReason(availability?.plan ?? null, agent, asset) ?? null),
+        pending: false,
+      });
+    }
+    return map;
+  }, [agent, availability, availabilityCurrent, sourceAssets]);
+
+  // A change of agent or target can make a checked asset unusable (scope,
+  // supportedAgents, transport). Drop those from the selection once the new
+  // availability answer lands instead of installing around a checked row.
+  useEffect(() => {
+    if (!availabilityCurrent) return;
+    const available = new Set(
+      sourceAssets
+        .filter((asset) => availabilityMap.get(assetKey(asset.kind, asset.id))?.available)
+        .map((asset) => assetKey(asset.kind, asset.id))
+    );
+    setInstallSelection((previous) => {
+      const next = previous.filter((entry) => available.has(assetKey(entry.kind, entry.id)));
+      return next.length === previous.length ? previous : next;
+    });
+  }, [availabilityCurrent, availabilityMap, setInstallSelection, sourceAssets]);
+
+  const planRequestKey = useMemo(() => {
+    if (selectedAssets.length === 0) return null;
+    return JSON.stringify({
+      selection: selectedAssets.map((asset) => assetKey(asset.kind, asset.id)),
+      source: sourceRequest,
+      target: targetRequest,
+      agent,
+    });
+  }, [agent, selectedAssets, sourceRequest, targetRequest]);
+
+  const planCurrent = plan !== null && planKey === planRequestKey;
+
+  useEffect(() => {
+    if (step !== 2 || planRequestKey === null || !sourceReady || !targetReady) {
       setPlan(null);
       setPlanKey(null);
       setPlanError(null);
@@ -324,7 +459,9 @@ export function InstallTab() {
 
     agentSyncInstallPlan({
       selection: buildSelection(selectedAssets),
-      target: { scope, projectId: scope === "project" ? projectId : null },
+      source: sourceRequest,
+      target: targetRequest,
+      agent,
       trust: null,
     })
       .then((next) => {
@@ -349,30 +486,27 @@ export function InstallTab() {
     return () => {
       disposed = true;
     };
-    // `planRequestKey` captures the selection, the targets and the scope.
+    // `planRequestKey` captures the selection, the source, the target and the agent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planRequestKey]);
 
-  const targetReady = scope === "global" || projectId !== "";
-  const installableCount = selectedAssets.filter((asset) =>
-    plan?.targets.some(
-      (target) =>
-        target.assetType === asset.kind &&
-        target.assetId === asset.id &&
-        target.available &&
-        targets.includes(target.agent)
-    )
+  const installableCount = selectedAssets.filter(
+    (asset) => availabilityMap.get(assetKey(asset.kind, asset.id))?.available === true
   ).length;
+
   const canInstall =
+    step === 2 &&
     selectedAssets.length > 0 &&
-    targets.length > 0 &&
-    installableCount > 0 &&
+    sourceReady &&
     targetReady &&
+    installableCount > 0 &&
     planCurrent &&
+    availabilityCurrent &&
     !planLoading &&
     !installing &&
-    !savingTargets &&
     pendingTrust === null;
+
+  const canContinue = sourceReady && targetReady && agent !== "";
 
   const selectedFileCount = plan?.writes.length ?? 0;
   const selectedAgentCount = useMemo(
@@ -388,6 +522,9 @@ export function InstallTab() {
   };
 
   const toggleAsset = (asset: AssetSummary) => {
+    const availability = availabilityMap.get(assetKey(asset.kind, asset.id));
+    if (availability?.available !== true) return;
+
     const key = assetKey(asset.kind, asset.id);
     setInstallSelection((previous) => {
       const exists = previous.some((entry) => assetKey(entry.kind, entry.id) === key);
@@ -403,25 +540,6 @@ export function InstallTab() {
     setOutcome(null);
   };
 
-  const handleToggleTarget = async (agent: string, checked: boolean) => {
-    const next = checked ? [...targets, agent].sort() : targets.filter((entry) => entry !== agent);
-
-    setTargets(next);
-    setSavingTargets(true);
-    setActionError(null);
-
-    try {
-      const saved = await agentSyncTargetsSet(next);
-      setTargets(saved);
-      status.refresh();
-    } catch (cause: unknown) {
-      reportError(cause);
-      setTargets(savedTargets ?? []);
-    } finally {
-      setSavingTargets(false);
-    }
-  };
-
   const runInstall = async (trust: TrustEntry | null) => {
     if (selectedAssets.length === 0) return;
 
@@ -431,7 +549,9 @@ export function InstallTab() {
     try {
       const result = await agentSyncInstall({
         selection: buildSelection(selectedAssets),
-        target: { scope, projectId: scope === "project" ? projectId : null },
+        source: sourceRequest,
+        target: targetRequest,
+        agent,
         trust,
       });
 
@@ -450,8 +570,91 @@ export function InstallTab() {
     }
   };
 
+  const renderProjectSelect = (
+    value: string,
+    onChange: (value: string) => void,
+    disabled: boolean
+  ) => {
+    if (projects.length === 0) {
+      return <p className="text-muted-foreground text-xs">{t("agent-sync.install.noProjects")}</p>;
+    }
+    return (
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")} />
+        </SelectTrigger>
+        <SelectContent>
+          {projects.map((project) => (
+            <SelectItem key={project.id} value={project.id}>
+              {project.name || project.id} · {project.root}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  };
+
+  const renderStepOne = () => (
+    <div className="grid gap-4 md:grid-cols-2">
+      <div className="space-y-1.5">
+        <Label>{t("agent-sync.install.agent")}</Label>
+        <Select value={agent} onValueChange={setAgent} disabled={installing}>
+          <SelectTrigger className="w-full">
+            <SelectValue placeholder={t("agent-sync.install.agentPlaceholder")} />
+          </SelectTrigger>
+          <SelectContent>
+            {AGENT_IDS.map((id) => (
+              <SelectItem key={id} value={id}>
+                {agentLabel(id)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-muted-foreground text-xs">{t("agent-sync.install.agentHint")}</p>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label>{t("agent-sync.install.source")}</Label>
+        <Select
+          value={sourceScope}
+          onValueChange={(value) => changeSourceScope(value as InstallScope)}
+          disabled={installing}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="global">{t("agent-sync.install.sourceGlobal")}</SelectItem>
+            <SelectItem value="project">{t("agent-sync.install.sourceProject")}</SelectItem>
+          </SelectContent>
+        </Select>
+        {sourceScope === "project" &&
+          renderProjectSelect(sourceProjectId, changeSourceProject, installing)}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label>{t("agent-sync.install.target")}</Label>
+        <Select
+          value={targetScope}
+          onValueChange={(value) => changeTargetScope(value as InstallScope)}
+          disabled={installing}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="global">{t("agent-sync.install.targetGlobal")}</SelectItem>
+            <SelectItem value="project">{t("agent-sync.install.targetProject")}</SelectItem>
+          </SelectContent>
+        </Select>
+        {targetScope === "project" &&
+          renderProjectSelect(targetProjectId, changeTargetProject, installing)}
+      </div>
+    </div>
+  );
+
   const renderAssetPicker = () => {
-    if (assets.loading && assets.data === null) {
+    if (sourceLoading) {
       return (
         <div className="space-y-2 p-3">
           <div className="bg-muted/40 h-9 animate-pulse rounded-md" />
@@ -461,18 +664,49 @@ export function InstallTab() {
       );
     }
 
-    if (assets.error !== null) {
-      return <p className="text-destructive p-3 text-sm">{t(agentSyncErrorKey(assets.error))}</p>;
+    if (sourceError !== null) {
+      return (
+        <div className="space-y-2 p-3 text-sm">
+          <p className="text-destructive">{t(agentSyncErrorKey(sourceError))}</p>
+          {sourceScope === "project" && sourceError === "repo-not-initialized" && (
+            <p className="text-muted-foreground text-xs">
+              {t("agent-sync.install.sourceProjectMissing")}
+            </p>
+          )}
+          {sourceErrorDetail && (
+            <p className="text-muted-foreground font-mono text-xs break-all">{sourceErrorDetail}</p>
+          )}
+          {sourceScope === "project" && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setProjectTicket((value) => value + 1)}
+            >
+              {t("agent-sync.common.retry")}
+            </Button>
+          )}
+        </div>
+      );
     }
 
-    if (allAssets.length === 0) {
-      return <p className="text-muted-foreground p-3 text-sm">{t("agent-sync.assets.empty")}</p>;
+    if (availabilityError !== null) {
+      return (
+        <p className="text-destructive p-3 text-sm">{t(agentSyncErrorKey(availabilityError))}</p>
+      );
+    }
+
+    if (sourceAssets.length === 0) {
+      return (
+        <p className="text-muted-foreground p-3 text-sm">
+          {t("agent-sync.install.noSourceAssets")}
+        </p>
+      );
     }
 
     return (
       <div className="border-border mx-3 my-2 overflow-hidden rounded-md border">
         {KIND_ORDER.map((kind) => {
-          const group = allAssets.filter((asset) => asset.kind === kind);
+          const group = sourceAssets.filter((asset) => asset.kind === kind);
           if (group.length === 0) return null;
 
           return (
@@ -481,12 +715,19 @@ export function InstallTab() {
                 {t(KIND_KEYS[kind])}
               </div>
               {group.map((asset) => {
-                const selectable = asset.state === "ready";
-                const checked = selectedKeys.has(assetKey(asset.kind, asset.id));
+                const key = assetKey(asset.kind, asset.id);
+                const availability = availabilityMap.get(key) ?? {
+                  available: false,
+                  inSupportedAgents: true,
+                  reason: null,
+                  pending: true,
+                };
+                const selectable = availability.available;
+                const checked = selectedKeys.has(key);
 
                 return (
                   <label
-                    key={assetKey(asset.kind, asset.id)}
+                    key={key}
                     className={cn(
                       "border-border hover:bg-accent/30 flex items-center gap-2 border-t px-3 py-1.5 text-xs",
                       selectable ? "cursor-pointer" : "cursor-not-allowed opacity-60"
@@ -494,7 +735,9 @@ export function InstallTab() {
                   >
                     <Checkbox
                       checked={checked}
-                      disabled={!selectable || installing}
+                      disabled={
+                        !selectable || installing || !availabilityCurrent || availability.pending
+                      }
                       onCheckedChange={() => toggleAsset(asset)}
                     />
                     <span className="min-w-0 flex-1 truncate">{asset.name || asset.id}</span>
@@ -502,6 +745,33 @@ export function InstallTab() {
                       {asset.version}
                     </span>
                     <StateBadge state={asset.state} />
+                    {!selectable &&
+                      (availability.pending ? (
+                        <span className="text-muted-foreground text-[11px]">
+                          {t("agent-sync.install.checkingAvailability")}
+                        </span>
+                      ) : (
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <button
+                              type="button"
+                              className="inline-flex shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0"
+                            >
+                              <ToneBadge tone="muted">
+                                {t("agent-sync.install.assetUnsupported")}
+                              </ToneBadge>
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent
+                            align="start"
+                            className="w-max max-w-[min(24rem,calc(100vw-2rem))] p-3 text-left text-xs leading-relaxed break-words"
+                            onOpenAutoFocus={(event) => event.preventDefault()}
+                            onCloseAutoFocus={(event) => event.preventDefault()}
+                          >
+                            {availability.reason ?? t("agent-sync.install.assetUnsupportedGeneric")}
+                          </PopoverContent>
+                        </Popover>
+                      ))}
                   </label>
                 );
               })}
@@ -512,138 +782,16 @@ export function InstallTab() {
     );
   };
 
-  const renderScope = () => (
-    <div className="grid gap-2">
-      <div className="space-y-1.5">
-        <Label>{t("agent-sync.install.scope")}</Label>
-        <Select
-          value={scope}
-          onValueChange={(value) => {
-            setScope(value as InstallScope);
-            setOutcome(null);
-          }}
-          disabled={installing}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="global">{t("agent-sync.install.scopeGlobal")}</SelectItem>
-            <SelectItem value="project">{t("agent-sync.install.scopeProject")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {scope === "project" && (
-        <div className="space-y-1.5">
-          <Label>{t("agent-sync.install.project")}</Label>
-          {projects.length === 0 ? (
-            <p className="text-muted-foreground text-xs">{t("agent-sync.install.noProjects")}</p>
-          ) : (
-            <Select value={projectId} onValueChange={setProjectId} disabled={installing}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")} />
-              </SelectTrigger>
-              <SelectContent>
-                {projects.map((project) => (
-                  <SelectItem key={project.id} value={project.id}>
-                    {project.name || project.id} · {project.root}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </div>
-      )}
-    </div>
-  );
-
-  const renderTargets = () => (
-    <div className="space-y-2">
-      <div className="space-y-0.5">
-        <h3 className="text-sm font-medium">{t("agent-sync.install.targets")}</h3>
-        <p className="text-muted-foreground text-xs">{t("agent-sync.install.targetsHint")}</p>
-      </div>
-      <div className="grid gap-2 md:grid-cols-2">
-        {targetViews.map((view) => {
-          const canToggle =
-            view.selectable && planCurrent && !planLoading && !installing && !savingTargets;
-
-          return (
-            <div
-              key={view.agent}
-              className="border-border flex min-w-0 flex-col gap-1.5 rounded-md border px-2.5 py-2 text-xs"
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <Checkbox
-                  className="shrink-0"
-                  checked={targets.includes(view.agent)}
-                  disabled={!canToggle}
-                  onCheckedChange={(checked) => {
-                    if (!canToggle) return;
-                    void handleToggleTarget(view.agent, checked === true);
-                  }}
-                />
-                <AgentChip agent={view.agent} className="border-0 bg-transparent p-0" />
-              </div>
-              <div className="flex flex-wrap gap-1 pl-6">
-                {view.chips.map((chip) => (
-                  <Popover key={chip.tag}>
-                    <PopoverTrigger asChild>
-                      <button
-                        type="button"
-                        className="inline-flex shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0"
-                      >
-                        <ToneBadge tone={TARGET_TAG_TONE[chip.tag]}>
-                          {t(TARGET_TAG_KEY[chip.tag])}
-                        </ToneBadge>
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      align="start"
-                      className="w-max max-w-[min(24rem,calc(100vw-2rem))] p-3 text-left text-xs leading-relaxed break-words"
-                      onOpenAutoFocus={(event) => event.preventDefault()}
-                      onCloseAutoFocus={(event) => event.preventDefault()}
-                    >
-                      {chip.summaryKey ? (
-                        t(chip.summaryKey)
-                      ) : (
-                        <ul className="max-h-64 space-y-1 overflow-y-auto">
-                          {chip.lines.map((line) => {
-                            const reason =
-                              chip.tag === "disabled"
-                                ? t("agent-sync.install.targetNotEnabled")
-                                : line.reason;
-                            return (
-                              <li key={`${line.assetType}/${line.assetId}`} className="break-words">
-                                <span className="font-medium">
-                                  {line.assetType}/{line.assetId}
-                                </span>
-                                {reason ? (
-                                  <span className="text-muted-foreground">: {reason}</span>
-                                ) : null}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </PopoverContent>
-                  </Popover>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-
   const renderPlan = () => {
     if (selectedAssets.length === 0) {
       return <p className="text-muted-foreground text-sm">{t("agent-sync.install.empty")}</p>;
     }
 
-    if (scope === "project" && projectId === "") {
+    if (availabilityError !== null) {
+      return <p className="text-destructive text-sm">{t(agentSyncErrorKey(availabilityError))}</p>;
+    }
+
+    if (!targetReady || !sourceReady) {
       return <p className="text-muted-foreground text-sm">{t("agent-sync.install.noProjects")}</p>;
     }
 
@@ -656,8 +804,6 @@ export function InstallTab() {
       );
     }
 
-    // A selection change still holds the previous plan until the new request
-    // lands. Show planning instead of that plan's file list.
     if (!planCurrent || plan === null) {
       return <p className="text-muted-foreground text-sm">{t("agent-sync.install.planLoading")}</p>;
     }
@@ -679,10 +825,10 @@ export function InstallTab() {
             <p className="text-muted-foreground">{t("agent-sync.install.planEmpty")}</p>
           )}
 
-          {writesByAgent(plan.writes).map(([agent, writes]) => (
-            <div key={`files:${agent}`} className="space-y-1">
+          {writesByAgent(plan.writes).map(([writeAgent, writes]) => (
+            <div key={`files:${writeAgent}`} className="space-y-1">
               <div className="flex items-center gap-2">
-                <AgentChip agent={agent} />
+                <AgentChip agent={writeAgent} />
                 <span className="text-muted-foreground tabular-nums">
                   {t("agent-sync.install.planFileCount", { count: writes.length })}
                 </span>
@@ -701,10 +847,10 @@ export function InstallTab() {
             </div>
           ))}
 
-          {mcpByAgent(plan.mcpWrites).map(([agent, writes]) => (
-            <div key={`mcp:${agent}`} className="space-y-1">
+          {mcpByAgent(plan.mcpWrites).map(([writeAgent, writes]) => (
+            <div key={`mcp:${writeAgent}`} className="space-y-1">
               <div className="flex items-center gap-2">
-                <AgentChip agent={agent} />
+                <AgentChip agent={writeAgent} />
                 <span className="text-muted-foreground">{t("agent-sync.install.mcpPreview")}</span>
               </div>
               <ul className="space-y-1 pl-1">
@@ -805,7 +951,7 @@ export function InstallTab() {
           <ul className="border-border divide-border divide-y rounded-md border text-xs">
             {outcome.installed.map((entry) => (
               <li
-                key={assetKey(entry.assetType, entry.assetId)}
+                key={`${entry.assetType}:${entry.assetId}:${entry.sourceScope}:${entry.sourceProjectId}`}
                 className="flex flex-wrap items-center gap-2 px-3 py-2"
               >
                 <KindIcon kind={entry.assetType} className="size-6" />
@@ -921,7 +1067,9 @@ export function InstallTab() {
               ? t("agent-sync.install.trustTitle")
               : showOutcome
                 ? t("agent-sync.install.outcome")
-                : t("agent-sync.install.description")}
+                : step === 1
+                  ? t("agent-sync.install.descriptionStepOne")
+                  : t("agent-sync.install.descriptionStepTwo")}
           </p>
         </div>
         {!showTrust && !showOutcome && (
@@ -935,21 +1083,23 @@ export function InstallTab() {
         <section className="bg-card shadow-soft min-h-0 flex-1 space-y-4 overflow-y-auto rounded-lg border px-4 py-4">
           {showTrust ? renderTrust() : renderOutcome()}
         </section>
+      ) : step === 1 ? (
+        <section className="bg-card shadow-soft min-h-0 flex-1 overflow-y-auto rounded-lg border px-4 py-4">
+          {renderStepOne()}
+        </section>
       ) : (
         <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:grid-rows-1">
           <section className="bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
             <header className="border-border flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">
               <h3 className="text-sm font-semibold">{t("agent-sync.install.assets")}</h3>
+              <span className="text-muted-foreground text-xs">{agentLabel(agent)}</span>
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto">{renderAssetPicker()}</div>
-
-            <div className="border-border shrink-0 border-t px-3 py-3">{renderScope()}</div>
           </section>
 
           <section className="bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-3">
-              {renderTargets()}
               {renderPlan()}
               {actionError !== null && (
                 <p className="text-destructive text-xs">{t(agentSyncErrorKey(actionError))}</p>
@@ -996,21 +1146,28 @@ export function InstallTab() {
               {t("agent-sync.install.done")}
             </Button>
           </>
+        ) : step === 1 ? (
+          <>
+            <span className="text-muted-foreground text-xs">
+              {t("agent-sync.install.stepOneHint")}
+            </span>
+            <Button onClick={() => setStep(2)} disabled={!canContinue}>
+              {t("agent-sync.install.next")}
+            </Button>
+          </>
         ) : (
           <>
             <span className="text-muted-foreground text-xs tabular-nums">
-              {t("agent-sync.install.footerSummary", {
-                assets: selectedAssets.length,
-                agents: targets.length,
+              {t("agent-sync.install.footerSelected", {
+                count: selectedAssets.length,
+                agent: agentLabel(agent),
               })}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {savingTargets && (
-                <span className="text-muted-foreground flex items-center gap-1 text-xs">
-                  <RefreshCw className="size-3 animate-spin" />
-                  {t("agent-sync.install.savingTargets")}
-                </span>
-              )}
+              <Button variant="outline" onClick={() => setStep(1)} disabled={installing}>
+                <ArrowLeft />
+                {t("agent-sync.install.back")}
+              </Button>
               <Button
                 variant="outline"
                 onClick={clearSelection}

@@ -570,6 +570,8 @@ pub fn apply_mcp_writes(
     store_root: &Path,
     state_root: &Path,
     plan: &InstallPlan,
+    source: Option<(&str, &str)>,
+    existing: &[InstallMapEntry],
     outcome: &mut InstallOutcome,
 ) -> Result<Vec<InstallMapEntry>> {
     if plan.mcp_writes.is_empty() {
@@ -682,12 +684,22 @@ pub fn apply_mcp_writes(
             let size = key.len() as u64;
             let entry = entries
                 .entry(write.server.clone())
-                .or_insert_with(|| InstallMapEntry {
-                    asset_type: AssetKind::Mcp,
-                    asset_id: write.server.clone(),
-                    version: server_meta.version.clone(),
-                    content_digest: server_meta.content_digest.clone().unwrap_or_default(),
-                    targets: Vec::new(),
+                .or_insert_with(|| {
+                    let (source_scope, source_project_id) = crate::assets::install::resolve_entry_source(
+                        existing,
+                        source,
+                        AssetKind::Mcp,
+                        &write.server,
+                    );
+                    InstallMapEntry {
+                        asset_type: AssetKind::Mcp,
+                        asset_id: write.server.clone(),
+                        source_scope,
+                        source_project_id,
+                        version: server_meta.version.clone(),
+                        content_digest: server_meta.content_digest.clone().unwrap_or_default(),
+                        targets: Vec::new(),
+                    }
                 });
             entry.targets.push(InstalledTarget {
                 agent: write.agent.clone(),

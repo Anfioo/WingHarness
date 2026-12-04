@@ -26,6 +26,7 @@ import {
   type AssetKind,
   type AssetSummary,
   type InstallMapEntry,
+  type InstallSourceRequest,
   type InstalledTargetState,
 } from "@/commands";
 import {
@@ -68,6 +69,8 @@ export type AssetWorkspaceSource = {
   installedEntries: (kind: AssetKind, id: string) => InstallMapEntry[];
   installedStates: (kind: AssetKind, id: string) => InstalledTargetState[];
   onInstall: (selection: AssetSummary[]) => void;
+  /** The source whose targets the uninstall dialog removes. */
+  uninstallSource?: InstallSourceRequest | null;
   canUninstall: boolean;
   /** The selected target agents; omitted, no target is marked as removed. */
   installTargets?: string[];
@@ -730,6 +733,7 @@ export function AssetWorkspace({
       <UninstallDialog
         open={uninstallOpen}
         entries={uninstallEntries}
+        source={source.uninstallSource}
         onOpenChange={(open) => {
           setUninstallOpen(open);
           if (!open) {

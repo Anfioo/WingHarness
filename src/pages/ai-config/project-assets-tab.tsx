@@ -75,6 +75,7 @@ function projectEntries(
   const result: InstallMapEntry[] = [];
   for (const entry of entries ?? []) {
     if (entry.assetType !== kind || entry.assetId !== id) continue;
+    if (entry.sourceScope !== "project" || entry.sourceProjectId !== projectId) continue;
     const targets = entry.targets.filter(
       (target) => target.scope === "project" && target.projectId === projectId
     );
@@ -197,11 +198,14 @@ export function ProjectAssetsTab() {
             state.scope === "project" &&
             state.projectId === projectId
         ),
-      onInstall: (selection) => openInstall(selection, projectId),
+      uninstallSource: { scope: "project", projectId },
+      onInstall: (selection) =>
+        openInstall(selection, { sourceProjectId: projectId, targetProjectId: projectId }),
       canUninstall: false,
       installTargets: statusData?.global.installTargets ?? [],
       onChanged: status.refresh,
-      openInstallTab: () => openInstall([], projectId),
+      openInstallTab: () =>
+        openInstall([], { sourceProjectId: projectId, targetProjectId: projectId }),
     };
   }, [
     assets,

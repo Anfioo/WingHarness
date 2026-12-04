@@ -9,9 +9,9 @@ from that repository into the agent tools installed here. The page is at
 The assets tab is a workspace: a searchable asset list on the left and an
 inspector on the right. The inspector carries the publish, install and
 uninstall actions for the selected asset and shows every target it is
-installed to. The **Install** tab chooses assets, scope and target agents,
-reviews the preflight plan and installs; its selection survives switching
-tabs. The decision tab uses the same list/inspector layout for scan
+installed to. The **Install** tab chooses one agent plus a source and a target, then the
+source's assets, reviews the preflight plan and installs; its selection
+survives switching tabs. The decision tab uses the same list/inspector layout for scan
 candidates. The **Project assets** tab is the same workspace over one project
 store, and its status card adds the project branch's push action.
 
@@ -20,11 +20,13 @@ with the file content and its committed diff; a decision candidate's change or
 file row opens the content its scan source holds. The two dialogs share the
 same loading, error and binary/oversized handling.
 
-Installs can target the global agent directories or one registered project.
-The project tab maintains a machine-local registry (`id`, `name`, `root`); the
-project id is immutable and is recorded on every project target. Saving a
-project creates its own store — a worktree on a project branch — before the
-registry record is written, while pulling only follows global targets.
+An install has two independent dimensions: the **source** is the main store or
+one registered project, and the **target** is the global agent directories or
+one registered project. Every combination is allowed. The project tab maintains
+a machine-local registry (`id`, `name`, `root`); the project id is immutable and
+is recorded on every target and ledger entry. Saving a project creates its own
+store — a worktree on a project branch — before the registry record is written,
+while pulling only follows global targets.
 
 ## Repository
 
@@ -215,27 +217,38 @@ asset commit, so nothing is left behind.
 
 ### Install
 
-The install tab lists the repository assets. The selection starts empty:
-with nothing selected, install plans no write and no delete. Before writing,
-the dialog asks the engine for a preflight plan: asset × agent × scope × path,
-the skipped targets and their reasons, MCP objects, and per-agent availability.
-The target list always shows every agent. Each agent can show more than one tag
-under its name, one per outcome. Assets the plan can install are a green
-supported tag. Assets inside `supportedAgents` that another capability rejects
-(attachments, scope, transport) are a grey unsupported tag; clicking it lists
-each one as `kind/id` followed by the engine's reason. Assets outside that set
-are a red disabled tag; clicking it lists each one as `kind/id` and says the
-agent is not enabled in the asset. Only an agent with a green tag can have its
-checkbox toggled. With no asset selected, or before a plan exists, every agent
-is a single red tag. The UI disables an agent from that result, not from a
-separate guess.
+Installing is a two-step flow: first choose exactly **one agent**, the
+**source** (the main store or one registered project) and the **target** (the
+global agent directories or one registered project); then choose the source's
+assets and review the preflight plan. The selection survives switching tabs.
 
-**Install target** is either the global agent directories or one registered
-project. A project request names the immutable project id; the command layer
-resolves its root from `global.local.json.projects` and passes it to the
-engine. `installMap.targets[]` records `scope` and `projectId` next to the
-actual destination path, so the same asset can be installed globally and into
-several projects.
+Any source/target combination is allowed. A same-store install (global →
+global, project X → X) only materializes. A cross-store install first copies the
+asset and then materializes it from the target store:
+
+- global → project: fork into the project store and commit
+  `fork[main](<type>/<id>): v<version>`;
+- project A → project B: fork from A into B and commit
+  `fork[A](<type>/<id>): v<version>`;
+- project → global: merge into the main store and commit
+  `merge[<project>](<type>/<id>): v<version>`.
+
+The source asset must be `ready` and published (`version != 0.0.0`). A missing
+target is created. When the target already carries the same content the copy is
+a `noop`; a target that still sits on the version it was forked from may be
+overwritten; a target that advanced (a local project publish) or has local
+changes is refused instead of silently overwritten. A skipped fork or merge is
+an install error, not a warning. Forked project metadata records
+`baseGlobalVersion = source version`; merged main metadata clears it
+(`baseGlobalVersion = null`) and keeps the source version.
+
+The preflight reads the asset's **source** store, so the first global → project
+install shows the asset even though the project store does not carry it yet. The
+plan reports, per asset, whether the chosen agent can install it. The asset list
+greys a rejected row and shows the engine's reason in a badge popover (not in
+`supportedAgents`, an unsupported scope, an unsupported MCP transport, an
+attachment rule, and so on); a row that is not ready is disabled with its
+state. Only a selectable row can be checked.
 
 **Install** materializes an asset per target:
 
@@ -251,7 +264,7 @@ several projects.
   entry, no ledger target, no false "installed";
 - a managed region (`.cursorrules`, a legacy rules file) is planned as the
   union of the assets already installed into that `(agent, scope, project,
-file)` plus the new selection. Installing C after A+B rewrites A+B+C; every
+  file)` plus the new selection. Installing C after A+B rewrites A+B+C; every
   contributor's ledger digest follows the merged region.
 
 `meta.supportedAgents` (empty = all) is the first filter, followed by the
@@ -260,15 +273,20 @@ and, for MCP, the transport capability table. A skipped reason says which
 agent does not support the asset and that `supportedAgents` can be edited.
 
 What was written is recorded in `global.local.json` (`installMap`): asset,
-version, content digest, and one target per `(agent, scope, projectId, path,
-form)`. An install only adds or updates the targets it wrote; a target it did
-not touch stays in the ledger (removing a target is an explicit uninstall).
-The manifest under `state/` is the deletion authority; `installMap` is the
-per-asset ledger. Version 4 is the only accepted shape; any other version is a
-clear error rather than a silent empty ledger. The status response re-checks every target against the disk
-and the panel shows `ok` / `modified` / `missing`, plus a `target removed`
-marker for a target whose agent is no longer selected. That check is read-only:
-it never deletes or rewrites anything.
+version, content digest, the source (`global` or a project id) and one target
+per `(agent, scope, projectId, path, form)`. The ledger is keyed by
+`(assetType, assetId, sourceScope, sourceProjectId)`, so the same id from two
+sources is recorded independently and a later install of one source never
+rewrites the other's targets. An install only adds or updates the targets it
+wrote; a target it did not touch stays in the ledger (removing a target is an
+explicit uninstall). The manifest under `state/` is the deletion authority;
+`installMap` is the per-asset ledger. Version 4 is the only accepted shape; any
+other version is a clear error rather than a silent empty ledger. The status
+response re-checks every target against the disk and the panel shows `ok` /
+`modified` / `missing`, plus a `target removed` marker for a target whose agent
+is no longer selected. That check is read-only: it never deletes or rewrites
+anything. A successful install also adds the chosen agent to
+`install_targets` (a deduplicated union), which is what pull follows.
 
 **MCP** goes through the same plan, trust gate, ledger and outcome. For each
 selected server the engine filters `meta.supportedAgents`, checks the agent's
@@ -306,29 +324,40 @@ store's history.
   schema 2 store are all explicit errors; the app never guesses or repairs them.
 - An existing valid store is reused; nothing is deleted or recreated.
 
-**Forking** copies each selected asset's publishable files from the main store
-into the project store and commits twice, in this order: the metadata
-(`meta(<type>/<id>): fork v<version>`) and then the asset
-(`<type>(<id>): <subject> (v<version>)`), where `<subject>` is taken from the
-main store's latest asset commit for the same asset (the publisher's trailing
-` (v…)` is dropped) and degrades to `publish` when no such commit exists. The
-forked metadata records, for the first time, `baseGlobalVersion`: the main-store
-version the copy was taken from. `name`, `description`, `remark`,
-`supportedAgents`, `exclude` and `include` are carried over unchanged.
+**Forking** copies each selected asset's publishable files from the source
+store into the target project store and commits **once**, as
+`fork[<source>](<type>/<id>): v<version>` — `<source>` is `main` for a fork
+from the main store and the source project id for a project-to-project fork.
+The forked metadata records `baseGlobalVersion` = the source version; `name`,
+`description`, `remark`, `supportedAgents`, `exclude` and `include` are carried
+over unchanged.
 
-A re-fork follows three rules:
+A re-fork follows these rules:
 
-- the project copy already carries the same version and content → `noop`;
-- the main store moved on → the project copy is overwritten with the new
-  version, `baseGlobalVersion` follows it, and the two commits are written
-  again with the main store's current subject;
-- the project copy carries local changes at the same base version → the fork
-  is skipped with the reason; a project edit is never silently overwritten.
+- the target already carries the same content → `noop`, no commit;
+- the target still sits on its `baseGlobalVersion` (it has not been published
+  from the project) → it is overwritten with the source version and
+  `baseGlobalVersion` follows it;
+- the target advanced (its version differs from its base) → the fork is
+  refused rather than overwriting the project's own publish;
+- the target carries local changes → the fork is refused.
 
-After the commits the project branch is pushed to `origin/<projectId>`
-best-effort. A missing remote or a failed push keeps the local commits and the
+A source asset that is not ready or has never been published is a refused
+fork, and a skipped fork is an install error.
+
+After the commit the project branch is pushed to `origin/<projectId>`
+best-effort. A missing remote or a failed push keeps the local commit and the
 outcome records `pushed: false` with the reason — the same `committed_unpushed`
 semantics the global publisher uses.
+
+**Merging** copies a project-store asset back into the main store and commits
+`merge[<projectId>](<type>/<id>): v<version>`. The main store may be overwritten
+only while its version still equals the source's `baseGlobalVersion`; a main
+store that moved on, or one with local changes, is refused. A missing main asset
+is created, and identical content is a `noop`. The merged main metadata clears
+`baseGlobalVersion` (`null`) and keeps the source version. The main branch is
+pushed best-effort, with the same local-commit semantics as a fork. Merging is
+what a project → global install runs before materializing the global target.
 
 Project-scoped materialization is isolated per project: the manifests and
 staging snapshots live under `<data dir>/agent-sync/state/projects/<projectId>/`
@@ -351,8 +380,10 @@ workspace yet; the **Installed** tab still removes project targets. Removing a
 project worktree or branch is deliberately not available yet (TODO); the
 project tab's remove only drops the registry record.
 
-Deletion of a project worktree or branch, automatic re-fork after a main-store
-pull, and promoting a project branch back into the main store are deferred.
+Deletion of a project worktree or branch and automatic re-fork after a
+main-store pull are deferred. Promoting a project branch back is available one
+asset at a time through the project → global install (the merge above), not as
+a whole-branch operation.
 
 ### Uninstall
 
@@ -360,8 +391,11 @@ The **Installed** tab lists every asset in the install ledger, grouped by the
 global target and by project (each project shows its registered root). Every
 row shows the target agent, scope, path and the verified `ok`/`modified`/
 `missing` state. Selecting an asset opens the same safe-delete dialog as the
-install flow. An asset's ledger is per asset, so uninstalling it removes all
-of its targets — global and project alike; the tab says so explicitly.
+install flow. A workspace's uninstall dialog passes its own source, so
+uninstalling there removes only that source's targets and drops the entry; the
+**Installed** tab passes no source, so it removes every target of the asset —
+global and project alike — and the tab says so explicitly. An asset id installed
+from two sources therefore has two independent ledger entries.
 
 Uninstall removes the files recorded for the selected assets, but only when
 both the manifest entry and the installed digest still match. A file modified
@@ -380,7 +414,9 @@ rest of the shared config file is untouched.
 assets, and materializes only when the trust record still matches. An incoming
 commit with a new remote/commit pair returns `needs_confirm` and only updates
 the repository; the user confirms through the install tab, which writes the
-changes with a fresh trust entry.
+changes with a fresh trust entry. A pull rewrites the ledger entry of each asset
+it follows under that asset's recorded source, so a project-sourced asset is
+not duplicated as a global one.
 
 An installed MCP server is followed like a file asset: a changed server that
 still matches the trust record is merged again, and a changed transport asks
@@ -411,7 +447,7 @@ Everything lives under the configured data directory:
   reports/last-check.json
   global.local.json     machine-local ledger: installed selection, targets,
                         installMap, sourceMap, projects, trust, schedule,
-                        lastSync (schema 2)
+                        lastSync (schema 3)
 ```
 
 `state/` holds the provenance manifests, not the install ledger. There is a
@@ -447,7 +483,7 @@ repository. The scan refreshes it, so it answers "which agent and folder did
 this asset come from" without rescanning to rediscover it.
 
 `global.local.json` is machine-local and is never committed. It is written
-atomically and only accepts schema 2; a missing file falls back to the defaults,
+atomically and only accepts schema 3; a missing file falls back to the defaults,
 while a present file that cannot be parsed (including an older shape or schema
 1) is reported as an error and left in place, never silently defaulted or
 migrated. Its `projects` list is the registry the project tab edits; each record
@@ -483,7 +519,8 @@ inside the app only; no git hook is installed.
   and the per-project manifests work. Removing a project worktree or branch is
   not available yet (TODO), the project workspace does not offer uninstall (use
   the Installed tab), a main-store pull does not re-fork automatically, and a
-  project branch cannot be promoted back into the main store.
+  project branch is promoted back only one asset at a time (project → global),
+  never as a whole branch.
 - **Deletion is deferred.** A remote deletion, a removed install target and a
   stale file are recorded/displayed but never deleted by an install or pull.
   Only the explicit uninstall removes files or MCP objects.

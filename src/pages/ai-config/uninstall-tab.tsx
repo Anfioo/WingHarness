@@ -5,12 +5,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import {
-  agentSyncErrorKey,
-  type AssetKind,
-  type InstallMapEntry,
-  type InstalledTargetState,
-} from "@/commands";
+import { agentSyncErrorKey, type InstallMapEntry, type InstalledTargetState } from "@/commands";
 import {
   AgentChip,
   KindIcon,
@@ -31,7 +26,7 @@ const VERIFY_TONES: Record<string, Tone> = {
   missing: "destructive",
 };
 
-function assetKey(kind: AssetKind, id: string): string {
+function assetKey(kind: InstallMapEntry["assetType"], id: string): string {
   return `${kind}:${id}`;
 }
 
@@ -50,7 +45,22 @@ export function UninstallTab() {
   const [dialogEntries, setDialogEntries] = useState<InstallMapEntry[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const installMap = useMemo(() => status.data?.global.installMap ?? [], [status.data]);
+  // The ledger keys entries by source, so the same asset id can appear twice
+  // (global and project). The tab is asset-centric and its dialog removes every
+  // target of the asset, so it shows one row with all targets combined.
+  const installMap = useMemo(() => {
+    const merged = new Map<string, InstallMapEntry>();
+    for (const entry of status.data?.global.installMap ?? []) {
+      const key = assetKey(entry.assetType, entry.assetId);
+      const existing = merged.get(key);
+      if (existing === undefined) {
+        merged.set(key, { ...entry, targets: [...entry.targets] });
+      } else {
+        existing.targets.push(...entry.targets);
+      }
+    }
+    return Array.from(merged.values());
+  }, [status.data]);
   const projects = useMemo(() => status.data?.global.projects ?? [], [status.data]);
   const states = useMemo(() => status.data?.installStates ?? [], [status.data]);
   const targets = useMemo(() => status.data?.global.installTargets ?? [], [status.data]);
@@ -107,8 +117,15 @@ export function UninstallTab() {
   };
 
   const statesFor = (entry: InstallMapEntry) =>
-    states.filter(
-      (state) => state.assetType === entry.assetType && state.assetId === entry.assetId
+    states.filter((state) =>
+      entry.targets.some(
+        (target) =>
+          target.agent === state.agent &&
+          target.scope === state.scope &&
+          target.projectId === state.projectId &&
+          target.path === state.path &&
+          target.form === state.form
+      )
     );
 
   const scopeLabel = (state: InstalledTargetState) => {

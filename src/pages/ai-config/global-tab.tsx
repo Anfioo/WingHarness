@@ -34,7 +34,7 @@ import { SchedulePanel } from "./schedule-panel";
 
 export function GlobalTab() {
   const { t } = useAppTranslation();
-  const { status, assets, openInstall, setTab, refreshAll } = useAgentSyncPage();
+  const { status, assets, openInstall, refreshAll } = useAgentSyncPage();
 
   const [publishTarget, setPublishTarget] = useState<AssetSummary | null>(null);
   const [publishOpen, setPublishOpen] = useState(false);
@@ -56,19 +56,21 @@ export function GlobalTab() {
       saveSupportedAgents: agentSyncSupportedAgentsSet,
       installedEntries: (kind, id) =>
         (statusData?.global.installMap ?? []).filter(
-          (entry) => entry.assetType === kind && entry.assetId === id
+          (entry) =>
+            entry.assetType === kind && entry.assetId === id && entry.sourceScope === "global"
         ),
       installedStates: (kind, id) =>
         (statusData?.installStates ?? []).filter(
           (state) => state.assetType === kind && state.assetId === id
         ),
+      uninstallSource: { scope: "global", projectId: null },
       onInstall: openInstall,
       canUninstall: true,
       installTargets: statusData?.global.installTargets ?? [],
       onChanged: status.refresh,
-      openInstallTab: () => setTab("install"),
+      openInstallTab: () => openInstall([]),
     }),
-    [assets, openInstall, setTab, status.refresh, statusData]
+    [assets, openInstall, status.refresh, statusData]
   );
 
   const backend = useMemo<PublishBackend>(

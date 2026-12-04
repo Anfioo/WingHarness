@@ -774,6 +774,7 @@ fn mcp_is_part_of_the_trust_digest_and_uninstall_removes_only_its_object() {
         &UninstallRequest {
             selection: selection_mcp(&["github"]),
             mode: UninstallMode::Normal,
+            source: None,
         },
         &mut ledger,
     )

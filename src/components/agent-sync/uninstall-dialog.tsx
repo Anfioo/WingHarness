@@ -14,6 +14,7 @@ import {
   type AgentSyncActionError,
   type AssetKind,
   type InstallMapEntry,
+  type InstallSourceRequest,
   type InstalledSelection,
   type UninstallMode,
   type UninstallOutcome,
@@ -52,11 +53,19 @@ export type UninstallDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** The install-map entries captured when the dialog opened. */
   entries: InstallMapEntry[];
+  /** When present, only this source's targets are removed. */
+  source?: InstallSourceRequest | null;
   /** Called after a run so the page reloads the status and asset list. */
   onFinished: () => void;
 };
 
-export function UninstallDialog({ open, onOpenChange, entries, onFinished }: UninstallDialogProps) {
+export function UninstallDialog({
+  open,
+  onOpenChange,
+  entries,
+  source,
+  onFinished,
+}: UninstallDialogProps) {
   const { t } = useAppTranslation();
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<UninstallOutcome | null>(null);
@@ -90,6 +99,7 @@ export function UninstallDialog({ open, onOpenChange, entries, onFinished }: Uni
       const result = await agentSyncUninstall({
         selection: buildSelection(entries),
         mode,
+        source: source ?? null,
       });
       setOutcome(result);
       onFinished();

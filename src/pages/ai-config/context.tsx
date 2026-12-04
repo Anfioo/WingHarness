@@ -54,6 +54,14 @@ export type AgentSyncScanState = {
   apply: (index: ScanIndex | null) => void;
 };
 
+/** Optional project context a workspace hands to the install tab. */
+export type InstallPreset = {
+  /** The project whose store the assets came from. */
+  sourceProjectId?: string | null;
+  /** The project the install should target. */
+  targetProjectId?: string | null;
+};
+
 export type AgentSyncPageState = {
   status: AgentSyncStatusState;
   assets: AgentSyncAssetsState;
@@ -68,10 +76,12 @@ export type AgentSyncPageState = {
   /** The assets picked in the install tab; survives switching tabs. */
   installSelection: AssetSummary[];
   setInstallSelection: Dispatch<SetStateAction<AssetSummary[]>>;
-  /** The project the install tab should preselect; `null` leaves the scope alone. */
-  installProjectId: string | null;
+  /** The project preselected as the install source; `null` means global. */
+  installSourceProjectId: string | null;
+  /** The project preselected as the install target; `null` means global. */
+  installTargetProjectId: string | null;
   /** Switches to the install tab with the given assets preselected. */
-  openInstall: (selection: AssetSummary[], projectId?: string) => void;
+  openInstall: (selection: AssetSummary[], preset?: InstallPreset) => void;
 };
 
 const AgentSyncPageContext = createContext<AgentSyncPageState | null>(null);
@@ -91,14 +101,16 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
   const [activity, setActivity] = useState<string | null>(null);
   const [tab, setTab] = useState("global");
   const [installSelection, setInstallSelection] = useState<AssetSummary[]>([]);
-  const [installProjectId, setInstallProjectId] = useState<string | null>(null);
+  const [installSourceProjectId, setInstallSourceProjectId] = useState<string | null>(null);
+  const [installTargetProjectId, setInstallTargetProjectId] = useState<string | null>(null);
 
   const scanRefresh = useCallback(() => setScanTicket((ticket) => ticket + 1), []);
 
   const openInstall = useCallback(
-    (selection: AssetSummary[], projectId?: string) => {
+    (selection: AssetSummary[], preset?: InstallPreset) => {
       setInstallSelection(selection);
-      setInstallProjectId(projectId ?? null);
+      setInstallSourceProjectId(preset?.sourceProjectId ?? null);
+      setInstallTargetProjectId(preset?.targetProjectId ?? null);
       setTab("install");
       // The plan and the project list read the status; make it fresh.
       refreshStatus();
@@ -186,14 +198,16 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
       setTab,
       installSelection,
       setInstallSelection,
-      installProjectId,
+      installSourceProjectId,
+      installTargetProjectId,
       openInstall,
     }),
     [
       activity,
       assets,
-      installProjectId,
       installSelection,
+      installSourceProjectId,
+      installTargetProjectId,
       openInstall,
       refreshAll,
       scan,

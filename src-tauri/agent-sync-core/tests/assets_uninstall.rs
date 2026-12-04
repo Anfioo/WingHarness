@@ -146,7 +146,11 @@ fn uninstall(
     agent_sync_core::assets::uninstall::uninstall(
         repo_root,
         state,
-        &UninstallRequest { selection, mode },
+        &UninstallRequest {
+            selection,
+            mode,
+            source: None,
+        },
         ledger,
     )
     .unwrap()

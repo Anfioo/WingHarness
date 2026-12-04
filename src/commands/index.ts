@@ -1603,6 +1603,7 @@ export type {
   InstallPlan,
   InstallRequest,
   InstallScope,
+  InstallSourceRequest,
   InstallTargetRequest,
   InstallWrite,
   InstalledSelection,
