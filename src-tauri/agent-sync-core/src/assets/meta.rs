@@ -315,7 +315,6 @@ pub fn list_summaries(root: &Path) -> Result<Vec<AssetSummary>> {
             version: meta.version,
             state,
             description: meta.description,
-            updated_at: meta.updated_at,
         });
     }
     Ok(summaries)

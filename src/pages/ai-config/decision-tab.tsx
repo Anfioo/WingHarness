@@ -6,20 +6,23 @@
 // Layout matches the asset workspace: candidates on the left, the selected
 // candidate's sources and file-level changes on the right.
 
-import { AlertTriangle, Ban, Import, RefreshCw, ScanSearch, Search } from "lucide-react";
+import { AlertTriangle, Ban, FileText, Import, RefreshCw, ScanSearch, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
   agentSyncProjectScan,
+  agentSyncProjectScanCandidateContent,
   agentSyncProjectScanDecision,
   agentSyncProjectScanImport,
   agentSyncProjectScanIndex,
   agentSyncScan,
+  agentSyncScanCandidateContent,
   agentSyncScanIgnore,
   agentSyncScanImport,
   isAgentSyncError,
   type AgentSyncActionError,
+  type AssetKind,
   type ScanDecision,
   type ScanIndex,
   type ScanIndexAsset,
@@ -40,8 +43,10 @@ import {
   SectionLabel,
   ToneBadge,
   agentLabel,
+  baseName,
   formatTime,
 } from "@/components/agent-sync/display";
+import { CandidateFilePreviewDialog } from "@/components/agent-sync/file-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -77,6 +82,15 @@ const STATUS_PRIORITY: Record<ScanIndexStatus, number> = {
 
 type DecisionFilter = "all" | ScanDecision;
 
+/** One candidate file the preview dialog is showing. */
+type PreviewTarget = {
+  key: string;
+  kind: AssetKind;
+  id: string;
+  relativePath: string;
+  title: string;
+};
+
 function assetKey(asset: ScanIndexAsset): string {
   return `${asset.kind}:${asset.id}`;
 }
@@ -105,6 +119,7 @@ export function DecisionTab() {
   const [decisionFilter, setDecisionFilter] = useState<DecisionFilter>("all");
   const [scanning, setScanning] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewTarget | null>(null);
 
   const projects = useMemo(() => status.data?.global.projects ?? [], [status.data]);
   const isProject = scope === "project";
@@ -302,6 +317,16 @@ export function DecisionTab() {
     }
   };
 
+  const openPreview = (asset: ScanIndexAsset, relativePath: string) => {
+    setPreview({
+      key: `${asset.kind}:${asset.id}:${relativePath}`,
+      kind: asset.kind,
+      id: asset.id,
+      relativePath,
+      title: baseName(relativePath) || relativePath,
+    });
+  };
+
   const renderRow = (asset: ScanIndexAsset) => {
     const key = assetKey(asset);
     const isSelected = key === selectedKey;
@@ -456,9 +481,18 @@ export function DecisionTab() {
             ) : (
               <ul className="border-border divide-border divide-y rounded-md border text-xs">
                 {selected.changes.map((change) => (
-                  <li key={change.path} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
-                    <ChangeBadge status={change.status} />
-                    <PathText path={change.path} maxLength={80} />
+                  <li key={change.path}>
+                    <button
+                      type="button"
+                      title={t("agent-sync.decision.viewFile")}
+                      aria-label={t("agent-sync.decision.viewFile")}
+                      onClick={() => openPreview(selected, change.path)}
+                      className="group hover:bg-accent/40 flex w-full flex-wrap items-center gap-2 px-3 py-1.5 text-left transition-colors"
+                    >
+                      <ChangeBadge status={change.status} />
+                      <PathText path={change.path} maxLength={80} />
+                      <FileText className="text-muted-foreground ml-auto size-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -513,7 +547,16 @@ export function DecisionTab() {
                 <ul className="mt-1 space-y-0.5">
                   {selected.files.map((file) => (
                     <li key={file.relativePath}>
-                      <PathText path={file.relativePath} maxLength={72} copyable />
+                      <button
+                        type="button"
+                        title={t("agent-sync.decision.viewFile")}
+                        aria-label={t("agent-sync.decision.viewFile")}
+                        onClick={() => openPreview(selected, file.relativePath)}
+                        className="group hover:bg-accent/40 flex w-full items-center gap-1 rounded px-1 py-0.5 text-left transition-colors"
+                      >
+                        <PathText path={file.relativePath} maxLength={72} />
+                        <FileText className="text-muted-foreground ml-auto size-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -768,6 +811,27 @@ export function DecisionTab() {
             {renderInspector()}
           </section>
         </div>
+      )}
+
+      {preview !== null && (
+        <CandidateFilePreviewDialog
+          key={preview.key}
+          open
+          onOpenChange={(open) => {
+            if (!open) setPreview(null);
+          }}
+          title={preview.title}
+          loadContent={() =>
+            isProject
+              ? agentSyncProjectScanCandidateContent(
+                  projectId,
+                  preview.kind,
+                  preview.id,
+                  preview.relativePath
+                )
+              : agentSyncScanCandidateContent(preview.kind, preview.id, preview.relativePath)
+          }
+        />
       )}
     </div>
   );

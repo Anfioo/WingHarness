@@ -84,7 +84,6 @@ fn write_meta_rules(
         exclude,
         include,
         created_at: 0,
-        updated_at: 0,
         base_global_version: None,
         supported_agents: Vec::new(),
         large_files: Vec::new(),

@@ -66,7 +66,10 @@ bearer_token_env_var = "GITHUB_PAT"
         "stdio must survive Codex HTTP reconcile"
     );
     assert!(loaded.has_http());
-    assert_eq!(loaded.agents, vec![AgentId::Codex, AgentId::Cursor]);
+    assert!(
+        loaded.agents.is_empty(),
+        "agents are source-local context and must not survive a store round-trip"
+    );
 }
 
 #[test]

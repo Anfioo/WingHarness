@@ -98,7 +98,8 @@ function mcpByAgent(writes: McpInstallWrite[]): [string, McpInstallWrite[]][] {
 
 export function InstallTab() {
   const { t } = useAppTranslation();
-  const { status, assets, installSelection, setInstallSelection, refreshAll } = useAgentSyncPage();
+  const { status, assets, installSelection, setInstallSelection, installProjectId, refreshAll } =
+    useAgentSyncPage();
 
   const [targets, setTargets] = useState<string[]>([]);
   const [savingTargets, setSavingTargets] = useState(false);
@@ -112,6 +113,15 @@ export function InstallTab() {
   const [actionError, setActionError] = useState<AgentSyncActionError | null>(null);
   const [outcome, setOutcome] = useState<InstallOutcome | null>(null);
   const [pendingTrust, setPendingTrust] = useState<TrustEntry | null>(null);
+
+  // A workspace can preselect the install target. This runs only when the id
+  // changes, so a manual scope change afterwards is left alone; `null` (a
+  // plain install) also leaves the current scope alone.
+  useEffect(() => {
+    if (installProjectId === null) return;
+    setScope("project");
+    setProjectId(installProjectId);
+  }, [installProjectId]);
 
   const savedTargets = status.data?.global.installTargets ?? null;
   useEffect(() => {

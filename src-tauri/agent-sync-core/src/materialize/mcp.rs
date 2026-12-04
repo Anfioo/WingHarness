@@ -112,6 +112,31 @@ impl McpPlan {
     }
 }
 
+/// Whether a server applies to `scope`. `scope` is source-local context that
+/// is not written to the store file, so a parsed server carries it empty; an
+/// empty list means every scope.
+fn in_scope(server: &McpServer, scope: Scope) -> bool {
+    server.scope.is_empty() || server.scope.contains(&scope)
+}
+
+/// Whether a server applies to `agent`. An empty list means every agent.
+fn for_agent(server: &McpServer, agent: AgentId) -> bool {
+    server.agents.is_empty() || server.agents.contains(&agent)
+}
+
+/// Compare two definitions while ignoring the source-local `scope` and
+/// `agents` fields, which are no longer persisted. Reconciling an unchanged
+/// file must not report a pull just because the parsed server carries empty
+/// defaults.
+fn same_definition(a: &McpServer, b: &McpServer) -> bool {
+    a.name == b.name
+        && a.command == b.command
+        && a.args == b.args
+        && a.env == b.env
+        && a.url == b.url
+        && a.bearer_token_env_var == b.bearer_token_env_var
+}
+
 /// What `apply_mcp` actually did, plus anything it had to give up on.
 #[derive(Debug, Default)]
 pub struct McpApplyReport {
@@ -143,7 +168,7 @@ pub fn plan_mcp(
     let (all_servers, skipped_servers) = store.list_mcp_servers()?;
     let servers: Vec<McpServer> = all_servers
         .into_iter()
-        .filter(|s| s.scope.contains(&scope) && s.agents.contains(&agent.id()))
+        .filter(|s| in_scope(s, scope) && for_agent(s, agent.id()))
         .collect();
     let existing = read_managed_servers(&target)?;
 
@@ -247,7 +272,7 @@ pub fn reconcile_mcp(
                 continue;
             }
         };
-        if existing == Some(&candidate) {
+        if existing.is_some_and(|server| same_definition(server, &candidate)) {
             continue;
         }
         match store.save_mcp_server(&candidate) {
@@ -391,8 +416,8 @@ fn ensure_gitignored_if_holds_secrets(
     warnings: &mut Vec<String>,
 ) -> Result<()> {
     let holds_secret = store.list_mcp_servers()?.0.into_iter().any(|s| {
-        s.scope.contains(&scope)
-            && s.agents.contains(&agent.id())
+        in_scope(&s, scope)
+            && for_agent(&s, agent.id())
             && s.env.values().any(|v| matches!(v, EnvValue::Secret { .. }))
     });
     if !holds_secret {

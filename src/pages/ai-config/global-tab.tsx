@@ -4,9 +4,19 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { agentSyncAbort, agentSyncErrorKey, isAgentSyncError, type AssetSummary } from "@/commands";
-import { AssetWorkspace } from "@/components/agent-sync/asset-workspace";
-import { PublishDialog } from "@/components/agent-sync/publish-dialog";
+import {
+  agentSyncAbort,
+  agentSyncAssetDetail,
+  agentSyncCheck,
+  agentSyncErrorKey,
+  agentSyncPublish,
+  agentSyncPush,
+  agentSyncSupportedAgentsSet,
+  isAgentSyncError,
+  type AssetSummary,
+} from "@/commands";
+import { AssetWorkspace, type AssetWorkspaceSource } from "@/components/agent-sync/asset-workspace";
+import { PublishDialog, type PublishBackend } from "@/components/agent-sync/publish-dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,7 +34,7 @@ import { SchedulePanel } from "./schedule-panel";
 
 export function GlobalTab() {
   const { t } = useAppTranslation();
-  const { status, refreshAll } = useAgentSyncPage();
+  const { status, assets, openInstall, setTab, refreshAll } = useAgentSyncPage();
 
   const [publishTarget, setPublishTarget] = useState<AssetSummary | null>(null);
   const [publishOpen, setPublishOpen] = useState(false);
@@ -36,6 +46,38 @@ export function GlobalTab() {
     () => status.error === null && repo !== null && repo.initialized,
     [repo, status.error]
   );
+
+  const statusData = status.data;
+  const source = useMemo<AssetWorkspaceSource>(
+    () => ({
+      storePath: statusData?.repo.path ?? "",
+      assets,
+      loadDetail: agentSyncAssetDetail,
+      saveSupportedAgents: agentSyncSupportedAgentsSet,
+      installedEntries: (kind, id) =>
+        (statusData?.global.installMap ?? []).filter(
+          (entry) => entry.assetType === kind && entry.assetId === id
+        ),
+      installedStates: (kind, id) =>
+        (statusData?.installStates ?? []).filter(
+          (state) => state.assetType === kind && state.assetId === id
+        ),
+      onInstall: openInstall,
+      canUninstall: true,
+      installTargets: statusData?.global.installTargets ?? [],
+      onChanged: status.refresh,
+      openInstallTab: () => setTab("install"),
+    }),
+    [assets, openInstall, setTab, status.refresh, statusData]
+  );
+
+  const backend = useMemo<PublishBackend>(
+    () => ({ check: agentSyncCheck, publish: agentSyncPublish, push: agentSyncPush }),
+    []
+  );
+
+  const projectName = (id: string) =>
+    statusData?.global.projects.find((project) => project.id === id)?.name || id;
 
   const openPublish = (asset: AssetSummary) => {
     setPublishTarget(asset);
@@ -67,7 +109,12 @@ export function GlobalTab() {
 
       {initialized && (
         <>
-          <AssetWorkspace onPublish={openPublish} onAbort={setAbortTarget} />
+          <AssetWorkspace
+            source={source}
+            projectName={projectName}
+            onPublish={openPublish}
+            onAbort={setAbortTarget}
+          />
           <SchedulePanel />
         </>
       )}
@@ -79,6 +126,7 @@ export function GlobalTab() {
           setPublishOpen(open);
           if (!open) setPublishTarget(null);
         }}
+        backend={backend}
         onChanged={refreshAll}
       />
 

@@ -1,7 +1,6 @@
 // The asset workspace: one searchable list on the left, one inspector on the
-// right. It is the only place the repository's assets are listed, so the page
-// no longer repeats the same set in a table, an install panel and an uninstall
-// panel.
+// right. It is the only place a store's assets are listed, so the global tab
+// and the project assets tab render the same workbench over different data.
 //
 // The inspector owns the per-asset actions: publish, abort, install and
 // uninstall. The page shell owns the publish and abort dialogs, and installing
@@ -11,23 +10,23 @@
 import {
   AlertTriangle,
   Download,
+  FileText,
   PackageOpen,
   RefreshCw,
   Search,
   Send,
   Trash2,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  agentSyncAssetDetail,
   agentSyncErrorKey,
-  agentSyncSupportedAgentsSet,
   isAgentSyncError,
   type AgentSyncActionError,
   type AssetDetail,
   type AssetKind,
   type AssetSummary,
   type InstallMapEntry,
+  type InstalledTargetState,
 } from "@/commands";
 import {
   AGENT_IDS,
@@ -41,19 +40,47 @@ import {
   SectionLabel,
   StateBadge,
   ToneBadge,
+  baseName,
   formatTime,
   type Tone,
 } from "@/components/agent-sync/display";
+import { AssetFilePreviewDialog } from "@/components/agent-sync/file-preview";
 import { UninstallDialog } from "@/components/agent-sync/uninstall-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { useAgentSyncPage } from "@/pages/ai-config/context";
 import { cn } from "@/lib/utils";
 
+/** One store's data, so the workspace never reads a page context directly. */
+export type AssetWorkspaceSource = {
+  /** Absolute path of the store the file preview reads from. */
+  storePath: string;
+  assets: {
+    data: AssetSummary[] | null;
+    loading: boolean;
+    error: AgentSyncActionError | null;
+    refresh: () => void;
+  };
+  loadDetail: (kind: AssetKind, id: string) => Promise<AssetDetail>;
+  saveSupportedAgents: (kind: AssetKind, id: string, agents: string[]) => Promise<unknown>;
+  installedEntries: (kind: AssetKind, id: string) => InstallMapEntry[];
+  installedStates: (kind: AssetKind, id: string) => InstalledTargetState[];
+  onInstall: (selection: AssetSummary[]) => void;
+  canUninstall: boolean;
+  /** The selected target agents; omitted, no target is marked as removed. */
+  installTargets?: string[];
+  /** Refreshes whatever the host owns after a write. */
+  onChanged?: () => void;
+  /** Jumps to the install tab without changing the selection. */
+  openInstallTab?: () => void;
+};
+
 export type AssetWorkspaceProps = {
+  source: AssetWorkspaceSource;
+  /** Resolves a project id to its display name; defaults to the id. */
+  projectName?: (id: string) => string;
   onPublish: (asset: AssetSummary) => void;
   onAbort: (asset: AssetSummary) => void;
 };
@@ -70,9 +97,27 @@ function assetKey(kind: AssetKind, id: string): string {
   return `${kind}:${id}`;
 }
 
-export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
+/** The repository path of one asset file, for the preview dialog. */
+function assetRepoPath(kind: AssetKind, id: string, relativePath: string): string {
+  if (kind === "mcp") return `mcp/${id}.toml`;
+  return `${kind === "skill" ? "skills" : "agents"}/${id}/${relativePath}`;
+}
+
+export function AssetWorkspace({
+  source,
+  projectName: projectNameProp,
+  onPublish,
+  onAbort,
+}: AssetWorkspaceProps) {
   const { t, language } = useAppTranslation();
-  const { status, assets, openInstall, setTab } = useAgentSyncPage();
+  const assets = source.assets;
+  const projectName = projectNameProp ?? ((id: string) => id);
+  const installTargets = source.installTargets;
+
+  // The loader stays in a ref: a host may pass a fresh closure each render,
+  // and the detail effect must not refetch just because of that.
+  const loadDetailRef = useRef(source.loadDetail);
+  loadDetailRef.current = source.loadDetail;
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -88,6 +133,7 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
 
   const [uninstallOpen, setUninstallOpen] = useState(false);
   const [uninstallEntries, setUninstallEntries] = useState<InstallMapEntry[]>([]);
+  const [preview, setPreview] = useState<{ repoPath: string; title: string } | null>(null);
 
   const allAssets = useMemo(() => assets.data ?? [], [assets.data]);
 
@@ -165,7 +211,8 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
     setDetailLoading(true);
     setDetailError(null);
 
-    agentSyncAssetDetail(selectedKind, selectedId)
+    loadDetailRef
+      .current(selectedKind, selectedId)
       .then((next) => {
         if (!disposed) setDetail(next);
       })
@@ -184,34 +231,26 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
     };
   }, [detailTicket, selectedId, selectedKind, selectedState, selectedVersion]);
 
-  const installedEntries = useMemo(() => {
-    if (selected === null) return [];
-    return (status.data?.global.installMap ?? []).filter(
-      (entry) => entry.assetType === selected.kind && entry.assetId === selected.id
-    );
-  }, [selected, status.data]);
-
-  const installedStates = useMemo(() => {
-    if (selected === null) return [];
-    return (status.data?.installStates ?? []).filter(
-      (state) => state.assetType === selected.kind && state.assetId === selected.id
-    );
-  }, [selected, status.data]);
-
-  const installTargets = status.data?.global.installTargets ?? [];
-
-  const projectName = (id: string) =>
-    status.data?.global.projects.find((project) => project.id === id)?.name || id;
+  const installedEntries =
+    selected !== null ? source.installedEntries(selected.kind, selected.id) : [];
+  const installedStates =
+    selected !== null ? source.installedStates(selected.kind, selected.id) : [];
 
   /** Jumps to the install tab with the selected asset prechecked. */
   const installSelected = () => {
-    openInstall(selected !== null && selected.state === "ready" ? [selected] : []);
+    source.onInstall(selected !== null && selected.state === "ready" ? [selected] : []);
   };
 
   const openUninstall = () => {
     if (installedEntries.length === 0) return;
     setUninstallEntries(installedEntries);
     setUninstallOpen(true);
+  };
+
+  const openPreview = (relativePath: string) => {
+    if (selected === null) return;
+    const repoPath = assetRepoPath(selected.kind, selected.id, relativePath);
+    setPreview({ repoPath, title: baseName(repoPath) });
   };
 
   const toggleSupported = (agent: string) => {
@@ -234,10 +273,10 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
     setSupportedError(null);
 
     try {
-      await agentSyncSupportedAgentsSet(detail.meta.type, detail.meta.id, supportedDraft);
+      await source.saveSupportedAgents(detail.meta.type, detail.meta.id, supportedDraft);
       setDetailTicket((ticket) => ticket + 1);
       assets.refresh();
-      status.refresh();
+      source.onChanged?.();
     } catch (cause: unknown) {
       console.error("Failed to save the supported agents:", cause);
       setSupportedError(isAgentSyncError(cause) ? cause.code : "unknown");
@@ -260,6 +299,13 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
     </div>
   );
 
+  const uninstallHint = () =>
+    source.canUninstall ? null : (
+      <p className="text-muted-foreground text-xs">
+        {t("agent-sync.projectAssets.uninstallUnavailable")}
+      </p>
+    );
+
   const renderInstalled = () => {
     if (installedStates.length === 0) {
       return (
@@ -269,6 +315,7 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
             <Download />
             {t("agent-sync.install.install")}
           </Button>
+          {uninstallHint()}
         </div>
       );
     }
@@ -288,7 +335,7 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
                     ? t("agent-sync.install.scopeGlobalShort")
                     : `${t("agent-sync.install.scopeProjectShort")} · ${projectName(state.projectId)}`}
                 </span>
-                {!installTargets.includes(state.agent) && (
+                {installTargets !== undefined && !installTargets.includes(state.agent) && (
                   <ToneBadge tone="amber">{t("agent-sync.install.targetRemoved")}</ToneBadge>
                 )}
                 <ToneBadge tone={VERIFY_TONES[state.status] ?? "muted"} className="ml-auto">
@@ -306,13 +353,14 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
             <Download />
             {t("agent-sync.install.install")}
           </Button>
-          {installedEntries.length > 0 && (
+          {source.canUninstall && installedEntries.length > 0 && (
             <Button variant="outline" size="sm" onClick={openUninstall}>
               <Trash2 />
               {t("agent-sync.install.uninstall")}
             </Button>
           )}
         </div>
+        {uninstallHint()}
       </div>
     );
   };
@@ -413,7 +461,11 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
                     <dt className="text-muted-foreground">
                       {t("agent-sync.assets.columns.updatedAt")}
                     </dt>
-                    <dd className="tabular-nums">{formatTime(detail.meta.updatedAt, language)}</dd>
+                    <dd className="tabular-nums">
+                      {detail.recentCommits[0]
+                        ? formatTime(detail.recentCommits[0].at, language)
+                        : t("agent-sync.repo.none")}
+                    </dd>
                   </div>
                 </dl>
 
@@ -425,7 +477,16 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
                     <ul className="mt-1 space-y-0.5">
                       {detail.files.map((file) => (
                         <li key={file.relativePath}>
-                          <PathText path={file.relativePath} maxLength={72} copyable />
+                          <button
+                            type="button"
+                            title={t("agent-sync.assets.previewHint")}
+                            aria-label={t("agent-sync.assets.previewHint")}
+                            onClick={() => openPreview(file.relativePath)}
+                            className="hover:bg-accent/40 group flex w-full items-center gap-1 rounded px-1 py-0.5 text-left transition-colors"
+                          >
+                            <PathText path={file.relativePath} maxLength={72} />
+                            <FileText className="text-muted-foreground ml-auto size-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -543,7 +604,11 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
                 <h2 className="text-sm font-semibold">{t("agent-sync.assets.title")}</h2>
                 <span className="text-muted-foreground text-xs tabular-nums">{counts.all}</span>
               </div>
-              <Button variant="outline" size="sm" onClick={() => setTab("install")}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={source.openInstallTab ?? (() => source.onInstall([]))}
+              >
                 <Download />
                 {t("agent-sync.install.install")}
               </Button>
@@ -652,6 +717,16 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
         </div>
       )}
 
+      <AssetFilePreviewDialog
+        open={preview !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreview(null);
+        }}
+        storePath={source.storePath}
+        repoPath={preview?.repoPath ?? ""}
+        title={preview?.title}
+      />
+
       <UninstallDialog
         open={uninstallOpen}
         entries={uninstallEntries}
@@ -664,7 +739,7 @@ export function AssetWorkspace({ onPublish, onAbort }: AssetWorkspaceProps) {
         }}
         onFinished={() => {
           assets.refresh();
-          status.refresh();
+          source.onChanged?.();
         }}
       />
     </>

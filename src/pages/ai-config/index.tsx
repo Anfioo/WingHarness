@@ -99,7 +99,7 @@ function AiConfigContent() {
             <ProjectTab />
           </TabsContent>
 
-          <TabsContent value="project-assets" className="min-h-0 flex-1 overflow-y-auto">
+          <TabsContent value="project-assets" className="flex min-h-0 flex-1 flex-col">
             <ProjectAssetsTab />
           </TabsContent>
 

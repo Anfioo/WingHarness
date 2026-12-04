@@ -317,7 +317,6 @@ fn build_meta(
     version: &str,
     set: &PublishSet,
     files: &[crate::assets::AssetFile],
-    retry: bool,
 ) -> AssetMeta {
     let now = now_secs();
     let kind = request.kind;
@@ -350,14 +349,6 @@ fn build_meta(
             .map(|meta| meta.include.clone())
             .unwrap_or_default(),
         created_at: existing.map(|meta| meta.created_at).unwrap_or(now),
-        // A retry must not touch the already committed metadata file: the
-        // same bytes mean `commit_paths` finds nothing stageable and returns
-        // the existing metadata commit instead of creating a second one.
-        updated_at: if retry {
-            existing.map(|meta| meta.updated_at).unwrap_or(now)
-        } else {
-            now
-        },
         base_global_version: existing.and_then(|meta| meta.base_global_version.clone()),
         supported_agents: supported_agents(existing),
         large_files: existing
@@ -667,7 +658,7 @@ pub fn publish(root: &Path, state_root: &Path, request: &PublishRequest) -> Resu
         snapshot_to_staging(root, request.kind, &request.id, &set, &staging)?;
     }
 
-    let new_meta = build_meta(request, existing.as_ref(), &version, &set, &files, retry);
+    let new_meta = build_meta(request, existing.as_ref(), &version, &set, &files);
     let meta_commit = commit_meta(root, &new_meta)?;
     let asset_commit =
         commit_asset_with_subject(root, request.kind, &request.id, request.subject.as_deref())?;
@@ -773,7 +764,6 @@ pub fn set_supported_agents(
     let mut updated = existing;
     updated.supported_agents = agents.clone();
     updated.version = version.clone();
-    updated.updated_at = now_secs();
     meta::write(root, &updated)?;
 
     if !published {
@@ -891,7 +881,6 @@ pub fn abort(root: &Path, state_root: &Path, kind: AssetKind, id: &str) -> Resul
         // first publish. Restore that unpublished state instead of making the
         // asset disappear from the list.
         let files = collected.files;
-        let now = now_secs();
         let unpublished = AssetMeta {
             schema: meta::META_SCHEMA,
             kind,
@@ -910,7 +899,6 @@ pub fn abort(root: &Path, state_root: &Path, kind: AssetKind, id: &str) -> Resul
             exclude: existing.exclude,
             include: existing.include,
             created_at: existing.created_at,
-            updated_at: now,
             base_global_version: existing.base_global_version,
             supported_agents: existing.supported_agents,
             large_files: existing.large_files,

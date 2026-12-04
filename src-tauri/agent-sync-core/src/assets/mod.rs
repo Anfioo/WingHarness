@@ -116,7 +116,6 @@ pub struct AssetMeta {
     /// files. They never bypass the sensitive-file rule.
     pub include: Vec<String>,
     pub created_at: i64,
-    pub updated_at: i64,
     pub base_global_version: Option<String>,
     pub supported_agents: Vec<String>,
     pub large_files: Vec<LargeFile>,
@@ -514,7 +513,6 @@ pub struct AssetSummary {
     pub version: String,
     pub state: AssetState,
     pub description: String,
-    pub updated_at: i64,
 }
 
 /// One asset's detail view: metadata, tree and recent commits.

@@ -31,7 +31,14 @@ pub struct McpServer {
     /// Materialized literally as the var name, not resolved into the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bearer_token_env_var: Option<EnvValue>,
+    /// Source-local context, not part of the store file. The install scope of
+    /// a v2 asset comes from `meta.supportedAgents`; this list stays in memory
+    /// for the v1 materializer, and an empty list means every scope.
+    #[serde(default, skip_serializing)]
     pub scope: Vec<Scope>,
+    /// Source-local context, not part of the store file. An empty list means
+    /// every agent.
+    #[serde(default, skip_serializing)]
     pub agents: Vec<AgentId>,
 }
 
@@ -178,10 +185,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_serialized_server_round_trips_every_required_field() {
-        // The scan and `save_mcp_server` serialize this struct; the parser now
-        // requires `command`, `args`, `env`, `scope` and `agents`, so the
-        // emitted TOML must always carry them (even when empty).
+    fn a_serialized_server_round_trips_the_store_fields_and_drops_source_context() {
+        // `scope` and `agents` describe where one machine found the server,
+        // not the server itself: the store file must not carry them, and a
+        // parsed file therefore reports them empty.
         let server = McpServer::new(
             "empty-env".to_string(),
             "npx".to_string(),
@@ -191,8 +198,15 @@ mod tests {
         )
         .unwrap();
         let raw = toml::to_string_pretty(&server).unwrap();
+        assert!(!raw.contains("scope"), "{raw}");
+        assert!(!raw.contains("agents"), "{raw}");
         let parsed = parse_mcp_toml(&raw).unwrap();
-        assert_eq!(parsed, server);
+        assert_eq!(parsed.name, server.name);
+        assert_eq!(parsed.command, server.command);
+        assert_eq!(parsed.args, server.args);
+        assert_eq!(parsed.env, server.env);
+        assert!(parsed.scope.is_empty());
+        assert!(parsed.agents.is_empty());
     }
 
     #[test]

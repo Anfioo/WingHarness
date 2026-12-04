@@ -20,7 +20,6 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 use walkdir::WalkDir;
@@ -54,13 +53,6 @@ fn map_git_error(context: &str, error: StoreError) -> AgentSyncError {
         _ => AgentSyncErrorCode::Internal,
     };
     AgentSyncError::new(code, format!("{context}: {error}"))
-}
-
-fn now_secs() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 /// `[a-z0-9][a-z0-9-]{1,63}`, and a name git accepts as a branch. The id is
@@ -407,7 +399,6 @@ pub fn fork_asset(
     new_meta.files = file_index;
     new_meta.content_digest = Some(digest);
     new_meta.base_global_version = Some(version.clone());
-    new_meta.updated_at = now_secs();
     meta::write(project_root, &new_meta)?;
 
     // Commit 1: metadata only.

@@ -727,6 +727,77 @@ pub(crate) fn discover_candidates(
     (candidates, skipped)
 }
 
+/// Read one file of the winning candidate as UTF-8 text.
+///
+/// The candidate is re-discovered from the same scope and base the import
+/// uses, so the returned bytes are exactly what an import would write. A file
+/// above [`MAX_FILE_BYTES`] or not valid UTF-8 is an explicit `InvalidInput`;
+/// a missing candidate or file is `AssetNotFound`.
+pub fn candidate_file_content(
+    scope: Scope,
+    base: &Path,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String> {
+    let (candidates, _) = discover_candidates(scope, base);
+    let mut matching: Vec<&Candidate> = candidates
+        .iter()
+        .filter(|candidate| candidate.kind == kind && candidate.id == id)
+        .collect();
+    // Same winner order the scan uses: highest-priority agent, then origin.
+    matching.sort_by(|a, b| {
+        source_priority(a.agent)
+            .cmp(&source_priority(b.agent))
+            .then_with(|| a.origin.cmp(&b.origin))
+    });
+    let candidate = matching.first().ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::AssetNotFound,
+            format!(
+                "no {}/{} candidate was found in the {scope:?} scope",
+                kind_key(kind),
+                id
+            ),
+        )
+    })?;
+    let Some((_, bytes)) = candidate
+        .files
+        .iter()
+        .find(|(path, _)| path == relative_path)
+    else {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::AssetNotFound,
+            format!(
+                "the {}/{} candidate has no file {relative_path:?}",
+                kind_key(kind),
+                id
+            ),
+        ));
+    };
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!(
+                "the file {relative_path:?} of {}/{} is {} bytes, above the {MAX_FILE_BYTES}-byte preview limit",
+                kind_key(kind),
+                id,
+                bytes.len()
+            ),
+        ));
+    }
+    String::from_utf8(bytes.clone()).map_err(|_| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!(
+                "the file {relative_path:?} of {}/{} is not valid UTF-8 text",
+                kind_key(kind),
+                id
+            ),
+        )
+    })
+}
+
 /// Per-file status against the previous metadata index.
 fn diff_files(existing: &[AssetFile], current: &[AssetFile]) -> Vec<ScanFileChange> {
     let before: BTreeMap<&str, &str> = existing

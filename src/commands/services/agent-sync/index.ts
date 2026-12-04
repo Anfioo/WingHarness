@@ -224,6 +224,86 @@ export function agentSyncProjectScanImport(
   );
 }
 
+/** Loads one project asset's metadata, files and recent commits. */
+export function agentSyncProjectAssetDetail(
+  projectId: string,
+  kind: AssetKind,
+  id: string
+): Promise<AssetDetail> {
+  return invokeCommand<{ projectId: string; kind: AssetKind; id: string }, AssetDetail>(
+    "agent_sync_project_asset_detail",
+    { projectId, kind, id }
+  );
+}
+
+/** Runs the pre-commit checker for one project asset without committing. */
+export function agentSyncProjectCheck(
+  projectId: string,
+  request: PublishRequest
+): Promise<CheckReport> {
+  return invokeCommand<{ projectId: string; request: PublishRequest }, CheckReport>(
+    "agent_sync_project_check",
+    { projectId, request }
+  );
+}
+
+/** Aborts an unpublished project metadata commit and clears its staging snapshot. */
+export function agentSyncProjectAbort(
+  projectId: string,
+  kind: AssetKind,
+  id: string
+): Promise<void> {
+  return invokeCommand<{ projectId: string; kind: AssetKind; id: string }, void>(
+    "agent_sync_project_abort",
+    { projectId, kind, id }
+  );
+}
+
+/** Edits one project asset's supported agents as a metadata-only commit. */
+export function agentSyncProjectSupportedAgentsSet(
+  projectId: string,
+  kind: AssetKind,
+  id: string,
+  agents: string[]
+): Promise<SupportedAgentsOutcome> {
+  return invokeCommand<
+    { projectId: string; kind: AssetKind; id: string; agents: string[] },
+    SupportedAgentsOutcome
+  >("agent_sync_project_supported_agents_set", { projectId, kind, id, agents });
+}
+
+/** Retries a push for the project branch's local commits. */
+export function agentSyncProjectPush(projectId: string): Promise<PushOutcome> {
+  return invokeCommand<{ projectId: string }, PushOutcome>("agent_sync_project_push", {
+    projectId,
+  });
+}
+
+/** Reads one scanned candidate's file content from the global index. */
+export function agentSyncScanCandidateContent(
+  kind: AssetKind,
+  id: string,
+  relativePath: string
+): Promise<string> {
+  return invokeCommand<{ kind: AssetKind; id: string; relativePath: string }, string>(
+    "agent_sync_scan_candidate_content",
+    { kind, id, relativePath }
+  );
+}
+
+/** Reads one project-scanned candidate's file content from the project index. */
+export function agentSyncProjectScanCandidateContent(
+  projectId: string,
+  kind: AssetKind,
+  id: string,
+  relativePath: string
+): Promise<string> {
+  return invokeCommand<
+    { projectId: string; kind: AssetKind; id: string; relativePath: string },
+    string
+  >("agent_sync_project_scan_candidate_content", { projectId, kind, id, relativePath });
+}
+
 /** Edits one asset's supported agents as a metadata-only commit. */
 export function agentSyncSupportedAgentsSet(
   kind: AssetKind,

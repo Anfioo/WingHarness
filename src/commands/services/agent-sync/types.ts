@@ -37,7 +37,6 @@ export type AssetMeta = {
   exclude: string[];
   include: string[];
   createdAt: number;
-  updatedAt: number;
   baseGlobalVersion: string | null;
   supportedAgents: string[];
   largeFiles: LargeFile[];
@@ -338,7 +337,6 @@ export type AssetSummary = {
   version: string;
   state: AssetState;
   description: string;
-  updatedAt: number;
 };
 
 export type CommitSummary = {

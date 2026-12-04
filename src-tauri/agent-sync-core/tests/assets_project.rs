@@ -65,7 +65,6 @@ fn asset_meta(kind: AssetKind, id: &str, supported: &[&str]) -> AssetMeta {
         exclude: Vec::new(),
         include: Vec::new(),
         created_at: 0,
-        updated_at: 0,
         base_global_version: None,
         supported_agents: supported.iter().map(|agent| (*agent).to_string()).collect(),
         large_files: Vec::new(),
@@ -609,4 +608,42 @@ fn uninstall_from_a_project_reads_the_project_manifest() {
     assert!(!installed.join("SKILL.md").exists());
     let manifest = fs::read_to_string(manifest_root.join("claude-code.toml")).unwrap();
     assert!(!manifest.contains("web-search"), "{manifest}");
+}
+
+#[test]
+fn fork_metadata_matches_the_main_head_except_the_three_fork_fields() {
+    let fx = fixture();
+    let outcome = project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search").unwrap();
+    assert_eq!(outcome.action, "created", "{}", outcome.message);
+
+    let main_raw = git_ok(&fx.main, &["show", "HEAD:meta/skill/web-search.json"]);
+    let project_raw = git_ok(&fx.store, &["show", "HEAD:meta/skill/web-search.json"]);
+    let main_json: serde_json::Value = serde_json::from_str(&main_raw).unwrap();
+    let project_json: serde_json::Value = serde_json::from_str(&project_raw).unwrap();
+    assert!(
+        main_json.get("updatedAt").is_none(),
+        "the store metadata must not carry an updatedAt: {main_raw}"
+    );
+    assert!(
+        project_json.get("updatedAt").is_none(),
+        "the forked metadata must not carry an updatedAt: {project_raw}"
+    );
+
+    // Only these three fields may differ from the main store's HEAD.
+    let strip = |mut value: serde_json::Value| {
+        let object = value.as_object_mut().unwrap();
+        for key in ["files", "contentDigest", "baseGlobalVersion"] {
+            object.remove(key);
+        }
+        value
+    };
+    assert_eq!(strip(project_json), strip(main_json));
+
+    // A second fork of the same main-store version is a noop: no commit.
+    let head_before = git_ok(&fx.store, &["rev-parse", "HEAD"]).trim().to_string();
+    let again =
+        project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search").unwrap();
+    assert_eq!(again.action, "noop", "{}", again.message);
+    let head_after = git_ok(&fx.store, &["rev-parse", "HEAD"]).trim().to_string();
+    assert_eq!(head_after, head_before);
 }

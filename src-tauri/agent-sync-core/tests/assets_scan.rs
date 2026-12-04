@@ -25,6 +25,7 @@ use agent_sync_core::assets::{
     GlobalSourceRef, InstalledSelection, ProjectLocal, PublishRequest, ScanIndexStatus,
     ScheduleSettings, local, meta, publish, repo, scan, scan_import,
 };
+use agent_sync_core::model::Scope;
 
 fn init_git(dir: &Path) {
     let status = Command::new("git")
@@ -563,7 +564,6 @@ fn assets_scan_scan_reports_changed_and_then_unchanged() {
             exclude: Vec::new(),
             include: Vec::new(),
             created_at: 1,
-            updated_at: 1,
             base_global_version: None,
             supported_agents: Vec::new(),
             large_files: Vec::new(),
@@ -731,7 +731,6 @@ fn assets_scan_scan_skips_a_tombstoned_asset() {
         "exclude": [],
         "include": [],
         "createdAt": 0,
-        "updatedAt": 0,
         "baseGlobalVersion": null,
         "supportedAgents": [],
         "largeFiles": []
@@ -856,4 +855,129 @@ AGENTMEMORY_URL = "http://localhost:3111"
         .find(|asset| asset.kind == AssetKind::Skill && asset.id == "shared")
         .expect("shared should be indexed");
     assert!(skill.conflicts.is_empty());
+}
+
+#[test]
+fn candidate_file_content_reads_global_and_project_sources_and_reports_errors() {
+    let _env = lock_scan_env();
+    let home = tempfile::tempdir().unwrap();
+    unsafe {
+        std::env::set_var("HOME", home.path());
+        std::env::set_var("XDG_CONFIG_HOME", home.path().join(".config"));
+    }
+
+    // --- global scope: a skill under the fake home ---
+    let global_skill = home.path().join(".claude/skills/global-skill");
+    fs::create_dir_all(&global_skill).unwrap();
+    fs::write(
+        global_skill.join("SKILL.md"),
+        "---\nname: global-skill\n---\n\nGlobal body.\n",
+    )
+    .unwrap();
+    let content = scan::candidate_file_content(
+        Scope::Global,
+        home.path(),
+        AssetKind::Skill,
+        "global-skill",
+        "SKILL.md",
+    )
+    .unwrap();
+    assert!(content.contains("Global body."), "{content}");
+
+    // --- project scope: a skill and an MCP server ---
+    let project = tempfile::tempdir().unwrap();
+    let project_skill = project.path().join(".claude/skills/project-skill");
+    fs::create_dir_all(&project_skill).unwrap();
+    fs::write(
+        project_skill.join("SKILL.md"),
+        "---\nname: project-skill\n---\n\nProject body.\n",
+    )
+    .unwrap();
+    let content = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Skill,
+        "project-skill",
+        "SKILL.md",
+    )
+    .unwrap();
+    assert!(content.contains("Project body."), "{content}");
+
+    fs::write(
+        project.path().join(".mcp.json"),
+        r#"{"mcpServers":{"demo-tool":{"command":"npx","args":["-y","demo"]}}}"#,
+    )
+    .unwrap();
+    let mcp = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Mcp,
+        "demo-tool",
+        "demo-tool.toml",
+    )
+    .unwrap();
+    assert!(mcp.contains("command = \"npx\""), "{mcp}");
+    assert!(!mcp.contains("scope ="), "scope is source-local: {mcp}");
+    assert!(!mcp.contains("agents ="), "agents are source-local: {mcp}");
+
+    // --- missing candidate ---
+    let error = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Skill,
+        "does-not-exist",
+        "SKILL.md",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::AssetNotFound);
+
+    // --- missing file inside an existing candidate ---
+    let error = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Skill,
+        "project-skill",
+        "notes.md",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::AssetNotFound);
+
+    // --- a file that is not UTF-8 text ---
+    fs::write(project_skill.join("blob.bin"), [0xff, 0xfe, 0xfd]).unwrap();
+    let error = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Skill,
+        "project-skill",
+        "blob.bin",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::InvalidInput);
+    assert!(error.message.contains("UTF-8"), "{}", error.message);
+
+    // --- a candidate file above the preview limit (the serialized MCP file) ---
+    let huge = "x".repeat(5 * 1024 * 1024 + 64);
+    fs::write(
+        project.path().join(".mcp.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "mcpServers": {
+                "huge-tool": {
+                    "command": "npx",
+                    "env": { "BIG": huge }
+                }
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let error = scan::candidate_file_content(
+        Scope::Project,
+        project.path(),
+        AssetKind::Mcp,
+        "huge-tool",
+        "huge-tool.toml",
+    )
+    .unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::InvalidInput);
+    assert!(error.message.contains("preview limit"), "{}", error.message);
 }

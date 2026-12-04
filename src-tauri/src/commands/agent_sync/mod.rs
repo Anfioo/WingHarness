@@ -22,7 +22,7 @@ use agent_sync_core::assets::{
     PushOutcome, RepoStatus, ScanDecision, ScanImportOutcome, ScanIndex, ScheduleSettings,
     SupportedAgentsOutcome, SyncOutcome, UninstallOutcome, UninstallRequest,
 };
-use agent_sync_core::model::AgentId;
+use agent_sync_core::model::{AgentId, Scope};
 use serde::Serialize;
 use tauri::{Emitter, State};
 
@@ -172,6 +172,20 @@ fn project_scan_index_path(dir: &Path, project_id: &str) -> PathBuf {
 /// The project store worktree: `repo-<projectId>` next to the main `repo`.
 fn project_store_root(dir: &Path, project_id: &str) -> PathBuf {
     assets::project::store_path(dir, project_id)
+}
+
+/// The project store, rejecting a project that has none yet.
+fn require_project_store(dir: &Path, project_id: &str) -> Result<PathBuf, AgentSyncError> {
+    let store = project_store_root(dir, project_id);
+    if !store.join(".git").exists() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoNotInitialized,
+            format!(
+                "the project store for {project_id:?} does not exist yet; create the project store first"
+            ),
+        ));
+    }
+    Ok(store)
 }
 
 fn load_global(dir: &Path) -> Result<GlobalLocal, AgentSyncError> {
@@ -659,9 +673,16 @@ fn project_save_impl(dir: &Path, project: &ProjectRecord) -> Result<ProjectRecor
         ));
     }
 
+    // The project store is created before the registry entry is saved: a
+    // project whose store cannot be created must not appear in the registry.
+    // An uninitialized main store is a deliberate `RepoNotInitialized`, never
+    // an implicit `git init`.
+    let store = assets::project::store_path(dir, &id);
+    assets::project::ensure_project_store(&store_root(dir), &store, &id)?;
+
     let record = ProjectRecord {
         branch: id.clone(),
-        worktree_path: assets::project::store_path(dir, &id).display().to_string(),
+        worktree_path: store.display().to_string(),
         id: id.clone(),
         name: if project.name.trim().is_empty() {
             id
@@ -854,6 +875,96 @@ fn project_scan_import_impl(
         kind,
         id,
     )
+}
+
+/// One asset's detail view from the project store.
+fn project_asset_detail_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+) -> Result<AssetDetail, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    assets::meta::detail(&store, kind, id)
+}
+
+/// Run the pre-commit checker against the project store without recording a
+/// report.
+fn project_check_impl(
+    dir: &Path,
+    project_id: &str,
+    request: &PublishRequest,
+) -> Result<CheckReport, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    assets::check::check_tree(&store, request.kind, &request.id)
+}
+
+/// Abort an unpushed project metadata commit.
+fn project_abort_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+) -> Result<(), AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    let project_state = assets::project::project_state_path(&state_root(dir), project_id);
+    assets::publish::abort(&store, &project_state, kind, id)
+}
+
+fn project_supported_agents_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+    agents: &[String],
+) -> Result<SupportedAgentsOutcome, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    assets::publish::set_supported_agents(&store, kind, id, agents)
+}
+
+/// Push the project branch only; no fetch-and-merge and no rebase.
+fn project_push_impl(dir: &Path, project_id: &str) -> Result<PushOutcome, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    assets::publish::push_only(&store)
+}
+
+/// Read one file of a global scan candidate as UTF-8 text.
+fn scan_candidate_content_impl(
+    _dir: &Path,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String, AgentSyncError> {
+    let home = agent_sync_core::platform::home_dir().ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            "no home directory on this machine — the global sources cannot be read",
+        )
+    })?;
+    assets::scan::candidate_file_content(Scope::Global, &home, kind, id, relative_path)
+}
+
+/// Read one file of a project scan candidate as UTF-8 text.
+fn project_scan_candidate_content_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String, AgentSyncError> {
+    let local = load_global(dir)?;
+    let (_, root) = resolve_project(&local, project_id)?;
+    assets::scan::candidate_file_content(Scope::Project, &root, kind, id, relative_path)
 }
 
 fn supported_agents_impl(
@@ -1126,6 +1237,71 @@ pub async fn agent_sync_project_publish(
     .await
 }
 
+/// One asset's detail view from the project store.
+#[tauri::command]
+pub async fn agent_sync_project_asset_detail(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<AssetDetail, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_asset_detail_impl(dir, &project_id, kind, &id)
+    })
+    .await
+}
+
+/// The pre-commit checker against the project store; writes no report.
+#[tauri::command]
+pub async fn agent_sync_project_check(
+    project_id: String,
+    request: PublishRequest,
+    state: State<'_, AgentSyncState>,
+) -> Result<CheckReport, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_check_impl(dir, &project_id, &request)
+    })
+    .await
+}
+
+/// Abort an unpushed project metadata commit.
+#[tauri::command]
+pub async fn agent_sync_project_abort(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<(), AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_abort_impl(dir, &project_id, kind, &id)
+    })
+    .await
+}
+
+/// Edit one project asset's `supportedAgents`; only the metadata is committed.
+#[tauri::command]
+pub async fn agent_sync_project_supported_agents_set(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    agents: Vec<String>,
+    state: State<'_, AgentSyncState>,
+) -> Result<SupportedAgentsOutcome, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_supported_agents_impl(dir, &project_id, kind, &id, &agents)
+    })
+    .await
+}
+
+/// Push the project branch only.
+#[tauri::command]
+pub async fn agent_sync_project_push(
+    project_id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<PushOutcome, AgentSyncError> {
+    run_blocking(&state, move |dir| project_push_impl(dir, &project_id)).await
+}
+
 /// Scans one project's project-level directories into the project's own index.
 #[tauri::command]
 pub async fn agent_sync_project_scan(
@@ -1172,6 +1348,35 @@ pub async fn agent_sync_project_scan_import(
 ) -> Result<ScanImportOutcome, AgentSyncError> {
     run_blocking(&state, move |dir| {
         project_scan_import_impl(dir, &project_id, kind, &id)
+    })
+    .await
+}
+
+/// Read one file of a global scan candidate as UTF-8 text.
+#[tauri::command]
+pub async fn agent_sync_scan_candidate_content(
+    kind: AssetKind,
+    id: String,
+    relative_path: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<String, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        scan_candidate_content_impl(dir, kind, &id, &relative_path)
+    })
+    .await
+}
+
+/// Read one file of a project scan candidate as UTF-8 text.
+#[tauri::command]
+pub async fn agent_sync_project_scan_candidate_content(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    relative_path: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<String, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_scan_candidate_content_impl(dir, &project_id, kind, &id, &relative_path)
     })
     .await
 }
@@ -1238,6 +1443,7 @@ mod tests {
 
         let dir = scratch_dir();
         fs::create_dir_all(&dir).unwrap();
+        assets::repo::init(&dir.join("repo"), None).unwrap();
         let project = ProjectRecord {
             id: String::new(),
             name: String::new(),
@@ -1249,7 +1455,41 @@ mod tests {
         let saved = project_save_impl(&dir, &project).unwrap();
         assert_eq!(saved.id, "demo");
         assert_eq!(saved.name, "demo");
+        assert_eq!(saved.branch, "demo");
+        assert_eq!(
+            saved.worktree_path,
+            dir.join("repo-demo").display().to_string()
+        );
         assert!(dir.join("projects").join("demo.local.json").is_file());
+
+        // Saving the project created its store immediately.
+        let store = dir.join("repo-demo");
+        assert!(store.is_dir(), "the project store must exist");
+        assert_eq!(
+            agent_sync_core::store::git::current_branch(&store).unwrap(),
+            "demo"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_project_cannot_be_saved_without_an_initialized_main_store() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let project = ProjectRecord {
+            id: "demo".to_string(),
+            name: "Demo".to_string(),
+            root: dir.join("project").display().to_string(),
+            branch: String::new(),
+            worktree_path: String::new(),
+            updated_at: 0,
+        };
+        let error = project_save_impl(&dir, &project).unwrap_err();
+        assert_eq!(error.code, AgentSyncErrorCode::RepoNotInitialized);
+        assert!(!dir.join("repo-demo").exists());
+        let local = load_global(&dir).unwrap();
+        assert!(local.projects.is_empty(), "{:?}", local.projects);
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1258,6 +1498,7 @@ mod tests {
     fn a_project_survives_a_later_target_save() {
         let dir = scratch_dir();
         fs::create_dir_all(&dir).unwrap();
+        assets::repo::init(&dir.join("repo"), None).unwrap();
         let project = ProjectRecord {
             id: "demo".to_string(),
             name: "Demo".to_string(),
