@@ -10,18 +10,19 @@ import { AlertTriangle, Download, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  agentSyncAssetDetail,
   agentSyncErrorKey,
   agentSyncInstall,
+  agentSyncInstallPlan,
   agentSyncTargetsSet,
   isAgentSyncError,
   type AgentSyncActionError,
-  type AssetDetail,
   type AssetKind,
   type AssetState,
   type AssetSummary,
   type InstallMapEntry,
   type InstallOutcome,
+  type InstallPlan,
+  type InstallScope,
   type InstalledSelection,
   type TrustEntry,
 } from "@/commands";
@@ -37,6 +38,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useAgentSyncAssets } from "@/hooks/use-agent-sync-assets";
 import { useAgentSyncStatus } from "@/hooks/use-agent-sync-status";
@@ -100,7 +108,6 @@ export function InstallPanel() {
   const assets = useAgentSyncAssets();
 
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
-  const [details, setDetails] = useState<Record<string, AssetDetail>>({});
   const [targets, setTargets] = useState<string[]>([]);
   const [savingTargets, setSavingTargets] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -111,6 +118,11 @@ export function InstallPanel() {
   const [uninstallKeys, setUninstallKeys] = useState<Set<string>>(() => new Set());
   const [uninstallTargets, setUninstallTargets] = useState<InstallMapEntry[]>([]);
   const [uninstallOpen, setUninstallOpen] = useState(false);
+  const [scope, setScope] = useState<InstallScope>("global");
+  const [projectId, setProjectId] = useState<string>("");
+  const [plan, setPlan] = useState<InstallPlan | null>(null);
+  const [planLoading, setPlanLoading] = useState(false);
+  const [planError, setPlanError] = useState<AgentSyncActionError | null>(null);
 
   const savedTargets = status.data?.global.installTargets ?? null;
   useEffect(() => {
@@ -124,81 +136,91 @@ export function InstallPanel() {
     [allAssets, selectedKeys]
   );
 
-  const selectedKeyList = useMemo(() => Array.from(selectedKeys).sort().join(","), [selectedKeys]);
+  const projects = useMemo(() => status.data?.global.projects ?? [], [status.data]);
 
-  // The asset summary does not carry `supportedAgents`, so the supported set is
-  // loaded per selected asset. A failed load leaves the target choice open; the
-  // engine still enforces the intersection on install.
-  useEffect(() => {
-    if (selectedKeyList === "") {
-      setDetails({});
-      return;
-    }
-
-    let disposed = false;
-    const keys = selectedKeyList.split(",");
-
-    Promise.all(
-      keys.map((key) => {
-        const separator = key.indexOf(":");
-        const kind = key.slice(0, separator) as AssetKind;
-        const id = key.slice(separator + 1);
-
-        return agentSyncAssetDetail(kind, id)
-          .then((detail) => [key, detail] as const)
-          .catch((cause: unknown) => {
-            console.error("Failed to load the agent-sync asset detail:", cause);
-            return null;
-          });
-      })
-    ).then((results) => {
-      if (disposed) return;
-
-      const next: Record<string, AssetDetail> = {};
-      for (const result of results) {
-        if (result !== null) next[result[0]] = result[1];
-      }
-      setDetails(next);
-    });
-
-    return () => {
-      disposed = true;
-    };
-  }, [selectedKeyList]);
-
+  // Target availability comes from the engine's own plan, not a separate
+  // client-side guess about supportedAgents.
   const unavailableAgents = useMemo(() => {
-    if (selectedAssets.length === 0) return [];
-
-    const loaded = selectedAssets
-      .map((asset) => details[assetKey(asset.kind, asset.id)])
-      .filter((detail): detail is AssetDetail => detail !== undefined);
-    if (loaded.length === 0) return [];
-
-    const union = new Set<string>();
-    for (const detail of loaded) {
-      for (const agent of detail.meta.supportedAgents) union.add(agent);
-    }
-
-    return AGENT_IDS.filter((agent) => !union.has(agent));
-  }, [selectedAssets, details]);
+    if (plan === null) return [];
+    return AGENT_IDS.filter(
+      (agent) => !plan.targets.some((target) => target.agent === agent && target.available)
+    );
+  }, [plan]);
 
   const assetTargets = useMemo(
     () =>
       selectedAssets.map((asset) => {
-        const detail = details[assetKey(asset.kind, asset.id)];
-        const supported = detail?.meta.supportedAgents ?? null;
+        const available = plan?.targets.filter(
+          (target) =>
+            target.assetType === asset.kind && target.assetId === asset.id && target.available
+        );
         const effective =
-          supported === null || supported.length === 0
-            ? targets
-            : targets.filter((agent) => supported.includes(agent));
+          available === null || available === undefined
+            ? []
+            : targets.filter((agent) => available.some((target) => target.agent === agent));
 
         return { asset, effective };
       }),
-    [selectedAssets, details, targets]
+    [selectedAssets, plan, targets]
   );
+
+  const buildTarget = () => ({
+    scope,
+    projectId: scope === "project" ? projectId : null,
+  });
+
+  const planRequestKey = useMemo(
+    () =>
+      JSON.stringify({
+        selection: selectedAssets.map((asset) => assetKey(asset.kind, asset.id)),
+        // The engine plans with the saved target set.
+        targets: savedTargets ?? [],
+        scope,
+        projectId: scope === "project" ? projectId : "",
+      }),
+    [selectedAssets, savedTargets, scope, projectId]
+  );
+
+  useEffect(() => {
+    if (selectedAssets.length === 0 || (scope === "project" && projectId === "")) {
+      setPlan(null);
+      setPlanError(null);
+      setPlanLoading(false);
+      return;
+    }
+
+    let disposed = false;
+    setPlanLoading(true);
+    setPlanError(null);
+
+    agentSyncInstallPlan({
+      selection: buildSelection(selectedAssets),
+      target: buildTarget(),
+      trust: null,
+    })
+      .then((next) => {
+        if (!disposed) setPlan(next);
+      })
+      .catch((cause: unknown) => {
+        if (disposed) return;
+        console.error("Failed to plan the agent-sync install:", cause);
+        setPlan(null);
+        setPlanError(isAgentSyncError(cause) ? cause.code : "unknown");
+      })
+      .finally(() => {
+        if (!disposed) setPlanLoading(false);
+      });
+
+    return () => {
+      disposed = true;
+    };
+    // `planRequestKey` captures the selected assets and the target.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planRequestKey]);
 
   const installMap = useMemo(() => status.data?.global.installMap ?? [], [status.data]);
   const installedEntries = installMap;
+  const installStates = useMemo(() => status.data?.installStates ?? [], [status.data]);
 
   const previewPaths = useMemo(() => {
     const selected = installMap.filter((entry) =>
@@ -212,10 +234,14 @@ export function InstallPanel() {
   );
 
   const installableCount = assetTargets.filter((entry) => entry.effective.length > 0).length;
+  const targetReady = scope === "global" || projectId !== "";
   const canInstall =
     selectedAssets.length > 0 &&
     targets.length > 0 &&
     installableCount > 0 &&
+    targetReady &&
+    plan !== null &&
+    !planLoading &&
     !installing &&
     !savingTargets &&
     !trustOpen;
@@ -271,6 +297,7 @@ export function InstallPanel() {
     try {
       const result = await agentSyncInstall({
         selection: buildSelection(selectedAssets),
+        target: buildTarget(),
         trust,
       });
 
@@ -529,12 +556,156 @@ export function InstallPanel() {
             {renderTargetsPreview()}
           </div>
 
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <h3 className="text-sm font-medium">{t("agent-sync.install.scope")}</h3>
+              <Select
+                value={scope}
+                onValueChange={(value) => {
+                  setScope(value as InstallScope);
+                  setOutcome(null);
+                }}
+                disabled={installing}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="global">{t("agent-sync.install.scopeGlobal")}</SelectItem>
+                  <SelectItem value="project">{t("agent-sync.install.scopeProject")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {scope === "project" && (
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-medium">{t("agent-sync.install.project")}</h3>
+                {projects.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">
+                    {t("agent-sync.install.noProjects")}
+                  </p>
+                ) : (
+                  <Select value={projectId} onValueChange={setProjectId} disabled={installing}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {projects.map((project) => (
+                        <SelectItem key={project.id} value={project.id}>
+                          {project.name || project.id} · {project.root}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+            )}
+          </div>
+
           <InstallTargets
             selected={targets}
             unavailable={unavailableAgents}
             disabled={installing || savingTargets}
             onToggle={(agent, checked) => void handleToggleTarget(agent, checked)}
           />
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-medium">{t("agent-sync.install.plan")}</h3>
+              {planLoading && (
+                <span className="text-muted-foreground text-xs">
+                  {t("agent-sync.install.planLoading")}
+                </span>
+              )}
+              {planError !== null && (
+                <span className="text-destructive text-xs">{t(agentSyncErrorKey(planError))}</span>
+              )}
+            </div>
+
+            {plan !== null && (
+              <div className="border-border space-y-2 rounded-lg border px-3 py-2 text-xs">
+                {plan.writes.length > 0 && (
+                  <ul className="space-y-0.5">
+                    {plan.writes.map((write) => (
+                      <li key={`${write.agent}:${write.path}`} className="break-all">
+                        <span className="font-mono">{write.agent}</span> ·{" "}
+                        <span className="text-muted-foreground">{write.form}</span> ·{" "}
+                        <span className="font-mono">{write.path}</span>
+                        {write.projectId && (
+                          <span className="text-muted-foreground"> ({write.projectId})</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {plan.mcpWrites.length > 0 && (
+                  <div className="space-y-1">
+                    <h4 className="font-medium">{t("agent-sync.install.mcpPreview")}</h4>
+                    <ul className="space-y-0.5">
+                      {plan.mcpWrites.map((write) => (
+                        <li key={`${write.agent}:${write.server}`} className="break-all">
+                          <Badge variant="outline">{write.server}</Badge>{" "}
+                          <span className="font-mono">{write.agent}</span> ·{" "}
+                          <span className="text-muted-foreground">{write.action}</span> ·{" "}
+                          <span className="font-mono">{write.path}</span>
+                          {write.summary && (
+                            <span className="text-muted-foreground"> · {write.summary}</span>
+                          )}
+                          {write.credentialWarning && (
+                            <span className="block text-amber-700 dark:text-amber-400">
+                              {t("agent-sync.install.mcpCredentialWarning")}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {plan.skipped.length > 0 && (
+                  <div className="space-y-1">
+                    <h4 className="font-medium">{t("agent-sync.install.planSkipped")}</h4>
+                    <ul className="space-y-0.5">
+                      {plan.skipped.map((reason, index) => (
+                        <li key={`${reason}:${index}`} className="break-words">
+                          {reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {plan.blocked.length > 0 && (
+                  <div className="space-y-1">
+                    <h4 className="text-destructive font-medium">
+                      {t("agent-sync.install.planBlocked")}
+                    </h4>
+                    <ul className="space-y-0.5">
+                      {plan.blocked.map((blocked, index) => (
+                        <li key={`${blocked.path}:${index}`} className="break-words">
+                          {blocked.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {plan.warnings.length > 0 && (
+                  <div className="space-y-1">
+                    <h4 className="font-medium">{t("agent-sync.install.planWarnings")}</h4>
+                    <ul className="space-y-0.5">
+                      {plan.warnings.map((warning, index) => (
+                        <li key={`${warning}:${index}`} className="break-words">
+                          {warning}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           {previewPaths.length > 0 && (
             <div className="space-y-1">
@@ -610,11 +781,53 @@ export function InstallPanel() {
                       <span className="text-muted-foreground ml-auto font-mono">
                         {entry.version}
                       </span>
+                      <span className="basis-full space-y-0.5">
+                        {installStates
+                          .filter(
+                            (state) =>
+                              state.assetType === entry.assetType && state.assetId === entry.assetId
+                          )
+                          .map((state) => (
+                            <span
+                              key={`${state.agent}:${state.scope}:${state.projectId}:${state.path}`}
+                              className="block font-mono text-[11px] break-all"
+                            >
+                              <span className="text-muted-foreground">
+                                {state.agent} · {state.scope}
+                                {state.projectId ? ` · ${state.projectId}` : ""} · {state.form}
+                              </span>{" "}
+                              {state.path}{" "}
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  state.status === "ok" &&
+                                    "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+                                  state.status === "modified" &&
+                                    "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+                                  state.status === "missing" &&
+                                    "border-destructive/40 bg-destructive/10 text-destructive"
+                                )}
+                              >
+                                {t(`agent-sync.install.verify.${state.status}`)}
+                              </Badge>
+                              {!targets.includes(state.agent) && (
+                                <span className="text-amber-700 dark:text-amber-400">
+                                  {" "}
+                                  · {t("agent-sync.install.targetRemoved")}
+                                </span>
+                              )}
+                            </span>
+                          ))}
+                      </span>
                     </label>
                   );
                 })}
               </div>
             )}
+
+            <p className="text-muted-foreground text-xs">
+              {t("agent-sync.install.deferredDeletion")}
+            </p>
           </div>
         </>
       )}

@@ -175,7 +175,7 @@ pub fn classify(target: &Path, form: ContentForm, new_contents: &str) -> WriteAc
 /// through the rename) — `0o644` for agent-owned content, `0o600` for
 /// anything that might hold a resolved credential — narrowed by
 /// `never_loosen` against whatever the file already has.
-pub(super) fn write_atomic(
+pub(crate) fn write_atomic(
     root: &Path,
     target: &Path,
     final_contents: &str,
@@ -567,7 +567,13 @@ impl Manifest {
     /// only ever delete what's still exactly what shaic last wrote), applied
     /// to JSON object keys within one shared file instead of whole files.
     pub fn mcp_path_for(agent: AgentId, scope: Scope) -> PathBuf {
-        Store::state_dir().join(format!("{}-{:?}-mcp.toml", agent.as_str(), scope).to_lowercase())
+        Self::mcp_path_for_root(&Store::state_dir(), agent, scope)
+    }
+
+    /// The v2 MCP manifest path under an explicit state root. Same provenance
+    /// mechanism as `path_for_root`, keyed by server name instead of file path.
+    pub fn mcp_path_for_root(state_root: &Path, agent: AgentId, scope: Scope) -> PathBuf {
+        state_root.join(format!("{}-{:?}-mcp.toml", agent.as_str(), scope).to_lowercase())
     }
 
     /// Load, degrading to an empty manifest for anything this build can't
@@ -663,7 +669,12 @@ impl Manifest {
     }
 
     /// [`Manifest::owns`] for raw bytes.
-    pub fn owns_bytes(&self, relative_path: &str, tracked: TrackedContent, contents: &[u8]) -> bool {
+    pub fn owns_bytes(
+        &self,
+        relative_path: &str,
+        tracked: TrackedContent,
+        contents: &[u8],
+    ) -> bool {
         self.entries
             .get(relative_path)
             .is_some_and(|recorded| *recorded == digest_bytes(tracked, contents))

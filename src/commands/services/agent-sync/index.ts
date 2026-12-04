@@ -15,7 +15,9 @@ import type {
   AssetSummary,
   CheckReport,
   InstallOutcome,
+  InstallPlan,
   InstallRequest,
+  ProjectRecord,
   PublishOutcome,
   PublishRequest,
   PushOutcome,
@@ -23,6 +25,7 @@ import type {
   ScanOptions,
   ScanReport,
   ScheduleSettings,
+  SupportedAgentsOutcome,
   SyncOutcome,
   UninstallOutcome,
   UninstallRequest,
@@ -100,6 +103,37 @@ export function agentSyncInstall(request: InstallRequest): Promise<InstallOutcom
   return invokeCommand<{ request: InstallRequest }, InstallOutcome>("agent_sync_install", {
     request,
   });
+}
+
+/** Side-effect-free preflight: writes, skipped targets, MCP and availability. */
+export function agentSyncInstallPlan(request: InstallRequest): Promise<InstallPlan> {
+  return invokeCommand<{ request: InstallRequest }, InstallPlan>("agent_sync_install_plan", {
+    request,
+  });
+}
+
+/** Creates or updates one project in the machine-local registry. */
+export function agentSyncProjectSave(project: ProjectRecord): Promise<ProjectRecord> {
+  return invokeCommand<{ project: ProjectRecord }, ProjectRecord>("agent_sync_project_save", {
+    project,
+  });
+}
+
+/** Removes one project from the registry; installed targets are untouched. */
+export function agentSyncProjectRemove(id: string): Promise<void> {
+  return invokeCommand<{ id: string }, void>("agent_sync_project_remove", { id });
+}
+
+/** Edits one asset's supported agents as a metadata-only commit. */
+export function agentSyncSupportedAgentsSet(
+  kind: AssetKind,
+  id: string,
+  agents: string[]
+): Promise<SupportedAgentsOutcome> {
+  return invokeCommand<{ kind: AssetKind; id: string; agents: string[] }, SupportedAgentsOutcome>(
+    "agent_sync_supported_agents_set",
+    { kind, id, agents }
+  );
 }
 
 /** Uninstalls the selected assets with the requested mode. */

@@ -21,9 +21,9 @@ fn lock_scan_env() -> MutexGuard<'static, ()> {
 }
 
 use agent_sync_core::assets::{
-    meta, publish, AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta, Bump, GlobalLocal,
-    GlobalSourceMapEntry, GlobalSourceRef, InstalledSelection, ProjectLocal, PublishRequest,
-    ScanOptions, ScanStatus, ScheduleSettings, local, repo, scan,
+    AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta, Bump, GlobalLocal, GlobalSourceMapEntry,
+    GlobalSourceRef, InstalledSelection, ProjectLocal, PublishRequest, ScanOptions, ScanStatus,
+    ScheduleSettings, local, meta, publish, repo, scan,
 };
 
 fn init_git(dir: &Path) {
@@ -191,6 +191,7 @@ fn sample_global() -> GlobalLocal {
                 priority: 0,
             }],
         }],
+        projects: Vec::new(),
         trust: Vec::new(),
         schedule: ScheduleSettings {
             enabled: true,
@@ -219,7 +220,10 @@ fn assets_scan_local_global_round_trips_and_recovers_from_corruption() {
     assert!(raw.get("repoPath").is_some());
     assert!(raw.get("lastSync").is_some());
     assert_eq!(raw["sourceMap"][0]["assetId"], "web-search");
-    assert_eq!(raw["sourceMap"][0]["sources"][0]["relativePath"], "skills/web-search");
+    assert_eq!(
+        raw["sourceMap"][0]["sources"][0]["relativePath"],
+        "skills/web-search"
+    );
 
     fs::write(&path, "{ this is not json").unwrap();
     let recovered = local::read_global(&path).unwrap();
@@ -463,7 +467,10 @@ fn assets_scan_scan_imports_global_assets_byte_for_byte_and_reports_conflicts() 
     assert_eq!(stored.schema, meta::META_SCHEMA);
     assert_eq!(
         stored.content_digest.as_deref(),
-        Some(agent_sync_core::assets::tree::digest_from_files(AssetKind::Skill, &stored.files).as_str())
+        Some(
+            agent_sync_core::assets::tree::digest_from_files(AssetKind::Skill, &stored.files)
+                .as_str()
+        )
     );
     let stored_paths: Vec<&str> = stored
         .files
@@ -556,7 +563,8 @@ fn assets_scan_scan_reports_changed_and_then_unchanged() {
         .unwrap();
     assert_eq!(asset.status, ScanStatus::Changed);
     assert!(asset.changes.iter().any(|change| {
-        change.path == "SKILL.md" && change.status == agent_sync_core::assets::ScanFileStatus::Modified
+        change.path == "SKILL.md"
+            && change.status == agent_sync_core::assets::ScanFileStatus::Modified
     }));
     assert_eq!(
         fs::read_to_string(store.join("skills/demo-skill/SKILL.md")).unwrap(),

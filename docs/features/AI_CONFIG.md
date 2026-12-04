@@ -6,9 +6,11 @@ from that repository into the agent tools installed here. The page is at
 `/ai-config` (sidebar: **AI config sync**) and has three tabs: **Global**,
 **Project** and **Check report**.
 
-Only the global scope is implemented. The project tab explains that project
-level sync is not part of this release; there is no project repository, no
-worktree and no per-project selection yet.
+Installs can target the global agent directories or one registered project.
+The project tab maintains a machine-local registry (`id`, `name`, `root`); the
+project id is immutable and is recorded on every project target. Project-level
+scanning, a project branch and a worktree are not part of this release, and
+pulling only follows global targets.
 
 ## Repository
 
@@ -93,6 +95,15 @@ scan refreshes `files[]` and `contentDigest` and preserves the user's
 each file as added / modified / removed / unchanged, lists the excluded files
 with the rule and layer that matched, and records where each asset was found.
 
+`supportedAgents` has two rules. A brand-new asset records the deduplicated
+union of every agent whose source produced it (for example Codex + Claude
+Code → `["claude-code", "codex"]`), not only the winner. An existing asset
+keeps the value it already has, including an empty value, which means "every
+agent"; a scan never narrows or widens what the user chose. The asset detail
+edits the list and saves it as a metadata-only commit
+(`meta(skill/<id>): supported agents: …`) with a patch bump, without staging
+asset files.
+
 Sources are ranked per agent. For skills and agents, a lower-priority source
 whose publishable file digest differs is reported as a conflict. MCP compares a
 normalized transport signature (command, args, URL, bearer); `env`, `agents` and
@@ -154,26 +165,66 @@ asset commit, so nothing is left behind.
 
 ### Install
 
-The install panel lists the repository assets for the selected agent targets.
-The selection starts empty: with nothing selected, install plans no write and
-no delete.
+The install panel lists the repository assets. The selection starts empty:
+with nothing selected, install plans no write and no delete. Before writing,
+the panel asks the engine for a preflight plan: asset × agent × scope × path,
+the skipped targets and their reasons, MCP objects, and per-agent availability
+(the UI disables an agent from that result, not from a separate guess).
+
+**Install target** is either the global agent directories or one registered
+project. A project request names the immutable project id; the command layer
+resolves its root from `global.local.json.projects` and passes it to the
+engine. `installMap.targets[]` records `scope` and `projectId` next to the
+actual destination path, so the same asset can be installed globally and into
+several projects.
 
 **Install** materializes an asset per target:
 
 - a directory skill/agent is copied file by file under the agent's skills or
-  agents directory;
-- a single-file target (for example `CLAUDE.md` or `.cursorrules`) receives a
-  managed region, shared by every asset that targets it;
-- an agent asset is written as `<id>.md` (no directory).
+  agents directory, including every attachment;
+- a single-file/whole-file target (Cursor `.mdc`/`.cursorrules`, Copilot
+  instructions, an agent `<id>.md`) is translated: the source `SKILL.md`
+  frontmatter is split off, known fields (`description`, `applies_to`, `tags`,
+  `tools`, native overlays) are carried over, and the adapter writes its own
+  single frontmatter block;
+- a **single-file agent never receives a partial skill**. When the skill has
+  attachments, the agent is skipped entirely with an explicit reason — no
+  entry, no ledger target, no false "installed";
+- a managed region (`.cursorrules`, a legacy rules file) is planned as the
+  union of the assets already installed into that `(agent, scope, project,
+  file)` plus the new selection. Installing C after A+B rewrites A+B+C; every
+  contributor's ledger digest follows the merged region.
+
+`meta.supportedAgents` (empty = all) is the first filter, followed by the
+agent's supported kinds/scopes and read-only flag, then the attachment rule
+and, for MCP, the transport capability table. A skipped reason says which
+agent does not support the asset and that `supportedAgents` can be edited.
 
 What was written is recorded in `global.local.json` (`installMap`): asset,
-version, content digest, target form, every file and its manifest key. The
-manifest under `state/` is the deletion authority; `installMap` is the
-per-asset ledger.
+version, content digest, and one target per `(agent, scope, projectId, path,
+form)`. An install only adds or updates the targets it wrote; a target it did
+not touch stays in the ledger (removing a target is an explicit uninstall).
+The manifest under `state/` is the deletion authority; `installMap` is the
+per-asset ledger. The status response re-checks every target against the disk
+and the panel shows `ok` / `modified` / `missing`, plus a `target removed`
+marker for a target whose agent is no longer selected. That check is read-only:
+it never deletes or rewrites anything.
+
+**MCP** goes through the same plan, trust gate, ledger and outcome. For each
+selected server the engine filters `meta.supportedAgents`, checks the agent's
+transport capability (stdio/HTTP), and merges only the managed keys into the
+agent's JSON or TOML config. Unknown keys (`enabled`, `timeout`, `headers`,
+`auth`, other servers) are preserved, a `.bak` copy is written first, and the
+write is atomic. The target is recorded with `form: "mcp-object"`, the config
+file as `path` and the server name as `entry`. `env` and secret values are
+written as-is in this round; the plan and UI carry an explicit
+**TODO: MCP credential policy** warning, and the trust gate still shows the
+transport (command/args or URL, never env values).
 
 When the repository has a remote, the first install into a new commit asks for
 confirmation. The trust record binds the remote, the commit and the digest of
-the planned writes; any change to one of them asks again.
+the planned writes (including MCP objects); any change to one of them asks
+again.
 
 ### Uninstall
 
@@ -183,7 +234,10 @@ on this machine is never deleted silently: with `normal` the asset is left
 whole and the call returns `blocked`; the user can then choose **keep** (leave
 the files, drop the ledger) or **force** (delete anyway). Removing one asset
 from a shared managed region re-renders the region from the remaining
-installed assets, so the other assets' content stays.
+installed assets, so the other assets' content stays. An MCP target removes
+only its server object: the manifest must own it and its redacted digest must
+still match, so a hand-edited server is blocked and can be kept or forced. The
+rest of the shared config file is untouched.
 
 ### Pull and schedule
 
@@ -192,6 +246,13 @@ assets, and materializes only when the trust record still matches. An incoming
 commit with a new remote/commit pair returns `needs_confirm` and only updates
 the repository; the user confirms through the install panel, which writes the
 changes with a fresh trust entry.
+
+An installed MCP server is followed like a file asset: a changed server that
+still matches the trust record is merged again, and a changed transport asks
+for confirmation. A remote **deletion** only produces a `deleted` change
+record; no local file or server object is removed, and target removal and
+stale-file cleanup are deliberately deferred (TODO). Only the explicit
+uninstall path deletes anything.
 
 The schedule is stored in `global.local.json`. While the app runs, a one-minute
 tick asks the engine whether the configured interval has elapsed; a due tick
@@ -207,9 +268,11 @@ Everything lives under the configured data directory:
 <data dir>/agent-sync/
   repo/                 the git clone
   state/                per-agent manifests and publish staging snapshots
+  projects/<id>.local.json  per-project record of the registry
   reports/last-check.json
   global.local.json     machine-local ledger: installed selection, targets,
-                        installMap, sourceMap, trust, schedule, lastSync
+                        installMap, sourceMap, projects, trust, schedule,
+                        lastSync
 ```
 
 `sourceMap` records where each asset was discovered: per source an `agent`,
@@ -219,7 +282,12 @@ repository. The scan refreshes it, so it answers "which agent and folder did
 this asset come from" without rescanning to rediscover it.
 
 `global.local.json` is machine-local and is never committed. It is written
-atomically, and a corrupt file is moved aside rather than trusted.
+atomically, and a corrupt file is moved aside rather than trusted. Its
+`projects` list is the registry the project tab edits. Each registered project
+also gets a record at `<data dir>/agent-sync/projects/<id>.local.json` with its
+immutable id and root; nothing is written into the project directory until an
+install actually targets it. Removing a project deletes that record but leaves
+the project's files alone.
 
 ## Security
 
@@ -240,13 +308,22 @@ inside the app only; no git hook is installed.
 
 ## Known limitations
 
-- **Project scope (P2)** is not implemented. The Project tab is a placeholder.
-- **MCP selection is not materialized.** Install warns for MCP selections and
-  pull only updates the repository; MCP files are not written into agent
-  configs by this release.
-- **MCP credentials are not detected or redacted.** The checker warns that an
-  MCP definition may carry account passwords or tokens, but scanning cannot
-  guarantee detection; the user must review before publishing.
+- **Project level logic is partial.** The registry, project target and ledger
+  work; project scanning, its branch/worktree and project pull do not exist
+  yet.
+- **Deletion is deferred.** A remote deletion, a removed install target and a
+  stale file are recorded/displayed but never deleted by an install or pull.
+  Only the explicit uninstall removes files or MCP objects.
+- **MCP credentials are written as-is.** `env`/secret values are not vaulted,
+  redacted or converted to agent-native references in this round
+  (**TODO: MCP credential policy**). The checker warns that an MCP definition
+  may carry account passwords or tokens, and scanning cannot guarantee
+  detection; the user must review before publishing.
+- **Single-file agents and attachments.** A skill with attachments is skipped
+  for a single-file agent instead of being bundled or partially installed.
+- **The MCP public-config shape is version-dependent.** HTTP is enabled only
+  for the agents whose format is known (Claude Code, Cursor, Copilot, Codex,
+  OpenCode); Windsurf HTTP skips explicitly rather than guessing.
 - **`kept_by_user` is not yet excluded from scans.** A file kept during
   uninstall can be imported again by a later scan.
 - **Deleting an asset** is not exposed in the UI; the engine supports the

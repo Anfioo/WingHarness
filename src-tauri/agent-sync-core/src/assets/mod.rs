@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 pub mod check;
 pub mod install;
 pub mod local;
+pub mod mcp_install;
 pub mod meta;
 pub mod publish;
 pub mod repo;
@@ -240,6 +241,11 @@ pub struct GlobalLocal {
     /// are never written into the store repository.
     #[serde(default)]
     pub source_map: Vec<GlobalSourceMapEntry>,
+    /// Machine-local project registry. A project target is resolved to its
+    /// root through this list; project-level scanning and branches are a later
+    /// phase.
+    #[serde(default)]
+    pub projects: Vec<ProjectRecord>,
     pub trust: Vec<TrustEntry>,
     pub schedule: ScheduleSettings,
     pub last_sync: Option<SyncRecord>,
@@ -264,6 +270,19 @@ pub struct GlobalSourceMapEntry {
     pub asset_type: AssetKind,
     pub asset_id: String,
     pub sources: Vec<GlobalSourceRef>,
+}
+
+/// One entry of the machine-local project registry (`global.local.json`).
+///
+/// `id` is immutable once created; it is the value `installMap.targets[]`
+/// and the install request refer to. `root` is the project's absolute path.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectRecord {
+    pub id: String,
+    pub name: String,
+    pub root: String,
+    pub updated_at: i64,
 }
 
 /// A project's `.agent-sync.local.json`; P2 only reads this structure.
@@ -308,10 +327,25 @@ pub struct TrustEntry {
     pub digest: String,
 }
 
+/// The scope an install writes to: the global agent directories, or one
+/// registered project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallTargetRequest {
+    /// `global` or `project`.
+    pub scope: String,
+    /// The registry id of the project; empty or absent for `global`.
+    #[serde(default)]
+    pub project_id: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstallRequest {
     pub selection: InstalledSelection,
+    /// Absent means the global scope (the pre-project default).
+    #[serde(default)]
+    pub target: Option<InstallTargetRequest>,
     pub trust: Option<TrustEntry>,
 }
 
@@ -485,6 +519,9 @@ pub struct InstallFile {
 pub struct InstalledTarget {
     pub agent: String,
     pub scope: String,
+    /// Empty for a global target; the registry id for a project target.
+    #[serde(default)]
+    pub project_id: String,
     pub path: String,
     pub form: String,
     pub entry: Option<String>,
@@ -544,22 +581,97 @@ pub struct SourceMapEntry {
 pub struct InstallWrite {
     pub agent: String,
     pub scope: String,
+    /// Empty for a global target; the registry id for a project target.
+    #[serde(default)]
+    pub project_id: String,
     pub path: String,
     pub form: String,
     pub tracked: String,
+    /// The bytes to write. The plan preview command is the only consumer that
+    /// needs them, so they stay out of the ordinary JSON plan payload.
+    #[serde(skip_serializing)]
     pub contents: Vec<u8>,
     pub asset_type: AssetKind,
     pub asset_id: String,
     pub manifest_key: String,
 }
 
+/// One MCP server object an install plan would merge into an agent's config.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpInstallWrite {
+    pub server: String,
+    pub agent: String,
+    pub scope: String,
+    /// Empty for a global target; the registry id for a project target.
+    #[serde(default)]
+    pub project_id: String,
+    /// The shared config file the object lives in.
+    pub path: String,
+    /// `mcp-object` for every v2 MCP target.
+    pub form: String,
+    /// `create`, `update` or `noop`.
+    pub action: String,
+    /// Command/args or URL. Never includes env values.
+    pub summary: String,
+    /// True when the server carries `env` values or a bearer reference, so the
+    /// UI can show the credential warning (TODO: MCP credential policy).
+    #[serde(default)]
+    pub credential_warning: bool,
+    /// The merged JSON object to write. Never serialized to the UI: it may
+    /// contain literal credentials.
+    #[serde(skip_serializing)]
+    pub candidate: String,
+}
+
+/// One (asset, agent) capability decision the install plan made.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetAvailability {
+    pub asset_type: AssetKind,
+    pub asset_id: String,
+    pub agent: String,
+    pub available: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstallPlan {
     pub writes: Vec<InstallWrite>,
     pub deletes: Vec<String>,
     pub warnings: Vec<String>,
     pub skipped: Vec<String>,
+    /// MCP objects the same plan merges into agent config files.
+    #[serde(default)]
+    pub mcp_writes: Vec<McpInstallWrite>,
+    /// Problems found before any write. The install apply re-derives its own
+    /// blocked list; this field is for the preflight preview.
+    #[serde(default)]
+    pub blocked: Vec<BlockedFile>,
+    /// Targets that would be installed incompletely. Q2 uses `skipped` instead
+    /// of a partial single-file install, so this stays empty for now and is
+    /// kept for future bundle support.
+    #[serde(default)]
+    pub partial: Vec<String>,
+    /// Per (asset, agent) capability decisions, used by the UI instead of a
+    /// separate guess.
+    #[serde(default)]
+    pub targets: Vec<TargetAvailability>,
+}
+
+/// The result of editing `meta.supportedAgents` without touching asset files.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportedAgentsOutcome {
+    pub agents: Vec<String>,
+    pub version: String,
+    /// False when the asset has never been published; the working-tree
+    /// metadata was updated but nothing was committed.
+    pub committed: bool,
+    pub meta_commit: Option<String>,
+    pub pushed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -606,6 +718,23 @@ pub struct ScheduleTick {
     pub skipped_reason: Option<String>,
 }
 
+/// The on-disk state of one install-map target.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledTargetState {
+    pub asset_type: AssetKind,
+    pub asset_id: String,
+    pub agent: String,
+    pub scope: String,
+    pub project_id: String,
+    pub path: String,
+    pub form: String,
+    /// `ok`, `modified` or `missing`.
+    pub status: String,
+    #[serde(default)]
+    pub detail: Option<String>,
+}
+
 /// The payload of `agent_sync_status`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -614,4 +743,8 @@ pub struct AgentSyncStatus {
     pub global: GlobalLocal,
     pub assets: usize,
     pub last_check: Option<CheckReport>,
+    /// The ledger re-checked against this machine's files. This is a read-only
+    /// verification; it never changes or deletes anything.
+    #[serde(default)]
+    pub install_states: Vec<InstalledTargetState>,
 }

@@ -52,6 +52,7 @@ pub fn default_global() -> GlobalLocal {
         install_targets: Vec::new(),
         install_map: Vec::new(),
         source_map: Vec::new(),
+        projects: Vec::new(),
         trust: Vec::new(),
         schedule: default_schedule(),
         last_sync: None,
@@ -176,6 +177,17 @@ pub fn write_global_atomic(path: &Path, value: &GlobalLocal) -> Result<()> {
 
 pub fn read_project(path: &Path) -> Result<ProjectLocal> {
     read_json_or_default(path, || default_project(path))
+}
+
+/// Write one project's `projects/<id>.local.json` under the agent-sync data
+/// directory.
+///
+/// The registry used to put `.agent-sync.local.json` into the project root,
+/// which polluted the user's project. The per-project record now lives with
+/// the rest of the machine-local state, so a project directory is only ever
+/// written by an actual install.
+pub fn write_project_record_atomic(path: &Path, value: &ProjectLocal) -> Result<()> {
+    write_json_atomic(path, value)
 }
 
 /// Write the project-local file, first making sure git does not track it.

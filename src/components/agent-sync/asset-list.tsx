@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   agentSyncAssetDetail,
   agentSyncErrorKey,
+  agentSyncSupportedAgentsSet,
   isAgentSyncError,
   type AgentSyncActionError,
   type AssetDetail,
@@ -15,6 +16,7 @@ import {
   type AssetState,
   type AssetSummary,
 } from "@/commands";
+import { AGENT_IDS } from "@/components/agent-sync/install-targets";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -83,9 +85,17 @@ export function AssetList(props: AssetListProps) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<AgentSyncActionError | null>(null);
   const [detailTicket, setDetailTicket] = useState(0);
+  const [supportedDraft, setSupportedDraft] = useState<string[] | null>(null);
+  const [savingSupported, setSavingSupported] = useState(false);
+  const [supportedError, setSupportedError] = useState<AgentSyncActionError | null>(null);
 
   const selectedKind = props.selected?.kind ?? null;
   const selectedId = props.selected?.id ?? null;
+
+  useEffect(() => {
+    setSupportedDraft(detail?.meta.supportedAgents ?? null);
+    setSupportedError(null);
+  }, [detail]);
 
   useEffect(() => {
     if (selectedKind === null || selectedId === null) {
@@ -126,6 +136,32 @@ export function AssetList(props: AssetListProps) {
 
   const isEmpty =
     props.assets !== null && props.assets.length === 0 && !props.loading && props.error === null;
+
+  const toggleSupported = (agent: string) => {
+    setSupportedDraft((previous) => {
+      const current = previous ?? [];
+      return current.includes(agent)
+        ? current.filter((entry) => entry !== agent)
+        : [...current, agent].sort();
+    });
+  };
+
+  const saveSupported = async () => {
+    if (detail === null || supportedDraft === null) return;
+    setSavingSupported(true);
+    setSupportedError(null);
+
+    try {
+      await agentSyncSupportedAgentsSet(detail.meta.type, detail.meta.id, supportedDraft);
+      setDetailTicket((ticket) => ticket + 1);
+      props.onRetry();
+    } catch (cause: unknown) {
+      console.error("Failed to save the supported agents:", cause);
+      setSupportedError(isAgentSyncError(cause) ? cause.code : "unknown");
+    } finally {
+      setSavingSupported(false);
+    }
+  };
 
   const renderDetailActions = () => {
     const asset = props.selected;
@@ -360,6 +396,47 @@ export function AssetList(props: AssetListProps) {
                 <p className="text-muted-foreground text-xs break-words whitespace-pre-wrap">
                   {detail.meta.remark || t("agent-sync.assets.noRemark")}
                 </p>
+              </div>
+
+              <div className="space-y-1">
+                <h4 className="text-xs font-medium">{t("agent-sync.assets.supportedAgents")}</h4>
+                <p className="text-muted-foreground text-xs">
+                  {t("agent-sync.assets.supportedAgentsHint")}
+                </p>
+                <div className="grid gap-1 sm:grid-cols-3">
+                  {AGENT_IDS.map((agent) => (
+                    <label
+                      key={agent}
+                      className="border-border flex items-center gap-2 rounded-md border px-2 py-1 text-xs"
+                    >
+                      <input
+                        type="checkbox"
+                        className="accent-primary size-4 shrink-0"
+                        checked={(supportedDraft ?? []).includes(agent)}
+                        disabled={savingSupported}
+                        onChange={() => toggleSupported(agent)}
+                      />
+                      <span className="font-mono break-all">{agent}</span>
+                    </label>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void saveSupported()}
+                    disabled={savingSupported || supportedDraft === null}
+                  >
+                    {savingSupported
+                      ? t("agent-sync.assets.savingSupportedAgents")
+                      : t("agent-sync.assets.saveSupportedAgents")}
+                  </Button>
+                  {supportedError !== null && (
+                    <span className="text-destructive text-xs">
+                      {t(agentSyncErrorKey(supportedError))}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-1">

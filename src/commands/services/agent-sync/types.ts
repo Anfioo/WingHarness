@@ -131,6 +131,8 @@ export type InstallFile = {
 export type InstalledTarget = {
   agent: string;
   scope: string;
+  /** Empty for a global target; the project registry id otherwise. */
+  projectId: string;
   path: string;
   form: string;
   entry: string | null;
@@ -172,6 +174,14 @@ export type GlobalSourceMapEntry = {
   sources: GlobalSourceRef[];
 };
 
+/** One entry of the machine-local project registry. */
+export type ProjectRecord = {
+  id: string;
+  name: string;
+  root: string;
+  updatedAt: number;
+};
+
 export type GlobalLocal = {
   schema: number;
   remote: string | null;
@@ -180,6 +190,7 @@ export type GlobalLocal = {
   installTargets: string[];
   installMap: InstallMapEntry[];
   sourceMap: GlobalSourceMapEntry[];
+  projects: ProjectRecord[];
   trust: TrustEntry[];
   schedule: ScheduleSettings;
   lastSync: SyncRecord | null;
@@ -218,8 +229,17 @@ export type ScanOptions = {
   overwrite: boolean;
 };
 
+export type InstallScope = "global" | "project";
+
+export type InstallTargetRequest = {
+  scope: InstallScope;
+  projectId?: string | null;
+};
+
 export type InstallRequest = {
   selection: InstalledSelection;
+  /** Absent means the global scope. */
+  target?: InstallTargetRequest | null;
   trust: TrustEntry | null;
 };
 
@@ -301,13 +321,38 @@ export type PublishOutcome = {
 export type InstallWrite = {
   agent: string;
   scope: string;
+  projectId: string;
   path: string;
   form: string;
   tracked: string;
-  contents: number[];
   assetType: AssetKind;
   assetId: string;
   manifestKey: string;
+};
+
+export type McpInstallWrite = {
+  server: string;
+  agent: string;
+  scope: string;
+  projectId: string;
+  /** The shared agent config file. */
+  path: string;
+  /** `mcp-object` for this round. */
+  form: string;
+  /** `create`, `update` or `noop`. */
+  action: string;
+  /** Command/args or URL; never env values. */
+  summary: string;
+  /** The server carries env/bearer values: show the credential warning. */
+  credentialWarning: boolean;
+};
+
+export type TargetAvailability = {
+  assetType: AssetKind;
+  assetId: string;
+  agent: string;
+  available: boolean;
+  reason?: string | null;
 };
 
 export type InstallPlan = {
@@ -315,6 +360,19 @@ export type InstallPlan = {
   deletes: string[];
   warnings: string[];
   skipped: string[];
+  mcpWrites: McpInstallWrite[];
+  blocked: BlockedFile[];
+  /** Reserved for future bundle/partial support; empty in this round. */
+  partial: string[];
+  targets: TargetAvailability[];
+};
+
+export type SupportedAgentsOutcome = {
+  agents: string[];
+  version: string;
+  committed: boolean;
+  metaCommit: string | null;
+  pushed: boolean;
 };
 
 export type InstallOutcome = {
@@ -351,11 +409,26 @@ export type ScheduleTick = {
   skippedReason: string | null;
 };
 
+export type InstalledTargetState = {
+  assetType: AssetKind;
+  assetId: string;
+  agent: string;
+  scope: string;
+  projectId: string;
+  path: string;
+  form: string;
+  /** `ok`, `modified` or `missing`. */
+  status: string;
+  detail?: string | null;
+};
+
 export type AgentSyncStatus = {
   repo: RepoStatus;
   global: GlobalLocal;
   assets: number;
   lastCheck: CheckReport | null;
+  /** The ledger re-checked against this machine; read-only. */
+  installStates: InstalledTargetState[];
 };
 
 /** `agent-sync:status` payload. */

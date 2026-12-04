@@ -24,9 +24,21 @@ const agentSync = {
     check: "Check report",
   },
   project: {
-    title: "Project sync",
-    placeholder:
-      "Project-level sync is planned for a later phase. This tab does not read any project file yet.",
+    title: "Project registry",
+    description:
+      "Register a project root to install into it. Project-level scanning and branches are a later phase.",
+    empty: "No projects registered yet.",
+    id: "Project ID",
+    name: "Name",
+    root: "Root",
+    idHint:
+      "The ID is immutable and lowercase ([a-z0-9-]). The root is stored on this machine only.",
+    addTitle: "Add a project",
+    editTitle: "Edit project",
+    add: "Add project",
+    save: "Save project",
+    edit: "Edit",
+    remove: "Remove",
   },
   repo: {
     title: "Repository",
@@ -75,6 +87,11 @@ const agentSync = {
     detailLoading: "Loading details…",
     remark: "Remark",
     noRemark: "No remark.",
+    supportedAgents: "Supported agents",
+    supportedAgentsHint:
+      "Empty means every agent. A scan keeps a non-empty value and never narrows it on its own.",
+    saveSupportedAgents: "Save supported agents",
+    savingSupportedAgents: "Saving…",
     recentCommits: "Recent commits",
     noCommits: "No commits yet.",
     kind: {
@@ -187,6 +204,28 @@ const agentSync = {
     needsConfirm: "Confirm the remote and target agents before installing.",
     blocked: "Files that could not be removed",
     warnings: "Warnings",
+    scope: "Install target",
+    scopeGlobal: "Global agent directories",
+    scopeProject: "A project",
+    project: "Project",
+    projectPlaceholder: "Choose a registered project",
+    noProjects: "Register a project in the project tab first.",
+    plan: "Preflight",
+    planLoading: "Planning…",
+    planSkipped: "Skipped",
+    planBlocked: "Blocked",
+    planWarnings: "Warnings",
+    mcpPreview: "MCP servers",
+    mcpCredentialWarning:
+      "This server carries env/secret values; they are written into the agent config as-is (TODO: MCP credential policy).",
+    verify: {
+      ok: "ok",
+      modified: "modified",
+      missing: "missing",
+    },
+    deferredDeletion:
+      "TODO: a remote deletion, a removed target and stale files are recorded here but not deleted; only an explicit uninstall removes anything.",
+    targetRemoved: "target removed (TODO: not deleted)",
   },
   schedule: {
     title: "Scheduled sync",

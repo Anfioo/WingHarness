@@ -5,8 +5,9 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 `/ai-config`（侧栏：**AI 配置同步**），分三个标签：**全局**、**项目**与
 **检查报告**。
 
-本轮只实现全局范围。项目标签会说明项目级同步不在本次发布中；目前没有项目仓库、
-没有 worktree，也没有项目选择集。
+安装目标是全局 agent 目录或一个已登记的项目。项目标签维护本机项目注册表
+（`id`、`name`、`root`）；项目 ID 不可变，并记录在每个项目目标上。项目级扫描、
+项目分支与 worktree 不在本次发布中；拉取目前只跟随全局目标。
 
 ## 仓库
 
@@ -75,6 +76,12 @@ MCP 资产的索引只有它自己的 `<id>.toml`。列表里显示的状态由�
 `include[]`、`name`、`description` 与 `remark`。报告逐文件列出新增 / 修改 /
 删除 / 未变，列出被排除文件及命中的规则与层级，并记录每个资产的来源位置。
 
+`supportedAgents` 有两条规则。新资产记录所有来源 agent 的去重并集（例如 Codex +
+Claude Code → `["claude-code", "codex"]`），而不只是胜出者。已有资产保留当前值，
+包括空值（空 = 所有 agent）；扫描不会自动收窄或扩大用户的选择。资产详情可以编辑
+该列表，保存时只提交元数据（`meta(skill/<id>): supported agents: …`）并递增
+patch，不暂存资产文件。
+
 来源按 agent 排序。skill 与 agent 比较可发布文件的摘要，不同才报告冲突；MCP
 比较归一化后的传输签名（command、args、URL、bearer），`env`、`agents`、`scope`
 属于来源本机配置，不参与冲突——同一个 server 在不同 agent 里接线不同时直接取优先级
@@ -123,22 +130,48 @@ MCP 资产的索引只有它自己的 `<id>.toml`。列表里显示的状态由�
 
 ### 安装
 
-安装面板按选中的目标 agent 列出仓库资产。选择集默认为空：没有勾选时，安装不写
-也不删任何文件。
+安装面板列出仓库资产。选择集默认为空：没有勾选时，安装不写也不删任何文件。写入前
+面板会向引擎请求预检计划：资产 × agent × 作用域 × 路径、被跳过的目标与原因、MCP
+对象，以及每个 agent 的可用性（UI 直接使用该结果禁用目标，不再自行猜测）。
+
+**安装目标**是全局 agent 目录或一个已登记项目。项目请求携带不可变的项目 ID；命令层
+从 `global.local.json.projects` 解析根目录后传给引擎。`installMap.targets[]` 在
+实际目标路径旁记录 `scope` 与 `projectId`，因此同一资产可以同时装到全局和多个项目。
 
 **安装**按目标物化资产：
 
-- 目录型 skill/agent 逐文件复制到对应 agent 的 skills / agents 目录；
-- 单文件目标（例如 `CLAUDE.md`、`.cursorrules`）写入一段 managed region，由多个
-  资产共享；
-- agent 资产写成 `<id>.md`（不建目录）。
+- 目录型 skill/agent 逐文件复制到对应 agent 的 skills / agents 目录，包含全部附件；
+- 单文件 / whole-file 目标（Cursor `.mdc` / `.cursorrules`、Copilot instructions、
+  agent `<id>.md`）会翻译：先拆出来源 `SKILL.md` 的 frontmatter，保留已知字段
+  （`description`、`applies_to`、`tags`、`tools` 与 native overlay），再由 adapter
+  写出它自己的单段 frontmatter；
+- **单文件 agent 不会得到部分 skill**。skill 带附件时整个 agent 被跳过并给出明确
+  原因——不写入口、不写 ledger target，也不显示为已安装；
+- managed region（`.cursorrules`、旧格式规则文件）按「已安装到同一
+  `(agent, scope, project, file)` 的资产 + 本次选择」求并集。A+B 之后安装 C 会重写
+  A+B+C；每个贡献者的 ledger 摘要都跟随合并后的 region。
 
-写入了什么记录在 `global.local.json` 的 `installMap`：资产、版本、内容摘要、目标
-形式、每个文件与它的 manifest key。`state/` 下的 manifest 是删除授权的唯一来源；
-`installMap` 是资产级账本。
+过滤顺序是 `meta.supportedAgents`（空 = 全部）→ agent 支持的 kind/scope 与只读标记
+→ 附件规则 → MCP 传输能力。跳过原因会说明该 agent 不支持此资产，并提示可以编辑
+`supportedAgents`。
+
+写入了什么记录在 `global.local.json` 的 `installMap`：资产、版本、内容摘要，以及
+每个 `(agent, scope, projectId, path, form)` 目标。安装只新增或更新本次写入的目标；
+本次没有触及的旧目标保留在账本里（移除目标需要显式卸载）。`state/` 下的 manifest
+是删除授权的唯一来源；`installMap` 是资产级账本。状态响应会重新核对每个目标与磁盘，
+面板显示 `正常` / `已修改` / `缺失`，以及目标 agent 已不在选择集中时的
+`目标已移除` 标记。该核对只读，不删除、不重写任何内容。
+
+**MCP** 走同一套计划、信任门、账本与结果。对每个选中的 server，引擎先过滤
+`meta.supportedAgents`，再检查 agent 的传输能力（stdio/HTTP），然后只把受管键合并
+进 agent 的 JSON 或 TOML 配置。未知键（`enabled`、`timeout`、`headers`、`auth`、
+其他 server）全部保留；写前创建 `.bak`，写入是原子的。target 记录为
+`form: "mcp-object"`、配置文件为 `path`、server 名为 `entry`。本轮 `env` 与 secret
+值原样写入；计划和 UI 都带 **TODO：MCP 凭据策略** 警告，信任门仍展示传输信息
+（command/args 或 URL，绝不展示 env 值）。
 
 仓库有远端时，首次安装到新 commit 会要求确认。信任记录绑定远端、commit 与本次计划
-写入的摘要；三者任一变化都会再次询问。
+写入的摘要（含 MCP 对象）；三者任一变化都会再次询问。
 
 ### 卸载
 
@@ -146,13 +179,19 @@ MCP 资产的索引只有它自己的 `<id>.toml`。列表里显示的状态由�
 匹配。本机改动过的文件不会被静默删除：`normal` 模式下整个资产原样保留并返回
 `blocked`，用户可以随后选择**保留**（保留文件、移除账本）或**强制**（仍然删除）。
 从共享 managed region 中移除一个资产时，会用剩余已安装资产重新渲染该 region，其他
-资产的内容不会丢失。
+资产的内容不会丢失。MCP target 只移除自己的 server 对象：manifest 必须记录过它，
+且脱敏摘要仍然匹配，手改过的 server 会进入 `blocked`，可选择保留或强制。配置文件
+的其余内容不受影响。
 
 ### 拉取与定时
 
 **拉取**会抓取仓库、逐文件扫描已安装资产的全部变更，并且只在信任记录仍然匹配时
 物化。远端带来新的 remote/commit 组合时返回 `needs_confirm`，只更新仓库；用户通过
 安装面板确认后，带着新的信任记录写入变更。
+
+已安装的 MCP server 与文件资产一样跟随：仍然匹配信任记录的变更会重新合并，传输
+变化则要求确认。远端**删除**只产生 `deleted` 变更记录，不会删除本地文件或 server
+对象；target 移除与 stale 文件清理也刻意推迟（TODO）。只有显式卸载会删除任何东西。
 
 定时设置保存在 `global.local.json`。应用运行期间每分钟检查一次配置的间隔是否到期；
 到期后拉取并只物化被信任记录覆盖的变更。未确认的变更只更新仓库，不写入任何 agent
@@ -166,9 +205,10 @@ MCP 资产的索引只有它自己的 `<id>.toml`。列表里显示的状态由�
 <数据目录>/agent-sync/
   repo/                 git 克隆
   state/                按 agent 的 manifest 与发布暂存快照
+  projects/<id>.local.json  注册表中每个项目的记录
   reports/last-check.json
   global.local.json     本机账本：已安装选择集、目标、installMap、sourceMap、
-                        信任、定时、lastSync
+                        projects、信任、定时、lastSync
 ```
 
 `sourceMap` 记录每个资产的发现来源：每条来源含 `agent`、`scope`、`root`、
@@ -177,7 +217,10 @@ MCP 资产的索引只有它自己的 `<id>.toml`。列表里显示的状态由�
 agent、哪个文件夹」。
 
 `global.local.json` 是本机文件，永不提交。它原子写入；损坏的文件会被移到一边，
-而不是被信任。
+而不是被信任。其中的 `projects` 是项目标签维护的注册表。每个登记项目还会在
+`<数据目录>/agent-sync/projects/<id>.local.json` 有一个记录，保存不可变 ID 与根目录；
+在真正安装到该项目之前，不会往项目目录里写任何东西。移除项目会删除该记录，但不会
+动项目里的文件。
 
 ## 安全
 
@@ -193,11 +236,17 @@ agent、哪个文件夹」。
 
 ## 已知限制
 
-- **项目范围（P2）** 未实现，项目标签只是占位。
-- **MCP 选择集不物化**：安装对 MCP 选择只给出警告，拉取只更新仓库；本次发布不会把
-  MCP 写进 agent 配置。
-- **MCP 凭据不自动识别或脱敏**：检查器会警告 MCP 定义可能含账户密码或 token，
-  但扫描不保证能发现；发布前需由用户自行确认。
+- **项目级逻辑只做了一部分**：注册表、项目目标与账本可用；项目扫描、项目分支 /
+  worktree 与项目拉取尚未实现。
+- **删除推迟**：远端删除、target 移除与 stale 文件只会被记录/展示，安装或拉取不会
+  删除它们；只有显式卸载会删除文件或 MCP 对象。
+- **MCP 凭据原样写入**：本轮 `env` / secret 值不进入 vault、不做脱敏或 agent 原生
+  引用转换（**TODO：MCP 凭据策略**）。检查器会警告 MCP 定义可能含账户密码或 token，
+  扫描不保证能发现，发布前需由用户自行确认。
+- **单文件 agent 与附件**：带附件的 skill 对单文件 agent 直接跳过，不做 bundle 或
+  部分安装。
+- **MCP 配置形态依赖版本**：只为已知格式的 agent 启用 HTTP（Claude Code、Cursor、
+  Copilot、Codex、OpenCode）；Windsurf 的 HTTP 明确跳过，而不是猜测。
 - **`kept_by_user` 尚未从扫描中排除**：卸载时保留的文件可能被后续扫描重新导入。
 - **删除资产** 没有 UI 入口；引擎支持墓碑流程，但没有命令调用它。
 - **二进制与超大文件** 无法做密钥扫描；拉取写入前会要求确认。

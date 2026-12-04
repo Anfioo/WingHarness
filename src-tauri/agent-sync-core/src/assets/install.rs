@@ -19,11 +19,13 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
+use crate::adapters::common::{parse_frontmatter_value, split_frontmatter_block};
 use crate::adapters::{self, Agent};
 use crate::assets::{
-    local, meta, repo, tree, AgentSyncError, AgentSyncErrorCode, AssetKind, AssetMeta, AssetState,
-    BlockedFile, GlobalLocal, InstallFile, InstallMapEntry, InstallOutcome, InstallPlan,
-    InstallWrite, InstalledSelection, InstalledTarget, Result, TrustEntry,
+    AgentSyncError, AgentSyncErrorCode, AssetKind, AssetMeta, AssetState, AssetTree, BlockedFile,
+    GlobalLocal, InstallFile, InstallMapEntry, InstallOutcome, InstallPlan, InstallWrite,
+    InstalledSelection, InstalledTarget, InstalledTargetState, Result, TargetAvailability,
+    TrustEntry, local, meta, repo, tree,
 };
 use crate::materialize::writer::{self, Manifest, TrackedContent};
 use crate::model::{AgentId, ContentForm, Frontmatter, Item, ItemKind, Scope};
@@ -84,17 +86,41 @@ fn default_entry(kind: AssetKind, meta: &AssetMeta) -> String {
 /// directory.
 pub fn plan_install(
     store_root: &Path,
-    _state_root: &Path,
+    state_root: &Path,
     selection: &InstalledSelection,
     targets: &[String],
     project_root: Option<&Path>,
 ) -> Result<InstallPlan> {
-    let mut plan = InstallPlan {
-        writes: Vec::new(),
-        deletes: Vec::new(),
-        warnings: Vec::new(),
-        skipped: Vec::new(),
-    };
+    plan_install_with_ledger(
+        store_root,
+        state_root,
+        selection,
+        targets,
+        project_root,
+        &[],
+        None,
+    )
+}
+
+/// Plan an installation while considering the current install ledger.
+///
+/// The ledger matters in two places:
+///
+/// - a managed region is shared by every asset already installed into the same
+///   `(agent, scope, project, file)`, so a new selection must re-render the
+///   union instead of replacing the region with only the current selection;
+/// - target-level records are additive: a plan never erases a target it did
+///   not touch (target removal/deletion is deferred).
+pub fn plan_install_with_ledger(
+    store_root: &Path,
+    _state_root: &Path,
+    selection: &InstalledSelection,
+    targets: &[String],
+    project_root: Option<&Path>,
+    install_map: &[InstallMapEntry],
+    project_id: Option<&str>,
+) -> Result<InstallPlan> {
+    let mut plan = InstallPlan::default();
     if selection_is_empty(selection) {
         return Ok(plan);
     }
@@ -107,6 +133,7 @@ pub fn plan_install(
         Scope::Global
     };
     let project = project_root.unwrap_or_else(|| Path::new(""));
+    let project_id = project_id.unwrap_or_default();
     let target_agents = normalize_targets(targets, &mut plan);
     if target_agents.is_empty() {
         plan.warnings
@@ -122,6 +149,8 @@ pub fn plan_install(
             &target_agents,
             scope,
             project,
+            project_id,
+            install_map,
         )?;
     }
     for id in sorted_unique(&selection.agents) {
@@ -132,16 +161,214 @@ pub fn plan_install(
             &target_agents,
             scope,
             project,
+            project_id,
         )?;
-    }
-    for id in sorted_unique(&selection.mcp) {
-        plan.warnings.push(format!(
-            "mcp/{id}: MCP assets are materialized by the MCP planner, not by the selection installer"
-        ));
     }
 
     coalesce_region_writes(&mut plan);
+    merge_existing_regions(
+        store_root,
+        &mut plan,
+        install_map,
+        scope,
+        project,
+        project_id,
+    )?;
+
+    crate::assets::mcp_install::plan_mcp_selected(
+        store_root,
+        &selection.mcp,
+        &target_agents,
+        scope,
+        project,
+        project_id,
+        &mut plan,
+    )?;
+
     Ok(plan)
+}
+
+/// Add the assets already installed into a managed region to the region's
+/// rendered content.
+///
+/// `coalesce_region_writes` only knows this plan's writes. Without this pass,
+/// installing C into `.cursorrules` after A+B would replace the region with C
+/// alone. Every contributor that is still `ready` is re-rendered from the
+/// store; a contributor that is no longer ready blocks the region instead of
+/// being silently dropped.
+fn merge_existing_regions(
+    store_root: &Path,
+    plan: &mut InstallPlan,
+    install_map: &[InstallMapEntry],
+    scope: Scope,
+    project_root: &Path,
+    project_id: &str,
+) -> Result<()> {
+    // destination key -> (agent, scope string, project id, path)
+    let mut destinations: BTreeMap<(String, String, String, String), (AgentId, String)> =
+        BTreeMap::new();
+    for write in &plan.writes {
+        if write.form != FORM_SINGLE_FILE {
+            continue;
+        }
+        destinations.insert(
+            (
+                write.agent.clone(),
+                write.scope.clone(),
+                write.project_id.clone(),
+                write.path.clone(),
+            ),
+            (
+                parse_agent(&write.agent)
+                    .ok_or_else(|| internal(format!("unknown agent {:?}", write.agent)))?,
+                write.manifest_key.clone(),
+            ),
+        );
+    }
+    if destinations.is_empty() {
+        return Ok(());
+    }
+
+    let mut blocked: Vec<String> = Vec::new();
+    for ((agent_name, scope_name, target_project, path), (agent_id, manifest_key)) in destinations {
+        if scope_name != scope_str(scope) || target_project != project_id {
+            continue;
+        }
+        let mut contributors: Vec<(AssetKind, String)> = plan
+            .writes
+            .iter()
+            .filter(|write| {
+                write.form == FORM_SINGLE_FILE
+                    && write.agent == agent_name
+                    && write.scope == scope_name
+                    && write.project_id == target_project
+                    && write.path == path
+            })
+            .map(|write| (write.asset_type, write.asset_id.clone()))
+            .collect();
+
+        for entry in install_map {
+            if entry.asset_type != AssetKind::Skill {
+                continue;
+            }
+            let contributes = entry.targets.iter().any(|target| {
+                target.form == FORM_SINGLE_FILE
+                    && target.agent == agent_name
+                    && target.scope == scope_name
+                    && target.project_id == target_project
+                    && target.path == path
+            });
+            if contributes && !contributors.iter().any(|(_, id)| *id == entry.asset_id) {
+                contributors.push((AssetKind::Skill, entry.asset_id.clone()));
+            }
+        }
+        contributors.sort_by(|left, right| left.1.cmp(&right.1));
+        contributors.dedup_by(|left, right| left.1 == right.1);
+
+        // Render every contributor from the store, not from the ledger bytes.
+        let mut parts: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut destination_blocked = false;
+        for (kind, id) in &contributors {
+            if *kind != AssetKind::Skill {
+                continue;
+            }
+            match render_skill_region(store_root, id, agent_id, scope, project_root) {
+                Ok(Some(contents)) => parts.push((id.clone(), contents)),
+                Ok(None) => {
+                    blocked.push(format!(
+                        "skill/{id}: the asset is no longer ready, so the shared region {path} was not rewritten"
+                    ));
+                    destination_blocked = true;
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        if destination_blocked {
+            // Drop this destination's writes: writing a partial union would
+            // wipe the contributors we could not render.
+            plan.writes.retain(|write| {
+                !(write.form == FORM_SINGLE_FILE
+                    && write.agent == agent_name
+                    && write.scope == scope_name
+                    && write.project_id == target_project
+                    && write.path == path)
+            });
+            continue;
+        }
+
+        parts.sort_by(|left, right| left.0.cmp(&right.0));
+        parts.dedup_by(|left, right| left.1 == right.1);
+        let mut combined = Vec::new();
+        for (position, (_, contents)) in parts.iter().enumerate() {
+            if position > 0 {
+                combined.extend_from_slice(b"\n\n");
+            }
+            combined.extend_from_slice(contents);
+        }
+        for write in plan.writes.iter_mut().filter(|write| {
+            write.form == FORM_SINGLE_FILE
+                && write.agent == agent_name
+                && write.scope == scope_name
+                && write.project_id == target_project
+                && write.path == path
+                && write.manifest_key == manifest_key
+        }) {
+            write.contents = combined.clone();
+        }
+    }
+
+    for message in blocked {
+        plan.blocked.push(BlockedFile {
+            path: String::new(),
+            reason: message,
+        });
+    }
+    Ok(())
+}
+
+/// Re-render one skill's contribution to a single-file agent (a managed
+/// region or a whole-file rule). `None` when the asset is not installable any
+/// more.
+fn render_skill_region(
+    store_root: &Path,
+    id: &str,
+    agent_id: AgentId,
+    scope: Scope,
+    project_root: &Path,
+) -> Result<Option<Vec<u8>>> {
+    let Some(meta) = meta::read(store_root, AssetKind::Skill, id)? else {
+        return Ok(None);
+    };
+    if meta.deleted || meta::state(store_root, &meta)? != AssetState::Ready {
+        return Ok(None);
+    }
+    let collected = tree::collect_tree(store_root, AssetKind::Skill, id)?;
+    let source_dir = store_root.join(tree::asset_dir_rel(AssetKind::Skill, id));
+    let entry_path = source_dir.join(&collected.entry);
+    let entry_text = fs::read_to_string(&entry_path).map_err(|source| {
+        internal(format!(
+            "cannot read the skill entry {}: {source}",
+            entry_path.display()
+        ))
+    })?;
+    let mut scratch = InstallPlan::default();
+    let item = item_for_asset(&meta, ItemKind::Skill, &entry_text, &mut scratch)?;
+    match render_skill_for_agent(
+        agent_id,
+        &meta,
+        &item,
+        &collected,
+        &source_dir,
+        scope,
+        project_root,
+        // A contributor to an existing managed region must render that same
+        // region form, whatever else is on disk.
+        Some(ContentForm::SingleFile),
+    )? {
+        SkillRender::Single { contents, .. } => Ok(Some(contents)),
+        SkillRender::Directory { .. } => Ok(None),
+        SkillRender::Skip(_) => Ok(None),
+    }
 }
 
 /// A managed region is owned by the `(agent, scope, file)` plan, not by one
@@ -151,13 +378,14 @@ pub fn plan_install(
 /// the same combined region — otherwise the second asset would look like a
 /// conflicting write to the same path.
 fn coalesce_region_writes(plan: &mut InstallPlan) {
-    let mut groups: BTreeMap<(String, String, String), Vec<usize>> = BTreeMap::new();
+    let mut groups: BTreeMap<(String, String, String, String), Vec<usize>> = BTreeMap::new();
     for (index, write) in plan.writes.iter().enumerate() {
         if write.form == FORM_SINGLE_FILE {
             groups
                 .entry((
                     write.agent.clone(),
                     write.scope.clone(),
+                    write.project_id.clone(),
                     write.manifest_key.clone(),
                 ))
                 .or_default()
@@ -270,16 +498,19 @@ fn supported_targets(
             .filter_map(|name| parse_agent(name))
             .collect()
     };
-    let chosen: Vec<AgentId> = targets
-        .iter()
-        .copied()
-        .filter(|agent| supported.contains(agent))
-        .collect();
-    if chosen.is_empty() {
-        plan.skipped.push(format!(
-            "{}: none of the install targets support this asset",
-            asset_label(kind, &meta.id)
-        ));
+    let mut chosen = Vec::new();
+    for agent in targets {
+        if supported.contains(agent) {
+            chosen.push(*agent);
+        } else {
+            let reason = format!(
+                "{}: {} is not in this asset's supportedAgents; edit supportedAgents in the asset detail to include it",
+                asset_label(kind, &meta.id),
+                agent.as_str()
+            );
+            plan.skipped.push(reason.clone());
+            record_target(plan, kind, &meta.id, *agent, false, Some(reason));
+        }
     }
     chosen
 }
@@ -291,8 +522,12 @@ fn existing_form(
     project_root: &Path,
 ) -> Option<ContentForm> {
     let discovered = agent.discover_existing(kind, scope, project_root);
-    let has_dir = discovered.iter().any(|item| item.form == ContentForm::Directory);
-    let has_single = discovered.iter().any(|item| item.form == ContentForm::SingleFile);
+    let has_dir = discovered
+        .iter()
+        .any(|item| item.form == ContentForm::Directory);
+    let has_single = discovered
+        .iter()
+        .any(|item| item.form == ContentForm::SingleFile);
     match (has_dir, has_single) {
         (true, _) => Some(ContentForm::Directory),
         (false, true) => Some(ContentForm::SingleFile),
@@ -313,26 +548,107 @@ fn is_asset_directory_target(rendered: &Path, id: &str, entry: &str) -> bool {
             == Some(id)
 }
 
-fn item_for_asset(meta: &AssetMeta, kind: ItemKind, body: String) -> Result<Item> {
-    let agents = if meta.supported_agents.is_empty() {
+fn supported_agents_of(meta: &AssetMeta) -> Vec<AgentId> {
+    if meta.supported_agents.is_empty() {
         AgentId::ALL.to_vec()
     } else {
         meta.supported_agents
             .iter()
             .filter_map(|name| parse_agent(name))
             .collect()
-    };
+    }
+}
+
+fn yaml_string(value: Option<&serde_yaml_ng::Value>) -> Option<String> {
+    match value? {
+        serde_yaml_ng::Value::String(text) => Some(text.clone()),
+        serde_yaml_ng::Value::Bool(value) => Some(value.to_string()),
+        serde_yaml_ng::Value::Number(value) => Some(value.to_string()),
+        _ => None,
+    }
+}
+
+fn yaml_string_list(value: Option<&serde_yaml_ng::Value>) -> Vec<String> {
+    match value {
+        Some(serde_yaml_ng::Value::Sequence(items)) => items
+            .iter()
+            .filter_map(|item| match item {
+                serde_yaml_ng::Value::String(text) => Some(text.clone()),
+                serde_yaml_ng::Value::Bool(value) => Some(value.to_string()),
+                serde_yaml_ng::Value::Number(value) => Some(value.to_string()),
+                _ => None,
+            })
+            .collect(),
+        Some(serde_yaml_ng::Value::String(text)) => text
+            .split(',')
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .map(String::from)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Build the canonical item used to render a single-file/region destination.
+///
+/// Directory-form agents never take this path: they copy the repository bytes
+/// verbatim. A single-file agent gets a translated document, so the source
+/// `SKILL.md` frontmatter is split off first and its known fields are carried
+/// over; otherwise the rendered file would contain the source frontmatter
+/// *and* the adapter's new frontmatter (a duplicate/invalid block) and lose
+/// `applies_to`, `tags`, `tools` and native overlays.
+fn item_for_asset(
+    meta: &AssetMeta,
+    kind: ItemKind,
+    raw_entry: &str,
+    plan: &mut InstallPlan,
+) -> Result<Item> {
+    let mut description = meta.description.clone();
+    let mut applies_to = Vec::new();
+    let mut tags = Vec::new();
+    let mut tools = Vec::new();
+    let mut native = BTreeMap::new();
+    let mut body = raw_entry.to_string();
+
+    match split_frontmatter_block(raw_entry)
+        .and_then(|(frontmatter, rest)| parse_frontmatter_value(frontmatter).map(|v| (v, rest)))
+    {
+        Some((value, rest)) => {
+            if description.is_empty() {
+                description = yaml_string(value.get("description")).unwrap_or_default();
+            }
+            applies_to = yaml_string_list(value.get("applies_to"));
+            tags = yaml_string_list(value.get("tags"));
+            tools = yaml_string_list(value.get("tools"));
+            if let Some(serde_yaml_ng::Value::Mapping(map)) = value.get("native") {
+                for (key, value) in map {
+                    if let Some(key) = key.as_str() {
+                        native.insert(key.to_string(), value.clone());
+                    }
+                }
+            }
+            body = rest.trim().to_string();
+        }
+        None => {
+            plan.warnings.push(format!(
+                "{}/{}: the entry frontmatter could not be parsed; the single-file agent receives the body as-is",
+                meta::kind_key(meta.kind),
+                meta.id
+            ));
+        }
+    }
+
     Item::new(
         kind,
         Frontmatter {
             name: meta.id.clone(),
-            description: meta.description.clone(),
-            applies_to: Vec::new(),
-            tags: Vec::new(),
+            description,
+            applies_to,
+            tags,
             scope: vec![Scope::Global, Scope::Project],
-            agents,
-            tools: Vec::new(),
-            native: BTreeMap::new(),
+            agents: supported_agents_of(meta),
+            tools,
+            native,
         },
         body,
     )
@@ -343,6 +659,7 @@ fn push_write(
     plan: &mut InstallPlan,
     agent: AgentId,
     scope: Scope,
+    project_id: &str,
     root: &Path,
     manifest_key: String,
     contents: Vec<u8>,
@@ -355,6 +672,7 @@ fn push_write(
     plan.writes.push(InstallWrite {
         agent: agent.as_str().to_string(),
         scope: scope_str(scope).to_string(),
+        project_id: project_id.to_string(),
         path: path.to_string_lossy().into_owned(),
         form: form.to_string(),
         tracked: tracked.to_string(),
@@ -365,6 +683,162 @@ fn push_write(
     });
 }
 
+fn record_target(
+    plan: &mut InstallPlan,
+    asset_type: AssetKind,
+    asset_id: &str,
+    agent: AgentId,
+    available: bool,
+    reason: Option<String>,
+) {
+    plan.targets.push(TargetAvailability {
+        asset_type,
+        asset_id: asset_id.to_string(),
+        agent: agent.as_str().to_string(),
+        available,
+        reason,
+    });
+}
+
+enum SkillRender {
+    Directory {
+        relative_dir: PathBuf,
+        files: Vec<(String, Vec<u8>)>,
+    },
+    Single {
+        manifest_key: String,
+        form: &'static str,
+        tracked: &'static str,
+        contents: Vec<u8>,
+    },
+    Skip(String),
+}
+
+/// Decide what one skill looks like for one agent.
+///
+/// Directory-form agents get the full tree. Single-file/whole-file agents get
+/// the translated entry, but only when the skill has no attachments: with
+/// attachments the agent is skipped entirely (Q2 B), never partially installed.
+/// The form an agent/kind/scope/project pair already uses, taken from the
+/// ledger. This keeps a dual-form agent (Cursor, Windsurf, Cline) on the shape
+/// it was first installed with instead of re-deciding from whatever files
+/// happen to exist later. Discovery is only the first-time hint.
+fn preferred_form(
+    kind: AssetKind,
+    agent: AgentId,
+    scope: Scope,
+    project_id: &str,
+    install_map: &[InstallMapEntry],
+) -> Option<ContentForm> {
+    for entry in install_map {
+        if entry.asset_type != kind {
+            continue;
+        }
+        for target in &entry.targets {
+            if target.agent == agent.as_str()
+                && target.scope == scope_str(scope)
+                && target.project_id == project_id
+            {
+                return Some(match target.form.as_str() {
+                    FORM_SINGLE_FILE => ContentForm::SingleFile,
+                    _ => ContentForm::Directory,
+                });
+            }
+        }
+    }
+    None
+}
+
+fn render_skill_for_agent(
+    agent_id: AgentId,
+    meta: &AssetMeta,
+    item: &Item,
+    collected: &AssetTree,
+    source_dir: &Path,
+    scope: Scope,
+    project_root: &Path,
+    form_preference: Option<ContentForm>,
+) -> Result<SkillRender> {
+    let agent = adapters::by_id(agent_id);
+    if !agent.supported_kinds().contains(&ItemKind::Skill) {
+        return Ok(SkillRender::Skip(format!(
+            "skill/{}: {} does not support skills",
+            meta.id,
+            agent.display_name()
+        )));
+    }
+    if agent.experimental_read_only() {
+        return Ok(SkillRender::Skip(format!(
+            "skill/{}: {} is experimental and read-only",
+            meta.id,
+            agent.display_name()
+        )));
+    }
+    if !agent.supported_scopes().contains(&scope) {
+        return Ok(SkillRender::Skip(format!(
+            "skill/{}: {} does not support {} scope",
+            meta.id,
+            agent.display_name(),
+            scope_str(scope)
+        )));
+    }
+    let form =
+        form_preference.or_else(|| existing_form(agent, ItemKind::Skill, scope, project_root));
+    let rendered = agent.render(ItemKind::Skill, std::slice::from_ref(item), scope, form);
+    let Some(file) = rendered.into_iter().next() else {
+        return Ok(SkillRender::Skip(format!(
+            "skill/{}: {} renders no skill destination",
+            meta.id,
+            agent.display_name()
+        )));
+    };
+
+    if is_asset_directory_target(&file.relative_path, &meta.id, &collected.entry) {
+        let Some(relative_dir) = file.relative_path.parent() else {
+            return Ok(SkillRender::Skip(format!(
+                "skill/{}: the rendered skill path has no directory",
+                meta.id
+            )));
+        };
+        let mut files = Vec::new();
+        for asset_file in &collected.files {
+            let source_path = source_dir.join(Path::new(&asset_file.relative_path));
+            let bytes = fs::read(&source_path).map_err(|source| {
+                internal(format!(
+                    "cannot read the skill file {}: {source}",
+                    source_path.display()
+                ))
+            })?;
+            files.push((asset_file.relative_path.clone(), bytes));
+        }
+        return Ok(SkillRender::Directory {
+            relative_dir: relative_dir.to_path_buf(),
+            files,
+        });
+    }
+
+    if collected.files.len() > 1 {
+        return Ok(SkillRender::Skip(format!(
+            "skill/{}: {} accepts a single file and this skill has {} attachment(s); skipped — install it to a directory-form agent, or edit supportedAgents to exclude {}",
+            meta.id,
+            agent.display_name(),
+            collected.files.len() - 1,
+            agent_id.as_str()
+        )));
+    }
+
+    let (form, tracked) = match file.form {
+        ContentForm::SingleFile => (FORM_SINGLE_FILE, "region"),
+        ContentForm::Directory => (FORM_WHOLE_FILE, "whole"),
+    };
+    Ok(SkillRender::Single {
+        manifest_key: writer::slash_path(&file.relative_path),
+        form,
+        tracked,
+        contents: file.contents.into_bytes(),
+    })
+}
+
 fn plan_skill(
     store_root: &Path,
     plan: &mut InstallPlan,
@@ -372,6 +846,8 @@ fn plan_skill(
     targets: &[AgentId],
     scope: Scope,
     project_root: &Path,
+    project_id: &str,
+    install_map: &[InstallMapEntry],
 ) -> Result<()> {
     let Some(meta) = ready_meta(store_root, plan, AssetKind::Skill, id)? else {
         return Ok(());
@@ -383,96 +859,87 @@ fn plan_skill(
 
     let collected = tree::collect_tree(store_root, AssetKind::Skill, id)?;
     let source_dir = store_root.join(tree::asset_dir_rel(AssetKind::Skill, id));
-    let entry_name = collected.entry.clone();
-    let entry_path = source_dir.join(&entry_name);
+    let entry_path = source_dir.join(&collected.entry);
     let entry_text = fs::read_to_string(&entry_path).map_err(|source| {
         internal(format!(
             "cannot read the skill entry {}: {source}",
             entry_path.display()
         ))
     })?;
-    let item = item_for_asset(&meta, ItemKind::Skill, entry_text)?;
+    let item = item_for_asset(&meta, ItemKind::Skill, &entry_text, plan)?;
 
     for agent_id in chosen {
         let agent = adapters::by_id(agent_id);
-        if !agent.supported_kinds().contains(&ItemKind::Skill) {
-            plan.skipped.push(format!(
-                "skill/{id}: {} does not support skills",
-                agent.display_name()
-            ));
-            continue;
-        }
         let Some(root) = agent.root(scope, project_root) else {
-            plan.skipped.push(format!(
-                "skill/{id}: {} has no resolvable {scope:?} root on this machine",
-                agent.display_name()
-            ));
+            let reason = format!(
+                "skill/{id}: {} has no resolvable {} root on this machine",
+                agent.display_name(),
+                scope_str(scope)
+            );
+            plan.skipped.push(reason.clone());
+            record_target(plan, AssetKind::Skill, id, agent_id, false, Some(reason));
             continue;
         };
 
-        let form = existing_form(agent, ItemKind::Skill, scope, project_root);
-        let rendered = agent.render(ItemKind::Skill, std::slice::from_ref(&item), scope, form);
-        let Some(file) = rendered.into_iter().next() else {
-            plan.skipped.push(format!(
-                "skill/{id}: {} renders no skill destination",
-                agent.display_name()
-            ));
-            continue;
-        };
-
-        if is_asset_directory_target(&file.relative_path, id, &entry_name) {
-            let Some(relative_dir) = file.relative_path.parent() else {
-                plan.skipped
-                    .push(format!("skill/{id}: the rendered skill path has no directory"));
-                continue;
-            };
-            for asset_file in &collected.files {
-                let source_path = source_dir.join(Path::new(&asset_file.relative_path));
-                let bytes = fs::read(&source_path).map_err(|source| {
-                    internal(format!(
-                        "cannot read the skill file {}: {source}",
-                        source_path.display()
-                    ))
-                })?;
-                let manifest_key = writer::slash_path(&relative_dir.join(&asset_file.relative_path));
+        let form_preference =
+            preferred_form(AssetKind::Skill, agent_id, scope, project_id, install_map);
+        match render_skill_for_agent(
+            agent_id,
+            &meta,
+            &item,
+            &collected,
+            &source_dir,
+            scope,
+            project_root,
+            form_preference,
+        )? {
+            SkillRender::Directory {
+                relative_dir,
+                files,
+            } => {
+                for (relative, bytes) in files {
+                    let manifest_key = writer::slash_path(&relative_dir.join(&relative));
+                    push_write(
+                        plan,
+                        agent_id,
+                        scope,
+                        project_id,
+                        &root,
+                        manifest_key,
+                        bytes,
+                        AssetKind::Skill,
+                        id,
+                        FORM_DIRECTORY,
+                        "whole",
+                    );
+                }
+                record_target(plan, AssetKind::Skill, id, agent_id, true, None);
+            }
+            SkillRender::Single {
+                manifest_key,
+                form,
+                tracked,
+                contents,
+            } => {
                 push_write(
                     plan,
                     agent_id,
                     scope,
+                    project_id,
                     &root,
                     manifest_key,
-                    bytes,
+                    contents,
                     AssetKind::Skill,
                     id,
-                    FORM_DIRECTORY,
-                    "whole",
+                    form,
+                    tracked,
                 );
+                record_target(plan, AssetKind::Skill, id, agent_id, true, None);
             }
-        } else {
-            if collected.files.len() > 1 {
-                plan.warnings.push(format!(
-                    "skill/{id}: {} attachment(s) are not installed for {} (single-file form)",
-                    collected.files.len() - 1,
-                    agent.display_name()
-                ));
+            SkillRender::Skip(reason) => {
+                plan.skipped.push(reason.clone());
+                record_target(plan, AssetKind::Skill, id, agent_id, false, Some(reason));
             }
-            let manifest_key = writer::slash_path(&file.relative_path);
-            let (form, tracked) = match file.form {
-                ContentForm::SingleFile => (FORM_SINGLE_FILE, "region"),
-                ContentForm::Directory => (FORM_WHOLE_FILE, "whole"),
-            };
-            push_write(
-                plan,
-                agent_id,
-                scope,
-                &root,
-                manifest_key,
-                file.contents.into_bytes(),
-                AssetKind::Skill,
-                id,
-                form,
-                tracked,
-            );
         }
     }
     Ok(())
@@ -485,6 +952,7 @@ fn plan_agent(
     targets: &[AgentId],
     scope: Scope,
     project_root: &Path,
+    project_id: &str,
 ) -> Result<()> {
     let Some(meta) = ready_meta(store_root, plan, AssetKind::Agent, id)? else {
         return Ok(());
@@ -506,22 +974,36 @@ fn plan_agent(
     // Only the item name matters here: every existing subagent adapter
     // renders one file named after it, and the entry bytes are copied
     // verbatim rather than re-rendered.
-    let item = item_for_asset(&meta, ItemKind::Subagent, String::new())?;
+    let item = item_for_asset(&meta, ItemKind::Subagent, "", plan)?;
 
     for agent_id in chosen {
         let agent = adapters::by_id(agent_id);
         if !agent.supported_kinds().contains(&ItemKind::Subagent) {
-            plan.skipped.push(format!(
+            let reason = format!(
                 "agent/{id}: {} does not support subagents",
                 agent.display_name()
-            ));
+            );
+            plan.skipped.push(reason.clone());
+            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
+            continue;
+        }
+        if agent.experimental_read_only() {
+            let reason = format!(
+                "agent/{id}: {} is experimental and read-only",
+                agent.display_name()
+            );
+            plan.skipped.push(reason.clone());
+            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
             continue;
         }
         let Some(root) = agent.root(scope, project_root) else {
-            plan.skipped.push(format!(
-                "agent/{id}: {} has no resolvable {scope:?} root on this machine",
-                agent.display_name()
-            ));
+            let reason = format!(
+                "agent/{id}: {} has no resolvable {} root on this machine",
+                agent.display_name(),
+                scope_str(scope)
+            );
+            plan.skipped.push(reason.clone());
+            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
             continue;
         };
 
@@ -532,26 +1014,35 @@ fn plan_agent(
             Some(ContentForm::Directory),
         );
         let Some(file) = rendered.into_iter().next() else {
-            plan.skipped.push(format!(
+            let reason = format!(
                 "agent/{id}: {} renders no subagent destination",
                 agent.display_name()
-            ));
+            );
+            plan.skipped.push(reason.clone());
+            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
             continue;
         };
         if file.relative_path.extension().and_then(|ext| ext.to_str()) != Some("md") {
-            plan.warnings.push(format!(
-                "agent/{id}: {} stores subagents as {}, which is not the markdown AGENT.md asset — skipped",
+            let reason = format!(
+                "agent/{id}: {} stores subagents as {}, which is not the markdown AGENT.md asset; skipped",
                 agent.display_name(),
                 file.relative_path.display()
-            ));
+            );
+            plan.skipped.push(reason.clone());
+            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
             continue;
         }
+        // The same Q2 B policy as skills: a single-file subagent cannot carry
+        // attachments, so skip it entirely rather than claim a partial install.
         if collected.files.len() > 1 {
-            plan.warnings.push(format!(
-                "agent/{id}: {} attachment(s) are not installed for {} (agent assets materialize only their entry)",
-                collected.files.len() - 1,
-                agent.display_name()
-            ));
+            let reason = format!(
+                "agent/{id}: {} accepts a single file and this agent asset has {} attachment(s); skipped",
+                agent.display_name(),
+                collected.files.len() - 1
+            );
+            plan.skipped.push(reason.clone());
+            record_target(plan, AssetKind::Agent, id, agent_id, false, Some(reason));
+            continue;
         }
 
         let manifest_key = writer::slash_path(&file.relative_path);
@@ -559,6 +1050,7 @@ fn plan_agent(
             plan,
             agent_id,
             scope,
+            project_id,
             &root,
             manifest_key,
             entry_bytes.clone(),
@@ -567,8 +1059,88 @@ fn plan_agent(
             FORM_WHOLE_FILE,
             "whole",
         );
+        record_target(plan, AssetKind::Agent, id, agent_id, true, None);
     }
     Ok(())
+}
+
+/// Re-check every install-map target against this machine's files.
+///
+/// Read-only: a missing or modified file is reported, never deleted or
+/// rewritten. The verifier only answers the question the page needs before a
+/// reinstall or uninstall — "is what the ledger says still on disk?".
+pub fn verify_installed(local: &GlobalLocal) -> Result<Vec<InstalledTargetState>> {
+    let mut states = Vec::new();
+    for entry in &local.install_map {
+        for target in &entry.targets {
+            let mut missing = false;
+            let mut modified = false;
+            for file in &target.files {
+                if target.form == "mcp-object" {
+                    match crate::assets::mcp_install::read_server_entry(
+                        &target.agent,
+                        &target.scope,
+                        Path::new(&target.path),
+                        &file.manifest_key,
+                    ) {
+                        Ok(Some(current)) => {
+                            let key = crate::assets::mcp_install::server_manifest_key(&current);
+                            if writer::content_digest(key.as_bytes()) != file.digest {
+                                modified = true;
+                            }
+                        }
+                        Ok(None) => missing = true,
+                        Err(_) => modified = true,
+                    }
+                    continue;
+                }
+
+                let absolute = if target.form == FORM_DIRECTORY {
+                    PathBuf::from(&target.path).join(&file.path)
+                } else {
+                    PathBuf::from(&target.path)
+                };
+                match fs::read(&absolute) {
+                    Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+                        missing = true;
+                    }
+                    Err(_) => modified = true,
+                    Ok(bytes) => {
+                        let digest = if file.tracked == "region" || target.form == FORM_SINGLE_FILE
+                        {
+                            let text = String::from_utf8_lossy(&bytes);
+                            let region = writer::managed_region(&text).unwrap_or_default();
+                            writer::content_digest(region.as_bytes())
+                        } else {
+                            writer::content_digest(&bytes)
+                        };
+                        if digest != file.digest {
+                            modified = true;
+                        }
+                    }
+                }
+            }
+
+            states.push(InstalledTargetState {
+                asset_type: entry.asset_type,
+                asset_id: entry.asset_id.clone(),
+                agent: target.agent.clone(),
+                scope: target.scope.clone(),
+                project_id: target.project_id.clone(),
+                path: target.path.clone(),
+                form: target.form.clone(),
+                status: if missing {
+                    "missing".to_string()
+                } else if modified {
+                    "modified".to_string()
+                } else {
+                    "ok".to_string()
+                },
+                detail: None,
+            });
+        }
+    }
+    Ok(states)
 }
 
 /// Write an [`InstallPlan`] and update the asset-level ledger.
@@ -591,7 +1163,7 @@ pub fn apply_install(
         needs_confirm: false,
         trust: None,
     };
-    if plan.writes.is_empty() {
+    if plan.writes.is_empty() && plan.mcp_writes.is_empty() {
         return Ok(outcome);
     }
 
@@ -628,6 +1200,11 @@ pub fn apply_install(
         &mut written,
         &mut outcome,
     )?;
+
+    // MCP is the same lifecycle: write shared config objects, record their
+    // provenance in the v2 manifest and return their install-map targets.
+    let mcp_entries =
+        crate::assets::mcp_install::apply_mcp_writes(store_root, state_root, plan, &mut outcome)?;
 
     // Build the install-map entries, resolving each asset's version and
     // content digest from the repository metadata one final time.
@@ -666,6 +1243,7 @@ pub fn apply_install(
                     InstalledTarget {
                         agent: target.agent,
                         scope: target.scope,
+                        project_id: target.project_id,
                         path: target.path,
                         form: target.form,
                         entry,
@@ -676,16 +1254,47 @@ pub fn apply_install(
         });
     }
 
+    installed.extend(mcp_entries);
+
+    // A managed-region rewrite changes the file every contributor shares, so
+    // every contributor's recorded digest must move with it. New and existing
+    // targets differ only in which ledger entry they live in.
+    for write in &plan.writes {
+        if write.form != FORM_SINGLE_FILE {
+            continue;
+        }
+        let digest = writer::content_digest(&write.contents);
+        let size = write.contents.len() as u64;
+        // A blocked write never reached the file; its ledger must not move.
+        if written.get(&write.path) != Some(&(digest.clone(), size)) {
+            continue;
+        }
+        for entry in local.install_map.iter_mut() {
+            for target in entry.targets.iter_mut() {
+                if target.form == FORM_SINGLE_FILE
+                    && target.agent == write.agent
+                    && target.scope == write.scope
+                    && target.project_id == write.project_id
+                    && target.path == write.path
+                {
+                    for file in target.files.iter_mut() {
+                        if file.manifest_key == write.manifest_key {
+                            file.digest = digest.clone();
+                            file.size = size;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     if installed.is_empty() {
         outcome.installed = installed;
         return Ok(outcome);
     }
 
     for entry in &installed {
-        local.install_map.retain(|existing| {
-            !(existing.asset_type == entry.asset_type && existing.asset_id == entry.asset_id)
-        });
-        local.install_map.push(entry.clone());
+        merge_install_entry(local, entry);
     }
     if !candidate.remote.is_empty() {
         local
@@ -701,9 +1310,40 @@ pub fn apply_install(
     Ok(outcome)
 }
 
+/// Merge one asset's plan result into the ledger at the target level.
+///
+/// Replacing the whole asset entry would silently forget a target installed
+/// earlier and not touched by this run (for example an agent removed from the
+/// target set). Targets this run did not write are kept; only a matching
+/// `(agent, scope, project, path, form)` target is updated. Removing a target
+/// is a deliberate uninstall, not an install side effect.
+fn merge_install_entry(local: &mut GlobalLocal, entry: &InstallMapEntry) {
+    let Some(existing) = local.install_map.iter_mut().find(|existing| {
+        existing.asset_type == entry.asset_type && existing.asset_id == entry.asset_id
+    }) else {
+        local.install_map.push(entry.clone());
+        return;
+    };
+    existing.version = entry.version.clone();
+    existing.content_digest = entry.content_digest.clone();
+    for target in &entry.targets {
+        match existing.targets.iter_mut().find(|old| {
+            old.agent == target.agent
+                && old.scope == target.scope
+                && old.project_id == target.project_id
+                && old.path == target.path
+                && old.form == target.form
+        }) {
+            Some(old) => *old = target.clone(),
+            None => existing.targets.push(target.clone()),
+        }
+    }
+}
+
 struct TargetAccumulator {
     agent: String,
     scope: String,
+    project_id: String,
     path: String,
     form: String,
     entry: Option<String>,
@@ -745,13 +1385,17 @@ fn record_file(
 ) {
     let asset = asset_accumulator(assets, write.asset_type, &write.asset_id);
     let target = match asset.targets.iter_mut().find(|target| {
-        target.agent == write.agent && target.scope == write.scope && target.path == path
+        target.agent == write.agent
+            && target.scope == write.scope
+            && target.project_id == write.project_id
+            && target.path == path
     }) {
         Some(target) => target,
         None => {
             asset.targets.push(TargetAccumulator {
                 agent: write.agent.clone(),
                 scope: write.scope.clone(),
+                project_id: write.project_id.clone(),
                 path: path.clone(),
                 form: form.to_string(),
                 entry: entry.clone(),
@@ -791,9 +1435,10 @@ fn apply_directory_groups(
             continue;
         };
         let key = format!(
-            "{}\0{}\0{}\0{}",
+            "{}\0{}\0{}\0{}\0{}",
             write.agent,
             write.scope,
+            write.project_id,
             meta::kind_key(write.asset_type),
             write.asset_id
         );
@@ -804,6 +1449,7 @@ fn apply_directory_groups(
                     key,
                     agent: agent_id,
                     scope,
+                    project_id: write.project_id.clone(),
                     files: Vec::new(),
                 });
                 groups.last_mut().expect("just pushed")
@@ -832,7 +1478,8 @@ fn apply_directory_groups(
             for file in &group.files {
                 outcome.blocked.push(BlockedFile {
                     path: file.write_path.clone(),
-                    reason: "cannot determine the asset directory from its manifest keys".to_string(),
+                    reason: "cannot determine the asset directory from its manifest keys"
+                        .to_string(),
                 });
             }
             continue;
@@ -912,6 +1559,7 @@ fn apply_directory_groups(
                 &InstallWrite {
                     agent: group.agent.as_str().to_string(),
                     scope: scope_str(group.scope).to_string(),
+                    project_id: group.project_id.clone(),
                     path: target_path.to_string_lossy().into_owned(),
                     form: FORM_DIRECTORY.to_string(),
                     tracked: "whole".to_string(),
@@ -961,6 +1609,7 @@ struct DirectoryGroup {
     key: String,
     agent: AgentId,
     scope: Scope,
+    project_id: String,
     files: Vec<PendingFile>,
 }
 
@@ -1038,7 +1687,11 @@ fn apply_single_writes(
                 &text,
             )
             .map_err(map_writer_error)?;
-            manifest.record(&write.manifest_key, TrackedContent::ManagedRegion, text.trim());
+            manifest.record(
+                &write.manifest_key,
+                TrackedContent::ManagedRegion,
+                text.trim(),
+            );
             manifest
                 .save(&manifest_path)
                 .map_err(|error| map_writer_error(error))?;
@@ -1070,7 +1723,11 @@ fn apply_single_writes(
                 &text,
             )
             .map_err(map_writer_error)?;
-            manifest.record_bytes(&write.manifest_key, TrackedContent::Whole, write.contents.as_slice());
+            manifest.record_bytes(
+                &write.manifest_key,
+                TrackedContent::Whole,
+                write.contents.as_slice(),
+            );
             manifest
                 .save(&manifest_path)
                 .map_err(|error| map_writer_error(error))?;
@@ -1120,9 +1777,7 @@ fn check_whole_file(
             ));
         }
     };
-    if existing == contents
-        || manifest.owns_bytes(manifest_key, TrackedContent::Whole, &existing)
-    {
+    if existing == contents || manifest.owns_bytes(manifest_key, TrackedContent::Whole, &existing) {
         return Ok(());
     }
     Err(format!(
@@ -1167,10 +1822,29 @@ fn plan_digest(plan: &InstallPlan) -> String {
         hasher.update([0]);
         hasher.update(write.scope.as_bytes());
         hasher.update([0]);
+        hasher.update(write.project_id.as_bytes());
+        hasher.update([0]);
         hasher.update(write.manifest_key.as_bytes());
         hasher.update([0]);
         hasher.update((write.contents.len() as u64).to_le_bytes());
         hasher.update(&write.contents);
+    }
+    // MCP commands are a remote-code-execution surface, so the transport and
+    // target must be part of the trust digest. The candidate may hold
+    // credentials; only the server/agent/path identity and the summary enter
+    // the digest.
+    for write in &plan.mcp_writes {
+        hasher.update(write.server.as_bytes());
+        hasher.update([0]);
+        hasher.update(write.agent.as_bytes());
+        hasher.update([0]);
+        hasher.update(write.scope.as_bytes());
+        hasher.update([0]);
+        hasher.update(write.project_id.as_bytes());
+        hasher.update([0]);
+        hasher.update(write.path.as_bytes());
+        hasher.update([0]);
+        hasher.update(write.summary.as_bytes());
     }
     let digest = hasher.finalize();
     let mut hex = String::with_capacity(64);

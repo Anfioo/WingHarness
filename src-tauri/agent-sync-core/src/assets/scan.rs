@@ -24,9 +24,9 @@ use walkdir::WalkDir;
 
 use crate::adapters::{self, McpConfigFormat};
 use crate::assets::{
-    meta, repo, tree, AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta,
-    GlobalSourceMapEntry, GlobalSourceRef, Result, ScanFileChange, ScanFileStatus, ScanOptions,
-    ScanReport, ScanStatus, ScannedAsset,
+    AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta, GlobalSourceMapEntry,
+    GlobalSourceRef, Result, ScanFileChange, ScanFileStatus, ScanOptions, ScanReport, ScanStatus,
+    ScannedAsset, meta, repo, tree,
 };
 use crate::mcp::{EnvValue, McpServer};
 use crate::model::{AgentId, Scope};
@@ -664,10 +664,7 @@ fn mcp_candidate(
     let conflict_digest = sha256_hex(canonical_bytes.as_bytes());
 
     let relative = format!("{id}.toml");
-    let (source_root, source_relative) = source_location(
-        origin.parent().unwrap_or(origin),
-        origin,
-    );
+    let (source_root, source_relative) = source_location(origin.parent().unwrap_or(origin), origin);
     Ok(Candidate {
         kind: AssetKind::Mcp,
         id: id.to_string(),
@@ -796,11 +793,31 @@ fn write_candidate(
     Ok(())
 }
 
+/// The `supportedAgents` a scan assigns.
+///
+/// A brand-new asset supports every agent it was found in (the deduplicated
+/// union of the group's source agents). An existing asset keeps the value the
+/// user already has — including an empty value, which means "all agents" for
+/// legacy metadata. A scan never narrows or widens that on its own.
+fn scanned_supported_agents(existing: Option<&AssetMeta>, group: &[Candidate]) -> Vec<String> {
+    if let Some(existing) = existing {
+        return existing.supported_agents.clone();
+    }
+    let mut agents: Vec<String> = group
+        .iter()
+        .map(|candidate| candidate.agent.as_str().to_string())
+        .collect();
+    agents.sort();
+    agents.dedup();
+    agents
+}
+
 fn build_meta(
     kind: AssetKind,
     id: &str,
     existing: Option<&AssetMeta>,
     files: &[AssetFile],
+    group: &[Candidate],
 ) -> AssetMeta {
     let now = now_secs();
     let digest = tree::digest_from_files(kind, files);
@@ -836,10 +853,9 @@ fn build_meta(
         created_at: existing.map(|meta| meta.created_at).unwrap_or(now),
         updated_at: now,
         base_global_version: existing.and_then(|meta| meta.base_global_version.clone()),
-        // Scan does not filter or fill this yet; it is preserved as-is.
-        supported_agents: existing
-            .map(|meta| meta.supported_agents.clone())
-            .unwrap_or_default(),
+        // A new asset records the union of the agents it was found in; an
+        // existing asset keeps the user's edited value and never changes it.
+        supported_agents: scanned_supported_agents(existing, group),
         large_files: existing
             .map(|meta| meta.large_files.clone())
             .unwrap_or_default(),
@@ -1004,7 +1020,7 @@ pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanRepor
                 && meta.files == winner_files
         });
         if !metadata_current {
-            let new_meta = build_meta(kind, &id, existing.as_ref(), &winner_files);
+            let new_meta = build_meta(kind, &id, existing.as_ref(), &winner_files, &group);
             meta::write(store_root, &new_meta)?;
         }
 

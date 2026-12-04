@@ -18,6 +18,7 @@ import { useAgentSyncStatus } from "@/hooks/use-agent-sync-status";
 import { CheckTab } from "./check-tab";
 import { GlobalTab } from "./global-tab";
 import { InstallPanel } from "./install-panel";
+import { ProjectTab } from "./project-tab";
 import { SchedulePanel } from "./schedule-panel";
 
 const SYNC_STEP_KEYS: Record<string, string> = {
@@ -102,12 +103,7 @@ export default function AiConfigPage() {
           </TabsContent>
 
           <TabsContent value="project">
-            <section className="border-border bg-card shadow-soft rounded-lg border p-4">
-              <h2 className="text-sm font-medium">{t("agent-sync.project.title")}</h2>
-              <p className="text-muted-foreground mt-1 text-sm">
-                {t("agent-sync.project.placeholder")}
-              </p>
-            </section>
+            <ProjectTab />
           </TabsContent>
 
           <TabsContent value="check">

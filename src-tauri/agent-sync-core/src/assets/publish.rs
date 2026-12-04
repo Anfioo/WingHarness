@@ -23,7 +23,7 @@ use walkdir::WalkDir;
 
 use crate::assets::{
     AgentSyncError, AgentSyncErrorCode, AssetKind, AssetMeta, AssetState, Bump, PublishOutcome,
-    PublishRequest, PublishSet, PushOutcome, Result,
+    PublishRequest, PublishSet, PushOutcome, Result, SupportedAgentsOutcome,
 };
 use crate::error::Error as StoreError;
 use crate::model::AgentId;
@@ -181,9 +181,8 @@ fn snapshot_to_staging(
                 id
             ))
         })?;
-        let bytes = fs::read(root.join(repo_path)).map_err(|source| {
-            internal(format!("cannot read {repo_path} for staging: {source}"))
-        })?;
+        let bytes = fs::read(root.join(repo_path))
+            .map_err(|source| internal(format!("cannot read {repo_path} for staging: {source}")))?;
         write_file(&temporary.join(relative), &bytes)?;
     }
     if staging.exists() {
@@ -250,8 +249,9 @@ fn restore_staging(root: &Path, kind: AssetKind, id: &str, staging: &Path) -> Re
     let dir = root.join(tree::asset_dir_rel(kind, id));
     let keep: HashSet<String> = files.iter().map(|(path, _)| path.clone()).collect();
     for (relative, source) in &files {
-        let bytes = fs::read(source)
-            .map_err(|error| internal(format!("cannot read the staged file {relative}: {error}")))?;
+        let bytes = fs::read(source).map_err(|error| {
+            internal(format!("cannot read the staged file {relative}: {error}"))
+        })?;
         write_file(&dir.join(relative), &bytes)?;
     }
 
@@ -293,10 +293,7 @@ fn clear_staging(state_root: &Path, kind: AssetKind, id: &str) {
         let Some(version) = name.strip_prefix(&prefix) else {
             continue;
         };
-        if version
-            .chars()
-            .all(|ch| ch.is_ascii_digit() || ch == '.')
-        {
+        if version.chars().all(|ch| ch.is_ascii_digit() || ch == '.') {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
@@ -572,17 +569,15 @@ fn read_head_meta(root: &Path, kind: AssetKind, id: &str) -> Result<Option<Asset
     }
     let raw = git::show_file(root, "HEAD", &path)
         .map_err(|error| map_git_error("reading the committed asset metadata", error))?;
-    serde_json::from_str(&raw)
-        .map(Some)
-        .map_err(|error| internal(format!("cannot parse the committed metadata {path}: {error}")))
+    serde_json::from_str(&raw).map(Some).map_err(|error| {
+        internal(format!(
+            "cannot parse the committed metadata {path}: {error}"
+        ))
+    })
 }
 
 /// Publish one asset: check, snapshot, metadata commit, asset commit, push.
-pub fn publish(
-    root: &Path,
-    state_root: &Path,
-    request: &PublishRequest,
-) -> Result<PublishOutcome> {
+pub fn publish(root: &Path, state_root: &Path, request: &PublishRequest) -> Result<PublishOutcome> {
     repo::ensure_openable(root)?;
     meta::validate_id(&request.id)?;
 
@@ -668,14 +663,7 @@ pub fn publish(
         snapshot_to_staging(root, request.kind, &request.id, &set, &staging)?;
     }
 
-    let new_meta = build_meta(
-        request,
-        existing.as_ref(),
-        &version,
-        &set,
-        &files,
-        retry,
-    );
+    let new_meta = build_meta(request, existing.as_ref(), &version, &set, &files, retry);
     let meta_commit = commit_meta(root, &new_meta)?;
     let asset_commit =
         commit_asset_with_subject(root, request.kind, &request.id, request.subject.as_deref())?;
@@ -711,6 +699,120 @@ pub fn publish(
         version,
         pushed,
         pending,
+    })
+}
+
+/// Validate a caller-supplied supported-agent list and normalize it.
+///
+/// An empty list means "all agents" and is kept empty; duplicates and unknown
+/// ids are rejected so a typo never silently narrows an asset to nothing.
+fn normalize_supported_agents(agents: &[String]) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for agent in agents {
+        let known = AgentId::ALL.iter().find(|known| known.as_str() == agent);
+        let Some(known) = known else {
+            return Err(invalid(format!("unknown agent id {agent:?}")));
+        };
+        let name = known.as_str().to_string();
+        if !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Edit `meta.supportedAgents` only.
+///
+/// This is a metadata-only commit: the asset files are not staged, rewritten
+/// or versioned as content. A published asset gets a patch bump (the same
+/// convention as other metadata edits) and the documented
+/// `meta(<type>/<id>): supported agents: …` subject. An unpublished
+/// working-tree asset is updated in place without creating a commit — there
+/// is no published version to attach it to yet.
+pub fn set_supported_agents(
+    root: &Path,
+    kind: AssetKind,
+    id: &str,
+    agents: &[String],
+) -> Result<SupportedAgentsOutcome> {
+    meta::validate_id(id)?;
+    let agents = normalize_supported_agents(agents)?;
+    let existing = meta::read(root, kind, id)?.ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::AssetNotFound,
+            format!("the {} asset {id} does not exist", meta::kind_key(kind)),
+        )
+    })?;
+    if existing.deleted {
+        return Err(invalid(format!(
+            "{}/{} is marked deleted; its supported agents cannot be edited",
+            meta::kind_key(kind),
+            id
+        )));
+    }
+
+    let head_meta = read_head_meta(root, kind, id)?;
+    let published = head_meta
+        .as_ref()
+        .is_some_and(|meta| !meta.deleted && meta.version != "0.0.0");
+    let version = if published {
+        let previous = head_meta
+            .as_ref()
+            .map(|meta| meta.version.clone())
+            .unwrap_or_else(|| "0.0.0".to_string());
+        bump_version(&previous, Bump::Patch)
+    } else {
+        existing.version.clone()
+    };
+
+    let mut updated = existing;
+    updated.supported_agents = agents.clone();
+    updated.version = version.clone();
+    updated.updated_at = now_secs();
+    meta::write(root, &updated)?;
+
+    if !published {
+        return Ok(SupportedAgentsOutcome {
+            agents,
+            version,
+            committed: false,
+            meta_commit: None,
+            pushed: false,
+        });
+    }
+
+    let path = meta::meta_rel_path(kind, id);
+    git::add_paths(root, std::slice::from_ref(&path))
+        .map_err(|error| map_git_error("staging the supported agents", error))?;
+    let list = if agents.is_empty() {
+        "all".to_string()
+    } else {
+        agents.join(", ")
+    };
+    let message = format!(
+        "meta({}/{id}): supported agents: {list}",
+        meta::kind_key(kind)
+    );
+    let commit = git::commit_paths(root, std::slice::from_ref(&path), &message)
+        .map_err(|error| map_git_error("committing the supported agents", error))?;
+
+    // Best effort, like other metadata commits: a push failure leaves a local
+    // commit the user can retry from the page.
+    let pushed = if git::has_remote(root) {
+        push_only_with(root, false)
+            .map(|outcome| outcome.pushed)
+            .unwrap_or(false)
+    } else {
+        false
+    };
+
+    Ok(SupportedAgentsOutcome {
+        agents,
+        version,
+        committed: true,
+        meta_commit: Some(commit),
+        pushed,
     })
 }
 
@@ -757,8 +859,8 @@ pub fn abort(root: &Path, state_root: &Path, kind: AssetKind, id: &str) -> Resul
         )));
     }
 
-    let head = git::rev_parse(root, "HEAD")
-        .map_err(|error| map_git_error("reading HEAD", error))?;
+    let head =
+        git::rev_parse(root, "HEAD").map_err(|error| map_git_error("reading HEAD", error))?;
     let last_meta_commit = git::log_paths(root, std::slice::from_ref(&meta_path), 1)
         .map_err(|error| map_git_error("reading the metadata commit", error))?;
     if last_meta_commit.first().map(|(hash, _, _)| hash.as_str()) != Some(head.as_str()) {

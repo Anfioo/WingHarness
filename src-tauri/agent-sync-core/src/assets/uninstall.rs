@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use crate::adapters::{self, Agent};
 use crate::assets::{
     AgentSyncError, AgentSyncErrorCode, AssetKind, BlockedFile, GlobalLocal, InstalledSelection,
-    Result, UninstallMode, UninstallOutcome, UninstallRequest, local, meta,
+    Result, UninstallMode, UninstallOutcome, UninstallRequest, local, mcp_install, meta,
 };
 use crate::materialize::plan::plan_materialize_selected;
 use crate::materialize::writer::{self, Manifest, TrackedContent};
@@ -32,6 +32,8 @@ use crate::store::Store;
 
 /// The install-map target form of a copied directory tree.
 const FORM_DIRECTORY: &str = "directory";
+/// The install-map target form of a merged MCP server object.
+const FORM_MCP_OBJECT: &str = "mcp-object";
 /// The install-map target form of a shared file carrying a managed region.
 const FORM_SINGLE_FILE: &str = "single-file";
 /// The install-map file tracking kind of a managed region.
@@ -52,6 +54,13 @@ fn parse_agent(value: &str) -> Option<AgentId> {
         .iter()
         .copied()
         .find(|agent| agent.as_str() == value)
+}
+
+fn scope_str(scope: Scope) -> String {
+    match scope {
+        Scope::Global => "global".to_string(),
+        Scope::Project => "project".to_string(),
+    }
 }
 
 fn scope_from_str(value: &str) -> Option<Scope> {
@@ -247,6 +256,53 @@ impl<'a> ManifestBook<'a> {
     }
 }
 
+/// Lazily loaded v2 MCP manifests, keyed by `(agent, scope)`. The project id
+/// is not part of the v1-compatible file name; a project and a global target
+/// with the same server name record the same digest, so one book is enough.
+struct McpManifestBook<'a> {
+    state_root: &'a Path,
+    entries: Vec<((AgentId, Scope), Manifest)>,
+}
+
+impl<'a> McpManifestBook<'a> {
+    fn new(state_root: &'a Path) -> Self {
+        Self {
+            state_root,
+            entries: Vec::new(),
+        }
+    }
+
+    fn get(&mut self, agent: AgentId, scope: Scope) -> &mut Manifest {
+        let index = match self
+            .entries
+            .iter()
+            .position(|((entry_agent, entry_scope), _)| {
+                *entry_agent == agent && *entry_scope == scope
+            }) {
+            Some(index) => index,
+            None => {
+                let path = Manifest::mcp_path_for_root(self.state_root, agent, scope);
+                self.entries.push(((agent, scope), Manifest::load(&path)));
+                self.entries.len() - 1
+            }
+        };
+        &mut self.entries[index].1
+    }
+
+    fn save_all(&self) -> Result<()> {
+        for ((agent, scope), manifest) in &self.entries {
+            manifest
+                .save(&Manifest::mcp_path_for_root(
+                    self.state_root,
+                    *agent,
+                    *scope,
+                ))
+                .map_err(map_writer_error)?;
+        }
+        Ok(())
+    }
+}
+
 pub fn uninstall(
     store_root: &Path,
     state_root: &Path,
@@ -266,6 +322,7 @@ pub fn uninstall(
     }
 
     let mut book = ManifestBook::new(state_root);
+    let mut mcp_book = McpManifestBook::new(state_root);
     let mut processed: Vec<(AssetKind, String)> = Vec::new();
     let mut regions: Vec<RegionTarget> = Vec::new();
 
@@ -286,6 +343,7 @@ pub fn uninstall(
 
         let mut blocked: Vec<BlockedFile> = Vec::new();
         let mut deletions: Vec<Deletion> = Vec::new();
+        let mut mcp_removals: Vec<(AgentId, Scope, PathBuf, String, String)> = Vec::new();
         let mut asset_regions: Vec<RegionTarget> = Vec::new();
         let mut kept: Vec<String> = Vec::new();
         let mut keep_manifest_keys: Vec<(AgentId, Scope, String)> = Vec::new();
@@ -305,6 +363,64 @@ pub fn uninstall(
                 });
                 continue;
             };
+
+            if target.form == FORM_MCP_OBJECT {
+                for file in &target.files {
+                    let label = format!("{}#{}", target.path, file.manifest_key);
+                    if request.mode == UninstallMode::Keep {
+                        kept.push(label);
+                        mcp_book.get(agent, scope).forget(&file.manifest_key);
+                        continue;
+                    }
+                    let path = PathBuf::from(&target.path);
+                    match mcp_install::read_server_entry(
+                        &target.agent,
+                        &target.scope,
+                        &path,
+                        &file.manifest_key,
+                    ) {
+                        Ok(None) => {
+                            // Already gone: forgetting the record is the whole
+                            // cleanup, and it is safe even if another target
+                            // later blocks.
+                            mcp_book.get(agent, scope).forget(&file.manifest_key);
+                            outcome.removed.push(label);
+                        }
+                        Ok(Some(entry)) => {
+                            let key = mcp_install::server_manifest_key(&entry);
+                            let digest = writer::content_digest(key.as_bytes());
+                            let owns = mcp_book.get(agent, scope).owns(
+                                &file.manifest_key,
+                                TrackedContent::Whole,
+                                &key,
+                            );
+                            if request.mode == UninstallMode::Force
+                                || (digest == file.digest && owns)
+                            {
+                                mcp_removals.push((
+                                    agent,
+                                    scope,
+                                    path,
+                                    file.manifest_key.clone(),
+                                    label,
+                                ));
+                            } else {
+                                blocked.push(BlockedFile {
+                                    path: label,
+                                    reason:
+                                        "the MCP server entry was modified on this machine (or was not written by agent-sync); refusing to remove it"
+                                            .to_string(),
+                                });
+                            }
+                        }
+                        Err(error) => blocked.push(BlockedFile {
+                            path: label,
+                            reason: error.message,
+                        }),
+                    }
+                }
+                continue;
+            }
 
             for file in &target.files {
                 let absolute = if target.form == FORM_DIRECTORY {
@@ -424,6 +540,27 @@ pub fn uninstall(
             continue;
         }
 
+        for (agent, scope, path, server, label) in mcp_removals {
+            if let Err(error) =
+                mcp_install::remove_server(agent.as_str(), &scope_str(scope), &path, &server)
+            {
+                blocked.push(BlockedFile {
+                    path: label,
+                    reason: error.message,
+                });
+                continue;
+            }
+            mcp_book.get(agent, scope).forget(&server);
+            outcome.removed.push(label);
+        }
+
+        // A failed MCP removal keeps the asset in the ledger, like a failed
+        // file deletion does.
+        if !blocked.is_empty() {
+            outcome.blocked.extend(blocked);
+            continue;
+        }
+
         if request.mode == UninstallMode::Keep {
             outcome.warnings.extend(
                 blocked
@@ -493,6 +630,7 @@ pub fn uninstall(
             .retain(|entry| !is_processed(&processed, entry.asset_type, &entry.asset_id));
         remove_from_installed(&mut local.installed, &processed);
         book.save_all()?;
+        mcp_book.save_all()?;
         let path = global_local_path(state_root);
         local::write_global_atomic(&path, local)?;
     }
