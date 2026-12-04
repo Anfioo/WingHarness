@@ -592,7 +592,7 @@ pub fn apply_mcp_writes(
             .push(write);
     }
 
-    for ((agent_name, scope_name, project_id, path), writes) in groups {
+    for ((agent_name, scope_name, _project_id, path), writes) in groups {
         let Some(agent_id) = parse_agent(&agent_name) else {
             for _write in &writes {
                 outcome.blocked.push(BlockedFile {
@@ -632,8 +632,7 @@ pub fn apply_mcp_writes(
             }
         };
         let manifest_path = AgentManifest::path_for_agent(state_root, agent_id);
-        let mut manifest =
-            AgentManifest::load(state_root, agent_id, &project_id).map_err(map_manifest_error)?;
+        let mut manifest = AgentManifest::load(state_root, agent_id).map_err(map_manifest_error)?;
 
         for write in &writes {
             let Ok(merged) = serde_json::from_str::<Value>(&write.candidate) else {

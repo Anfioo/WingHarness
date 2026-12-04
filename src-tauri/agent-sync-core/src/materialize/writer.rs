@@ -284,7 +284,7 @@ pub fn write_asset_tree(
     files: &[(String, Vec<u8>)],
 ) -> crate::assets::Result<Vec<WrittenFile>> {
     let manifest_path = AgentManifest::path_for_agent(state_root, agent);
-    let mut manifest = AgentManifest::load(state_root, agent, project_id)
+    let mut manifest = AgentManifest::load(state_root, agent)
         .map_err(|error| map_write_error("loading the manifest", error))?;
     let kind = ManifestKind::for_asset(asset_type);
     let mut written = Vec::new();
@@ -523,49 +523,20 @@ fn is_recognized_digest(raw: &str) -> bool {
         })
 }
 
-/// Current manifest format. Version 3 groups project-owned entries by
-/// project id; version 2 (a flat `[entries]` table shared by every project) is
-/// read once and migrated into the first project that touches it.
-const MANIFEST_VERSION: u32 = 3;
-/// The flat format written before project groups existed.
-const LEGACY_MANIFEST_VERSION: u32 = 2;
-
-/// One project's file/server ownership records.
-#[derive(Debug, Default, Serialize, Deserialize)]
-pub struct ManifestEntries {
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    entries: BTreeMap<String, String>,
-}
+/// Current manifest format. This is the only format this build reads or
+/// writes; there is no older-version fallback.
+const MANIFEST_VERSION: u32 = 2;
 
 /// Per-machine record of what shaic itself last wrote, keyed by relative path
 /// (or, for MCP, by server name), so a rename/removal can be told apart from
 /// a hand-authored file with the same name. Lives under the agent-sync state
 /// root — never inside the git-tracked store, never synced.
-///
-/// Project installs are grouped by project id:
-///
-/// ```toml
-/// version = 3
-///
-/// [entries]                     # the global target
-/// "skills/x/SKILL.md" = "whole:..."
-///
-/// [projects.demo.entries]       # project "demo"
-/// "skills/x/SKILL.md" = "whole:..."
-/// ```
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Manifest {
     /// See `MANIFEST_VERSION`.
     version: u32,
-    /// Relative path -> `digest(...)` for the global target.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    /// Relative path -> `digest(...)`.
     entries: BTreeMap<String, String>,
-    /// Project id -> that project's entries.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    projects: BTreeMap<String, ManifestEntries>,
-    /// Set only while loading a v2 file; cleared by `load_for_target`.
-    #[serde(skip)]
-    legacy_project_entries: bool,
 }
 
 impl Default for Manifest {
@@ -573,15 +544,13 @@ impl Default for Manifest {
         Manifest {
             version: MANIFEST_VERSION,
             entries: BTreeMap::new(),
-            projects: BTreeMap::new(),
-            legacy_project_entries: false,
         }
     }
 }
 
 impl Manifest {
-    /// The manifest file under an explicit state root. One file per
-    /// agent+scope; project ownership is a group inside it.
+    /// The manifest file under an explicit state root. The v2 asset engine
+    /// keeps its provenance under `<data dir>/agent-sync/state`.
     pub fn path_for_root(state_root: &Path, agent: AgentId, scope: Scope) -> PathBuf {
         state_root.join(format!("{}-{:?}.toml", agent.as_str(), scope).to_lowercase())
     }
@@ -594,14 +563,15 @@ impl Manifest {
         state_root.join(format!("{}-{:?}-mcp.toml", agent.as_str(), scope).to_lowercase())
     }
 
-    /// Load a manifest. A missing file is an empty manifest (a fresh machine;
-    /// nothing was written yet, so every path is untracked and nothing can be
-    /// deleted). A file that exists but is unreadable, fails to parse, or
-    /// declares a version newer than this build is an error.
+    /// Load a v2 manifest. A missing file is an empty manifest (a fresh
+    /// machine; nothing was written yet, so every path is untracked and
+    /// nothing can be deleted). A file that exists but is unreadable, fails to
+    /// parse, or declares another version is an error: this build never reads
+    /// an older format as if it were current.
     ///
-    /// Version 2 is accepted only for the one-time migration performed by
-    /// [`Manifest::load_for_target`]; every other caller sees the version 3
-    /// shape.
+    /// Individual entries whose digest shape isn't recognized are still
+    /// dropped, which is the conservative direction: an unrecognized entry
+    /// makes the path untracked and therefore undeletable, never the reverse.
     pub fn load(path: &Path) -> Result<Manifest> {
         let raw = match fs::read_to_string(path) {
             Ok(raw) => raw,
@@ -621,45 +591,16 @@ impl Manifest {
                 path.display()
             ))
         })?;
-        let loaded_version = manifest.version;
-        if loaded_version != MANIFEST_VERSION && loaded_version != LEGACY_MANIFEST_VERSION {
+        if manifest.version != MANIFEST_VERSION {
             return Err(Error::Config(format!(
-                "{}: manifest version {loaded_version}; this build reads version {LEGACY_MANIFEST_VERSION} (migrating) and {MANIFEST_VERSION}",
-                path.display()
+                "{}: manifest version {}; this build only reads version {MANIFEST_VERSION}",
+                path.display(),
+                manifest.version
             )));
         }
-        manifest.legacy_project_entries = loaded_version == LEGACY_MANIFEST_VERSION;
-        manifest.version = MANIFEST_VERSION;
         manifest
             .entries
             .retain(|_, digest| is_recognized_digest(digest));
-        for project in manifest.projects.values_mut() {
-            project
-                .entries
-                .retain(|_, digest| is_recognized_digest(digest));
-        }
-        Ok(manifest)
-    }
-
-    /// Load for one concrete target, migrating a version 2 flat file.
-    ///
-    /// A v2 project manifest could not tell its projects apart. The first
-    /// project that touches it adopts the flat entries; a later project starts
-    /// with its own group and records what it writes. A v2 global manifest
-    /// keeps its entries in the global section.
-    pub fn load_for_target(path: &Path, project_id: &str) -> Result<Manifest> {
-        let mut manifest = Self::load(path)?;
-        if manifest.legacy_project_entries {
-            if !project_id.is_empty() {
-                let entries = std::mem::take(&mut manifest.entries);
-                manifest
-                    .projects
-                    .entry(project_id.to_string())
-                    .or_default()
-                    .entries = entries;
-            }
-            manifest.legacy_project_entries = false;
-        }
         Ok(manifest)
     }
 
@@ -676,7 +617,12 @@ impl Manifest {
     /// `load` for why that degradation is safe but still worth avoiding.
     ///
     /// Mode `0o600`, matching the sibling secrets index in the same state
-    /// directory.
+    /// directory. The manifest holds no secret values, but it does enumerate
+    /// every agent config path on this machine plus a digest of each one's
+    /// contents — a map of what to tamper with, and an oracle for confirming
+    /// guessed file contents. There is also no reason for any other user to
+    /// read it, and a consistent mode across `state_dir()` is one less thing
+    /// to reason about.
     pub fn save(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).map_err(|source| Error::Io {
@@ -699,140 +645,58 @@ impl Manifest {
         result
     }
 
-    fn entries_for(&self, project_id: &str) -> Option<&BTreeMap<String, String>> {
-        if project_id.is_empty() {
-            Some(&self.entries)
-        } else {
-            self.projects
-                .get(project_id)
-                .map(|project| &project.entries)
-        }
-    }
-
-    fn entries_for_mut(&mut self, project_id: &str) -> &mut BTreeMap<String, String> {
-        if project_id.is_empty() {
-            &mut self.entries
-        } else {
-            &mut self
-                .projects
-                .entry(project_id.to_string())
-                .or_default()
-                .entries
-        }
-    }
-
-    /// Record that shaic just wrote `contents` for the global target.
+    /// Record that shaic just wrote `contents` at `relative_path`. `tracked`
+    /// says whether that is the whole file or only the managed region — see
+    /// `TrackedContent`.
     pub fn record(&mut self, relative_path: &str, tracked: TrackedContent, contents: &str) {
-        self.record_in("", relative_path, tracked, contents);
+        self.record_bytes(relative_path, tracked, contents.as_bytes());
     }
 
-    /// [`Manifest::record`] for one project target.
-    pub fn record_in(
-        &mut self,
-        project_id: &str,
-        relative_path: &str,
-        tracked: TrackedContent,
-        contents: &str,
-    ) {
-        self.record_bytes_in(project_id, relative_path, tracked, contents.as_bytes());
-    }
-
-    /// [`Manifest::record`] for raw bytes, global target.
+    /// [`Manifest::record`] for raw bytes — directory assets may carry binary
+    /// attachments that must not be round-tripped through `String`.
     pub fn record_bytes(&mut self, relative_path: &str, tracked: TrackedContent, contents: &[u8]) {
-        self.record_bytes_in("", relative_path, tracked, contents);
-    }
-
-    /// [`Manifest::record_in`] for raw bytes — directory assets may carry
-    /// binary attachments that must not be round-tripped through `String`.
-    pub fn record_bytes_in(
-        &mut self,
-        project_id: &str,
-        relative_path: &str,
-        tracked: TrackedContent,
-        contents: &[u8],
-    ) {
-        self.entries_for_mut(project_id)
+        self.entries
             .insert(relative_path.to_string(), digest_bytes(tracked, contents));
     }
 
     pub fn forget(&mut self, relative_path: &str) {
-        self.forget_in("", relative_path);
-    }
-
-    pub fn forget_in(&mut self, project_id: &str, relative_path: &str) {
-        self.entries_for_mut(project_id).remove(relative_path);
+        self.entries.remove(relative_path);
     }
 
     /// Whether what's on disk at `relative_path` is still exactly what shaic
-    /// last wrote there for the global target.
+    /// last wrote there. `contents` must be the whole file for
+    /// `TrackedContent::Whole` and the extracted managed region for
+    /// `TrackedContent::ManagedRegion`; a digest recorded under one is never
+    /// accepted for the other.
     pub fn owns(&self, relative_path: &str, tracked: TrackedContent, contents: &str) -> bool {
-        self.owns_in("", relative_path, tracked, contents)
+        self.owns_bytes(relative_path, tracked, contents.as_bytes())
     }
 
-    /// [`Manifest::owns`] for one project target.
-    pub fn owns_in(
-        &self,
-        project_id: &str,
-        relative_path: &str,
-        tracked: TrackedContent,
-        contents: &str,
-    ) -> bool {
-        self.owns_bytes_in(project_id, relative_path, tracked, contents.as_bytes())
-    }
-
-    /// [`Manifest::owns`] for raw bytes, global target.
+    /// [`Manifest::owns`] for raw bytes.
     pub fn owns_bytes(
         &self,
         relative_path: &str,
         tracked: TrackedContent,
         contents: &[u8],
     ) -> bool {
-        self.owns_bytes_in("", relative_path, tracked, contents)
-    }
-
-    /// [`Manifest::owns_in`] for raw bytes.
-    pub fn owns_bytes_in(
-        &self,
-        project_id: &str,
-        relative_path: &str,
-        tracked: TrackedContent,
-        contents: &[u8],
-    ) -> bool {
-        self.entries_for(project_id)
-            .and_then(|entries| entries.get(relative_path))
+        self.entries
+            .get(relative_path)
             .is_some_and(|recorded| *recorded == digest_bytes(tracked, contents))
     }
 
     /// A path is safe to delete only if the manifest tracks it as a *whole*
-    /// file shaic wrote and the on-disk content still matches.
+    /// file shaic wrote and the on-disk content still matches — anything else
+    /// (untracked, hand-edited since, or tracked only as a managed region
+    /// inside a file the user also owns) is left alone. The managed-region
+    /// case can never satisfy this by construction, which is the point:
+    /// `.cursorrules` and friends are the user's files and shaic removes
+    /// content from them by splicing an empty region, never by unlinking.
     pub fn safe_to_delete(&self, relative_path: &str, on_disk_contents: &str) -> bool {
         self.owns(relative_path, TrackedContent::Whole, on_disk_contents)
     }
 
     pub fn tracked_paths(&self) -> impl Iterator<Item = &str> {
         self.entries.keys().map(String::as_str)
-    }
-
-    pub fn tracked_paths_in(&self, project_id: &str) -> impl Iterator<Item = &str> {
-        self.entries_for(project_id)
-            .into_iter()
-            .flat_map(|entries| entries.keys().map(String::as_str))
-    }
-
-    /// Every `(project id, key, digest)` of a migration source. The empty
-    /// project id is the global target.
-    pub(crate) fn dump_entries(&self) -> Vec<(String, String, String)> {
-        let mut out: Vec<(String, String, String)> = self
-            .entries
-            .iter()
-            .map(|(key, digest)| (String::new(), key.clone(), digest.clone()))
-            .collect();
-        for (project_id, project) in &self.projects {
-            for (key, digest) in &project.entries {
-                out.push((project_id.clone(), key.clone(), digest.clone()));
-            }
-        }
-        out
     }
 }
 
@@ -928,42 +792,36 @@ impl AgentManifest {
         state_root.join(format!("{}.toml", agent.as_str()).to_lowercase())
     }
 
-    /// Load the single agent manifest, migrating the previous per-scope files
-    /// when the new file does not exist yet.
-    pub fn load(state_root: &Path, agent: AgentId, project_id: &str) -> Result<AgentManifest> {
+    /// Load the single agent manifest. A missing file means nothing was
+    /// written for this agent yet; any other shape is an error.
+    pub fn load(state_root: &Path, agent: AgentId) -> Result<AgentManifest> {
         let path = Self::path_for_agent(state_root, agent);
-        if path.is_file() {
-            let raw = fs::read_to_string(&path).map_err(|source| Error::Io {
-                path: path.clone(),
-                source,
-            })?;
-            let mut manifest: AgentManifest = toml::from_str(&raw).map_err(|error| {
-                Error::Config(format!(
-                    "{}: not a v{AGENT_MANIFEST_VERSION} agent manifest: {error}",
-                    path.display()
-                ))
-            })?;
-            if manifest.version != AGENT_MANIFEST_VERSION {
-                return Err(Error::Config(format!(
-                    "{}: manifest version {}; this build reads version {AGENT_MANIFEST_VERSION}",
-                    path.display(),
-                    manifest.version
-                )));
+        let raw = match fs::read_to_string(&path) {
+            Ok(raw) => raw,
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(AgentManifest::default());
             }
-            manifest.retain_recognized();
-            return Ok(manifest);
-        }
-
-        let mut manifest = AgentManifest::default();
-        let migrated = manifest.migrate_legacy(state_root, agent, project_id)?;
-        if !migrated.is_empty() {
-            // Write the consolidated file first; only then remove the old
-            // per-scope files. A failed save leaves the old files in place.
-            manifest.save(&path)?;
-            for old in migrated {
-                let _ = fs::remove_file(old);
+            Err(source) => {
+                return Err(Error::Io {
+                    path: path.clone(),
+                    source,
+                });
             }
+        };
+        let mut manifest: AgentManifest = toml::from_str(&raw).map_err(|error| {
+            Error::Config(format!(
+                "{}: not a v{AGENT_MANIFEST_VERSION} agent manifest: {error}",
+                path.display()
+            ))
+        })?;
+        if manifest.version != AGENT_MANIFEST_VERSION {
+            return Err(Error::Config(format!(
+                "{}: manifest version {}; this build reads version {AGENT_MANIFEST_VERSION}",
+                path.display(),
+                manifest.version
+            )));
         }
+        manifest.retain_recognized();
         Ok(manifest)
     }
 
@@ -1085,66 +943,6 @@ impl AgentManifest {
             keep(&mut project.agents);
             keep(&mut project.mcp);
         }
-    }
-
-    fn migrate_legacy(
-        &mut self,
-        state_root: &Path,
-        agent: AgentId,
-        project_id: &str,
-    ) -> Result<Vec<PathBuf>> {
-        let agent_name = agent.as_str().to_lowercase();
-        let mut migrated = Vec::new();
-        for (suffix, is_project, is_mcp) in [
-            ("-global.toml", false, false),
-            ("-project.toml", true, false),
-            ("-global-mcp.toml", false, true),
-            ("-project-mcp.toml", true, true),
-        ] {
-            let path = state_root.join(format!("{agent_name}{suffix}"));
-            if !path.is_file() {
-                continue;
-            }
-            let legacy = Manifest::load_for_target(&path, project_id)?;
-            migrated.push(path.clone());
-            for (legacy_project, key, digest) in legacy.dump_entries() {
-                let target_project = if is_project {
-                    if legacy_project.is_empty() {
-                        project_id.to_string()
-                    } else {
-                        legacy_project
-                    }
-                } else {
-                    String::new()
-                };
-                let kind = if is_mcp {
-                    ManifestKind::Mcp
-                } else {
-                    classify_file_key(&key)
-                };
-                self.bucket_mut(&target_project)
-                    .map_mut(kind)
-                    .insert(key, digest);
-            }
-        }
-        Ok(migrated)
-    }
-}
-
-/// Old v3 files mixed skills and agents in one table. Agent files live in a
-/// top-level `agents/` directory (Claude, Codex, OpenCode, Cursor); everything
-/// else is a skill or one of its attachments.
-fn classify_file_key(key: &str) -> ManifestKind {
-    let key = key.replace('\\', "/").to_lowercase();
-    let is_agent = key.starts_with("agents/")
-        || key.starts_with(".opencode/agents/")
-        || key.starts_with(".opencode/agent/")
-        || key.starts_with(".codex/agents/")
-        || key.starts_with(".cursor/agents/");
-    if is_agent {
-        ManifestKind::Agent
-    } else {
-        ManifestKind::Skill
     }
 }
 
@@ -1288,33 +1086,8 @@ mod tests {
         fs::write(&path, "[entries]\n\"skills/a.md\" = -42\n").unwrap();
         let error = Manifest::load(&path).unwrap_err();
         assert!(
-            error.to_string().contains("not a v3 agent-sync manifest"),
+            error.to_string().contains("not a v2 agent-sync manifest"),
             "unexpected error: {error}"
-        );
-    }
-
-    #[test]
-    fn a_v2_flat_manifest_migrates_into_the_project_group() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("manifest.toml");
-        let digest = digest_bytes(TrackedContent::Whole, b"content");
-        fs::write(
-            &path,
-            format!("version = 2\n[entries]\n\"skills/a.md\" = \"{digest}\"\n"),
-        )
-        .unwrap();
-
-        let mut loaded = Manifest::load_for_target(&path, "demo").unwrap();
-        assert!(loaded.owns_in("demo", "skills/a.md", TrackedContent::Whole, "content"));
-        assert!(!loaded.owns_in("other", "skills/a.md", TrackedContent::Whole, "content"));
-        loaded.save(&path).unwrap();
-
-        let text = fs::read_to_string(&path).unwrap();
-        assert!(text.contains("version = 3"), "{text}");
-        assert!(text.contains("[projects.demo.entries]"), "{text}");
-        assert!(
-            !text.contains("\n[entries]"),
-            "the migrated file must not keep a global copy: {text}"
         );
     }
 
@@ -1345,7 +1118,7 @@ mod tests {
         assert!(text.contains("[global.skills]"), "{text}");
         assert!(text.contains("[projects.demo.mcp]"), "{text}");
 
-        let loaded = AgentManifest::load(state, AgentId::ClaudeCode, "").unwrap();
+        let loaded = AgentManifest::load(state, AgentId::ClaudeCode).unwrap();
         assert!(loaded.owns_in(
             "",
             ManifestKind::Skill,
@@ -1367,93 +1140,6 @@ mod tests {
             TrackedContent::Whole,
             "m"
         ));
-    }
-
-    #[test]
-    fn the_agent_manifest_migrates_the_old_scope_files() {
-        let dir = tempfile::tempdir().unwrap();
-        let state = dir.path();
-        let skill = digest_bytes(TrackedContent::Whole, b"skill");
-        let agent = digest_bytes(TrackedContent::Whole, b"agent");
-        let mcp = digest_bytes(TrackedContent::Whole, b"mcp");
-        fs::write(
-            state.join("claude-code-global.toml"),
-            format!(
-                "version = 3\n[entries]\n\"skills/a/SKILL.md\" = \"{skill}\"\n\"agents/reviewer.md\" = \"{agent}\"\n"
-            ),
-        )
-        .unwrap();
-        fs::write(
-            state.join("claude-code-project-mcp.toml"),
-            format!("version = 3\n[projects.demo.entries]\nagentmemory = \"{mcp}\"\n"),
-        )
-        .unwrap();
-
-        let mut manifest = AgentManifest::load(state, AgentId::ClaudeCode, "demo").unwrap();
-        assert!(
-            !state.join("claude-code-global.toml").exists(),
-            "the migrated per-scope files are removed"
-        );
-        assert!(state.join("claude-code.toml").is_file());
-        assert!(manifest.owns_in(
-            "",
-            ManifestKind::Skill,
-            "skills/a/SKILL.md",
-            TrackedContent::Whole,
-            "skill"
-        ));
-        assert!(manifest.owns_in(
-            "",
-            ManifestKind::Agent,
-            "agents/reviewer.md",
-            TrackedContent::Whole,
-            "agent"
-        ));
-        assert!(manifest.owns_in(
-            "demo",
-            ManifestKind::Mcp,
-            "agentmemory",
-            TrackedContent::Whole,
-            "mcp"
-        ));
-
-        let path = AgentManifest::path_for_agent(state, AgentId::ClaudeCode);
-        manifest.save(&path).unwrap();
-        let text = fs::read_to_string(&path).unwrap();
-        assert!(text.contains("[global.skills]"), "{text}");
-        assert!(text.contains("[global.agents]"), "{text}");
-        assert!(text.contains("[projects.demo.mcp]"), "{text}");
-    }
-
-    #[test]
-    fn a_project_group_round_trips_without_touching_the_global_group() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("manifest.toml");
-        let mut manifest = Manifest::default();
-        manifest.record("skills/global.md", TrackedContent::Whole, "global");
-        manifest.record_in(
-            "demo",
-            "skills/project.md",
-            TrackedContent::Whole,
-            "project",
-        );
-        manifest.save(&path).unwrap();
-
-        let loaded = Manifest::load(&path).unwrap();
-        assert!(loaded.owns("skills/global.md", TrackedContent::Whole, "global"));
-        assert!(loaded.owns_in(
-            "demo",
-            "skills/project.md",
-            TrackedContent::Whole,
-            "project"
-        ));
-        assert!(!loaded.owns_in(
-            "other",
-            "skills/project.md",
-            TrackedContent::Whole,
-            "project"
-        ));
-        assert!(!loaded.owns("skills/project.md", TrackedContent::Whole, "project"));
     }
 
     #[test]

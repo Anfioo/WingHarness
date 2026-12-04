@@ -246,20 +246,6 @@ fn status_impl(dir: &Path) -> Result<AgentSyncStatus, AgentSyncError> {
         global.remote = repo.remote.clone();
     }
 
-    // `projects/*.local.json` is the durable copy of the registry. If the
-    // global ledger was lost or reset (for example by an older build), recover
-    // the projects instead of showing an empty registry.
-    let mut repaired = false;
-    for record in assets::local::read_project_records(dir) {
-        if !global.projects.iter().any(|known| known.id == record.id) {
-            global.projects.push(record);
-            repaired = true;
-        }
-    }
-    if repaired {
-        save_global(dir, &global)?;
-    }
-
     let assets = if repo.initialized {
         assets::meta::list_summaries(&store)?.len()
     } else {
@@ -873,36 +859,6 @@ mod tests {
         assert_eq!(saved.id, "demo");
         assert_eq!(saved.name, "demo");
         assert!(dir.join("projects").join("demo.local.json").is_file());
-
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_lost_global_ledger_recovers_projects_from_their_records() {
-        let dir = scratch_dir();
-        fs::create_dir_all(&dir).unwrap();
-        let project = ProjectRecord {
-            id: String::new(),
-            name: String::new(),
-            root: dir.join("Demo").display().to_string(),
-            updated_at: 0,
-        };
-        project_save_impl(&dir, &project).unwrap();
-        fs::remove_file(dir.join("global.local.json")).unwrap();
-
-        let status = status_impl(&dir).unwrap();
-        assert_eq!(
-            status.global.projects.len(),
-            1,
-            "{:?}",
-            status.global.projects
-        );
-        assert_eq!(status.global.projects[0].id, "demo");
-        assert_eq!(status.global.projects[0].root, project.root);
-        assert!(
-            dir.join("global.local.json").is_file(),
-            "the ledger self-heals"
-        );
 
         let _ = fs::remove_dir_all(&dir);
     }

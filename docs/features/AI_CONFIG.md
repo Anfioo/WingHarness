@@ -210,10 +210,8 @@ version, content digest, and one target per `(agent, scope, projectId, path,
 form)`. An install only adds or updates the targets it wrote; a target it did
 not touch stays in the ledger (removing a target is an explicit uninstall).
 The manifest under `state/` is the deletion authority; `installMap` is the
-per-asset ledger. Its version 3 shape groups project entries by project id; a
-version 2 flat manifest is migrated into the first project that touches it,
-while any newer or unknown version is an error rather than a silent empty
-ledger. The status response re-checks every target against the disk
+per-asset ledger. Version 4 is the only accepted shape; any other version is a
+clear error rather than a silent empty ledger. The status response re-checks every target against the disk
 and the panel shows `ok` / `modified` / `missing`, plus a `target removed`
 marker for a target whose agent is no longer selected. That check is read-only:
 it never deletes or rewrites anything.
@@ -310,8 +308,8 @@ A `whole:` value covers the entire file the app wrote; `region:` covers only
 the managed block between `<!-- shaic:begin -->` and `<!-- shaic:end -->` in a
 shared file. MCP entries are keyed by server name and hash the redacted server
 object (env removed). Uninstall uses these digests to prove the app wrote the
-file and that it was not edited since. The previous version 2 and 3 files are
-migrated into this shape on first access. The asset, version, destination path
+file and that it was not edited since. Only this shape is read; an older file
+is an error and can simply be removed. The asset, version, destination path
 and project id live in `global.local.json.installMap`, not here.
 
 `sourceMap` records where each asset was discovered: per source an `agent`,

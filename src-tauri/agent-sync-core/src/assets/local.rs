@@ -13,8 +13,8 @@ use std::io::Write;
 use std::path::Path;
 
 use crate::assets::{
-    AgentSyncError, AgentSyncErrorCode, GlobalLocal, InstalledSelection, ProjectLocal,
-    ProjectRecord, Result, ScheduleSettings,
+    AgentSyncError, AgentSyncErrorCode, GlobalLocal, InstalledSelection, ProjectLocal, Result,
+    ScheduleSettings,
 };
 
 /// The project-local file name. Callers pass the full path; this is the name
@@ -193,51 +193,6 @@ pub fn read_project(path: &Path) -> Result<ProjectLocal> {
 /// written by an actual install.
 pub fn write_project_record_atomic(path: &Path, value: &ProjectLocal) -> Result<()> {
     write_json_atomic(path, value)
-}
-
-/// Recover the project registry from `<agent-sync dir>/projects/*.local.json`.
-///
-/// `global.local.json` is the primary registry, but the per-project records
-/// are the durable copy. If the global file is lost or reset, the project tab
-/// and install-target resolution can still find the projects instead of
-/// silently losing them. A damaged record is skipped and left in place.
-pub fn read_project_records(dir: &Path) -> Vec<ProjectRecord> {
-    let projects_dir = dir.join("projects");
-    let entries = match fs::read_dir(&projects_dir) {
-        Ok(entries) => entries,
-        Err(_) => return Vec::new(),
-    };
-
-    let mut records = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        let Some(id) = name.strip_suffix(".local.json") else {
-            continue;
-        };
-        let Ok(state) = read_project(&path) else {
-            eprintln!(
-                "agent-sync: ignoring unreadable project record {}",
-                path.display()
-            );
-            continue;
-        };
-        let record_id = if state.project_id.is_empty() {
-            id.to_string()
-        } else {
-            state.project_id
-        };
-        records.push(ProjectRecord {
-            name: record_id.clone(),
-            id: record_id,
-            root: state.project_root,
-            updated_at: 0,
-        });
-    }
-    records.sort_by(|left, right| left.id.cmp(&right.id));
-    records
 }
 
 /// Write the project-local file, first making sure git does not track it.

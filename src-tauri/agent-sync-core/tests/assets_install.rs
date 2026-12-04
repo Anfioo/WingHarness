@@ -213,7 +213,7 @@ fn directory_skill_is_copied_file_by_file_and_recorded() {
             .contains("Search well.")
     );
 
-    let manifest = AgentManifest::load(&state, AgentId::ClaudeCode, "").unwrap();
+    let manifest = AgentManifest::load(&state, AgentId::ClaudeCode).unwrap();
     assert!(manifest.owns_in(
         "",
         ManifestKind::Skill,
@@ -643,7 +643,7 @@ fn write_and_delete_asset_tree_only_touch_what_the_manifest_owns() {
     fs::write(root.join("skills/demo/user.md"), "mine\n").unwrap();
     fs::write(root.join("skills/demo/refs/notes.md"), "edited\n").unwrap();
 
-    let manifest = AgentManifest::load(&state, AgentId::ClaudeCode, "").unwrap();
+    let manifest = AgentManifest::load(&state, AgentId::ClaudeCode).unwrap();
     let removed = writer::delete_asset_tree(
         &root,
         &state,
