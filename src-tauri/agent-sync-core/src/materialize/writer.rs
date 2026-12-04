@@ -12,7 +12,6 @@ use crate::error::{Error, Result};
 use crate::model::{AgentId, ContentForm, Scope};
 use crate::platform;
 use crate::security::path_guard;
-use crate::store::Store;
 
 pub const BEGIN_MARKER: &str = "<!-- shaic:begin -->";
 pub const END_MARKER: &str = "<!-- shaic:end -->";
@@ -175,7 +174,7 @@ pub fn classify(target: &Path, form: ContentForm, new_contents: &str) -> WriteAc
 /// through the rename) — `0o644` for agent-owned content, `0o600` for
 /// anything that might hold a resolved credential — narrowed by
 /// `never_loosen` against whatever the file already has.
-pub(super) fn write_atomic(
+pub(crate) fn write_atomic(
     root: &Path,
     target: &Path,
     final_contents: &str,
@@ -278,12 +277,16 @@ pub fn write_asset_tree(
     root: &Path,
     state_root: &Path,
     agent: AgentId,
-    scope: Scope,
+    _scope: Scope,
+    project_id: &str,
+    asset_type: crate::assets::AssetKind,
     relative_dir: &Path,
     files: &[(String, Vec<u8>)],
 ) -> crate::assets::Result<Vec<WrittenFile>> {
-    let manifest_path = Manifest::path_for_root(state_root, agent, scope);
-    let mut manifest = Manifest::load(&manifest_path);
+    let manifest_path = AgentManifest::path_for_agent(state_root, agent);
+    let mut manifest = AgentManifest::load(state_root, agent)
+        .map_err(|error| map_write_error("loading the manifest", error))?;
+    let kind = ManifestKind::for_asset(asset_type);
     let mut written = Vec::new();
     let mut failure = None;
 
@@ -312,7 +315,7 @@ pub fn write_asset_tree(
             break;
         }
         let key = slash_path(&relative_dir.join(relative));
-        manifest.record_bytes(&key, TrackedContent::Whole, bytes);
+        manifest.record_bytes_in(project_id, kind, &key, TrackedContent::Whole, bytes);
         written.push(WrittenFile {
             path: key,
             digest: content_digest(bytes),
@@ -341,14 +344,16 @@ pub fn write_asset_tree(
 pub fn delete_asset_tree(
     root: &Path,
     _state_root: &Path,
+    project_id: &str,
+    kind: ManifestKind,
     relative_dir: &Path,
-    manifest: &Manifest,
+    manifest: &AgentManifest,
 ) -> crate::assets::Result<Vec<String>> {
     let prefix = format!("{}/", slash_path(relative_dir));
     let mut removed = Vec::new();
     let mut affected_dirs: Vec<PathBuf> = Vec::new();
 
-    for key in manifest.tracked_paths() {
+    for key in manifest.tracked_paths_in(project_id, kind) {
         let Some(relative) = key.strip_prefix(&prefix) else {
             continue;
         };
@@ -361,7 +366,7 @@ pub fn delete_asset_tree(
             })?;
         match fs::read(&target) {
             Ok(bytes) => {
-                if !manifest.owns_bytes(key, TrackedContent::Whole, &bytes) {
+                if !manifest.owns_bytes_in(project_id, kind, key, TrackedContent::Whole, &bytes) {
                     continue;
                 }
                 fs::remove_file(&target).map_err(|source| {
@@ -518,26 +523,19 @@ fn is_recognized_digest(raw: &str) -> bool {
         })
 }
 
-/// Current manifest format. Bumped whenever an entry's *meaning* changes, so
-/// the reader can tell "written by a shaic that meant something else" apart
-/// from "written by this one" instead of misreading old data as current.
+/// Current manifest format. This is the only format this build reads or
+/// writes; there is no older-version fallback.
 const MANIFEST_VERSION: u32 = 2;
 
 /// Per-machine record of what shaic itself last wrote, keyed by relative path
 /// (or, for MCP, by server name), so a rename/removal can be told apart from
-/// a hand-authored file with the same name. Lives under `Store::state_dir()`
-/// — never inside the git-tracked store, never synced.
+/// a hand-authored file with the same name. Lives under the agent-sync state
+/// root — never inside the git-tracked store, never synced.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Manifest {
-    /// See `MANIFEST_VERSION`. `#[serde(default)]` (to 0) so a v1 manifest,
-    /// which had no such field, parses and is then rejected by `load` as
-    /// "older format" rather than failing to deserialize at all.
-    #[serde(default)]
+    /// See `MANIFEST_VERSION`.
     version: u32,
-    /// Relative path -> `digest(...)`. A `String` rather than v1's `i64`,
-    /// which existed only to squeeze a `u64` hash through TOML's signed
-    /// integer type.
-    #[serde(default)]
+    /// Relative path -> `digest(...)`.
     entries: BTreeMap<String, String>,
 }
 
@@ -551,13 +549,8 @@ impl Default for Manifest {
 }
 
 impl Manifest {
-    pub fn path_for(agent: AgentId, scope: Scope) -> PathBuf {
-        Self::path_for_root(&Store::state_dir(), agent, scope)
-    }
-
     /// The manifest file under an explicit state root. The v2 asset engine
-    /// keeps its provenance under `<data dir>/agent-sync/state` rather than
-    /// the v1 `~/.shaic/state`, and must never mix the two.
+    /// keeps its provenance under `<data dir>/agent-sync/state`.
     pub fn path_for_root(state_root: &Path, agent: AgentId, scope: Scope) -> PathBuf {
         state_root.join(format!("{}-{:?}.toml", agent.as_str(), scope).to_lowercase())
     }
@@ -566,40 +559,57 @@ impl Manifest {
     /// than file path — same provenance mechanism (record a content hash,
     /// only ever delete what's still exactly what shaic last wrote), applied
     /// to JSON object keys within one shared file instead of whole files.
-    pub fn mcp_path_for(agent: AgentId, scope: Scope) -> PathBuf {
-        Store::state_dir().join(format!("{}-{:?}-mcp.toml", agent.as_str(), scope).to_lowercase())
+    pub fn mcp_path_for_root(state_root: &Path, agent: AgentId, scope: Scope) -> PathBuf {
+        state_root.join(format!("{}-{:?}-mcp.toml", agent.as_str(), scope).to_lowercase())
     }
 
-    /// Load, degrading to an empty manifest for anything this build can't
-    /// read with confidence: a missing file, an unparseable one (a crash or
-    /// full disk mid-write), or one written in a different format version.
+    /// Load a v2 manifest. A missing file is an empty manifest (a fresh
+    /// machine; nothing was written yet, so every path is untracked and
+    /// nothing can be deleted). A file that exists but is unreadable, fails to
+    /// parse, or declares another version is an error: this build never reads
+    /// an older format as if it were current.
     ///
-    /// Empty is always the safe degradation, and that property is worth
-    /// stating plainly because everything else here depends on it: an empty
-    /// manifest makes every path look *untracked*, and untracked means shaic
-    /// refuses to delete it. Losing the manifest can therefore only ever
-    /// leave stale files behind — it can never cause a deletion.
-    ///
-    /// Migration from v1 (`i64` `DefaultHasher` values, no `version` field)
-    /// is exactly that degradation: those entries are unreadable as digests,
-    /// so every path a v1 manifest tracked becomes untracked. The user may
-    /// have to remove one generation of orphaned agent files by hand; in
-    /// exchange, no upgrade path can ever delete a file shaic didn't write.
-    /// Individual entries whose digest shape isn't recognized are dropped for
-    /// the same reason, rather than lingering forever unmatched.
-    pub fn load(path: &Path) -> Manifest {
-        let parsed: Option<Manifest> = fs::read_to_string(path)
-            .ok()
-            .and_then(|raw| toml::from_str(&raw).ok());
-        match parsed {
-            Some(mut manifest) if manifest.version == MANIFEST_VERSION => {
-                manifest
-                    .entries
-                    .retain(|_, digest| is_recognized_digest(digest));
-                manifest
+    /// Individual entries whose digest shape isn't recognized are still
+    /// dropped, which is the conservative direction: an unrecognized entry
+    /// makes the path untracked and therefore undeletable, never the reverse.
+    pub fn load(path: &Path) -> Result<Manifest> {
+        let raw = match fs::read_to_string(path) {
+            Ok(raw) => raw,
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Manifest::default());
             }
-            _ => Manifest::default(),
+            Err(source) => {
+                return Err(Error::Io {
+                    path: path.to_path_buf(),
+                    source,
+                });
+            }
+        };
+        let mut manifest: Manifest = toml::from_str(&raw).map_err(|error| {
+            Error::Config(format!(
+                "{}: not a v{MANIFEST_VERSION} agent-sync manifest: {error}",
+                path.display()
+            ))
+        })?;
+        if manifest.version != MANIFEST_VERSION {
+            return Err(Error::Config(format!(
+                "{}: manifest version {}; this build only reads version {MANIFEST_VERSION}",
+                path.display(),
+                manifest.version
+            )));
         }
+        manifest
+            .entries
+            .retain(|_, digest| is_recognized_digest(digest));
+        Ok(manifest)
+    }
+
+    /// Discovery-only variant of [`Manifest::load`]. The `Agent` discovery
+    /// trait cannot return an error, and treating an unreadable manifest as
+    /// "no provenance" can only make a file look unowned — it never licenses a
+    /// deletion. Paths that write or delete use the strict `load` instead.
+    pub fn load_for_discovery(path: &Path) -> Manifest {
+        Self::load(path).unwrap_or_default()
     }
 
     /// Written via temp-file-then-rename so a crash or a full disk mid-write
@@ -663,7 +673,12 @@ impl Manifest {
     }
 
     /// [`Manifest::owns`] for raw bytes.
-    pub fn owns_bytes(&self, relative_path: &str, tracked: TrackedContent, contents: &[u8]) -> bool {
+    pub fn owns_bytes(
+        &self,
+        relative_path: &str,
+        tracked: TrackedContent,
+        contents: &[u8],
+    ) -> bool {
         self.entries
             .get(relative_path)
             .is_some_and(|recorded| *recorded == digest_bytes(tracked, contents))
@@ -682,6 +697,252 @@ impl Manifest {
 
     pub fn tracked_paths(&self) -> impl Iterator<Item = &str> {
         self.entries.keys().map(String::as_str)
+    }
+}
+
+/// The three ownership kinds the v4 agent manifest separates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ManifestKind {
+    Skill,
+    Agent,
+    Mcp,
+}
+
+impl ManifestKind {
+    pub fn for_asset(kind: crate::assets::AssetKind) -> Self {
+        match kind {
+            crate::assets::AssetKind::Skill => ManifestKind::Skill,
+            crate::assets::AssetKind::Agent => ManifestKind::Agent,
+            crate::assets::AssetKind::Mcp => ManifestKind::Mcp,
+        }
+    }
+}
+
+/// One target's ownership entries, split by asset kind.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct ManifestBucket {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    skills: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    agents: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    mcp: BTreeMap<String, String>,
+}
+
+impl ManifestBucket {
+    fn map(&self, kind: ManifestKind) -> &BTreeMap<String, String> {
+        match kind {
+            ManifestKind::Skill => &self.skills,
+            ManifestKind::Agent => &self.agents,
+            ManifestKind::Mcp => &self.mcp,
+        }
+    }
+
+    fn map_mut(&mut self, kind: ManifestKind) -> &mut BTreeMap<String, String> {
+        match kind {
+            ManifestKind::Skill => &mut self.skills,
+            ManifestKind::Agent => &mut self.agents,
+            ManifestKind::Mcp => &mut self.mcp,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.skills.is_empty() && self.agents.is_empty() && self.mcp.is_empty()
+    }
+}
+
+/// One file per agent. Global and project ownership are sections of the same
+/// document, and each target splits skills, agents and MCP servers:
+///
+/// ```toml
+/// version = 4
+///
+/// [global.skills]
+/// "skills/x/SKILL.md" = "whole:…"
+///
+/// [global.mcp]
+/// agentmemory = "whole:…"
+///
+/// [projects.demo.skills]
+/// "skills/x/SKILL.md" = "whole:…"
+/// ```
+const AGENT_MANIFEST_VERSION: u32 = 4;
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct AgentManifest {
+    version: u32,
+    #[serde(default, skip_serializing_if = "ManifestBucket::is_empty")]
+    global: ManifestBucket,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    projects: BTreeMap<String, ManifestBucket>,
+}
+
+impl Default for AgentManifest {
+    fn default() -> Self {
+        AgentManifest {
+            version: AGENT_MANIFEST_VERSION,
+            global: ManifestBucket::default(),
+            projects: BTreeMap::new(),
+        }
+    }
+}
+
+impl AgentManifest {
+    pub fn path_for_agent(state_root: &Path, agent: AgentId) -> PathBuf {
+        state_root.join(format!("{}.toml", agent.as_str()).to_lowercase())
+    }
+
+    /// Load the single agent manifest. A missing file means nothing was
+    /// written for this agent yet; any other shape is an error.
+    pub fn load(state_root: &Path, agent: AgentId) -> Result<AgentManifest> {
+        let path = Self::path_for_agent(state_root, agent);
+        let raw = match fs::read_to_string(&path) {
+            Ok(raw) => raw,
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(AgentManifest::default());
+            }
+            Err(source) => {
+                return Err(Error::Io {
+                    path: path.clone(),
+                    source,
+                });
+            }
+        };
+        let mut manifest: AgentManifest = toml::from_str(&raw).map_err(|error| {
+            Error::Config(format!(
+                "{}: not a v{AGENT_MANIFEST_VERSION} agent manifest: {error}",
+                path.display()
+            ))
+        })?;
+        if manifest.version != AGENT_MANIFEST_VERSION {
+            return Err(Error::Config(format!(
+                "{}: manifest version {}; this build reads version {AGENT_MANIFEST_VERSION}",
+                path.display(),
+                manifest.version
+            )));
+        }
+        manifest.retain_recognized();
+        Ok(manifest)
+    }
+
+    fn bucket(&self, project_id: &str) -> Option<&ManifestBucket> {
+        if project_id.is_empty() {
+            Some(&self.global)
+        } else {
+            self.projects.get(project_id)
+        }
+    }
+
+    fn bucket_mut(&mut self, project_id: &str) -> &mut ManifestBucket {
+        if project_id.is_empty() {
+            &mut self.global
+        } else {
+            self.projects.entry(project_id.to_string()).or_default()
+        }
+    }
+
+    pub fn record_in(
+        &mut self,
+        project_id: &str,
+        kind: ManifestKind,
+        key: &str,
+        tracked: TrackedContent,
+        contents: &str,
+    ) {
+        self.record_bytes_in(project_id, kind, key, tracked, contents.as_bytes());
+    }
+
+    pub fn record_bytes_in(
+        &mut self,
+        project_id: &str,
+        kind: ManifestKind,
+        key: &str,
+        tracked: TrackedContent,
+        contents: &[u8],
+    ) {
+        self.bucket_mut(project_id)
+            .map_mut(kind)
+            .insert(key.to_string(), digest_bytes(tracked, contents));
+    }
+
+    pub fn forget_in(&mut self, project_id: &str, kind: ManifestKind, key: &str) {
+        if let Some(project) = if project_id.is_empty() {
+            Some(&mut self.global)
+        } else {
+            self.projects.get_mut(project_id)
+        } {
+            project.map_mut(kind).remove(key);
+        }
+    }
+
+    pub fn owns_in(
+        &self,
+        project_id: &str,
+        kind: ManifestKind,
+        key: &str,
+        tracked: TrackedContent,
+        contents: &str,
+    ) -> bool {
+        self.owns_bytes_in(project_id, kind, key, tracked, contents.as_bytes())
+    }
+
+    pub fn owns_bytes_in(
+        &self,
+        project_id: &str,
+        kind: ManifestKind,
+        key: &str,
+        tracked: TrackedContent,
+        contents: &[u8],
+    ) -> bool {
+        self.bucket(project_id)
+            .and_then(|bucket| bucket.map(kind).get(key))
+            .is_some_and(|recorded| *recorded == digest_bytes(tracked, contents))
+    }
+
+    pub fn tracked_paths_in(
+        &self,
+        project_id: &str,
+        kind: ManifestKind,
+    ) -> impl Iterator<Item = &str> {
+        self.bucket(project_id)
+            .into_iter()
+            .flat_map(move |bucket| bucket.map(kind).keys().map(String::as_str))
+    }
+
+    pub fn save(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|source| Error::Io {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        }
+        let toml = toml::to_string_pretty(self).map_err(|e| Error::Config(e.to_string()))?;
+        let tmp_path = path.with_file_name(format!(
+            "{}.tmp-{}",
+            path.file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("manifest"),
+            std::process::id()
+        ));
+        let result = write_private_then_rename(&tmp_path, path, &toml);
+        if result.is_err() {
+            let _ = fs::remove_file(&tmp_path);
+        }
+        result
+    }
+
+    fn retain_recognized(&mut self) {
+        let keep = |entries: &mut BTreeMap<String, String>| {
+            entries.retain(|_, digest| is_recognized_digest(digest));
+        };
+        keep(&mut self.global.skills);
+        keep(&mut self.global.agents);
+        keep(&mut self.global.mcp);
+        for project in self.projects.values_mut() {
+            keep(&mut project.skills);
+            keep(&mut project.agents);
+            keep(&mut project.mcp);
+        }
     }
 }
 
@@ -800,7 +1061,7 @@ mod tests {
         m.record("skills/a.md", TrackedContent::Whole, "content");
         m.save(&path).unwrap();
 
-        let loaded = Manifest::load(&path);
+        let loaded = Manifest::load(&path).unwrap();
         assert!(loaded.safe_to_delete("skills/a.md", "content"));
         assert_eq!(loaded.version, MANIFEST_VERSION);
     }
@@ -817,15 +1078,84 @@ mod tests {
     }
 
     #[test]
-    fn a_v1_manifest_degrades_to_untracked_rather_than_being_misread() {
-        // The whole migration contract: an older manifest must never make
-        // shaic delete something, so every path it tracked reads as untracked.
+    fn a_v1_manifest_is_rejected_with_a_clear_error() {
+        // Older manifests are not silently treated as empty: reading one is an
+        // error so the incompatible state is visible instead of guessed at.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("manifest.toml");
         fs::write(&path, "[entries]\n\"skills/a.md\" = -42\n").unwrap();
-        let loaded = Manifest::load(&path);
-        assert!(!loaded.safe_to_delete("skills/a.md", "content"));
-        assert_eq!(loaded.tracked_paths().count(), 0);
+        let error = Manifest::load(&path).unwrap_err();
+        assert!(
+            error.to_string().contains("not a v2 agent-sync manifest"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn the_agent_manifest_splits_global_project_and_kind() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path();
+        let path = AgentManifest::path_for_agent(state, AgentId::ClaudeCode);
+        let mut manifest = AgentManifest::default();
+        manifest.record_in(
+            "",
+            ManifestKind::Skill,
+            "skills/a/SKILL.md",
+            TrackedContent::Whole,
+            "a",
+        );
+        manifest.record_in(
+            "demo",
+            ManifestKind::Mcp,
+            "agentmemory",
+            TrackedContent::Whole,
+            "m",
+        );
+        manifest.save(&path).unwrap();
+
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("version = 4"), "{text}");
+        assert!(text.contains("[global.skills]"), "{text}");
+        assert!(text.contains("[projects.demo.mcp]"), "{text}");
+
+        let loaded = AgentManifest::load(state, AgentId::ClaudeCode).unwrap();
+        assert!(loaded.owns_in(
+            "",
+            ManifestKind::Skill,
+            "skills/a/SKILL.md",
+            TrackedContent::Whole,
+            "a"
+        ));
+        assert!(loaded.owns_in(
+            "demo",
+            ManifestKind::Mcp,
+            "agentmemory",
+            TrackedContent::Whole,
+            "m"
+        ));
+        assert!(!loaded.owns_in(
+            "",
+            ManifestKind::Mcp,
+            "agentmemory",
+            TrackedContent::Whole,
+            "m"
+        ));
+    }
+
+    #[test]
+    fn a_manifest_with_another_version_is_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("manifest.toml");
+        fs::write(
+            &path,
+            "version = 1\n[entries]\n\"skills/a.md\" = \"whole:abc\"\n",
+        )
+        .unwrap();
+        let error = Manifest::load(&path).unwrap_err();
+        assert!(
+            error.to_string().contains("manifest version 1"),
+            "unexpected error: {error}"
+        );
     }
 
     #[test]
@@ -837,7 +1167,7 @@ mod tests {
             "version = 2\n[entries]\n\"skills/a.md\" = \"whole:not-hex\"\n\"skills/b.md\" = \"AABB\"\n",
         )
         .unwrap();
-        let loaded = Manifest::load(&path);
+        let loaded = Manifest::load(&path).unwrap();
         assert_eq!(loaded.tracked_paths().count(), 0);
     }
 

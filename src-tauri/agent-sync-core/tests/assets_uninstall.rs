@@ -54,7 +54,7 @@ fn state_root(temp: &Path) -> PathBuf {
 
 fn asset_meta(kind: AssetKind, id: &str, entry: &str, supported: &[&str]) -> AssetMeta {
     AssetMeta {
-        schema: 1,
+        schema: meta::META_SCHEMA,
         kind,
         id: id.to_string(),
         name: id.to_string(),
@@ -64,8 +64,10 @@ fn asset_meta(kind: AssetKind, id: &str, entry: &str, supported: &[&str]) -> Ass
         deleted: false,
         content_digest: None,
         entry: Some(entry.to_string()),
+        files: Vec::new(),
+        exclude: Vec::new(),
+        include: Vec::new(),
         created_at: 0,
-        updated_at: 0,
         base_global_version: None,
         supported_agents: supported.iter().map(|agent| (*agent).to_string()).collect(),
         large_files: Vec::new(),
@@ -97,7 +99,9 @@ fn write_asset(
     }
 
     let mut meta = asset_meta(kind, id, "SKILL.md", supported);
-    meta.content_digest = Some(tree::digest_tree(root, kind, id).unwrap());
+    let collected = tree::collect_tree(root, kind, id).unwrap();
+    meta.files = collected.files;
+    meta.content_digest = Some(collected.digest);
     meta::write(root, &meta).unwrap();
     commit_all(root, &format!("add {}/{}", meta::kind_key(kind), id));
     meta
@@ -454,8 +458,9 @@ fn assets_uninstall_pull_waits_for_confirmation_before_writing() {
         .unwrap()
         .unwrap();
     updated_meta.version = "0.0.2".to_string();
-    updated_meta.content_digest =
-        Some(tree::digest_tree(&other, AssetKind::Skill, "web-search").unwrap());
+    let collected = tree::collect_tree(&other, AssetKind::Skill, "web-search").unwrap();
+    updated_meta.files = collected.files;
+    updated_meta.content_digest = Some(collected.digest);
     meta::write(&other, &updated_meta).unwrap();
     commit_all(&other, "update web-search");
     git(&other, &["push", "-q"]);
@@ -650,8 +655,9 @@ fn assets_uninstall_pull_blocks_an_incoming_secret_before_materializing() {
         .unwrap()
         .unwrap();
     updated_meta.version = "0.0.2".to_string();
-    updated_meta.content_digest =
-        Some(tree::digest_tree(&other, AssetKind::Skill, "web-search").unwrap());
+    let collected = tree::collect_tree(&other, AssetKind::Skill, "web-search").unwrap();
+    updated_meta.files = collected.files;
+    updated_meta.content_digest = Some(collected.digest);
     meta::write(&other, &updated_meta).unwrap();
     commit_all(&other, "add a credential by mistake");
     git(&other, &["push", "-q"]);

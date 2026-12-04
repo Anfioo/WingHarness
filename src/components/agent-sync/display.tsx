@@ -1,0 +1,381 @@
+// Shared display atoms for the AI config sync page: kind, state, scan status,
+// decision and file-change badges, agent labels and truncating paths.
+//
+// Every tab renders the same vocabulary through these components, so a state
+// keeps one colour and one shape across the asset workspace, the install
+// dialog, the decision tab and the installed list.
+
+import { Bot, Check, Copy, Plug, Sparkles, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import type {
+  AssetKind,
+  AssetState,
+  ScanDecision,
+  ScanFileStatus,
+  ScanIndexStatus,
+} from "@/commands";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useAppTranslation } from "@/hooks/use-app-translation";
+import { cn } from "@/lib/utils";
+
+export type Tone = "emerald" | "amber" | "sky" | "destructive" | "muted";
+
+const TONE_DOT: Record<Tone, string> = {
+  emerald: "bg-emerald-500",
+  amber: "bg-amber-500",
+  sky: "bg-sky-500",
+  destructive: "bg-destructive",
+  muted: "bg-muted-foreground/60",
+};
+
+const TONE_BADGE: Record<Tone, string> = {
+  emerald: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  amber: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  sky: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400",
+  destructive: "border-destructive/30 bg-destructive/10 text-destructive",
+  muted: "border-border bg-muted/40 text-muted-foreground",
+};
+
+export const KIND_ORDER: AssetKind[] = ["skill", "mcp", "agent"];
+
+export const KIND_KEYS: Record<AssetKind, string> = {
+  skill: "agent-sync.assets.kind.skill",
+  mcp: "agent-sync.assets.kind.mcp",
+  agent: "agent-sync.assets.kind.agent",
+};
+
+const KIND_ICONS: Record<AssetKind, LucideIcon> = {
+  skill: Sparkles,
+  mcp: Plug,
+  agent: Bot,
+};
+
+const STATE_KEYS: Record<AssetState, string> = {
+  ready: "agent-sync.assets.state.ready",
+  pending: "agent-sync.assets.state.pending",
+  deleted: "agent-sync.assets.state.deleted",
+  local_changes: "agent-sync.assets.state.localChanges",
+};
+
+const STATE_TONES: Record<AssetState, Tone> = {
+  ready: "emerald",
+  pending: "amber",
+  deleted: "destructive",
+  local_changes: "sky",
+};
+
+const SCAN_STATUS_KEYS: Record<ScanIndexStatus, string> = {
+  new: "agent-sync.scan.status.new",
+  changed: "agent-sync.scan.status.changed",
+  unchanged: "agent-sync.scan.status.unchanged",
+  conflict: "agent-sync.scan.status.conflict",
+  removed: "agent-sync.scan.status.removed",
+};
+
+const SCAN_STATUS_TONES: Record<ScanIndexStatus, Tone> = {
+  new: "emerald",
+  changed: "sky",
+  conflict: "destructive",
+  unchanged: "muted",
+  removed: "amber",
+};
+
+export const DECISION_KEYS: Record<ScanDecision, string> = {
+  pending: "agent-sync.decision.pending",
+  imported: "agent-sync.decision.imported",
+  ignore: "agent-sync.decision.ignored",
+};
+
+const DECISION_TONES: Record<ScanDecision, Tone> = {
+  pending: "muted",
+  imported: "emerald",
+  ignore: "muted",
+};
+
+const CHANGE_KEYS: Record<ScanFileStatus, string> = {
+  added: "agent-sync.decision.change.added",
+  modified: "agent-sync.decision.change.modified",
+  removed: "agent-sync.decision.change.removed",
+  unchanged: "agent-sync.decision.change.unchanged",
+};
+
+const CHANGE_TONES: Record<ScanFileStatus, Tone> = {
+  added: "emerald",
+  modified: "sky",
+  removed: "destructive",
+  unchanged: "muted",
+};
+
+/** A small uppercase section label used inside the inspectors. */
+export function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <h3 className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
+      {children}
+    </h3>
+  );
+}
+
+/** A toggleable filter chip with an optional count. */
+export function FilterChip({
+  active,
+  count,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  count?: number;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors",
+        active
+          ? "border-primary/40 bg-primary/10 text-foreground"
+          : "border-border text-muted-foreground hover:bg-accent/40"
+      )}
+    >
+      {children}
+      {typeof count === "number" && <span className="tabular-nums opacity-70">{count}</span>}
+    </button>
+  );
+}
+
+/** Display names for the agent ids the engine catalogs. */
+export const AGENT_NAMES: Record<string, string> = {
+  "claude-code": "Claude Code",
+  cursor: "Cursor",
+  windsurf: "Windsurf",
+  copilot: "GitHub Copilot",
+  codex: "Codex",
+  opencode: "OpenCode",
+  gemini: "Gemini CLI",
+  antigravity: "Antigravity",
+  cline: "Cline",
+};
+
+export const AGENT_IDS = Object.keys(AGENT_NAMES);
+
+export function agentLabel(agent: string): string {
+  return AGENT_NAMES[agent] ?? agent;
+}
+
+/** A one-line tone pill with a dot; the page's single state vocabulary. */
+export function ToneBadge({
+  tone,
+  children,
+  className,
+}: {
+  tone: Tone;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+        TONE_BADGE[tone],
+        className
+      )}
+    >
+      <span className={cn("size-1.5 rounded-full", TONE_DOT[tone])} />
+      {children}
+    </span>
+  );
+}
+
+export function StateBadge({ state, className }: { state: AssetState; className?: string }) {
+  const { t } = useAppTranslation();
+  return (
+    <ToneBadge tone={STATE_TONES[state]} className={className}>
+      {t(STATE_KEYS[state])}
+    </ToneBadge>
+  );
+}
+
+export function ScanStatusBadge({
+  status,
+  className,
+}: {
+  status: ScanIndexStatus;
+  className?: string;
+}) {
+  const { t } = useAppTranslation();
+  return (
+    <ToneBadge tone={SCAN_STATUS_TONES[status]} className={className}>
+      {t(SCAN_STATUS_KEYS[status])}
+    </ToneBadge>
+  );
+}
+
+export function DecisionBadge({
+  decision,
+  className,
+}: {
+  decision: ScanDecision;
+  className?: string;
+}) {
+  const { t } = useAppTranslation();
+  return (
+    <ToneBadge tone={DECISION_TONES[decision]} className={className}>
+      {t(DECISION_KEYS[decision])}
+    </ToneBadge>
+  );
+}
+
+export function ChangeBadge({ status, className }: { status: ScanFileStatus; className?: string }) {
+  const { t } = useAppTranslation();
+  if (status === "unchanged") {
+    return (
+      <span className={cn("text-muted-foreground text-xs", className)}>
+        {t(CHANGE_KEYS[status])}
+      </span>
+    );
+  }
+  return (
+    <ToneBadge tone={CHANGE_TONES[status]} className={className}>
+      {t(CHANGE_KEYS[status])}
+    </ToneBadge>
+  );
+}
+
+export function KindIcon({ kind, className }: { kind: AssetKind; className?: string }) {
+  const Icon = KIND_ICONS[kind];
+  return (
+    <span
+      className={cn(
+        "bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md",
+        className
+      )}
+    >
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
+export function KindBadge({ kind, className }: { kind: AssetKind; className?: string }) {
+  const { t } = useAppTranslation();
+  const Icon = KIND_ICONS[kind];
+  return (
+    <span
+      className={cn(
+        "border-border bg-background text-muted-foreground inline-flex w-fit shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium",
+        className
+      )}
+    >
+      <Icon className="size-3" />
+      {t(KIND_KEYS[kind])}
+    </span>
+  );
+}
+
+function agentMark(agent: string): string {
+  const name = agentLabel(agent).replace(/[^A-Za-z]/g, "");
+  return (name.slice(0, 2) || agent.slice(0, 2)).toUpperCase();
+}
+
+/** An agent's display name with a neutral monogram, never the raw id alone. */
+export function AgentChip({ agent, className }: { agent: string; className?: string }) {
+  return (
+    <span
+      title={agent}
+      className={cn(
+        "border-border bg-background inline-flex w-fit max-w-full shrink-0 items-center gap-1.5 rounded-md border py-0.5 pr-1.5 pl-0.5 text-xs",
+        className
+      )}
+    >
+      <span className="bg-secondary text-secondary-foreground flex size-4 shrink-0 items-center justify-center rounded text-[9px] font-semibold">
+        {agentMark(agent)}
+      </span>
+      <span className="truncate">{agentLabel(agent)}</span>
+    </span>
+  );
+}
+
+export function formatTime(value: number, language: string): string {
+  if (!value) return "—";
+  // The backend reports Unix seconds, not milliseconds.
+  const date = new Date(value * 1000);
+  try {
+    return date.toLocaleString(language);
+  } catch {
+    return date.toLocaleString();
+  }
+}
+
+/** Shortens a long path in the middle, keeping both the root hint and the leaf. */
+export function shortenMiddle(value: string, max = 72): string {
+  if (value.length <= max) return value;
+  const head = Math.ceil((max - 1) / 2);
+  const tail = Math.floor((max - 1) / 2);
+  return `${value.slice(0, head)}…${value.slice(-tail)}`;
+}
+
+/** The last path segment, for a compact repository or project label. */
+export function baseName(value: string): string {
+  return value.split(/[\\/]/).filter(Boolean).pop() ?? value;
+}
+
+export type PathTextProps = {
+  path: string;
+  /** Characters kept before the middle ellipsis. */
+  maxLength?: number;
+  copyable?: boolean;
+  className?: string;
+};
+
+/**
+ * A path on one line: middle ellipsis, the full value in a tooltip and an
+ * optional copy button. Never `break-all` a path into a paragraph.
+ */
+export function PathText({ path, maxLength = 72, copyable = false, className }: PathTextProps) {
+  const { t } = useAppTranslation();
+  const [copied, setCopied] = useState(false);
+  const short = shortenMiddle(path, maxLength);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(path);
+      setCopied(true);
+      toast.success(t("agent-sync.common.pathCopied"));
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard access can be refused; the tooltip still carries the path.
+    }
+  };
+
+  return (
+    <span className={cn("inline-flex max-w-full min-w-0 items-center gap-1", className)}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            aria-label={path}
+            className="text-muted-foreground min-w-0 cursor-default truncate font-mono text-xs"
+          >
+            {short}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-md font-mono break-all">
+          {path}
+        </TooltipContent>
+      </Tooltip>
+      {copyable && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground shrink-0"
+          aria-label={t("agent-sync.common.copy")}
+          title={t("agent-sync.common.copy")}
+          onClick={() => void copy()}
+        >
+          {copied ? <Check /> : <Copy />}
+        </Button>
+      )}
+    </span>
+  );
+}

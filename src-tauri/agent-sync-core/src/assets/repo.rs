@@ -25,18 +25,10 @@ const STORE_SCHEMA: u32 = 2;
 const STORE_KIND: &str = "agent-sync-store";
 const INITIAL_COMMIT_MESSAGE: &str = "chore: initialize agent-sync store";
 
-/// The built-in ignores every store carries. Kept small and explicit: the
-/// checker is the real backstop, this only keeps obvious secrets and
-/// machine-local directories out of a history the user may publish.
-const DEFAULT_IGNORES: &[&str] = &[
-    ".env",
-    ".env.*",
-    "*.pem",
-    "*.key",
-    "id_rsa*",
-    ".DS_Store",
-    "node_modules/",
-];
+/// Byte fidelity: git must never normalise line endings in a store, or the
+/// recorded file digests would stop matching the checkout on another machine.
+pub(crate) const GITATTRIBUTES_FILE: &str = ".gitattributes";
+const GITATTRIBUTES_CONTENT: &str = "* -text\n";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Marker {
@@ -111,6 +103,21 @@ fn load_marker(root: &Path) -> Result<Option<Marker>> {
 }
 
 fn write_marker(root: &Path) -> Result<()> {
+    write_marker_at(root)
+}
+
+/// Write the marker and the byte-fidelity layout files of a fresh store.
+///
+/// The project stores are created inside a detached worktree of the main
+/// repository and then committed as an orphan branch, so they need exactly the
+/// same two files (and no third) a `repo::init` store starts with.
+pub(crate) fn write_fresh_layout(root: &Path) -> Result<()> {
+    write_marker_at(root)?;
+    prepare_new_layout(root)?;
+    Ok(())
+}
+
+fn write_marker_at(root: &Path) -> Result<()> {
     let marker = Marker {
         schema: STORE_SCHEMA,
         kind: STORE_KIND.to_string(),
@@ -129,38 +136,38 @@ fn write_marker(root: &Path) -> Result<()> {
     })
 }
 
-/// Append any missing default ignore lines. Returns `true` when the file
-/// changed.
-fn ensure_gitignore(root: &Path) -> Result<bool> {
-    let path = root.join(".gitignore");
-    let mut content = match fs::read_to_string(&path) {
-        Ok(content) => content,
-        Err(source) if source.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(source) => {
-            return Err(internal(format!(
-                "cannot read {}: {source}",
-                path.display()
-            )));
-        }
-    };
-    let mut changed = false;
-    for line in DEFAULT_IGNORES {
-        if content.lines().any(|existing| existing.trim() == *line) {
-            continue;
-        }
-        if !content.is_empty() && !content.ends_with('\n') {
-            content.push('\n');
-        }
-        content.push_str(line);
-        content.push('\n');
-        changed = true;
+/// Create the files a brand-new store needs. Existing stores are never
+/// rewritten: a store with a different layout is rejected by
+/// [`validate_layout`] instead of being migrated.
+fn prepare_new_layout(root: &Path) -> Result<()> {
+    let attributes = root.join(GITATTRIBUTES_FILE);
+    if !attributes.is_file() {
+        fs::write(&attributes, GITATTRIBUTES_CONTENT).map_err(|source| {
+            internal(format!("cannot write {}: {source}", attributes.display()))
+        })?;
     }
-    if changed || !path.is_file() {
-        fs::write(&path, content)
-            .map_err(|source| internal(format!("cannot write {}: {source}", path.display())))?;
-        changed = true;
+    git_ok(root, &["config", "core.autocrlf", "false"])?;
+    Ok(())
+}
+
+/// Require the current store layout: no `.gitignore`, and a `.gitattributes`
+/// that keeps bytes unchanged. An older layout is an error, never a silent
+/// migration.
+fn validate_layout(root: &Path) -> Result<()> {
+    if root.join(".gitignore").is_file() {
+        return Err(schema_unsupported(format!(
+            "{} contains a .gitignore; this build only opens agent-sync stores without one — create a new store or clone a current one",
+            root.display()
+        )));
     }
-    Ok(changed)
+    if !root.join(GITATTRIBUTES_FILE).is_file() {
+        return Err(schema_unsupported(format!(
+            "{} is missing {}; this build only opens current agent-sync stores — create a new store or clone one",
+            root.display(),
+            GITATTRIBUTES_FILE
+        )));
+    }
+    Ok(())
 }
 
 fn run_git(root: &Path, args: &[&str]) -> std::io::Result<std::process::Output> {
@@ -219,9 +226,9 @@ fn has_staged_changes(root: &Path) -> Result<bool> {
 }
 
 fn commit_initial(root: &Path) -> Result<()> {
-    git_ok(root, &["add", "--", MARKER_FILE, ".gitignore"])?;
-    // A clone can already contain an identical `.gitignore`; there is then
-    // nothing to record beyond the marker we just wrote, but guard anyway.
+    git_ok(root, &["add", "-f", "--", MARKER_FILE, GITATTRIBUTES_FILE])?;
+    // A clone can already contain identical files; there is then nothing to
+    // record beyond the marker we just wrote, but guard anyway.
     if !has_staged_changes(root)? {
         return Ok(());
     }
@@ -243,7 +250,7 @@ pub(crate) fn ensure_openable(root: &Path) -> Result<()> {
         ));
     }
     match load_marker(root)? {
-        Some(_) => Ok(()),
+        Some(_) => validate_layout(root),
         None => Err(schema_unsupported(format!(
             "{} has a git repository but no {MARKER_FILE}; create a new store or clone an existing one",
             root.display()
@@ -253,10 +260,11 @@ pub(crate) fn ensure_openable(root: &Path) -> Result<()> {
 
 /// Initialize or clone the store at `root`.
 ///
-/// - a repository with a valid v2 marker is reused as-is;
-/// - a repository with a missing or v1 marker is refused, never migrated;
+/// - a repository with a valid v2 marker and current layout is reused as-is;
+/// - a repository with a missing or v1 marker, or an older layout, is refused,
+///   never migrated;
 /// - otherwise `remote` selects `git clone`, no remote selects `git init`,
-///   followed by the marker, `.gitignore`, the initial commit and a push.
+///   followed by the marker, `.gitattributes`, the initial commit and a push.
 pub fn init(root: &Path, remote: Option<&str>) -> Result<RepoStatus> {
     if let Some(url) = remote {
         git::validate_remote_url(url).map_err(|error| {
@@ -269,8 +277,15 @@ pub fn init(root: &Path, remote: Option<&str>) -> Result<RepoStatus> {
 
     if root.join(".git").exists() {
         // Reuse only a correct v2 store; `load_marker` refuses v1 and any
-        // other schema, which is exactly what Q4 asks for.
-        load_marker(root)?;
+        // other schema, and `validate_layout` refuses an older layout.
+        if load_marker(root)?.is_none() {
+            return Err(schema_unsupported(format!(
+                "{} has a git repository but no {MARKER_FILE}; create a new store or clone an existing one",
+                root.display()
+            )));
+        }
+        validate_layout(root)?;
+        ensure_identity(root);
         return status(root);
     }
 
@@ -291,8 +306,11 @@ pub fn init(root: &Path, remote: Option<&str>) -> Result<RepoStatus> {
         git::clone(url, root)
             .map_err(|error| map_store_error(error, "cloning the agent-sync store"))?;
         // A cloned store may already be initialized: keep its marker and
-        // history untouched instead of adding an initial commit on top.
+        // history untouched instead of adding an initial commit on top. Its
+        // layout must already be current.
         if load_marker(root)?.is_some() {
+            validate_layout(root)?;
+            ensure_identity(root);
             return status(root);
         }
     } else {
@@ -307,7 +325,7 @@ pub fn init(root: &Path, remote: Option<&str>) -> Result<RepoStatus> {
     }
 
     write_marker(root)?;
-    ensure_gitignore(root)?;
+    prepare_new_layout(root)?;
     ensure_identity(root);
     commit_initial(root)?;
 
@@ -327,9 +345,11 @@ pub fn init(root: &Path, remote: Option<&str>) -> Result<RepoStatus> {
     status(root)
 }
 
-/// Open an initialized store, refusing anything that is not schema 2.
+/// Open an initialized store, refusing anything that is not schema 2 with the
+/// current layout. Nothing is migrated.
 pub fn open(root: &Path) -> Result<RepoStatus> {
     ensure_openable(root)?;
+    ensure_identity(root);
     status(root)
 }
 
@@ -355,6 +375,7 @@ pub fn status(root: &Path) -> Result<RepoStatus> {
             root.display()
         )));
     }
+    validate_layout(root)?;
 
     let remote = git::origin_url(root)
         .ok()

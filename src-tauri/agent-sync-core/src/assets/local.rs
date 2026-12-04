@@ -2,16 +2,15 @@
 //! project's `.agent-sync.local.json`.
 //!
 //! Both files are machine-local JSON. They are written atomically (same-
-//! directory temp file, `sync_all`, rename). A file that cannot be parsed is
-//! moved aside as `.bak-<unix seconds>` and the caller gets the defaults, so a
-//! half-written file never wedges the page. The project file additionally
+//! directory temp file, `sync_all`, rename). Only a missing file falls back to
+//! the defaults; a present-but-unreadable or old-format file is a clear error
+//! and is left in place for the user to inspect. The project file additionally
 //! refuses to be written into version control: it is ignored through the
 //! project's `.gitignore` only when git does not already track it.
 
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::assets::{
     AgentSyncError, AgentSyncErrorCode, GlobalLocal, InstalledSelection, ProjectLocal, Result,
@@ -22,17 +21,13 @@ use crate::assets::{
 /// git commands and the `.gitignore` entry use.
 pub const PROJECT_LOCAL_FILE: &str = ".agent-sync.local.json";
 
-const LOCAL_SCHEMA: u32 = 1;
+/// The only local-state schema this build reads and writes. Schema 1 predates
+/// the project stores (`branch` / `worktreePath` on every project record) and
+/// is refused, never migrated.
+const LOCAL_SCHEMA: u32 = 2;
 
 fn internal(message: impl Into<String>) -> AgentSyncError {
     AgentSyncError::new(AgentSyncErrorCode::Internal, message)
-}
-
-fn now_secs() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 fn default_schedule() -> ScheduleSettings {
@@ -51,9 +46,10 @@ pub fn default_global() -> GlobalLocal {
         installed: InstalledSelection::default(),
         install_targets: Vec::new(),
         install_map: Vec::new(),
+        source_map: Vec::new(),
+        projects: Vec::new(),
         trust: Vec::new(),
         schedule: default_schedule(),
-        ignore_overrides: Vec::new(),
         last_sync: None,
     }
 }
@@ -83,40 +79,31 @@ pub fn default_project(path: &Path) -> ProjectLocal {
     }
 }
 
-/// Move a corrupt or unreadable file aside; a failure to do so must not hide
-/// the fallback.
-fn backup_corrupt(path: &Path) {
-    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-        return;
-    };
-    let mut suffix = now_secs();
-    let mut backup = path.with_file_name(format!("{name}.bak-{suffix}"));
-    while backup.exists() {
-        suffix += 1;
-        backup = path.with_file_name(format!("{name}.bak-{suffix}"));
-    }
-    let _ = fs::rename(path, &backup);
-}
-
+/// Read a machine-local JSON file. A missing file is a fresh machine and gets
+/// the defaults; a file that exists but is unreadable, unparsable, or declares
+/// another schema is a clear error. It is left in place for the user to
+/// inspect or remove, never renamed aside and never defaulted over: silently
+/// replacing old or damaged state would be exactly the format guess this build
+/// avoids.
 fn read_json_or_default<T: serde::de::DeserializeOwned>(
     path: &Path,
     default: impl FnOnce() -> T,
 ) -> Result<T> {
     match fs::read(path) {
-        Ok(bytes) => match serde_json::from_slice::<T>(&bytes) {
-            Ok(value) => Ok(value),
-            Err(_) => {
-                backup_corrupt(path);
-                Ok(default())
-            }
-        },
+        Ok(bytes) => serde_json::from_slice::<T>(&bytes).map_err(|error| {
+            AgentSyncError::new(
+                AgentSyncErrorCode::RepoSchemaUnsupported,
+                format!(
+                    "cannot parse the local state {}: {error}; this build only reads the current format — back it up and remove it to start fresh",
+                    path.display()
+                ),
+            )
+        }),
         Err(source) if source.kind() == std::io::ErrorKind::NotFound => Ok(default()),
-        Err(_) => {
-            // Fall back the same way a parse failure does: keep the page
-            // usable, preserve whatever is there for inspection.
-            backup_corrupt(path);
-            Ok(default())
-        }
+        Err(source) => Err(internal(format!(
+            "cannot read the local state {}: {source}",
+            path.display()
+        ))),
     }
 }
 
@@ -167,7 +154,18 @@ fn write_json_atomic<T: serde::Serialize>(path: &Path, value: &T) -> Result<()> 
 }
 
 pub fn read_global(path: &Path) -> Result<GlobalLocal> {
-    read_json_or_default(path, default_global)
+    let value = read_json_or_default(path, default_global)?;
+    if value.schema != LOCAL_SCHEMA {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoSchemaUnsupported,
+            format!(
+                "{} declares local schema {}; this build only reads schema {LOCAL_SCHEMA}",
+                path.display(),
+                value.schema
+            ),
+        ));
+    }
+    Ok(value)
 }
 
 pub fn write_global_atomic(path: &Path, value: &GlobalLocal) -> Result<()> {
@@ -175,7 +173,29 @@ pub fn write_global_atomic(path: &Path, value: &GlobalLocal) -> Result<()> {
 }
 
 pub fn read_project(path: &Path) -> Result<ProjectLocal> {
-    read_json_or_default(path, || default_project(path))
+    let value = read_json_or_default(path, || default_project(path))?;
+    if value.schema != LOCAL_SCHEMA {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoSchemaUnsupported,
+            format!(
+                "{} declares local schema {}; this build only reads schema {LOCAL_SCHEMA}",
+                path.display(),
+                value.schema
+            ),
+        ));
+    }
+    Ok(value)
+}
+
+/// Write one project's `projects/<id>.local.json` under the agent-sync data
+/// directory.
+///
+/// The registry used to put `.agent-sync.local.json` into the project root,
+/// which polluted the user's project. The per-project record now lives with
+/// the rest of the machine-local state, so a project directory is only ever
+/// written by an actual install.
+pub fn write_project_record_atomic(path: &Path, value: &ProjectLocal) -> Result<()> {
+    write_json_atomic(path, value)
 }
 
 /// Write the project-local file, first making sure git does not track it.

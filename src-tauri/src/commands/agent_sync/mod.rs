@@ -5,8 +5,8 @@
 //!
 //! The state owns `<data dir>/agent-sync`, which is where the engine keeps its
 //! repository clone (`repo/`), the per-machine manifest (`state/`), the last
-//! check report (`reports/`) and `global.local.json`. Nothing here writes
-//! outside that directory.
+//! check report (`reports/`), the scan index (`scan/index.json`) and
+//! `global.local.json`. Nothing here writes outside that directory.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,11 +16,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use agent_sync_core::assets::{
     self, AgentSyncError, AgentSyncErrorCode, AgentSyncStatus, AssetDetail, AssetKind,
-    AssetState, AssetSummary, CheckReport, GlobalLocal, InstallMapEntry, InstallOutcome,
-    InstallRequest, InstalledSelection, PublishOutcome, PublishRequest, PushOutcome, RepoStatus,
-    ScanOptions, ScanReport, ScheduleSettings, SyncOutcome, UninstallOutcome, UninstallRequest,
+    AssetSummary, CheckReport, ForkOutcome, GlobalLocal, GlobalSourceMapEntry, InstallMapEntry,
+    InstallOutcome, InstallPlan, InstallRequest, InstallTargetRequest, InstalledSelection,
+    ProjectAssetSummary, ProjectRecord, ProjectStoreStatus, PublishOutcome, PublishRequest,
+    PushOutcome, RepoStatus, ScanDecision, ScanImportOutcome, ScanIndex, ScheduleSettings,
+    SupportedAgentsOutcome, SyncOutcome, UninstallOutcome, UninstallRequest,
 };
-use agent_sync_core::model::AgentId;
+use agent_sync_core::model::{AgentId, Scope};
 use serde::Serialize;
 use tauri::{Emitter, State};
 
@@ -156,6 +158,36 @@ fn last_check_path(dir: &Path) -> PathBuf {
     dir.join("reports").join("last-check.json")
 }
 
+/// The machine-local scan index; the decision tab reads it after a restart.
+fn scan_index_path(dir: &Path) -> PathBuf {
+    dir.join("scan").join("index.json")
+}
+
+/// A project scan's index, isolated from the global one:
+/// `<data dir>/agent-sync/scan/<projectId>/index.json`.
+fn project_scan_index_path(dir: &Path, project_id: &str) -> PathBuf {
+    dir.join("scan").join(project_id).join("index.json")
+}
+
+/// The project store worktree: `repo-<projectId>` next to the main `repo`.
+fn project_store_root(dir: &Path, project_id: &str) -> PathBuf {
+    assets::project::store_path(dir, project_id)
+}
+
+/// The project store, rejecting a project that has none yet.
+fn require_project_store(dir: &Path, project_id: &str) -> Result<PathBuf, AgentSyncError> {
+    let store = project_store_root(dir, project_id);
+    if !store.join(".git").exists() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoNotInitialized,
+            format!(
+                "the project store for {project_id:?} does not exist yet; save the project again in the projects tab to create it"
+            ),
+        ));
+    }
+    Ok(store)
+}
+
 fn load_global(dir: &Path) -> Result<GlobalLocal, AgentSyncError> {
     assets::local::read_global(&local_path(dir))
 }
@@ -244,16 +276,19 @@ fn status_impl(dir: &Path) -> Result<AgentSyncStatus, AgentSyncError> {
     if repo.initialized && global.remote.is_none() {
         global.remote = repo.remote.clone();
     }
+
     let assets = if repo.initialized {
         assets::meta::list_summaries(&store)?.len()
     } else {
         0
     };
+    let install_states = assets::install::verify_installed(&global)?;
     Ok(AgentSyncStatus {
         repo,
         global,
         assets,
         last_check: read_last_check(dir),
+        install_states,
     })
 }
 
@@ -270,127 +305,71 @@ fn init_impl(dir: &Path, remote: Option<&str>) -> Result<RepoStatus, AgentSyncEr
 }
 
 fn assets_impl(dir: &Path) -> Result<Vec<AssetSummary>, AgentSyncError> {
-    let store = store_root(dir);
-    let mut summaries = assets::meta::list_summaries(&store)?;
-    summaries.extend(draft_summaries(&store, &summaries));
-    Ok(summaries)
+    // An import writes working-tree metadata at `0.0.0`, so the list derives
+    // the unpublished state from the metadata itself instead of counting drafts.
+    assets::meta::list_summaries(&store_root(dir))
 }
 
-/// The scan writes its results into the repository working tree without
-/// metadata; the first publish creates the metadata. Until then the asset
-/// would be invisible to the list (and so unpublishable), so expose every
-/// working-tree draft that has no metadata yet as `local_changes`. The version
-/// is the `0.0.0` base the first publish bumps to `0.0.1`.
-fn draft_summaries(store: &Path, published: &[AssetSummary]) -> Vec<AssetSummary> {
-    let published: std::collections::HashSet<(AssetKind, String)> = published
+/// Run the scan and record where each asset was found in the machine-local
+/// source ledger. The scan itself only writes the index; `sourceMap` never
+/// reaches the store repository.
+fn scan_impl(dir: &Path) -> Result<ScanIndex, AgentSyncError> {
+    let index = assets::scan::scan_global(&store_root(dir), &scan_index_path(dir))?;
+    let mut global = load_global(dir)?;
+    let discovered: Vec<GlobalSourceMapEntry> = index
+        .assets
         .iter()
-        .map(|summary| (summary.kind, summary.id.clone()))
+        .filter(|asset| !asset.sources.is_empty())
+        .map(|asset| GlobalSourceMapEntry {
+            asset_type: asset.kind,
+            asset_id: asset.id.clone(),
+            sources: asset.sources.clone(),
+        })
         .collect();
+    merge_source_map(&mut global.source_map, &discovered);
+    save_global(dir, &global)?;
+    Ok(index)
+}
 
-    let mut drafts: Vec<(AssetKind, String, i64)> = Vec::new();
-    for (kind, directory, entry) in [
-        (AssetKind::Skill, "skills", "SKILL.md"),
-        (AssetKind::Agent, "agents", "AGENT.md"),
-    ] {
-        let Ok(entries) = fs::read_dir(store.join(directory)) else {
-            continue;
-        };
-        for item in entries.flatten() {
-            let path = item.path();
-            if !path.is_dir() {
-                continue;
-            }
-            let Some(id) = path.file_name().and_then(|name| name.to_str()) else {
-                continue;
-            };
-            if !path.join(entry).is_file() || assets::meta::validate_id(id).is_err() {
-                continue;
-            }
-            if !published.contains(&(kind, id.to_string())) {
-                drafts.push((kind, id.to_string(), modified_secs(&path.join(entry))));
-            }
-        }
-    }
+fn scan_index_impl(dir: &Path) -> Result<Option<ScanIndex>, AgentSyncError> {
+    assets::scan_index::read_index(&scan_index_path(dir))
+}
 
-    let Ok(entries) = fs::read_dir(store.join("mcp")) else {
-        return drafts
-            .into_iter()
-            .map(|(kind, id, updated_at)| draft_summary(kind, id, updated_at))
-            .collect();
-    };
-    for item in entries.flatten() {
-        let path = item.path();
-        if !path.is_file() || path.extension().and_then(|ext| ext.to_str()) != Some("toml") {
-            continue;
-        }
-        let Some(id) = path.file_stem().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if assets::meta::validate_id(id).is_err()
-            || published.contains(&(AssetKind::Mcp, id.to_string()))
+fn scan_import_impl(
+    dir: &Path,
+    kind: AssetKind,
+    id: &str,
+) -> Result<ScanImportOutcome, AgentSyncError> {
+    assets::scan_import::import_candidate(&store_root(dir), &scan_index_path(dir), kind, id)
+}
+
+fn scan_ignore_impl(dir: &Path, kind: AssetKind, id: &str) -> Result<ScanIndex, AgentSyncError> {
+    assets::scan_index::mark_decision(&scan_index_path(dir), kind, id, ScanDecision::Ignore)
+}
+
+fn merge_source_map(existing: &mut Vec<GlobalSourceMapEntry>, incoming: &[GlobalSourceMapEntry]) {
+    for entry in incoming {
+        match existing
+            .iter_mut()
+            .find(|old| old.asset_type == entry.asset_type && old.asset_id == entry.asset_id)
         {
-            continue;
+            Some(slot) => *slot = entry.clone(),
+            None => existing.push(entry.clone()),
         }
-        drafts.push((AssetKind::Mcp, id.to_string(), modified_secs(&path)));
     }
-
-    drafts.sort_by(|a, b| {
-        kind_rank(a.0)
-            .cmp(&kind_rank(b.0))
-            .then_with(|| a.1.cmp(&b.1))
-    });
-    drafts
-        .into_iter()
-        .map(|(kind, id, updated_at)| draft_summary(kind, id, updated_at))
-        .collect()
-}
-
-fn draft_summary(kind: AssetKind, id: String, updated_at: i64) -> AssetSummary {
-    AssetSummary {
-        kind,
-        name: id.clone(),
-        id,
-        version: "0.0.0".to_string(),
-        state: AssetState::LocalChanges,
-        description: String::new(),
-        updated_at,
-    }
-}
-
-fn kind_rank(kind: AssetKind) -> u8 {
-    match kind {
-        AssetKind::Skill => 0,
-        AssetKind::Mcp => 1,
-        AssetKind::Agent => 2,
-    }
-}
-
-fn modified_secs(path: &Path) -> i64 {
-    fs::metadata(path)
-        .and_then(|metadata| metadata.modified())
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map(|elapsed| elapsed.as_secs() as i64)
-        .unwrap_or(0)
 }
 
 fn detail_impl(dir: &Path, kind: AssetKind, id: &str) -> Result<AssetDetail, AgentSyncError> {
     assets::meta::detail(&store_root(dir), kind, id)
 }
 
-fn check_impl(
-    dir: &Path,
-    request: &PublishRequest,
-) -> Result<CheckReport, AgentSyncError> {
+fn check_impl(dir: &Path, request: &PublishRequest) -> Result<CheckReport, AgentSyncError> {
     let report = assets::check::check_tree(&store_root(dir), request.kind, &request.id)?;
     write_last_check(dir, &report)?;
     Ok(report)
 }
 
-fn publish_impl(
-    dir: &Path,
-    request: &PublishRequest,
-) -> Result<PublishOutcome, AgentSyncError> {
+fn publish_impl(dir: &Path, request: &PublishRequest) -> Result<PublishOutcome, AgentSyncError> {
     assets::publish::publish(&store_root(dir), &state_root(dir), request)
 }
 
@@ -413,34 +392,150 @@ fn pull_impl(dir: &Path) -> Result<SyncOutcome, AgentSyncError> {
     }
     let selection = local.installed.clone();
     let targets = local.install_targets.clone();
-    assets::sync::pull_and_follow(
-        &store,
-        &state_root(dir),
-        &mut local,
-        &selection,
-        &targets,
-    )
+    assets::sync::pull_and_follow(&store, &state_root(dir), &mut local, &selection, &targets)
 }
 
-fn install_impl(
-    dir: &Path,
-    request: &InstallRequest,
-) -> Result<InstallOutcome, AgentSyncError> {
-    let mut local = load_global(dir)?;
-    let plan = assets::install::plan_install(
-        &store_root(dir),
+/// Resolve the install target from the machine-local project registry.
+///
+/// `None` (or a `global` scope) means the global agent directories. A project
+/// target must name a registered id; the command layer, not the engine, owns
+/// path resolution, so the engine only ever receives a concrete root.
+fn resolve_install_target(
+    local: &GlobalLocal,
+    target: Option<&InstallTargetRequest>,
+) -> Result<(Option<PathBuf>, Option<String>), AgentSyncError> {
+    let Some(target) = target else {
+        return Ok((None, None));
+    };
+    match target.scope.as_str() {
+        "global" => Ok((None, None)),
+        "project" => {
+            let id = target
+                .project_id
+                .as_deref()
+                .filter(|id| !id.trim().is_empty())
+                .ok_or_else(|| {
+                    AgentSyncError::new(
+                        AgentSyncErrorCode::InvalidInput,
+                        "a project install needs a projectId",
+                    )
+                })?;
+            let project = local
+                .projects
+                .iter()
+                .find(|project| project.id == id)
+                .ok_or_else(|| {
+                    AgentSyncError::new(
+                        AgentSyncErrorCode::InvalidInput,
+                        format!("unknown project {id:?}; add it in the project tab first"),
+                    )
+                })?;
+            let root = PathBuf::from(&project.root);
+            if !root.is_dir() {
+                return Err(AgentSyncError::new(
+                    AgentSyncErrorCode::InvalidInput,
+                    format!("the project root {} does not exist", root.display()),
+                ));
+            }
+            Ok((Some(root), Some(project.id.clone())))
+        }
+        other => Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!("unknown install scope {other:?}"),
+        )),
+    }
+}
+
+/// Resolve a registered project by id. The id must be a valid project store
+/// branch name; the root must exist on this machine.
+fn resolve_project<'a>(
+    local: &'a GlobalLocal,
+    project_id: &str,
+) -> Result<(&'a ProjectRecord, PathBuf), AgentSyncError> {
+    assets::project::validate_project_id(project_id)?;
+    let project = local.projects.iter().find(|project| project.id == project_id).ok_or_else(
+        || {
+            AgentSyncError::new(
+                AgentSyncErrorCode::InvalidInput,
+                format!("unknown project {project_id:?}; add it in the project tab first"),
+            )
+        },
+    )?;
+    let root = PathBuf::from(&project.root);
+    if !root.is_dir() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!("the project root {} does not exist", root.display()),
+        ));
+    }
+    Ok((project, root))
+}
+
+fn plan_impl(dir: &Path, request: &InstallRequest) -> Result<InstallPlan, AgentSyncError> {
+    let local = load_global(dir)?;
+    let (project_root, project_id) = resolve_install_target(&local, request.target.as_ref())?;
+    let store = match project_id.as_deref() {
+        Some(id) => require_project_store(dir, id)?,
+        None => store_root(dir),
+    };
+    assets::install::plan_install_with_ledger(
+        &store,
         &state_root(dir),
         &request.selection,
         &local.install_targets,
-        None,
-    )?;
-    let outcome = assets::install::apply_install(
-        &store_root(dir),
+        project_root.as_deref(),
+        &local.install_map,
+        project_id.as_deref(),
+    )
+}
+
+fn install_impl(dir: &Path, request: &InstallRequest) -> Result<InstallOutcome, AgentSyncError> {
+    let mut local = load_global(dir)?;
+    let (project_root, project_id) = resolve_install_target(&local, request.target.as_ref())?;
+
+    // A project install works on its own fork store: create it on first use,
+    // then bring every selected asset over from the main store. Its
+    // materialization manifests live under `state/projects/<projectId>/`, so
+    // two projects never share one manifest.
+    let mut fork_notes: Vec<String> = Vec::new();
+    let store = match (&project_root, &project_id) {
+        (Some(_), Some(id)) => {
+            let store = project_store_root(dir, id);
+            assets::project::ensure_project_store(&store_root(dir), &store, id)?;
+            let forks = assets::project::fork_assets(&store_root(dir), &store, &request.selection)?;
+            fork_notes.extend(forks.iter().map(|fork| fork.message.clone()));
+            if let Some(record) = local.projects.iter_mut().find(|project| project.id == *id) {
+                record.branch = id.clone();
+                record.worktree_path = store.display().to_string();
+            }
+            save_global(dir, &local)?;
+            store
+        }
+        _ => store_root(dir),
+    };
+    let scoped_state = match project_id.as_deref() {
+        Some(id) => assets::project::project_state_path(&state_root(dir), id),
+        None => state_root(dir),
+    };
+
+    let plan = assets::install::plan_install_with_ledger(
+        &store,
         &state_root(dir),
+        &request.selection,
+        &local.install_targets,
+        project_root.as_deref(),
+        &local.install_map,
+        project_id.as_deref(),
+    )?;
+    let mut outcome = assets::install::apply_install_in(
+        &store,
+        &state_root(dir),
+        &scoped_state,
         &plan,
         &mut local,
         request.trust.as_ref(),
     )?;
+    outcome.warnings.splice(0..0, fork_notes);
 
     // `apply_install` maintains `install_map` but not `installed`; the ledger
     // is a union so an asset installed earlier and not selected this time is
@@ -470,12 +565,7 @@ fn uninstall_impl(
     request: &UninstallRequest,
 ) -> Result<UninstallOutcome, AgentSyncError> {
     let mut local = load_global(dir)?;
-    assets::uninstall::uninstall(
-        &store_root(dir),
-        &state_root(dir),
-        request,
-        &mut local,
-    )
+    assets::uninstall::uninstall(&store_root(dir), &state_root(dir), request, &mut local)
 }
 
 fn normalize_targets(targets: &[String]) -> Result<Vec<String>, AgentSyncError> {
@@ -495,7 +585,10 @@ fn normalize_targets(targets: &[String]) -> Result<Vec<String>, AgentSyncError> 
     Ok(normalized)
 }
 
-fn schedule_impl(dir: &Path, settings: &ScheduleSettings) -> Result<ScheduleSettings, AgentSyncError> {
+fn schedule_impl(
+    dir: &Path,
+    settings: &ScheduleSettings,
+) -> Result<ScheduleSettings, AgentSyncError> {
     if settings.enabled && settings.interval_minutes == 0 {
         return Err(AgentSyncError::new(
             AgentSyncErrorCode::InvalidInput,
@@ -506,6 +599,362 @@ fn schedule_impl(dir: &Path, settings: &ScheduleSettings) -> Result<ScheduleSett
     global.schedule = settings.clone();
     save_global(dir, &global)?;
     Ok(global.schedule)
+}
+
+/// Upsert one project in the machine-local registry.
+///
+/// The registry is display/target-resolution data only; this round does not
+/// scan the project, create a branch or write a worktree. The project's own
+/// `.agent-sync.local.json` is updated when it can be, so the project knows its
+/// immutable id; a write failure does not lose the registry entry.
+/// Turn a user-typed project id or a folder name into the immutable registry
+/// slug. Uppercase, spaces, dots and path separators become `-` instead of
+/// making the whole save fail; an empty id is derived from the root's folder
+/// name (`D:\Demo` -> `demo`).
+fn project_id_slug(raw: &str) -> String {
+    let mut out = String::new();
+    for ch in raw.chars() {
+        let ch = ch.to_ascii_lowercase();
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch);
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    while out.ends_with('-') {
+        out.pop();
+    }
+    if out.len() > 64 {
+        out.truncate(64);
+        while out.ends_with('-') {
+            out.pop();
+        }
+    }
+    out
+}
+
+fn project_save_impl(dir: &Path, project: &ProjectRecord) -> Result<ProjectRecord, AgentSyncError> {
+    let root = project.root.trim();
+    if root.is_empty() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            "a project needs a root directory",
+        ));
+    }
+
+    let typed_id = project.id.trim();
+    let source = if typed_id.is_empty() {
+        Path::new(root)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default()
+    } else {
+        typed_id
+    };
+    let id = project_id_slug(source);
+    if id.is_empty() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            "cannot derive a project id; enter one explicitly",
+        ));
+    }
+
+    // The project store is created before the registry entry is saved: a
+    // project whose store cannot be created must not appear in the registry.
+    // An uninitialized main store is a deliberate `RepoNotInitialized`, never
+    // an implicit `git init`.
+    let store = assets::project::store_path(dir, &id);
+    assets::project::ensure_project_store(&store_root(dir), &store, &id)?;
+
+    let record = ProjectRecord {
+        branch: id.clone(),
+        worktree_path: store.display().to_string(),
+        id: id.clone(),
+        name: if project.name.trim().is_empty() {
+            id
+        } else {
+            project.name.trim().to_string()
+        },
+        root: root.to_string(),
+        updated_at: unix_now(),
+    };
+    let mut local = load_global(dir)?;
+    match local
+        .projects
+        .iter_mut()
+        .find(|existing| existing.id == record.id)
+    {
+        Some(existing) => *existing = record.clone(),
+        None => local.projects.push(record.clone()),
+    }
+    save_global(dir, &local)?;
+
+    // The project record lives with the rest of the machine-local state, not
+    // in the project root. Writing into the project used to add an
+    // `.agent-sync.local.json` the user did not ask for.
+    let projects_dir = dir.join("projects");
+    let project_local = projects_dir.join(format!("{}.local.json", record.id));
+    let mut project_state = assets::local::read_project(&project_local)?;
+    project_state.project_id = record.id.clone();
+    project_state.project_root = record.root.clone();
+    assets::local::write_project_record_atomic(&project_local, &project_state)?;
+
+    Ok(record)
+}
+
+fn project_remove_impl(dir: &Path, id: &str) -> Result<(), AgentSyncError> {
+    let mut local = load_global(dir)?;
+    local.projects.retain(|project| project.id != id);
+    save_global(dir, &local)?;
+
+    let project_local = dir.join("projects").join(format!("{id}.local.json"));
+    match fs::remove_file(&project_local) {
+        Ok(()) => {}
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => {}
+        Err(source) => eprintln!(
+            "agent_sync_project_record_remove_failed: {}: {source}",
+            project_local.display()
+        ),
+    }
+    // TODO: the project worktree and its branch are intentionally left in
+    // place; removing them is a later, explicit operation.
+    Ok(())
+}
+
+/// The project store status card of the project assets section.
+fn project_store_status_impl(
+    dir: &Path,
+    project_id: &str,
+) -> Result<ProjectStoreStatus, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    assets::project::project_status(&project_store_root(dir, project_id), project_id)
+}
+
+/// The project store's asset list.
+fn project_assets_impl(
+    dir: &Path,
+    project_id: &str,
+) -> Result<Vec<ProjectAssetSummary>, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    assets::project::project_assets(&store)
+}
+
+/// Re-fork one asset from the main store into the project store.
+fn project_fork_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+) -> Result<ForkOutcome, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = project_store_root(dir, project_id);
+    if !store.join(".git").exists() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoNotInitialized,
+            format!(
+                "the project store for {project_id:?} does not exist yet; install into the project first"
+            ),
+        ));
+    }
+    assets::project::fork_asset(&store_root(dir), &store, kind, id)
+}
+
+/// Publish one asset from the project store to the project branch. Staging
+/// snapshots live under `state/projects/<projectId>/` so a project publish
+/// can never collide with a global publish of the same asset and version.
+fn project_publish_impl(
+    dir: &Path,
+    project_id: &str,
+    request: &PublishRequest,
+) -> Result<PublishOutcome, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = project_store_root(dir, project_id);
+    if !store.join(".git").exists() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoNotInitialized,
+            format!(
+                "the project store for {project_id:?} does not exist yet; install into the project first"
+            ),
+        ));
+    }
+    let project_state = assets::project::project_state_path(&state_root(dir), project_id);
+    assets::publish::publish(&store, &project_state, request)
+}
+
+/// Scan one project's project-level agent directories into the project's own
+/// index, diffed against the project store.
+fn project_scan_impl(dir: &Path, project_id: &str) -> Result<ScanIndex, AgentSyncError> {
+    let local = load_global(dir)?;
+    let (_, root) = resolve_project(&local, project_id)?;
+    let store = project_store_root(dir, project_id);
+    if !store.join(".git").exists() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoNotInitialized,
+            format!(
+                "the project store for {project_id:?} does not exist yet; install into the project first"
+            ),
+        ));
+    }
+    assets::scan::scan_project(&store, &root, &project_scan_index_path(dir, project_id))
+}
+
+/// Read the project scan index the last project scan wrote.
+fn project_scan_index_impl(
+    dir: &Path,
+    project_id: &str,
+) -> Result<Option<ScanIndex>, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    assets::scan_index::read_index(&project_scan_index_path(dir, project_id))
+}
+
+/// Mark one project candidate's decision (pending / imported / ignore).
+fn project_scan_decision_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+    decision: ScanDecision,
+) -> Result<ScanIndex, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    assets::scan_index::mark_decision(
+        &project_scan_index_path(dir, project_id),
+        kind,
+        id,
+        decision,
+    )
+}
+
+/// Import one project candidate into the project store working tree.
+fn project_scan_import_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+) -> Result<ScanImportOutcome, AgentSyncError> {
+    let local = load_global(dir)?;
+    let (_, root) = resolve_project(&local, project_id)?;
+    let store = project_store_root(dir, project_id);
+    if !store.join(".git").exists() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoNotInitialized,
+            format!(
+                "the project store for {project_id:?} does not exist yet; install into the project first"
+            ),
+        ));
+    }
+    assets::scan_import::import_project_candidate(
+        &store,
+        &root,
+        &project_scan_index_path(dir, project_id),
+        kind,
+        id,
+    )
+}
+
+/// One asset's detail view from the project store.
+fn project_asset_detail_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+) -> Result<AssetDetail, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    assets::meta::detail(&store, kind, id)
+}
+
+/// Run the pre-commit checker against the project store without recording a
+/// report.
+fn project_check_impl(
+    dir: &Path,
+    project_id: &str,
+    request: &PublishRequest,
+) -> Result<CheckReport, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    assets::check::check_tree(&store, request.kind, &request.id)
+}
+
+/// Abort an unpushed project metadata commit.
+fn project_abort_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+) -> Result<(), AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    let project_state = assets::project::project_state_path(&state_root(dir), project_id);
+    assets::publish::abort(&store, &project_state, kind, id)
+}
+
+fn project_supported_agents_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+    agents: &[String],
+) -> Result<SupportedAgentsOutcome, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    assets::publish::set_supported_agents(&store, kind, id, agents)
+}
+
+/// Push the project branch only; no fetch-and-merge and no rebase.
+fn project_push_impl(dir: &Path, project_id: &str) -> Result<PushOutcome, AgentSyncError> {
+    let local = load_global(dir)?;
+    resolve_project(&local, project_id)?;
+    let store = require_project_store(dir, project_id)?;
+    assets::publish::push_only(&store)
+}
+
+/// Read one file of a global scan candidate as UTF-8 text.
+fn scan_candidate_content_impl(
+    _dir: &Path,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String, AgentSyncError> {
+    let home = agent_sync_core::platform::home_dir().ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            "no home directory on this machine — the global sources cannot be read",
+        )
+    })?;
+    assets::scan::candidate_file_content(Scope::Global, &home, kind, id, relative_path)
+}
+
+/// Read one file of a project scan candidate as UTF-8 text.
+fn project_scan_candidate_content_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String, AgentSyncError> {
+    let local = load_global(dir)?;
+    let (_, root) = resolve_project(&local, project_id)?;
+    assets::scan::candidate_file_content(Scope::Project, &root, kind, id, relative_path)
+}
+
+fn supported_agents_impl(
+    dir: &Path,
+    kind: AssetKind,
+    id: &str,
+    agents: &[String],
+) -> Result<SupportedAgentsOutcome, AgentSyncError> {
+    assets::publish::set_supported_agents(&store_root(dir), kind, id, agents)
 }
 
 #[derive(Clone, Serialize)]
@@ -572,13 +1021,38 @@ pub async fn agent_sync_init(
 
 #[tauri::command]
 pub async fn agent_sync_scan(
-    options: ScanOptions,
     state: State<'_, AgentSyncState>,
-) -> Result<ScanReport, AgentSyncError> {
-    run_blocking(&state, move |dir| {
-        assets::scan::scan_global(&store_root(dir), &options)
-    })
-    .await
+) -> Result<ScanIndex, AgentSyncError> {
+    run_blocking(&state, scan_impl).await
+}
+
+/// Read the index the last scan wrote; `null` means this machine has not
+/// scanned yet.
+#[tauri::command]
+pub async fn agent_sync_scan_index(
+    state: State<'_, AgentSyncState>,
+) -> Result<Option<ScanIndex>, AgentSyncError> {
+    run_blocking(&state, scan_index_impl).await
+}
+
+/// Write one scanned candidate into the repository working tree.
+#[tauri::command]
+pub async fn agent_sync_scan_import(
+    kind: AssetKind,
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<ScanImportOutcome, AgentSyncError> {
+    run_blocking(&state, move |dir| scan_import_impl(dir, kind, &id)).await
+}
+
+/// Mark one indexed candidate as ignored. Writes only the index.
+#[tauri::command]
+pub async fn agent_sync_scan_ignore(
+    kind: AssetKind,
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<ScanIndex, AgentSyncError> {
+    run_blocking(&state, move |dir| scan_ignore_impl(dir, kind, &id)).await
 }
 
 #[tauri::command]
@@ -669,6 +1143,239 @@ pub async fn agent_sync_install(
     run_blocking(&state, move |dir| install_impl(dir, &request)).await
 }
 
+/// Side-effect-free install preflight for the page: writes, skipped targets,
+/// MCP objects and per-agent availability.
+#[tauri::command]
+pub async fn agent_sync_install_plan(
+    request: InstallRequest,
+    state: State<'_, AgentSyncState>,
+) -> Result<InstallPlan, AgentSyncError> {
+    run_blocking(&state, move |dir| plan_impl(dir, &request)).await
+}
+
+#[tauri::command]
+pub async fn agent_sync_project_save(
+    project: ProjectRecord,
+    state: State<'_, AgentSyncState>,
+) -> Result<ProjectRecord, AgentSyncError> {
+    run_blocking(&state, move |dir| project_save_impl(dir, &project)).await
+}
+
+#[tauri::command]
+pub async fn agent_sync_project_remove(
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<(), AgentSyncError> {
+    run_blocking(&state, move |dir| project_remove_impl(dir, &id)).await
+}
+
+/// The project store's status card: worktree path, branch, HEAD, cleanliness
+/// and the unpushed commit count.
+#[tauri::command]
+pub async fn agent_sync_project_store_status(
+    project_id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<ProjectStoreStatus, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_store_status_impl(dir, &project_id)
+    })
+    .await
+}
+
+/// The project store's asset list.
+#[tauri::command]
+pub async fn agent_sync_project_assets(
+    project_id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<Vec<ProjectAssetSummary>, AgentSyncError> {
+    run_blocking(&state, move |dir| project_assets_impl(dir, &project_id)).await
+}
+
+/// Re-forks one asset from the main store into the project store.
+#[tauri::command]
+pub async fn agent_sync_project_fork(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<ForkOutcome, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_fork_impl(dir, &project_id, kind, &id)
+    })
+    .await
+}
+
+/// Publishes one asset from the project store to the project branch.
+#[tauri::command]
+pub async fn agent_sync_project_publish(
+    project_id: String,
+    request: PublishRequest,
+    state: State<'_, AgentSyncState>,
+) -> Result<PublishOutcome, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_publish_impl(dir, &project_id, &request)
+    })
+    .await
+}
+
+/// One asset's detail view from the project store.
+#[tauri::command]
+pub async fn agent_sync_project_asset_detail(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<AssetDetail, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_asset_detail_impl(dir, &project_id, kind, &id)
+    })
+    .await
+}
+
+/// The pre-commit checker against the project store; writes no report.
+#[tauri::command]
+pub async fn agent_sync_project_check(
+    project_id: String,
+    request: PublishRequest,
+    state: State<'_, AgentSyncState>,
+) -> Result<CheckReport, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_check_impl(dir, &project_id, &request)
+    })
+    .await
+}
+
+/// Abort an unpushed project metadata commit.
+#[tauri::command]
+pub async fn agent_sync_project_abort(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<(), AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_abort_impl(dir, &project_id, kind, &id)
+    })
+    .await
+}
+
+/// Edit one project asset's `supportedAgents`; only the metadata is committed.
+#[tauri::command]
+pub async fn agent_sync_project_supported_agents_set(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    agents: Vec<String>,
+    state: State<'_, AgentSyncState>,
+) -> Result<SupportedAgentsOutcome, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_supported_agents_impl(dir, &project_id, kind, &id, &agents)
+    })
+    .await
+}
+
+/// Push the project branch only.
+#[tauri::command]
+pub async fn agent_sync_project_push(
+    project_id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<PushOutcome, AgentSyncError> {
+    run_blocking(&state, move |dir| project_push_impl(dir, &project_id)).await
+}
+
+/// Scans one project's project-level directories into the project's own index.
+#[tauri::command]
+pub async fn agent_sync_project_scan(
+    project_id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<ScanIndex, AgentSyncError> {
+    run_blocking(&state, move |dir| project_scan_impl(dir, &project_id)).await
+}
+
+/// Reads the project scan index; `null` when this project has not scanned yet.
+#[tauri::command]
+pub async fn agent_sync_project_scan_index(
+    project_id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<Option<ScanIndex>, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_scan_index_impl(dir, &project_id)
+    })
+    .await
+}
+
+/// Marks one project candidate's decision (pending / imported / ignore).
+#[tauri::command]
+pub async fn agent_sync_project_scan_decision(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    decision: ScanDecision,
+    state: State<'_, AgentSyncState>,
+) -> Result<ScanIndex, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_scan_decision_impl(dir, &project_id, kind, &id, decision)
+    })
+    .await
+}
+
+/// Imports one project candidate into the project store working tree.
+#[tauri::command]
+pub async fn agent_sync_project_scan_import(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<ScanImportOutcome, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_scan_import_impl(dir, &project_id, kind, &id)
+    })
+    .await
+}
+
+/// Read one file of a global scan candidate as UTF-8 text.
+#[tauri::command]
+pub async fn agent_sync_scan_candidate_content(
+    kind: AssetKind,
+    id: String,
+    relative_path: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<String, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        scan_candidate_content_impl(dir, kind, &id, &relative_path)
+    })
+    .await
+}
+
+/// Read one file of a project scan candidate as UTF-8 text.
+#[tauri::command]
+pub async fn agent_sync_project_scan_candidate_content(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    relative_path: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<String, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_scan_candidate_content_impl(dir, &project_id, kind, &id, &relative_path)
+    })
+    .await
+}
+
+/// Edit one asset's `supportedAgents`; only the metadata is committed.
+#[tauri::command]
+pub async fn agent_sync_supported_agents_set(
+    kind: AssetKind,
+    id: String,
+    agents: Vec<String>,
+    state: State<'_, AgentSyncState>,
+) -> Result<SupportedAgentsOutcome, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        supported_agents_impl(dir, kind, &id, &agents)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn agent_sync_uninstall(
     request: UninstallRequest,
@@ -690,4 +1397,151 @@ pub async fn agent_sync_schedule_set(
     state: State<'_, AgentSyncState>,
 ) -> Result<ScheduleSettings, AgentSyncError> {
     run_blocking(&state, move |dir| schedule_impl(dir, &settings)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn scratch_dir() -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!(
+            "wingharness-agent-sync-{}-{nanos}",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn a_project_id_is_derived_or_normalized_instead_of_rejected() {
+        assert_eq!(project_id_slug("Demo"), "demo");
+        assert_eq!(project_id_slug("D:\\Demo"), "d-demo");
+        assert_eq!(project_id_slug("My Project"), "my-project");
+        assert_eq!(project_id_slug(""), "");
+
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        assets::repo::init(&dir.join("repo"), None).unwrap();
+        let project = ProjectRecord {
+            id: String::new(),
+            name: String::new(),
+            root: dir.join("Demo").display().to_string(),
+            branch: String::new(),
+            worktree_path: String::new(),
+            updated_at: 0,
+        };
+        let saved = project_save_impl(&dir, &project).unwrap();
+        assert_eq!(saved.id, "demo");
+        assert_eq!(saved.name, "demo");
+        assert_eq!(saved.branch, "demo");
+        assert_eq!(
+            saved.worktree_path,
+            dir.join("repo-demo").display().to_string()
+        );
+        assert!(dir.join("projects").join("demo.local.json").is_file());
+
+        // Saving the project created its store immediately.
+        let store = dir.join("repo-demo");
+        assert!(store.is_dir(), "the project store must exist");
+        assert_eq!(
+            agent_sync_core::store::git::current_branch(&store).unwrap(),
+            "demo"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_project_cannot_be_saved_without_an_initialized_main_store() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let project = ProjectRecord {
+            id: "demo".to_string(),
+            name: "Demo".to_string(),
+            root: dir.join("project").display().to_string(),
+            branch: String::new(),
+            worktree_path: String::new(),
+            updated_at: 0,
+        };
+        let error = project_save_impl(&dir, &project).unwrap_err();
+        assert_eq!(error.code, AgentSyncErrorCode::RepoNotInitialized);
+        assert!(!dir.join("repo-demo").exists());
+        let local = load_global(&dir).unwrap();
+        assert!(local.projects.is_empty(), "{:?}", local.projects);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_project_survives_a_later_target_save() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        assets::repo::init(&dir.join("repo"), None).unwrap();
+        let project = ProjectRecord {
+            id: "demo".to_string(),
+            name: "Demo".to_string(),
+            root: dir.join("project").display().to_string(),
+            branch: "demo".to_string(),
+            worktree_path: String::new(),
+            updated_at: 0,
+        };
+        project_save_impl(&dir, &project).unwrap();
+        assert!(dir.join("projects").join("demo.local.json").is_file());
+
+        // This is the sequence the install panel uses when the user picks an
+        // agent. It reloads the ledger; it must not erase the registry.
+        let mut global = load_global(&dir).unwrap();
+        global.install_targets = vec!["claude-code".to_string()];
+        save_global(&dir, &global).unwrap();
+
+        let reloaded = load_global(&dir).unwrap();
+        assert_eq!(reloaded.projects.len(), 1, "{:?}", reloaded.projects);
+        assert_eq!(reloaded.projects[0].id, "demo");
+        assert_eq!(reloaded.install_targets, vec!["claude-code"]);
+
+        project_remove_impl(&dir, "demo").unwrap();
+        let after_remove = load_global(&dir).unwrap();
+        assert!(after_remove.projects.is_empty());
+        assert!(!dir.join("projects").join("demo.local.json").exists());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn project_reads_reject_a_missing_project_store() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        assets::repo::init(&dir.join("repo"), None).unwrap();
+        let project_root = dir.join("project");
+        fs::create_dir_all(&project_root).unwrap();
+        let mut global = load_global(&dir).unwrap();
+        global.projects.push(ProjectRecord {
+            id: "demo".to_string(),
+            name: "Demo".to_string(),
+            root: project_root.display().to_string(),
+            branch: "demo".to_string(),
+            worktree_path: dir.join("repo-demo").display().to_string(),
+            updated_at: 0,
+        });
+        save_global(&dir, &global).unwrap();
+
+        let error = project_assets_impl(&dir, "demo").unwrap_err();
+        assert_eq!(error.code, AgentSyncErrorCode::RepoNotInitialized);
+
+        let request = InstallRequest {
+            selection: InstalledSelection::default(),
+            target: Some(InstallTargetRequest {
+                scope: "project".to_string(),
+                project_id: Some("demo".to_string()),
+            }),
+            trust: None,
+        };
+        let error = plan_impl(&dir, &request).unwrap_err();
+        assert_eq!(error.code, AgentSyncErrorCode::RepoNotInitialized);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

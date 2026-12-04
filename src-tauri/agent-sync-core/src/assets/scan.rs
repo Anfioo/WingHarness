@@ -3,13 +3,18 @@
 //! The scan reads skills, subagents and MCP servers from each agent's global
 //! location, normalizes the same asset coming from several agents into one
 //! candidate (highest-priority agent wins, differences are reported), and
-//! copies the winning bytes into the store working tree. It never writes
-//! metadata, never commits and never deletes a whole asset: publishing owns
-//! those steps.
+//! writes a machine-local index. It never touches the store repository: no
+//! asset file, no metadata and no `AssetState` changes.
+//!
+//! There is no separate draft area. The same [`tree::AssetIgnoreRules`] that
+//! publish and check use decides which source files are publishable, so an
+//! ignored file never takes part in the candidate digest. Importing a
+//! candidate is a separate, explicit action (`scan_import`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -17,8 +22,9 @@ use walkdir::WalkDir;
 
 use crate::adapters::{self, McpConfigFormat};
 use crate::assets::{
-    AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, Result, ScanOptions, ScanReport,
-    ScanStatus, ScannedAsset, meta, repo, tree,
+    AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, GlobalSourceRef, Result,
+    ScanDecision, ScanFileChange, ScanFileStatus, ScanIndex, ScanIndexAsset, ScanIndexStatus,
+    meta, repo, scan_index, tree,
 };
 use crate::mcp::{EnvValue, McpServer};
 use crate::model::{AgentId, Scope};
@@ -35,16 +41,22 @@ const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 const SKILL_ENTRY: &str = "SKILL.md";
 const AGENT_ENTRY: &str = "AGENT.md";
 
-fn internal(message: impl Into<String>) -> AgentSyncError {
-    AgentSyncError::new(AgentSyncErrorCode::Internal, message)
-}
-
 fn kind_key(kind: AssetKind) -> &'static str {
     match kind {
         AssetKind::Skill => "skill",
         AssetKind::Mcp => "mcp",
         AssetKind::Agent => "agent",
     }
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
 }
 
 /// Order the report lists assets the same way the page groups them.
@@ -72,56 +84,50 @@ fn source_priority(agent: AgentId) -> u8 {
     }
 }
 
+fn now_secs() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0)
+}
+
 /// One asset discovered at one agent.
-struct Candidate {
-    kind: AssetKind,
-    id: String,
-    agent: AgentId,
-    origin: PathBuf,
+pub(crate) struct Candidate {
+    pub(crate) kind: AssetKind,
+    pub(crate) id: String,
+    pub(crate) agent: AgentId,
+    /// The scope the candidate was discovered in: `Global` for the machine's
+    /// agent directories, `Project` for one project root.
+    pub(crate) scope: Scope,
+    pub(crate) origin: PathBuf,
+    /// The source root the `relative` path hangs off (`root + relative` is the
+    /// full source path).
+    pub(crate) source_root: PathBuf,
+    pub(crate) source_relative: String,
     /// Asset-relative files with `/` separators: `SKILL.md`, attachments, or
     /// `AGENT.md`, or `<id>.toml` for an MCP server.
-    files: Vec<(String, Vec<u8>)>,
-    file_meta: Vec<AssetFile>,
-    digest: String,
+    pub(crate) files: Vec<(String, Vec<u8>)>,
+    /// What "the same definition" means across agents. `None` means compare
+    /// the publishable file digest (skills and agents). MCP uses a canonical
+    /// transport signature that leaves out source-local fields (`env`,
+    /// `agents`, `scope`), so differently wired copies of the same server do
+    /// not become a conflict.
+    pub(crate) conflict_digest: Option<String>,
 }
 
-fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(out, "{byte:02x}");
+impl Candidate {
+    fn source(&self) -> GlobalSourceRef {
+        GlobalSourceRef {
+            agent: self.agent.as_str().to_string(),
+            scope: match self.scope {
+                Scope::Global => "global".to_string(),
+                Scope::Project => "project".to_string(),
+            },
+            root: self.source_root.display().to_string(),
+            relative_path: self.source_relative.clone(),
+            priority: source_priority(self.agent) as u32,
+        }
     }
-    out
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    hex(&Sha256::digest(bytes))
-}
-
-fn asset_file(relative_path: &str, bytes: &[u8]) -> AssetFile {
-    AssetFile {
-        relative_path: relative_path.to_string(),
-        digest: format!("sha256:{}", sha256_hex(bytes)),
-        size: bytes.len() as u64,
-    }
-}
-
-/// The directory-tree digest of data-design §5.3: sorted lines of
-/// `<sha256>  <size>  <relative path>` hashed again. `publish`/`tree` compute
-/// the same value over the committed tree, which is what makes the scan's
-/// new/changed/unchanged decision comparable.
-fn tree_digest(files: &[(String, Vec<u8>)]) -> String {
-    let mut sorted: Vec<&(String, Vec<u8>)> = files.iter().collect();
-    sorted.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut lines = String::new();
-    for (path, bytes) in sorted {
-        lines.push_str(&format!("{}  {}  {path}\n", sha256_hex(bytes), bytes.len()));
-    }
-    format!("sha256:{}", sha256_hex(lines.as_bytes()))
-}
-
-fn single_file_digest(bytes: &[u8]) -> String {
-    format!("sha256:{}", sha256_hex(bytes))
 }
 
 /// Turn a source name into an asset ID (`[a-z0-9][a-z0-9-]{1,63}`).
@@ -149,21 +155,6 @@ fn normalize_id(raw: &str) -> Option<String> {
     if out.len() < 2 { None } else { Some(out) }
 }
 
-fn asset_entry_path(store_root: &Path, kind: AssetKind, id: &str) -> PathBuf {
-    match kind {
-        AssetKind::Skill => store_root.join("skills").join(id).join(SKILL_ENTRY),
-        AssetKind::Agent => store_root.join("agents").join(id).join(AGENT_ENTRY),
-        AssetKind::Mcp => store_root.join("mcp").join(format!("{id}.toml")),
-    }
-}
-
-fn meta_path(store_root: &Path, kind: AssetKind, id: &str) -> PathBuf {
-    store_root
-        .join("meta")
-        .join(kind_key(kind))
-        .join(format!("{id}.json"))
-}
-
 fn has_git_component(path: &Path) -> bool {
     path.components()
         .any(|component| component.as_os_str() == ".git")
@@ -185,6 +176,22 @@ fn relative_path(dir: &Path, path: &Path) -> Option<String> {
         }
     }
     if out.is_empty() { None } else { Some(out) }
+}
+
+/// The pair stored in `sourceMap`: the source root plus the actual relative
+/// path. A grouped skill (`skills/<group>/<name>`) keeps its real path instead
+/// of the `root + id` guess.
+fn source_location(root: &Path, path: &Path) -> (PathBuf, String) {
+    if let Some(relative) = relative_path(root, path) {
+        return (root.to_path_buf(), relative);
+    }
+    let parent = path.parent().unwrap_or(root).to_path_buf();
+    let relative = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+        .to_string();
+    (parent, relative)
 }
 
 /// Read every file below `dir`, skipping symlinks, nested `.git` trees and
@@ -265,8 +272,10 @@ fn collect_directory(dir: &Path, skipped: &mut Vec<String>) -> Vec<(String, Vec<
 
 fn skill_candidate(
     agent: AgentId,
+    scope: Scope,
     id: String,
     dir: &Path,
+    root: &Path,
     skipped: &mut Vec<String>,
 ) -> Option<Candidate> {
     let files = collect_directory(dir, skipped);
@@ -277,25 +286,23 @@ fn skill_candidate(
         ));
         return None;
     }
-    let file_meta = files
-        .iter()
-        .map(|(path, bytes)| asset_file(path, bytes))
-        .collect();
-    let digest = tree_digest(&files);
+    let (source_root, source_relative) = source_location(root, dir);
     Some(Candidate {
         kind: AssetKind::Skill,
         id,
         agent,
+        scope,
         origin: dir.to_path_buf(),
+        source_root,
+        source_relative,
         files,
-        file_meta,
-        digest,
+        conflict_digest: None,
     })
 }
 
-fn discover_skills(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<String>) {
+fn discover_skills(scope: Scope, base: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<String>) {
     for agent in [AgentId::ClaudeCode, AgentId::Codex, AgentId::OpenCode] {
-        let Some(root) = adapters::by_id(agent).root(Scope::Global, home) else {
+        let Some(root) = adapters::by_id(agent).root(scope, base) else {
             continue;
         };
         let skills = root.join("skills");
@@ -343,7 +350,7 @@ fn discover_skills(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<Stri
                 ));
                 continue;
             };
-            if let Some(candidate) = skill_candidate(agent, id, dir, skipped) {
+            if let Some(candidate) = skill_candidate(agent, scope, id, dir, &root, skipped) {
                 out.push(candidate);
             }
         }
@@ -352,8 +359,10 @@ fn discover_skills(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<Stri
 
 fn agent_candidate(
     agent: AgentId,
+    scope: Scope,
     id: String,
     source: &Path,
+    root: &Path,
     skipped: &mut Vec<String>,
 ) -> Option<Candidate> {
     let metadata = match fs::metadata(source) {
@@ -383,36 +392,36 @@ fn agent_candidate(
             return None;
         }
     };
-    let files = vec![(AGENT_ENTRY.to_string(), bytes)];
-    let file_meta = vec![asset_file(AGENT_ENTRY, &files[0].1)];
-    let digest = tree_digest(&files);
+    let (source_root, source_relative) = source_location(root, source);
     Some(Candidate {
         kind: AssetKind::Agent,
         id,
         agent,
+        scope,
         origin: source.to_path_buf(),
-        files,
-        file_meta,
-        digest,
+        source_root,
+        source_relative,
+        files: vec![(AGENT_ENTRY.to_string(), bytes)],
+        conflict_digest: None,
     })
 }
 
-fn discover_agents(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<String>) {
+fn discover_agents(scope: Scope, base: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<String>) {
     // Only markdown subagents are imported: Codex stores subagents as TOML,
     // which cannot be the markdown `AGENT.md` payload the asset layout stores.
-    let mut sources: Vec<(AgentId, PathBuf)> = Vec::new();
+    let mut sources: Vec<(AgentId, PathBuf, PathBuf)> = Vec::new();
     for agent in [AgentId::ClaudeCode, AgentId::OpenCode] {
-        let Some(root) = adapters::by_id(agent).root(Scope::Global, home) else {
+        let Some(root) = adapters::by_id(agent).root(scope, base) else {
             continue;
         };
-        sources.push((agent, root.join("agents")));
+        sources.push((agent, root.clone(), root.join("agents")));
         if agent == AgentId::OpenCode {
             // OpenCode historically used the singular directory as well.
-            sources.push((agent, root.join("agent")));
+            sources.push((agent, root.clone(), root.join("agent")));
         }
     }
 
-    for (agent, dir) in sources {
+    for (agent, root, dir) in sources {
         if !dir.is_dir() {
             continue;
         }
@@ -448,7 +457,8 @@ fn discover_agents(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<Stri
                 ));
                 continue;
             };
-            if let Some(candidate) = agent_candidate(agent, id, entry.path(), skipped) {
+            if let Some(candidate) = agent_candidate(agent, scope, id, entry.path(), &root, skipped)
+            {
                 out.push(candidate);
             }
         }
@@ -563,6 +573,7 @@ fn env_map(value: Option<&Value>) -> BTreeMap<String, EnvValue> {
 
 fn mcp_candidate(
     agent: AgentId,
+    scope: Scope,
     id: &str,
     origin: &Path,
     entry: &Value,
@@ -628,14 +639,6 @@ fn mcp_candidate(
         env,
         url,
         bearer_token_env_var: bearer.map(EnvValue::Literal),
-        scope: vec![Scope::Global],
-        // A stdio server is usable by every agent; an HTTP-only shape is
-        // Codex/OpenCode-specific, so it stays with the agent that declared it.
-        agents: if has_stdio {
-            AgentId::ALL.to_vec()
-        } else {
-            vec![agent]
-        },
     };
     server.validate().map_err(|error| error.to_string())?;
 
@@ -645,23 +648,34 @@ fn mcp_candidate(
     if !bytes.ends_with(b"\n") {
         bytes.push(b'\n');
     }
+
+    // Env values are how one machine wires the server, not part of its
+    // identity. Two agents with the same command / args / URL / bearer are
+    // the same server; the highest-priority source wins without a conflict.
+    let mut canonical = server.clone();
+    canonical.env.clear();
+    let canonical_bytes = toml::to_string_pretty(&canonical)
+        .map_err(|error| format!("cannot serialize the MCP conflict signature: {error}"))?;
+    let conflict_digest = sha256_hex(canonical_bytes.as_bytes());
+
     let relative = format!("{id}.toml");
-    let file_meta = vec![asset_file(&relative, &bytes)];
-    let digest = single_file_digest(&bytes);
+    let (source_root, source_relative) = source_location(origin.parent().unwrap_or(origin), origin);
     Ok(Candidate {
         kind: AssetKind::Mcp,
         id: id.to_string(),
         agent,
+        scope,
         origin: origin.to_path_buf(),
+        source_root,
+        source_relative,
         files: vec![(relative, bytes)],
-        file_meta,
-        digest,
+        conflict_digest: Some(conflict_digest),
     })
 }
 
-fn discover_mcp(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<String>) {
+fn discover_mcp(scope: Scope, base: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<String>) {
     for agent in AgentId::ALL {
-        let Some(target) = adapters::by_id(agent).mcp_target(Scope::Global, home) else {
+        let Some(target) = adapters::by_id(agent).mcp_target(scope, base) else {
             continue;
         };
         let servers = match read_mcp_servers(&target.path, &target.format) {
@@ -678,7 +692,7 @@ fn discover_mcp(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<String>
                 ));
                 continue;
             };
-            match mcp_candidate(agent, &id, &target.path, &entry) {
+            match mcp_candidate(agent, scope, &id, &target.path, &entry) {
                 Ok(candidate) => out.push(candidate),
                 Err(reason) => skipped.push(format!("mcp/{raw_name}: {reason}")),
             }
@@ -686,113 +700,172 @@ fn discover_mcp(home: &Path, out: &mut Vec<Candidate>, skipped: &mut Vec<String>
     }
 }
 
-fn safe_relative_path(base: &Path, relative: &str) -> Option<PathBuf> {
-    if relative.is_empty() {
-        return None;
-    }
-    let mut path = base.to_path_buf();
-    for part in relative.split('/') {
-        if part.is_empty() || part == "." || part == ".." {
-            return None;
-        }
-        path.push(part);
-    }
-    Some(path)
+/// Discover every candidate in one scope: the machine's global agent
+/// directories (`base` = the home directory) or one project root. Import
+/// re-runs this to re-read the winning source and verify the index digests
+/// before writing.
+pub(crate) fn discover_candidates(
+    scope: Scope,
+    base: &Path,
+) -> (Vec<Candidate>, Vec<String>) {
+    let mut skipped: Vec<String> = Vec::new();
+    let mut candidates: Vec<Candidate> = Vec::new();
+    discover_skills(scope, base, &mut candidates, &mut skipped);
+    discover_agents(scope, base, &mut candidates, &mut skipped);
+    discover_mcp(scope, base, &mut candidates, &mut skipped);
+    (candidates, skipped)
 }
 
-fn remove_stale_files(dir: &Path, keep: &BTreeSet<String>) {
-    if !dir.is_dir() {
-        return;
-    }
-    for entry in WalkDir::new(dir)
-        .max_depth(MAX_SCAN_DEPTH)
-        .follow_links(false)
-        .into_iter()
-        .flatten()
-    {
-        if entry.depth() == 0 || !entry.file_type().is_file() {
-            continue;
-        }
-        if has_git_component(entry.path()) {
-            continue;
-        }
-        let Some(relative) = relative_path(dir, entry.path()) else {
-            continue;
-        };
-        if !keep.contains(&relative) {
-            let _ = fs::remove_file(entry.path());
-        }
-    }
-}
-
-fn write_candidate(store_root: &Path, candidate: &Candidate) -> Result<()> {
-    let base = match candidate.kind {
-        AssetKind::Skill => store_root.join("skills").join(&candidate.id),
-        AssetKind::Agent => store_root.join("agents").join(&candidate.id),
-        AssetKind::Mcp => store_root.join("mcp"),
-    };
-    fs::create_dir_all(&base).map_err(|source| {
-        internal(format!(
-            "cannot create the asset directory {}: {source}",
-            base.display()
-        ))
+/// Read one file of the winning candidate as UTF-8 text.
+///
+/// The candidate is re-discovered from the same scope and base the import
+/// uses, so the returned bytes are exactly what an import would write. A file
+/// above [`MAX_FILE_BYTES`] or not valid UTF-8 is an explicit `InvalidInput`;
+/// a missing candidate or file is `AssetNotFound`.
+pub fn candidate_file_content(
+    scope: Scope,
+    base: &Path,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String> {
+    let (candidates, _) = discover_candidates(scope, base);
+    let mut matching: Vec<&Candidate> = candidates
+        .iter()
+        .filter(|candidate| candidate.kind == kind && candidate.id == id)
+        .collect();
+    // Same winner order the scan uses: highest-priority agent, then origin.
+    matching.sort_by(|a, b| {
+        source_priority(a.agent)
+            .cmp(&source_priority(b.agent))
+            .then_with(|| a.origin.cmp(&b.origin))
+    });
+    let candidate = matching.first().ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::AssetNotFound,
+            format!(
+                "no {}/{} candidate was found in the {scope:?} scope",
+                kind_key(kind),
+                id
+            ),
+        )
     })?;
-
-    let keep: BTreeSet<String> = candidate
+    let Some((_, bytes)) = candidate
         .files
         .iter()
-        .map(|(path, _)| path.clone())
-        .collect();
-    for (relative, bytes) in &candidate.files {
-        let target = safe_relative_path(&base, relative).ok_or_else(|| {
-            internal(format!(
-                "refusing to write the unexpected asset path {relative:?}"
-            ))
-        })?;
-        if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|source| {
-                internal(format!(
-                    "cannot create the asset directory {}: {source}",
-                    parent.display()
-                ))
-            })?;
-        }
-        fs::write(&target, bytes).map_err(|source| {
-            internal(format!(
-                "cannot write the asset file {}: {source}",
-                target.display()
-            ))
-        })?;
+        .find(|(path, _)| path == relative_path)
+    else {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::AssetNotFound,
+            format!(
+                "the {}/{} candidate has no file {relative_path:?}",
+                kind_key(kind),
+                id
+            ),
+        ));
+    };
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!(
+                "the file {relative_path:?} of {}/{} is {} bytes, above the {MAX_FILE_BYTES}-byte preview limit",
+                kind_key(kind),
+                id,
+                bytes.len()
+            ),
+        ));
     }
-
-    // A draft that replaces an existing asset must mirror the source file
-    // set, or a removed attachment would survive into the next publish.
-    if candidate.kind != AssetKind::Mcp {
-        remove_stale_files(&base, &keep);
-    }
-    Ok(())
+    String::from_utf8(bytes.clone()).map_err(|_| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!(
+                "the file {relative_path:?} of {}/{} is not valid UTF-8 text",
+                kind_key(kind),
+                id
+            ),
+        )
+    })
 }
 
-/// Scan this machine's global agent directories and write the normalized
-/// results into the store working tree as drafts (no metadata, no commit).
-pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanReport> {
-    repo::ensure_openable(store_root)?;
+/// Per-file status against the previous metadata index.
+fn diff_files(existing: &[AssetFile], current: &[AssetFile]) -> Vec<ScanFileChange> {
+    let before: BTreeMap<&str, &str> = existing
+        .iter()
+        .map(|file| (file.relative_path.as_str(), file.digest.as_str()))
+        .collect();
+    let after: BTreeMap<&str, &str> = current
+        .iter()
+        .map(|file| (file.relative_path.as_str(), file.digest.as_str()))
+        .collect();
 
-    let mut skipped: Vec<String> = Vec::new();
-    let mut conflicts: Vec<String> = Vec::new();
-    let mut candidates: Vec<Candidate> = Vec::new();
-
-    match platform::home_dir() {
-        Some(home) => {
-            discover_skills(&home, &mut candidates, &mut skipped);
-            discover_agents(&home, &mut candidates, &mut skipped);
-            discover_mcp(&home, &mut candidates, &mut skipped);
+    let mut changes = BTreeMap::new();
+    for (path, digest) in &after {
+        let status = match before.get(path) {
+            None => ScanFileStatus::Added,
+            Some(previous) if previous == digest => ScanFileStatus::Unchanged,
+            Some(_) => ScanFileStatus::Modified,
+        };
+        changes.insert(*path, status);
+    }
+    for path in before.keys() {
+        if !after.contains_key(path) {
+            changes.insert(*path, ScanFileStatus::Removed);
         }
-        None => skipped.push(
-            "no home directory on this machine — no agent directories were scanned".to_string(),
-        ),
     }
 
+    changes
+        .into_iter()
+        .map(|(path, status)| ScanFileChange {
+            path: path.to_string(),
+            status,
+        })
+        .collect()
+}
+
+/// Scan this machine's global agent directories and write the machine-local
+/// index. The store repository is only read (its metadata decides `status`,
+/// `changes` and `existingVersion`); nothing in it is written.
+pub fn scan_global(store_root: &Path, index_path: &Path) -> Result<ScanIndex> {
+    let home = platform::home_dir().ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            "no home directory on this machine — the global agent directories cannot be scanned",
+        )
+    })?;
+    scan_scope(store_root, Scope::Global, &home, index_path)
+}
+
+/// Scan one project root's project-level agent directories
+/// (`.claude/skills`, project MCP configs, …) into an index isolated from the
+/// global one. `store_root` is the store the candidates are diffed against —
+/// the project store for a project scan.
+pub fn scan_project(
+    store_root: &Path,
+    project_root: &Path,
+    index_path: &Path,
+) -> Result<ScanIndex> {
+    scan_scope(store_root, Scope::Project, project_root, index_path)
+}
+
+/// The one scan implementation behind [`scan_global`] and [`scan_project`].
+/// The store is only read; the index is the only thing written.
+fn scan_scope(
+    store_root: &Path,
+    scope: Scope,
+    base: &Path,
+    index_path: &Path,
+) -> Result<ScanIndex> {
+    repo::ensure_openable(store_root)?;
+    let previous = scan_index::read_index(index_path)?;
+    let mut previous_by_key: HashMap<(AssetKind, String), &ScanIndexAsset> = HashMap::new();
+    if let Some(previous) = &previous {
+        for asset in &previous.assets {
+            previous_by_key.insert((asset.kind, asset.id.clone()), asset);
+        }
+    }
+
+    let (candidates, mut skipped) = discover_candidates(scope, base);
+    let mut conflicts: Vec<String> = Vec::new();
     let mut groups: BTreeMap<(u8, String), Vec<Candidate>> = BTreeMap::new();
     for candidate in candidates {
         groups
@@ -802,6 +875,7 @@ pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanRepor
     }
 
     let mut assets = Vec::new();
+    let mut covered: HashSet<(AssetKind, String)> = HashSet::new();
     for (_, mut group) in groups {
         group.sort_by(|a, b| {
             source_priority(a.agent)
@@ -809,79 +883,148 @@ pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanRepor
                 .then_with(|| a.origin.cmp(&b.origin))
         });
 
-        let (winner, losers) = match group.split_first() {
-            Some((winner, losers)) => (winner, losers),
-            None => continue,
+        let Some(winner) = group.first() else {
+            continue;
         };
-
-        let mut asset_conflicts = Vec::new();
-        for loser in losers {
-            if loser.digest != winner.digest {
-                let message = format!(
-                    "{}/{}: the {} source at {} differs from the winning {} source",
-                    kind_key(winner.kind),
-                    winner.id,
-                    loser.agent.as_str(),
-                    loser.origin.display(),
-                    winner.agent.as_str()
-                );
-                conflicts.push(message.clone());
-                asset_conflicts.push(message);
-            }
-        }
+        let kind = winner.kind;
+        let id = winner.id.clone();
+        covered.insert((kind, id.clone()));
+        let existing = meta::read(store_root, kind, &id)?;
 
         // A tombstoned asset is never re-imported: that would undo a publish
-        // deletion on the next scan. `meta::read` is the B1 API; the file
-        // existence check keeps a store without metadata (all drafts) from
-        // calling into it.
-        if meta_path(store_root, winner.kind, &winner.id).is_file()
-            && let Some(meta) = meta::read(store_root, winner.kind, &winner.id)?
-            && meta.deleted
-        {
+        // deletion on the next scan.
+        if existing.as_ref().is_some_and(|meta| meta.deleted) {
             skipped.push(format!(
                 "{}/{}: marked deleted in the store, not re-imported",
-                kind_key(winner.kind),
-                winner.id
+                kind_key(kind),
+                id
             ));
             continue;
         }
 
-        let exists = asset_entry_path(store_root, winner.kind, &winner.id).is_file();
-        let status = if !exists {
-            write_candidate(store_root, winner)?;
-            ScanStatus::New
-        } else {
-            // `collect_tree` is the authority for what the repository draft
-            // currently contains; comparing digests avoids rewriting an
-            // unchanged, possibly large, tree.
-            let existing = tree::collect_tree(store_root, winner.kind, &winner.id)?;
-            if existing.digest == winner.digest {
-                ScanStatus::Unchanged
-            } else if options.overwrite {
-                write_candidate(store_root, winner)?;
-                ScanStatus::Changed
-            } else {
+        // The user's patterns come from the working-tree metadata, not from
+        // the source directory. `exclude` wins over `include`; an entry file
+        // in `exclude` is rejected here.
+        let rules = tree::rules_for_meta(kind, &id, existing.as_ref())?;
+
+        // Evaluate every source with the same rules so a conflict means "the
+        // publishable content differs", not "one source has a local .env".
+        let mut evaluated = Vec::with_capacity(group.len());
+        for candidate in &group {
+            let (files, excluded) = tree::evaluate_source_files(&rules, &candidate.files);
+            let digest = tree::digest_from_files(kind, &files);
+            let conflict_digest = candidate
+                .conflict_digest
+                .clone()
+                .unwrap_or_else(|| digest.clone());
+            evaluated.push((files, excluded, digest, conflict_digest));
+        }
+        let winner_conflict = evaluated[0].3.clone();
+
+        let mut asset_conflicts = Vec::new();
+        for (index, candidate) in group.iter().enumerate().skip(1) {
+            if evaluated[index].3 != winner_conflict {
                 let message = format!(
-                    "{}/{}: the repository draft differs from the {} source; rescan with overwrite to replace it",
-                    kind_key(winner.kind),
-                    winner.id,
+                    "{}/{}: the {} source at {} differs from the winning {} source",
+                    kind_key(kind),
+                    id,
+                    candidate.agent.as_str(),
+                    candidate.origin.display(),
                     winner.agent.as_str()
                 );
                 conflicts.push(message.clone());
                 asset_conflicts.push(message);
-                ScanStatus::Conflict
+            }
+        }
+
+        let (winner_files, winner_excluded, new_digest, _) = evaluated.remove(0);
+        let changes = diff_files(
+            existing
+                .as_ref()
+                .map(|meta| meta.files.as_slice())
+                .unwrap_or(&[]),
+            &winner_files,
+        );
+
+        let status = if !asset_conflicts.is_empty() {
+            ScanIndexStatus::Conflict
+        } else {
+            match &existing {
+                None => ScanIndexStatus::New,
+                Some(meta) if meta.content_digest.as_deref() == Some(new_digest.as_str()) => {
+                    ScanIndexStatus::Unchanged
+                }
+                Some(_) => ScanIndexStatus::Changed,
             }
         };
 
-        assets.push(ScannedAsset {
-            kind: winner.kind,
-            id: winner.id.clone(),
-            source: winner.agent.as_str().to_string(),
+        // Only an ignore survives a re-scan, and only while the candidate is
+        // byte-identical. A changed candidate needs a fresh decision; an
+        // imported one is re-judged from the repository content.
+        let decision = previous_by_key
+            .get(&(kind, id.clone()))
+            .filter(|previous| {
+                previous.decision == ScanDecision::Ignore
+                    && previous.candidate_digest.as_str() == new_digest.as_str()
+            })
+            .map(|_| ScanDecision::Ignore)
+            .unwrap_or(ScanDecision::Pending);
+
+        assets.push(ScanIndexAsset {
+            kind,
+            id,
             status,
-            files: winner.file_meta.clone(),
+            decision,
+            winner: winner.agent.as_str().to_string(),
+            sources: group.iter().map(Candidate::source).collect(),
+            existing_version: existing.as_ref().map(|meta| meta.version.clone()),
+            candidate_digest: new_digest,
+            files: winner_files,
+            changes,
+            excluded: winner_excluded,
             conflicts: asset_conflicts,
         });
     }
+
+    // Assets the repository has but this machine no longer exposes are shown
+    // as `removed`; nothing is deleted or overwritten.
+    for stored in meta::list(store_root)? {
+        if stored.deleted || covered.contains(&(stored.kind, stored.id.clone())) {
+            continue;
+        }
+        let previous = previous_by_key.get(&(stored.kind, stored.id.clone()));
+        let changes = stored
+            .files
+            .iter()
+            .map(|file| ScanFileChange {
+                path: file.relative_path.clone(),
+                status: ScanFileStatus::Removed,
+            })
+            .collect();
+        assets.push(ScanIndexAsset {
+            kind: stored.kind,
+            id: stored.id.clone(),
+            status: ScanIndexStatus::Removed,
+            decision: ScanDecision::Pending,
+            winner: previous
+                .map(|asset| asset.winner.clone())
+                .unwrap_or_default(),
+            sources: previous
+                .map(|asset| asset.sources.clone())
+                .unwrap_or_default(),
+            existing_version: Some(stored.version.clone()),
+            candidate_digest: stored.content_digest.clone().unwrap_or_default(),
+            files: stored.files.clone(),
+            changes,
+            excluded: Vec::new(),
+            conflicts: Vec::new(),
+        });
+    }
+    assets.sort_by(|a, b| {
+        kind_rank(a.kind)
+            .cmp(&kind_rank(b.kind))
+            .then_with(|| a.id.cmp(&b.id))
+    });
 
     let dedup = |items: Vec<String>| -> Vec<String> {
         let mut set = BTreeSet::new();
@@ -891,9 +1034,13 @@ pub fn scan_global(store_root: &Path, options: &ScanOptions) -> Result<ScanRepor
         set.into_iter().collect()
     };
 
-    Ok(ScanReport {
+    let index = ScanIndex {
+        schema: scan_index::SCAN_INDEX_SCHEMA,
+        scanned_at: now_secs(),
         assets,
         skipped: dedup(skipped),
         conflicts: dedup(conflicts),
-    })
+    };
+    scan_index::write_index_atomic(index_path, &index)?;
+    Ok(index)
 }

@@ -7,16 +7,16 @@
 //! `format_skill`: the scan already copied the source bytes, and publishing
 //! must commit exactly those bytes.
 //!
-//! Ignore decisions are git's, not ours: candidates are filtered with
-//! `git check-ignore --no-index`, which also honours `.gitignore`,
-//! `.git/info/exclude` and nested `.gitignore` files. The asset-level
-//! `.skillignore` is rewritten to repo-relative patterns and passed as the
-//! extra excludes file. The user's global excludes file is always disabled so
-//! one machine's `~/.config/git/ignore` cannot change what gets published.
+//! Ignore decisions belong to the app, not to git. [`AssetIgnoreRules`] applies
+//! the built-in patterns first, re-admits a built-in-ignored path only when the
+//! metadata's `include` lists it, and lets `exclude` win over both. The result
+//! is the same file set the scan writes and the publish commits. Git's own
+//! ignore machinery is never consulted here; with no generated `.gitignore`,
+//! any inherited exclude is bypassed by the path-limited `git add -f` the
+//! publisher uses.
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
@@ -24,17 +24,21 @@ use walkdir::WalkDir;
 
 use crate::assets::meta::{kind_key, validate_id};
 use crate::assets::{
-    AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, AssetTree, PublishSet, Result,
+    AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta, AssetTree, ExcludedFile,
+    PublishSet, Result,
 };
 use crate::error::Error as StoreError;
 use crate::store::git;
 
 const SKILL_ENTRY: &str = "SKILL.md";
 const AGENT_ENTRY: &str = "AGENT.md";
-const SKILL_IGNORE: &str = ".skillignore";
 
 fn internal(message: impl Into<String>) -> AgentSyncError {
     AgentSyncError::new(AgentSyncErrorCode::Internal, message)
+}
+
+fn invalid(message: impl Into<String>) -> AgentSyncError {
+    AgentSyncError::new(AgentSyncErrorCode::InvalidInput, message)
 }
 
 fn not_found(message: impl Into<String>) -> AgentSyncError {
@@ -91,11 +95,18 @@ pub(crate) fn repo_relative(kind: AssetKind, id: &str, relative: &str) -> String
 }
 
 pub(crate) fn asset_relative(kind: AssetKind, id: &str, repo_path: &str) -> Option<String> {
-    let prefix = format!("{}/", asset_dir_rel(kind, id));
-    repo_path
-        .strip_prefix(&prefix)
-        .map(str::to_string)
-        .filter(|relative| !relative.is_empty())
+    match kind {
+        AssetKind::Mcp => repo_path
+            .strip_prefix(&format!("{}/", asset_dir_rel(kind, id)))
+            .map(str::to_string),
+        _ => {
+            let prefix = format!("{}/", asset_dir_rel(kind, id));
+            repo_path
+                .strip_prefix(&prefix)
+                .map(str::to_string)
+                .filter(|relative| !relative.is_empty())
+        }
+    }
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -128,24 +139,10 @@ fn to_slash(path: &Path) -> Option<String> {
     if out.is_empty() { None } else { Some(out) }
 }
 
-/// One existing file of the asset, already read. `relative` is asset-relative
-/// and `/`-separated; `digest` is the file's own sha256.
-pub(crate) struct LoadedFile {
-    pub(crate) relative: String,
-    pub(crate) size: u64,
-    pub(crate) sha256: String,
-}
-
-impl LoadedFile {
-    fn digest(&self) -> String {
-        format!("sha256:{}", self.sha256)
-    }
-}
-
 /// The collected asset tree plus the files the ignore rules excluded.
 pub(crate) struct Collected {
-    pub(crate) files: Vec<LoadedFile>,
-    pub(crate) ignored: Vec<String>,
+    pub(crate) files: Vec<AssetFile>,
+    pub(crate) excluded: Vec<ExcludedFile>,
 }
 
 struct Candidate {
@@ -199,13 +196,10 @@ fn candidate_files(root: &Path, kind: AssetKind, id: &str) -> Result<Vec<Candida
             continue;
         }
         let Some(relative) = to_slash(relative) else {
-            return Err(AgentSyncError::new(
-                AgentSyncErrorCode::InvalidInput,
-                format!(
-                    "the asset file {} is not a valid UTF-8 relative path",
-                    entry.path().display()
-                ),
-            ));
+            return Err(invalid(format!(
+                "the asset file {} is not a valid UTF-8 relative path",
+                entry.path().display()
+            )));
         };
         candidates.push(Candidate {
             relative,
@@ -224,101 +218,226 @@ fn candidate_files(root: &Path, kind: AssetKind, id: &str) -> Result<Vec<Candida
     Ok(candidates)
 }
 
-/// Rewrite `.skillignore` for use as a global excludes file.
-///
-/// A pattern containing a slash (other than only a trailing one) is anchored
-/// to the ignore file's directory in gitignore semantics, while global
-/// excludes are anchored to the repository root — so those patterns gain the
-/// asset prefix. Patterns without an inner slash keep matching at any depth,
-/// which is what asset-root semantics expect.
-fn rewrite_skillignore(raw: &str, asset_prefix: &str) -> String {
-    let mut out = String::new();
-    for line in raw.lines() {
-        let line = line.trim_end_matches('\r');
-        if line.is_empty() || line.starts_with('#') {
-            out.push_str(line);
-            out.push('\n');
-            continue;
-        }
-        let (negation, pattern) = match line.strip_prefix('!') {
-            Some(rest) => ("!", rest),
-            None => ("", line),
-        };
-        let without_trailing_slash = pattern.strip_suffix('/').unwrap_or(pattern);
-        let rewritten = if let Some(anchored) = pattern.strip_prefix('/') {
-            format!("{asset_prefix}/{anchored}")
-        } else if without_trailing_slash.contains('/') {
-            format!("{asset_prefix}/{pattern}")
-        } else {
-            pattern.to_string()
-        };
-        out.push_str(negation);
-        out.push_str(&rewritten);
-        out.push('\n');
+/// `*` and `?` never cross a `/`; `**` crosses anything. The matcher is
+/// deliberately small: user patterns are asset-relative paths or simple globs,
+/// never a full gitignore parser.
+fn glob_match(pattern: &[u8], text: &[u8]) -> bool {
+    if pattern.is_empty() {
+        return text.is_empty();
     }
-    out
+    if pattern.starts_with(b"**") {
+        let rest = &pattern[2..];
+        // `**/foo` matches `foo` anywhere, including at the asset root; the
+        // directory separator is consumed by the wildcard, not required in the
+        // text.
+        let body = rest.strip_prefix(b"/").unwrap_or(rest);
+        return (0..=text.len()).any(|index| glob_match(body, &text[index..]));
+    }
+    match pattern[0] {
+        b'*' => {
+            let mut index = 0;
+            loop {
+                if glob_match(&pattern[1..], &text[index..]) {
+                    return true;
+                }
+                if index >= text.len() || text[index] == b'/' {
+                    return false;
+                }
+                index += 1;
+            }
+        }
+        b'?' => !text.is_empty() && text[0] != b'/' && glob_match(&pattern[1..], &text[1..]),
+        byte => !text.is_empty() && text[0] == byte && glob_match(&pattern[1..], &text[1..]),
+    }
 }
 
-/// The asset-relative paths the ignore rules exclude from a publish.
-fn ignored_files(
-    root: &Path,
-    kind: AssetKind,
-    id: &str,
-    candidates: &[Candidate],
-) -> Result<HashSet<String>> {
-    if kind == AssetKind::Mcp || candidates.is_empty() {
-        return Ok(HashSet::new());
+fn pattern_matches(pattern: &str, relative: &str) -> bool {
+    let pattern = pattern.strip_suffix('/').unwrap_or(pattern);
+    if pattern.is_empty() {
+        return false;
+    }
+    if pattern.contains('/') {
+        glob_match(pattern.as_bytes(), relative.as_bytes())
+    } else {
+        relative
+            .split('/')
+            .any(|component| glob_match(pattern.as_bytes(), component.as_bytes()))
+    }
+}
+
+/// Reject rules that could escape the asset root or that the evaluator does
+/// not understand. Only relative `/`-separated paths and simple globs are
+/// accepted.
+fn validate_pattern(pattern: &str) -> Result<()> {
+    let trimmed = pattern.trim();
+    if trimmed.is_empty() {
+        return Err(invalid("an asset ignore pattern must not be empty"));
+    }
+    if trimmed != pattern {
+        return Err(invalid(format!(
+            "the asset ignore pattern {pattern:?} must not have surrounding whitespace"
+        )));
+    }
+    if pattern.starts_with('!') {
+        return Err(invalid(format!(
+            "the asset ignore pattern {pattern:?} uses negation, which is not supported"
+        )));
+    }
+    if pattern.starts_with('/') || pattern.contains('\\') {
+        return Err(invalid(format!(
+            "the asset ignore pattern {pattern:?} must be a relative path with forward slashes"
+        )));
+    }
+    let bytes = pattern.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        return Err(invalid(format!(
+            "the asset ignore pattern {pattern:?} must not be an absolute drive path"
+        )));
+    }
+    if pattern
+        .split('/')
+        .any(|component| component == ".." || component == ".")
+    {
+        return Err(invalid(format!(
+            "the asset ignore pattern {pattern:?} must not contain `.` or `..` components"
+        )));
+    }
+    Ok(())
+}
+
+/// The built-in rule that excludes `relative`, and whether `include` may
+/// re-admit it. A `.skillignore` file is never part of an asset: it was the
+/// old ignore format and is never re-admitted.
+fn builtin_rule(relative: &str) -> Option<(&'static str, bool)> {
+    let name = relative.rsplit('/').next().unwrap_or(relative);
+    if name == ".skillignore" {
+        return Some((".skillignore", false));
+    }
+    if relative
+        .split('/')
+        .any(|component| component == "node_modules")
+    {
+        return Some(("node_modules/", true));
+    }
+    if name == ".env" {
+        return Some((".env", true));
+    }
+    if name.starts_with(".env.") {
+        return Some((".env.*", true));
+    }
+    if name.ends_with(".pem") {
+        return Some(("*.pem", true));
+    }
+    if name.ends_with(".key") {
+        return Some(("*.key", true));
+    }
+    if name.starts_with("id_rsa") {
+        return Some(("id_rsa*", true));
+    }
+    if name == ".DS_Store" {
+        return Some((".DS_Store", true));
+    }
+    None
+}
+
+/// The one ignore evaluator used by scan, publish and check.
+pub struct AssetIgnoreRules {
+    entry: String,
+    exclude: Vec<String>,
+    include: Vec<String>,
+}
+
+impl AssetIgnoreRules {
+    /// Build the rules for `kind/id`. The entry file is always protected and
+    /// an empty asset is never publishable.
+    pub fn new(kind: AssetKind, id: &str, exclude: &[String], include: &[String]) -> Result<Self> {
+        for pattern in exclude.iter().chain(include.iter()) {
+            validate_pattern(pattern)?;
+        }
+        let entry = entry_name(kind, id);
+        if let Some(pattern) = exclude
+            .iter()
+            .find(|pattern| pattern_matches(pattern, &entry))
+        {
+            return Err(invalid(format!(
+                "the asset ignore pattern {pattern:?} excludes the entry file {entry}, which must always be published"
+            )));
+        }
+        Ok(Self {
+            entry,
+            exclude: exclude.to_vec(),
+            include: include.to_vec(),
+        })
     }
 
-    let repo_paths: Vec<String> = candidates
-        .iter()
-        .map(|candidate| repo_relative(kind, id, &candidate.relative))
-        .collect();
+    /// `None` means the file is part of the publish set. `exclude` wins over
+    /// `include`; `include` only re-admits a built-in-ignored file.
+    pub fn decide(&self, relative: &str) -> Option<ExcludedFile> {
+        if relative == self.entry {
+            return None;
+        }
+        if let Some(pattern) = self
+            .exclude
+            .iter()
+            .find(|pattern| pattern_matches(pattern, relative))
+        {
+            return Some(ExcludedFile {
+                path: relative.to_string(),
+                rule: pattern.clone(),
+                layer: "exclude".to_string(),
+            });
+        }
+        let (rule, includable) = builtin_rule(relative)?;
+        if includable
+            && self
+                .include
+                .iter()
+                .any(|pattern| pattern_matches(pattern, relative))
+        {
+            return None;
+        }
+        Some(ExcludedFile {
+            path: relative.to_string(),
+            rule: rule.to_string(),
+            layer: "builtin".to_string(),
+        })
+    }
 
-    let skillignore = root
-        .join(asset_dir_rel(kind, id))
-        .join(SKILL_IGNORE);
-    let ignored = if skillignore.is_file() {
-        let raw = fs::read_to_string(&skillignore).map_err(|source| {
-            internal(format!(
-                "cannot read the asset ignore file {}: {source}",
-                skillignore.display()
-            ))
-        })?;
-        let rewritten = rewrite_skillignore(&raw, &asset_dir_rel(kind, id));
-        let mut file = tempfile::NamedTempFile::new()
-            .map_err(|source| internal(format!("cannot create a temporary ignore file: {source}")))?;
-        file.write_all(rewritten.as_bytes())
-            .map_err(|source| internal(format!("cannot write the temporary ignore file: {source}")))?;
-        file.flush()
-            .map_err(|source| internal(format!("cannot flush the temporary ignore file: {source}")))?;
-        let result = git::check_ignore_with_excludes(root, &repo_paths, Some(file.path()))
-            .map_err(|error| map_git_error("checking the asset ignore rules", error))?;
-        // The temporary file has to outlive the git call above.
-        drop(file);
-        result
-    } else {
-        git::check_ignore(root, &repo_paths)
-            .map_err(|error| map_git_error("checking the repository ignore rules", error))?
-    };
-
-    Ok(ignored
-        .into_iter()
-        .filter_map(|path| asset_relative(kind, id, &path))
-        .collect())
+    pub fn entry(&self) -> &str {
+        &self.entry
+    }
 }
 
 /// Collect the asset tree with the ignore rules applied. The entry file is
-/// always part of the tree: ignoring it would leave the asset unreadable.
+/// always part of the tree: excluding it is refused by
+/// [`AssetIgnoreRules::new`].
 pub(crate) fn collect(root: &Path, kind: AssetKind, id: &str) -> Result<Collected> {
     validate_id(id)?;
+    let meta = crate::assets::meta::read(root, kind, id)?;
+    let (exclude, include) = match meta.as_ref() {
+        Some(meta) => (meta.exclude.as_slice(), meta.include.as_slice()),
+        None => (&[][..], &[][..]),
+    };
+    let rules = AssetIgnoreRules::new(kind, id, exclude, include)?;
+    collect_with_rules(root, kind, id, &rules)
+}
+
+/// The same collection with rules built by the caller — the scan evaluates a
+/// source directory against the metadata that lives in the store.
+pub(crate) fn collect_with_rules(
+    root: &Path,
+    kind: AssetKind,
+    id: &str,
+    rules: &AssetIgnoreRules,
+) -> Result<Collected> {
+    validate_id(id)?;
     let candidates = candidate_files(root, kind, id)?;
-    let ignored = ignored_files(root, kind, id, &candidates)?;
-    let entry = entry_name(kind, id);
 
     let mut files = Vec::new();
-    for candidate in &candidates {
-        if ignored.contains(&candidate.relative) && candidate.relative != entry {
+    let mut excluded = Vec::new();
+    for candidate in candidates {
+        if let Some(found) = rules.decide(&candidate.relative) {
+            excluded.push(found);
             continue;
         }
         let bytes = fs::read(&candidate.path).map_err(|source| {
@@ -327,67 +446,57 @@ pub(crate) fn collect(root: &Path, kind: AssetKind, id: &str) -> Result<Collecte
                 candidate.path.display()
             ))
         })?;
-        files.push(LoadedFile {
-            relative: candidate.relative.clone(),
+        files.push(AssetFile {
+            relative_path: candidate.relative,
+            digest: format!("sha256:{}", sha256_hex(&bytes)),
             size: bytes.len() as u64,
-            sha256: sha256_hex(&bytes),
         });
     }
-    files.sort_by(|a, b| a.relative.cmp(&b.relative));
-
-    let mut ignored: Vec<String> = candidates
-        .iter()
-        .filter(|candidate| {
-            ignored.contains(&candidate.relative) && candidate.relative != entry
-        })
-        .map(|candidate| candidate.relative.clone())
-        .collect();
-    ignored.sort();
-
-    Ok(Collected { files, ignored })
-}
-
-/// data-design §5.3: sorted `<sha256>  <size>  <relative path>` lines hashed
-/// again. The relative path is asset-relative, which keeps the digest stable
-/// if the asset is ever copied between kinds of stores.
-fn directory_digest(files: &[LoadedFile]) -> String {
-    let mut lines = String::new();
-    for file in files {
-        lines.push_str(&format!(
-            "{}  {}  {}\n",
-            file.sha256, file.size, file.relative
-        ));
+    if files.is_empty() {
+        return Err(invalid(format!(
+            "the {} asset {id} has no publishable files",
+            kind_key(kind)
+        )));
     }
-    format!("sha256:{}", sha256_hex(lines.as_bytes()))
+    files.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
+    excluded.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(Collected { files, excluded })
 }
 
-fn tree_digest(kind: AssetKind, files: &[LoadedFile]) -> String {
+/// The asset digest derived from the persisted file index (`files[]`).
+///
+/// A directory asset hashes sorted `<sha256>  <size>  <path>` lines; an MCP
+/// asset is its single file's digest. `files[].digest` carries the `sha256:`
+/// prefix, which is stripped before hashing so the value matches what the
+/// publisher recorded for earlier versions.
+pub fn digest_from_files(kind: AssetKind, files: &[AssetFile]) -> String {
     match kind {
         AssetKind::Mcp => files
             .first()
-            .map(LoadedFile::digest)
+            .map(|file| file.digest.clone())
             .unwrap_or_else(|| format!("sha256:{}", sha256_hex(&[]))),
-        _ => directory_digest(files),
+        _ => {
+            let mut sorted: Vec<&AssetFile> = files.iter().collect();
+            sorted.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
+            let mut lines = String::new();
+            for file in sorted {
+                let hex = file.digest.strip_prefix("sha256:").unwrap_or(&file.digest);
+                lines.push_str(&format!("{}  {}  {}\n", hex, file.size, file.relative_path));
+            }
+            format!("sha256:{}", sha256_hex(lines.as_bytes()))
+        }
     }
 }
 
 /// Collect a directory asset or an MCP file, with the ignore rules applied.
 pub fn collect_tree(root: &Path, kind: AssetKind, id: &str) -> Result<AssetTree> {
     let collected = collect(root, kind, id)?;
-    let digest = tree_digest(kind, &collected.files);
+    let digest = digest_from_files(kind, &collected.files);
     Ok(AssetTree {
         kind,
         id: id.to_string(),
         entry: entry_name(kind, id),
-        files: collected
-            .files
-            .iter()
-            .map(|file| AssetFile {
-                relative_path: file.relative.clone(),
-                digest: file.digest(),
-                size: file.size,
-            })
-            .collect(),
+        files: collected.files,
         digest,
     })
 }
@@ -399,7 +508,7 @@ pub fn publish_set(root: &Path, kind: AssetKind, id: &str) -> Result<PublishSet>
     let mut files: Vec<String> = collected
         .files
         .iter()
-        .map(|file| repo_relative(kind, id, &file.relative))
+        .map(|file| repo_relative(kind, id, &file.relative_path))
         .collect();
     files.sort();
 
@@ -420,11 +529,47 @@ pub fn publish_set(root: &Path, kind: AssetKind, id: &str) -> Result<PublishSet>
     Ok(PublishSet {
         files,
         removed,
-        digest: tree_digest(kind, &collected.files),
+        digest: digest_from_files(kind, &collected.files),
     })
 }
 
 /// The `content_digest` of the asset as it currently sits in the working tree.
 pub fn digest_tree(root: &Path, kind: AssetKind, id: &str) -> Result<String> {
     Ok(collect_tree(root, kind, id)?.digest)
+}
+
+/// Build the asset-relative file list for a source directory the scan has
+/// already read, applying the same evaluator the store uses.
+pub fn evaluate_source_files(
+    rules: &AssetIgnoreRules,
+    files: &[(String, Vec<u8>)],
+) -> (Vec<AssetFile>, Vec<ExcludedFile>) {
+    let mut included = Vec::new();
+    let mut excluded = Vec::new();
+    for (relative, bytes) in files {
+        if let Some(found) = rules.decide(relative) {
+            excluded.push(found);
+            continue;
+        }
+        included.push(AssetFile {
+            relative_path: relative.clone(),
+            digest: format!("sha256:{}", sha256_hex(bytes)),
+            size: bytes.len() as u64,
+        });
+    }
+    included.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
+    excluded.sort_by(|a, b| a.path.cmp(&b.path));
+    (included, excluded)
+}
+
+/// The rules for an asset's existing metadata (empty when none exists yet).
+pub fn rules_for_meta(
+    kind: AssetKind,
+    id: &str,
+    meta: Option<&AssetMeta>,
+) -> Result<AssetIgnoreRules> {
+    match meta {
+        Some(meta) => AssetIgnoreRules::new(kind, id, &meta.exclude, &meta.include),
+        None => AssetIgnoreRules::new(kind, id, &[], &[]),
+    }
 }

@@ -6,7 +6,7 @@ use toml_edit::{Array, DocumentMut, Item, Table, Value as TomlValue};
 use crate::adapters::{Agent, McpConfigFormat, McpTarget};
 use crate::error::{Error, Result};
 use crate::mcp::{EnvValue, McpServer, resolve_bearer_env_var_name, resolve_env};
-use crate::model::{AgentId, Scope, validate_name};
+use crate::model::{Scope, validate_name};
 use crate::security::{path_guard, secrets};
 use crate::store::Store;
 
@@ -140,11 +140,7 @@ pub fn plan_mcp(
         return Ok(plan);
     };
 
-    let (all_servers, skipped_servers) = store.list_mcp_servers()?;
-    let servers: Vec<McpServer> = all_servers
-        .into_iter()
-        .filter(|s| s.scope.contains(&scope) && s.agents.contains(&agent.id()))
-        .collect();
+    let (servers, skipped_servers) = store.list_mcp_servers()?;
     let existing = read_managed_servers(&target)?;
 
     let mut live_names = Vec::new();
@@ -189,7 +185,11 @@ pub fn plan_mcp(
         });
     }
 
-    let manifest = Manifest::load(&Manifest::mcp_path_for(agent.id(), scope));
+    let manifest = Manifest::load(&Manifest::mcp_path_for_root(
+        &Store::state_dir(),
+        agent.id(),
+        scope,
+    ))?;
     for tracked in manifest.tracked_paths() {
         if live_names.iter().any(|n| n == tracked) {
             continue;
@@ -236,14 +236,14 @@ pub fn reconcile_mcp(
             continue;
         };
         let existing = known_servers.iter().find(|s| s.name == *name);
-        let candidate = match server_from_on_disk_entry(name, obj, existing, scope, agent.id()) {
+        let candidate = match server_from_on_disk_entry(name, obj, existing) {
             Ok(c) => c,
             Err(e) => {
                 report.rejected.push((name.clone(), e.to_string()));
                 continue;
             }
         };
-        if existing == Some(&candidate) {
+        if existing.is_some_and(|server| *server == candidate) {
             continue;
         }
         match store.save_mcp_server(&candidate) {
@@ -277,8 +277,6 @@ pub fn apply_mcp(
                 })?;
         ensure_gitignored_if_holds_secrets(
             store,
-            agent,
-            scope,
             relative_target,
             project_root,
             &mut report.warnings,
@@ -289,8 +287,8 @@ pub fn apply_mcp(
         return Ok(report);
     }
     let mut object = read_managed_servers(&target)?;
-    let manifest_path = Manifest::mcp_path_for(agent.id(), scope);
-    let mut manifest = Manifest::load(&manifest_path);
+    let manifest_path = Manifest::mcp_path_for_root(&Store::state_dir(), agent.id(), scope);
+    let mut manifest = Manifest::load(&manifest_path)?;
 
     // Build every entry first, remembering (rather than propagating) the
     // first failure. The file is rewritten once, at the end, so bailing out
@@ -367,30 +365,24 @@ fn entry_for(
 /// Add the agent's project-scope MCP config file to `.gitignore` when — and
 /// only when — this write could put a resolved credential in it.
 ///
-/// Two things used to be wrong here, in opposite directions. It triggered on
-/// *any* store server in the scope holding a secret, even when none of the
-/// servers going into **this** file did, so a Copilot user got `.vscode/mcp.json`
-/// gitignored (a file the Copilot docs tell people to commit) because some
-/// unrelated Claude-only server referenced a token. And it appended to
-/// `.gitignore` in directories that aren't git repositories at all, where the
-/// file means nothing and shaic has no business creating one.
+/// It used to append to `.gitignore` in directories that aren't git
+/// repositories at all, where the file means nothing and shaic has no
+/// business creating one.
 ///
 /// The safety property it exists for is unchanged: if the file will hold a
 /// resolved secret and the project *is* a git repo, the ignore entry goes in
 /// before the write, or the write doesn't happen.
 fn ensure_gitignored_if_holds_secrets(
     store: &Store,
-    agent: &dyn Agent,
-    scope: Scope,
     relative_target: &Path,
     project_root: &Path,
     warnings: &mut Vec<String>,
 ) -> Result<()> {
-    let holds_secret = store.list_mcp_servers()?.0.into_iter().any(|s| {
-        s.scope.contains(&scope)
-            && s.agents.contains(&agent.id())
-            && s.env.values().any(|v| matches!(v, EnvValue::Secret { .. }))
-    });
+    let holds_secret = store
+        .list_mcp_servers()?
+        .0
+        .into_iter()
+        .any(|s| s.env.values().any(|v| matches!(v, EnvValue::Secret { .. })));
     if !holds_secret {
         return Ok(());
     }
@@ -568,8 +560,6 @@ fn server_from_on_disk_entry(
     name: &str,
     obj: &serde_json::Map<String, serde_json::Value>,
     existing: Option<&McpServer>,
-    scope: Scope,
-    pulled_by: AgentId,
 ) -> Result<McpServer> {
     // Claude/Cursor: `"command": "npx", "args": [...]`. OpenCode:
     // `"command": ["npx", "-y", "..."]`.
@@ -679,22 +669,6 @@ fn server_from_on_disk_entry(
         });
     }
 
-    let mut scopes = existing.map(|s| s.scope.clone()).unwrap_or_default();
-    if !scopes.contains(&scope) {
-        scopes.push(scope);
-    }
-
-    // New pulls: stdio servers fan out to every agent (bidirectional sync).
-    // HTTP-only servers are Codex/OpenCode-shaped — default to the agent that
-    // pulled them so they are not pushed into JSON agents that cannot use them.
-    let agents = existing.map(|s| s.agents.clone()).unwrap_or_else(|| {
-        if disk_has_http && !disk_has_stdio {
-            vec![pulled_by]
-        } else {
-            AgentId::ALL.to_vec()
-        }
-    });
-
     let server = McpServer {
         name: name.to_string(),
         command,
@@ -702,8 +676,6 @@ fn server_from_on_disk_entry(
         env,
         url,
         bearer_token_env_var,
-        scope: scopes,
-        agents,
     };
     server.validate()?;
     Ok(server)
@@ -1055,7 +1027,6 @@ mod tests {
             "npx".to_string(),
             vec![],
             BTreeMap::new(),
-            vec![Scope::Project],
         )
         .unwrap();
         let entry = to_stdio_entry(&server, &BTreeMap::new());
@@ -1144,8 +1115,6 @@ mod tests {
             bearer_token_env_var: Some(EnvValue::Secret {
                 secret: "GITHUB_PAT".to_string(),
             }),
-            scope: vec![Scope::Global],
-            agents: vec![crate::model::AgentId::Codex],
         };
         // Secret not set — should fail planning resolution
         let err = materialize_entry(
@@ -1201,7 +1170,6 @@ bearer_token_env_var = "GITHUB_PAT"
             "npx".to_string(),
             vec!["-y".to_string(), "@playwright/mcp@latest".to_string()],
             BTreeMap::from([("FOO".to_string(), EnvValue::Literal("bar".to_string()))]),
-            vec![Scope::Project],
         )
         .unwrap();
         let resolved = BTreeMap::from([("FOO".to_string(), "bar".to_string())]);
@@ -1227,8 +1195,6 @@ bearer_token_env_var = "GITHUB_PAT"
             bearer_token_env_var: Some(EnvValue::Secret {
                 secret: "MCP_BEARER".to_string(),
             }),
-            scope: vec![Scope::Project],
-            agents: vec![crate::model::AgentId::OpenCode],
         };
         let entry = to_opencode_remote_entry(&server, Some("MCP_BEARER"));
         assert_eq!(entry["type"], "remote");
@@ -1245,14 +1211,7 @@ bearer_token_env_var = "GITHUB_PAT"
             "environment": { "LOG": "debug" }
         });
         let obj = obj.as_object().unwrap();
-        let server = server_from_on_disk_entry(
-            "shared-tool",
-            obj,
-            None,
-            Scope::Project,
-            crate::model::AgentId::OpenCode,
-        )
-        .unwrap();
+        let server = server_from_on_disk_entry("shared-tool", obj, None).unwrap();
         assert_eq!(server.command, "npx");
         assert_eq!(server.args, vec!["-y", "shared-tool"]);
         assert_eq!(
@@ -1270,14 +1229,7 @@ bearer_token_env_var = "GITHUB_PAT"
             "headers": { "Authorization": "Bearer {env:MCP_BEARER}" }
         });
         let obj = obj.as_object().unwrap();
-        let server = server_from_on_disk_entry(
-            "remote",
-            obj,
-            None,
-            Scope::Project,
-            crate::model::AgentId::OpenCode,
-        )
-        .unwrap();
+        let server = server_from_on_disk_entry("remote", obj, None).unwrap();
         assert!(server.command.is_empty());
         assert_eq!(server.url.as_deref(), Some("https://mcp.example.com/"));
         assert_eq!(
@@ -1286,7 +1238,6 @@ bearer_token_env_var = "GITHUB_PAT"
                 secret: "MCP_BEARER".to_string()
             })
         );
-        assert_eq!(server.agents, vec![crate::model::AgentId::OpenCode]);
     }
 
     #[test]
@@ -1297,14 +1248,7 @@ bearer_token_env_var = "GITHUB_PAT"
             "headers": { "Authorization": "Bearer sk-literal-token" }
         });
         let obj = obj.as_object().unwrap();
-        let err = server_from_on_disk_entry(
-            "remote",
-            obj,
-            None,
-            Scope::Project,
-            crate::model::AgentId::OpenCode,
-        )
-        .unwrap_err();
+        let err = server_from_on_disk_entry("remote", obj, None).unwrap_err();
         assert!(
             matches!(err, Error::McpNoTransport { .. }),
             "expected McpNoTransport, got {err}"

@@ -271,7 +271,15 @@ pub fn pull_and_follow(
         return Ok(outcome);
     }
 
-    let plan = install::plan_install(store_root, state_root, selection, targets, None)?;
+    let plan = install::plan_install_with_ledger(
+        store_root,
+        state_root,
+        selection,
+        targets,
+        None,
+        &local.install_map,
+        None,
+    )?;
     outcome.warnings.extend(plan.warnings.iter().cloned());
     outcome.warnings.extend(
         plan.skipped

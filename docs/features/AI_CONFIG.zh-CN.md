@@ -2,22 +2,40 @@
 
 AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定义与 subagent——收进
 一个 git 仓库，并把仓库里的资产安装到本机已安装的 agent 工具中。页面位于
-`/ai-config`（侧栏：**AI 配置同步**），分三个标签：**全局**、**项目**与
-**检查报告**。
+`/ai-config`（侧栏：**AI 配置同步**），分六个标签：**资产**、**安装**、**项目**、
+**决策**、**已安装**与**检查报告**。
 
-本轮只实现全局范围。项目标签会说明项目级同步不在本次发布中；目前没有项目仓库、
-没有 worktree，也没有项目选择集。
+资产标签是工作台布局：左侧是可搜索的资产列表，右侧是详情检查器。检查器承载选中
+资产的发布、安装、卸载操作，并列出它已安装到的全部目标。**安装**标签选择资产、
+范围与目标 agent，查看预检计划后写入；它的选择集在切换标签后保留。决策标签复用
+同一套左右布局。**项目资产**标签是同一套工作台，数据源换成一个项目库；状态卡额外
+提供项目分支的推送操作。
+
+两处都可以预览文件。资产的文件行打开内容与已提交差异；决策候选的文件变化行与
+文件行打开扫描来源中的内容。两个对话框共用同一套加载、错误与二进制/超大文件处理。
+
+安装目标是全局 agent 目录或一个已登记的项目。项目标签维护本机项目注册表
+（`id`、`name`、`root`）；项目 ID 不可变，并记录在每个项目目标上。保存项目时会在
+写入注册表记录之前创建它自己的库（项目分支上的 worktree）；拉取目前只跟随全局
+目标。
 
 ## 仓库
 
 仓库就是一个普通的 git 仓库，克隆或创建在 `<数据目录>/agent-sync/repo`。v2 仓库
-带有 `.agent-sync-store.json` 标记（`schema: 2`）与 `.gitignore`，两者都由初始
-提交写入。缺少标记或仍是 v1 的仓库会被拒绝——页面提示新建仓库，而不迁移旧仓库。
+带有 `.agent-sync-store.json` 标记（`schema: 2`）与 `.gitattributes`（内容为
+`* -text`），两者都由初始提交写入，同时把仓库本地的 `core.autocrlf` 设为
+`false`。文件摘要是字节摘要，这两项设置保证换一台机器 checkout 出来的内容仍然一致。
+缺少标记或仍是 v1 的仓库会被拒绝——页面提示新建仓库，而不迁移旧仓库。
+
+仓库**不再生成 `.gitignore`**。内置忽略只存在于应用的判定器里；发布时用路径限定的
+`git add -f` 提交显式文件集，因此继承的全局 excludes 不会漏掉资产文件。仓库根带
+`.gitignore`、或缺少 `.gitattributes` 的，属于旧布局：会被明确报错拒绝，绝不会
+原地迁移。
 
 ```text
 <repo>/
   .agent-sync-store.json
-  .gitignore
+  .gitattributes
   meta/skill/<id>.json        每个资产一个元数据文件
   meta/mcp/<id>.json
   meta/agent/<id>.json
@@ -26,8 +44,14 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
   mcp/<id>.toml
 ```
 
-`meta.content_digest` 是已提交资产树的摘要。列表里显示的状态由元数据与 `HEAD`
-现算，不落盘，因此发布不会额外产生第三次「状态」提交。
+每个元数据文件是该资产的唯一事实源。只接受 schema 2，并且必须包含
+`files[]`（`relativePath`、`digest`、`size`）、`exclude[]` 与 `include[]`；
+schema 1 或缺少文件索引的元数据会被明确报错拒绝，而不是升级。`contentDigest`
+是由 `files[]` 推导的缓存：与自身索引不一致的文件会被当作损坏 / `pending`。
+`files[]` 按路径排序、使用资产相对路径和 `/` 分隔；MCP 资产的索引只有它自己的
+`<id>.toml`，已删除的墓碑可以没有索引和摘要。元数据没有 `updatedAt`：只有
+`createdAt`，检查器的「更新时间」取最近一次提交。列表里显示的状态由元数据与
+`HEAD` 现算，不落盘，因此发布不会额外产生第三次「状态」提交。
 
 ## 流程
 
@@ -38,8 +62,10 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 
 ### 扫描
 
-**扫描本机**读取已安装 agent 工具的全局目录，把归一化结果按原字节复制进仓库工作区
-作为草稿；不做重新渲染。
+**扫描本机**（位于**决策**标签）读取已安装 agent 工具的全局目录，把候选写进
+本机索引 `<数据目录>/agent-sync/scan/index.json`。它绝不写仓库：不写资产文件、不写
+元数据、不改变任何 `AssetState`。因此首次发现的新资产显示为 `new`，而不是本机
+修改，直到用户点「入库」。入库时才原样复制字节，不做重新渲染。
 
 - skill：Claude Code、Codex 与 OpenCode 全局根目录下的 `skills/`。缺少
   `SKILL.md` 的目录会被跳过并报告。
@@ -48,20 +74,66 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 - MCP：agent 工具自身配置文件里的服务器条目；每个服务器写成一个
   `mcp/<id>.toml`。
 
-来源按 agent 排序；低优先级来源内容不同会被报告为冲突。`.gitignore` 与资产自己的
-`.skillignore` 生效；符号链接与超大文件会被跳过并给出原因；仓库里标记 `deleted`
-的资产不会被重新导入。
+没有独立的草稿区，也没有 `.skillignore`。扫描、检查与发布共用应用侧的同一个判定器：
 
-草稿在首次发布前没有元数据：资产列表以版本 `0.0.0` 和 `local_changes` 状态显示
-它，因此可以检查并发布。**用本机文件覆盖**会用本地副本替换冲突的草稿。
+1. 内置忽略（`.env`、`.env.*`、`*.pem`、`*.key`、`id_rsa*`、`.DS_Store`、
+   `node_modules/`，以及残留的 `.skillignore`）；
+2. `meta.include[]` 显式重新纳入被内置忽略的文件；
+3. `meta.exclude[]` 再排除，且优先于 `include`。
+
+只有可发布文件会在入库时被复制进仓库，因此 `.env` 不会躺在工作区，也不参与
+摘要——带 `.env` 的 skill 不再显示假冲突。入口文件（`SKILL.md`、`AGENT.md`、
+`<id>.toml`）永远不能被排除；空资产会被拒绝。`include` 只解除内置忽略，检查器的
+敏感文件规则仍会拦住重新纳入的 `.env`，除非发布时显式允许密钥。
+
+索引逐条列出候选：类型、ID、状态（`new`、`changed`、`unchanged`、`conflict`、
+`removed`）、决策（`pending`、`imported`、`ignore`）、胜出来源、全部来源
+（`agent`、`scope`、`root`、`relativePath`）、对照的仓库版本、候选摘要、可发布
+文件、逐文件变更、被排除文件与冲突。入库在仓库工作区创建或刷新
+`meta/<type>/<id>.json`：新资产版本为 `0.0.0`；已有资产保留版本、`name`、
+`description`、`remark`、`exclude[]` 与 `include[]`，只更新 `files[]` 与
+`contentDigest`。入库前会重新读取胜出来源并逐文件校验索引里的
+摘要；扫描后来源有变化就报错要求重新扫描，且不会写入任何文件。
+
+`removed` 表示仓库里有、本次扫描在本机没发现。它只用于展示：不会删除文件，也不能
+入库。忽略只改索引，不写仓库。同一候选摘要不变时，下次扫描仍保持 `ignore`；摘要
+变化则回到 `pending`。入库后候选标为 `imported`，下次扫描会按仓库内容重新判定
+（入库内容一致后即为 `unchanged`）。
+
+`supportedAgents` 有两条规则。新资产记录所有来源 agent 的去重并集（例如 Codex +
+Claude Code → `["claude-code", "codex"]`），而不只是胜出者。已有资产保留当前值，
+包括空值（空 = 所有 agent）；扫描与入库都不会自动收窄或扩大用户的选择。资产详情
+可以编辑该列表，保存时只提交元数据（`meta(skill/<id>): supported agents: …`）并
+递增 patch，不暂存资产文件。
+
+来源按 agent 排序。skill 与 agent 比较可发布文件的摘要，不同才报告冲突；MCP
+比较归一化后的传输签名（command、args、URL、bearer），`env`、`agents`、`scope`
+属于来源本机配置，不参与冲突——同一个 server 在不同 agent 里接线不同时直接取优先级
+最高的来源。仓库文件 `mcp/<id>.toml` 只保存 server 本身（`name`、command/args
+或 URL、`env`）；`scope` 与 `agents` 只描述本机在哪里发现了它，绝不写进仓库。
+符号链接、嵌套 `.git` 与超大文件会被跳过并给出原因；仓库里标记
+`deleted` 的资产不会被重新导入。
+
+只有入库会写仓库工作区，反复扫描不会弄脏仓库。入库不提交、不推送；从入库到发布
+之间工作区是未发布状态，拉取与推送需要先发布或放弃这些改动。
+
+**项目扫描**使用同一引擎的项目作用域。决策标签可在**全局**与**项目**之间切换；
+选择项目作用域后，项目下拉来自注册表，只读取该项目的项目级目录（`.claude/skills`、
+项目级 MCP 配置等）。结果是与全局同构的 `ScanIndex`，写到
+`<数据目录>/agent-sync/scan/<projectId>/index.json`——与全局索引是两个不同的文件，
+一个作用域的决策不会影响另一个。决策与入库行为一致；项目入库把候选写进项目库
+（`repo-<projectId>`）的工作区，候选来源带 `scope: "project"`。入库后的资产可以在
+项目资产标签中发布到项目分支。
 
 ### 检查
 
 检查器对资产的发布集逐文件运行：
 
 - **阻断**：`.env` 文件、PEM 私钥、`sk-` API key 与 AWS `AKIA` 访问密钥 ID。
-- **警告**：其他可疑内容，包括无法扫描的二进制文件。
-- **忽略**：被仓库或资产忽略规则排除的文件。
+  通过 `include[]` 重新纳入的文件仍会被检查并在此阻断；发布它需要显式允许密钥。
+- **警告**：其他可疑内容，包括无法扫描的二进制文件。每个 MCP 资产还会带一条警告：
+  `env`、`command`、`args` 或 `url` 可能包含账户密码或 token，扫描不保证能发现。
+- **已排除**：被内置规则或 `exclude[]` 排除的文件。
 - **已扫描**：检查器读过的每个文件。
 
 报告保存在 `reports/last-check.json`，**检查报告**标签显示最近一次结果。存在阻断项
@@ -72,9 +144,14 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 
 一次发布永远是两个提交，顺序固定：
 
-1. **元数据**——版本递增（默认 patch）、新的 `content_digest`、`deleted: false`；
-2. **资产**——资产树，严格按发布集暂存新增与删除（`git add -- <paths>`、
-   `git rm --ignore-unmatch -- <removed>`）。
+1. **元数据**——版本递增（默认 patch）、重建的 `files[]` 索引、与之匹配的
+   `contentDigest`、`deleted: false`，并保留用户的 `exclude`/`include`；
+2. **资产**——资产树，严格按发布集暂存新增与删除（`git add -f -- <paths>`、
+   `git rm --ignore-unmatch -- <removed>`）。`-f` 是路径限定的，绝不使用 `-A`：
+   发布集已由判定器决定，继承的 ignore 不得漏文件，无关文件也不会被暂存。
+
+资产提交后，发布器会校验 `HEAD` 树与 `files[]` 完全一致；不一致时资产保持
+`pending`，重试沿用同一版本完成。
 
 资产文件会先复制到 `state/staging/<kind>/<id>-<version>/` 的暂存快照，因此资产提交
 失败后可以用同一版本重试，而不必重新读取源目录。资产提交失败时资产列表显示
@@ -87,36 +164,125 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 
 ### 安装
 
-安装面板按选中的目标 agent 列出仓库资产。选择集默认为空：没有勾选时，安装不写
-也不删任何文件。
+「安装」标签列出仓库资产。选择集默认为空：没有勾选时，安装不写也不删任何文件。写入前
+「安装」标签会向引擎请求预检计划：资产 × agent × 作用域 × 路径、被跳过的目标与原因、MCP
+对象，以及每个 agent 的可用性。目标列表是所选资产 `supportedAgents` 的并集：不在
+其中的 agent 不显示；在集合内但被其它能力拒绝（附件、作用域、传输）的 agent 仍会
+显示，但置灰并展示引擎给出的原因。UI 直接使用该结果禁用目标，不再自行猜测。
+
+**安装目标**是全局 agent 目录或一个已登记项目。项目请求携带不可变的项目 ID；命令层
+从 `global.local.json.projects` 解析根目录后传给引擎。`installMap.targets[]` 在
+实际目标路径旁记录 `scope` 与 `projectId`，因此同一资产可以同时装到全局和多个项目。
 
 **安装**按目标物化资产：
 
-- 目录型 skill/agent 逐文件复制到对应 agent 的 skills / agents 目录；
-- 单文件目标（例如 `CLAUDE.md`、`.cursorrules`）写入一段 managed region，由多个
-  资产共享；
-- agent 资产写成 `<id>.md`（不建目录）。
+- 目录型 skill/agent 逐文件复制到对应 agent 的 skills / agents 目录，包含全部附件；
+- 单文件 / whole-file 目标（Cursor `.mdc` / `.cursorrules`、Copilot instructions、
+  agent `<id>.md`）会翻译：先拆出来源 `SKILL.md` 的 frontmatter，保留已知字段
+  （`description`、`applies_to`、`tags`、`tools` 与 native overlay），再由 adapter
+  写出它自己的单段 frontmatter；
+- **单文件 agent 不会得到部分 skill**。skill 带附件时整个 agent 被跳过并给出明确
+  原因——不写入口、不写 ledger target，也不显示为已安装；
+- managed region（`.cursorrules`、旧格式规则文件）按「已安装到同一
+  `(agent, scope, project, file)` 的资产 + 本次选择」求并集。A+B 之后安装 C 会重写
+  A+B+C；每个贡献者的 ledger 摘要都跟随合并后的 region。
 
-写入了什么记录在 `global.local.json` 的 `installMap`：资产、版本、内容摘要、目标
-形式、每个文件与它的 manifest key。`state/` 下的 manifest 是删除授权的唯一来源；
-`installMap` 是资产级账本。
+过滤顺序是 `meta.supportedAgents`（空 = 全部）→ agent 支持的 kind/scope 与只读标记
+→ 附件规则 → MCP 传输能力。跳过原因会说明该 agent 不支持此资产，并提示可以编辑
+`supportedAgents`。
+
+写入了什么记录在 `global.local.json` 的 `installMap`：资产、版本、内容摘要，以及
+每个 `(agent, scope, projectId, path, form)` 目标。安装只新增或更新本次写入的目标；
+本次没有触及的旧目标保留在账本里（移除目标需要显式卸载）。`state/` 下的 manifest
+是删除授权的唯一来源；`installMap` 是资产级账本。只接受 version 4；其它版本会明确
+报错，不会被当成空账本。状态响应会重新核对每个目标与磁盘，
+面板显示 `正常` / `已修改` / `缺失`，以及目标 agent 已不在选择集中时的
+`目标已移除` 标记。该核对只读，不删除、不重写任何内容。
+
+**MCP** 走同一套计划、信任门、账本与结果。对每个选中的 server，引擎先过滤
+`meta.supportedAgents`，再检查 agent 的传输能力（stdio/HTTP），然后只把受管键合并
+进 agent 的 JSON 或 TOML 配置。未知键（`enabled`、`timeout`、`headers`、`auth`、
+其他 server）全部保留；写前创建 `.bak`，写入是原子的。target 记录为
+`form: "mcp-object"`、配置文件为 `path`、server 名为 `entry`。本轮 `env` 与 secret
+值原样写入；计划与 UI 都会提示这些值未经处理，信任门仍展示传输信息
+（command/args 或 URL，绝不展示 env 值）。
 
 仓库有远端时，首次安装到新 commit 会要求确认。信任记录绑定远端、commit 与本次计划
-写入的摘要；三者任一变化都会再次询问。
+写入的摘要（含 MCP 对象）；三者任一变化都会再次询问。
+
+### 项目库
+
+每个项目使用项目自己的库。保存项目时会在写入注册表记录之前，先在
+`<数据目录>/agent-sync/repo-<projectId>` 创建主仓库的一个 git worktree；项目库
+创建失败的项目不会出现在注册表。工作树先以 detached 方式停在主库 HEAD，随后切到
+以项目 ID 命名的孤儿分支，清空复制来的文件，只提交
+`.agent-sync-store.json` 与 `.gitattributes`，消息为
+`chore: initialize project store <projectId>`。因此项目分支只携带 fork 进来的资产，
+不包含主库历史。
+
+- 项目 ID 必须匹配 `[a-z0-9][a-z0-9-]{1,63}` 且不是保留的分支名；保存项目时与创建
+  项目库前都会校验。
+- 分支已被其它 worktree 占用、分支存在但没有 worktree、或 `repo-<projectId>` 不是
+  合法的 schema 2 库，都会明确报错；应用不会猜测或自动修复。
+- 已存在的合法项目库直接复用，不删除、不重建。
+
+**Fork** 按主库元数据的 `files[]` 把所选资产的可发布文件逐字节复制进项目库，并顺序
+产生两个提交：先是元数据（`meta(<type>/<id>): fork v<版本>`），再是资产
+（`<type>(<id>): <subject> (v<版本>)`）。`<subject>` 取自该资产在主库中最新的资产
+提交主题（去掉发布器追加的 ` (v…)`），找不到时退化为 `publish`。fork 后的元数据首次
+写入 `baseGlobalVersion`，记录来源的主库版本；`name`、`description`、`remark`、
+`supportedAgents`、`exclude` 与 `include` 原样带过来。
+
+重新 fork 遵循三条规则：
+
+- 项目副本已是同一版本且内容相同 → `noop`；
+- 主库已前进 → 用新版本覆盖项目副本，`baseGlobalVersion` 跟随更新，并按主库当前主题
+  重新写两个提交；
+- 项目副本在同一基础版本上存在本机改动 → 跳过并给出原因，绝不静默覆盖项目改动。
+
+提交后尽力推送到 `origin/<projectId>`。没有远端或推送失败时保留本地提交，结果中记录
+`pushed: false` 与原因——与全局发布器的 `committed_unpushed` 语义一致。
+
+项目作用域的物化按项目隔离：manifest 与暂存快照位于
+`<数据目录>/agent-sync/state/projects/<projectId>/`（`<agent>.toml`、`staging/...`），
+两个安装同一资产的项目不会共用一个 manifest。全局账本仍以 `projectId` 记录每个项目
+目标；卸载时会读取项目 manifest 来证明文件是应用写的。
+
+**项目资产**标签一次展示一个项目。状态卡包含 worktree 路径、分支、HEAD、工作树
+是否干净、还有多少提交未推送，以及推送项目分支的**推送**按钮；没有远端时卡片会
+说明分支只保留在本地。下方是与全局资产标签相同的工作台，数据源是项目库：搜索与
+类型筛选、检查器里的发布（以项目库为根的常规两段提交，暂存目录为
+`<state>/projects/<projectId>/`）、安装与 `supportedAgents` 编辑、最近提交，以及
+可点击并预览内容与差异的文件列表。把项目资产安装到项目时会应用上述重新 fork 规则。
+此工作台暂不提供项目资产卸载；**已安装**标签仍可移除项目目标。删除项目 worktree
+或分支暂不提供（TODO）；项目标签的移除只删除注册表记录。
+
+删除项目 worktree / 分支、主库拉取后自动 re-fork、以及把项目分支提升回主库都延后。
 
 ### 卸载
+
+**已安装**标签按全局目标与项目分组列出安装账本里的全部资产（项目组显示登记的根目录），
+每行展示 agent、作用域、路径与核对后的 `正常`/`已修改`/`缺失`。勾选资产后打开与安装
+流程相同的安全删除对话框。安装账本按资产记录，因此卸载一个资产会移除它的全部目标
+（全局和项目），标签里会明确提示。
 
 卸载只删除所选资产记录在案的文件，且要求 manifest 条目与已安装文件的摘要都仍然
 匹配。本机改动过的文件不会被静默删除：`normal` 模式下整个资产原样保留并返回
 `blocked`，用户可以随后选择**保留**（保留文件、移除账本）或**强制**（仍然删除）。
 从共享 managed region 中移除一个资产时，会用剩余已安装资产重新渲染该 region，其他
-资产的内容不会丢失。
+资产的内容不会丢失。MCP target 只移除自己的 server 对象：manifest 必须记录过它，
+且脱敏摘要仍然匹配，手改过的 server 会进入 `blocked`，可选择保留或强制。配置文件
+的其余内容不受影响。
 
 ### 拉取与定时
 
 **拉取**会抓取仓库、逐文件扫描已安装资产的全部变更，并且只在信任记录仍然匹配时
 物化。远端带来新的 remote/commit 组合时返回 `needs_confirm`，只更新仓库；用户通过
-安装面板确认后，带着新的信任记录写入变更。
+「安装」标签确认后，带着新的信任记录写入变更。
+
+已安装的 MCP server 与文件资产一样跟随：仍然匹配信任记录的变更会重新合并，传输
+变化则要求确认。远端**删除**只产生 `deleted` 变更记录，不会删除本地文件或 server
+对象；target 移除与 stale 文件清理也刻意推迟（TODO）。只有显式卸载会删除任何东西。
 
 定时设置保存在 `global.local.json`。应用运行期间每分钟检查一次配置的间隔是否到期；
 到期后拉取并只物化被信任记录覆盖的变更。未确认的变更只更新仓库，不写入任何 agent
@@ -128,15 +294,54 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 
 ```text
 <数据目录>/agent-sync/
-  repo/                 git 克隆
+  repo/                 主库（git 克隆或本地仓库）
+  repo-<projectId>/     每个项目一个 worktree，位于分支 <projectId>
   state/                按 agent 的 manifest 与发布暂存快照
+  state/projects/<projectId>/  单个项目的 manifest 与暂存
+  scan/index.json       全局扫描索引
+  scan/<projectId>/index.json  单个项目的扫描索引
+  projects/<id>.local.json  注册表中每个项目的记录
   reports/last-check.json
-  global.local.json     本机账本：已安装选择集、目标、installMap、信任、
-                        定时、ignoreOverrides、lastSync
+  global.local.json     本机账本：已安装选择集、目标、installMap、sourceMap、
+                        projects、信任、定时、lastSync（schema 2）
 ```
 
-`global.local.json` 是本机文件，永不提交。它原子写入；损坏的文件会被移到一边，
-而不是被信任。
+`state/` 是来源/删除授权记录，不是安装账本。每个 agent 一个文件，按目标和资产类型分组：
+
+```toml
+version = 4
+
+[global.skills]                # 全局目标
+"skills/shadcn/SKILL.md" = "whole:…"
+
+[global.mcp]
+agentmemory = "whole:…"
+
+[projects.demo.skills]         # 项目 "demo"
+"skills/shadcn/SKILL.md" = "whole:…"
+```
+
+项目安装把自己的 manifest 写在 `state/projects/<projectId>/<agent>.toml`；全局
+manifest 永不记录项目目标，两个项目也永不共用一个文件。
+
+`whole:` 是应用写过的整文件摘要，`region:` 是共享文件里
+`<!-- shaic:begin -->` 与 `<!-- shaic:end -->` 之间受管块的摘要。MCP 条目按 server
+名记录，摘要排除 `env`。卸载时用这些摘要证明文件确实是应用写的、且没有被手改。
+只读取这个结构；旧文件会直接报错，可以删掉。资产、版本、目标路径与项目 ID 在
+`global.local.json.installMap` 里，不在这里。
+
+`sourceMap` 记录每个资产的发现来源：每条来源含 `agent`、`scope`、`root`、
+`relativePath` 与 `priority`，完整路径是 `root + relativePath`。这些路径只存在
+本机，绝不写进仓库。扫描会刷新它，因此不用重新发现就能回答「这个资产来自哪个
+agent、哪个文件夹」。
+
+`global.local.json` 是本机文件，永不提交。它原子写入，只接受 schema 2；只有文件
+缺失时才使用默认值，存在但无法解析（包括旧形态或 schema 1）会明确报错并保留原文件，
+不会被静默默认化或迁移。其中的 `projects` 是项目标签维护的注册表；每条记录带项目
+`branch`，项目库创建后还带 `worktreePath`。每个登记项目还会在
+`<数据目录>/agent-sync/projects/<id>.local.json` 有一个记录，保存不可变 ID 与根目录；
+在真正安装到该项目之前，不会往项目目录里写任何东西。移除项目只删除该记录，不动项目
+里的文件、worktree 与分支（TODO）。
 
 ## 安全
 
@@ -152,11 +357,19 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 
 ## 已知限制
 
-- **项目范围（P2）** 未实现，项目标签只是占位。
-- **MCP 选择集不物化**：安装对 MCP 选择只给出警告，拉取只更新仓库；本次发布不会把
-  MCP 写进 agent 配置。
-- **带被忽略附件的资产** 可能在每次扫描时都报告冲突：扫描侧候选摘要覆盖了仓库忽略
-  规则排除的文件，而已发布树的摘要不包含它们。这是已知的移植遗留项。
+- **项目级逻辑只做了一部分**：注册表、项目库（worktree 与孤儿分支）、fork、项目
+  安装、项目扫描/决策/入库、项目发布、项目资产工作台与按项目 manifest 均可用；
+  删除项目 worktree 或分支暂未提供（TODO），项目工作台不提供卸载（请用「已安装」
+  标签），主库拉取不会自动 re-fork，项目分支也不能提升回主库。
+- **删除推迟**：远端删除、target 移除与 stale 文件只会被记录/展示，安装或拉取不会
+  删除它们；只有显式卸载会删除文件或 MCP 对象。
+- **MCP 凭据原样写入**：本轮 `env` / secret 值不进入 vault、不做脱敏或 agent 原生
+  引用转换（**TODO：MCP 凭据策略**）。检查器会警告 MCP 定义可能含账户密码或 token，
+  扫描不保证能发现，发布前需由用户自行确认。
+- **单文件 agent 与附件**：带附件的 skill 对单文件 agent 直接跳过，不做 bundle 或
+  部分安装。
+- **MCP 配置形态依赖版本**：只为已知格式的 agent 启用 HTTP（Claude Code、Cursor、
+  Copilot、Codex、OpenCode）；Windsurf 的 HTTP 明确跳过，而不是猜测。
 - **`kept_by_user` 尚未从扫描中排除**：卸载时保留的文件可能被后续扫描重新导入。
 - **删除资产** 没有 UI 入口；引擎支持墓碑流程，但没有命令调用它。
 - **二进制与超大文件** 无法做密钥扫描；拉取写入前会要求确认。
@@ -164,9 +377,9 @@ AI 配置同步页面把本机的 AI 工具资产——skill、MCP 服务器定�
 ## 来源
 
 该 crate 派生自 [shaic](https://github.com/dariocurr/shaic) v0.3.0 的 `core/`
-crate（MIT）。v2 资产层是新写的；仍然适用的 v1 store、adapter 与 materializer
-被复用。MIT 声明与上游许可证文本保留在 `licenses/shaic-LICENSE.txt`，
-`agent-sync-core/UPSTREAM.md` 记录移植内容。
+crate（MIT）。v2 资产层是应用主路径，只接受当前落盘格式；v1 store 与 materializer
+只保留在旧 CLI API 后面，应用状态从不经过它们读取。MIT 声明与上游许可证文本保留在
+`licenses/shaic-LICENSE.txt`，`agent-sync-core/UPSTREAM.md` 记录移植内容。
 
 ## 测试
 

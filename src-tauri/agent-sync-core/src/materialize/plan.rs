@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::adapters::common::canonical_item_name;
 use crate::adapters::subagent;
 use crate::adapters::{Agent, DiscoveredContent};
-use crate::assets::{meta as asset_meta, AssetKind, InstalledSelection};
+use crate::assets::{AssetKind, InstalledSelection, meta as asset_meta};
 use crate::error::{Error, Result};
 use crate::model::{AgentId, ContentForm, Frontmatter, Item, ItemKind, Scope};
 use crate::security::path_guard;
@@ -141,8 +141,8 @@ fn plan_materialize_inner(
         ));
         return Ok(plan);
     };
-    let manifest_path = Manifest::path_for(agent.id(), scope);
-    let manifest = Manifest::load(&manifest_path);
+    let manifest_path = Manifest::path_for_root(&Store::state_dir(), agent.id(), scope);
+    let manifest = Manifest::load(&manifest_path)?;
     let mut rendered_paths: Vec<String> = Vec::new();
     // Which (kind, item) first claimed each relative path this round. Two
     // kinds can render into the same directory with the same file-naming
@@ -160,8 +160,8 @@ fn plan_materialize_inner(
         // Rule pass when that form is live.
         let discovered = agent.discover_existing(kind, scope, project_root);
         let existing_form = determine_existing_form(&discovered);
-        let collapses = collapses_skill_into_rule(agent)
-            && existing_form == Some(ContentForm::SingleFile);
+        let collapses =
+            collapses_skill_into_rule(agent) && existing_form == Some(ContentForm::SingleFile);
         if kind == ItemKind::Skill && collapses {
             continue;
         }
@@ -187,14 +187,7 @@ fn plan_materialize_inner(
         }
 
         let mut items = if kind_selected {
-            items_for(
-                store,
-                kind,
-                agent,
-                scope,
-                &mut plan.warnings,
-                selection,
-            )?
+            items_for(store, kind, agent, scope, &mut plan.warnings, selection)?
         } else {
             Vec::new()
         };
@@ -406,7 +399,8 @@ fn items_for_selected(
             }
         }
 
-        if item.frontmatter.scope.contains(&scope) && item_targets_agent(&item, agent, kind, scope) {
+        if item.frontmatter.scope.contains(&scope) && item_targets_agent(&item, agent, kind, scope)
+        {
             items.push(item);
         }
     }
@@ -481,13 +475,15 @@ fn item_from_asset_entry(kind: ItemKind, id: &str, raw: &str) -> Item {
     };
     // `id` is validated by the caller, and `Item::new` only rejects names that
     // are not a single plain path component.
-    Item::new(kind, frontmatter, body)
-        .expect("a validated asset id is always a valid item name")
+    Item::new(kind, frontmatter, body).expect("a validated asset id is always a valid item name")
 }
 
 fn strip_frontmatter(raw: &str) -> String {
     let raw = raw.strip_prefix('\u{feff}').unwrap_or(raw);
-    let rest = match raw.strip_prefix("---\r\n").or_else(|| raw.strip_prefix("---\n")) {
+    let rest = match raw
+        .strip_prefix("---\r\n")
+        .or_else(|| raw.strip_prefix("---\n"))
+    {
         Some(rest) => rest,
         None => return raw.to_string(),
     };
@@ -686,8 +682,8 @@ pub fn apply(
     let Some(root) = agent.root(scope, project_root) else {
         return Ok(ApplyReport::default());
     };
-    let manifest_path = Manifest::path_for(agent.id(), scope);
-    let mut manifest = Manifest::load(&manifest_path);
+    let manifest_path = Manifest::path_for_root(&Store::state_dir(), agent.id(), scope);
+    let mut manifest = Manifest::load(&manifest_path)?;
     let mut report = ApplyReport::default();
 
     let write_error = run_writes(&root, plan, &mut manifest, &mut report);

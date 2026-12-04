@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use agent_sync_core::assets::{
-    check, meta, publish, repo, tree, AgentSyncErrorCode, AssetKind, AssetState, Bump,
-    PublishRequest,
+    AgentSyncErrorCode, AssetKind, AssetMeta, AssetState, Bump, PublishRequest, check, meta,
+    publish, repo, tree,
 };
 
 fn git(root: &Path, args: &[&str]) -> std::process::Output {
@@ -53,6 +53,49 @@ fn write(root: &Path, relative: &str, contents: &str) {
     fs::write(path, contents).unwrap();
 }
 
+/// Write a working-tree metadata file with the given patterns and refresh its
+/// file index from the current tree.
+fn write_meta_rules(
+    root: &Path,
+    kind: AssetKind,
+    id: &str,
+    exclude: Vec<String>,
+    include: Vec<String>,
+) -> AssetMeta {
+    let mut value = AssetMeta {
+        schema: meta::META_SCHEMA,
+        kind,
+        id: id.to_string(),
+        name: id.to_string(),
+        description: String::new(),
+        remark: String::new(),
+        version: "0.0.0".to_string(),
+        deleted: false,
+        content_digest: None,
+        entry: match kind {
+            AssetKind::Mcp => None,
+            _ => Some(tree::entry_name(kind, id)),
+        },
+        files: vec![agent_sync_core::assets::AssetFile {
+            relative_path: tree::entry_name(kind, id),
+            digest: format!("sha256:{}", "0".repeat(64)),
+            size: 0,
+        }],
+        exclude,
+        include,
+        created_at: 0,
+        base_global_version: None,
+        supported_agents: Vec::new(),
+        large_files: Vec::new(),
+    };
+    meta::write(root, &value).unwrap();
+    let collected = tree::collect_tree(root, kind, id).unwrap();
+    value.files = collected.files;
+    value.content_digest = Some(collected.digest);
+    meta::write(root, &value).unwrap();
+    value
+}
+
 fn request(kind: AssetKind, id: &str, subject: Option<&str>) -> PublishRequest {
     PublishRequest {
         kind,
@@ -81,11 +124,14 @@ fn commit_files(root: &Path) -> Vec<String> {
 
 /// Every file of the committed tree below `prefix`.
 fn tree_files(root: &Path, prefix: &str) -> Vec<String> {
-    git_ok(root, &["ls-tree", "-r", "--name-only", "HEAD", "--", prefix])
-        .lines()
-        .filter(|line| !line.is_empty())
-        .map(str::to_string)
-        .collect()
+    git_ok(
+        root,
+        &["ls-tree", "-r", "--name-only", "HEAD", "--", prefix],
+    )
+    .lines()
+    .filter(|line| !line.is_empty())
+    .map(str::to_string)
+    .collect()
 }
 
 fn log_subjects(root: &Path, count: usize) -> Vec<String> {
@@ -177,24 +223,54 @@ fn assets_publish_commits_metadata_then_assets_and_pushes() {
     assert_eq!(asset_meta.version, "0.0.1");
     assert_eq!(asset_meta.entry.as_deref(), Some("SKILL.md"));
     let set = tree::publish_set(&root, AssetKind::Skill, "web-search").unwrap();
-    assert_eq!(asset_meta.content_digest.as_deref(), Some(set.digest.as_str()));
+    assert_eq!(
+        asset_meta.content_digest.as_deref(),
+        Some(set.digest.as_str())
+    );
     assert_eq!(meta::state(&root, &asset_meta).unwrap(), AssetState::Ready);
 }
 
 #[test]
-fn assets_publish_set_equals_committed_set_and_reports_ignored() {
+fn assets_publish_set_equals_committed_set_and_reports_excluded() {
     let (_dir, root) = init_store(None);
     write(&root, "skills/web-search/SKILL.md", "body\n");
     write(&root, "skills/web-search/.skillignore", "drafts/\n");
-    write(&root, "skills/web-search/drafts/notes.md", "private draft\n");
+    write(
+        &root,
+        "skills/web-search/drafts/notes.md",
+        "private draft\n",
+    );
+    write_meta_rules(
+        &root,
+        AssetKind::Skill,
+        "web-search",
+        vec!["drafts/".to_string()],
+        Vec::new(),
+    );
 
     let set = tree::publish_set(&root, AssetKind::Skill, "web-search").unwrap();
-    assert!(set.files.contains(&"skills/web-search/SKILL.md".to_string()));
-    assert!(set.files.contains(&"skills/web-search/.skillignore".to_string()));
+    assert!(
+        set.files
+            .contains(&"skills/web-search/SKILL.md".to_string())
+    );
+    // `.skillignore` is a legacy file and never part of the publish set.
+    assert!(
+        !set.files
+            .contains(&"skills/web-search/.skillignore".to_string())
+    );
     assert!(!set.files.iter().any(|path| path.contains("drafts/")));
 
     let report = check::check_tree(&root, AssetKind::Skill, "web-search").unwrap();
-    assert_eq!(report.ignored, vec!["skills/web-search/drafts/notes.md"]);
+    assert!(
+        report
+            .ignored
+            .contains(&"skills/web-search/drafts/notes.md".to_string())
+    );
+    assert!(
+        report
+            .ignored
+            .contains(&"skills/web-search/.skillignore".to_string())
+    );
 
     publish::publish(
         &root,
@@ -207,12 +283,18 @@ fn assets_publish_set_equals_committed_set_and_reports_ignored() {
     committed.sort();
     let mut expected = set.files.clone();
     expected.sort();
-    assert_eq!(committed, expected, "the committed set is exactly the publish set");
+    assert_eq!(
+        committed, expected,
+        "the committed set is exactly the publish set"
+    );
 
     let asset_meta = meta::read(&root, AssetKind::Skill, "web-search")
         .unwrap()
         .unwrap();
-    assert_eq!(asset_meta.content_digest.as_deref(), Some(set.digest.as_str()));
+    assert_eq!(
+        asset_meta.content_digest.as_deref(),
+        Some(set.digest.as_str())
+    );
     assert_eq!(
         meta::state(&root, &asset_meta).unwrap(),
         AssetState::Ready,
@@ -270,7 +352,10 @@ fn assets_publish_removed_covers_rename_and_delete() {
     write(&root, "skills/web-search/reference/new.md", "new\n");
 
     let set = tree::publish_set(&root, AssetKind::Skill, "web-search").unwrap();
-    assert!(set.files.contains(&"skills/web-search/reference/new.md".to_string()));
+    assert!(
+        set.files
+            .contains(&"skills/web-search/reference/new.md".to_string())
+    );
     assert_eq!(
         set.removed,
         vec![
@@ -318,8 +403,16 @@ fn assets_publish_blocks_secrets_but_allow_secrets_overrides() {
     )
     .unwrap_err();
     assert_eq!(error.code, AgentSyncErrorCode::CheckBlocked);
-    assert_eq!(commit_count(&root), before, "a blocked publish writes no commit");
-    assert!(meta::read(&root, AssetKind::Skill, "leaky").unwrap().is_none());
+    assert_eq!(
+        commit_count(&root),
+        before,
+        "a blocked publish writes no commit"
+    );
+    assert!(
+        meta::read(&root, AssetKind::Skill, "leaky")
+            .unwrap()
+            .is_none()
+    );
 
     let mut allowed = request(AssetKind::Skill, "leaky", None);
     allowed.allow_secrets = true;
@@ -328,14 +421,24 @@ fn assets_publish_blocks_secrets_but_allow_secrets_overrides() {
 }
 
 #[test]
-fn assets_publish_blocks_sensitive_files() {
+fn assets_publish_include_does_not_bypass_sensitive_files() {
     let (_dir, root) = init_store(None);
-    // The store's default `.gitignore` hides `.env`; replace it so the file
-    // reaches the publish set and the checker has to stop it.
-    fs::write(root.join(".gitignore"), "# test store without default ignores\n").unwrap();
     write(&root, "skills/leaky/SKILL.md", "body\n");
     write(&root, "skills/leaky/.env", "SECRET=changeme\n");
     write(&root, "skills/leaky/cert.pem", "not a real certificate\n");
+    // `include` re-admits built-in ignored files, but the sensitive-file rule
+    // still blocks them until the publish explicitly allows secrets.
+    write_meta_rules(
+        &root,
+        AssetKind::Skill,
+        "leaky",
+        Vec::new(),
+        vec![".env".to_string(), "cert.pem".to_string()],
+    );
+
+    let set = tree::publish_set(&root, AssetKind::Skill, "leaky").unwrap();
+    assert!(set.files.contains(&"skills/leaky/.env".to_string()));
+    assert!(set.files.contains(&"skills/leaky/cert.pem".to_string()));
 
     let report = check::check_tree(&root, AssetKind::Skill, "leaky").unwrap();
     let sensitive: Vec<&str> = report
@@ -354,6 +457,13 @@ fn assets_publish_blocks_sensitive_files() {
     )
     .unwrap_err();
     assert_eq!(error.code, AgentSyncErrorCode::CheckBlocked);
+
+    let mut allowed = request(AssetKind::Skill, "leaky", None);
+    allowed.allow_secrets = true;
+    let outcome = publish::publish(&root, &state_root(&_dir), &allowed).unwrap();
+    assert_eq!(outcome.version, "0.0.1");
+    let committed = tree_files(&root, "skills/leaky");
+    assert!(committed.contains(&"skills/leaky/.env".to_string()));
 }
 
 #[test]
@@ -380,7 +490,10 @@ fn assets_publish_mcp_is_a_single_file() {
     let tree = tree::collect_tree(&root, AssetKind::Mcp, "github").unwrap();
     assert_eq!(tree.files.len(), 1);
     assert_eq!(tree.files[0].relative_path, "github.toml");
-    assert_eq!(asset_meta.content_digest, Some(tree.files[0].digest.clone()));
+    assert_eq!(
+        asset_meta.content_digest,
+        Some(tree.files[0].digest.clone())
+    );
 
     assert_eq!(tree_files(&root, "mcp"), vec!["mcp/github.toml"]);
     assert_eq!(meta::state(&root, &asset_meta).unwrap(), AssetState::Ready);
@@ -405,11 +518,21 @@ fn assets_publish_retry_reuses_version_and_staging() {
         .unwrap()
         .expect("the metadata commit precedes the failed asset commit");
     assert_eq!(asset_meta.version, "0.0.1");
-    assert_eq!(commit_count(&root), 2, "only the store and metadata commits");
-    assert_eq!(meta::state(&root, &asset_meta).unwrap(), AssetState::Pending);
+    assert_eq!(
+        commit_count(&root),
+        2,
+        "only the store and metadata commits"
+    );
+    assert_eq!(
+        meta::state(&root, &asset_meta).unwrap(),
+        AssetState::Pending
+    );
 
     let staging = state_root(&dir).join("staging/skill/web-search-0.0.1");
-    assert!(staging.is_dir(), "the retry snapshot must survive the failure");
+    assert!(
+        staging.is_dir(),
+        "the retry snapshot must survive the failure"
+    );
 
     // The source changing between attempts must not change what v0.0.1 holds.
     write(&root, "skills/web-search/SKILL.md", "changed in between\n");
@@ -421,8 +544,15 @@ fn assets_publish_retry_reuses_version_and_staging() {
         &request(AssetKind::Skill, "web-search", None),
     )
     .unwrap();
-    assert_eq!(outcome.version, "0.0.1", "a retry does not bump the version");
-    assert_eq!(commit_count(&root), 3, "one metadata commit, one asset commit");
+    assert_eq!(
+        outcome.version, "0.0.1",
+        "a retry does not bump the version"
+    );
+    assert_eq!(
+        commit_count(&root),
+        3,
+        "one metadata commit, one asset commit"
+    );
     assert_eq!(head_blob(&root, "skills/web-search/SKILL.md"), "original\n");
     assert!(!staging.exists(), "the consumed snapshot is removed");
 
@@ -450,12 +580,22 @@ fn assets_publish_abort_undoes_unpushed_meta_commit() {
 
     publish::abort(&root, &state_root(&dir), AssetKind::Skill, "web-search").unwrap();
     assert_eq!(commit_count(&root), 1, "the metadata commit is undone");
+    // The working-tree metadata returns to the unpublished 0.0.0 state the
+    // scan creates, so the asset stays visible as a local change.
+    let restored = meta::read(&root, AssetKind::Skill, "web-search")
+        .unwrap()
+        .expect("the unpublished metadata stays in the working tree");
+    assert_eq!(restored.version, "0.0.0");
     assert!(
-        !root.join("meta/skill/web-search.json").exists(),
-        "a first-publish metadata file is removed"
+        !state_root(&dir)
+            .join("staging/skill")
+            .join("web-search-0.0.1")
+            .exists()
     );
-    assert!(!state_root(&dir).join("staging/skill").join("web-search-0.0.1").exists());
-    assert_eq!(subjects_after_abort(&root), "chore: initialize agent-sync store");
+    assert_eq!(
+        subjects_after_abort(&root),
+        "chore: initialize agent-sync store"
+    );
 
     // A second abort has nothing left to undo.
     publish::abort(&root, &state_root(&dir), AssetKind::Skill, "web-search").unwrap();
@@ -492,7 +632,10 @@ fn assets_publish_committed_unpushed_can_be_pushed_later() {
         &request(AssetKind::Skill, "web-search", None),
     )
     .unwrap();
-    assert!(!outcome.pushed, "the unreachable remote cannot receive the push");
+    assert!(
+        !outcome.pushed,
+        "the unreachable remote cannot receive the push"
+    );
     assert!(!outcome.pending, "the commits themselves succeeded");
     assert_eq!(commit_count(&root), 3);
 
@@ -508,6 +651,52 @@ fn assets_publish_committed_unpushed_can_be_pushed_later() {
     let idle = publish::push_only(&root).unwrap();
     assert!(!idle.pushed, "nothing is left to push");
     assert_eq!(idle.ahead, 0);
+}
+
+#[test]
+fn assets_publish_add_f_bypasses_inherited_excludes_and_stays_path_limited() {
+    let (_dir, root) = init_store(None);
+    write(&root, "skills/web-search/SKILL.md", "body\n");
+    write(&root, "notes.txt", "unrelated\n");
+    // An inherited exclude that would otherwise hide every asset file from
+    // `git add`: the publisher's explicit `-f` path list must bypass it.
+    fs::create_dir_all(root.join(".git/info")).unwrap();
+    fs::write(root.join(".git/info/exclude"), "*\n").unwrap();
+
+    publish::publish(
+        &root,
+        &state_root(&_dir),
+        &request(AssetKind::Skill, "web-search", None),
+    )
+    .unwrap();
+
+    let committed = tree_files(&root, "skills/web-search");
+    assert_eq!(committed, vec!["skills/web-search/SKILL.md"]);
+    let tracked = git_ok(&root, &["ls-files"]);
+    assert!(
+        !tracked.lines().any(|line| line == "notes.txt"),
+        "an unrelated file must not be staged: {tracked}"
+    );
+}
+
+#[test]
+fn assets_publish_mcp_check_carries_a_credentials_warning() {
+    let (_dir, root) = init_store(None);
+    write(
+        &root,
+        "mcp/github.toml",
+        "name = \"github\"\ncommand = \"npx\"\n",
+    );
+
+    let report = check::check_tree(&root, AssetKind::Mcp, "github").unwrap();
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|finding| finding.rule == "mcp-credentials"),
+        "an MCP report must warn about possible credentials: {:?}",
+        report.warnings
+    );
 }
 
 #[test]
@@ -528,5 +717,8 @@ fn assets_publish_leaves_unrelated_files_alone() {
         "a publish must not stage unrelated files"
     );
     let status = git_ok(&root, &["status", "--porcelain"]);
-    assert!(status.contains("notes.txt"), "the file is still untracked: {status}");
+    assert!(
+        status.contains("notes.txt"),
+        "the file is still untracked: {status}"
+    );
 }

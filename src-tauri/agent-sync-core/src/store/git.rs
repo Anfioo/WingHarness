@@ -553,11 +553,24 @@ pub fn rev_parse(root: &Path, rev: &str) -> Result<String> {
     Ok(out.trim().to_string())
 }
 
-/// Stage exactly the given repo-relative paths. The v2 publisher never uses
-/// `add -A`/`-f`: the digest it records must describe exactly what it commits.
+/// Read one file's bytes from a revision without touching the working tree.
+/// The path is repository-relative and must already be known to be safe.
+pub fn show_file(root: &Path, rev: &str, path: &str) -> Result<String> {
+    reject_flaglike(rev, "revision")?;
+    reject_flaglike(path, "path")?;
+    let spec = format!("{rev}:{path}");
+    run_git(root, &["cat-file", "blob", &spec])
+}
+
+/// Stage exactly the given repo-relative paths.
+///
+/// `-f` is deliberate: the app evaluator already decided the publish set, so
+/// neither a global excludes file nor `.git/info/exclude` may silently drop one
+/// of its files from the commit. The path list is always explicit — never
+/// `add -A` — so unrelated working-tree files stay out.
 pub fn add_paths(root: &Path, paths: &[String]) -> Result<()> {
     for chunk in paths.chunks(100) {
-        let mut args: Vec<&str> = vec!["add", "--"];
+        let mut args: Vec<&str> = vec!["add", "-f", "--"];
         args.extend(chunk.iter().map(String::as_str));
         run_git(root, &args)?;
     }
@@ -573,6 +586,15 @@ pub fn rm_paths(root: &Path, paths: &[String]) -> Result<()> {
         args.extend(chunk.iter().map(String::as_str));
         run_git(root, &args)?;
     }
+    Ok(())
+}
+
+/// Empty the index and the working tree of the whole checkout (`git rm -rf .`).
+/// The project-store creation runs this inside a fresh worktree, whose files
+/// are all copies of the main store's HEAD; the main store itself is never
+/// touched.
+pub fn rm_all(root: &Path) -> Result<()> {
+    run_git(root, &["rm", "-r", "-f", "-q", "--ignore-unmatch", "--", "."])?;
     Ok(())
 }
 
@@ -646,16 +668,18 @@ pub fn status_paths(root: &Path, paths: &[String]) -> Result<String> {
     run_git(root, &args)
 }
 
-/// The ignore decision for exactly these repo-relative paths, with the user's
-/// global excludes file disabled. Publish must not depend on one machine's
-/// `~/.config/git/ignore`.
+/// The git layer's ignore decision for exactly these repo-relative paths, with
+/// the user's global excludes file disabled.
+///
+/// Diagnostics only: the app's own evaluator decides the publish set, so
+/// neither publish nor scan calls this. It stays for callers that want to
+/// explain why an inherited git rule would have hidden a path.
 pub fn check_ignore(root: &Path, paths: &[String]) -> Result<Vec<String>> {
     check_ignore_with_excludes(root, paths, None)
 }
 
-/// As [`check_ignore`], but also consults `excludes_file` (the asset's
-/// `.skillignore`, already rewritten to repo-relative patterns). Passing
-/// `Some` replaces the global excludes file rather than adding to it.
+/// As [`check_ignore`], with an explicit excludes file replacing the global
+/// one. Kept alongside [`check_ignore`] for diagnostics.
 pub fn check_ignore_with_excludes(
     root: &Path,
     paths: &[String],
@@ -759,6 +783,69 @@ pub fn checkout_paths(root: &Path, paths: &[String]) -> Result<()> {
 pub fn push_only(root: &Path) -> Result<()> {
     let branch = current_branch(root)?;
     push(root, &branch)
+}
+
+/// Add a detached worktree of `root` at `path`. The worktree checks out the
+/// main repository's current HEAD without taking any branch, which is the
+/// starting point for an orphan project branch.
+pub fn worktree_add_detached(root: &Path, path: &Path) -> Result<()> {
+    let target = path.to_string_lossy().into_owned();
+    run_git(root, &["worktree", "add", "--detach", "--", &target])?;
+    Ok(())
+}
+
+/// Every branch checked out in any worktree of `root`, from the porcelain
+/// listing. Git refuses to check out the same branch twice, so callers use
+/// this to report "branch already in use" before attempting a checkout.
+pub fn worktree_branches(root: &Path) -> Result<Vec<String>> {
+    let output = run_git(root, &["worktree", "list", "--porcelain"])?;
+    let mut branches = Vec::new();
+    for line in output.lines() {
+        if let Some(branch) = line.strip_prefix("branch ") {
+            let branch = branch
+                .strip_prefix("refs/heads/")
+                .unwrap_or(branch)
+                .to_string();
+            if !branch.is_empty() {
+                branches.push(branch);
+            }
+        }
+    }
+    Ok(branches)
+}
+
+/// Whether the local branch `refs/heads/<branch>` exists in `root`.
+pub fn local_branch_exists(root: &Path, branch: &str) -> Result<bool> {
+    reject_flaglike(branch, "branch")?;
+    let target = format!("refs/heads/{branch}");
+    Ok(run_git(root, &["rev-parse", "--verify", "--quiet", &target]).is_ok())
+}
+
+/// Start an orphan branch: `HEAD` moves to an unborn `branch` while the index
+/// and the working tree keep their current content. Callers clear both before
+/// the first commit so the branch's history starts from a single root commit.
+pub fn checkout_orphan(root: &Path, branch: &str) -> Result<()> {
+    reject_flaglike(branch, "branch")?;
+    // `checkout --orphan` does not accept a `--` separator: the next argument
+    // is always the new branch, and an optional start point may follow.
+    run_git(root, &["checkout", "--orphan", branch])?;
+    Ok(())
+}
+
+/// The subject line of the most recent commit whose message contains
+/// `pattern`, or `None` when nothing matches. The fork path uses it to carry
+/// the upstream asset's subject into the forked asset commit.
+pub fn log_latest_subject(root: &Path, pattern: &str) -> Result<Option<String>> {
+    let output = run_git(
+        root,
+        &["log", "--no-color", "--format=%s", "--grep", pattern, "-n", "1"],
+    )?;
+    let subject = output.trim();
+    if subject.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(subject.to_string()))
+    }
 }
 
 #[cfg(test)]

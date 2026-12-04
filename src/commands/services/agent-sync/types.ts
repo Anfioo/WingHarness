@@ -4,11 +4,12 @@
 // camelCase on the wire except the metadata `type` and the enum values, which
 // keep their documented spellings (skill/mcp/agent, ready/pending/deleted/
 // local_changes, normal/keep/force, major/minor/patch, new/changed/unchanged/
-// conflict/skipped).
+// conflict/removed, pending/imported/ignore).
 
 export type AssetKind = "skill" | "mcp" | "agent";
 export type AssetState = "ready" | "pending" | "deleted" | "local_changes";
-export type ScanStatus = "new" | "changed" | "unchanged" | "conflict" | "skipped";
+export type ScanIndexStatus = "new" | "changed" | "unchanged" | "conflict" | "removed";
+export type ScanDecision = "pending" | "imported" | "ignore";
 export type UninstallMode = "normal" | "keep" | "force";
 export type Bump = "major" | "minor" | "patch";
 
@@ -31,8 +32,11 @@ export type AssetMeta = {
   deleted: boolean;
   contentDigest: string | null;
   entry: string | null;
+  /** The persisted publishable file index, sorted by relative path. */
+  files: AssetFile[];
+  exclude: string[];
+  include: string[];
   createdAt: number;
-  updatedAt: number;
   baseGlobalVersion: string | null;
   supportedAgents: string[];
   largeFiles: LargeFile[];
@@ -81,10 +85,53 @@ export type RepoStatus = {
   clean: boolean;
 };
 
-export type ScanReport = {
-  assets: ScannedAsset[];
+export type ExcludedFile = {
+  /** Asset-relative path, `/`-separated. */
+  path: string;
+  /** The built-in or user `exclude` pattern that matched. */
+  rule: string;
+  /** `builtin` or `exclude`. */
+  layer: string;
+};
+
+export type ScanFileStatus = "added" | "modified" | "removed" | "unchanged";
+
+export type ScanFileChange = {
+  path: string;
+  status: ScanFileStatus;
+};
+
+export type ScanIndexAsset = {
+  kind: AssetKind;
+  id: string;
+  status: ScanIndexStatus;
+  decision: ScanDecision;
+  /** The normalized winning source agent. */
+  winner: string;
+  sources: GlobalSourceRef[];
+  /** The repository asset's version, when it already exists. */
+  existingVersion: string | null;
+  /** The digest of the candidate's publishable file set. */
+  candidateDigest: string;
+  files: AssetFile[];
+  changes: ScanFileChange[];
+  excluded: ExcludedFile[];
+  conflicts: string[];
+};
+
+export type ScanIndex = {
+  schema: number;
+  scannedAt: number;
+  assets: ScanIndexAsset[];
   skipped: string[];
   conflicts: string[];
+};
+
+export type ScanImportOutcome = {
+  kind: AssetKind;
+  id: string;
+  version: string;
+  files: number;
 };
 
 export type InstalledSelection = {
@@ -110,6 +157,8 @@ export type InstallFile = {
 export type InstalledTarget = {
   agent: string;
   scope: string;
+  /** Empty for a global target; the project registry id otherwise. */
+  projectId: string;
   path: string;
   form: string;
   entry: string | null;
@@ -136,6 +185,69 @@ export type SyncRecord = {
   message: string | null;
 };
 
+export type GlobalSourceRef = {
+  agent: string;
+  scope: string;
+  /** The source root; the full path is `root + relativePath`. */
+  root: string;
+  relativePath: string;
+  priority: number;
+};
+
+export type GlobalSourceMapEntry = {
+  assetType: AssetKind;
+  assetId: string;
+  sources: GlobalSourceRef[];
+};
+
+/** One entry of the machine-local project registry. */
+export type ProjectRecord = {
+  id: string;
+  name: string;
+  root: string;
+  /** The project store branch; the id itself. */
+  branch: string;
+  /** The project store worktree directory, once it has been created. */
+  worktreePath: string;
+  updatedAt: number;
+};
+
+/** The status card of one project store (`repo-<projectId>`). */
+export type ProjectStoreStatus = {
+  projectId: string;
+  path: string;
+  initialized: boolean;
+  branch: string;
+  head: string | null;
+  clean: boolean;
+  /** Commits that have not reached `origin/<branch>` yet. */
+  commitsAhead: number;
+  remote: string | null;
+};
+
+/** One row of the project store's asset list. */
+export type ProjectAssetSummary = {
+  kind: AssetKind;
+  id: string;
+  name: string;
+  version: string;
+  /** The main-store version this fork was taken from. */
+  baseGlobalVersion: string | null;
+  state: AssetState;
+  supportedAgents: string[];
+};
+
+/** The result of one fork (install-time or explicit re-fork). */
+export type ForkOutcome = {
+  kind: AssetKind;
+  id: string;
+  /** `created`, `updated`, `noop` or `skipped`. */
+  action: string;
+  version: string | null;
+  pushed: boolean;
+  message: string;
+};
+
 export type GlobalLocal = {
   schema: number;
   remote: string | null;
@@ -143,9 +255,10 @@ export type GlobalLocal = {
   installed: InstalledSelection;
   installTargets: string[];
   installMap: InstallMapEntry[];
+  sourceMap: GlobalSourceMapEntry[];
+  projects: ProjectRecord[];
   trust: TrustEntry[];
   schedule: ScheduleSettings;
-  ignoreOverrides: string[];
   lastSync: SyncRecord | null;
 };
 
@@ -178,12 +291,17 @@ export type ProjectLocal = {
   lastSync: SyncRecord | null;
 };
 
-export type ScanOptions = {
-  overwrite: boolean;
+export type InstallScope = "global" | "project";
+
+export type InstallTargetRequest = {
+  scope: InstallScope;
+  projectId?: string | null;
 };
 
 export type InstallRequest = {
   selection: InstalledSelection;
+  /** Absent means the global scope. */
+  target?: InstallTargetRequest | null;
   trust: TrustEntry | null;
 };
 
@@ -219,7 +337,6 @@ export type AssetSummary = {
   version: string;
   state: AssetState;
   description: string;
-  updatedAt: number;
 };
 
 export type CommitSummary = {
@@ -232,15 +349,6 @@ export type AssetDetail = {
   meta: AssetMeta;
   files: AssetFile[];
   recentCommits: CommitSummary[];
-};
-
-export type ScannedAsset = {
-  kind: AssetKind;
-  id: string;
-  source: string;
-  status: ScanStatus;
-  files: AssetFile[];
-  conflicts: string[];
 };
 
 export type PublishRequest = {
@@ -262,13 +370,40 @@ export type PublishOutcome = {
 export type InstallWrite = {
   agent: string;
   scope: string;
+  projectId: string;
   path: string;
   form: string;
   tracked: string;
-  contents: number[];
   assetType: AssetKind;
   assetId: string;
   manifestKey: string;
+};
+
+export type McpInstallWrite = {
+  server: string;
+  agent: string;
+  scope: string;
+  projectId: string;
+  /** The shared agent config file. */
+  path: string;
+  /** `mcp-object` for this round. */
+  form: string;
+  /** `create`, `update` or `noop`. */
+  action: string;
+  /** Command/args or URL; never env values. */
+  summary: string;
+  /** The server carries env/bearer values: show the credential warning. */
+  credentialWarning: boolean;
+};
+
+export type TargetAvailability = {
+  assetType: AssetKind;
+  assetId: string;
+  agent: string;
+  /** The asset's `meta.supportedAgents` includes this agent (empty = all). */
+  inSupportedAgents: boolean;
+  available: boolean;
+  reason?: string | null;
 };
 
 export type InstallPlan = {
@@ -276,6 +411,19 @@ export type InstallPlan = {
   deletes: string[];
   warnings: string[];
   skipped: string[];
+  mcpWrites: McpInstallWrite[];
+  blocked: BlockedFile[];
+  /** Reserved for future bundle/partial support; empty in this round. */
+  partial: string[];
+  targets: TargetAvailability[];
+};
+
+export type SupportedAgentsOutcome = {
+  agents: string[];
+  version: string;
+  committed: boolean;
+  metaCommit: string | null;
+  pushed: boolean;
 };
 
 export type InstallOutcome = {
@@ -312,11 +460,26 @@ export type ScheduleTick = {
   skippedReason: string | null;
 };
 
+export type InstalledTargetState = {
+  assetType: AssetKind;
+  assetId: string;
+  agent: string;
+  scope: string;
+  projectId: string;
+  path: string;
+  form: string;
+  /** `ok`, `modified` or `missing`. */
+  status: string;
+  detail?: string | null;
+};
+
 export type AgentSyncStatus = {
   repo: RepoStatus;
   global: GlobalLocal;
   assets: number;
   lastCheck: CheckReport | null;
+  /** The ledger re-checked against this machine; read-only. */
+  installStates: InstalledTargetState[];
 };
 
 /** `agent-sync:status` payload. */

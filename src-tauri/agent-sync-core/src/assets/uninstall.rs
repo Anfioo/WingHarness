@@ -22,16 +22,17 @@ use std::path::{Path, PathBuf};
 
 use crate::adapters::{self, Agent};
 use crate::assets::{
-    AgentSyncError, AgentSyncErrorCode, AssetKind, BlockedFile, GlobalLocal, InstalledSelection,
-    Result, UninstallMode, UninstallOutcome, UninstallRequest, local, meta,
+    AgentSyncError, AgentSyncErrorCode, AssetKind, BlockedFile, GlobalLocal, InstallMapEntry,
+    InstalledSelection, Result, UninstallMode, UninstallOutcome, UninstallRequest, install, local,
+    mcp_install, meta,
 };
-use crate::materialize::plan::plan_materialize_selected;
-use crate::materialize::writer::{self, Manifest, TrackedContent};
+use crate::materialize::writer::{self, AgentManifest, ManifestKind, TrackedContent};
 use crate::model::{AgentId, ContentForm, Scope};
-use crate::store::Store;
 
 /// The install-map target form of a copied directory tree.
 const FORM_DIRECTORY: &str = "directory";
+/// The install-map target form of a merged MCP server object.
+const FORM_MCP_OBJECT: &str = "mcp-object";
 /// The install-map target form of a shared file carrying a managed region.
 const FORM_SINGLE_FILE: &str = "single-file";
 /// The install-map file tracking kind of a managed region.
@@ -52,6 +53,13 @@ fn parse_agent(value: &str) -> Option<AgentId> {
         .iter()
         .copied()
         .find(|agent| agent.as_str() == value)
+}
+
+fn scope_str(scope: Scope) -> String {
+    match scope {
+        Scope::Global => "global".to_string(),
+        Scope::Project => "project".to_string(),
+    }
 }
 
 fn scope_from_str(value: &str) -> Option<Scope> {
@@ -185,7 +193,8 @@ fn project_root_for(agent: &dyn Agent, scope: Scope, root: &Path) -> PathBuf {
 /// forget).
 struct Deletion {
     agent: AgentId,
-    scope: Scope,
+    project_id: String,
+    kind: ManifestKind,
     root: PathBuf,
     manifest_key: String,
     absolute: PathBuf,
@@ -201,18 +210,24 @@ struct Deletion {
 struct RegionTarget {
     agent: AgentId,
     scope: Scope,
+    project_id: String,
+    kind: ManifestKind,
     root: PathBuf,
     manifest_key: String,
     absolute: PathBuf,
 }
 
-/// Lazily loaded per-`(agent, scope)` manifests under the v2 state root.
-struct ManifestBook<'a> {
+/// Lazily loaded one-file-per-agent manifests under the v2 state root.
+///
+/// Global manifests live directly under the state root; a project target's
+/// manifest lives under `<state>/projects/<projectId>/`, so two projects that
+/// install the same asset never share one manifest.
+struct AgentManifestBook<'a> {
     state_root: &'a Path,
-    entries: Vec<((AgentId, Scope), Manifest)>,
+    entries: Vec<(AgentId, String, AgentManifest)>,
 }
 
-impl<'a> ManifestBook<'a> {
+impl<'a> AgentManifestBook<'a> {
     fn new(state_root: &'a Path) -> Self {
         Self {
             state_root,
@@ -220,27 +235,38 @@ impl<'a> ManifestBook<'a> {
         }
     }
 
-    fn get(&mut self, agent: AgentId, scope: Scope) -> &mut Manifest {
+    fn root_for(&self, project_id: &str) -> PathBuf {
+        if project_id.is_empty() {
+            self.state_root.to_path_buf()
+        } else {
+            self.state_root.join("projects").join(project_id)
+        }
+    }
+
+    fn get(&mut self, agent: AgentId, project_id: &str) -> Result<&mut AgentManifest> {
         let index = match self
             .entries
             .iter()
-            .position(|((entry_agent, entry_scope), _)| {
-                *entry_agent == agent && *entry_scope == scope
-            }) {
+            .position(|(entry_agent, entry_project, _)| {
+                *entry_agent == agent && entry_project == project_id
+            })
+        {
             Some(index) => index,
             None => {
-                let path = Manifest::path_for_root(self.state_root, agent, scope);
-                self.entries.push(((agent, scope), Manifest::load(&path)));
+                let root = self.root_for(project_id);
+                let manifest = AgentManifest::load(&root, agent).map_err(map_writer_error)?;
+                self.entries.push((agent, project_id.to_string(), manifest));
                 self.entries.len() - 1
             }
         };
-        &mut self.entries[index].1
+        Ok(&mut self.entries[index].2)
     }
 
     fn save_all(&self) -> Result<()> {
-        for ((agent, scope), manifest) in &self.entries {
+        for (agent, project_id, manifest) in &self.entries {
+            let root = self.root_for(project_id);
             manifest
-                .save(&Manifest::path_for_root(self.state_root, *agent, *scope))
+                .save(&AgentManifest::path_for_agent(&root, *agent))
                 .map_err(map_writer_error)?;
         }
         Ok(())
@@ -265,7 +291,7 @@ pub fn uninstall(
         return Ok(outcome);
     }
 
-    let mut book = ManifestBook::new(state_root);
+    let mut book = AgentManifestBook::new(state_root);
     let mut processed: Vec<(AssetKind, String)> = Vec::new();
     let mut regions: Vec<RegionTarget> = Vec::new();
 
@@ -286,9 +312,11 @@ pub fn uninstall(
 
         let mut blocked: Vec<BlockedFile> = Vec::new();
         let mut deletions: Vec<Deletion> = Vec::new();
+        let mut mcp_removals: Vec<(AgentId, Scope, String, PathBuf, String, String)> = Vec::new();
         let mut asset_regions: Vec<RegionTarget> = Vec::new();
         let mut kept: Vec<String> = Vec::new();
-        let mut keep_manifest_keys: Vec<(AgentId, Scope, String)> = Vec::new();
+        let mut keep_manifest_keys: Vec<(AgentId, Scope, String, ManifestKind, String)> =
+            Vec::new();
 
         for target in &entry.targets {
             let Some(agent) = parse_agent(&target.agent) else {
@@ -305,6 +333,75 @@ pub fn uninstall(
                 });
                 continue;
             };
+
+            if target.form == FORM_MCP_OBJECT {
+                for file in &target.files {
+                    let label = format!("{}#{}", target.path, file.manifest_key);
+                    if request.mode == UninstallMode::Keep {
+                        kept.push(label);
+                        book.get(agent, &target.project_id)?.forget_in(
+                            &target.project_id,
+                            ManifestKind::Mcp,
+                            &file.manifest_key,
+                        );
+                        continue;
+                    }
+                    let path = PathBuf::from(&target.path);
+                    match mcp_install::read_server_entry(
+                        &target.agent,
+                        &target.scope,
+                        &path,
+                        &file.manifest_key,
+                    ) {
+                        Ok(None) => {
+                            // Already gone: forgetting the record is the whole
+                            // cleanup, and it is safe even if another target
+                            // later blocks.
+                            book.get(agent, &target.project_id)?.forget_in(
+                                &target.project_id,
+                                ManifestKind::Mcp,
+                                &file.manifest_key,
+                            );
+                            outcome.removed.push(label);
+                        }
+                        Ok(Some(entry)) => {
+                            let key = mcp_install::server_manifest_key(&entry);
+                            let digest = writer::content_digest(key.as_bytes());
+                            let owns = book.get(agent, &target.project_id)?.owns_in(
+                                &target.project_id,
+                                ManifestKind::Mcp,
+                                &file.manifest_key,
+                                TrackedContent::Whole,
+                                &key,
+                            );
+                            if request.mode == UninstallMode::Force
+                                || (digest == file.digest && owns)
+                            {
+                                mcp_removals.push((
+                                    agent,
+                                    scope,
+                                    target.project_id.clone(),
+                                    path,
+                                    file.manifest_key.clone(),
+                                    label,
+                                ));
+                            } else {
+                                blocked.push(BlockedFile {
+                                    path: label,
+                                    reason:
+                                        "the MCP server entry was modified on this machine (or was not written by agent-sync); refusing to remove it"
+                                            .to_string(),
+                                });
+                            }
+                        }
+                        Err(error) => blocked.push(BlockedFile {
+                            path: label,
+                            reason: error.message,
+                        }),
+                    }
+                }
+                continue;
+            }
 
             for file in &target.files {
                 let absolute = if target.form == FORM_DIRECTORY {
@@ -327,7 +424,13 @@ pub fn uninstall(
                 // still exactly what the user asked to leave alone.
                 if request.mode == UninstallMode::Keep {
                     kept.push(absolute.display().to_string());
-                    keep_manifest_keys.push((agent, scope, file.manifest_key.clone()));
+                    keep_manifest_keys.push((
+                        agent,
+                        scope,
+                        target.project_id.clone(),
+                        ManifestKind::for_asset(entry.asset_type),
+                        file.manifest_key.clone(),
+                    ));
                     continue;
                 }
 
@@ -350,6 +453,8 @@ pub fn uninstall(
                         asset_regions.push(RegionTarget {
                             agent,
                             scope,
+                            project_id: target.project_id.clone(),
+                            kind: ManifestKind::for_asset(entry.asset_type),
                             root,
                             manifest_key: file.manifest_key.clone(),
                             absolute,
@@ -358,7 +463,8 @@ pub fn uninstall(
                     UninstallMode::Force => {
                         deletions.push(Deletion {
                             agent,
-                            scope,
+                            project_id: target.project_id.clone(),
+                            kind: ManifestKind::for_asset(entry.asset_type),
                             root,
                             manifest_key: file.manifest_key.clone(),
                             absolute: absolute.clone(),
@@ -373,7 +479,8 @@ pub fn uninstall(
                             // forgetting it is the whole cleanup.
                             deletions.push(Deletion {
                                 agent,
-                                scope,
+                                project_id: target.project_id.clone(),
+                                kind: ManifestKind::for_asset(entry.asset_type),
                                 root,
                                 manifest_key: file.manifest_key.clone(),
                                 absolute: absolute.clone(),
@@ -384,7 +491,9 @@ pub fn uninstall(
                             continue;
                         };
                         let digest_matches = writer::content_digest(&bytes) == file.digest;
-                        let owns = book.get(agent, scope).owns_bytes(
+                        let owns = book.get(agent, &target.project_id)?.owns_bytes_in(
+                            &target.project_id,
+                            ManifestKind::for_asset(entry.asset_type),
                             &file.manifest_key,
                             TrackedContent::Whole,
                             &bytes,
@@ -392,7 +501,8 @@ pub fn uninstall(
                         if digest_matches && owns {
                             deletions.push(Deletion {
                                 agent,
-                                scope,
+                                project_id: target.project_id.clone(),
+                                kind: ManifestKind::for_asset(entry.asset_type),
                                 root,
                                 manifest_key: file.manifest_key.clone(),
                                 absolute: absolute.clone(),
@@ -424,14 +534,39 @@ pub fn uninstall(
             continue;
         }
 
+        for (agent, scope, project_id, path, server, label) in mcp_removals {
+            if let Err(error) =
+                mcp_install::remove_server(agent.as_str(), &scope_str(scope), &path, &server)
+            {
+                blocked.push(BlockedFile {
+                    path: label,
+                    reason: error.message,
+                });
+                continue;
+            }
+            book.get(agent, &project_id)?
+                .forget_in(&project_id, ManifestKind::Mcp, &server);
+            outcome.removed.push(label);
+        }
+
+        // A failed MCP removal keeps the asset in the ledger, like a failed
+        // file deletion does.
+        if !blocked.is_empty() {
+            outcome.blocked.extend(blocked);
+            continue;
+        }
+
         if request.mode == UninstallMode::Keep {
             outcome.warnings.extend(
                 blocked
                     .iter()
                     .map(|file| format!("{}: {}", file.path, file.reason)),
             );
-            for (agent, scope, key) in keep_manifest_keys {
-                book.get(agent, scope).forget(&key);
+            for (agent, project_id, kind, key) in keep_manifest_keys
+                .into_iter()
+                .map(|(agent, _scope, project_id, kind, key)| (agent, project_id, kind, key))
+            {
+                book.get(agent, &project_id)?.forget_in(&project_id, kind, &key);
             }
             outcome.kept.extend(kept);
             processed.push((*kind, id.clone()));
@@ -452,8 +587,11 @@ pub fn uninstall(
             outcome
                 .removed
                 .push(deletion.absolute.display().to_string());
-            book.get(deletion.agent, deletion.scope)
-                .forget(&deletion.manifest_key);
+            book.get(deletion.agent, &deletion.project_id)?.forget_in(
+                &deletion.project_id,
+                deletion.kind,
+                &deletion.manifest_key,
+            );
             if let Some(directory) = deletion.directory_target {
                 directory_targets.push((deletion.root, directory));
             }
@@ -479,11 +617,23 @@ pub fn uninstall(
     }
 
     if !regions.is_empty() {
-        let store = Store::open(store_root)
-            .map_err(|error| map_writer_error_with("opening the repository", error))?;
         let remaining = remaining_selection(local, &processed);
+        let remaining_map: Vec<InstallMapEntry> = local
+            .install_map
+            .iter()
+            .filter(|entry| !is_processed(&processed, entry.asset_type, &entry.asset_id))
+            .cloned()
+            .collect();
         for region in &regions {
-            re_render_region(&store, &mut book, region, &remaining, &mut outcome)?;
+            re_render_region(
+                store_root,
+                state_root,
+                &mut book,
+                region,
+                &remaining,
+                &remaining_map,
+                &mut outcome,
+            )?;
         }
     }
 
@@ -500,50 +650,70 @@ pub fn uninstall(
     Ok(outcome)
 }
 
-fn map_writer_error_with(context: &str, error: crate::error::Error) -> AgentSyncError {
-    let mapped = map_writer_error(error);
-    AgentSyncError::new(mapped.code, format!("{context}: {}", mapped.message))
-}
-
 /// Re-render one managed region from the remaining selection.
 ///
-/// The region write comes from B3's selection planner, so every remaining
-/// asset contributes exactly as the install path would render it. The plan's
-/// own deletes are ignored: an uninstall only changes the region it names.
+/// The region write comes from the v2 install planner, so every remaining
+/// asset contributes exactly as a fresh install would render it, using the v2
+/// metadata and asset tree. The plan's own deletes are ignored: an uninstall
+/// only changes the region it names.
 fn re_render_region(
-    store: &Store,
-    book: &mut ManifestBook<'_>,
+    store_root: &Path,
+    state_root: &Path,
+    book: &mut AgentManifestBook<'_>,
     region: &RegionTarget,
     remaining: &InstalledSelection,
+    install_map: &[InstallMapEntry],
     outcome: &mut UninstallOutcome,
 ) -> Result<()> {
     let agent = adapters::by_id(region.agent);
     let project_root = project_root_for(agent, region.scope, &region.root);
-    let plan = plan_materialize_selected(agent, store, region.scope, &project_root, remaining)
-        .map_err(|error| {
-            map_writer_error_with(
-                &format!(
-                    "re-rendering the managed region {}",
-                    region.absolute.display()
-                ),
-                error,
-            )
-        })?;
+    let project_root = (region.scope == Scope::Project).then_some(project_root.as_path());
+    let targets = [region.agent.as_str().to_string()];
+    let plan = install::plan_install_with_ledger(
+        store_root,
+        state_root,
+        remaining,
+        &targets,
+        project_root,
+        install_map,
+        Some(region.project_id.as_str()).filter(|id| !id.is_empty()),
+    )
+    .map_err(|error| {
+        error.with_detail(format!(
+            "re-rendering the managed region {}",
+            region.absolute.display()
+        ))
+    })?;
     outcome.warnings.extend(plan.warnings);
 
-    let contents = plan
-        .writes
-        .iter()
-        .filter(|write| write.form == ContentForm::SingleFile)
-        .find(|write| region.root.join(&write.relative_path) == region.absolute)
-        .map(|write| write.contents.clone())
-        .unwrap_or_default();
+    let planned = plan.writes.iter().find(|write| {
+        write.form == FORM_SINGLE_FILE && Path::new(&write.path) == region.absolute.as_path()
+    });
+    let contents = match planned {
+        Some(write) => write.contents.clone(),
+        None if !plan.blocked.is_empty() => {
+            // A contributor could not be re-rendered. Writing an empty or
+            // partial union would wipe content the user still has installed.
+            outcome.warnings.extend(
+                plan.blocked
+                    .iter()
+                    .map(|blocked| format!("{}: {}", blocked.path, blocked.reason)),
+            );
+            outcome.warnings.push(format!(
+                "left {} unchanged because a contributing asset could not be re-rendered",
+                region.absolute.display()
+            ));
+            return Ok(());
+        }
+        None => Vec::new(),
+    };
+    let contents = String::from_utf8_lossy(&contents).into_owned();
 
     // Do not create a file just to hold an empty region when nothing is left
     // and the target never existed.
     if contents.trim().is_empty() && !region.absolute.is_file() {
-        book.get(region.agent, region.scope)
-            .forget(&region.manifest_key);
+        book.get(region.agent, &region.project_id)?
+            .forget_in(&region.project_id, region.kind, &region.manifest_key);
         return Ok(());
     }
 
@@ -554,7 +724,9 @@ fn re_render_region(
         &contents,
     )
     .map_err(map_writer_error)?;
-    book.get(region.agent, region.scope).record(
+    book.get(region.agent, &region.project_id)?.record_in(
+        &region.project_id,
+        region.kind,
         &region.manifest_key,
         TrackedContent::ManagedRegion,
         contents.trim(),

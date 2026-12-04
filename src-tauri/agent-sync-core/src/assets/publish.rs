@@ -23,7 +23,7 @@ use walkdir::WalkDir;
 
 use crate::assets::{
     AgentSyncError, AgentSyncErrorCode, AssetKind, AssetMeta, AssetState, Bump, PublishOutcome,
-    PublishRequest, PublishSet, PushOutcome, Result,
+    PublishRequest, PublishSet, PushOutcome, Result, SupportedAgentsOutcome,
 };
 use crate::error::Error as StoreError;
 use crate::model::AgentId;
@@ -181,9 +181,8 @@ fn snapshot_to_staging(
                 id
             ))
         })?;
-        let bytes = fs::read(root.join(repo_path)).map_err(|source| {
-            internal(format!("cannot read {repo_path} for staging: {source}"))
-        })?;
+        let bytes = fs::read(root.join(repo_path))
+            .map_err(|source| internal(format!("cannot read {repo_path} for staging: {source}")))?;
         write_file(&temporary.join(relative), &bytes)?;
     }
     if staging.exists() {
@@ -250,8 +249,9 @@ fn restore_staging(root: &Path, kind: AssetKind, id: &str, staging: &Path) -> Re
     let dir = root.join(tree::asset_dir_rel(kind, id));
     let keep: HashSet<String> = files.iter().map(|(path, _)| path.clone()).collect();
     for (relative, source) in &files {
-        let bytes = fs::read(source)
-            .map_err(|error| internal(format!("cannot read the staged file {relative}: {error}")))?;
+        let bytes = fs::read(source).map_err(|error| {
+            internal(format!("cannot read the staged file {relative}: {error}"))
+        })?;
         write_file(&dir.join(relative), &bytes)?;
     }
 
@@ -293,10 +293,7 @@ fn clear_staging(state_root: &Path, kind: AssetKind, id: &str) {
         let Some(version) = name.strip_prefix(&prefix) else {
             continue;
         };
-        if version
-            .chars()
-            .all(|ch| ch.is_ascii_digit() || ch == '.')
-        {
+        if version.chars().all(|ch| ch.is_ascii_digit() || ch == '.') {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
@@ -319,7 +316,7 @@ fn build_meta(
     existing: Option<&AssetMeta>,
     version: &str,
     set: &PublishSet,
-    retry: bool,
+    files: &[crate::assets::AssetFile],
 ) -> AssetMeta {
     let now = now_secs();
     let kind = request.kind;
@@ -329,6 +326,7 @@ fn build_meta(
         id: request.id.clone(),
         name: existing
             .map(|meta| meta.name.clone())
+            .filter(|name| !name.is_empty())
             .unwrap_or_else(|| request.id.clone()),
         description: existing
             .map(|meta| meta.description.clone())
@@ -341,15 +339,16 @@ fn build_meta(
             AssetKind::Mcp => None,
             _ => Some(tree::entry_name(kind, &request.id)),
         },
+        // The file index is rebuilt from the working tree, never copied from
+        // the source or an older metadata file.
+        files: files.to_vec(),
+        exclude: existing
+            .map(|meta| meta.exclude.clone())
+            .unwrap_or_default(),
+        include: existing
+            .map(|meta| meta.include.clone())
+            .unwrap_or_default(),
         created_at: existing.map(|meta| meta.created_at).unwrap_or(now),
-        // A retry must not touch the already committed metadata file: the
-        // same bytes mean `commit_paths` finds nothing stageable and returns
-        // the existing metadata commit instead of creating a second one.
-        updated_at: if retry {
-            existing.map(|meta| meta.updated_at).unwrap_or(now)
-        } else {
-            now
-        },
         base_global_version: existing.and_then(|meta| meta.base_global_version.clone()),
         supported_agents: supported_agents(existing),
         large_files: existing
@@ -454,7 +453,26 @@ fn head_matches_metadata(root: &Path, meta: &AssetMeta) -> Result<bool> {
     if !status.trim().is_empty() {
         return Ok(false);
     }
-    Ok(set.digest == expected)
+    if set.digest != expected {
+        return Ok(false);
+    }
+
+    // The committed asset tree must be exactly the file index the metadata
+    // records. A mismatch is a half-finished publication (`pending`), not a
+    // ready asset.
+    let mut expected_paths: Vec<String> = meta
+        .files
+        .iter()
+        .map(|file| tree::repo_relative(meta.kind, &meta.id, &file.relative_path))
+        .collect();
+    expected_paths.sort();
+    if expected_paths.is_empty() {
+        return Ok(false);
+    }
+    let mut head_paths = git::ls_tree(root, "HEAD", &tree::asset_prefix(meta.kind, &meta.id))
+        .map_err(|error| map_git_error("reading the committed asset tree", error))?;
+    head_paths.sort();
+    Ok(head_paths == expected_paths)
 }
 
 /// Scan what a push would publish, then push. Only local commits on the
@@ -524,44 +542,66 @@ pub fn push_only(root: &Path) -> Result<PushOutcome> {
     push_only_with(root, false)
 }
 
-/// Publish one asset: check, snapshot, metadata commit, asset commit, push.
-pub fn publish(
+/// Read the metadata committed at `HEAD`, if any. The scan writes metadata in
+/// the working tree, so the version being bumped must come from HEAD — not
+/// from the scanned working copy — or a normal edit would republish under the
+/// old version.
+pub(crate) fn read_head_meta(
     root: &Path,
-    state_root: &Path,
-    request: &PublishRequest,
-) -> Result<PublishOutcome> {
+    kind: AssetKind,
+    id: &str,
+) -> Result<Option<AssetMeta>> {
+    if git::rev_parse(root, "HEAD").is_err() {
+        return Ok(None);
+    }
+    let path = meta::meta_rel_path(kind, id);
+    if !git::ls_tree(root, "HEAD", &path)
+        .map_err(|error| map_git_error("reading the committed asset metadata", error))?
+        .iter()
+        .any(|candidate| candidate == &path)
+    {
+        return Ok(None);
+    }
+    let raw = git::show_file(root, "HEAD", &path)
+        .map_err(|error| map_git_error("reading the committed asset metadata", error))?;
+    serde_json::from_str(&raw).map(Some).map_err(|error| {
+        internal(format!(
+            "cannot parse the committed metadata {path}: {error}"
+        ))
+    })
+}
+
+/// Publish one asset: check, snapshot, metadata commit, asset commit, push.
+pub fn publish(root: &Path, state_root: &Path, request: &PublishRequest) -> Result<PublishOutcome> {
     repo::ensure_openable(root)?;
     meta::validate_id(&request.id)?;
 
     let existing = meta::read(root, request.kind, &request.id)?;
-    let retry_candidate = match existing.as_ref() {
-        Some(meta) if !meta.deleted => {
-            // A metadata commit without a matching asset commit is the
-            // pending-failed state. `state` alone is not enough: the working
-            // tree may have been re-scanned since, which would look like local
-            // changes; the missing asset in HEAD is the reliable signal.
-            let head_has_asset = git::rev_parse(root, "HEAD")
-                .ok()
-                .and_then(|_| {
-                    git::ls_tree(root, "HEAD", &tree::asset_prefix(request.kind, &request.id))
-                        .ok()
-                })
-                .is_some_and(|paths| !paths.is_empty());
-            matches!(meta::state(root, meta)?, AssetState::Pending) || !head_has_asset
+    let head_meta = read_head_meta(root, request.kind, &request.id)?;
+    let previous_version = head_meta
+        .as_ref()
+        .map(|meta| meta.version.clone())
+        .filter(|version| !version.is_empty())
+        .unwrap_or_else(|| "0.0.0".to_string());
+    let previous_staging = staging_dir(state_root, request.kind, &request.id, &previous_version);
+
+    // A retry is a metadata commit at HEAD whose asset tree is still pending.
+    // The working-tree metadata may already be newer (scan ran again), so
+    // compare against the committed metadata, never the scanned copy. A
+    // surviving staging snapshot is the strongest signal: the source may have
+    // changed between attempts, and the snapshot is what the version holds.
+    let retry_candidate = match (existing.as_ref(), head_meta.as_ref()) {
+        (Some(_), Some(head)) if !head.deleted && head.version != "0.0.0" => {
+            previous_staging.is_dir() || matches!(meta::state(root, head)?, AssetState::Pending)
         }
         _ => false,
     };
-    let previous_version = existing
-        .as_ref()
-        .map(|meta| meta.version.clone())
-        .unwrap_or_else(|| "0.0.0".to_string());
 
     // Reuse the version only when the retry can be completed against the
     // content the metadata already records: either the staging snapshot is
     // still there, or the working tree still matches the recorded digest.
     // Otherwise a source change would silently publish different bytes under
     // the same version.
-    let previous_staging = staging_dir(state_root, request.kind, &request.id, &previous_version);
     let working_matches = existing.as_ref().is_some_and(|meta| {
         meta.content_digest.as_deref()
             == tree::publish_set(root, request.kind, &request.id)
@@ -606,11 +646,19 @@ pub fn publish(
     }
 
     let set = tree::publish_set(root, request.kind, &request.id)?;
+    let files = tree::collect(root, request.kind, &request.id)?.files;
+    if tree::digest_from_files(request.kind, &files) != set.digest {
+        return Err(internal(format!(
+            "the asset tree of {}/{} disagrees with its file index",
+            meta::kind_key(request.kind),
+            request.id
+        )));
+    }
     if !has_staging(state_root, request.kind, &request.id, &version) {
         snapshot_to_staging(root, request.kind, &request.id, &set, &staging)?;
     }
 
-    let new_meta = build_meta(request, existing.as_ref(), &version, &set, retry);
+    let new_meta = build_meta(request, existing.as_ref(), &version, &set, &files);
     let meta_commit = commit_meta(root, &new_meta)?;
     let asset_commit =
         commit_asset_with_subject(root, request.kind, &request.id, request.subject.as_deref())?;
@@ -649,6 +697,119 @@ pub fn publish(
     })
 }
 
+/// Validate a caller-supplied supported-agent list and normalize it.
+///
+/// An empty list means "all agents" and is kept empty; duplicates and unknown
+/// ids are rejected so a typo never silently narrows an asset to nothing.
+fn normalize_supported_agents(agents: &[String]) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for agent in agents {
+        let known = AgentId::ALL.iter().find(|known| known.as_str() == agent);
+        let Some(known) = known else {
+            return Err(invalid(format!("unknown agent id {agent:?}")));
+        };
+        let name = known.as_str().to_string();
+        if !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Edit `meta.supportedAgents` only.
+///
+/// This is a metadata-only commit: the asset files are not staged, rewritten
+/// or versioned as content. A published asset gets a patch bump (the same
+/// convention as other metadata edits) and the documented
+/// `meta(<type>/<id>): supported agents: …` subject. An unpublished
+/// working-tree asset is updated in place without creating a commit — there
+/// is no published version to attach it to yet.
+pub fn set_supported_agents(
+    root: &Path,
+    kind: AssetKind,
+    id: &str,
+    agents: &[String],
+) -> Result<SupportedAgentsOutcome> {
+    meta::validate_id(id)?;
+    let agents = normalize_supported_agents(agents)?;
+    let existing = meta::read(root, kind, id)?.ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::AssetNotFound,
+            format!("the {} asset {id} does not exist", meta::kind_key(kind)),
+        )
+    })?;
+    if existing.deleted {
+        return Err(invalid(format!(
+            "{}/{} is marked deleted; its supported agents cannot be edited",
+            meta::kind_key(kind),
+            id
+        )));
+    }
+
+    let head_meta = read_head_meta(root, kind, id)?;
+    let published = head_meta
+        .as_ref()
+        .is_some_and(|meta| !meta.deleted && meta.version != "0.0.0");
+    let version = if published {
+        let previous = head_meta
+            .as_ref()
+            .map(|meta| meta.version.clone())
+            .unwrap_or_else(|| "0.0.0".to_string());
+        bump_version(&previous, Bump::Patch)
+    } else {
+        existing.version.clone()
+    };
+
+    let mut updated = existing;
+    updated.supported_agents = agents.clone();
+    updated.version = version.clone();
+    meta::write(root, &updated)?;
+
+    if !published {
+        return Ok(SupportedAgentsOutcome {
+            agents,
+            version,
+            committed: false,
+            meta_commit: None,
+            pushed: false,
+        });
+    }
+
+    let path = meta::meta_rel_path(kind, id);
+    git::add_paths(root, std::slice::from_ref(&path))
+        .map_err(|error| map_git_error("staging the supported agents", error))?;
+    let list = if agents.is_empty() {
+        "all".to_string()
+    } else {
+        agents.join(", ")
+    };
+    let message = format!(
+        "meta({}/{id}): supported agents: {list}",
+        meta::kind_key(kind)
+    );
+    let commit = git::commit_paths(root, std::slice::from_ref(&path), &message)
+        .map_err(|error| map_git_error("committing the supported agents", error))?;
+
+    // Best effort, like other metadata commits: a push failure leaves a local
+    // commit the user can retry from the page.
+    let pushed = if git::has_remote(root) {
+        push_only_with(root, false)
+            .map(|outcome| outcome.pushed)
+            .unwrap_or(false)
+    } else {
+        false
+    };
+
+    Ok(SupportedAgentsOutcome {
+        agents,
+        version,
+        committed: true,
+        meta_commit: Some(commit),
+        pushed,
+    })
+}
+
 /// Undo an unpushed metadata commit and discard its staging snapshot.
 ///
 /// The latest commit must be this asset's metadata commit; an asset commit on
@@ -657,7 +818,17 @@ pub fn publish(
 /// pre-publish draft state.
 pub fn abort(root: &Path, state_root: &Path, kind: AssetKind, id: &str) -> Result<()> {
     meta::validate_id(id)?;
-    if meta::read(root, kind, id)?.is_none() {
+    let Some(existing) = meta::read(root, kind, id)? else {
+        clear_staging(state_root, kind, id);
+        return Ok(());
+    };
+    let meta_path = meta::meta_rel_path(kind, id);
+    // An unpublished scan metadata file (0.0.0) is not a commit to undo.
+    let meta_in_head = git::rev_parse(root, "HEAD").is_ok()
+        && git::ls_tree(root, "HEAD", &meta_path)
+            .map(|paths| paths.iter().any(|path| path == &meta_path))
+            .unwrap_or(false);
+    if !meta_in_head {
         clear_staging(state_root, kind, id);
         return Ok(());
     }
@@ -682,9 +853,8 @@ pub fn abort(root: &Path, state_root: &Path, kind: AssetKind, id: &str) -> Resul
         )));
     }
 
-    let meta_path = meta::meta_rel_path(kind, id);
-    let head = git::rev_parse(root, "HEAD")
-        .map_err(|error| map_git_error("reading HEAD", error))?;
+    let head =
+        git::rev_parse(root, "HEAD").map_err(|error| map_git_error("reading HEAD", error))?;
     let last_meta_commit = git::log_paths(root, std::slice::from_ref(&meta_path), 1)
         .map_err(|error| map_git_error("reading the metadata commit", error))?;
     if last_meta_commit.first().map(|(hash, _, _)| hash.as_str()) != Some(head.as_str()) {
@@ -698,14 +868,42 @@ pub fn abort(root: &Path, state_root: &Path, kind: AssetKind, id: &str) -> Resul
     git::reset_mixed_to(root, "HEAD~1")
         .map_err(|error| map_git_error("undoing the metadata commit", error))?;
 
-    // Put the previous metadata back (or remove the first-publish file) so
-    // the next publish starts from the state HEAD actually records.
+    // Put the previous metadata back so the next publish starts from the
+    // state HEAD actually records.
     let previous_exists = git::ls_tree(root, "HEAD", &meta_path)
         .map(|paths| paths.iter().any(|path| path == &meta_path))
         .unwrap_or(false);
     if previous_exists {
         git::checkout_paths(root, std::slice::from_ref(&meta_path))
             .map_err(|error| map_git_error("restoring the previous metadata", error))?;
+    } else if let Ok(collected) = tree::collect(root, kind, id) {
+        // The scan created the working-tree metadata at `0.0.0` before the
+        // first publish. Restore that unpublished state instead of making the
+        // asset disappear from the list.
+        let files = collected.files;
+        let unpublished = AssetMeta {
+            schema: meta::META_SCHEMA,
+            kind,
+            id: id.to_string(),
+            name: existing.name,
+            description: existing.description,
+            remark: existing.remark,
+            version: "0.0.0".to_string(),
+            deleted: false,
+            content_digest: Some(tree::digest_from_files(kind, &files)),
+            entry: match kind {
+                AssetKind::Mcp => None,
+                _ => Some(tree::entry_name(kind, id)),
+            },
+            files,
+            exclude: existing.exclude,
+            include: existing.include,
+            created_at: existing.created_at,
+            base_global_version: existing.base_global_version,
+            supported_agents: existing.supported_agents,
+            large_files: existing.large_files,
+        };
+        meta::write(root, &unpublished)?;
     } else {
         let path = root.join(&meta_path);
         if path.exists() {

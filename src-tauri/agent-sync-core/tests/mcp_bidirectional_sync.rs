@@ -81,7 +81,6 @@ fn bidirectional_mcp_sync() {
             "npx".to_string(),
             vec![],
             std::collections::BTreeMap::new(),
-            vec![Scope::Project],
         )
         .unwrap();
         store.save_mcp_server(&server).unwrap();

@@ -13,10 +13,14 @@ use serde::{Deserialize, Serialize};
 pub mod check;
 pub mod install;
 pub mod local;
+pub mod mcp_install;
 pub mod meta;
+pub mod project;
 pub mod publish;
 pub mod repo;
 pub mod scan;
+pub mod scan_import;
+pub mod scan_index;
 pub mod sync;
 pub mod tree;
 pub mod uninstall;
@@ -85,6 +89,11 @@ pub enum AssetKind {
 }
 
 /// The metadata file of one asset (`meta/<type>/<id>.json`).
+///
+/// Schema 2 is the only accepted form: it carries the persisted file index
+/// (`files`), the user's asset-level `exclude` / `include` patterns, and makes
+/// `contentDigest` equal to the digest derived from `files`. There is no
+/// schema 1 fallback.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetMeta {
@@ -99,8 +108,14 @@ pub struct AssetMeta {
     pub deleted: bool,
     pub content_digest: Option<String>,
     pub entry: Option<String>,
+    /// The exact publishable file set, sorted by asset-relative path.
+    pub files: Vec<AssetFile>,
+    /// Asset-relative paths or simple globs the user excluded from publishing.
+    pub exclude: Vec<String>,
+    /// Asset-relative paths or simple globs that re-admit built-in ignored
+    /// files. They never bypass the sensitive-file rule.
+    pub include: Vec<String>,
     pub created_at: i64,
-    pub updated_at: i64,
     pub base_global_version: Option<String>,
     pub supported_agents: Vec<String>,
     pub large_files: Vec<LargeFile>,
@@ -167,13 +182,100 @@ pub struct RepoStatus {
     pub clean: bool,
 }
 
-/// The result of scanning this machine's agent directories.
+/// One file the ignore evaluator excluded from an asset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ScanReport {
-    pub assets: Vec<ScannedAsset>,
+pub struct ExcludedFile {
+    /// Asset-relative path, `/`-separated.
+    pub path: String,
+    /// The built-in pattern or the user's `exclude` pattern that matched.
+    pub rule: String,
+    /// `builtin` or `exclude`.
+    pub layer: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScanFileStatus {
+    Added,
+    Modified,
+    Removed,
+    Unchanged,
+}
+
+/// One file-level step of a scan, compared with the previous metadata.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanFileChange {
+    pub path: String,
+    pub status: ScanFileStatus,
+}
+
+/// How one candidate compares with the repository working tree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScanIndexStatus {
+    New,
+    Changed,
+    Unchanged,
+    Conflict,
+    Removed,
+}
+
+/// What the user decided for one candidate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScanDecision {
+    Pending,
+    Imported,
+    Ignore,
+}
+
+/// One candidate in the machine-local scan index.
+///
+/// The index stores digests, sizes and paths only — never file content. Import
+/// re-reads the winning source and verifies these digests before writing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanIndexAsset {
+    pub kind: AssetKind,
+    pub id: String,
+    pub status: ScanIndexStatus,
+    pub decision: ScanDecision,
+    /// The normalized winning source agent.
+    pub winner: String,
+    pub sources: Vec<GlobalSourceRef>,
+    /// The repository asset's version, when it already exists.
+    pub existing_version: Option<String>,
+    /// The digest of the candidate's publishable file set.
+    pub candidate_digest: String,
+    /// The publishable file set (already filtered by the ignore evaluator).
+    pub files: Vec<AssetFile>,
+    /// Per-file added / modified / removed / unchanged against the repository.
+    pub changes: Vec<ScanFileChange>,
+    pub excluded: Vec<ExcludedFile>,
+    pub conflicts: Vec<String>,
+}
+
+/// `<data dir>/agent-sync/scan/index.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanIndex {
+    pub schema: u32,
+    pub scanned_at: i64,
+    pub assets: Vec<ScanIndexAsset>,
     pub skipped: Vec<String>,
     pub conflicts: Vec<String>,
+}
+
+/// The result of importing one candidate into the repository working tree.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanImportOutcome {
+    pub kind: AssetKind,
+    pub id: String,
+    pub version: String,
+    pub files: usize,
 }
 
 /// `<data dir>/agent-sync/global.local.json`.
@@ -186,10 +288,98 @@ pub struct GlobalLocal {
     pub installed: InstalledSelection,
     pub install_targets: Vec<String>,
     pub install_map: Vec<InstallMapEntry>,
+    /// Where each asset was discovered on this machine. Paths stay local and
+    /// are never written into the store repository.
+    pub source_map: Vec<GlobalSourceMapEntry>,
+    /// Machine-local project registry. A project target is resolved to its
+    /// root through this list; project-level scanning and branches are a later
+    /// phase.
+    pub projects: Vec<ProjectRecord>,
     pub trust: Vec<TrustEntry>,
     pub schedule: ScheduleSettings,
-    pub ignore_overrides: Vec<String>,
     pub last_sync: Option<SyncRecord>,
+}
+
+/// One agent-side source of a global asset.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalSourceRef {
+    pub agent: String,
+    pub scope: String,
+    /// The source root; the full path is `root + relativePath`.
+    pub root: String,
+    /// The actual source path below the root (`skills/<id>` or a file path).
+    pub relative_path: String,
+    pub priority: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalSourceMapEntry {
+    pub asset_type: AssetKind,
+    pub asset_id: String,
+    pub sources: Vec<GlobalSourceRef>,
+}
+
+/// One entry of the machine-local project registry (`global.local.json`).
+///
+/// `id` is immutable once created; it is the value `installMap.targets[]`
+/// and the install request refer to. `root` is the project's absolute path.
+/// `branch` is the project's fork branch (the id itself) and `worktreePath`
+/// is the project store directory, filled in when the store is created.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectRecord {
+    pub id: String,
+    pub name: String,
+    pub root: String,
+    pub branch: String,
+    pub worktree_path: String,
+    pub updated_at: i64,
+}
+
+/// The status card of one project store (`repo-<projectId>`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectStoreStatus {
+    pub project_id: String,
+    pub path: String,
+    /// The worktree exists and is a valid schema 2 store.
+    pub initialized: bool,
+    pub branch: String,
+    pub head: Option<String>,
+    pub clean: bool,
+    /// Commits that have not reached `origin/<branch>`; all local commits
+    /// while the remote branch does not exist yet.
+    pub commits_ahead: usize,
+    pub remote: Option<String>,
+}
+
+/// One row of the project store's asset list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectAssetSummary {
+    pub kind: AssetKind,
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    /// The main-store version this fork was taken from.
+    pub base_global_version: Option<String>,
+    pub state: AssetState,
+    pub supported_agents: Vec<String>,
+}
+
+/// The result of one fork (install-time or explicit re-fork).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForkOutcome {
+    pub kind: AssetKind,
+    pub id: String,
+    /// `created`, `updated`, `noop` or `skipped`.
+    pub action: String,
+    pub version: Option<String>,
+    pub pushed: bool,
+    pub message: String,
 }
 
 /// A project's `.agent-sync.local.json`; P2 only reads this structure.
@@ -207,13 +397,6 @@ pub struct ProjectLocal {
     pub schedule: ScheduleSettings,
     pub promoted_to_global: Vec<String>,
     pub last_sync: Option<SyncRecord>,
-}
-
-/// Options for [`scan::scan_global`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScanOptions {
-    pub overwrite: bool,
 }
 
 /// The assets the user chose to keep installed.
@@ -234,10 +417,25 @@ pub struct TrustEntry {
     pub digest: String,
 }
 
+/// The scope an install writes to: the global agent directories, or one
+/// registered project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallTargetRequest {
+    /// `global` or `project`.
+    pub scope: String,
+    /// The registry id of the project; empty or absent for `global`.
+    #[serde(default)]
+    pub project_id: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstallRequest {
     pub selection: InstalledSelection,
+    /// Absent means the global scope (the pre-project default).
+    #[serde(default)]
+    pub target: Option<InstallTargetRequest>,
     pub trust: Option<TrustEntry>,
 }
 
@@ -315,7 +513,6 @@ pub struct AssetSummary {
     pub version: String,
     pub state: AssetState,
     pub description: String,
-    pub updated_at: i64,
 }
 
 /// One asset's detail view: metadata, tree and recent commits.
@@ -333,29 +530,6 @@ pub struct CommitSummary {
     pub hash: String,
     pub message: String,
     pub at: i64,
-}
-
-/// How a scanned source compares with the repository draft.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ScanStatus {
-    New,
-    Changed,
-    Unchanged,
-    Conflict,
-    Skipped,
-}
-
-/// One asset found by a scan.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScannedAsset {
-    pub kind: AssetKind,
-    pub id: String,
-    pub source: String,
-    pub status: ScanStatus,
-    pub files: Vec<AssetFile>,
-    pub conflicts: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -403,6 +577,8 @@ pub struct InstallFile {
 pub struct InstalledTarget {
     pub agent: String,
     pub scope: String,
+    /// Empty for a global target; the registry id for a project target.
+    pub project_id: String,
     pub path: String,
     pub form: String,
     pub entry: Option<String>,
@@ -462,22 +638,100 @@ pub struct SourceMapEntry {
 pub struct InstallWrite {
     pub agent: String,
     pub scope: String,
+    /// Empty for a global target; the registry id for a project target.
+    pub project_id: String,
     pub path: String,
     pub form: String,
     pub tracked: String,
+    /// The bytes to write. The plan preview command is the only consumer that
+    /// needs them, so they stay out of the ordinary JSON plan payload.
+    #[serde(skip_serializing)]
     pub contents: Vec<u8>,
     pub asset_type: AssetKind,
     pub asset_id: String,
     pub manifest_key: String,
 }
 
+/// One MCP server object an install plan would merge into an agent's config.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpInstallWrite {
+    pub server: String,
+    pub agent: String,
+    pub scope: String,
+    /// Empty for a global target; the registry id for a project target.
+    pub project_id: String,
+    /// The shared config file the object lives in.
+    pub path: String,
+    /// `mcp-object` for every v2 MCP target.
+    pub form: String,
+    /// `create`, `update` or `noop`.
+    pub action: String,
+    /// Command/args or URL. Never includes env values.
+    pub summary: String,
+    /// True when the server carries `env` values or a bearer reference, so the
+    /// UI can show the credential warning (TODO: MCP credential policy).
+    #[serde(default)]
+    pub credential_warning: bool,
+    /// The merged JSON object to write. Never serialized to the UI: it may
+    /// contain literal credentials.
+    #[serde(skip_serializing)]
+    pub candidate: String,
+}
+
+/// One (asset, agent) capability decision the install plan made.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetAvailability {
+    pub asset_type: AssetKind,
+    pub asset_id: String,
+    pub agent: String,
+    /// True when the asset's `meta.supportedAgents` includes this agent
+    /// (an empty list means every agent). The UI shows only this set and
+    /// greys out the ones that are in it but another capability rejects.
+    #[serde(default)]
+    pub in_supported_agents: bool,
+    pub available: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstallPlan {
     pub writes: Vec<InstallWrite>,
     pub deletes: Vec<String>,
     pub warnings: Vec<String>,
     pub skipped: Vec<String>,
+    /// MCP objects the same plan merges into agent config files.
+    #[serde(default)]
+    pub mcp_writes: Vec<McpInstallWrite>,
+    /// Problems found before any write. The install apply re-derives its own
+    /// blocked list; this field is for the preflight preview.
+    #[serde(default)]
+    pub blocked: Vec<BlockedFile>,
+    /// Targets that would be installed incompletely. Q2 uses `skipped` instead
+    /// of a partial single-file install, so this stays empty for now and is
+    /// kept for future bundle support.
+    #[serde(default)]
+    pub partial: Vec<String>,
+    /// Per (asset, agent) capability decisions, used by the UI instead of a
+    /// separate guess.
+    #[serde(default)]
+    pub targets: Vec<TargetAvailability>,
+}
+
+/// The result of editing `meta.supportedAgents` without touching asset files.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportedAgentsOutcome {
+    pub agents: Vec<String>,
+    pub version: String,
+    /// False when the asset has never been published; the working-tree
+    /// metadata was updated but nothing was committed.
+    pub committed: bool,
+    pub meta_commit: Option<String>,
+    pub pushed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -524,6 +778,23 @@ pub struct ScheduleTick {
     pub skipped_reason: Option<String>,
 }
 
+/// The on-disk state of one install-map target.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledTargetState {
+    pub asset_type: AssetKind,
+    pub asset_id: String,
+    pub agent: String,
+    pub scope: String,
+    pub project_id: String,
+    pub path: String,
+    pub form: String,
+    /// `ok`, `modified` or `missing`.
+    pub status: String,
+    #[serde(default)]
+    pub detail: Option<String>,
+}
+
 /// The payload of `agent_sync_status`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -532,4 +803,8 @@ pub struct AgentSyncStatus {
     pub global: GlobalLocal,
     pub assets: usize,
     pub last_check: Option<CheckReport>,
+    /// The ledger re-checked against this machine's files. This is a read-only
+    /// verification; it never changes or deletes anything.
+    #[serde(default)]
+    pub install_states: Vec<InstalledTargetState>,
 }

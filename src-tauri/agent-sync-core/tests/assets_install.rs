@@ -10,10 +10,10 @@ use std::process::Command;
 
 use agent_sync_core::adapters;
 use agent_sync_core::assets::{
-    install, local, meta, repo, tree, AssetKind, AssetMeta, InstalledSelection,
+    AssetKind, AssetMeta, InstalledSelection, install, local, meta, repo, tree,
 };
 use agent_sync_core::materialize::plan::{plan_materialize, plan_materialize_selected};
-use agent_sync_core::materialize::writer::{self, Manifest, TrackedContent};
+use agent_sync_core::materialize::writer::{self, AgentManifest, ManifestKind, TrackedContent};
 use agent_sync_core::model::{AgentId, Frontmatter, Item, ItemKind, Scope};
 use agent_sync_core::store::Store;
 
@@ -39,7 +39,7 @@ fn new_repo(temp: &Path) -> PathBuf {
 
 fn asset_meta(kind: AssetKind, id: &str, entry: &str, supported: &[&str]) -> AssetMeta {
     AssetMeta {
-        schema: 1,
+        schema: meta::META_SCHEMA,
         kind,
         id: id.to_string(),
         name: id.to_string(),
@@ -49,8 +49,10 @@ fn asset_meta(kind: AssetKind, id: &str, entry: &str, supported: &[&str]) -> Ass
         deleted: false,
         content_digest: None,
         entry: Some(entry.to_string()),
+        files: Vec::new(),
+        exclude: Vec::new(),
+        include: Vec::new(),
         created_at: 0,
-        updated_at: 0,
         base_global_version: None,
         supported_agents: supported.iter().map(|agent| (*agent).to_string()).collect(),
         large_files: Vec::new(),
@@ -79,11 +81,18 @@ fn write_asset(
         fs::write(&target, bytes).unwrap();
     }
 
-    let mut meta = asset_meta(kind, id, match kind {
-        AssetKind::Agent => "AGENT.md",
-        _ => "SKILL.md",
-    }, supported);
-    meta.content_digest = Some(tree::digest_tree(root, kind, id).unwrap());
+    let mut meta = asset_meta(
+        kind,
+        id,
+        match kind {
+            AssetKind::Agent => "AGENT.md",
+            _ => "SKILL.md",
+        },
+        supported,
+    );
+    let collected = tree::collect_tree(root, kind, id).unwrap();
+    meta.files = collected.files;
+    meta.content_digest = Some(collected.digest);
     meta::write(root, &meta).unwrap();
     commit_all(root, &format!("add {}/{}", meta::kind_key(kind), id));
     meta
@@ -180,10 +189,11 @@ fn directory_skill_is_copied_file_by_file_and_recorded() {
 
     assert_eq!(plan.writes.len(), 2, "{:?}", plan.writes);
     assert!(plan.deletes.is_empty());
-    assert!(plan
-        .writes
-        .iter()
-        .all(|write| write.form == "directory" && write.tracked == "whole"));
+    assert!(
+        plan.writes
+            .iter()
+            .all(|write| write.form == "directory" && write.tracked == "whole")
+    );
 
     let mut ledger = local::default_global();
     let outcome = install::apply_install(&root, &state, &plan, &mut ledger, None).unwrap();
@@ -196,16 +206,16 @@ fn directory_skill_is_copied_file_by_file_and_recorded() {
         fs::read(skill_dir.join("references/notes.md")).unwrap(),
         b"reference notes\n"
     );
-    assert!(fs::read_to_string(skill_dir.join("SKILL.md"))
-        .unwrap()
-        .contains("Search well."));
+    assert!(
+        fs::read_to_string(skill_dir.join("SKILL.md"))
+            .unwrap()
+            .contains("Search well.")
+    );
 
-    let manifest = Manifest::load(&Manifest::path_for_root(
-        &state,
-        AgentId::ClaudeCode,
-        Scope::Project,
-    ));
-    assert!(manifest.owns(
+    let manifest = AgentManifest::load(&state, AgentId::ClaudeCode).unwrap();
+    assert!(manifest.owns_in(
+        "",
+        ManifestKind::Skill,
         "skills/web-search/references/notes.md",
         TrackedContent::Whole,
         "reference notes\n"
@@ -239,7 +249,7 @@ fn directory_skill_is_copied_file_by_file_and_recorded() {
 }
 
 #[test]
-fn single_file_agent_gets_only_the_entry_and_a_warning() {
+fn single_file_agent_with_attachments_is_skipped_entirely() {
     let temp = tempfile::tempdir().unwrap();
     let root = new_repo(temp.path());
     write_asset(
@@ -266,50 +276,35 @@ fn single_file_agent_gets_only_the_entry_and_a_warning() {
         Some(&project),
     )
     .unwrap();
-    assert_eq!(plan.writes.len(), 1, "{:?}", plan.writes);
-    assert_eq!(plan.writes[0].form, "single-file");
-    assert_eq!(plan.writes[0].tracked, "region");
+    assert!(plan.writes.is_empty(), "{:?}", plan.writes);
     assert!(
-        plan.warnings
+        plan.skipped
             .iter()
-            .any(|warning| warning.contains("attachment")),
+            .any(|reason| reason.contains("attachment")),
         "{:?}",
-        plan.warnings
+        plan.skipped
+    );
+    assert!(
+        plan.targets
+            .iter()
+            .any(|target| target.agent == "cursor" && !target.available),
+        "{:?}",
+        plan.targets
     );
 
     let mut ledger = local::default_global();
     let outcome = install::apply_install(&root, &state, &plan, &mut ledger, None).unwrap();
-    assert!(outcome.blocked.is_empty(), "{:?}", outcome.blocked);
+    assert!(outcome.installed.is_empty());
+    assert!(
+        ledger.install_map.is_empty(),
+        "a skipped target must not enter the ledger"
+    );
 
-    let rules = fs::read_to_string(project.join(".cursorrules")).unwrap();
-    assert!(rules.contains("My own notes."), "{rules}");
-    assert!(rules.contains("Cursor helper body."), "{rules}");
-    assert!(!rules.contains("not shipped"), "{rules}");
-
-    let target = &outcome.installed[0].targets[0];
-    assert_eq!(target.form, "single-file");
-    assert_eq!(target.files.len(), 1);
-    assert_eq!(target.files[0].tracked, "region");
-    assert_eq!(target.files[0].manifest_key, ".cursorrules");
-
-    // A later edit outside the managed region must survive a re-install.
-    fs::write(
-        project.join(".cursorrules"),
-        "Edited by hand.\n\nMy own notes.\n",
-    )
-    .unwrap();
-    let plan = install::plan_install(
-        &root,
-        &state,
-        &selection_skills(&["cursor-helper"]),
-        &targets(&["cursor"]),
-        Some(&project),
-    )
-    .unwrap();
-    install::apply_install(&root, &state, &plan, &mut ledger, None).unwrap();
-    let rules = fs::read_to_string(project.join(".cursorrules")).unwrap();
-    assert!(rules.starts_with("Edited by hand."), "{rules}");
-    assert!(rules.contains("Cursor helper body."), "{rules}");
+    // The user's file is untouched: no partial region was written.
+    assert_eq!(
+        fs::read_to_string(project.join(".cursorrules")).unwrap(),
+        "My own notes.\n"
+    );
 }
 
 #[test]
@@ -321,7 +316,7 @@ fn agent_asset_materializes_as_id_md_without_a_directory() {
         &root,
         AssetKind::Agent,
         "reviewer",
-        &[("AGENT.md", entry.as_bytes()), ("notes.md", b"extra\n")],
+        &[("AGENT.md", entry.as_bytes())],
         &["claude-code"],
     );
 
@@ -338,13 +333,6 @@ fn agent_asset_materializes_as_id_md_without_a_directory() {
     .unwrap();
     assert_eq!(plan.writes.len(), 1, "{:?}", plan.writes);
     assert_eq!(plan.writes[0].form, "whole-file");
-    assert!(
-        plan.warnings
-            .iter()
-            .any(|warning| warning.contains("attachment")),
-        "{:?}",
-        plan.warnings
-    );
 
     let mut ledger = local::default_global();
     let outcome = install::apply_install(&root, &state, &plan, &mut ledger, None).unwrap();
@@ -528,14 +516,18 @@ fn trust_is_required_for_a_remote_store_and_then_recorded() {
     assert!(!confirmed.needs_confirm);
     assert!(confirmed.blocked.is_empty(), "{:?}", confirmed.blocked);
     assert!(project.join(".claude/skills/web-search/SKILL.md").is_file());
-    assert!(confirmed
-        .installed
-        .iter()
-        .any(|entry| entry.asset_id == "web-search"));
-    assert!(ledger
-        .trust
-        .iter()
-        .any(|entry| entry.remote == remote && entry.digest == candidate.digest));
+    assert!(
+        confirmed
+            .installed
+            .iter()
+            .any(|entry| entry.asset_id == "web-search")
+    );
+    assert!(
+        ledger
+            .trust
+            .iter()
+            .any(|entry| entry.remote == remote && entry.digest == candidate.digest)
+    );
 }
 
 #[test]
@@ -590,6 +582,9 @@ fn plan_materialize_selected_filters_the_selection_and_never_deletes() {
     )
     .unwrap();
     let mut meta = asset_meta(AssetKind::Agent, "reviewer", "AGENT.md", &["claude-code"]);
+    meta.files = tree::collect_tree(store.root(), AssetKind::Agent, "reviewer")
+        .unwrap()
+        .files;
     meta.content_digest = None;
     meta::write(store.root(), &meta).unwrap();
 
@@ -626,14 +621,18 @@ fn write_and_delete_asset_tree_only_touch_what_the_manifest_owns() {
         &state,
         AgentId::ClaudeCode,
         Scope::Project,
+        "",
+        AssetKind::Skill,
         relative_dir,
         &files,
     )
     .unwrap();
     assert_eq!(written.len(), 2);
-    assert!(written
-        .iter()
-        .all(|file| file.tracked == "whole" && file.digest.starts_with("sha256:")));
+    assert!(
+        written
+            .iter()
+            .all(|file| file.tracked == "whole" && file.digest.starts_with("sha256:"))
+    );
     assert_eq!(
         fs::read(root.join("skills/demo/refs/notes.md")).unwrap(),
         b"notes\n"
@@ -643,12 +642,16 @@ fn write_and_delete_asset_tree_only_touch_what_the_manifest_owns() {
     fs::write(root.join("skills/demo/user.md"), "mine\n").unwrap();
     fs::write(root.join("skills/demo/refs/notes.md"), "edited\n").unwrap();
 
-    let manifest = Manifest::load(&Manifest::path_for_root(
+    let manifest = AgentManifest::load(&state, AgentId::ClaudeCode).unwrap();
+    let removed = writer::delete_asset_tree(
+        &root,
         &state,
-        AgentId::ClaudeCode,
-        Scope::Project,
-    ));
-    let removed = writer::delete_asset_tree(&root, &state, relative_dir, &manifest).unwrap();
+        "",
+        ManifestKind::Skill,
+        relative_dir,
+        &manifest,
+    )
+    .unwrap();
     assert_eq!(removed, vec!["skills/demo/SKILL.md".to_string()]);
     assert!(!root.join("skills/demo/SKILL.md").exists());
     assert!(
