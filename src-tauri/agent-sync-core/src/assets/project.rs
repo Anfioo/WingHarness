@@ -254,13 +254,15 @@ pub fn project_assets(store_root: &Path) -> Result<Vec<ProjectAssetSummary>> {
     Ok(summaries)
 }
 
-/// Fork or refresh every asset of the selection from the main store into the
-/// project store. Each asset gets its own metadata commit and asset commit,
-/// in that order, and the branch is pushed best-effort.
+/// Fork or refresh every asset of the selection from the source store into the
+/// target project store. Each asset produces at most one local commit.
+/// `source_label` names the source in the commit message: `main` for the main
+/// store, or the source project id.
 pub fn fork_assets(
-    main_root: &Path,
-    project_root: &Path,
+    source_root: &Path,
+    target_root: &Path,
     selection: &InstalledSelection,
+    source_label: &str,
 ) -> Result<Vec<ForkOutcome>> {
     let mut outcomes = Vec::new();
     for (kind, ids) in [
@@ -272,29 +274,113 @@ pub fn fork_assets(
         ids.sort();
         ids.dedup();
         for id in ids {
-            outcomes.push(fork_asset(main_root, project_root, kind, id)?);
+            outcomes.push(fork_asset(
+                source_root,
+                target_root,
+                kind,
+                id,
+                source_label,
+            )?);
         }
     }
     Ok(outcomes)
 }
 
-/// Fork one asset: copy the publishable bytes from the main store into the
-/// project store, commit metadata and content separately and push the
-/// project branch best-effort.
+/// The publishable bytes of a ready, published asset, read from the source
+/// store's working tree and hashed as they are copied.
+struct SourceAsset {
+    head_meta: crate::assets::AssetMeta,
+    version: String,
+    files: Vec<(String, Vec<u8>)>,
+    file_index: Vec<crate::assets::AssetFile>,
+    digest: String,
+}
+
+/// Read a source asset after requiring it to be ready and published.
 ///
-/// - `noop` when the project copy already matches the main store version;
-/// - `skipped` with a reason when the asset is not ready in the main store or
-///   the project copy carries local changes;
-/// - `created` / `updated` otherwise, overwriting the project copy.
-pub fn fork_asset(
-    main_root: &Path,
-    project_root: &Path,
+/// `Ok(Err(reason))` is a skip with a human-readable reason: the asset is
+/// missing, deleted, not ready, or never published. Only a ready, published
+/// asset may be forked or merged.
+fn read_source_asset(
+    source_root: &Path,
     kind: AssetKind,
     id: &str,
+    label: &str,
+) -> Result<std::result::Result<SourceAsset, String>> {
+    let Some(source_meta) = meta::read(source_root, kind, id)? else {
+        return Ok(Err(format!(
+            "{label}: the asset does not exist in the source store"
+        )));
+    };
+    if source_meta.deleted {
+        return Ok(Err(format!(
+            "{label}: the asset is marked deleted in the source store"
+        )));
+    }
+    match meta::state(source_root, &source_meta)? {
+        AssetState::Ready => {}
+        state => {
+            return Ok(Err(format!(
+                "{label}: the source asset is {state:?}, not ready"
+            )));
+        }
+    }
+
+    // The copy version is what the source store's HEAD commits, not what the
+    // working-tree metadata says: an unpublished metadata edit must not leak
+    // into the fork or merge.
+    let head_meta = publish::read_head_meta(source_root, kind, id)?.ok_or_else(|| {
+        internal(format!(
+            "{label}: the source store has no committed metadata at HEAD"
+        ))
+    })?;
+    let version = head_meta.version.clone();
+    if version == "0.0.0" {
+        return Ok(Err(format!(
+            "{label}: the source asset has never been published"
+        )));
+    }
+
+    let mut files: Vec<(String, Vec<u8>)> = Vec::with_capacity(source_meta.files.len());
+    for file in &source_meta.files {
+        let repo_path = tree::repo_relative(kind, id, &file.relative_path);
+        let bytes = fs::read(source_root.join(&repo_path)).map_err(|source| {
+            internal(format!(
+                "cannot read the source store file {repo_path}: {source}"
+            ))
+        })?;
+        files.push((file.relative_path.clone(), bytes));
+    }
+    let file_index = file_index_of(&files);
+    let digest = tree::digest_from_files(kind, &file_index);
+    Ok(Ok(SourceAsset {
+        head_meta,
+        version,
+        files,
+        file_index,
+        digest,
+    }))
+}
+
+/// Fork one asset: copy the publishable bytes from the source store into the
+/// target project store and commit metadata and content as one local commit
+/// (`fork[<source>](<type>/<id>): v<version>`).
+///
+/// - `noop` when the target copy already carries the same content;
+/// - `skipped` with a reason when the source asset is not ready/published, the
+///   target copy advanced past the version it was forked from, or it has local
+///   changes;
+/// - `created` / `updated` otherwise, overwriting the target copy.
+pub fn fork_asset(
+    source_root: &Path,
+    target_root: &Path,
+    kind: AssetKind,
+    id: &str,
+    source_label: &str,
 ) -> Result<ForkOutcome> {
     meta::validate_id(id)?;
-    repo::ensure_openable(main_root)?;
-    repo::ensure_openable(project_root)?;
+    repo::ensure_openable(source_root)?;
+    repo::ensure_openable(target_root)?;
 
     let label = format!("{}/{}", meta::kind_key(kind), id);
     let skipped = |message: String| ForkOutcome {
@@ -305,153 +391,264 @@ pub fn fork_asset(
         pushed: false,
         message,
     };
-
-    let Some(main_meta) = meta::read(main_root, kind, id)? else {
-        return Ok(skipped(format!(
-            "{label}: the asset does not exist in the main store"
-        )));
+    let source = match read_source_asset(source_root, kind, id, &label)? {
+        Ok(source) => source,
+        Err(reason) => return Ok(skipped(reason)),
     };
-    if main_meta.deleted {
-        return Ok(skipped(format!(
-            "{label}: the asset is marked deleted in the main store"
-        )));
-    }
-    match meta::state(main_root, &main_meta)? {
-        AssetState::Ready => {}
-        state => {
-            return Ok(skipped(format!(
-                "{label}: the main store asset is {state:?}, not ready"
-            )));
-        }
-    }
+    let version = source.version.clone();
 
-    // The fork version is what the main store's HEAD commits, not what the
-    // working-tree metadata says: a metadata edit that was not published yet
-    // must not leak into the fork.
-    let head_meta = publish::read_head_meta(main_root, kind, id)?.ok_or_else(|| {
-        internal(format!(
-            "{label}: the main store has no committed metadata at HEAD to fork from"
-        ))
-    })?;
-    let version = head_meta.version.clone();
-    if version == "0.0.0" {
-        return Ok(skipped(format!(
-            "{label}: the main store asset has never been published"
-        )));
-    }
-
-    // Read the publishable bytes from the main store working tree and hash
-    // them as they land, so the forked metadata describes exactly what was
-    // copied.
-    let mut copied: Vec<(String, Vec<u8>)> = Vec::with_capacity(main_meta.files.len());
-    for file in &main_meta.files {
-        let repo_path = tree::repo_relative(kind, id, &file.relative_path);
-        let bytes = fs::read(main_root.join(&repo_path)).map_err(|source| {
-            internal(format!(
-                "cannot read the main store file {repo_path}: {source}"
-            ))
-        })?;
-        copied.push((file.relative_path.clone(), bytes));
-    }
-    let file_index = file_index_of(&copied);
-    let digest = tree::digest_from_files(kind, &file_index);
-
-    let existing = meta::read(project_root, kind, id)?;
+    let existing = meta::read(target_root, kind, id)?;
     let mut action = "created";
     if let Some(existing) = existing.as_ref() {
         action = "updated";
         if existing.deleted {
             return Ok(skipped(format!(
-                "{label}: the asset is marked deleted in the project store"
+                "{label}: the asset is marked deleted in the target store"
             )));
         }
-        let base_matches = existing.base_global_version.as_deref() == Some(version.as_str());
-        if base_matches {
-            let project_state = meta::state(project_root, existing)?;
-            if project_state == AssetState::LocalChanges {
-                return Ok(skipped(format!(
-                    "{label}: the project copy has local changes at v{version}; not overwritten"
-                )));
-            }
-            if existing.content_digest.as_deref() == Some(digest.as_str()) {
-                return Ok(ForkOutcome {
-                    kind,
-                    id: id.to_string(),
-                    action: "noop".to_string(),
-                    version: Some(version.clone()),
-                    pushed: false,
-                    message: format!("{label}: already at v{version}"),
-                });
-            }
+        // A dirty worktree is never overwritten, even when the metadata still
+        // records the source digest.
+        if meta::state(target_root, existing)? == AssetState::LocalChanges {
             return Ok(skipped(format!(
-                "{label}: the project copy diverged from v{version}; not overwritten"
+                "{label}: the target copy has local changes at v{}; not overwritten",
+                existing.version
+            )));
+        }
+        if existing.content_digest.as_deref() == Some(source.digest.as_str()) {
+            return Ok(ForkOutcome {
+                kind,
+                id: id.to_string(),
+                action: "noop".to_string(),
+                version: Some(version),
+                pushed: false,
+                message: format!("{label}: already at v{}", existing.version),
+            });
+        }
+        // The target may be overwritten only while it still sits on the
+        // version it was forked from. A target that advanced on its own (a
+        // local project publish) is never silently overwritten.
+        if existing.base_global_version.as_deref() != Some(existing.version.as_str()) {
+            return Ok(skipped(format!(
+                "{label}: the target copy advanced to v{} since it was forked; not overwritten",
+                existing.version
             )));
         }
     }
 
-    // Files the project branch tracks today but the new fork does not carry
-    // are removed, so the project copy mirrors the fork exactly.
-    let stale = stale_tracked_paths(project_root, kind, id, &copied)?;
+    // Files the target branch tracks today but the new copy does not carry are
+    // removed, so the target mirrors the source exactly.
+    let stale = stale_tracked_paths(target_root, kind, id, &source.files)?;
+    write_fork_files(target_root, kind, id, &source.files)?;
 
-    write_fork_files(project_root, kind, id, &copied)?;
-
-    let mut new_meta = head_meta.clone();
-    new_meta.files = file_index;
-    new_meta.content_digest = Some(digest);
+    let mut new_meta = source.head_meta.clone();
+    new_meta.files = source.file_index;
+    new_meta.content_digest = Some(source.digest);
     new_meta.base_global_version = Some(version.clone());
-    meta::write(project_root, &new_meta)?;
+    meta::write(target_root, &new_meta)?;
 
-    // Commit 1: metadata only.
     let meta_path = meta::meta_rel_path(kind, id);
-    git::add_paths(project_root, std::slice::from_ref(&meta_path))
-        .map_err(|error| map_git_error("staging the forked metadata", error))?;
-    git::commit_paths(
-        project_root,
-        std::slice::from_ref(&meta_path),
-        &format!("meta({}/{}): fork v{version}", meta::kind_key(kind), id),
-    )
-    .map_err(|error| map_git_error("committing the forked metadata", error))?;
-
-    // Commit 2: the asset bytes, with the upstream asset's subject.
-    let mut files: Vec<String> = copied
+    let mut fresh: Vec<String> = source
+        .files
         .iter()
         .map(|(relative, _)| tree::repo_relative(kind, id, relative))
         .collect();
-    files.extend(stale.iter().cloned());
-    files.sort();
-    files.dedup();
-    if !files.is_empty() {
-        if !stale.is_empty() {
-            let stale: Vec<String> = stale.iter().cloned().collect();
-            git::rm_paths(project_root, &stale)
-                .map_err(|error| map_git_error("staging the removed fork files", error))?;
-        }
-        let fresh: Vec<String> = copied
-            .iter()
-            .map(|(relative, _)| tree::repo_relative(kind, id, relative))
-            .collect();
-        git::add_paths(project_root, &fresh)
-            .map_err(|error| map_git_error("staging the forked files", error))?;
-        git::commit_paths(
-            project_root,
-            &files,
-            &asset_commit_message(main_root, kind, id, &version),
-        )
-        .map_err(|error| map_git_error("committing the forked files", error))?;
-    }
+    fresh.sort();
+    let mut paths = std::slice::from_ref(&meta_path).to_vec();
+    paths.extend(fresh.iter().cloned());
+    paths.extend(stale.iter().cloned());
+    paths.sort();
+    paths.dedup();
 
-    let (pushed, message) = push_project_store(project_root);
+    git::add_paths(target_root, std::slice::from_ref(&meta_path))
+        .map_err(|error| map_git_error("staging the forked metadata", error))?;
+    if !stale.is_empty() {
+        let stale: Vec<String> = stale.iter().cloned().collect();
+        git::rm_paths(target_root, &stale)
+            .map_err(|error| map_git_error("staging the removed fork files", error))?;
+    }
+    git::add_paths(target_root, &fresh)
+        .map_err(|error| map_git_error("staging the forked files", error))?;
+    git::commit_paths(
+        target_root,
+        &paths,
+        &format!("fork[{source_label}]({label}): v{version}"),
+    )
+    .map_err(|error| map_git_error("committing the fork", error))?;
+
     Ok(ForkOutcome {
         kind,
         id: id.to_string(),
         action: action.to_string(),
         version: Some(version),
-        pushed,
-        message: if pushed {
-            format!("{label}: forked and pushed")
-        } else {
-            format!("{label}: forked locally ({message})")
-        },
+        pushed: false,
+        message: format!("{label}: forked locally"),
+    })
+}
+
+/// Merge every asset of the selection from the source project store into the
+/// main store. Each asset produces at most one local commit.
+pub fn merge_assets(
+    source_root: &Path,
+    main_root: &Path,
+    selection: &InstalledSelection,
+    source_label: &str,
+) -> Result<Vec<ForkOutcome>> {
+    let mut outcomes = Vec::new();
+    for (kind, ids) in [
+        (AssetKind::Skill, &selection.skills),
+        (AssetKind::Mcp, &selection.mcp),
+        (AssetKind::Agent, &selection.agents),
+    ] {
+        let mut ids: Vec<&String> = ids.iter().collect();
+        ids.sort();
+        ids.dedup();
+        for id in ids {
+            outcomes.push(merge_asset(source_root, main_root, kind, id, source_label)?);
+        }
+    }
+    Ok(outcomes)
+}
+
+/// Merge one project-store asset into the main store: copy the publishable
+/// bytes from `source_root` into `main_root` and commit metadata and content
+/// as one local commit (`merge[<sourceProjectId>](<type>/<id>): v<version>`).
+///
+/// - `noop` when the main store already carries the same content;
+/// - `skipped` with a reason when the source asset is not ready/published, the
+///   main store does not sit on the source's `baseGlobalVersion` any more, or
+///   it has local changes;
+/// - `created` / `updated` otherwise. The merged metadata has
+///   `baseGlobalVersion = None` and keeps the source version.
+pub fn merge_asset(
+    source_root: &Path,
+    main_root: &Path,
+    kind: AssetKind,
+    id: &str,
+    source_label: &str,
+) -> Result<ForkOutcome> {
+    meta::validate_id(id)?;
+    repo::ensure_openable(source_root)?;
+    repo::ensure_openable(main_root)?;
+
+    let label = format!("{}/{}", meta::kind_key(kind), id);
+    let skipped = |message: String| ForkOutcome {
+        kind,
+        id: id.to_string(),
+        action: "skipped".to_string(),
+        version: None,
+        pushed: false,
+        message,
+    };
+    let source = match read_source_asset(source_root, kind, id, &label)? {
+        Ok(source) => source,
+        Err(reason) => return Ok(skipped(reason)),
+    };
+    let version = source.version.clone();
+    let source_base = source.head_meta.base_global_version.clone();
+
+    let existing = meta::read(main_root, kind, id)?;
+    let mut action = "created";
+    if let Some(existing) = existing.as_ref() {
+        action = "updated";
+        if existing.deleted {
+            return Ok(skipped(format!(
+                "{label}: the asset is marked deleted in the main store"
+            )));
+        }
+        if meta::state(main_root, existing)? == AssetState::LocalChanges {
+            return Ok(skipped(format!(
+                "{label}: the main store copy has local changes; not overwritten"
+            )));
+        }
+        if existing.content_digest.as_deref() == Some(source.digest.as_str()) {
+            return Ok(ForkOutcome {
+                kind,
+                id: id.to_string(),
+                action: "noop".to_string(),
+                version: Some(version),
+                pushed: false,
+                message: format!("{label}: the main store already carries this content"),
+            });
+        }
+        // The main store may be overwritten only while it still sits on the
+        // version the project copy was forked from.
+        let Some(source_base) = source_base.as_deref() else {
+            return Ok(skipped(format!(
+                "{label}: the source has no base version for the main store; refusing to overwrite"
+            )));
+        };
+        if existing.version != source_base {
+            return Ok(skipped(format!(
+                "{label}: the main store moved to v{} since the fork from v{source_base}; not overwritten",
+                existing.version
+            )));
+        }
+    }
+
+    let stale = stale_tracked_paths(main_root, kind, id, &source.files)?;
+    write_fork_files(main_root, kind, id, &source.files)?;
+
+    let mut new_meta = source.head_meta.clone();
+    new_meta.files = source.file_index;
+    new_meta.content_digest = Some(source.digest);
+    new_meta.base_global_version = None;
+    new_meta.version = version.clone();
+    meta::write(main_root, &new_meta)?;
+
+    let meta_path = meta::meta_rel_path(kind, id);
+    let mut fresh: Vec<String> = source
+        .files
+        .iter()
+        .map(|(relative, _)| tree::repo_relative(kind, id, relative))
+        .collect();
+    fresh.sort();
+    let mut paths = std::slice::from_ref(&meta_path).to_vec();
+    paths.extend(fresh.iter().cloned());
+    paths.extend(stale.iter().cloned());
+    paths.sort();
+    paths.dedup();
+
+    git::add_paths(main_root, std::slice::from_ref(&meta_path))
+        .map_err(|error| map_git_error("staging the merged metadata", error))?;
+    if !stale.is_empty() {
+        let stale: Vec<String> = stale.iter().cloned().collect();
+        git::rm_paths(main_root, &stale)
+            .map_err(|error| map_git_error("staging the removed merge files", error))?;
+    }
+    git::add_paths(main_root, &fresh)
+        .map_err(|error| map_git_error("staging the merged files", error))?;
+    git::commit_paths(
+        main_root,
+        &paths,
+        &format!("merge[{source_label}]({label}): v{version}"),
+    )
+    .map_err(|error| map_git_error("committing the merge", error))?;
+
+    // The project copy now corresponds to the merged main version: record it
+    // as the new base so the next project publish can merge again instead of
+    // tripping the "main moved on" rule.
+    if source.head_meta.base_global_version.as_deref() != Some(version.as_str()) {
+        let mut project_meta = source.head_meta.clone();
+        project_meta.base_global_version = Some(version.clone());
+        meta::write(source_root, &project_meta)?;
+        let project_meta_path = meta::meta_rel_path(kind, id);
+        git::add_paths(source_root, std::slice::from_ref(&project_meta_path))
+            .map_err(|error| map_git_error("staging the project base version", error))?;
+        git::commit_paths(
+            source_root,
+            std::slice::from_ref(&project_meta_path),
+            &format!("meta({label}): base v{version}"),
+        )
+        .map_err(|error| map_git_error("committing the project base version", error))?;
+    }
+
+    Ok(ForkOutcome {
+        kind,
+        id: id.to_string(),
+        action: action.to_string(),
+        version: Some(version),
+        pushed: false,
+        message: format!("{label}: merged locally"),
     })
 }
 
@@ -514,11 +711,7 @@ fn to_slash(path: &Path) -> Option<String> {
             _ => return None,
         }
     }
-    if out.is_empty() {
-        None
-    } else {
-        Some(out)
-    }
+    if out.is_empty() { None } else { Some(out) }
 }
 
 /// Write the fork's files into the project store working tree and remove
@@ -597,50 +790,3 @@ fn remove_stale_files(dir: &Path, keep: &BTreeSet<String>) {
     }
 }
 
-/// `<type>(<id>): <subject> (v<version>)`, with the subject taken from the
-/// main store's latest asset commit for the same asset. Without one the
-/// subject degrades to `publish`, the publisher's default.
-fn asset_commit_message(main_root: &Path, kind: AssetKind, id: &str, version: &str) -> String {
-    let kind_key = meta::kind_key(kind);
-    let pattern = format!("{kind_key}({id}):");
-    let subject = git::log_latest_subject(main_root, &pattern)
-        .ok()
-        .flatten()
-        .and_then(|subject| {
-            let rest = subject.strip_prefix(&pattern)?.trim();
-            Some(strip_version_suffix(rest))
-        })
-        .filter(|subject| !subject.is_empty())
-        .unwrap_or_else(|| "publish".to_string());
-    format!("{kind_key}({id}): {subject} (v{version})")
-}
-
-/// Drop the trailing ` (v1.2.3)` the publisher appends, so the fork's own
-/// version suffix does not stack on the upstream one.
-fn strip_version_suffix(subject: &str) -> String {
-    match subject.rfind(" (v") {
-        Some(at)
-            if subject[at..].ends_with(')')
-                && subject[at + 3..subject.len() - 1]
-                    .chars()
-                    .all(|ch| ch.is_ascii_digit() || ch == '.') =>
-        {
-            subject[..at].to_string()
-        }
-        _ => subject.to_string(),
-    }
-}
-
-/// Push the project branch best-effort. A missing remote or a failed push
-/// keeps the local commits and is reported, never fatal: the fork commits
-/// stay on disk either way.
-fn push_project_store(project_root: &Path) -> (bool, String) {
-    if !git::has_remote(project_root) {
-        return (false, "no remote configured".to_string());
-    }
-    match publish::push_only(project_root) {
-        Ok(outcome) if outcome.pushed => (true, outcome.message),
-        Ok(outcome) => (false, outcome.message),
-        Err(error) => (false, error.message),
-    }
-}

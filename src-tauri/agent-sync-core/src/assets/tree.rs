@@ -422,6 +422,26 @@ pub(crate) fn collect(root: &Path, kind: AssetKind, id: &str) -> Result<Collecte
     collect_with_rules(root, kind, id, &rules)
 }
 
+/// The files the asset's ignore rules exclude, computed from names only so an
+/// incremental check does not have to read every file it already checked.
+pub fn list_excluded(root: &Path, kind: AssetKind, id: &str) -> Result<Vec<ExcludedFile>> {
+    validate_id(id)?;
+    let meta = crate::assets::meta::read(root, kind, id)?;
+    let (exclude, include) = match meta.as_ref() {
+        Some(meta) => (meta.exclude.as_slice(), meta.include.as_slice()),
+        None => (&[][..], &[][..]),
+    };
+    let rules = AssetIgnoreRules::new(kind, id, exclude, include)?;
+    let mut excluded = Vec::new();
+    for candidate in candidate_files(root, kind, id)? {
+        if let Some(found) = rules.decide(&candidate.relative) {
+            excluded.push(found);
+        }
+    }
+    excluded.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(excluded)
+}
+
 /// The same collection with rules built by the caller — the scan evaluates a
 /// source directory against the metadata that lives in the store.
 pub(crate) fn collect_with_rules(

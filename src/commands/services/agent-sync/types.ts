@@ -168,6 +168,10 @@ export type InstalledTarget = {
 export type InstallMapEntry = {
   assetType: AssetKind;
   assetId: string;
+  /** `global` (the main store) or `project`. */
+  sourceScope: string;
+  /** Empty for a global source; the source project registry id otherwise. */
+  sourceProjectId: string;
   version: string;
   contentDigest: string;
   targets: InstalledTarget[];
@@ -293,6 +297,11 @@ export type ProjectLocal = {
 
 export type InstallScope = "global" | "project";
 
+export type InstallSourceRequest = {
+  scope: InstallScope;
+  projectId?: string | null;
+};
+
 export type InstallTargetRequest = {
   scope: InstallScope;
   projectId?: string | null;
@@ -300,14 +309,20 @@ export type InstallTargetRequest = {
 
 export type InstallRequest = {
   selection: InstalledSelection;
+  /** Absent means the global store (the main store). */
+  source?: InstallSourceRequest | null;
   /** Absent means the global scope. */
   target?: InstallTargetRequest | null;
+  /** The single agent this install writes to. */
+  agent: string;
   trust: TrustEntry | null;
 };
 
 export type UninstallRequest = {
   selection: InstalledSelection;
   mode: UninstallMode;
+  /** When present, only that source's targets are removed. */
+  source?: InstallSourceRequest | null;
 };
 
 export type PushOutcome = {
@@ -374,6 +389,8 @@ export type InstallWrite = {
   path: string;
   form: string;
   tracked: string;
+  /** `create`, `update` or `noop`, computed against the current file. */
+  action: "create" | "update" | "noop";
   assetType: AssetKind;
   assetId: string;
   manifestKey: string;

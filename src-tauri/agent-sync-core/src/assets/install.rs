@@ -194,7 +194,37 @@ pub fn plan_install_with_ledger(
         &mut plan,
     )?;
 
+    finalize_write_actions(&mut plan);
     Ok(plan)
+}
+
+/// Classify one planned write against the target file: `create` when it does
+/// not exist, `noop` when the bytes (or managed region) already match, and
+/// `update` otherwise. The preflight uses this to show only real changes.
+fn write_action(path: &Path, form: &str, contents: &[u8]) -> &'static str {
+    if form == FORM_SINGLE_FILE {
+        let text = String::from_utf8_lossy(contents);
+        match writer::classify(path, ContentForm::SingleFile, &text) {
+            writer::WriteAction::Create => "create",
+            writer::WriteAction::Update => "update",
+            writer::WriteAction::NoOp => "noop",
+        }
+    } else {
+        match fs::read(path) {
+            Ok(existing) if existing == contents => "noop",
+            Ok(_) => "update",
+            Err(_) => "create",
+        }
+    }
+}
+
+/// Recompute every write's action once the plan is final: coalescing and the
+/// existing-region merge both replace `contents` after the write was pushed.
+fn finalize_write_actions(plan: &mut InstallPlan) {
+    for write in &mut plan.writes {
+        write.action =
+            write_action(Path::new(&write.path), &write.form, &write.contents).to_string();
+    }
 }
 
 /// Add the assets already installed into a managed region to the region's
@@ -654,6 +684,7 @@ fn push_write(
         path: path.to_string_lossy().into_owned(),
         form: form.to_string(),
         tracked: tracked.to_string(),
+        action: String::new(),
         contents,
         asset_type,
         asset_id: asset_id.to_string(),
@@ -1268,7 +1299,34 @@ pub fn apply_install(
     local: &mut GlobalLocal,
     trust: Option<&TrustEntry>,
 ) -> Result<InstallOutcome> {
-    apply_install_in(store_root, state_root, state_root, plan, local, trust)
+    // The pull path follows whatever source an asset was installed from; a
+    // new entry with no history falls back to the global store.
+    apply_install_with_source(
+        store_root, state_root, state_root, plan, local, None, trust,
+    )
+}
+
+/// The ledger source of one asset entry: the explicit request source, or the
+/// entry already recorded for this asset, or the global store for a new one.
+pub(crate) fn resolve_entry_source(
+    existing: &[InstallMapEntry],
+    source: Option<(&str, &str)>,
+    kind: AssetKind,
+    id: &str,
+) -> (String, String) {
+    if let Some((scope, project_id)) = source {
+        return (scope.to_string(), project_id.to_string());
+    }
+    existing
+        .iter()
+        .find(|entry| entry.asset_type == kind && entry.asset_id == id)
+        .map(|entry| {
+            (
+                entry.source_scope.clone(),
+                entry.source_project_id.clone(),
+            )
+        })
+        .unwrap_or_else(|| ("global".to_string(), String::new()))
 }
 
 /// As [`apply_install`], with an explicit manifest root.
@@ -1284,6 +1342,28 @@ pub fn apply_install_in(
     manifest_root: &Path,
     plan: &InstallPlan,
     local: &mut GlobalLocal,
+    source_scope: &str,
+    source_project_id: &str,
+    trust: Option<&TrustEntry>,
+) -> Result<InstallOutcome> {
+    apply_install_with_source(
+        store_root,
+        state_root,
+        manifest_root,
+        plan,
+        local,
+        Some((source_scope, source_project_id)),
+        trust,
+    )
+}
+
+fn apply_install_with_source(
+    store_root: &Path,
+    state_root: &Path,
+    manifest_root: &Path,
+    plan: &InstallPlan,
+    local: &mut GlobalLocal,
+    source: Option<(&str, &str)>,
     trust: Option<&TrustEntry>,
 ) -> Result<InstallOutcome> {
     let mut outcome = InstallOutcome {
@@ -1333,8 +1413,14 @@ pub fn apply_install_in(
 
     // MCP is the same lifecycle: write shared config objects, record their
     // provenance in the v2 manifest and return their install-map targets.
-    let mcp_entries =
-        crate::assets::mcp_install::apply_mcp_writes(store_root, manifest_root, plan, &mut outcome)?;
+    let mcp_entries = crate::assets::mcp_install::apply_mcp_writes(
+        store_root,
+        manifest_root,
+        plan,
+        source,
+        &local.install_map,
+        &mut outcome,
+    )?;
 
     // Build the install-map entries, resolving each asset's version and
     // content digest from the repository metadata one final time.
@@ -1352,9 +1438,17 @@ pub fn apply_install_in(
                 ),
             )
         })?;
+        let (entry_scope, entry_project) = resolve_entry_source(
+            &local.install_map,
+            source,
+            asset.asset_type,
+            &asset.asset_id,
+        );
         installed.push(InstallMapEntry {
             asset_type: asset.asset_type,
             asset_id: asset.asset_id,
+            source_scope: entry_scope,
+            source_project_id: entry_project,
             version: meta.version.clone(),
             content_digest: meta.content_digest.clone().unwrap_or_default(),
             targets: asset
@@ -1399,7 +1493,19 @@ pub fn apply_install_in(
         if written.get(&write.path) != Some(&(digest.clone(), size)) {
             continue;
         }
+        let (write_scope, write_project) = resolve_entry_source(
+            &local.install_map,
+            source,
+            write.asset_type,
+            &write.asset_id,
+        );
         for entry in local.install_map.iter_mut() {
+            // Only the entry this run writes updates: the same asset id can be
+            // ledgered separately per source, and the other source did not
+            // touch this region now.
+            if entry.source_scope != write_scope || entry.source_project_id != write_project {
+                continue;
+            }
             for target in entry.targets.iter_mut() {
                 if target.form == FORM_SINGLE_FILE
                     && target.agent == write.agent
@@ -1449,7 +1555,10 @@ pub fn apply_install_in(
 /// is a deliberate uninstall, not an install side effect.
 fn merge_install_entry(local: &mut GlobalLocal, entry: &InstallMapEntry) {
     let Some(existing) = local.install_map.iter_mut().find(|existing| {
-        existing.asset_type == entry.asset_type && existing.asset_id == entry.asset_id
+        existing.asset_type == entry.asset_type
+            && existing.asset_id == entry.asset_id
+            && existing.source_scope == entry.source_scope
+            && existing.source_project_id == entry.source_project_id
     }) else {
         local.install_map.push(entry.clone());
         return;
@@ -1702,6 +1811,7 @@ fn apply_directory_groups(
                     path: target_path.to_string_lossy().into_owned(),
                     form: FORM_DIRECTORY.to_string(),
                     tracked: "whole".to_string(),
+                    action: "noop".to_string(),
                     contents: Vec::new(),
                     asset_type: write.asset_type,
                     asset_id: write.asset_id.clone(),

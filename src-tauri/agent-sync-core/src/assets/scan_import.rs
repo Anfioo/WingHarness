@@ -17,7 +17,7 @@ use walkdir::WalkDir;
 
 use crate::assets::{
     AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, AssetMeta, GlobalSourceRef, Result,
-    ScanDecision, ScanImportOutcome, ScanIndexAsset, ScanIndexStatus, meta, repo, scan, scan_index,
+    ScanImportOutcome, ScanIndexAsset, ScanIndexStatus, meta, repo, scan, scan_index,
     tree,
 };
 
@@ -395,7 +395,7 @@ fn import_from(
     write_candidate(store_root, kind, id, &writable)?;
     let new_meta = build_meta(kind, id, existing.as_ref(), entry, &writable);
     meta::write(store_root, &new_meta)?;
-    scan_index::mark_decision(index_path, kind, id, ScanDecision::Imported)?;
+    scan_index::mark_imported(index_path, kind, id)?;
 
     Ok(ScanImportOutcome {
         kind,

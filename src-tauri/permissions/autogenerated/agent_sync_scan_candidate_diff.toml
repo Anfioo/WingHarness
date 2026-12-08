@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-sync-scan-candidate-diff"
+description = "Enables the agent_sync_scan_candidate_diff command without any pre-configured scope."
+commands.allow = ["agent_sync_scan_candidate_diff"]
+
+[[permission]]
+identifier = "deny-agent-sync-scan-candidate-diff"
+description = "Denies the agent_sync_scan_candidate_diff command without any pre-configured scope."
+commands.deny = ["agent_sync_scan_candidate_diff"]

@@ -18,6 +18,7 @@ use regex::Regex;
 
 use crate::assets::{AgentSyncError, AgentSyncErrorCode, AssetKind, CheckFinding, CheckReport, Result};
 use crate::security::secret_scan;
+use crate::store::git;
 
 use super::tree;
 
@@ -222,7 +223,8 @@ fn internal(message: impl Into<String>) -> AgentSyncError {
     AgentSyncError::new(AgentSyncErrorCode::Internal, message)
 }
 
-/// Check every file a publish of `kind/id` would upload.
+/// Check every file a publish of `kind/id` would upload. This is the full
+/// report the Check tab asks for.
 pub fn check_tree(root: &Path, kind: AssetKind, id: &str) -> Result<CheckReport> {
     let rules: Vec<Box<dyn CheckRule>> = builtin_rules();
     let borrowed: Vec<&dyn CheckRule> = rules.iter().map(|rule| rule.as_ref()).collect();
@@ -238,14 +240,99 @@ pub fn check_with_rules(
     rules: &[&dyn CheckRule],
 ) -> Result<CheckReport> {
     let collected = tree::collect(root, kind, id)?;
+    let repo_paths: Vec<String> = collected
+        .files
+        .iter()
+        .map(|file| tree::repo_relative(kind, id, &file.relative_path))
+        .collect();
+    let ignored: Vec<String> = collected
+        .excluded
+        .iter()
+        .map(|excluded| tree::repo_relative(kind, id, &excluded.path))
+        .collect();
 
+    if repo_paths.is_empty() {
+        return Err(internal(format!(
+            "the {} asset {id} has no files to check",
+            crate::assets::meta::kind_key(kind)
+        )));
+    }
+    Ok(report_for(root, kind, id, rules, &repo_paths, ignored))
+}
+
+/// Check only the files that differ from `HEAD` below the asset prefix.
+///
+/// A publish re-checks exactly what it is about to commit: files that are new
+/// or modified since the last commit. Removed files carry no content to scan,
+/// so they are skipped. Git supplies the changed path list, which means an
+/// unchanged attachment is never read again; the app's own ignore evaluator
+/// still decides which of those paths belong to the asset.
+pub fn check_changed(root: &Path, kind: AssetKind, id: &str) -> Result<CheckReport> {
+    let rules: Vec<Box<dyn CheckRule>> = builtin_rules();
+    let borrowed: Vec<&dyn CheckRule> = rules.iter().map(|rule| rule.as_ref()).collect();
+
+    let prefix = tree::asset_prefix(kind, id);
+    let meta = crate::assets::meta::kind_key(kind);
+    let rules_for_asset =
+        tree::rules_for_meta(kind, id, crate::assets::meta::read(root, kind, id)?.as_ref())?;
+
+    let mut changed: Vec<String> = if git::rev_parse(root, "HEAD").is_ok() {
+        git::diff_names(root, "HEAD", &prefix)
+            .map_err(|error| internal(format!("cannot list the changed files of {meta}/{id}: {error}")))?
+    } else {
+        Vec::new()
+    };
+    changed.extend(
+        git::untracked_paths(root, &prefix).map_err(|error| {
+            internal(format!(
+                "cannot list the untracked files of {meta}/{id}: {error}"
+            ))
+        })?,
+    );
+    changed.sort();
+    changed.dedup();
+
+    let mut repo_paths = Vec::new();
+    for path in changed {
+        let Some(relative) = tree::asset_relative(kind, id, &path) else {
+            continue;
+        };
+        if rules_for_asset.decide(&relative).is_some() {
+            continue;
+        }
+        // A removed file has no content; `diff_names` reports it, but it is
+        // not part of this check.
+        if !root.join(&path).is_file() {
+            continue;
+        }
+        repo_paths.push(path);
+    }
+
+    let ignored: Vec<String> = tree::list_excluded(root, kind, id)?
+        .iter()
+        .map(|excluded| tree::repo_relative(kind, id, &excluded.path))
+        .collect();
+
+    Ok(report_for(root, kind, id, &borrowed, &repo_paths, ignored))
+}
+
+/// Run the rules over an explicit repo-relative path list and assemble the
+/// report. The MCP credential warning is deliberately always present, even
+/// when the changed set is empty.
+fn report_for(
+    root: &Path,
+    kind: AssetKind,
+    id: &str,
+    rules: &[&dyn CheckRule],
+    repo_paths: &[String],
+    mut ignored: Vec<String>,
+) -> CheckReport {
     let mut blocked = Vec::new();
     let mut warnings = Vec::new();
     let mut scanned = Vec::new();
 
-    for file in &collected.files {
-        let repo_path = tree::repo_relative(kind, id, &file.relative_path);
-        let absolute = root.join(&repo_path);
+    for repo_path in repo_paths {
+        let absolute = root.join(repo_path);
         let bytes = match fs::read(&absolute) {
             Ok(bytes) => bytes,
             Err(source) => {
@@ -255,16 +342,16 @@ pub fn check_with_rules(
                     message: format!("cannot read the file for checking: {source}"),
                     blocked: true,
                 });
-                scanned.push(repo_path);
+                scanned.push(repo_path.clone());
                 continue;
             }
         };
         let name = absolute
             .file_name()
             .and_then(|name| name.to_str())
-            .unwrap_or(&file.relative_path);
+            .unwrap_or(repo_path);
         let input = CheckFile {
-            path: &repo_path,
+            path: repo_path,
             name,
             bytes: &bytes,
         };
@@ -277,23 +364,11 @@ pub fn check_with_rules(
                 }
             }
         }
-        scanned.push(repo_path);
+        scanned.push(repo_path.clone());
     }
 
     scanned.sort();
-    let mut ignored: Vec<String> = collected
-        .excluded
-        .iter()
-        .map(|excluded| tree::repo_relative(kind, id, &excluded.path))
-        .collect();
     ignored.sort();
-
-    if scanned.is_empty() && blocked.is_empty() {
-        return Err(internal(format!(
-            "the {} asset {id} has no files to check",
-            crate::assets::meta::kind_key(kind)
-        )));
-    }
 
     // MCP definitions can carry account passwords or tokens in `env`,
     // `command`, `args` or `url`. Scanning cannot promise to recognise them,
@@ -307,10 +382,10 @@ pub fn check_with_rules(
         });
     }
 
-    Ok(CheckReport {
+    CheckReport {
         blocked,
         warnings,
         ignored,
         scanned,
-    })
+    }
 }

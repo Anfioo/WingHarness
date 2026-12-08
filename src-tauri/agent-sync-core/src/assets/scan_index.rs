@@ -11,7 +11,8 @@ use std::io::Write as _;
 use std::path::Path;
 
 use crate::assets::{
-    AgentSyncError, AgentSyncErrorCode, AssetKind, Result, ScanDecision, ScanIndex, meta,
+    AgentSyncError, AgentSyncErrorCode, AssetKind, Result, ScanDecision, ScanFileStatus, ScanIndex,
+    ScanIndexStatus, meta,
 };
 
 /// The only index schema this build reads and writes.
@@ -126,6 +127,39 @@ pub fn mark_decision(
             ))
         })?;
     asset.decision = decision;
+    write_index_atomic(path, &index)?;
+    Ok(index)
+}
+
+/// Record a completed import: the candidate now matches the repository, so it
+/// moves to the history as `imported`/`unchanged` in the same write. Without
+/// this, the index would keep showing the pre-import `changed` status until a
+/// re-scan.
+pub fn mark_imported(path: &Path, kind: AssetKind, id: &str) -> Result<ScanIndex> {
+    let mut index = read_index(path)?.ok_or_else(|| {
+        not_found(format!(
+            "there is no scan index at {}; scan this machine first",
+            path.display()
+        ))
+    })?;
+    let asset = index
+        .assets
+        .iter_mut()
+        .find(|asset| asset.kind == kind && asset.id == id)
+        .ok_or_else(|| {
+            not_found(format!(
+                "the scan index has no {}/{} candidate; scan again",
+                meta::kind_key(kind),
+                id
+            ))
+        })?;
+    asset.decision = ScanDecision::Imported;
+    asset.status = ScanIndexStatus::Unchanged;
+    for change in &mut asset.changes {
+        if change.status != ScanFileStatus::Removed {
+            change.status = ScanFileStatus::Unchanged;
+        }
+    }
     write_index_atomic(path, &index)?;
     Ok(index)
 }

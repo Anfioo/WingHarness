@@ -652,6 +652,33 @@ pub fn ls_tree(root: &Path, rev: &str, prefix: &str) -> Result<Vec<String>> {
         .collect())
 }
 
+/// Every tracked path that differs from `rev` below `prefix`, without reading
+/// the files themselves. `rev` must resolve; callers check for an unborn HEAD
+/// first.
+pub fn diff_names(root: &Path, rev: &str, prefix: &str) -> Result<Vec<String>> {
+    reject_flaglike(rev, "revision")?;
+    reject_flaglike(prefix, "path")?;
+    let output = run_git(root, &["diff", "--name-only", "-z", rev, "--", prefix])?;
+    Ok(output
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
+/// Every untracked path below `prefix`. Git's own ignore rules are not
+/// applied: the app's evaluator decides what belongs to an asset, and this is
+/// only used to find files a publish would newly include.
+pub fn untracked_paths(root: &Path, prefix: &str) -> Result<Vec<String>> {
+    reject_flaglike(prefix, "path")?;
+    let output = run_git(root, &["ls-files", "--others", "-z", "--", prefix])?;
+    Ok(output
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
 /// Porcelain status restricted to the given paths. Empty means the paths match
 /// HEAD and have no untracked siblings.
 pub fn status_paths(root: &Path, paths: &[String]) -> Result<String> {

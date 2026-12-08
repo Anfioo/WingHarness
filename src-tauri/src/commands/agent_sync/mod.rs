@@ -17,8 +17,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use agent_sync_core::assets::{
     self, AgentSyncError, AgentSyncErrorCode, AgentSyncStatus, AssetDetail, AssetKind,
     AssetSummary, CheckReport, ForkOutcome, GlobalLocal, GlobalSourceMapEntry, InstallMapEntry,
-    InstallOutcome, InstallPlan, InstallRequest, InstallTargetRequest, InstalledSelection,
-    ProjectAssetSummary, ProjectRecord, ProjectStoreStatus, PublishOutcome, PublishRequest,
+    InstallOutcome, InstallPlan, InstallRequest, InstallSourceRequest, InstallTargetRequest,
+    InstalledSelection, ProjectAssetSummary, ProjectRecord, ProjectStoreStatus, PublishOutcome,
+    PublishRequest,
     PushOutcome, RepoStatus, ScanDecision, ScanImportOutcome, ScanIndex, ScheduleSettings,
     SupportedAgentsOutcome, SyncOutcome, UninstallOutcome, UninstallRequest,
 };
@@ -471,18 +472,99 @@ fn resolve_project<'a>(
     Ok((project, root))
 }
 
+/// The store an install reads from: the main store for `global`, or the
+/// project store for `project`. A project without a store is an explicit
+/// error — saving the project again creates it.
+struct ResolvedSource {
+    store: PathBuf,
+    scope: String,
+    project_id: String,
+}
+
+fn resolve_install_source(
+    dir: &Path,
+    local: &GlobalLocal,
+    source: Option<&InstallSourceRequest>,
+) -> Result<ResolvedSource, AgentSyncError> {
+    let Some(source) = source else {
+        return Ok(ResolvedSource {
+            store: store_root(dir),
+            scope: "global".to_string(),
+            project_id: String::new(),
+        });
+    };
+    match source.scope.as_str() {
+        "global" => Ok(ResolvedSource {
+            store: store_root(dir),
+            scope: "global".to_string(),
+            project_id: String::new(),
+        }),
+        "project" => {
+            let id = source
+                .project_id
+                .as_deref()
+                .filter(|id| !id.trim().is_empty())
+                .ok_or_else(|| {
+                    AgentSyncError::new(
+                        AgentSyncErrorCode::InvalidInput,
+                        "a project source needs a projectId",
+                    )
+                })?;
+            resolve_project(local, id)?;
+            Ok(ResolvedSource {
+                store: require_project_store(dir, id)?,
+                scope: "project".to_string(),
+                project_id: id.to_string(),
+            })
+        }
+        other => Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!("unknown install source scope {other:?}"),
+        )),
+    }
+}
+
+/// Validate the single agent of an install request.
+fn normalize_install_agent(agent: &str) -> Result<String, AgentSyncError> {
+    AgentId::ALL
+        .iter()
+        .find(|candidate| candidate.as_str() == agent)
+        .map(|candidate| candidate.as_str().to_string())
+        .ok_or_else(|| {
+            AgentSyncError::new(
+                AgentSyncErrorCode::InvalidInput,
+                format!("unknown install agent {agent:?}"),
+            )
+        })
+}
+
+/// Any skipped fork/merge is a hard failure: the asset would otherwise be
+/// missing from the target store and the install silently materialize nothing.
+fn require_cross_store(outcomes: Vec<ForkOutcome>) -> Result<(), AgentSyncError> {
+    for outcome in outcomes {
+        if outcome.action == "skipped" {
+            return Err(AgentSyncError::new(
+                AgentSyncErrorCode::InvalidInput,
+                outcome.message,
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn plan_impl(dir: &Path, request: &InstallRequest) -> Result<InstallPlan, AgentSyncError> {
     let local = load_global(dir)?;
+    let source = resolve_install_source(dir, &local, request.source.as_ref())?;
     let (project_root, project_id) = resolve_install_target(&local, request.target.as_ref())?;
-    let store = match project_id.as_deref() {
-        Some(id) => require_project_store(dir, id)?,
-        None => store_root(dir),
-    };
+    let agent = normalize_install_agent(&request.agent)?;
+    // The preflight reads the asset from its source store, not the target
+    // store: a global asset that has not been forked into the project yet
+    // would otherwise look missing.
     assets::install::plan_install_with_ledger(
-        &store,
+        &source.store,
         &state_root(dir),
         &request.selection,
-        &local.install_targets,
+        std::slice::from_ref(&agent),
         project_root.as_deref(),
         &local.install_map,
         project_id.as_deref(),
@@ -491,57 +573,94 @@ fn plan_impl(dir: &Path, request: &InstallRequest) -> Result<InstallPlan, AgentS
 
 fn install_impl(dir: &Path, request: &InstallRequest) -> Result<InstallOutcome, AgentSyncError> {
     let mut local = load_global(dir)?;
+    let source = resolve_install_source(dir, &local, request.source.as_ref())?;
     let (project_root, project_id) = resolve_install_target(&local, request.target.as_ref())?;
+    let agent = normalize_install_agent(&request.agent)?;
 
-    // A project install works on its own fork store: create it on first use,
-    // then bring every selected asset over from the main store. Its
-    // materialization manifests live under `state/projects/<projectId>/`, so
-    // two projects never share one manifest.
-    let mut fork_notes: Vec<String> = Vec::new();
-    let store = match (&project_root, &project_id) {
-        (Some(_), Some(id)) => {
+    // The target store: the main store for a global target, or the project
+    // store (created on first use) for a project target.
+    let main = store_root(dir);
+    let target_store = match project_id.as_deref() {
+        Some(id) => {
             let store = project_store_root(dir, id);
-            assets::project::ensure_project_store(&store_root(dir), &store, id)?;
-            let forks = assets::project::fork_assets(&store_root(dir), &store, &request.selection)?;
-            fork_notes.extend(forks.iter().map(|fork| fork.message.clone()));
-            if let Some(record) = local.projects.iter_mut().find(|project| project.id == *id) {
-                record.branch = id.clone();
+            assets::project::ensure_project_store(&main, &store, id)?;
+            if let Some(record) = local.projects.iter_mut().find(|project| project.id == id) {
+                record.branch = id.to_string();
                 record.worktree_path = store.display().to_string();
             }
-            save_global(dir, &local)?;
             store
         }
-        _ => store_root(dir),
+        None => main.clone(),
     };
+
+    // Copy across stores first: project -> global merges into the main store,
+    // anything -> project forks into the target project store. A same-store
+    // install writes no commit.
+    if source.store != target_store {
+        if project_id.is_none() {
+            let outcomes = assets::project::merge_assets(
+                &source.store,
+                &main,
+                &request.selection,
+                &source.project_id,
+            )?;
+            require_cross_store(outcomes)?;
+        } else {
+            let label = if source.scope == "global" {
+                "main".to_string()
+            } else {
+                source.project_id.clone()
+            };
+            let outcomes = assets::project::fork_assets(
+                &source.store,
+                &target_store,
+                &request.selection,
+                &label,
+            )?;
+            require_cross_store(outcomes)?;
+        }
+    }
+    if project_id.is_some() {
+        save_global(dir, &local)?;
+    }
+
     let scoped_state = match project_id.as_deref() {
         Some(id) => assets::project::project_state_path(&state_root(dir), id),
         None => state_root(dir),
     };
 
+    // Materialize from the target store, with the request's source recorded in
+    // the ledger.
     let plan = assets::install::plan_install_with_ledger(
-        &store,
+        &target_store,
         &state_root(dir),
         &request.selection,
-        &local.install_targets,
+        std::slice::from_ref(&agent),
         project_root.as_deref(),
         &local.install_map,
         project_id.as_deref(),
     )?;
     let mut outcome = assets::install::apply_install_in(
-        &store,
+        &target_store,
         &state_root(dir),
         &scoped_state,
         &plan,
         &mut local,
+        &source.scope,
+        &source.project_id,
         request.trust.as_ref(),
     )?;
-    outcome.warnings.splice(0..0, fork_notes);
 
     // `apply_install` maintains `install_map` but not `installed`; the ledger
     // is a union so an asset installed earlier and not selected this time is
     // not dropped from later pulls. A pending confirmation wrote nothing.
     if !outcome.needs_confirm && !outcome.installed.is_empty() {
         merge_installed(&mut local.installed, &outcome.installed);
+        // The agent joins the pull-follow set; the install tab no longer
+        // edits that set directly.
+        if !local.install_targets.contains(&agent) {
+            local.install_targets.push(agent);
+        }
         save_global(dir, &local)?;
     }
     Ok(outcome)
@@ -760,7 +879,7 @@ fn project_fork_impl(
             ),
         ));
     }
-    assets::project::fork_asset(&store_root(dir), &store, kind, id)
+    assets::project::fork_asset(&store_root(dir), &store, kind, id, "main")
 }
 
 /// Publish one asset from the project store to the project branch. Staging
@@ -946,6 +1065,58 @@ fn project_scan_candidate_content_impl(
     let local = load_global(dir)?;
     let (_, root) = resolve_project(&local, project_id)?;
     assets::scan::candidate_file_content(Scope::Project, &root, kind, id, relative_path)
+}
+
+/// The unified diff of one global candidate file against the main store.
+fn scan_candidate_diff_impl(
+    dir: &Path,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String, AgentSyncError> {
+    let home = agent_sync_core::platform::home_dir().ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            "no home directory on this machine — the global sources cannot be read",
+        )
+    })?;
+    assets::scan::candidate_file_diff(
+        &store_root(dir),
+        Scope::Global,
+        &home,
+        kind,
+        id,
+        relative_path,
+    )
+}
+
+/// The unified diff of one project candidate file against the project store.
+fn project_scan_candidate_diff_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String, AgentSyncError> {
+    let local = load_global(dir)?;
+    let (_, root) = resolve_project(&local, project_id)?;
+    let store = project_store_root(dir, project_id);
+    if !store.join(".git").exists() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoNotInitialized,
+            format!(
+                "the project store for {project_id:?} does not exist yet; install into the project first"
+            ),
+        ));
+    }
+    assets::scan::candidate_file_diff(
+        &store,
+        Scope::Project,
+        &root,
+        kind,
+        id,
+        relative_path,
+    )
 }
 
 fn supported_agents_impl(
@@ -1362,6 +1533,37 @@ pub async fn agent_sync_project_scan_candidate_content(
     .await
 }
 
+/// The unified diff of one global scan candidate file: the repository's
+/// current copy against the candidate source.
+#[tauri::command]
+pub async fn agent_sync_scan_candidate_diff(
+    kind: AssetKind,
+    id: String,
+    relative_path: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<String, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        scan_candidate_diff_impl(dir, kind, &id, &relative_path)
+    })
+    .await
+}
+
+/// The unified diff of one project scan candidate file, compared against the
+/// project store.
+#[tauri::command]
+pub async fn agent_sync_project_scan_candidate_diff(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    relative_path: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<String, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_scan_candidate_diff_impl(dir, &project_id, kind, &id, &relative_path)
+    })
+    .await
+}
+
 /// Edit one asset's `supportedAgents`; only the metadata is committed.
 #[tauri::command]
 pub async fn agent_sync_supported_agents_set(
@@ -1531,17 +1733,228 @@ mod tests {
         let error = project_assets_impl(&dir, "demo").unwrap_err();
         assert_eq!(error.code, AgentSyncErrorCode::RepoNotInitialized);
 
+        // A project selected as the source needs its store: the preflight has
+        // nowhere else to read the asset from.
         let request = InstallRequest {
             selection: InstalledSelection::default(),
+            source: Some(InstallSourceRequest {
+                scope: "project".to_string(),
+                project_id: Some("demo".to_string()),
+            }),
             target: Some(InstallTargetRequest {
                 scope: "project".to_string(),
                 project_id: Some("demo".to_string()),
             }),
+            agent: "claude-code".to_string(),
             trust: None,
         };
         let error = plan_impl(&dir, &request).unwrap_err();
         assert_eq!(error.code, AgentSyncErrorCode::RepoNotInitialized);
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Write an unpublished skill into a store's working tree.
+    fn stage_skill(store: &Path, id: &str, body: &str) {
+        let dir = store.join("skills").join(id);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("SKILL.md"), body).unwrap();
+        let mut meta = agent_sync_core::assets::AssetMeta {
+            schema: agent_sync_core::assets::meta::META_SCHEMA,
+            kind: AssetKind::Skill,
+            id: id.to_string(),
+            name: id.to_string(),
+            description: String::new(),
+            remark: String::new(),
+            version: "0.0.0".to_string(),
+            deleted: false,
+            content_digest: None,
+            entry: Some("SKILL.md".to_string()),
+            files: Vec::new(),
+            exclude: Vec::new(),
+            include: Vec::new(),
+            created_at: 0,
+            base_global_version: None,
+            supported_agents: vec!["claude-code".to_string()],
+            large_files: Vec::new(),
+        };
+        let collected =
+            agent_sync_core::assets::tree::collect_tree(store, AssetKind::Skill, id).unwrap();
+        meta.files = collected.files;
+        meta.content_digest = Some(collected.digest);
+        agent_sync_core::assets::meta::write(store, &meta).unwrap();
+    }
+
+    fn publish_skill(store: &Path, state: &Path, id: &str) -> String {
+        agent_sync_core::assets::publish::publish(
+            store,
+            state,
+            &agent_sync_core::assets::PublishRequest {
+                kind: AssetKind::Skill,
+                id: id.to_string(),
+                subject: Some("publish".to_string()),
+                bump: agent_sync_core::assets::Bump::Patch,
+                allow_secrets: false,
+            },
+        )
+        .unwrap()
+        .version
+    }
+
+    fn register_project(dir: &Path, id: &str, name: &str) -> ProjectRecord {
+        let root = dir.join(format!("{id}-root"));
+        fs::create_dir_all(&root).unwrap();
+        project_save_impl(
+            dir,
+            &ProjectRecord {
+                id: id.to_string(),
+                name: name.to_string(),
+                root: root.display().to_string(),
+                branch: String::new(),
+                worktree_path: String::new(),
+                updated_at: 0,
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_first_global_to_project_install_plans_and_installs_from_the_source_store() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let main = dir.join("repo");
+        assets::repo::init(&main, None).unwrap();
+        stage_skill(&main, "web-search", "---\nname: web-search\n---\n\nSearch.\n");
+        let state = state_root(&dir);
+        let version = publish_skill(&main, &state, "web-search");
+
+        let demo = register_project(&dir, "demo", "Demo");
+        let request = InstallRequest {
+            selection: InstalledSelection {
+                skills: vec!["web-search".to_string()],
+                ..InstalledSelection::default()
+            },
+            source: Some(InstallSourceRequest {
+                scope: "global".to_string(),
+                project_id: None,
+            }),
+            target: Some(InstallTargetRequest {
+                scope: "project".to_string(),
+                project_id: Some("demo".to_string()),
+            }),
+            agent: "claude-code".to_string(),
+            trust: None,
+        };
+
+        // The preflight reads the main store, not the (still empty) project
+        // store, so the asset is visible before the first fork.
+        let plan = plan_impl(&dir, &request).unwrap();
+        assert!(!plan.writes.is_empty(), "{:?}", plan.skipped);
+        assert!(
+            plan.skipped.iter().all(|line| !line.contains("does not exist")),
+            "{:?}",
+            plan.skipped
+        );
+
+        let outcome = install_impl(&dir, &request).unwrap();
+        assert!(!outcome.needs_confirm);
+        assert!(outcome.blocked.is_empty(), "{:?}", outcome.blocked);
+        let root = PathBuf::from(&demo.root);
+        assert!(root.join(".claude/skills/web-search/SKILL.md").is_file());
+
+        let global = load_global(&dir).unwrap();
+        let entry = global
+            .install_map
+            .iter()
+            .find(|entry| entry.asset_type == AssetKind::Skill && entry.asset_id == "web-search")
+            .expect("ledger entry");
+        assert_eq!(entry.source_scope, "global");
+        assert_eq!(entry.source_project_id, "");
+        assert_eq!(global.install_targets, vec!["claude-code".to_string()]);
+
+        let forked = assets::meta::read(&dir.join("repo-demo"), AssetKind::Skill, "web-search")
+            .unwrap()
+            .unwrap();
+        assert_eq!(forked.version, version);
+        assert_eq!(forked.base_global_version.as_deref(), Some(version.as_str()));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_project_to_project_install_forks_with_the_source_project_label() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let main = dir.join("repo");
+        assets::repo::init(&main, None).unwrap();
+        let state = state_root(&dir);
+
+        let demo = register_project(&dir, "demo", "Demo");
+        let other = register_project(&dir, "other", "Other");
+        let demo_store = dir.join("repo-demo");
+        let demo_state = assets::project::project_state_path(&state, "demo");
+        stage_skill(
+            &demo_store,
+            "project-skill",
+            "---\nname: project-skill\n---\n\nOnly in demo.\n",
+        );
+        let version = publish_skill(&demo_store, &demo_state, "project-skill");
+
+        let request = InstallRequest {
+            selection: InstalledSelection {
+                skills: vec!["project-skill".to_string()],
+                ..InstalledSelection::default()
+            },
+            source: Some(InstallSourceRequest {
+                scope: "project".to_string(),
+                project_id: Some("demo".to_string()),
+            }),
+            target: Some(InstallTargetRequest {
+                scope: "project".to_string(),
+                project_id: Some("other".to_string()),
+            }),
+            agent: "claude-code".to_string(),
+            trust: None,
+        };
+
+        let outcome = install_impl(&dir, &request).unwrap();
+        assert!(outcome.blocked.is_empty(), "{:?}", outcome.blocked);
+        let other_root = PathBuf::from(&other.root);
+        assert!(other_root
+            .join(".claude/skills/project-skill/SKILL.md")
+            .is_file());
+
+        let forked = assets::meta::read(&dir.join("repo-other"), AssetKind::Skill, "project-skill")
+            .unwrap()
+            .unwrap();
+        assert_eq!(forked.version, version);
+        assert_eq!(forked.base_global_version.as_deref(), Some(version.as_str()));
+
+        let global = load_global(&dir).unwrap();
+        let entry = global
+            .install_map
+            .iter()
+            .find(|entry| entry.asset_id == "project-skill")
+            .expect("ledger entry");
+        assert_eq!(entry.source_scope, "project");
+        assert_eq!(entry.source_project_id, "demo");
+
+        // The target branch records the source project id in the fork message.
+        let subject = String::from_utf8(
+            std::process::Command::new("git")
+                .args(["log", "-1", "--format=%s"])
+                .current_dir(dir.join("repo-other"))
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap();
+        assert_eq!(
+            subject.trim(),
+            format!("fork[demo](skill/project-skill): v{version}")
+        );
+
+        let _ = demo;
         let _ = fs::remove_dir_all(&dir);
     }
 }

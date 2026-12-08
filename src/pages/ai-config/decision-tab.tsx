@@ -13,11 +13,13 @@ import {
   agentSyncErrorKey,
   agentSyncProjectScan,
   agentSyncProjectScanCandidateContent,
+  agentSyncProjectScanCandidateDiff,
   agentSyncProjectScanDecision,
   agentSyncProjectScanImport,
   agentSyncProjectScanIndex,
   agentSyncScan,
   agentSyncScanCandidateContent,
+  agentSyncScanCandidateDiff,
   agentSyncScanIgnore,
   agentSyncScanImport,
   isAgentSyncError,
@@ -95,6 +97,16 @@ function assetKey(asset: ScanIndexAsset): string {
   return `${asset.kind}:${asset.id}`;
 }
 
+/**
+ * Imported, ignored and already-matching candidates belong to the history
+ * section; everything else still needs a decision.
+ */
+function isHistory(asset: ScanIndexAsset): boolean {
+  return (
+    asset.decision === "imported" || asset.decision === "ignore" || asset.status === "unchanged"
+  );
+}
+
 function sourcePath(root: string, relativePath: string): string {
   return `${root.replace(/[\\/]+$/, "")}/${relativePath}`;
 }
@@ -105,7 +117,7 @@ function assetLabel(asset: ScanIndexAsset): string {
 
 export function DecisionTab() {
   const { t, language } = useAppTranslation();
-  const { scan, refreshAll, status } = useAgentSyncPage();
+  const { scan, status, assets: assetList } = useAgentSyncPage();
 
   const [scope, setScope] = useState<"global" | "project">("global");
   const [projectId, setProjectId] = useState("");
@@ -226,6 +238,9 @@ export function DecisionTab() {
       );
   }, [assets, decisionFilter, search]);
 
+  const pendingVisible = useMemo(() => visible.filter((asset) => !isHistory(asset)), [visible]);
+  const historyVisible = useMemo(() => visible.filter(isHistory), [visible]);
+
   const selected = useMemo(() => {
     if (selectedKey === null) return null;
     return assets.find((asset) => assetKey(asset) === selectedKey) ?? null;
@@ -284,10 +299,36 @@ export function DecisionTab() {
           files: outcome.files,
         })
       );
+      // Move the row into the history immediately: the import already wrote
+      // the decision to the index, and the status is unchanged until the
+      // source edits it again. Waiting for a re-scan would show it as
+      // "modified" in the meantime.
+      const markImported = (previous: ScanIndex | null): ScanIndex | null =>
+        previous === null
+          ? previous
+          : {
+              ...previous,
+              assets: previous.assets.map((entry) =>
+                entry.kind === asset.kind && entry.id === asset.id
+                  ? {
+                      ...entry,
+                      decision: "imported" as const,
+                      status: "unchanged" as const,
+                      changes: entry.changes.map((change) => ({
+                        ...change,
+                        status:
+                          change.status === "removed" ? change.status : ("unchanged" as const),
+                      })),
+                    }
+                  : entry
+              ),
+            };
       if (isProject) {
-        setProjectTicket((ticket) => ticket + 1);
+        setProjectIndex(markImported);
       } else {
-        refreshAll();
+        scan.apply(markImported(scan.data));
+        assetList.refresh();
+        status.refresh();
       }
     } catch (cause: unknown) {
       showError(cause);
@@ -784,7 +825,22 @@ export function DecisionTab() {
                   {t("agent-sync.decision.noResults")}
                 </p>
               ) : (
-                visible.map(renderRow)
+                <>
+                  {pendingVisible.length > 0 && (
+                    <div className="bg-muted/30 text-muted-foreground flex items-center justify-between px-3 py-1.5 text-[11px] font-medium tracking-wide uppercase">
+                      <span>{t("agent-sync.decision.pendingSection")}</span>
+                      <span className="tabular-nums">{pendingVisible.length}</span>
+                    </div>
+                  )}
+                  {pendingVisible.map(renderRow)}
+                  {historyVisible.length > 0 && (
+                    <div className="bg-muted/30 text-muted-foreground flex items-center justify-between border-t px-3 py-1.5 text-[11px] font-medium tracking-wide uppercase">
+                      <span>{t("agent-sync.decision.historySection")}</span>
+                      <span className="tabular-nums">{historyVisible.length}</span>
+                    </div>
+                  )}
+                  {historyVisible.map(renderRow)}
+                </>
               )}
 
               {index.skipped.length > 0 && (
@@ -830,6 +886,16 @@ export function DecisionTab() {
                   preview.relativePath
                 )
               : agentSyncScanCandidateContent(preview.kind, preview.id, preview.relativePath)
+          }
+          loadDiff={() =>
+            isProject
+              ? agentSyncProjectScanCandidateDiff(
+                  projectId,
+                  preview.kind,
+                  preview.id,
+                  preview.relativePath
+                )
+              : agentSyncScanCandidateDiff(preview.kind, preview.id, preview.relativePath)
           }
         />
       )}

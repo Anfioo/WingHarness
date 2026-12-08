@@ -429,13 +429,29 @@ pub struct InstallTargetRequest {
     pub project_id: Option<String>,
 }
 
+/// Where the installed asset comes from: the main store or one project store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallSourceRequest {
+    /// `global` or `project`.
+    pub scope: String,
+    /// The registry id of the source project; empty or absent for `global`.
+    #[serde(default)]
+    pub project_id: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstallRequest {
     pub selection: InstalledSelection,
+    /// Absent means the global store (the main store).
+    #[serde(default)]
+    pub source: Option<InstallSourceRequest>,
     /// Absent means the global scope (the pre-project default).
     #[serde(default)]
     pub target: Option<InstallTargetRequest>,
+    /// The single agent this install writes to.
+    pub agent: String,
     pub trust: Option<TrustEntry>,
 }
 
@@ -452,6 +468,11 @@ pub enum UninstallMode {
 pub struct UninstallRequest {
     pub selection: InstalledSelection,
     pub mode: UninstallMode,
+    /// When present, only targets recorded for this source are removed and the
+    /// ledger entry survives while it still has targets. Absent removes every
+    /// target of the asset, global and project alike.
+    #[serde(default)]
+    pub source: Option<InstallSourceRequest>,
 }
 
 /// The result of retrying `committed_unpushed`.
@@ -591,6 +612,11 @@ pub struct InstalledTarget {
 pub struct InstallMapEntry {
     pub asset_type: AssetKind,
     pub asset_id: String,
+    /// The store the asset was installed from: `global` (the main store) or
+    /// `project`. The same asset id from two sources is ledgered separately.
+    pub source_scope: String,
+    /// Empty for a global source; the source project registry id otherwise.
+    pub source_project_id: String,
     pub version: String,
     pub content_digest: String,
     pub targets: Vec<InstalledTarget>,
@@ -643,6 +669,8 @@ pub struct InstallWrite {
     pub path: String,
     pub form: String,
     pub tracked: String,
+    /// `create`, `update` or `noop`, computed against the current file.
+    pub action: String,
     /// The bytes to write. The plan preview command is the only consumer that
     /// needs them, so they stay out of the ordinary JSON plan payload.
     #[serde(skip_serializing)]
