@@ -255,9 +255,9 @@ pub fn project_assets(store_root: &Path) -> Result<Vec<ProjectAssetSummary>> {
 }
 
 /// Fork or refresh every asset of the selection from the source store into the
-/// target project store. Each asset produces at most one commit and the target
-/// branch is pushed best-effort. `source_label` names the source in the commit
-/// message: `main` for the main store, or the source project id.
+/// target project store. Each asset produces at most one local commit.
+/// `source_label` names the source in the commit message: `main` for the main
+/// store, or the source project id.
 pub fn fork_assets(
     source_root: &Path,
     target_root: &Path,
@@ -363,9 +363,8 @@ fn read_source_asset(
 }
 
 /// Fork one asset: copy the publishable bytes from the source store into the
-/// target project store, commit metadata and content as one commit
-/// (`fork[<source>](<type>/<id>): v<version>`) and push the target branch
-/// best-effort.
+/// target project store and commit metadata and content as one local commit
+/// (`fork[<source>](<type>/<id>): v<version>`).
 ///
 /// - `noop` when the target copy already carries the same content;
 /// - `skipped` with a reason when the source asset is not ready/published, the
@@ -476,24 +475,18 @@ pub fn fork_asset(
     )
     .map_err(|error| map_git_error("committing the fork", error))?;
 
-    let (pushed, message) = push_project_store(target_root);
     Ok(ForkOutcome {
         kind,
         id: id.to_string(),
         action: action.to_string(),
         version: Some(version),
-        pushed,
-        message: if pushed {
-            format!("{label}: forked and pushed")
-        } else {
-            format!("{label}: forked locally ({message})")
-        },
+        pushed: false,
+        message: format!("{label}: forked locally"),
     })
 }
 
 /// Merge every asset of the selection from the source project store into the
-/// main store. Each asset produces at most one commit and the main branch is
-/// pushed best-effort.
+/// main store. Each asset produces at most one local commit.
 pub fn merge_assets(
     source_root: &Path,
     main_root: &Path,
@@ -517,9 +510,8 @@ pub fn merge_assets(
 }
 
 /// Merge one project-store asset into the main store: copy the publishable
-/// bytes from `source_root` into `main_root`, commit metadata and content as
-/// one commit (`merge[<sourceProjectId>](<type>/<id>): v<version>`) and push
-/// the main branch best-effort.
+/// bytes from `source_root` into `main_root` and commit metadata and content
+/// as one local commit (`merge[<sourceProjectId>](<type>/<id>): v<version>`).
 ///
 /// - `noop` when the main store already carries the same content;
 /// - `skipped` with a reason when the source asset is not ready/published, the
@@ -648,23 +640,15 @@ pub fn merge_asset(
             &format!("meta({label}): base v{version}"),
         )
         .map_err(|error| map_git_error("committing the project base version", error))?;
-        if git::has_remote(source_root) {
-            let _ = publish::push_only(source_root);
-        }
     }
 
-    let (pushed, message) = push_main_store(main_root);
     Ok(ForkOutcome {
         kind,
         id: id.to_string(),
         action: action.to_string(),
         version: Some(version),
-        pushed,
-        message: if pushed {
-            format!("{label}: merged and pushed")
-        } else {
-            format!("{label}: merged locally ({message})")
-        },
+        pushed: false,
+        message: format!("{label}: merged locally"),
     })
 }
 
@@ -806,26 +790,3 @@ fn remove_stale_files(dir: &Path, keep: &BTreeSet<String>) {
     }
 }
 
-/// Push the project branch best-effort. A missing remote or a failed push
-/// keeps the local commit and is reported, never fatal: the fork commit stays
-/// on disk either way.
-fn push_project_store(project_root: &Path) -> (bool, String) {
-    push_store(project_root)
-}
-
-/// Push the main branch best-effort after a merge; same semantics as the
-/// fork's push.
-fn push_main_store(main_root: &Path) -> (bool, String) {
-    push_store(main_root)
-}
-
-fn push_store(root: &Path) -> (bool, String) {
-    if !git::has_remote(root) {
-        return (false, "no remote configured".to_string());
-    }
-    match publish::push_only(root) {
-        Ok(outcome) if outcome.pushed => (true, outcome.message),
-        Ok(outcome) => (false, outcome.message),
-        Err(error) => (false, error.message),
-    }
-}

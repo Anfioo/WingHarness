@@ -17,8 +17,9 @@ store, and its status card adds the project branch's push action.
 
 File rows are previewable in both places. An asset's file row opens a dialog
 with the file content and its committed diff; a decision candidate's change or
-file row opens the content its scan source holds. The two dialogs share the
-same loading, error and binary/oversized handling.
+file row opens the content its scan source holds plus a **Changes** tab with
+the repository-vs-source unified diff. The two dialogs share the same loading,
+error and binary/oversized handling.
 
 An install has two independent dimensions: the **source** is the main store or
 one registered project, and the **target** is the global agent directories or
@@ -76,7 +77,10 @@ does not add a third "state" commit.
 
 **Initialize** clones the given remote, or creates a local repository when the
 field is empty. A cloned v2 repository is reused as-is; `remote` is recorded in
-`global.local.json` either way.
+`global.local.json` either way. The remote is optional: it is only a backup or
+sync target. Initialization pushes the first commit when a remote is configured,
+but nothing else does — every later publish, import, fork and merge stays local
+until the user presses **Push**.
 
 ### Scan
 
@@ -125,11 +129,18 @@ nothing is written.
 
 `removed` means the repository has the asset but this scan found no source for
 it. It is display-only: the files are never deleted and the candidate cannot be
-imported. Ignoring a candidate writes only the index. An ignored candidate
-stays ignored on a re-scan while its digest is unchanged; a changed candidate
-returns to `pending`. Import marks the candidate `imported`, and the next scan
-judges it again from the repository content (`unchanged` once the import
-matches).
+imported. Ignoring a candidate writes only the index. A decision survives a
+re-scan only while the candidate digest is unchanged: `ignore` stays ignored,
+and `imported` stays imported once its content matches the repository
+(`unchanged`). Any content change returns the candidate to `pending`.
+
+Import moves the candidate into the **History** section immediately, without a
+re-scan. The Decision tab separates **Awaiting decision** (pending,
+new/changed/conflict) from **History** (imported, ignored and unchanged
+candidates); history rows can still be previewed. The candidate file preview
+has a **Changes** tab with the unified diff of the repository copy (`a/`)
+against the winning candidate source (`b/`); identical content shows "No
+differences", and a binary or oversized file is an explicit error.
 
 `supportedAgents` has two rules. A brand-new asset records the deduplicated
 union of every agent whose source produced it (for example Codex + Claude
@@ -187,6 +198,12 @@ shows the latest one. Blocked findings disable publishing; warnings need an
 explicit "I reviewed the warnings" confirmation in the publish dialog. Running
 a publish always runs the check again; the dialog can never bypass it.
 
+A publish checks only the files that differ from `HEAD` below the asset prefix
+(new or modified). Removed files carry no content and are not read, and an
+unchanged attachment is never re-scanned, so publishing a large asset costs
+proportionally to what changed. The **Check report** tab still runs the full
+tree check. The push-time outgoing-diff secret scan is unchanged.
+
 ### Publish
 
 A publish is always two commits, in this order:
@@ -203,13 +220,20 @@ After the asset commit the publisher verifies that the `HEAD` tree is exactly
 `files[]`; a mismatch leaves the asset `pending` and the retry completes the
 same version.
 
+Both commits are local. Publishing never pushes; the repo card's **Push** (or
+the project card's) is the only upload path, so a local store with no remote
+works end to end.
+
 The asset files are first copied to a staging snapshot under
 `state/staging/<kind>/<id>-<version>/`, so a failed asset commit can be retried
-against the same version without re-reading the source directory. If the asset
-commit failed, the asset list shows `pending` and the publish dialog retries
-the same version; **Abort** undoes the unpublished metadata commit and clears
-the snapshot. A push failure leaves the commit local: the repo card's **Push**
-(and the publish result's retry) uploads it later (`committed_unpushed`).
+against the same version. A retry reuses that version only while the working
+tree still matches what the version records — either directly or because the
+snapshot is byte-identical to the current files. If the user edited files
+between attempts, the retry does **not** restore the old snapshot: it publishes
+a fresh version with the new content and discards the abandoned snapshot.
+**Abort** undoes the unpublished metadata commit and clears the snapshot.
+Publishing an unchanged, ready asset is a no-op: no version bump and no empty
+metadata commit.
 
 Renaming or deleting attachments is covered by `removed`: the publish set is
 the current tree and `removed` is `HEAD − publish set`; both go into the same
@@ -249,6 +273,14 @@ greys a rejected row and shows the engine's reason in a badge popover (not in
 `supportedAgents`, an unsupported scope, an unsupported MCP transport, an
 attachment rule, and so on); a row that is not ready is disabled with its
 state. Only a selectable row can be checked.
+
+Every planned write carries an action — `create`, `update` or `noop` — computed
+from the target file's current bytes (and, for a managed region, its current
+marker block). The preflight shows only `create`/`update` writes, grouped by
+target agent and directory; when the whole selection is already up to date it
+says that nothing needs writing. An asset already recorded in the ledger shows
+**Update** (and an "Update preflight" title) instead of **Install**. MCP server
+objects keep their own `create`/`update`/`noop` action.
 
 **Install** materializes an asset per target:
 
@@ -345,19 +377,18 @@ A re-fork follows these rules:
 A source asset that is not ready or has never been published is a refused
 fork, and a skipped fork is an install error.
 
-After the commit the project branch is pushed to `origin/<projectId>`
-best-effort. A missing remote or a failed push keeps the local commit and the
-outcome records `pushed: false` with the reason — the same `committed_unpushed`
-semantics the global publisher uses.
+The fork commit stays local (`pushed: false`). Uploading the project branch is
+the explicit **Push** action on the project card; a fork never talks to the
+remote.
 
 **Merging** copies a project-store asset back into the main store and commits
 `merge[<projectId>](<type>/<id>): v<version>`. The main store may be overwritten
 only while its version still equals the source's `baseGlobalVersion`; a main
 store that moved on, or one with local changes, is refused. A missing main asset
 is created, and identical content is a `noop`. The merged main metadata clears
-`baseGlobalVersion` (`null`) and keeps the source version. The main branch is
-pushed best-effort, with the same local-commit semantics as a fork. Merging is
-what a project → global install runs before materializing the global target.
+`baseGlobalVersion` (`null`) and keeps the source version. The merge commit
+stays local, exactly like a fork; only the explicit **Push** uploads. Merging
+is what a project → global install runs before materializing the global target.
 After a successful merge the project copy records the merged version as its new
 `baseGlobalVersion` and commits it as `meta(<type>/<id>): base v<version>`, so
 the next project publish can merge again instead of tripping the "main moved
@@ -399,7 +430,12 @@ install flow. A workspace's uninstall dialog passes its own source, so
 uninstalling there removes only that source's targets and drops the entry; the
 **Installed** tab passes no source, so it removes every target of the asset —
 global and project alike — and the tab says so explicitly. An asset id installed
-from two sources therefore has two independent ledger entries.
+from two sources therefore has two independent ledger entries. The dialog
+deduplicates its target list by `(agent, scope, projectId, path)`, so a
+destination shared by two entries is shown once. Whether an asset counts as
+installed is asset-level: any recorded target makes the workspace offer
+**Update** instead of **Install**, even when that target belongs to another
+source or project.
 
 Uninstall removes the files recorded for the selected assets, but only when
 both the manifest entry and the installed digest still match. A file modified

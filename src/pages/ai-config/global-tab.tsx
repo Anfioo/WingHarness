@@ -63,6 +63,10 @@ export function GlobalTab() {
         (statusData?.installStates ?? []).filter(
           (state) => state.assetType === kind && state.assetId === id
         ),
+      isInstalled: (kind, id) =>
+        (statusData?.installStates ?? []).some(
+          (state) => state.assetType === kind && state.assetId === id
+        ),
       uninstallSource: { scope: "global", projectId: null },
       onInstall: openInstall,
       canUninstall: true,

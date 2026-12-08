@@ -176,10 +176,9 @@ export function PublishDialog({
 
       if (result.pending) {
         toast.warning(t("agent-sync.publish.pending"));
-      } else if (!result.pushed) {
-        toast.warning(t("agent-sync.publish.pushFailed"));
       } else {
-        toast.success(t("agent-sync.publish.ready"));
+        // Publishing is local by design; the Push action uploads on demand.
+        toast.success(t("agent-sync.publish.publishedLocal"));
         onOpenChange(false);
       }
     } catch (cause: unknown) {
@@ -343,10 +342,8 @@ export function PublishDialog({
                 {t("agent-sync.publish.pending")}
               </p>
             )}
-            {!outcome.pending && !outcome.pushed && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
-                {t("agent-sync.publish.pushFailed")}
-              </p>
+            {!outcome.pending && (
+              <p className="text-muted-foreground text-xs">{t("agent-sync.publish.localOnly")}</p>
             )}
             <dl className="grid gap-1 text-xs sm:grid-cols-2">
               <div>
@@ -367,11 +364,7 @@ export function PublishDialog({
               </div>
               <div>
                 <dt className="text-muted-foreground">{t("agent-sync.publish.pushState")}</dt>
-                <dd>
-                  {outcome.pushed
-                    ? t("agent-sync.publish.pushed")
-                    : t("agent-sync.publish.notPushed")}
-                </dd>
+                <dd>{t("agent-sync.publish.localOnly")}</dd>
               </div>
             </dl>
             {publishError !== null && (

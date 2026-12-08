@@ -1,14 +1,18 @@
-//! Two-phase publishing: metadata commit, asset commit and push.
+//! Two-phase publishing: metadata commit and asset commit, both local.
 //!
 //! A publish runs the checker, keeps a snapshot of the exact bytes it is about
 //! to commit under `state/staging/<type>/<id>-<version>/`, commits the metadata
 //! (`meta(<type>/<id>): v<old> -> v<new>`) and then the asset
 //! (`<type>(<id>): <subject> (v<new>)`). The two commits are never combined.
+//! Publishing never pushes: `agent_sync_push` / `agent_sync_project_push` are
+//! the only paths that upload commits, so the remote is an explicit backup.
 //!
 //! When the asset commit fails, the metadata is already committed; the next
-//! publish sees `pending`, reuses the same version and consumes the staging
-//! snapshot, so a source directory that changes in between cannot make the
-//! retry loop forever. [`abort`] undoes an unpushed metadata commit.
+//! publish sees `pending` and reuses the same version only while the working
+//! tree still matches the version it records. A working tree that changed in
+//! between becomes a fresh version, and the stale snapshot is discarded, so a
+//! retry never overwrites newer local edits. [`abort`] undoes an unpushed
+//! metadata commit.
 //!
 //! The v2 publisher never calls the legacy whole-store `Store::push`: that
 //! method stages everything with `add -A` and can publish a metadata-only
@@ -571,7 +575,8 @@ pub(crate) fn read_head_meta(
     })
 }
 
-/// Publish one asset: check, snapshot, metadata commit, asset commit, push.
+/// Publish one asset: check, snapshot, metadata commit, asset commit. Every
+/// commit stays local; `push_only` is the only path that uploads.
 pub fn publish(root: &Path, state_root: &Path, request: &PublishRequest) -> Result<PublishOutcome> {
     repo::ensure_openable(root)?;
     meta::validate_id(&request.id)?;
@@ -584,32 +589,47 @@ pub fn publish(root: &Path, state_root: &Path, request: &PublishRequest) -> Resu
         .filter(|version| !version.is_empty())
         .unwrap_or_else(|| "0.0.0".to_string());
     let previous_staging = staging_dir(state_root, request.kind, &request.id, &previous_version);
+    let current_set = tree::publish_set(root, request.kind, &request.id)?;
 
-    // A retry is a metadata commit at HEAD whose asset tree is still pending.
-    // The working-tree metadata may already be newer (scan ran again), so
-    // compare against the committed metadata, never the scanned copy. A
-    // surviving staging snapshot is the strongest signal: the source may have
-    // changed between attempts, and the snapshot is what the version holds.
-    let retry_candidate = match (existing.as_ref(), head_meta.as_ref()) {
-        (Some(_), Some(head)) if !head.deleted && head.version != "0.0.0" => {
-            previous_staging.is_dir() || matches!(meta::state(root, head)?, AssetState::Pending)
+    // Publishing an unchanged, ready asset is a no-op: no version bump and no
+    // empty metadata commit. A pending HEAD is handled by the retry path below.
+    if let Some(head) = head_meta.as_ref()
+        && head.content_digest.as_deref() == Some(current_set.digest.as_str())
+        && !head.deleted
+        && head.version != "0.0.0"
+        && current_set.removed.is_empty()
+        && matches!(meta::state(root, head)?, AssetState::Ready)
+    {
+        clear_staging(state_root, request.kind, &request.id);
+        let head_commit = git::rev_parse(root, "HEAD")
+            .map_err(|error| map_git_error("reading the asset commit", error))?;
+        return Ok(PublishOutcome {
+            meta_commit: head_commit,
+            asset_commit: None,
+            version: head.version.clone(),
+            pushed: false,
+            pending: false,
+        });
+    }
+
+    let head_pending = match head_meta.as_ref() {
+        Some(head) if !head.deleted && head.version != "0.0.0" => {
+            matches!(meta::state(root, head)?, AssetState::Pending)
         }
         _ => false,
     };
-
-    // Reuse the version only when the retry can be completed against the
-    // content the metadata already records: either the staging snapshot is
-    // still there, or the working tree still matches the recorded digest.
-    // Otherwise a source change would silently publish different bytes under
-    // the same version.
-    let working_matches = existing.as_ref().is_some_and(|meta| {
-        meta.content_digest.as_deref()
-            == tree::publish_set(root, request.kind, &request.id)
-                .ok()
-                .map(|set| set.digest)
-                .as_deref()
+    // A retry may reuse the committed version only while the working tree still
+    // holds what that version records, either directly or through the staging
+    // snapshot. Once the editable files moved on, the retry must publish a new
+    // version instead of restoring the old snapshot over the newer edits.
+    let workspace_matches_head = head_meta.as_ref().is_some_and(|head| {
+        head.content_digest.as_deref() == Some(current_set.digest.as_str())
+            && current_set.removed.is_empty()
     });
-    let retry = retry_candidate && (previous_staging.is_dir() || working_matches);
+    let snapshot_present = previous_staging.is_dir();
+    let snapshot_matches_workspace =
+        snapshot_present && staging_matches_workspace(root, request.kind, &request.id, &previous_staging)?;
+    let retry = head_pending && (workspace_matches_head || snapshot_matches_workspace);
     let version = if retry {
         previous_version.clone()
     } else {
@@ -617,11 +637,19 @@ pub fn publish(root: &Path, state_root: &Path, request: &PublishRequest) -> Resu
     };
     let staging = staging_dir(state_root, request.kind, &request.id, &version);
 
-    if retry && staging.is_dir() {
-        restore_staging(root, request.kind, &request.id, &staging)?;
+    if retry {
+        // A snapshot that already equals the working tree needs no restore; a
+        // working tree that still matches HEAD does not need one either.
+        if snapshot_matches_workspace && !workspace_matches_head {
+            restore_staging(root, request.kind, &request.id, &previous_staging)?;
+        }
+    } else if snapshot_present {
+        // The abandoned pending version's snapshot must not leak into the new
+        // version.
+        clear_staging(state_root, request.kind, &request.id);
     }
 
-    let report = check::check_tree(root, request.kind, &request.id)?;
+    let report = check::check_changed(root, request.kind, &request.id)?;
     if !report.blocked.is_empty() && !request.allow_secrets {
         let first = &report.blocked[0];
         return Err(AgentSyncError::new(
@@ -664,26 +692,6 @@ pub fn publish(root: &Path, state_root: &Path, request: &PublishRequest) -> Resu
         commit_asset_with_subject(root, request.kind, &request.id, request.subject.as_deref())?;
 
     let pending = !head_matches_metadata(root, &new_meta)?;
-
-    let pushed = if pending {
-        false
-    } else if git::has_remote(root) {
-        match push_only_with(root, request.allow_secrets) {
-            Ok(outcome) => outcome.pushed,
-            Err(error) if error.code == AgentSyncErrorCode::SecretDetected => return Err(error),
-            Err(error) => {
-                eprintln!(
-                    "agent-sync: {}/{} was committed but not pushed: {error}",
-                    meta::kind_key(request.kind),
-                    request.id
-                );
-                false
-            }
-        }
-    } else {
-        false
-    };
-
     if !pending {
         let _ = fs::remove_dir_all(&staging);
     }
@@ -692,9 +700,49 @@ pub fn publish(root: &Path, state_root: &Path, request: &PublishRequest) -> Resu
         meta_commit,
         asset_commit: Some(asset_commit),
         version,
-        pushed,
+        pushed: false,
         pending,
     })
+}
+
+/// Whether the staging snapshot holds exactly the publishable working-tree
+/// bytes. A retry may restore it only when it is byte-identical to what the
+/// user has now; anything else would overwrite newer edits.
+fn staging_matches_workspace(
+    root: &Path,
+    kind: AssetKind,
+    id: &str,
+    staging: &Path,
+) -> Result<bool> {
+    let staged = walk_files(staging);
+    if staged.is_empty() {
+        return Ok(false);
+    }
+    let set = tree::publish_set(root, kind, id)?;
+    if set.files.len() != staged.len() {
+        return Ok(false);
+    }
+    let working_base = if kind == AssetKind::Mcp {
+        root.join(tree::asset_prefix(kind, id))
+    } else {
+        root.join(tree::asset_dir_rel(kind, id))
+    };
+    for (relative, staged_path) in &staged {
+        let working_path = if kind == AssetKind::Mcp {
+            working_base.clone()
+        } else {
+            working_base.join(relative)
+        };
+        let staged_bytes = fs::read(staged_path)
+            .map_err(|error| internal(format!("cannot read the staged file: {error}")))?;
+        let Ok(working_bytes) = fs::read(&working_path) else {
+            return Ok(false);
+        };
+        if staged_bytes != working_bytes {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Validate a caller-supplied supported-agent list and normalize it.
@@ -791,22 +839,12 @@ pub fn set_supported_agents(
     let commit = git::commit_paths(root, std::slice::from_ref(&path), &message)
         .map_err(|error| map_git_error("committing the supported agents", error))?;
 
-    // Best effort, like other metadata commits: a push failure leaves a local
-    // commit the user can retry from the page.
-    let pushed = if git::has_remote(root) {
-        push_only_with(root, false)
-            .map(|outcome| outcome.pushed)
-            .unwrap_or(false)
-    } else {
-        false
-    };
-
     Ok(SupportedAgentsOutcome {
         agents,
         version,
         committed: true,
         meta_commit: Some(commit),
-        pushed,
+        pushed: false,
     })
 }
 

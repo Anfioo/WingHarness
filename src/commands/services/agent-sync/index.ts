@@ -304,6 +304,31 @@ export function agentSyncProjectScanCandidateContent(
   >("agent_sync_project_scan_candidate_content", { projectId, kind, id, relativePath });
 }
 
+/** The unified diff of one global candidate file against the main store. */
+export function agentSyncScanCandidateDiff(
+  kind: AssetKind,
+  id: string,
+  relativePath: string
+): Promise<string> {
+  return invokeCommand<{ kind: AssetKind; id: string; relativePath: string }, string>(
+    "agent_sync_scan_candidate_diff",
+    { kind, id, relativePath }
+  );
+}
+
+/** The unified diff of one project candidate file against the project store. */
+export function agentSyncProjectScanCandidateDiff(
+  projectId: string,
+  kind: AssetKind,
+  id: string,
+  relativePath: string
+): Promise<string> {
+  return invokeCommand<
+    { projectId: string; kind: AssetKind; id: string; relativePath: string },
+    string
+  >("agent_sync_project_scan_candidate_diff", { projectId, kind, id, relativePath });
+}
+
 /** Edits one asset's supported agents as a metadata-only commit. */
 export function agentSyncSupportedAgentsSet(
   kind: AssetKind,

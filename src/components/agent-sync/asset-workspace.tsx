@@ -68,6 +68,8 @@ export type AssetWorkspaceSource = {
   saveSupportedAgents: (kind: AssetKind, id: string, agents: string[]) => Promise<unknown>;
   installedEntries: (kind: AssetKind, id: string) => InstallMapEntry[];
   installedStates: (kind: AssetKind, id: string) => InstalledTargetState[];
+  /** Whether any ledger target records the asset, regardless of source. */
+  isInstalled: (kind: AssetKind, id: string) => boolean;
   onInstall: (selection: AssetSummary[]) => void;
   /** The source whose targets the uninstall dialog removes. */
   uninstallSource?: InstallSourceRequest | null;
@@ -238,6 +240,9 @@ export function AssetWorkspace({
     selected !== null ? source.installedEntries(selected.kind, selected.id) : [];
   const installedStates =
     selected !== null ? source.installedStates(selected.kind, selected.id) : [];
+  // "Installed" is an asset-level fact: any target in the ledger counts, even
+  // one belonging to another source or another project's scope.
+  const installed = selected !== null && source.isInstalled(selected.kind, selected.id);
 
   /** Jumps to the install tab with the selected asset prechecked. */
   const installSelected = () => {
@@ -310,7 +315,7 @@ export function AssetWorkspace({
     );
 
   const renderInstalled = () => {
-    if (installedStates.length === 0) {
+    if (!installed) {
       return (
         <div className="space-y-2">
           <p className="text-muted-foreground text-xs">{t("agent-sync.assets.notInstalled")}</p>
@@ -325,36 +330,42 @@ export function AssetWorkspace({
 
     return (
       <div className="space-y-2">
-        <ul className="border-border divide-border divide-y rounded-md border text-xs">
-          {installedStates.map((state) => (
-            <li
-              key={`${state.agent}:${state.scope}:${state.projectId}:${state.path}`}
-              className="space-y-1 px-3 py-2"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <AgentChip agent={state.agent} />
-                <span className="text-muted-foreground">
-                  {state.scope === "global"
-                    ? t("agent-sync.install.scopeGlobalShort")
-                    : `${t("agent-sync.install.scopeProjectShort")} · ${projectName(state.projectId)}`}
-                </span>
-                {installTargets !== undefined && !installTargets.includes(state.agent) && (
-                  <ToneBadge tone="amber">{t("agent-sync.install.targetRemoved")}</ToneBadge>
-                )}
-                <ToneBadge tone={VERIFY_TONES[state.status] ?? "muted"} className="ml-auto">
-                  {t(`agent-sync.install.verify.${state.status}`, {
-                    defaultValue: state.status,
-                  })}
-                </ToneBadge>
-              </div>
-              <PathText path={state.path} maxLength={72} copyable />
-            </li>
-          ))}
-        </ul>
+        {installedStates.length > 0 ? (
+          <ul className="border-border divide-border divide-y rounded-md border text-xs">
+            {installedStates.map((state) => (
+              <li
+                key={`${state.agent}:${state.scope}:${state.projectId}:${state.path}`}
+                className="space-y-1 px-3 py-2"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <AgentChip agent={state.agent} />
+                  <span className="text-muted-foreground">
+                    {state.scope === "global"
+                      ? t("agent-sync.install.scopeGlobalShort")
+                      : `${t("agent-sync.install.scopeProjectShort")} · ${projectName(state.projectId)}`}
+                  </span>
+                  {installTargets !== undefined && !installTargets.includes(state.agent) && (
+                    <ToneBadge tone="amber">{t("agent-sync.install.targetRemoved")}</ToneBadge>
+                  )}
+                  <ToneBadge tone={VERIFY_TONES[state.status] ?? "muted"} className="ml-auto">
+                    {t(`agent-sync.install.verify.${state.status}`, {
+                      defaultValue: state.status,
+                    })}
+                  </ToneBadge>
+                </div>
+                <PathText path={state.path} maxLength={72} copyable />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground text-xs">
+            {t("agent-sync.assets.installedElsewhere")}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={installSelected}>
             <Download />
-            {t("agent-sync.install.install")}
+            {t("agent-sync.install.update")}
           </Button>
           {source.canUninstall && installedEntries.length > 0 && (
             <Button variant="outline" size="sm" onClick={openUninstall}>

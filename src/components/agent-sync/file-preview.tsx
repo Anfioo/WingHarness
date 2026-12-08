@@ -185,6 +185,51 @@ export function AssetFilePreviewDialog({
   );
 }
 
+function DiffTextBody({ state }: { state: LoadState<string> }) {
+  const { t } = useAppTranslation();
+  if (state.loading) return <Loading />;
+  if (state.error !== null) {
+    return (
+      <div className="flex min-h-48 flex-col items-center justify-center gap-2 px-6 text-center">
+        <p className="text-destructive text-sm">{t(contentErrorKey(state.error))}</p>
+        {state.error !== "" && (
+          <p className="text-muted-foreground max-w-full font-mono text-xs break-all">
+            {state.error}
+          </p>
+        )}
+      </div>
+    );
+  }
+  if (state.data === null || state.data.trim() === "") {
+    return (
+      <div className="flex min-h-48 items-center justify-center px-6 text-center">
+        <p className="text-muted-foreground text-sm">{t("agent-sync.preview.noDiff")}</p>
+      </div>
+    );
+  }
+  return (
+    <pre className="p-3 font-mono text-xs leading-5 whitespace-pre">
+      {state.data.split("\n").map((line, index) => {
+        const tone =
+          line.startsWith("+++") || line.startsWith("---")
+            ? "text-muted-foreground"
+            : line.startsWith("@@")
+              ? "text-sky-700 dark:text-sky-400"
+              : line.startsWith("+")
+                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                : line.startsWith("-")
+                  ? "bg-destructive/10 text-destructive"
+                  : undefined;
+        return (
+          <div key={index} className={tone}>
+            {line}
+          </div>
+        );
+      })}
+    </pre>
+  );
+}
+
 export type CandidateFilePreviewDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -192,19 +237,25 @@ export type CandidateFilePreviewDialogProps = {
   title?: string;
   /** Loads the candidate file's text; provided by the caller. */
   loadContent: () => Promise<string>;
+  /** Loads the repository-vs-candidate unified diff; enables the Changes tab. */
+  loadDiff?: () => Promise<string>;
 };
 
-/** A scan candidate's content, loaded through the caller's command wrapper. */
+/** A scan candidate's content and diff, loaded through the caller's wrappers. */
 export function CandidateFilePreviewDialog({
   open,
   onOpenChange,
   title,
   loadContent,
+  loadDiff,
 }: CandidateFilePreviewDialogProps) {
   const { t } = useAppTranslation();
   const loadRef = useRef(loadContent);
   loadRef.current = loadContent;
+  const loadDiffRef = useRef(loadDiff);
+  loadDiffRef.current = loadDiff;
   const [content, setContent] = useState<LoadState<string>>(IDLE_CONTENT);
+  const [diff, setDiff] = useState<LoadState<string>>(IDLE_CONTENT);
 
   useEffect(() => {
     if (!open) return;
@@ -223,15 +274,54 @@ export function CandidateFilePreviewDialog({
     };
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const loader = loadDiffRef.current;
+    if (loader === undefined) return;
+    let cancelled = false;
+    setDiff({ data: null, error: null, loading: true });
+    loader()
+      .then((text) => {
+        if (!cancelled) setDiff({ data: text, error: null, loading: false });
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setDiff({ data: null, error: errorMessage(error), loading: false });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  const body = (
+    <div className="bg-muted/30 max-h-[64vh] min-h-48 overflow-auto rounded-lg border">
+      <ContentBody state={content} />
+    </div>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{title ?? t("agent-sync.preview.title")}</DialogTitle>
         </DialogHeader>
-        <div className="bg-muted/30 max-h-[64vh] min-h-48 overflow-auto rounded-lg border">
-          <ContentBody state={content} />
-        </div>
+        {loadDiff === undefined ? (
+          body
+        ) : (
+          <Tabs defaultValue="content" className="min-h-0 flex-1">
+            <TabsList>
+              <TabsTrigger value="content">{t("agent-sync.preview.tabContent")}</TabsTrigger>
+              <TabsTrigger value="diff">{t("agent-sync.preview.tabDiff")}</TabsTrigger>
+            </TabsList>
+            <TabsContent value="content" className="min-h-0 flex-1">
+              {body}
+            </TabsContent>
+            <TabsContent value="diff" className="min-h-0 flex-1">
+              <div className="max-h-[58vh] min-h-48 overflow-auto rounded-lg border">
+                <DiffTextBody state={diff} />
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -198,6 +198,12 @@ export function ProjectAssetsTab() {
             state.scope === "project" &&
             state.projectId === projectId
         ),
+      // Installed is asset-level: a target in the global scope or another
+      // project still means the asset is installed on this machine.
+      isInstalled: (kind, id) =>
+        (statusData?.installStates ?? []).some(
+          (state) => state.assetType === kind && state.assetId === id
+        ),
       uninstallSource: { scope: "project", projectId },
       onInstall: (selection) =>
         openInstall(selection, { sourceProjectId: projectId, targetProjectId: projectId }),

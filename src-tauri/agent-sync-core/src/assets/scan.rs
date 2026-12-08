@@ -716,19 +716,19 @@ pub(crate) fn discover_candidates(
     (candidates, skipped)
 }
 
-/// Read one file of the winning candidate as UTF-8 text.
+/// The bytes of one file of the winning candidate.
 ///
 /// The candidate is re-discovered from the same scope and base the import
 /// uses, so the returned bytes are exactly what an import would write. A file
-/// above [`MAX_FILE_BYTES`] or not valid UTF-8 is an explicit `InvalidInput`;
-/// a missing candidate or file is `AssetNotFound`.
-pub fn candidate_file_content(
+/// above [`MAX_FILE_BYTES`] is an explicit `InvalidInput`; a missing candidate
+/// or file is `AssetNotFound`.
+fn candidate_file_bytes(
     scope: Scope,
     base: &Path,
     kind: AssetKind,
     id: &str,
     relative_path: &str,
-) -> Result<String> {
+) -> Result<Vec<u8>> {
     let (candidates, _) = discover_candidates(scope, base);
     let mut matching: Vec<&Candidate> = candidates
         .iter()
@@ -775,7 +775,19 @@ pub fn candidate_file_content(
             ),
         ));
     }
-    String::from_utf8(bytes.clone()).map_err(|_| {
+    Ok(bytes.clone())
+}
+
+/// Read one file of the winning candidate as UTF-8 text.
+pub fn candidate_file_content(
+    scope: Scope,
+    base: &Path,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String> {
+    let bytes = candidate_file_bytes(scope, base, kind, id, relative_path)?;
+    String::from_utf8(bytes).map_err(|_| {
         AgentSyncError::new(
             AgentSyncErrorCode::InvalidInput,
             format!(
@@ -785,6 +797,132 @@ pub fn candidate_file_content(
             ),
         )
     })
+}
+
+/// The unified diff between the repository's copy of one candidate file and
+/// the winning source's copy (`a/` is the repository, `b/` the candidate).
+///
+/// A file missing from the repository is compared against empty content, so a
+/// new candidate shows every line as added. Binary and oversized files are
+/// explicit errors, matching the preview command. An unchanged file yields an
+/// empty string.
+pub fn candidate_file_diff(
+    store_root: &Path,
+    scope: Scope,
+    base: &Path,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String> {
+    let candidate = candidate_file_bytes(scope, base, kind, id, relative_path)?;
+    let repo_path = tree::repo_relative(kind, id, relative_path);
+    let repo_bytes = match fs::read(store_root.join(&repo_path)) {
+        Ok(bytes) => bytes,
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(source) => {
+            return Err(AgentSyncError::new(
+                AgentSyncErrorCode::Internal,
+                format!("cannot read the repository file {repo_path}: {source}"),
+            ));
+        }
+    };
+    if repo_bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!(
+                "the repository file {repo_path} is {} bytes, above the {MAX_FILE_BYTES}-byte diff limit",
+                repo_bytes.len()
+            ),
+        ));
+    }
+
+    let repo_text = std::str::from_utf8(&repo_bytes).map_err(|_| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!("the repository file {repo_path} is not valid UTF-8 text"),
+        )
+    })?;
+    let candidate_text = std::str::from_utf8(&candidate).map_err(|_| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!(
+                "the candidate file {relative_path:?} of {}/{} is not valid UTF-8 text",
+                kind_key(kind),
+                id
+            ),
+        )
+    })?;
+    if repo_text == candidate_text {
+        return Ok(String::new());
+    }
+
+    let temp = tempfile::tempdir().map_err(|source| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::Internal,
+            format!("cannot create a temporary diff directory: {source}"),
+        )
+    })?;
+    // `git diff --no-index` takes the paths it prints from its arguments, so
+    // the two sides are laid out as `a/<relative>` and `b/<relative>` under
+    // one temporary root and diffed with `--no-prefix`.
+    let relative = relative_path.replace('\\', "/");
+    let old_relative = format!("a/{relative}");
+    let new_relative = format!("b/{relative}");
+    let old_path = temp.path().join(&old_relative);
+    let new_path = temp.path().join(&new_relative);
+    for path in [&old_path, &new_path] {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|source| {
+                AgentSyncError::new(
+                    AgentSyncErrorCode::Internal,
+                    format!("cannot create the diff directory: {source}"),
+                )
+            })?;
+        }
+    }
+    fs::write(&old_path, &repo_bytes).map_err(|source| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::Internal,
+            format!("cannot write the repository side of the diff: {source}"),
+        )
+    })?;
+    fs::write(&new_path, &candidate).map_err(|source| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::Internal,
+            format!("cannot write the candidate side of the diff: {source}"),
+        )
+    })?;
+
+    let output = crate::proc::hidden("git")
+        .current_dir(temp.path())
+        .args([
+            "diff",
+            "--no-index",
+            "--no-color",
+            "--no-prefix",
+            "--unified=3",
+            &old_relative,
+            &new_relative,
+        ])
+        .output()
+        .map_err(|source| {
+            AgentSyncError::new(
+                AgentSyncErrorCode::Internal,
+                format!("cannot run git diff: {source}"),
+            )
+        })?;
+    // `git diff --no-index` exits 1 when the files differ; that is the normal
+    // result this command is asked for.
+    if !output.status.success() && output.status.code() != Some(1) {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::Internal,
+            format!(
+                "git diff failed: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            ),
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// Per-file status against the previous metadata index.
@@ -958,17 +1096,27 @@ fn scan_scope(
             }
         };
 
-        // Only an ignore survives a re-scan, and only while the candidate is
-        // byte-identical. A changed candidate needs a fresh decision; an
-        // imported one is re-judged from the repository content.
-        let decision = previous_by_key
-            .get(&(kind, id.clone()))
-            .filter(|previous| {
-                previous.decision == ScanDecision::Ignore
-                    && previous.candidate_digest.as_str() == new_digest.as_str()
-            })
-            .map(|_| ScanDecision::Ignore)
-            .unwrap_or(ScanDecision::Pending);
+        // A decision survives a re-scan only while the candidate is
+        // byte-identical. `Ignore` keeps the candidate out of the way; an
+        // `Imported` candidate that still matches the repository stays in the
+        // history instead of falling back to pending. Any content change needs
+        // a fresh decision.
+        let decision = match previous_by_key.get(&(kind, id.clone())) {
+            Some(previous)
+                if previous.candidate_digest.as_str() == new_digest.as_str()
+                    && previous.decision == ScanDecision::Ignore =>
+            {
+                ScanDecision::Ignore
+            }
+            Some(previous)
+                if previous.candidate_digest.as_str() == new_digest.as_str()
+                    && previous.decision == ScanDecision::Imported
+                    && status == ScanIndexStatus::Unchanged =>
+            {
+                ScanDecision::Imported
+            }
+            _ => ScanDecision::Pending,
+        };
 
         assets.push(ScanIndexAsset {
             kind,

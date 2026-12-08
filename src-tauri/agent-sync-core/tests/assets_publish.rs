@@ -179,7 +179,7 @@ fn remote_subject(remote: &Path) -> String {
 }
 
 #[test]
-fn assets_publish_commits_metadata_then_assets_and_pushes() {
+fn assets_publish_commits_metadata_then_assets_locally() {
     let remote = init_bare_remote();
     let remote_url = remote.path().to_string_lossy().into_owned();
     let (dir, root) = init_store(Some(&remote_url));
@@ -199,13 +199,18 @@ fn assets_publish_commits_metadata_then_assets_and_pushes() {
 
     assert_eq!(outcome.version, "0.0.1");
     assert!(!outcome.pending);
-    assert!(outcome.pushed);
+    assert!(!outcome.pushed, "publishing never pushes");
     assert!(outcome.asset_commit.is_some());
 
     let subjects = log_subjects(&root, 3);
     assert_eq!(subjects[0], "skill(web-search): first publish (v0.0.1)");
     assert_eq!(subjects[1], "meta(skill/web-search): v0.0.0 -> v0.0.1");
-    assert_eq!(remote_subject(remote.path()), subjects[0]);
+    // The remote still holds only the initialization commit: the explicit
+    // push command is the only upload path.
+    assert_eq!(
+        remote_subject(remote.path()),
+        "chore: initialize agent-sync store"
+    );
 
     let mut files = tree_files(&root, "skills/web-search");
     files.sort();
@@ -500,7 +505,7 @@ fn assets_publish_mcp_is_a_single_file() {
 }
 
 #[test]
-fn assets_publish_retry_reuses_version_and_staging() {
+fn assets_publish_retry_completes_the_pending_version() {
     let (dir, root) = init_store(None);
     write(&root, "skills/web-search/SKILL.md", "original\n");
     install_asset_commit_guard(&root);
@@ -534,8 +539,8 @@ fn assets_publish_retry_reuses_version_and_staging() {
         "the retry snapshot must survive the failure"
     );
 
-    // The source changing between attempts must not change what v0.0.1 holds.
-    write(&root, "skills/web-search/SKILL.md", "changed in between\n");
+    // The working tree still holds exactly what v0.0.1 records, so the retry
+    // finishes the same version.
     fs::remove_file(root.join("block-asset-commit")).unwrap();
 
     let outcome = publish::publish(
@@ -560,6 +565,71 @@ fn assets_publish_retry_reuses_version_and_staging() {
         .unwrap()
         .unwrap();
     assert_eq!(meta::state(&root, &asset_meta).unwrap(), AssetState::Ready);
+}
+
+#[test]
+fn assets_publish_retry_does_not_overwrite_newer_local_edits() {
+    let (dir, root) = init_store(None);
+    write(&root, "skills/web-search/SKILL.md", "original\n");
+    install_asset_commit_guard(&root);
+    fs::write(root.join("block-asset-commit"), b"").unwrap();
+
+    publish::publish(
+        &root,
+        &state_root(&dir),
+        &request(AssetKind::Skill, "web-search", None),
+    )
+    .unwrap_err();
+    let staging = state_root(&dir).join("staging/skill/web-search-0.0.1");
+    assert!(staging.is_dir());
+
+    // The user edits the file before retrying. The old snapshot holds the
+    // original bytes; restoring it would silently lose this edit.
+    write(&root, "skills/web-search/SKILL.md", "edited after the failure\n");
+    fs::remove_file(root.join("block-asset-commit")).unwrap();
+
+    let outcome = publish::publish(
+        &root,
+        &state_root(&dir),
+        &request(AssetKind::Skill, "web-search", None),
+    )
+    .unwrap();
+    assert_eq!(
+        outcome.version, "0.0.2",
+        "changed content gets a fresh version"
+    );
+    assert!(!outcome.pending);
+    assert_eq!(
+        head_blob(&root, "skills/web-search/SKILL.md"),
+        "edited after the failure\n",
+        "the newer edit wins over the stale snapshot"
+    );
+    assert!(!staging.exists(), "the abandoned snapshot is removed");
+    assert!(
+        !state_root(&dir)
+            .join("staging/skill/web-search-0.0.1")
+            .exists(),
+        "the old version's snapshot does not survive"
+    );
+
+    let commits = commit_count(&root);
+    let asset_meta = meta::read(&root, AssetKind::Skill, "web-search")
+        .unwrap()
+        .unwrap();
+    assert_eq!(meta::state(&root, &asset_meta).unwrap(), AssetState::Ready);
+
+    // Publishing the same content again is a no-op: no version bump, no new
+    // metadata commit.
+    let again = publish::publish(
+        &root,
+        &state_root(&dir),
+        &request(AssetKind::Skill, "web-search", None),
+    )
+    .unwrap();
+    assert_eq!(again.version, "0.0.2");
+    assert!(again.asset_commit.is_none());
+    assert!(!again.pending);
+    assert_eq!(commit_count(&root), commits, "an unchanged publish is a no-op");
 }
 
 #[test]
@@ -697,6 +767,69 @@ fn assets_publish_mcp_check_carries_a_credentials_warning() {
         "an MCP report must warn about possible credentials: {:?}",
         report.warnings
     );
+}
+
+#[test]
+fn a_publish_checks_only_the_files_that_changed() {
+    let (_dir, root) = init_store(None);
+    write(&root, "skills/web-search/SKILL.md", "body\n");
+    write(&root, "skills/web-search/reference/notes.md", "stable\n");
+    publish::publish(
+        &root,
+        &state_root(&_dir),
+        &request(AssetKind::Skill, "web-search", None),
+    )
+    .unwrap();
+
+    write(&root, "skills/web-search/SKILL.md", "new body\n");
+    let report = check::check_changed(&root, AssetKind::Skill, "web-search").unwrap();
+    assert_eq!(
+        report.scanned,
+        vec!["skills/web-search/SKILL.md".to_string()],
+        "an unchanged attachment is not re-checked"
+    );
+}
+
+#[test]
+fn blockers_come_only_from_the_changed_files() {
+    let (_dir, root) = init_store(None);
+    write(&root, "skills/leaky/SKILL.md", "safe body\n");
+    write(
+        &root,
+        "skills/leaky/reference/secret.md",
+        "aws_key = AKIAABCDEFGHIJKLMNOP\n",
+    );
+
+    // The first publication deliberately allows the existing secret, which
+    // committed it as part of the established tree.
+    let mut allowed = request(AssetKind::Skill, "leaky", None);
+    allowed.allow_secrets = true;
+    publish::publish(&root, &state_root(&_dir), &allowed).unwrap();
+
+    // Changing only the entry scans only the entry: the committed secret is
+    // not a blocker again.
+    write(&root, "skills/leaky/SKILL.md", "changed body\n");
+    let outcome = publish::publish(
+        &root,
+        &state_root(&_dir),
+        &request(AssetKind::Skill, "leaky", None),
+    )
+    .unwrap();
+    assert_eq!(outcome.version, "0.0.2");
+
+    // Touching the secret file makes it a changed file, so the check blocks.
+    write(
+        &root,
+        "skills/leaky/reference/secret.md",
+        "aws_key = AKIAABCDEFGHIJKLMNOPQ\n",
+    );
+    let error = publish::publish(
+        &root,
+        &state_root(&_dir),
+        &request(AssetKind::Skill, "leaky", None),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, AgentSyncErrorCode::CheckBlocked);
 }
 
 #[test]

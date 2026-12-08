@@ -294,7 +294,7 @@ fn a_project_local_change_is_not_overwritten() {
 }
 
 #[test]
-fn fork_pushes_the_project_branch_to_the_origin() {
+fn fork_stays_local_even_when_the_store_has_a_remote() {
     let temp = tempfile::tempdir().unwrap();
     let bare = init_bare_remote();
     let main = temp.path().join("repo");
@@ -315,11 +315,15 @@ fn fork_pushes_the_project_branch_to_the_origin() {
     let store = project::store_path(&project_data_dir(temp.path()), "demo");
     project::ensure_project_store(&main, &store, "demo").unwrap();
     let outcome = project::fork_asset(&main, &store, AssetKind::Skill, "web-search", "main").unwrap();
-    assert!(outcome.pushed, "{}", outcome.message);
+    assert!(!outcome.pushed, "a fork never pushes: {}", outcome.message);
 
-    let remote_head = git_ok(bare.path(), &["rev-parse", "refs/heads/demo"]);
-    let local_head = git_ok(&store, &["rev-parse", "HEAD"]);
-    assert_eq!(remote_head.trim(), local_head.trim());
+    // The project branch exists locally but did not reach the remote.
+    assert!(git_ok(&store, &["rev-parse", "HEAD"]).trim().len() >= 7);
+    let remote_branch = git_output(bare.path(), &["rev-parse", "--verify", "refs/heads/demo"]);
+    assert!(
+        !remote_branch.status.success(),
+        "the project branch was pushed without the explicit push"
+    );
 }
 
 #[test]
@@ -463,6 +467,7 @@ fn project_scan_is_isolated_and_decisions_imports_and_publishes_stay_project_loc
     .unwrap();
     assert_eq!(published.version, "0.0.1");
     assert!(!published.pending);
+    assert!(!published.pushed);
     let subjects = log_subjects(&fx.store, 2);
     assert_eq!(subjects[0], "skill(proj-skill): project publish (v0.0.1)");
     assert_eq!(subjects[1], "meta(skill/proj-skill): v0.0.0 -> v0.0.1");
@@ -480,6 +485,140 @@ fn project_scan_is_isolated_and_decisions_imports_and_publishes_stay_project_loc
             .unwrap()
             .decision,
         ScanDecision::Imported
+    );
+
+    // The project publish ends at `ready`, and the next project scan judges
+    // the imported content as unchanged while keeping the imported decision.
+    let stored = meta::read(&fx.store, AssetKind::Skill, "proj-skill")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        meta::state(&fx.store, &stored).unwrap(),
+        agent_sync_core::assets::AssetState::Ready
+    );
+    let rescanned = scan::scan_project(&fx.store, &fx.project_root, &project_index).unwrap();
+    let candidate = rescanned
+        .assets
+        .iter()
+        .find(|asset| asset.kind == AssetKind::Skill && asset.id == "proj-skill")
+        .expect("project candidate after the publish");
+    assert_eq!(candidate.status, ScanIndexStatus::Unchanged);
+    assert_eq!(candidate.decision, ScanDecision::Imported);
+}
+
+#[test]
+fn the_install_plan_classifies_creates_updates_and_noops() {
+    let fx = fixture();
+    project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
+
+    let selection = selection_skills(&["web-search"]);
+    let mut ledger = local::default_global();
+    let plan = install::plan_install_with_ledger(
+        &fx.store,
+        &fx.state,
+        &selection,
+        &targets(&["claude-code"]),
+        Some(&fx.project_root),
+        &ledger.install_map,
+        Some("demo"),
+    )
+    .unwrap();
+    let writes: Vec<&agent_sync_core::assets::InstallWrite> = plan
+        .writes
+        .iter()
+        .filter(|write| write.asset_id == "web-search")
+        .collect();
+    assert_eq!(writes.len(), 2, "the entry and the attachment");
+    assert!(
+        writes.iter().all(|write| write.action == "create"),
+        "{:?}",
+        writes.iter().map(|write| &write.action).collect::<Vec<_>>()
+    );
+
+    let manifest_root = project::project_state_path(&fx.state, "demo");
+    install::apply_install_in(
+        &fx.store,
+        &fx.state,
+        &manifest_root,
+        &plan,
+        &mut ledger,
+        "global",
+        "",
+        None,
+    )
+    .unwrap();
+
+    // The same plan against the files that are now on disk is all no-op.
+    let repeated = install::plan_install_with_ledger(
+        &fx.store,
+        &fx.state,
+        &selection,
+        &targets(&["claude-code"]),
+        Some(&fx.project_root),
+        &ledger.install_map,
+        Some("demo"),
+    )
+    .unwrap();
+    assert!(
+        repeated
+            .writes
+            .iter()
+            .all(|write| write.action == "noop"),
+        "{:?}",
+        repeated
+            .writes
+            .iter()
+            .map(|write| (&write.path, &write.action))
+            .collect::<Vec<_>>()
+    );
+
+    // A new published version updates exactly the changed file.
+    fs::write(
+        fx.store.join("skills/web-search/SKILL.md"),
+        b"---\nname: web-search\ndescription: Search\n---\n\nUpdated body.\n",
+    )
+    .unwrap();
+    let project_state = project::project_state_path(&fx.state, "demo");
+    publish::publish(
+        &fx.store,
+        &project_state,
+        &PublishRequest {
+            kind: AssetKind::Skill,
+            id: "web-search".to_string(),
+            subject: Some("update body".to_string()),
+            bump: Bump::Patch,
+            allow_secrets: false,
+        },
+    )
+    .unwrap();
+
+    let updated = install::plan_install_with_ledger(
+        &fx.store,
+        &fx.state,
+        &selection,
+        &targets(&["claude-code"]),
+        Some(&fx.project_root),
+        &ledger.install_map,
+        Some("demo"),
+    )
+    .unwrap();
+    let actions: Vec<(&str, &str)> = updated
+        .writes
+        .iter()
+        .filter(|write| write.asset_id == "web-search")
+        .map(|write| (write.manifest_key.as_str(), write.action.as_str()))
+        .collect();
+    assert!(
+        actions
+            .iter()
+            .any(|(path, action)| path.ends_with("SKILL.md") && *action == "update"),
+        "{actions:?}"
+    );
+    assert!(
+        actions
+            .iter()
+            .any(|(path, action)| path.ends_with("notes.md") && *action == "noop"),
+        "{actions:?}"
     );
 }
 

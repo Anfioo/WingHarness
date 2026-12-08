@@ -1067,6 +1067,58 @@ fn project_scan_candidate_content_impl(
     assets::scan::candidate_file_content(Scope::Project, &root, kind, id, relative_path)
 }
 
+/// The unified diff of one global candidate file against the main store.
+fn scan_candidate_diff_impl(
+    dir: &Path,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String, AgentSyncError> {
+    let home = agent_sync_core::platform::home_dir().ok_or_else(|| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            "no home directory on this machine — the global sources cannot be read",
+        )
+    })?;
+    assets::scan::candidate_file_diff(
+        &store_root(dir),
+        Scope::Global,
+        &home,
+        kind,
+        id,
+        relative_path,
+    )
+}
+
+/// The unified diff of one project candidate file against the project store.
+fn project_scan_candidate_diff_impl(
+    dir: &Path,
+    project_id: &str,
+    kind: AssetKind,
+    id: &str,
+    relative_path: &str,
+) -> Result<String, AgentSyncError> {
+    let local = load_global(dir)?;
+    let (_, root) = resolve_project(&local, project_id)?;
+    let store = project_store_root(dir, project_id);
+    if !store.join(".git").exists() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoNotInitialized,
+            format!(
+                "the project store for {project_id:?} does not exist yet; install into the project first"
+            ),
+        ));
+    }
+    assets::scan::candidate_file_diff(
+        &store,
+        Scope::Project,
+        &root,
+        kind,
+        id,
+        relative_path,
+    )
+}
+
 fn supported_agents_impl(
     dir: &Path,
     kind: AssetKind,
@@ -1477,6 +1529,37 @@ pub async fn agent_sync_project_scan_candidate_content(
 ) -> Result<String, AgentSyncError> {
     run_blocking(&state, move |dir| {
         project_scan_candidate_content_impl(dir, &project_id, kind, &id, &relative_path)
+    })
+    .await
+}
+
+/// The unified diff of one global scan candidate file: the repository's
+/// current copy against the candidate source.
+#[tauri::command]
+pub async fn agent_sync_scan_candidate_diff(
+    kind: AssetKind,
+    id: String,
+    relative_path: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<String, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        scan_candidate_diff_impl(dir, kind, &id, &relative_path)
+    })
+    .await
+}
+
+/// The unified diff of one project scan candidate file, compared against the
+/// project store.
+#[tauri::command]
+pub async fn agent_sync_project_scan_candidate_diff(
+    project_id: String,
+    kind: AssetKind,
+    id: String,
+    relative_path: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<String, AgentSyncError> {
+    run_blocking(&state, move |dir| {
+        project_scan_candidate_diff_impl(dir, &project_id, kind, &id, &relative_path)
     })
     .await
 }

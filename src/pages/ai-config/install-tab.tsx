@@ -94,21 +94,37 @@ function filePaths(entries: InstallMapEntry[]): string[] {
   return Array.from(paths).sort();
 }
 
-/** Groups file writes by target agent, preserving the engine's order. */
-function writesByAgent(writes: InstallWrite[]): [string, InstallWrite[]][] {
-  const map = new Map<string, InstallWrite[]>();
+/** A write that actually creates or updates a file. */
+function isEffective(write: { action: string }): boolean {
+  return write.action !== "noop";
+}
+
+/**
+ * Groups the effective file writes by agent and then by target directory, so
+ * the preflight shows what is actually created or updated.
+ */
+function writesByAgentDirectory(writes: InstallWrite[]): [string, [string, InstallWrite[]][]][] {
+  const agents = new Map<string, Map<string, InstallWrite[]>>();
   for (const write of writes) {
-    const list = map.get(write.agent) ?? [];
+    if (!isEffective(write)) continue;
+    const directory = write.path.replace(/[\\/][^\\/]*$/, "");
+    const directories = agents.get(write.agent) ?? new Map<string, InstallWrite[]>();
+    const list = directories.get(directory) ?? [];
     list.push(write);
-    map.set(write.agent, list);
+    directories.set(directory, list);
+    agents.set(write.agent, directories);
   }
-  return Array.from(map.entries());
+  return Array.from(agents.entries()).map(([agent, directories]) => [
+    agent,
+    Array.from(directories.entries()),
+  ]);
 }
 
 /** Groups MCP writes by target agent. */
 function mcpByAgent(writes: McpInstallWrite[]): [string, McpInstallWrite[]][] {
   const map = new Map<string, McpInstallWrite[]>();
   for (const write of writes) {
+    if (!isEffective(write)) continue;
     const list = map.get(write.agent) ?? [];
     list.push(write);
     map.set(write.agent, list);
@@ -508,10 +524,22 @@ export function InstallTab() {
 
   const canContinue = sourceReady && targetReady && agent !== "";
 
-  const selectedFileCount = plan?.writes.length ?? 0;
+  // An asset already recorded in the ledger is being updated, not installed.
+  const selectedInstalled = useMemo(
+    () =>
+      selectedAssets.some((asset) =>
+        (status.data?.installStates ?? []).some(
+          (state) => state.assetType === asset.kind && state.assetId === asset.id
+        )
+      ),
+    [selectedAssets, status.data]
+  );
+
+  const effectiveWrites = useMemo(() => (plan?.writes ?? []).filter(isEffective), [plan]);
+  const selectedFileCount = effectiveWrites.length;
   const selectedAgentCount = useMemo(
-    () => new Set((plan?.writes ?? []).map((write) => write.agent)).size,
-    [plan]
+    () => new Set(effectiveWrites.map((write) => write.agent)).size,
+    [effectiveWrites]
   );
 
   const reportError = (cause: unknown) => {
@@ -811,7 +839,9 @@ export function InstallTab() {
     return (
       <div className="border-border overflow-hidden rounded-md border text-xs">
         <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-          <span className="font-medium">{t("agent-sync.install.plan")}</span>
+          <span className="font-medium">
+            {selectedInstalled ? t("agent-sync.install.planUpdate") : t("agent-sync.install.plan")}
+          </span>
           <span className="text-muted-foreground tabular-nums">
             {t("agent-sync.install.planSummary", {
               files: selectedFileCount,
@@ -821,29 +851,45 @@ export function InstallTab() {
         </div>
 
         <div className="space-y-3 px-3 py-2">
-          {plan.writes.length === 0 && plan.mcpWrites.length === 0 && (
-            <p className="text-muted-foreground">{t("agent-sync.install.planEmpty")}</p>
-          )}
+          {selectedFileCount === 0 &&
+            mcpByAgent(plan.mcpWrites).length === 0 &&
+            (plan.writes.length > 0 || plan.mcpWrites.length > 0 ? (
+              <p className="text-muted-foreground">{t("agent-sync.install.planNoChanges")}</p>
+            ) : (
+              <p className="text-muted-foreground">{t("agent-sync.install.planEmpty")}</p>
+            ))}
 
-          {writesByAgent(plan.writes).map(([writeAgent, writes]) => (
+          {writesByAgentDirectory(plan.writes).map(([writeAgent, directories]) => (
             <div key={`files:${writeAgent}`} className="space-y-1">
               <div className="flex items-center gap-2">
                 <AgentChip agent={writeAgent} />
                 <span className="text-muted-foreground tabular-nums">
-                  {t("agent-sync.install.planFileCount", { count: writes.length })}
+                  {t("agent-sync.install.planFileCount", {
+                    count: directories.reduce<number>((total, entry) => total + entry[1].length, 0),
+                  })}
                 </span>
               </div>
-              <ul className="space-y-0.5 pl-1">
-                {writes.map((write) => (
-                  <li
-                    key={`${write.agent}:${write.assetId}:${write.path}`}
-                    className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
-                  >
-                    <span className="max-w-40 truncate font-medium">{write.assetId}</span>
-                    <PathText path={write.path} maxLength={56} />
-                  </li>
-                ))}
-              </ul>
+              {directories.map(([directory, writes]) => (
+                <div key={`${writeAgent}:${directory}`} className="space-y-0.5 pl-1">
+                  <PathText path={directory} maxLength={72} />
+                  <ul className="space-y-0.5 pl-1">
+                    {writes.map((write) => (
+                      <li
+                        key={`${write.agent}:${write.assetId}:${write.path}`}
+                        className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
+                      >
+                        <span className="font-medium">{write.path.replace(/^.*[\\/]/, "")}</span>
+                        <span className="text-muted-foreground">{write.assetId}</span>
+                        <ToneBadge tone={write.action === "create" ? "emerald" : "sky"}>
+                          {t(`agent-sync.install.action.${write.action}`, {
+                            defaultValue: write.action,
+                          })}
+                        </ToneBadge>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           ))}
 
@@ -1181,7 +1227,11 @@ export function InstallTab() {
                 title={selectedAssets.length === 0 ? t("agent-sync.install.empty") : undefined}
               >
                 {installing ? <RefreshCw className="animate-spin" /> : <Download />}
-                {installing ? t("agent-sync.install.installing") : t("agent-sync.install.install")}
+                {installing
+                  ? t("agent-sync.install.installing")
+                  : selectedInstalled
+                    ? t("agent-sync.install.update")
+                    : t("agent-sync.install.install")}
               </Button>
             </div>
           </>

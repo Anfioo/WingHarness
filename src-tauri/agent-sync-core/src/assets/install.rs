@@ -194,7 +194,37 @@ pub fn plan_install_with_ledger(
         &mut plan,
     )?;
 
+    finalize_write_actions(&mut plan);
     Ok(plan)
+}
+
+/// Classify one planned write against the target file: `create` when it does
+/// not exist, `noop` when the bytes (or managed region) already match, and
+/// `update` otherwise. The preflight uses this to show only real changes.
+fn write_action(path: &Path, form: &str, contents: &[u8]) -> &'static str {
+    if form == FORM_SINGLE_FILE {
+        let text = String::from_utf8_lossy(contents);
+        match writer::classify(path, ContentForm::SingleFile, &text) {
+            writer::WriteAction::Create => "create",
+            writer::WriteAction::Update => "update",
+            writer::WriteAction::NoOp => "noop",
+        }
+    } else {
+        match fs::read(path) {
+            Ok(existing) if existing == contents => "noop",
+            Ok(_) => "update",
+            Err(_) => "create",
+        }
+    }
+}
+
+/// Recompute every write's action once the plan is final: coalescing and the
+/// existing-region merge both replace `contents` after the write was pushed.
+fn finalize_write_actions(plan: &mut InstallPlan) {
+    for write in &mut plan.writes {
+        write.action =
+            write_action(Path::new(&write.path), &write.form, &write.contents).to_string();
+    }
 }
 
 /// Add the assets already installed into a managed region to the region's
@@ -654,6 +684,7 @@ fn push_write(
         path: path.to_string_lossy().into_owned(),
         form: form.to_string(),
         tracked: tracked.to_string(),
+        action: String::new(),
         contents,
         asset_type,
         asset_id: asset_id.to_string(),
@@ -1780,6 +1811,7 @@ fn apply_directory_groups(
                     path: target_path.to_string_lossy().into_owned(),
                     form: FORM_DIRECTORY.to_string(),
                     tracked: "whole".to_string(),
+                    action: "noop".to_string(),
                     contents: Vec::new(),
                     asset_type: write.asset_type,
                     asset_id: write.asset_id.clone(),

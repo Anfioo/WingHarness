@@ -278,11 +278,24 @@ fn import_writes_the_working_tree_and_marks_the_index() {
         find(&index, AssetKind::Skill, "demo").decision,
         ScanDecision::Imported
     );
+    assert_eq!(
+        find(&index, AssetKind::Skill, "demo").status,
+        ScanIndexStatus::Unchanged,
+        "a completed import records the new status in the index"
+    );
 
-    // The next scan judges the imported content from the repository.
+    // The next scan judges the imported content from the repository and keeps
+    // the imported decision while the content is unchanged.
     let index = scan::scan_global(&store, &index_path).unwrap();
     let asset = find(&index, AssetKind::Skill, "demo");
     assert_eq!(asset.status, ScanIndexStatus::Unchanged);
+    assert_eq!(asset.decision, ScanDecision::Imported);
+
+    // Changing the source after the import returns the candidate to pending.
+    write_source(home.path(), ".claude/skills/demo/SKILL.md", b"new body\n");
+    let index = scan::scan_global(&store, &index_path).unwrap();
+    let asset = find(&index, AssetKind::Skill, "demo");
+    assert_eq!(asset.status, ScanIndexStatus::Changed);
     assert_eq!(asset.decision, ScanDecision::Pending);
 }
 
@@ -431,6 +444,47 @@ fn import_fails_without_writing_when_the_source_changed_after_the_scan() {
         find(&index, AssetKind::Skill, "demo").decision,
         ScanDecision::Pending
     );
+}
+
+#[test]
+fn candidate_file_diff_shows_the_repository_and_source_sides() {
+    let _env = lock_scan_env();
+    let home = fake_home();
+    write_source(home.path(), ".claude/skills/demo/SKILL.md", b"old body\n");
+
+    let (store_home, store) = init_store();
+    let index_path = store_home.path().join("scan/index.json");
+    scan::scan_global(&store, &index_path).unwrap();
+    scan_import::import_candidate(&store, &index_path, AssetKind::Skill, "demo").unwrap();
+
+    let unchanged = scan::candidate_file_diff(
+        &store,
+        agent_sync_core::model::Scope::Global,
+        home.path(),
+        AssetKind::Skill,
+        "demo",
+        "SKILL.md",
+    )
+    .unwrap();
+    assert!(
+        unchanged.is_empty(),
+        "identical sides have no diff: {unchanged}"
+    );
+
+    write_source(home.path(), ".claude/skills/demo/SKILL.md", b"new body\n");
+    let diff = scan::candidate_file_diff(
+        &store,
+        agent_sync_core::model::Scope::Global,
+        home.path(),
+        AssetKind::Skill,
+        "demo",
+        "SKILL.md",
+    )
+    .unwrap();
+    assert!(diff.contains("-old body"), "{diff}");
+    assert!(diff.contains("+new body"), "{diff}");
+    assert!(diff.contains("a/SKILL.md"), "{diff}");
+    assert!(diff.contains("b/SKILL.md"), "{diff}");
 }
 
 #[test]

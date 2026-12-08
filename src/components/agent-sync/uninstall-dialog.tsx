@@ -12,14 +12,13 @@ import {
   agentSyncUninstall,
   isAgentSyncError,
   type AgentSyncActionError,
-  type AssetKind,
   type InstallMapEntry,
   type InstallSourceRequest,
   type InstalledSelection,
   type UninstallMode,
   type UninstallOutcome,
 } from "@/commands";
-import { KindIcon, PathText } from "@/components/agent-sync/display";
+import { AgentChip, PathText } from "@/components/agent-sync/display";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,9 +30,15 @@ import {
 } from "@/components/ui/dialog";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 
-function assetKey(kind: AssetKind, id: string): string {
-  return `${kind}:${id}`;
-}
+/** One target row: several source entries can share the same destination. */
+type TargetRow = {
+  key: string;
+  agent: string;
+  scope: string;
+  projectId: string;
+  path: string;
+  assetIds: string[];
+};
 
 /** Builds the uninstall request selection from the install-map entries. */
 function buildSelection(entries: InstallMapEntry[]): InstalledSelection {
@@ -80,6 +85,35 @@ export function UninstallDialog({
     setLastMode(null);
   }, [open]);
 
+  // Several source entries can carry the same destination (the same asset
+  // installed from two sources, or two assets sharing a managed region).
+  // Deduplicate by the target identity so the dialog lists each destination
+  // exactly once.
+  const targets = useMemo<TargetRow[]>(() => {
+    const rows = new Map<string, TargetRow>();
+    for (const entry of entries) {
+      for (const target of entry.targets) {
+        const key = `${target.agent}:${target.scope}:${target.projectId}:${target.path}`;
+        const existing = rows.get(key);
+        if (existing) {
+          if (!existing.assetIds.includes(entry.assetId)) {
+            existing.assetIds.push(entry.assetId);
+          }
+          continue;
+        }
+        rows.set(key, {
+          key,
+          agent: target.agent,
+          scope: target.scope,
+          projectId: target.projectId,
+          path: target.path,
+          assetIds: [entry.assetId],
+        });
+      }
+    }
+    return Array.from(rows.values()).sort((left, right) => left.key.localeCompare(right.key));
+  }, [entries]);
+
   const files = useMemo(() => {
     const paths = new Set<string>();
     for (const entry of entries) {
@@ -125,14 +159,16 @@ export function UninstallDialog({
 
         <div className="space-y-2">
           <ul className="space-y-1">
-            {entries.map((entry) => (
-              <li
-                key={assetKey(entry.assetType, entry.assetId)}
-                className="flex flex-wrap items-center gap-2 text-xs"
-              >
-                <KindIcon kind={entry.assetType} className="size-6" />
-                <span className="min-w-0 flex-1 truncate font-medium">{entry.assetId}</span>
-                <span className="text-muted-foreground font-mono">{entry.version}</span>
+            {targets.map((target) => (
+              <li key={target.key} className="flex flex-wrap items-center gap-2 text-xs">
+                <AgentChip agent={target.agent} />
+                <span className="text-muted-foreground">
+                  {target.scope === "global"
+                    ? t("agent-sync.install.scopeGlobalShort")
+                    : `${t("agent-sync.install.scopeProjectShort")} · ${target.projectId}`}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-mono">{target.path}</span>
+                <span className="text-muted-foreground truncate">{target.assetIds.join(", ")}</span>
               </li>
             ))}
           </ul>

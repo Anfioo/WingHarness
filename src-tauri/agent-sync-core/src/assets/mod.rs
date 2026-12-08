@@ -669,6 +669,8 @@ pub struct InstallWrite {
     pub path: String,
     pub form: String,
     pub tracked: String,
+    /// `create`, `update` or `noop`, computed against the current file.
+    pub action: String,
     /// The bytes to write. The plan preview command is the only consumer that
     /// needs them, so they stay out of the ordinary JSON plan payload.
     #[serde(skip_serializing)]

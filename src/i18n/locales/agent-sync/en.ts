@@ -28,6 +28,7 @@ const agentSync = {
     binaryUnsupported: "This file is binary or is not valid UTF-8 text.",
     fileTooLarge: "This file is too large to preview here.",
     noCommittedDiff: "This file has no committed diff.",
+    noDiff: "No differences.",
   },
   tabs: {
     global: "Assets",
@@ -73,7 +74,7 @@ const agentSync = {
   projectAssets: {
     title: "Project assets",
     description:
-      "Each project gets its own store: a worktree of the main repository on a branch named after the project. Assets are forked from the main store and pushed to that branch.",
+      "Each project gets its own store: a worktree of the main repository on a branch named after the project. Assets are forked from the main store and committed locally; the branch is uploaded only by Push.",
     project: "Project",
     selectProject: "Select a project",
     noProjects: "No projects registered yet. Add one in the projects tab.",
@@ -109,7 +110,8 @@ const agentSync = {
     blockedHint:
       "This repository was created by an older version. Create or clone a new repository; the app does not migrate it.",
     initialized: "Repository ready.",
-    uninitializedHint: "Choose a remote to clone, or leave it empty to create a local repository.",
+    uninitializedHint:
+      "Leave the remote empty to create a local repository. A remote is optional: it is only a backup/sync target, and nothing is uploaded until you press Push.",
     pull: "Pull",
     pulling: "Pulling…",
     push: "Push",
@@ -139,6 +141,8 @@ const agentSync = {
     details: "Details",
     installedTargets: "Installed in",
     notInstalled: "Not installed in any agent yet.",
+    installedElsewhere:
+      "Installed elsewhere on this machine; this workspace has no target of its own.",
     remark: "Remark",
     supportedAgents: "Supported agents",
     supportedAgentsHint:
@@ -190,10 +194,9 @@ const agentSync = {
     metaCommit: "Metadata commit",
     assetCommit: "Asset commit",
     pushState: "Push",
-    pushed: "Pushed",
-    notPushed: "Not pushed",
-    pushFailed: "Committed locally, but the push failed. Retry the push.",
-    retryPush: "Retry push",
+    publishedLocal: "Published locally. Use Push when you want to upload it.",
+    localOnly: "Local only — the Push button uploads it.",
+    retryPush: "Push now",
   },
   scan: {
     action: "Scan this machine",
@@ -217,6 +220,8 @@ const agentSync = {
     scanned: "Scan finished.",
     pendingCount: "{{count}} awaiting a decision",
     candidates: "Candidates",
+    pendingSection: "Awaiting decision",
+    historySection: "History",
     actionable: "{{count}} to review",
     sourceCount: "{{count}} sources",
     search: "Search candidates…",
@@ -313,6 +318,7 @@ const agentSync = {
     assetUnsupportedGeneric: "This agent cannot install this asset.",
     selectedCount: "{{count}} selected",
     install: "Install",
+    update: "Update",
     installing: "Installing…",
     uninstall: "Uninstall",
     modeNormal: "Stop on modified files",
@@ -323,8 +329,10 @@ const agentSync = {
     scopeGlobalShort: "Global",
     scopeProjectShort: "Project",
     plan: "Preflight",
+    planUpdate: "Update preflight",
     planLoading: "Planning…",
     planEmpty: "Nothing will be written with this selection.",
+    planNoChanges: "Nothing needs to be written; the targets already match.",
     planSummary: "{{files}} files → {{agents}} agents",
     planFileCount: "{{count}} files",
     planSkipped: "Skipped",

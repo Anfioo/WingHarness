@@ -389,6 +389,8 @@ export type InstallWrite = {
   path: string;
   form: string;
   tracked: string;
+  /** `create`, `update` or `noop`, computed against the current file. */
+  action: "create" | "update" | "noop";
   assetType: AssetKind;
   assetId: string;
   manifestKey: string;
