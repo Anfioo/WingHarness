@@ -16,11 +16,14 @@ survives switching tabs. The decision tab uses the same list/inspector layout fo
 candidates. The **Project assets** tab is the same workspace over one project
 store, and its status card adds the project branch's push action.
 
-The **History** tab renders the repository's `git log --all --date-order` as a
-read-only commit graph: every commit is a node with its short hash, subject,
-relative time and branch/tag badges, and SVG lanes connect each node to its
-parents. A merge commit is drawn as a ring (several incoming lanes) and a fork
-commit with a halo (several children); the tab never checks out, reverts or
+The **History** tab is read-only and has two views. **Branch map** (the
+default) lays the history out horizontally: every branch is its own coloured
+ribbon, a fork grows out of its parent ribbon as a curve, a merge joins one
+ribbon back into another, tags are diamond markers and every ref is a badge on
+its commit. A summary counts branches, tags, merges and forks, and clicking a
+commit opens its hash, subject, author, time and parents. **Git graph** is the
+classic vertical lane view — one row per commit with `--date-order`, a ring for
+a merge and a halo for a fork. Neither view checks out, reverts or
 cherry-picks, so the repository is only read. An uninitialized repository, an
 empty one and a load failure each get their own empty state.
 

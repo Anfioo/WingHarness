@@ -1,9 +1,14 @@
-// The History tab: the store repository's commit graph.
+// The History tab: the store repository's commit history in two views.
 //
-// Read-only by design — the tab renders `git log --all --date-order` as nodes
-// and branch/merge lanes and offers no checkout, revert or cherry-pick. The
-// lane layout is computed locally from the parent lists; no extra command is
-// called per row.
+// "Branch map" is the default: a horizontal map where every branch is its own
+// coloured ribbon, a fork visibly grows out of the parent ribbon as a curve,
+// and a merge joins one ribbon back into another. Tags are diamond markers,
+// refs are badges on their commit, and clicking a commit opens its details.
+//
+// "Git graph" is the classic vertical lane view, kept for reading a long
+// linear history row by row.
+//
+// Read-only by design: neither view offers checkout, revert or cherry-pick.
 
 import { AlertTriangle, GitBranch, History as HistoryIcon, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -18,13 +23,14 @@ import { ToneBadge, formatTime, type Tone } from "@/components/agent-sync/displa
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { cn } from "@/lib/utils";
 import { useAgentSyncPage } from "./context";
 
 const LANE_WIDTH = 14;
 const GRAPH_PADDING = 6;
 const ROW_HEIGHT = 44;
 
-/** Lane colours; saturated enough to read on both light and dark surfaces. */
+/** Lane and ribbon colours; saturated enough for both light and dark themes. */
 const LANE_COLORS = [
   "#3b82f6",
   "#10b981",
@@ -35,6 +41,14 @@ const LANE_COLORS = [
   "#ef4444",
   "#84cc16",
 ];
+
+function laneColor(index: number): string {
+  return LANE_COLORS[index % LANE_COLORS.length];
+}
+
+// ---------------------------------------------------------------------------
+// Git graph (vertical lanes)
+// ---------------------------------------------------------------------------
 
 type Lane = {
   /** The commit this lane is waiting to draw. */
@@ -72,10 +86,6 @@ function laneX(column: number): number {
   return GRAPH_PADDING + column * LANE_WIDTH + LANE_WIDTH / 2;
 }
 
-function laneColor(index: number): string {
-  return LANE_COLORS[index % LANE_COLORS.length];
-}
-
 /** Prefer a colour no active lane is using, so two branches stay distinct. */
 function pickColor(lanes: Lane[]): string {
   const used = new Set(lanes.map((lane) => lane.color));
@@ -93,7 +103,7 @@ function pickColor(lanes: Lane[]): string {
  * curves into it instead of duplicating the column. The first parent inherits
  * the node's lane and colour, so a branch keeps one colour down its history.
  */
-function buildLayout(commits: GraphCommit[]): GraphLayout {
+function buildGraphLayout(commits: GraphCommit[]): GraphLayout {
   const children = new Map<string, number>();
   for (const commit of commits) {
     for (const parent of commit.parents) {
@@ -239,6 +249,465 @@ function GraphCell({ row, width }: { row: GraphRow; width: number }) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Branch map (horizontal ribbons)
+// ---------------------------------------------------------------------------
+
+const MAP_X_GAP = 52;
+const MAP_LANE_HEIGHT = 68;
+const MAP_GUTTER = 184;
+const MAP_TOP = 72;
+const MAP_RIGHT = 120;
+
+type MapRefKind = "head" | "branch" | "remote" | "tag";
+
+type MapRef = {
+  kind: MapRefKind;
+  name: string;
+};
+
+/** `%D` decorations: `HEAD -> main`, `tag: v1.2.3`, `origin/main`, `main`. */
+function parseMapRef(ref: string): MapRef {
+  if (ref.startsWith("tag: ")) return { kind: "tag", name: ref.slice(5) };
+  if (ref.startsWith("HEAD -> ")) return { kind: "head", name: ref.slice(8) };
+  if (ref === "HEAD") return { kind: "head", name: "HEAD" };
+  if (ref.startsWith("origin/")) return { kind: "remote", name: ref };
+  return { kind: "branch", name: ref };
+}
+
+type MapLine = {
+  key: string;
+  label: string;
+  kind: "head" | "branch" | "remote" | "detached";
+  color: string;
+  /** Commit hashes on the first-parent chain, newest first. */
+  commits: string[];
+};
+
+type MapNode = {
+  commit: GraphCommit;
+  x: number;
+  y: number;
+  line: number;
+  color: string;
+  isMerge: boolean;
+  isFork: boolean;
+  refs: MapRef[];
+};
+
+type MapEdge = {
+  from: string;
+  to: string;
+  color: string;
+  kind: "fork" | "merge";
+};
+
+type MapLayout = {
+  lines: MapLine[];
+  nodes: MapNode[];
+  edges: MapEdge[];
+  nodeByHash: Map<string, MapNode>;
+  width: number;
+  height: number;
+  stats: {
+    branches: number;
+    tags: number;
+    merges: number;
+    forks: number;
+  };
+};
+
+/**
+ * Name an undecorated line from the asset-style commit subjects the store
+ * uses (`fork[mabangcode](mcp/mysql-wms): v0.0.1`); fall back to the hash.
+ */
+function lineLabelFromCommit(commit: GraphCommit): string {
+  const match = commit.subject.match(/^([^:]{3,48}):\s/);
+  if (match && /[[(]/.test(match[1])) return match[1];
+  return commit.shortHash;
+}
+
+/**
+ * Build the branch map.
+ *
+ * Lines are first-parent chains, seeded from HEAD, every local branch, every
+ * remote branch and every undecorated tip, in that order. A line stops at the
+ * first commit another line already owns, which is exactly the point where it
+ * grew out of that line — the map draws a curve there. Any commit still
+ * unclaimed afterwards (the undecorated side of a merge) starts a detached
+ * line, so no commit is ever missing from the map.
+ */
+function buildMap(commits: GraphCommit[]): MapLayout {
+  const total = commits.length;
+  const byHash = new Map(commits.map((commit) => [commit.hash, commit]));
+  const order = new Map<string, number>();
+  commits.forEach((commit, index) => order.set(commit.hash, total - 1 - index));
+
+  const children = new Map<string, string[]>();
+  for (const commit of commits) {
+    for (const parent of commit.parents) {
+      if (!byHash.has(parent)) continue;
+      const list = children.get(parent) ?? [];
+      list.push(commit.hash);
+      children.set(parent, list);
+    }
+  }
+
+  const refsByHash = new Map<string, MapRef[]>();
+  for (const commit of commits) {
+    const refs: MapRef[] = [];
+    const seen = new Set<string>();
+    for (const raw of commit.refs) {
+      const parsed = parseMapRef(raw);
+      const key = `${parsed.kind}:${parsed.name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      refs.push(parsed);
+    }
+    if (refs.length > 0) refsByHash.set(commit.hash, refs);
+  }
+
+  type Start = { hash: string; label: string; kind: MapLine["kind"] };
+  const starts: Start[] = [];
+  const seenStarts = new Set<string>();
+  const pushStart = (hash: string, label: string, kind: MapLine["kind"]) => {
+    if (!byHash.has(hash)) return;
+    const key = `${kind}:${label}:${hash}`;
+    if (seenStarts.has(key)) return;
+    seenStarts.add(key);
+    starts.push({ hash, label, kind });
+  };
+
+  for (const [hash, refs] of refsByHash) {
+    const head = refs.find((ref) => ref.kind === "head");
+    if (head) {
+      pushStart(hash, head.name, "head");
+      break;
+    }
+  }
+  for (const [hash, refs] of refsByHash) {
+    for (const ref of refs) {
+      if (ref.kind === "branch") pushStart(hash, ref.name, "branch");
+    }
+  }
+  for (const [hash, refs] of refsByHash) {
+    for (const ref of refs) {
+      if (ref.kind === "remote") pushStart(hash, ref.name, "remote");
+    }
+  }
+  for (const commit of commits) {
+    if (!children.has(commit.hash)) {
+      pushStart(commit.hash, lineLabelFromCommit(commit), "detached");
+    }
+  }
+  if (starts.length === 0 && commits.length > 0) {
+    pushStart(commits[0].hash, lineLabelFromCommit(commits[0]), "detached");
+  }
+
+  const claimed = new Map<string, number>();
+  const lines: MapLine[] = [];
+  const trace = (start: Start) => {
+    if (claimed.has(start.hash)) return;
+    const lineIndex = lines.length;
+    const chain: string[] = [];
+    let current: string | undefined = start.hash;
+    while (current !== undefined && !claimed.has(current)) {
+      claimed.set(current, lineIndex);
+      chain.push(current);
+      current = byHash.get(current)?.parents[0];
+    }
+    lines.push({
+      key: `line-${lineIndex}`,
+      label: start.label,
+      kind: start.kind,
+      color: laneColor(lineIndex),
+      commits: chain,
+    });
+  };
+
+  for (const start of starts) trace(start);
+  for (const commit of commits) {
+    if (!claimed.has(commit.hash)) {
+      trace({ hash: commit.hash, label: lineLabelFromCommit(commit), kind: "detached" });
+    }
+  }
+
+  const xOf = (hash: string) => MAP_GUTTER + (order.get(hash) ?? 0) * MAP_X_GAP;
+  const yOf = (line: number) => MAP_TOP + line * MAP_LANE_HEIGHT;
+
+  const nodes: MapNode[] = commits.map((commit) => {
+    const line = claimed.get(commit.hash) ?? 0;
+    return {
+      commit,
+      x: xOf(commit.hash),
+      y: yOf(line),
+      line,
+      color: lines[line]?.color ?? laneColor(line),
+      isMerge: commit.parents.length > 1,
+      isFork: (children.get(commit.hash)?.length ?? 0) > 1,
+      refs: refsByHash.get(commit.hash) ?? [],
+    };
+  });
+  const nodeByHash = new Map(nodes.map((node) => [node.commit.hash, node]));
+
+  const edges: MapEdge[] = [];
+  for (const commit of commits) {
+    const childLine = claimed.get(commit.hash) ?? 0;
+    const isMerge = commit.parents.length > 1;
+    for (const parent of commit.parents) {
+      const parentLine = claimed.get(parent);
+      if (parentLine === undefined || parentLine === childLine) continue;
+      edges.push({
+        from: parent,
+        to: commit.hash,
+        // A fork takes the colour of the branch that grows out; a merge takes
+        // the colour of the branch that flows in.
+        color: isMerge ? laneColor(parentLine) : laneColor(childLine),
+        kind: isMerge ? "merge" : "fork",
+      });
+    }
+  }
+
+  let tagCount = 0;
+  for (const refs of refsByHash.values()) {
+    tagCount += refs.filter((ref) => ref.kind === "tag").length;
+  }
+
+  return {
+    lines,
+    nodes,
+    edges,
+    nodeByHash,
+    width: MAP_GUTTER + Math.max(total - 1, 0) * MAP_X_GAP + MAP_RIGHT,
+    height: MAP_TOP + lines.length * MAP_LANE_HEIGHT + 24,
+    stats: {
+      branches: lines.filter((line) => line.kind === "head" || line.kind === "branch").length,
+      tags: tagCount,
+      merges: commits.filter((commit) => commit.parents.length > 1).length,
+      forks: commits.filter((commit) => (children.get(commit.hash)?.length ?? 0) > 1).length,
+    },
+  };
+}
+
+const LINE_KIND_KEYS: Record<MapLine["kind"], string> = {
+  head: "agent-sync.history.kindHead",
+  branch: "agent-sync.history.kindBranch",
+  remote: "agent-sync.history.kindRemote",
+  detached: "agent-sync.history.kindDetached",
+};
+
+function BranchMap({ commits, language }: { commits: GraphCommit[]; language: string }) {
+  const { t } = useAppTranslation();
+  const layout = useMemo(() => buildMap(commits), [commits]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const selectedNode = selected === null ? null : (layout.nodeByHash.get(selected) ?? null);
+
+  return (
+    <div className="space-y-2">
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+        <span>{t("agent-sync.history.branches", { count: layout.stats.branches })}</span>
+        <span>{t("agent-sync.history.tags", { count: layout.stats.tags })}</span>
+        <span>{t("agent-sync.history.merges", { count: layout.stats.merges })}</span>
+        <span>{t("agent-sync.history.forks", { count: layout.stats.forks })}</span>
+        <span className="w-full sm:w-auto sm:flex-1">{t("agent-sync.history.mapHint")}</span>
+      </div>
+
+      <section className="bg-card shadow-soft rounded-lg border p-2">
+        <div className="overflow-x-auto">
+          <div className="relative" style={{ width: layout.width, height: layout.height }}>
+            <svg
+              width={layout.width}
+              height={layout.height}
+              className="absolute inset-0"
+              aria-hidden
+            >
+              {layout.lines.map((line, index) => (
+                <line
+                  key={`guide-${line.key}`}
+                  x1={MAP_GUTTER - 12}
+                  x2={layout.width - MAP_RIGHT + 12}
+                  y1={MAP_TOP + index * MAP_LANE_HEIGHT}
+                  y2={MAP_TOP + index * MAP_LANE_HEIGHT}
+                  stroke="var(--border)"
+                  strokeWidth={1}
+                  strokeDasharray="4 6"
+                  opacity={0.6}
+                />
+              ))}
+
+              {layout.lines.map((line) => {
+                const points = line.commits
+                  .map((hash) => layout.nodeByHash.get(hash))
+                  .filter((node): node is MapNode => node !== undefined)
+                  .sort((left, right) => left.x - right.x);
+                if (points.length < 2) return null;
+                const path = points
+                  .map((node, index) => `${index === 0 ? "M" : "L"} ${node.x} ${node.y}`)
+                  .join(" ");
+                return (
+                  <g key={line.key}>
+                    <path
+                      d={path}
+                      fill="none"
+                      stroke={line.color}
+                      strokeWidth={11}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity={0.14}
+                    />
+                    <path
+                      d={path}
+                      fill="none"
+                      stroke={line.color}
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeDasharray={line.kind === "remote" ? "5 5" : undefined}
+                      opacity={0.9}
+                    />
+                  </g>
+                );
+              })}
+
+              {layout.edges.map((edge) => {
+                const from = layout.nodeByHash.get(edge.from);
+                const to = layout.nodeByHash.get(edge.to);
+                if (!from || !to) return null;
+                const middle = (from.x + to.x) / 2;
+                const path = `M ${from.x} ${from.y} C ${middle} ${from.y}, ${middle} ${to.y}, ${to.x} ${to.y}`;
+                return (
+                  <path
+                    key={`${edge.from}-${edge.to}`}
+                    d={path}
+                    fill="none"
+                    stroke={edge.color}
+                    strokeWidth={2}
+                    strokeDasharray={edge.kind === "merge" ? "4 4" : undefined}
+                    opacity={0.6}
+                  />
+                );
+              })}
+            </svg>
+
+            {layout.lines.map((line, index) => (
+              <div
+                key={`label-${line.key}`}
+                className="absolute flex items-center gap-2"
+                style={{
+                  left: 8,
+                  top: MAP_TOP + index * MAP_LANE_HEIGHT - 12,
+                  width: MAP_GUTTER - 28,
+                }}
+              >
+                <span
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: line.color }}
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium">{line.label}</p>
+                  <p className="text-muted-foreground text-[10px]">
+                    {t(LINE_KIND_KEYS[line.kind])} · {line.commits.length}
+                  </p>
+                </div>
+              </div>
+            ))}
+
+            {layout.nodes.map((node) => (
+              <button
+                key={`node-${node.commit.hash}`}
+                type="button"
+                onClick={() =>
+                  setSelected((previous) =>
+                    previous === node.commit.hash ? null : node.commit.hash
+                  )
+                }
+                className={cn(
+                  "focus-visible:ring-primary absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform hover:scale-125 focus-visible:ring-2 focus-visible:outline-none",
+                  selected === node.commit.hash &&
+                    "ring-primary ring-offset-background ring-2 ring-offset-2"
+                )}
+                style={{ left: node.x, top: node.y, width: 16, height: 16 }}
+                aria-label={`${node.commit.shortHash} ${node.commit.subject}`}
+                title={`${node.commit.shortHash} ${node.commit.subject}`}
+              >
+                <span
+                  className="block size-full rounded-full"
+                  style={{
+                    backgroundColor: node.isMerge ? "var(--background)" : node.color,
+                    border: `2px solid ${node.color}`,
+                    boxShadow: node.isFork ? `0 0 0 4px ${node.color}33` : undefined,
+                  }}
+                />
+              </button>
+            ))}
+
+            {layout.nodes.flatMap((node) =>
+              node.refs.map((ref, index) => (
+                <span
+                  key={`${node.commit.hash}-${ref.kind}-${ref.name}`}
+                  className={cn(
+                    "absolute -translate-x-1/2 -translate-y-full rounded-full border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap",
+                    ref.kind === "tag"
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                      : ref.kind === "remote"
+                        ? "border-border bg-muted/60 text-muted-foreground"
+                        : "border-primary/40 bg-primary/10 text-foreground"
+                  )}
+                  style={{ left: node.x, top: node.y - 12 - index * 19 }}
+                >
+                  {ref.kind === "tag" ? `◆ ${ref.name}` : ref.name}
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+      </section>
+
+      {selectedNode !== null && (
+        <section className="border-border bg-muted/30 rounded-md border px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
+              {t("agent-sync.history.selectedTitle")}
+            </span>
+            <span className="font-mono">{selectedNode.commit.shortHash}</span>
+            <span className="min-w-0 flex-1 truncate">{selectedNode.commit.subject}</span>
+            <span className="text-muted-foreground">
+              {relativeTime(
+                selectedNode.commit.timestamp,
+                language,
+                t("agent-sync.history.justNow")
+              )}
+            </span>
+          </div>
+          <div className="text-muted-foreground mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            <span>
+              {t("agent-sync.history.author")}: {selectedNode.commit.author}
+            </span>
+            <span>
+              {t("agent-sync.history.time")}: {formatTime(selectedNode.commit.timestamp, language)}
+            </span>
+            <span>
+              {t("agent-sync.history.parents")}: {selectedNode.commit.parents.length}
+            </span>
+            <span>
+              {selectedNode.refs.length > 0
+                ? selectedNode.refs.map((ref) => ref.name).join(", ")
+                : t("agent-sync.history.noRefs")}
+            </span>
+          </div>
+          <div className="text-muted-foreground mt-1 font-mono text-[10px] break-all">
+            {selectedNode.commit.hash}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
+
 type ParsedRef = {
   label: string;
   tone: Tone;
@@ -278,6 +747,8 @@ function relativeTime(seconds: number, language: string, justNow: string): strin
   return formatter.format(Math.round(delta), "second");
 }
 
+type HistoryView = "map" | "graph";
+
 export function HistoryTab() {
   const { t, language } = useAppTranslation();
   const { status, setTab } = useAgentSyncPage();
@@ -286,6 +757,7 @@ export function HistoryTab() {
   const repoPath = status.data?.repo.path ?? "";
   const head = status.data?.repo.head ?? "";
 
+  const [view, setView] = useState<HistoryView>("map");
   const [ticket, setTicket] = useState(0);
   const [commits, setCommits] = useState<GraphCommit[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -318,8 +790,8 @@ export function HistoryTab() {
     };
   }, [initialized, repoPath, head, ticket]);
 
-  const layout = useMemo(() => buildLayout(commits ?? []), [commits]);
-  const graphWidth = GRAPH_PADDING * 2 + layout.laneCount * LANE_WIDTH;
+  const graphLayout = useMemo(() => buildGraphLayout(commits ?? []), [commits]);
+  const graphWidth = GRAPH_PADDING * 2 + graphLayout.laneCount * LANE_WIDTH;
 
   const refresh = () => {
     setTicket((value) => value + 1);
@@ -343,7 +815,7 @@ export function HistoryTab() {
             )}
           </h2>
           <p className="text-muted-foreground text-xs">{t("agent-sync.history.description")}</p>
-          {commits !== null && commits.length > 0 && (
+          {commits !== null && commits.length > 0 && view === "graph" && (
             <div className="text-muted-foreground flex flex-wrap items-center gap-3 pt-1 text-[11px]">
               <span className="flex items-center gap-1.5">
                 <svg width={12} height={12} viewBox="0 0 12 12" aria-hidden>
@@ -382,10 +854,33 @@ export function HistoryTab() {
             </div>
           )}
         </div>
-        <Button variant="outline" size="sm" onClick={refresh} disabled={loading || status.loading}>
-          <RefreshCw className={loading || status.loading ? "animate-spin" : undefined} />
-          {loading ? t("agent-sync.loading") : t("agent-sync.refresh")}
-        </Button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="border-border inline-flex rounded-md border p-0.5">
+            <Button
+              variant={view === "map" ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => setView("map")}
+            >
+              {t("agent-sync.history.viewMap")}
+            </Button>
+            <Button
+              variant={view === "graph" ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => setView("graph")}
+            >
+              {t("agent-sync.history.viewGraph")}
+            </Button>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={refresh}
+            disabled={loading || status.loading}
+          >
+            <RefreshCw className={loading || status.loading ? "animate-spin" : undefined} />
+            {loading ? t("agent-sync.loading") : t("agent-sync.refresh")}
+          </Button>
+        </div>
       </section>
 
       {showStatusLoading && (
@@ -460,56 +955,66 @@ export function HistoryTab() {
         </section>
       )}
 
-      {initialized && error === null && commits !== null && commits.length > 0 && (
-        <section className="bg-card shadow-soft rounded-lg border p-2">
-          {commits.length === 1 && (
-            <p className="text-muted-foreground px-2 py-1 text-xs">
-              {t("agent-sync.history.singleCommit")}
-            </p>
-          )}
-          <ol className="m-0 list-none p-0">
-            {layout.rows.map((row) => (
-              <li
-                key={row.commit.hash}
-                className="hover:bg-accent/30 border-border/60 flex items-stretch gap-2 rounded-md border-b pr-2 last:border-b-0"
-              >
-                <GraphCell row={row} width={graphWidth} />
-                <div className="min-w-0 flex-1 py-1.5">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    {row.commit.refs.map((ref) => {
-                      const parsed = parseRef(ref);
-                      return (
-                        <ToneBadge key={ref} tone={parsed.tone} className="font-mono">
-                          {parsed.label}
-                        </ToneBadge>
-                      );
-                    })}
-                    <span className="text-muted-foreground font-mono text-xs">
-                      {row.commit.shortHash}
-                    </span>
-                    <span
-                      className="text-muted-foreground ml-auto shrink-0 text-xs"
-                      title={formatTime(row.commit.timestamp, language)}
+      {initialized &&
+        error === null &&
+        commits !== null &&
+        commits.length > 0 &&
+        view === "map" && <BranchMap commits={commits} language={language} />}
+
+      {initialized &&
+        error === null &&
+        commits !== null &&
+        commits.length > 0 &&
+        view === "graph" && (
+          <section className="bg-card shadow-soft rounded-lg border p-2">
+            {commits.length === 1 && (
+              <p className="text-muted-foreground px-2 py-1 text-xs">
+                {t("agent-sync.history.singleCommit")}
+              </p>
+            )}
+            <ol className="m-0 list-none p-0">
+              {graphLayout.rows.map((row) => (
+                <li
+                  key={row.commit.hash}
+                  className="hover:bg-accent/30 border-border/60 flex items-stretch gap-2 rounded-md border-b pr-2 last:border-b-0"
+                >
+                  <GraphCell row={row} width={graphWidth} />
+                  <div className="min-w-0 flex-1 py-1.5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      {row.commit.refs.map((ref) => {
+                        const parsed = parseRef(ref);
+                        return (
+                          <ToneBadge key={ref} tone={parsed.tone} className="font-mono">
+                            {parsed.label}
+                          </ToneBadge>
+                        );
+                      })}
+                      <span className="text-muted-foreground font-mono text-xs">
+                        {row.commit.shortHash}
+                      </span>
+                      <span
+                        className="text-muted-foreground ml-auto shrink-0 text-xs"
+                        title={formatTime(row.commit.timestamp, language)}
+                      >
+                        {relativeTime(
+                          row.commit.timestamp,
+                          language,
+                          t("agent-sync.history.justNow")
+                        )}
+                      </span>
+                    </div>
+                    <p
+                      className="truncate text-sm"
+                      title={`${row.commit.subject} — ${row.commit.author}`}
                     >
-                      {relativeTime(
-                        row.commit.timestamp,
-                        language,
-                        t("agent-sync.history.justNow")
-                      )}
-                    </span>
+                      {row.commit.subject || "—"}
+                    </p>
                   </div>
-                  <p
-                    className="truncate text-sm"
-                    title={`${row.commit.subject} — ${row.commit.author}`}
-                  >
-                    {row.commit.subject || "—"}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
     </div>
   );
 }
