@@ -16,20 +16,48 @@ survives switching tabs. The decision tab uses the same list/inspector layout fo
 candidates. The **Project assets** tab is the same workspace over one project
 store, and its status card adds the project branch's push action.
 
-The **History** tab is read-only and has three views. **Asset flow** (the
-default) parses every commit subject — `meta(<kind>/<id>)`,
-`<kind>(<id>): publish (v…)`, `fork[<source>](…)`, `merge[<source>](…)` — and
-groups the commits by asset, one row per asset. Arcs connect the nodes that
-correspond: a metadata bump to the publish of that version, and a fork or merge
-to the source branch's publish of the same version. **Branch map** lays the
-history out horizontally: every branch is its own coloured ribbon, a fork grows
-out of its parent ribbon as a curve, a merge joins one ribbon back into another,
-tags are diamond markers and every ref is a badge on its commit. **Git graph**
-is the classic vertical lane view — one row per commit with `--date-order`, a
-ring for a merge and a halo for a fork. Clicking a commit in any view opens its
-hash, subject, parsed meaning, author, time and parents. No view checks out,
-reverts or cherry-picks, so the repository is only read. An uninitialized
-repository, an empty one and a load failure each get their own empty state.
+The **History** tab draws the whole repository as one free-floating map, in its
+own visual language rather than as a git graph. The backend returns a flat
+`git log --all --date-order` list; the tab scatters every commit over a 2D field
+with a small deterministic force simulation — nodes repel each other, a commit is
+pulled toward its parents and toward the commits it corresponds to, and each
+history (the main store plus one per project branch) pulls its own commits into a
+loose region of one palette colour. There is no time axis and no lane: a commit's
+place on the map says nothing about when it happened, only which history it
+belongs to and what it is tied to. The same log always produces the same map. A
+legend strip names each history with its colour, refs, commit and asset counts and
+date range.
+
+Lines are drawn between commits, but as curves over the scattered field, never as
+lanes or elbows. A commit and its parent are joined in the history's colour — the
+thread that strings one branch together — and a parent edge that crosses into
+another history, which only a merge can produce, is drawn the same way in the
+source's colour. Commits that correspond without a parent link are joined by a
+dashed curve: a metadata bump to the publish it produced, and a fork or merge to
+the source branch's publish of the same version. Hovering a node brightens its
+own lines and fades the rest.
+
+Every subject is parsed (`meta(<kind>/<id>)`, `<kind>(<id>): publish (v…)`,
+`fork[<source>](…)`, `merge[<source>](…)`), and each node on the map is a labelled
+shape, not a bare dot. The event decides the silhouette — a release is a rounded
+lozenge, a metadata commit a squarer one, a fork a pointed banner, a merge
+notched at both ends, an initialization a soft square — and the shape is a
+borderless tint of the history's colour, so it melts into the field and its
+lines instead of sitting on them like a card. Inside, a short action word in the
+history's colour (`Metadata`, `Publish`, `Fork`, `Merge`, `Initialize`) is
+followed by the thing it touched and its version (`skill/foo · v3`), and the
+event's marker keeps its own encoding (a filled dot for a publish, a hollow dot
+for metadata, a diamond for a fork, a ring for a merge, a square for an
+initialization), so the map reads without hovering. A fuller card appears beside
+the node under the pointer or the selected node, so a large map never draws every
+card at once. A related commit on the card carries a chip that jumps to the other
+end — it clears the filters if needed, scrolls the map to it and flashes it.
+Clicking a card expands its full hash, raw subject, author, absolute and relative
+time, parents, refs and related commits. The toolbar searches subjects, ids,
+hashes and authors, filters by kind, hides metadata-only commits and shows how
+many commits survive; the map scrolls in both directions. Nothing checks out,
+reverts or cherry-picks. An uninitialized repository, an empty one, a load
+failure and a single-commit repository each get their own state.
 
 File rows are previewable in both places. An asset's file row opens a dialog
 with the file content and its committed diff; a decision candidate's change or
@@ -329,7 +357,7 @@ objects keep their own `create`/`update`/`noop` action.
   entry, no ledger target, no false "installed";
 - a managed region (`.cursorrules`, a legacy rules file) is planned as the
   union of the assets already installed into that `(agent, scope, project,
-  file)` plus the new selection. Installing C after A+B rewrites A+B+C; every
+file)` plus the new selection. Installing C after A+B rewrites A+B+C; every
   contributor's ledger digest follows the merged region.
 
 `meta.supportedAgents` (empty = all) is the first filter, followed by the
@@ -558,14 +586,15 @@ this asset come from" without rescanning to rediscover it.
 `global.local.json` is machine-local and is never committed. It is written
 atomically and only accepts schema 3; a missing file falls back to the defaults,
 while a present file that cannot be parsed (including an older shape or schema
-1) is reported as an error and left in place, never silently defaulted or
-migrated. Its `projects` list is the registry the project tab edits; each record
-carries the project `branch` and, once the store exists, its `worktreePath`.
-Each registered project also gets a record at
-`<data dir>/agent-sync/projects/<id>.local.json` with its immutable id and
-root; nothing is written into the project directory until an install actually
-targets it. Removing a project deletes that record but leaves the project's
-files, worktree and branch alone (TODO).
+
+1. is reported as an error and left in place, never silently defaulted or
+   migrated. Its `projects` list is the registry the project tab edits; each record
+   carries the project `branch` and, once the store exists, its `worktreePath`.
+   Each registered project also gets a record at
+   `<data dir>/agent-sync/projects/<id>.local.json` with its immutable id and
+   root; nothing is written into the project directory until an install actually
+   targets it. Removing a project deletes that record but leaves the project's
+   files, worktree and branch alone (TODO).
 
 ## Security
 

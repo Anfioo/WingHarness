@@ -117,7 +117,7 @@ function AiConfigContent() {
             <CheckTab />
           </TabsContent>
 
-          <TabsContent value="history" className="min-h-0 flex-1 overflow-y-auto">
+          <TabsContent value="history" className="flex min-h-0 flex-1 flex-col">
             <HistoryTab />
           </TabsContent>
         </Tabs>
