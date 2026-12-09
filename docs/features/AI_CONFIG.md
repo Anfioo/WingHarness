@@ -3,8 +3,9 @@
 The AI config sync page keeps this machine's AI tool assets — skills, MCP
 server definitions and subagents — in one git repository, and installs assets
 from that repository into the agent tools installed here. The page is at
-`/ai-config` (sidebar: **AI config sync**) and has six tabs: **Assets**,
-**Install**, **Projects**, **Decision**, **Installed** and **Check report**.
+`/ai-config` (sidebar: **AI config sync**) and has eight tabs: **Assets**,
+**Install**, **Projects**, **Project assets**, **Decision**, **Installed**,
+**Check report** and **History**.
 
 The assets tab is a workspace: a searchable asset list on the left and an
 inspector on the right. The inspector carries the publish, install and
@@ -14,6 +15,14 @@ source's assets, reviews the preflight plan and installs; its selection
 survives switching tabs. The decision tab uses the same list/inspector layout for scan
 candidates. The **Project assets** tab is the same workspace over one project
 store, and its status card adds the project branch's push action.
+
+The **History** tab renders the repository's `git log --all --date-order` as a
+read-only commit graph: every commit is a node with its short hash, subject,
+relative time and branch/tag badges, and SVG lanes connect each node to its
+parents. A merge commit is drawn as a ring (several incoming lanes) and a fork
+commit with a halo (several children); the tab never checks out, reverts or
+cherry-picks, so the repository is only read. An uninitialized repository, an
+empty one and a load failure each get their own empty state.
 
 File rows are previewable in both places. An asset's file row opens a dialog
 with the file content and its committed diff; a decision candidate's change or

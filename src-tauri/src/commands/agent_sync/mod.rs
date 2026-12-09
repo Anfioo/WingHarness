@@ -24,6 +24,7 @@ use agent_sync_core::assets::{
     SupportedAgentsOutcome, SyncOutcome, UninstallOutcome, UninstallRequest,
 };
 use agent_sync_core::model::{AgentId, Scope};
+use agent_sync_core::store::git::GraphCommit;
 use serde::Serialize;
 use tauri::{Emitter, State};
 
@@ -309,6 +310,23 @@ fn assets_impl(dir: &Path) -> Result<Vec<AssetSummary>, AgentSyncError> {
     // An import writes working-tree metadata at `0.0.0`, so the list derives
     // the unpublished state from the metadata itself instead of counting drafts.
     assets::meta::list_summaries(&store_root(dir))
+}
+
+/// The global store's commit graph, newest first by commit date. Read-only.
+fn history_impl(dir: &Path, limit: usize) -> Result<Vec<GraphCommit>, AgentSyncError> {
+    let store = store_root(dir);
+    if !store.join(".git").exists() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoNotInitialized,
+            "the repository has not been initialized yet",
+        ));
+    }
+    agent_sync_core::store::git::log_graph(&store, limit).map_err(|error| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::Internal,
+            format!("cannot read the repository history: {error}"),
+        )
+    })
 }
 
 /// Run the scan and record where each asset was found in the machine-local
@@ -1180,6 +1198,16 @@ pub async fn agent_sync_status(
     state: State<'_, AgentSyncState>,
 ) -> Result<AgentSyncStatus, AgentSyncError> {
     run_blocking(&state, status_impl).await
+}
+
+/// Reads the store repository's commit graph for the History tab.
+#[tauri::command]
+pub async fn agent_sync_history(
+    limit: Option<u32>,
+    state: State<'_, AgentSyncState>,
+) -> Result<Vec<GraphCommit>, AgentSyncError> {
+    let limit = limit.unwrap_or(200).clamp(1, 1000) as usize;
+    run_blocking(&state, move |dir| history_impl(dir, limit)).await
 }
 
 #[tauri::command]

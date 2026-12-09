@@ -28,6 +28,7 @@ const COMMANDS: &[&str] = &[
     "agent_sync_asset_detail",
     "agent_sync_assets",
     "agent_sync_check",
+    "agent_sync_history",
     "agent_sync_init",
     "agent_sync_install",
     "agent_sync_install_plan",

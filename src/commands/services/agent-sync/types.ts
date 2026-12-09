@@ -360,6 +360,20 @@ export type CommitSummary = {
   at: number;
 };
 
+/** One node of the store repository's commit graph. */
+export type GraphCommit = {
+  hash: string;
+  /** The seven-character abbreviation the history list shows. */
+  shortHash: string;
+  parents: string[];
+  author: string;
+  /** Unix seconds. */
+  timestamp: number;
+  /** `%D` decorations: `HEAD -> main`, `tag: v1.2.3`, `origin/main`, … */
+  refs: string[];
+  subject: string;
+};
+
 export type AssetDetail = {
   meta: AssetMeta;
   files: AssetFile[];

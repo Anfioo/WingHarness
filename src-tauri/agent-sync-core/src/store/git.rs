@@ -4,6 +4,8 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
+use serde::Serialize;
+
 use crate::error::{Error, Result};
 
 /// Local git operations touch nothing but the disk, so anything this slow is
@@ -786,6 +788,107 @@ pub fn log_paths(
     Ok(commits)
 }
 
+/// One commit of the store's graph log, as the History tab renders it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphCommit {
+    pub hash: String,
+    pub short_hash: String,
+    pub parents: Vec<String>,
+    pub author: String,
+    pub timestamp: i64,
+    /// `%D` decorations: `HEAD -> main`, `tag: v1.2.3`, `origin/main`, …
+    pub refs: Vec<String>,
+    pub subject: String,
+}
+
+/// Every reachable commit, newest first by commit date, with its parents and
+/// ref decorations. Read-only: this is what the History tab draws.
+///
+/// A freshly initialized store has no commit yet, and git refuses to walk an
+/// unborn HEAD; that is an empty history, not a failure.
+pub fn log_graph(root: &Path, limit: usize) -> Result<Vec<GraphCommit>> {
+    let limit = limit.max(1).to_string();
+    let format = "--format=%H%x1f%P%x1f%an%x1f%at%x1f%D%x1f%s%x1e";
+    let output = match run_git(
+        root,
+        &[
+            "log",
+            "--all",
+            "--date-order",
+            "--no-color",
+            format,
+            "-n",
+            &limit,
+        ],
+    ) {
+        Ok(output) => output,
+        Err(error) => {
+            if root.join(".git").exists() && rev_parse(root, "HEAD").is_err() {
+                return Ok(Vec::new());
+            }
+            return Err(error);
+        }
+    };
+    Ok(parse_log_graph(&output))
+}
+
+/// Parse the `%x1e`-separated, `%x1f`-delimited output of `git log`.
+fn parse_log_graph(text: &str) -> Vec<GraphCommit> {
+    let mut commits = Vec::new();
+    for record in text.split('\u{1e}') {
+        // Git appends a newline after each `%x1e`, so every record but the
+        // first starts with one.
+        let record = record.trim_start_matches(['\n', '\r']);
+        if record.is_empty() {
+            continue;
+        }
+        let mut fields = record.splitn(6, '\u{1f}');
+        let (
+            Some(hash),
+            Some(parents),
+            Some(author),
+            Some(at),
+            Some(refs),
+            Some(subject),
+        ) = (
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+        )
+        else {
+            continue;
+        };
+        let hash = hash.trim();
+        if hash.is_empty() {
+            continue;
+        }
+        commits.push(GraphCommit {
+            hash: hash.to_string(),
+            short_hash: hash.chars().take(7).collect(),
+            parents: parents.split_whitespace().map(str::to_string).collect(),
+            author: author.to_string(),
+            timestamp: at.trim().parse().unwrap_or(0),
+            refs: parse_refs(refs),
+            subject: subject.to_string(),
+        });
+    }
+    commits
+}
+
+/// `%D` lists decorations as comma-separated entries; an empty field means the
+/// commit carries no ref.
+fn parse_refs(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
 /// Reset the index to `rev` while keeping the working tree: the abort path for
 /// a metadata commit that was not pushed yet.
 pub fn reset_mixed_to(root: &Path, rev: &str) -> Result<()> {
@@ -978,5 +1081,59 @@ mod tests {
         assert!(!is_transient_git_failure(
             "git push origin -- main failed: ! [rejected] main -> main (fetch first)"
         ));
+    }
+
+    #[test]
+    fn parses_a_single_parent_commit() {
+        let raw = "abc123def456\u{1f}parent1\u{1f}Ada\u{1f}1700000000\u{1f}HEAD -> main\u{1f}skill(shadcn): publish (v0.0.1)\u{1e}";
+        let commits = parse_log_graph(raw);
+        assert_eq!(commits.len(), 1);
+        let commit = &commits[0];
+        assert_eq!(commit.hash, "abc123def456");
+        assert_eq!(commit.short_hash, "abc123d");
+        assert_eq!(commit.parents, vec!["parent1"]);
+        assert_eq!(commit.author, "Ada");
+        assert_eq!(commit.timestamp, 1_700_000_000);
+        assert_eq!(commit.refs, vec!["HEAD -> main"]);
+        assert_eq!(commit.subject, "skill(shadcn): publish (v0.0.1)");
+    }
+
+    #[test]
+    fn parses_multiple_parents_and_refs() {
+        let raw = "merge123\u{1f}left123 right456\u{1f}Bob\u{1f}1700000100\u{1f}HEAD -> main, tag: v1.2.3, origin/main\u{1f}merge branch\u{1e}";
+        let commits = parse_log_graph(raw);
+        assert_eq!(commits.len(), 1);
+        assert_eq!(commits[0].parents, vec!["left123", "right456"]);
+        assert_eq!(
+            commits[0].refs,
+            vec!["HEAD -> main", "tag: v1.2.3", "origin/main"]
+        );
+    }
+
+    #[test]
+    fn parses_a_commit_without_refs_or_parents() {
+        let raw = "root123\u{1f}\u{1f}Ada\u{1f}1700000200\u{1f}\u{1f}chore: initialize agent-sync store\u{1e}";
+        let commits = parse_log_graph(raw);
+        assert_eq!(commits.len(), 1);
+        assert!(commits[0].parents.is_empty());
+        assert!(commits[0].refs.is_empty());
+        assert_eq!(commits[0].subject, "chore: initialize agent-sync store");
+    }
+
+    #[test]
+    fn parses_multiple_records() {
+        let raw = "newest\u{1f}older\u{1f}Ada\u{1f}1700000300\u{1f}\u{1f}second\u{1e}\nolder\u{1f}\u{1f}Ada\u{1f}1700000100\u{1f}\u{1f}first\u{1e}\n";
+        let commits = parse_log_graph(raw);
+        assert_eq!(commits.len(), 2);
+        assert_eq!(commits[0].hash, "newest");
+        assert_eq!(commits[0].subject, "second");
+        assert_eq!(commits[1].hash, "older");
+        assert_eq!(commits[1].subject, "first");
+    }
+
+    #[test]
+    fn parses_empty_output_as_no_commits() {
+        assert!(parse_log_graph("").is_empty());
+        assert!(parse_log_graph("\n").is_empty());
     }
 }

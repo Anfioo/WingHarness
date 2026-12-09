@@ -15,6 +15,7 @@ import type {
   AssetSummary,
   CheckReport,
   ForkOutcome,
+  GraphCommit,
   InstallOutcome,
   InstallPlan,
   InstallRequest,
@@ -45,6 +46,13 @@ export const AGENT_SYNC_SYNC_EVENT = "agent-sync:sync";
 /** Repository status, the local state and the last check report. */
 export function agentSyncStatus(): Promise<AgentSyncStatus> {
   return invokeCommand<Record<string, never>, AgentSyncStatus>("agent_sync_status", {});
+}
+
+/** The store repository's commit graph, newest first. Read-only. */
+export function agentSyncHistory(limit?: number): Promise<GraphCommit[]> {
+  return invokeCommand<{ limit: number | null }, GraphCommit[]>("agent_sync_history", {
+    limit: limit ?? null,
+  });
 }
 
 /** Initializes or clones the global repository. */

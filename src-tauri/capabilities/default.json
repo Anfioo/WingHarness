@@ -74,6 +74,7 @@
     "allow-agent-sync-asset-detail",
     "allow-agent-sync-assets",
     "allow-agent-sync-check",
+    "allow-agent-sync-history",
     "allow-agent-sync-init",
     "allow-agent-sync-install",
     "allow-agent-sync-install-plan",

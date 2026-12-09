@@ -38,6 +38,7 @@ const agentSync = {
     decision: "Decision",
     uninstall: "Installed",
     check: "Check report",
+    history: "History",
   },
   uninstallTab: {
     title: "Installed assets",
@@ -287,6 +288,23 @@ const agentSync = {
     noScanned: "No files scanned.",
     showIgnored: "Show ignored paths ({{count}})",
     showScanned: "Show scanned paths ({{count}})",
+  },
+  history: {
+    title: "Repository history",
+    description:
+      "Every commit in the store repository, with branch, tag and merge lanes. Read-only.",
+    loading: "Loading the repository history…",
+    uninitialized:
+      "The repository has not been initialized yet. Create or clone one in the Assets tab.",
+    openAssets: "Open the Assets tab",
+    loadFailed: "Could not load the repository history.",
+    emptyRepo: "The repository has no commits yet. Publish an asset to start its history.",
+    commitCount: "Commits: {{count}}",
+    singleCommit: "The repository has a single commit so far, so its graph has no lanes.",
+    justNow: "just now",
+    legendCommit: "Commit",
+    legendMerge: "Merge commit",
+    legendFork: "Fork commit",
   },
   install: {
     title: "Install",
