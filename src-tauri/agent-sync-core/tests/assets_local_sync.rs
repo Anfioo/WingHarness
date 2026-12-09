@@ -668,6 +668,103 @@ fn mcp_json_install_merges_managed_keys_and_preserves_unknown_ones() {
 }
 
 #[test]
+fn mcp_opencode_jsonc_install_uses_dot_opencode_and_preserves_comments() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = new_repo(temp.path());
+    write_asset(
+        &root,
+        AssetKind::Mcp,
+        "github",
+        &[(
+            "github.toml",
+            b"name = \"github\"\ncommand = \"npx\"\nargs = [\"-y\", \"server-github\"]\n[env]\n",
+        )],
+        &["opencode"],
+    );
+    let project = temp.path().join("project");
+    let config = project.join(".opencode/opencode.jsonc");
+    fs::create_dir_all(config.parent().unwrap()).unwrap();
+    fs::write(
+        &config,
+        "{\n  // keep this comment\n  \"model\": \"anthropic/claude-sonnet-4-5\",\n  \"mcp\": {\n    \"timeout\": { \"startup\": 45000 },\n    \"servers\": {\n      // keep this one too\n      \"hand\": {\n        \"type\": \"local\",\n        \"command\": [\"bun\", \"x\", \"hand\"],\n      },\n    },\n  },\n}\n",
+    )
+    .unwrap();
+    let state = state_root(temp.path());
+
+    let plan = install::plan_install_with_ledger(
+        &root,
+        &state,
+        &selection_mcp(&["github"]),
+        &targets(&["opencode"]),
+        Some(&project),
+        &[],
+        Some("proj-1"),
+    )
+    .unwrap();
+    assert_eq!(plan.mcp_writes.len(), 1, "{:?}", plan.mcp_writes);
+    assert_eq!(Path::new(&plan.mcp_writes[0].path), config.as_path());
+
+    let mut ledger = local::default_global();
+    let manifest_root = state.join("projects").join("proj-1");
+    let outcome = install::apply_install_in(
+        &root,
+        &state,
+        &manifest_root,
+        &plan,
+        &mut ledger,
+        "global",
+        "",
+        None,
+    )
+    .unwrap();
+    assert!(outcome.blocked.is_empty(), "{:?}", outcome.blocked);
+    assert!(outcome.warnings.is_empty(), "{:?}", outcome.warnings);
+
+    let written = fs::read_to_string(&config).unwrap();
+    assert!(written.contains("// keep this comment"), "{written}");
+    assert!(written.contains("// keep this one too"), "{written}");
+    assert!(written.contains("\"model\""), "{written}");
+    assert!(written.contains("\"hand\""), "{written}");
+    assert!(written.contains("\"github\""), "{written}");
+    assert!(written.contains("server-github"), "{written}");
+    assert!(written.contains("\"timeout\""), "{written}");
+    assert!(written.contains("45000"), "{written}");
+    // The command array is emitted multi-line, matching `opencode mcp add`.
+    assert!(
+        written.contains(
+            "      \"github\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"npx\",\n"
+        ),
+        "{written}"
+    );
+    assert!(!written.contains("[\"npx\""), "{written}");
+    assert!(
+        config.with_extension("jsonc.bak").is_file(),
+        "a shared config must be backed up before a rewrite"
+    );
+
+    let outcome = agent_sync_core::assets::uninstall::uninstall(
+        &root,
+        &state,
+        &UninstallRequest {
+            selection: selection_mcp(&["github"]),
+            mode: UninstallMode::Normal,
+            source: None,
+        },
+        &mut ledger,
+    )
+    .unwrap();
+    assert!(outcome.blocked.is_empty(), "{:?}", outcome.blocked);
+    let after = fs::read_to_string(&config).unwrap();
+    assert!(after.contains("// keep this comment"), "{after}");
+    assert!(after.contains("// keep this one too"), "{after}");
+    assert!(after.contains("\"model\""), "{after}");
+    assert!(after.contains("\"hand\""), "{after}");
+    assert!(after.contains("\"timeout\""), "{after}");
+    assert!(after.contains("45000"), "{after}");
+    assert!(!after.contains("\"github\""), "{after}");
+}
+
+#[test]
 fn mcp_toml_install_preserves_unknown_tables_and_keys() {
     let temp = tempfile::tempdir().unwrap();
     let root = new_repo(temp.path());

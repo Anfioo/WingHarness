@@ -727,9 +727,13 @@ fn bearer_env_var_from_opencode_headers(
 
 fn read_managed_servers(target: &McpTarget) -> Result<BTreeMap<String, serde_json::Value>> {
     match &target.format {
-        McpConfigFormat::Json { servers_key } | McpConfigFormat::OpenCodeJson { servers_key } => {
-            read_managed_json_object(&target.path, servers_key)
+        McpConfigFormat::Json { servers_key } => {
+            read_managed_json_object(&target.path, &[servers_key])
         }
+        McpConfigFormat::OpenCodeJson {
+            container_key,
+            servers_key,
+        } => read_managed_json_object(&target.path, &[container_key, servers_key]),
         McpConfigFormat::TomlTables { table_prefix } => {
             read_toml_tables(&target.path, table_prefix)
         }
@@ -742,9 +746,13 @@ fn write_managed_servers(
     base: &Path,
 ) -> Result<()> {
     match &target.format {
-        McpConfigFormat::Json { servers_key } | McpConfigFormat::OpenCodeJson { servers_key } => {
-            write_managed_json_object(&target.path, servers_key, servers, base)
+        McpConfigFormat::Json { servers_key } => {
+            write_managed_json_object(&target.path, &[servers_key], servers, base)
         }
+        McpConfigFormat::OpenCodeJson {
+            container_key,
+            servers_key,
+        } => write_managed_json_object(&target.path, &[container_key, servers_key], servers, base),
         McpConfigFormat::TomlTables { table_prefix } => {
             write_toml_tables(&target.path, table_prefix, servers, base)
         }
@@ -754,7 +762,9 @@ fn write_managed_servers(
 fn read_top_level_json(path: &Path) -> Result<serde_json::Map<String, serde_json::Value>> {
     match std::fs::read_to_string(path) {
         Ok(raw) => {
-            let value: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
+            // OpenCode's shared config is JSONC; the tolerant parser is used for
+            // every JSON config, so comments and trailing commas are accepted.
+            let value: serde_json::Value = crate::jsonc::parse_value(&raw).map_err(|e| {
                 Error::FrontmatterParse(format!("{}: invalid JSON: {e}", path.display()))
             })?;
             match value {
@@ -773,19 +783,29 @@ fn read_top_level_json(path: &Path) -> Result<serde_json::Map<String, serde_json
     }
 }
 
-fn read_managed_json_object(path: &Path, key: &str) -> Result<BTreeMap<String, serde_json::Value>> {
+fn read_managed_json_object(
+    path: &Path,
+    keys: &[&str],
+) -> Result<BTreeMap<String, serde_json::Value>> {
     let top = read_top_level_json(path)?;
-    match top.get(key) {
-        Some(serde_json::Value::Object(inner)) => {
-            Ok(inner.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+    let mut current = &top;
+    for key in keys {
+        match current.get(*key) {
+            None => return Ok(BTreeMap::new()),
+            Some(serde_json::Value::Object(next)) => current = next,
+            Some(other) => {
+                return Err(Error::FrontmatterParse(format!(
+                    "{}: {key:?} is {}, not a JSON object — refusing to merge MCP servers into it",
+                    path.display(),
+                    json_type_name(other)
+                )));
+            }
         }
-        None => Ok(BTreeMap::new()),
-        Some(other) => Err(Error::FrontmatterParse(format!(
-            "{}: {key:?} is {}, not a JSON object — refusing to merge MCP servers into it",
-            path.display(),
-            json_type_name(other)
-        ))),
     }
+    Ok(current
+        .iter()
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect())
 }
 
 fn json_type_name(v: &serde_json::Value) -> &'static str {
@@ -801,7 +821,7 @@ fn json_type_name(v: &serde_json::Value) -> &'static str {
 
 fn write_managed_json_object(
     path: &Path,
-    key: &str,
+    keys: &[&str],
     object: &BTreeMap<String, serde_json::Value>,
     base: &Path,
 ) -> Result<()> {
@@ -813,11 +833,45 @@ fn write_managed_json_object(
     let mut top = read_top_level_json(&target)?;
     let inner: serde_json::Map<String, serde_json::Value> =
         object.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-    top.insert(key.to_string(), serde_json::Value::Object(inner));
-    let mut text = serde_json::to_string_pretty(&serde_json::Value::Object(top))
+    let value = serde_json::Value::Object(inner);
+    insert_json_path(&mut top, keys, value.clone())?;
+    let pretty = serde_json::to_string_pretty(&serde_json::Value::Object(top))
         .map_err(|e| Error::FrontmatterParse(e.to_string()))?;
-    text.push('\n');
+    // Keep comments, indentation and key order by rewriting the managed object
+    // entry by entry; a document that cannot be followed is reformatted.
+    let mut text = std::fs::read_to_string(&target)
+        .ok()
+        .and_then(|raw| crate::jsonc::splice_object_entries(&raw, keys, object))
+        .unwrap_or(pretty);
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
     writer::write_atomic(base, &target, &text, 0o600)
+}
+
+/// Insert `value` at `keys`, creating missing intermediate objects.
+fn insert_json_path(
+    top: &mut serde_json::Map<String, serde_json::Value>,
+    keys: &[&str],
+    value: serde_json::Value,
+) -> Result<()> {
+    let Some((last, parents)) = keys.split_last() else {
+        return Err(Error::FrontmatterParse("empty JSON key path".to_string()));
+    };
+    let mut current = top;
+    for key in parents {
+        let entry = current
+            .entry((*key).to_string())
+            .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()));
+        let serde_json::Value::Object(next) = entry else {
+            return Err(Error::FrontmatterParse(format!(
+                "{key:?} is not a JSON object"
+            )));
+        };
+        current = next;
+    }
+    current.insert((*last).to_string(), value);
+    Ok(())
 }
 
 fn read_toml_document(path: &Path) -> Result<DocumentMut> {
@@ -1314,10 +1368,13 @@ bearer_token_env_var = "GITHUB_PAT"
         let target = agent
             .mcp_target(Scope::Project, project.path())
             .expect("opencode project mcp");
-        assert!(target.path.ends_with("opencode.json"));
+        assert_eq!(target.path, project.path().join("opencode.json"));
         assert!(matches!(
             target.format,
-            McpConfigFormat::OpenCodeJson { servers_key: "mcp" }
+            McpConfigFormat::OpenCodeJson {
+                container_key: "mcp",
+                servers_key: "servers"
+            }
         ));
     }
 }

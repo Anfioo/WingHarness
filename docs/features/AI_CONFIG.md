@@ -99,6 +99,23 @@ The source bytes are copied verbatim on import; nothing is re-rendered.
 - MCP: the server entries of the agent tool's own configuration file; each
   server becomes one `mcp/<id>.toml`.
 
+OpenCode is the one agent with a JSONC config. Its shared file is
+`<project>/opencode.jsonc` (falling back to `opencode.json`, then
+`.opencode/opencode.jsonc`, then `.opencode/opencode.json`) for a project, and
+`$XDG_CONFIG_HOME/opencode/opencode.jsonc` (or `opencode.json`) globally. This
+matches `opencode mcp add`: the project root wins over `.opencode/`, `.jsonc`
+wins over `.json` within a directory, and when none exists the engine creates
+the root `<project>/opencode.json`. Servers live under `mcp.servers`, each as
+`{ "type": "local", "command": [cmd, ...args], "environment": { ... } }` (or
+`type: "remote"` with a `url`), with the command array written multi-line.
+Reads accept `//` and `/* */` comments and trailing commas. A write rewrites
+`mcp.servers` entry by entry, so unchanged entries keep their exact bytes and
+every comment — around `mcp`, inside `servers`, and between entries — plus
+`mcp`'s other keys (`timeout`, …), indentation and key order survive. The same
+tolerant parser is used for every JSON config; only OpenCode's files are
+spliced this way, and a document whose structure cannot be followed falls back
+to a pretty-printed rewrite.
+
 There is no separate draft area and no `.skillignore`. One app-side evaluator
 decides the publishable set for scan, check and publish:
 

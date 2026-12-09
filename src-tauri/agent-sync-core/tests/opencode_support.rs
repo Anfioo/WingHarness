@@ -25,12 +25,13 @@ fn item(kind: ItemKind, name: &str) -> Item {
     .unwrap()
 }
 
-/// OpenCode's layout (confirmed against its docs): global under
-/// `$XDG_CONFIG_HOME/opencode` (or `~/.config/opencode`), project skills/
-/// commands under `.opencode/`, rules in `AGENTS.md`, MCP in `opencode.json`
-/// with OpenCode's `type`/`command`-as-array shape. One test function so
-/// `HOME`/`XDG_CONFIG_HOME` env mutations don't race other tests in this
-/// binary.
+/// OpenCode's layout (confirmed against its CLI): global under
+/// `$XDG_CONFIG_HOME/opencode` (or `~/.config/opencode`), project skills and
+/// commands under `.opencode/`, rules in `AGENTS.md`, MCP in the project root's
+/// `opencode.jsonc`/`opencode.json` (root wins over `.opencode/`, `.jsonc` over
+/// `.json`, default root `opencode.json`) with OpenCode's
+/// `type`/`command`-as-array shape. One test function so `HOME`/
+/// `XDG_CONFIG_HOME` env mutations don't race other tests in this binary.
 #[test]
 fn opencode_materialize_and_reconcile() {
     let home = tempfile::tempdir().unwrap();
@@ -123,25 +124,35 @@ fn opencode_materialize_and_reconcile() {
     let plan = plan_mcp(&agent, &store, Scope::Project, project.path()).unwrap();
     apply_mcp(&agent, &store, &plan, Scope::Project, project.path()).unwrap();
 
+    // With no config present the CLI's default is the project root's
+    // `opencode.json`.
     let raw = std::fs::read_to_string(project.path().join("opencode.json")).unwrap();
     let value: serde_json::Value = serde_json::from_str(&raw).unwrap();
-    assert_eq!(value["mcp"]["playwright"]["type"], "local");
+    assert_eq!(value["mcp"]["servers"]["playwright"]["type"], "local");
     assert_eq!(
-        value["mcp"]["playwright"]["command"],
+        value["mcp"]["servers"]["playwright"]["command"],
         serde_json::json!(["npx", "-y", "@playwright/mcp@latest"])
     );
 
-    // Hand-add an OpenCode-native MCP entry and reconcile it back.
+    // Hand-add an OpenCode-native MCP entry in a root JSONC file and reconcile
+    // it back. A root `.jsonc` wins over the root `.json` the CLI just created.
+    // The comment, trailing comma and the `https://` inside a string must all
+    // parse without truncating the string.
+    std::fs::remove_file(project.path().join("opencode.json")).unwrap();
     std::fs::write(
-        project.path().join("opencode.json"),
+        project.path().join("opencode.jsonc"),
         r#"{
+  // hand-written OpenCode config
+  "$schema": "https://opencode.ai/config.json",
   "model": "anthropic/claude-sonnet-4-5",
   "mcp": {
-    "hand-mcp": {
-      "type": "local",
-      "command": ["bun", "x", "hand-mcp"]
-    }
-  }
+    "servers": {
+      "hand-mcp": {
+        "type": "local",
+        "command": ["bun", "x", "hand-mcp"],
+      },
+    },
+  },
 }"#,
     )
     .unwrap();
@@ -180,4 +191,31 @@ fn opencode_materialize_and_reconcile() {
     );
     let raw = std::fs::read_to_string(&global_mcp).unwrap();
     assert!(raw.contains("xdg-only"), "{raw}");
+
+    // An existing global `.jsonc` wins over `opencode.json`, and a write keeps
+    // its comment and other top-level keys intact.
+    let global_jsonc = xdg.join("opencode/opencode.jsonc");
+    std::fs::write(
+        &global_jsonc,
+        "{\n  // global comment\n  \"model\": \"anthropic/claude-sonnet-4-5\"\n}\n",
+    )
+    .unwrap();
+    store
+        .save_mcp_server(
+            &McpServer::new(
+                "jsonc-global".to_string(),
+                "npx".to_string(),
+                vec!["-y".to_string(), "jsonc-tool".to_string()],
+                BTreeMap::new(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let plan = plan_mcp(&agent, &store, Scope::Global, project.path()).unwrap();
+    apply_mcp(&agent, &store, &plan, Scope::Global, project.path()).unwrap();
+    let raw = std::fs::read_to_string(&global_jsonc).unwrap();
+    assert!(raw.contains("// global comment"), "{raw}");
+    assert!(raw.contains("\"model\""), "{raw}");
+    assert!(raw.contains("\"servers\""), "{raw}");
+    assert!(raw.contains("jsonc-global"), "{raw}");
 }

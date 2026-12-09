@@ -78,6 +78,19 @@ schema 1 或缺少文件索引的元数据会被明确报错拒绝，而不是�
 - MCP：agent 工具自身配置文件里的服务器条目；每个服务器写成一个
   `mcp/<id>.toml`。
 
+OpenCode 是唯一使用 JSONC 配置的 agent。项目级共享文件是
+`<project>/opencode.jsonc`（依次回退到 `opencode.json`、
+`.opencode/opencode.jsonc`、`.opencode/opencode.json`），全局级是
+`$XDG_CONFIG_HOME/opencode/opencode.jsonc`（或 `opencode.json`）。这与
+`opencode mcp add` 一致：项目根目录优先于 `.opencode/`，同一目录内 `.jsonc`
+优先于 `.json`；都不存在时新建根目录下的 `<project>/opencode.json`。服务器条目
+位于 `mcp.servers` 下，形如 `{ "type": "local", "command": [cmd, ...args],
+"environment": { ... } }`（远程为 `type: "remote"` 加 `url`），`command` 数组
+按 CLI 风格多行书写。读取时接受 `//`、`/* */` 注释与尾逗号。写入时逐条重写
+`mcp.servers`，未变化的条目保持原字节，`mcp` 内外及条目之间的注释、`mcp` 下的
+其他键（`timeout` 等）、缩进与键顺序都保持不变。所有 JSON 配置共用同一套容错
+解析，但只有 OpenCode 的文件按这种方式改写；结构无法跟随时回退为整体格式化重写。
+
 没有独立的草稿区，也没有 `.skillignore`。扫描、检查与发布共用应用侧的同一个判定器：
 
 1. 内置忽略（`.env`、`.env.*`、`*.pem`、`*.key`、`id_rsa*`、`.DS_Store`、
