@@ -16,16 +16,20 @@ survives switching tabs. The decision tab uses the same list/inspector layout fo
 candidates. The **Project assets** tab is the same workspace over one project
 store, and its status card adds the project branch's push action.
 
-The **History** tab is read-only and has two views. **Branch map** (the
-default) lays the history out horizontally: every branch is its own coloured
-ribbon, a fork grows out of its parent ribbon as a curve, a merge joins one
-ribbon back into another, tags are diamond markers and every ref is a badge on
-its commit. A summary counts branches, tags, merges and forks, and clicking a
-commit opens its hash, subject, author, time and parents. **Git graph** is the
-classic vertical lane view — one row per commit with `--date-order`, a ring for
-a merge and a halo for a fork. Neither view checks out, reverts or
-cherry-picks, so the repository is only read. An uninitialized repository, an
-empty one and a load failure each get their own empty state.
+The **History** tab is read-only and has three views. **Asset flow** (the
+default) parses every commit subject — `meta(<kind>/<id>)`,
+`<kind>(<id>): publish (v…)`, `fork[<source>](…)`, `merge[<source>](…)` — and
+groups the commits by asset, one row per asset. Arcs connect the nodes that
+correspond: a metadata bump to the publish of that version, and a fork or merge
+to the source branch's publish of the same version. **Branch map** lays the
+history out horizontally: every branch is its own coloured ribbon, a fork grows
+out of its parent ribbon as a curve, a merge joins one ribbon back into another,
+tags are diamond markers and every ref is a badge on its commit. **Git graph**
+is the classic vertical lane view — one row per commit with `--date-order`, a
+ring for a merge and a halo for a fork. Clicking a commit in any view opens its
+hash, subject, parsed meaning, author, time and parents. No view checks out,
+reverts or cherry-picks, so the repository is only read. An uninitialized
+repository, an empty one and a load failure each get their own empty state.
 
 File rows are previewable in both places. An asset's file row opens a dialog
 with the file content and its committed diff; a decision candidate's change or
