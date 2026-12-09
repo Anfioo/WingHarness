@@ -116,17 +116,31 @@ export function UninstallTab() {
     setDialogOpen(true);
   };
 
-  const statesFor = (entry: InstallMapEntry) =>
-    states.filter((state) =>
-      entry.targets.some(
+  // Several assets can share one config file, so a target's coordinates alone
+  // match every asset installed there. The state is narrowed to this asset
+  // first, then deduplicated by target coordinates in case the ledger itself
+  // recorded the same target twice.
+  const statesFor = (entry: InstallMapEntry) => {
+    const seen = new Set<string>();
+    const result: InstalledTargetState[] = [];
+    for (const state of states) {
+      if (state.assetType !== entry.assetType || state.assetId !== entry.assetId) continue;
+      const matches = entry.targets.some(
         (target) =>
           target.agent === state.agent &&
           target.scope === state.scope &&
           target.projectId === state.projectId &&
           target.path === state.path &&
           target.form === state.form
-      )
-    );
+      );
+      if (!matches) continue;
+      const key = `${state.agent}:${state.scope}:${state.projectId}:${state.path}:${state.form}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(state);
+    }
+    return result;
+  };
 
   const scopeLabel = (state: InstalledTargetState) => {
     if (state.scope === "global") return t("agent-sync.install.scopeGlobalShort");
@@ -138,6 +152,7 @@ export function UninstallTab() {
     const key = assetKey(entry.assetType, entry.assetId);
     const checked = selected.has(key);
     const inputId = `agent-sync-uninstall-${key.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+    const entryStates = statesFor(entry);
 
     return (
       <li key={key} className={cn("px-4 py-2.5", checked && "bg-destructive/5")}>
@@ -155,11 +170,11 @@ export function UninstallTab() {
               <span className="text-muted-foreground font-mono text-xs">{entry.version}</span>
             </label>
 
-            {statesFor(entry).length > 0 && (
+            {entryStates.length > 0 && (
               <ul className="space-y-1">
-                {statesFor(entry).map((state) => (
+                {entryStates.map((state) => (
                   <li
-                    key={`${state.agent}:${state.scope}:${state.projectId}:${state.path}`}
+                    key={`${state.assetType}:${state.assetId}:${state.agent}:${state.scope}:${state.projectId}:${state.path}:${state.form}`}
                     className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
                   >
                     <AgentChip agent={state.agent} />
