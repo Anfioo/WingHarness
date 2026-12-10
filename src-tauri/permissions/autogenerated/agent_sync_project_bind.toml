@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-sync-project-bind"
+description = "Enables the agent_sync_project_bind command without any pre-configured scope."
+commands.allow = ["agent_sync_project_bind"]
+
+[[permission]]
+identifier = "deny-agent-sync-project-bind"
+description = "Denies the agent_sync_project_bind command without any pre-configured scope."
+commands.deny = ["agent_sync_project_bind"]

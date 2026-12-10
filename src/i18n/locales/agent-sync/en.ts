@@ -54,11 +54,21 @@ const agentSync = {
   project: {
     title: "Project registry",
     description:
-      "Register a project root to install into it. Project-level scanning and branches are a later phase.",
+      "Register a project root to install into it. Each project also has its own store forked from the main repository.",
     empty: "No projects registered yet.",
     id: "Project ID",
     name: "Name",
     root: "Root",
+    store: "Store",
+    unbound: "Not bound",
+    unboundHint:
+      "No project folder is bound yet. Its assets and history are browsable; bind a folder before installing into or scanning the project.",
+    bind: "Bind project folder",
+    binding: "Binding…",
+    bindTitle: "Bind a project folder",
+    bindHint: "Choose the real project folder on this machine.",
+    bindStoreHint:
+      "The project store for {{id}} stays where it is; binding only records the folder.",
     idHint:
       "Leave the ID empty to derive it from the root folder name; the root is stored on this machine only.",
     addTitle: "Add a project",
@@ -111,6 +121,14 @@ const agentSync = {
     blockedHint:
       "This repository was created by an older version. Create or clone a new repository; the app does not migrate it.",
     initialized: "Repository ready.",
+    adoptedTitle: "Project branches discovered",
+    adoptedHint:
+      "These branches carry a project store and were taken over into their own worktrees. Bind each project's folder in the projects tab before installing into it.",
+    adoption: {
+      adopted: "Adopted",
+      created: "Created",
+      skipped: "Skipped",
+    },
     uninitializedHint:
       "Leave the remote empty to create a local repository. A remote is optional: it is only a backup/sync target, and nothing is uploaded until you press Push.",
     pull: "Pull",
@@ -218,6 +236,7 @@ const agentSync = {
     neverScannedTitle: "No scan index yet",
     noProjects: "No projects registered yet.",
     selectProject: "Select a project",
+    projectUnbound: "Bind this project's folder in the projects tab to scan it.",
     scanned: "Scan finished.",
     pendingCount: "{{count}} awaiting a decision",
     candidates: "Candidates",

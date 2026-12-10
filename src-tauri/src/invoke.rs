@@ -194,6 +194,7 @@ macro_rules! all_commands {
             crate::agent_sync::agent_sync_install,
             crate::agent_sync::agent_sync_install_plan,
             crate::agent_sync::agent_sync_project_remove,
+            crate::agent_sync::agent_sync_project_bind,
             crate::agent_sync::agent_sync_project_abort,
             crate::agent_sync::agent_sync_project_asset_detail,
             crate::agent_sync::agent_sync_project_assets,

@@ -119,6 +119,19 @@ sync target. Initialization pushes the first commit when a remote is configured,
 but nothing else does — every later publish, import, fork and merge stays local
 until the user presses **Push**.
 
+A clone fetches every remote branch but checks out only the default branch.
+Initialization therefore takes over each project branch: a branch whose tip
+carries the schema 2 marker and `.gitattributes`, and whose name is a valid
+project id, gets a local branch `<id>` tracking `origin/<id>` and a worktree at
+`<data dir>/agent-sync/repo-<id>`. The registry records it with an empty `root`
+— **Not bound** — so the store is immediately browsable while the user still has
+to pick the real project folder. A branch that was already adopted is reused, so
+a repeated initialization changes nothing. The result reports every discovered
+project branch as `adopted`, `created` (a local branch already existed without a
+worktree) or `skipped` (with the reason: an invalid id, a directory that is not
+a store, or a branch checked out elsewhere). A branch that is not a project
+store is not listed at all, and a local-only repository has no project branches.
+
 ### Scan
 
 **Scan this machine** (in the **Decision** tab) reads the global directories of
@@ -310,7 +323,7 @@ HEAD commit and whether the working tree is clean. The Global card reads the
 main repository's status; a Project card reads that project's own store
 (`repo-<projectId>`) and says so when the store does not exist yet. A project
 with an empty `root` is listed as **Not bound** and cannot be selected; binding
-such a project is a later phase.
+its folder in the projects tab makes it usable without touching the store.
 
 Any source/target combination is allowed. A same-store install (global →
 global, project X → X) only materializes. A cross-store install first copies the
@@ -434,6 +447,12 @@ store's history.
   without a worktree, and a `repo-<projectId>` directory that is not a valid
   schema 2 store are all explicit errors; the app never guesses or repairs them.
 - An existing valid store is reused; nothing is deleted or recreated.
+- An adopted project starts unbound: its registry record carries an empty
+  `root`. Its store — assets, commits and status — is still browsable, but the
+  project cannot be an install target or a project-scan source until **Bind
+  project folder** records a root. Binding only writes the `root`; it never
+  creates, rebuilds or moves the store. A project added by hand still creates
+  its store when it is saved.
 
 **Forking** copies each selected asset's publishable files from the source
 store into the target project store and commits **once**, as

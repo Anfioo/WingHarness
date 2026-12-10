@@ -425,7 +425,13 @@ export function ProjectAssetsTab() {
       {selectedProject !== null && (
         <p className="text-muted-foreground shrink-0 px-1 text-xs">
           {selectedProject.name || selectedProject.id} ·{" "}
-          <span className="font-mono">{selectedProject.root}</span>
+          {selectedProject.root.trim() === "" ? (
+            <span className="text-amber-700 dark:text-amber-400">
+              {t("agent-sync.project.unbound")}
+            </span>
+          ) : (
+            <span className="font-mono">{selectedProject.root}</span>
+          )}
         </p>
       )}
 

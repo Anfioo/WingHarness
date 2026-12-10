@@ -1,11 +1,12 @@
 // The project tab: the machine-local project registry used by project-scoped
 // installs. Adding and editing happen in a dialog; the list is the page.
 
-import { FolderGit2, Pencil, Plus, Trash2 } from "lucide-react";
+import { FolderGit2, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
+  agentSyncProjectBind,
   agentSyncProjectRemove,
   agentSyncProjectSave,
   isAgentSyncError,
@@ -58,6 +59,9 @@ export function ProjectTab() {
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<ProjectRecord | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [bindTarget, setBindTarget] = useState<ProjectRecord | null>(null);
+  const [bindRoot, setBindRoot] = useState("");
+  const [binding, setBinding] = useState(false);
 
   const projects = status.data?.global.projects ?? [];
 
@@ -95,6 +99,33 @@ export function ProjectTab() {
     setError(null);
     setErrorDetail(null);
     setDialogOpen(true);
+  };
+
+  const openBind = (project: ProjectRecord) => {
+    setBindTarget(project);
+    setBindRoot(project.root);
+    setError(null);
+    setErrorDetail(null);
+  };
+
+  const bind = async () => {
+    const project = bindTarget;
+    if (project === null || bindRoot.trim() === "") return;
+
+    setBinding(true);
+    setError(null);
+    setErrorDetail(null);
+
+    try {
+      await agentSyncProjectBind(project.id, bindRoot.trim());
+      setBindTarget(null);
+      setBindRoot("");
+      status.refresh();
+    } catch (cause: unknown) {
+      reportError(cause);
+    } finally {
+      setBinding(false);
+    }
   };
 
   const save = async () => {
@@ -167,40 +198,79 @@ export function ProjectTab() {
     return (
       <section className="bg-card shadow-soft overflow-hidden rounded-lg border">
         <ul className="divide-border divide-y">
-          {projects.map((project) => (
-            <li key={project.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-              <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
-                <FolderGit2 className="size-4" />
-              </span>
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium break-words">
-                    {project.name || project.id}
-                  </span>
-                  <span className="border-border text-muted-foreground rounded border px-1 py-0.5 font-mono text-[11px]">
-                    {project.id}
-                  </span>
+          {projects.map((project) => {
+            const unbound = project.root.trim() === "";
+            return (
+              <li key={project.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+                  <FolderGit2 className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium break-words">
+                      {project.name || project.id}
+                    </span>
+                    <span className="border-border text-muted-foreground rounded border px-1 py-0.5 font-mono text-[11px]">
+                      {project.id}
+                    </span>
+                    {unbound && (
+                      <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1 py-0.5 text-[11px] text-amber-700 dark:text-amber-400">
+                        {t("agent-sync.project.unbound")}
+                      </span>
+                    )}
+                  </div>
+                  {unbound ? (
+                    <p className="text-muted-foreground text-xs">
+                      {t("agent-sync.project.unboundHint")}
+                    </p>
+                  ) : (
+                    <PathText path={project.root} maxLength={88} copyable />
+                  )}
+                  {project.worktreePath !== "" && (
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="text-muted-foreground shrink-0 text-[11px]">
+                        {t("agent-sync.project.store")}
+                      </span>
+                      <PathText path={project.worktreePath} maxLength={88} copyable />
+                    </div>
+                  )}
                 </div>
-                <PathText path={project.root} maxLength={88} copyable />
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button variant="ghost" size="sm" onClick={() => openEdit(project)} disabled={busy}>
-                  <Pencil />
-                  {t("agent-sync.project.edit")}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => setRemoveTarget(project)}
-                  disabled={busy}
-                >
-                  <Trash2 />
-                  {t("agent-sync.project.remove")}
-                </Button>
-              </div>
-            </li>
-          ))}
+                <div className="flex shrink-0 items-center gap-1">
+                  {unbound ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openBind(project)}
+                      disabled={busy}
+                    >
+                      <FolderOpen />
+                      {t("agent-sync.project.bind")}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openEdit(project)}
+                      disabled={busy}
+                    >
+                      <Pencil />
+                      {t("agent-sync.project.edit")}
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setRemoveTarget(project)}
+                    disabled={busy}
+                  >
+                    <Trash2 />
+                    {t("agent-sync.project.remove")}
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </section>
     );
@@ -288,6 +358,51 @@ export function ProjectTab() {
             <Button onClick={() => void save()} disabled={busy || draft.root.trim() === ""}>
               {draft.editing ? <Pencil /> : <Plus />}
               {draft.editing ? t("agent-sync.project.save") : t("agent-sync.project.add")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={bindTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !binding) setBindTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("agent-sync.project.bindTitle")}</DialogTitle>
+            <DialogDescription>{t("agent-sync.project.bindHint")}</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-sync-project-bind-root">{t("agent-sync.project.root")}</Label>
+            <Input
+              id="agent-sync-project-bind-root"
+              value={bindRoot}
+              placeholder="D:/WingHarness"
+              autoFocus
+              disabled={binding}
+              onChange={(event) => setBindRoot(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !binding && bindRoot.trim() !== "") {
+                  event.preventDefault();
+                  void bind();
+                }
+              }}
+            />
+            <p className="text-muted-foreground text-xs">
+              {t("agent-sync.project.bindStoreHint", { id: bindTarget?.id ?? "" })}
+            </p>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBindTarget(null)} disabled={binding}>
+              {t("agent-sync.common.cancel")}
+            </Button>
+            <Button onClick={() => void bind()} disabled={binding || bindRoot.trim() === ""}>
+              <FolderOpen />
+              {binding ? t("agent-sync.project.binding") : t("agent-sync.project.bind")}
             </Button>
           </DialogFooter>
         </DialogContent>

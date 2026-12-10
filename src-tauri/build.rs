@@ -33,6 +33,7 @@ const COMMANDS: &[&str] = &[
     "agent_sync_install",
     "agent_sync_install_plan",
     "agent_sync_project_remove",
+    "agent_sync_project_bind",
     "agent_sync_project_abort",
     "agent_sync_project_asset_detail",
     "agent_sync_project_assets",

@@ -33,7 +33,8 @@ use walkdir::WalkDir;
 
 use crate::assets::{
     AgentSyncError, AgentSyncErrorCode, AssetKind, AssetState, Bump, ForkOutcome,
-    InstalledSelection, MergeOutcome, ProjectAssetSummary, ProjectStoreStatus, Result,
+    InstalledSelection, MergeOutcome, ProjectAdoption, ProjectAssetSummary, ProjectStoreStatus,
+    Result,
 };
 use crate::error::Error as StoreError;
 use crate::store::git;
@@ -196,6 +197,143 @@ fn git_run_quiet(root: &Path, args: &[&str]) -> std::io::Result<std::process::Ou
         .args(args)
         .output()
 }
+
+/// Whether `origin/<branch>` is an agent-sync project store: its tip carries
+/// the schema 2 marker and the byte-fidelity `.gitattributes`.
+fn remote_tip_is_store(main_root: &Path, branch: &str) -> Result<bool> {
+    let rev = format!("origin/{branch}");
+    let marker = match git::show_file(main_root, &rev, repo::MARKER_FILE) {
+        Ok(text) => text,
+        Err(_) => return Ok(false),
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&marker) else {
+        return Ok(false);
+    };
+    let schema = value.get("schema").and_then(|value| value.as_u64());
+    let kind = value.get("kind").and_then(|value| value.as_str());
+    if schema != Some(2) || kind != Some("agent-sync-store") {
+        return Ok(false);
+    }
+    Ok(git::show_file(main_root, &rev, repo::GITATTRIBUTES_FILE).is_ok())
+}
+
+/// Take over every project branch a clone brought in.
+///
+/// A normal clone checks out only the default branch, so the project branches
+/// exist as `origin/<id>` but have no local branch and no worktree. Each branch
+/// whose tip is a schema 2 store (and whose name is a valid project id) gets a
+/// local tracking branch `<id>` and a worktree at `<data dir>/agent-sync/repo-<id>`.
+/// An existing valid store is reused, which makes a repeated call idempotent.
+///
+/// Branches that are not project stores are not reported at all; a project
+/// branch that cannot be adopted is reported as `skipped` with a reason.
+pub fn adopt_project_branches(main_root: &Path, data_dir: &Path) -> Result<Vec<ProjectAdoption>> {
+    repo::open(main_root)?;
+    if !git::has_remote(main_root) {
+        return Ok(Vec::new());
+    }
+
+    let default = git::default_remote_branch(main_root).or_else(|| {
+        git::current_branch(main_root)
+            .ok()
+            .filter(|branch| !branch.is_empty() && branch != "HEAD")
+    });
+
+    let mut branches = git::remote_branches(main_root)
+        .map_err(|error| map_git_error("listing the remote branches", error))?;
+    branches.sort();
+    let mut taken = git::worktree_branches(main_root)
+        .map_err(|error| map_git_error("listing the main store worktrees", error))?;
+
+    let mut adoptions = Vec::new();
+    for branch in branches {
+        // The default branch is the main store itself, never a project.
+        if default.as_deref() == Some(branch.as_str()) {
+            continue;
+        }
+        if !remote_tip_is_store(main_root, &branch)? {
+            continue;
+        }
+
+        let skipped = |message: String| ProjectAdoption {
+            id: branch.clone(),
+            action: "skipped".to_string(),
+            message,
+        };
+        if let Err(error) = validate_project_id(&branch) {
+            adoptions.push(skipped(error.message));
+            continue;
+        }
+
+        let store = store_path(data_dir, &branch);
+        if store.exists() {
+            if !is_valid_store(&store) {
+                adoptions.push(skipped(format!(
+                    "{} exists but is not a valid agent-sync store; remove or repair it by hand",
+                    store.display()
+                )));
+                continue;
+            }
+            let current = git::current_branch(&store)
+                .map_err(|error| map_git_error("reading the project store branch", error))?;
+            if current != branch {
+                adoptions.push(skipped(format!(
+                    "the project store at {} is on branch {current:?}, not {branch:?}; repair it by hand",
+                    store.display()
+                )));
+                continue;
+            }
+            adoptions.push(ProjectAdoption {
+                id: branch,
+                action: "adopted".to_string(),
+                message: "the project store already exists".to_string(),
+            });
+            continue;
+        }
+
+        if taken.iter().any(|taken| taken == &branch) {
+            adoptions.push(skipped(format!(
+                "the branch {branch} is already checked out in another worktree of the main store"
+            )));
+            continue;
+        }
+
+        let creation = (|| -> Result<&'static str> {
+            let local = git::local_branch_exists(main_root, &branch)
+                .map_err(|error| map_git_error("checking the project branch", error))?;
+            if !local {
+                git::create_tracking_branch(main_root, &branch)
+                    .map_err(|error| map_git_error("creating the project branch", error))?;
+            }
+            // A branch that existed without a worktree may not track the
+            // remote yet; the project branch always follows `origin/<id>`.
+            let upstream = format!("origin/{branch}");
+            if !git::branch_tracks(main_root, &branch, &upstream)
+                .map_err(|error| map_git_error("reading the project branch upstream", error))?
+            {
+                git::set_upstream(main_root, &branch)
+                    .map_err(|error| map_git_error("setting the project branch upstream", error))?;
+            }
+            git::worktree_add_branch(main_root, &store, &branch)
+                .map_err(|error| map_git_error("adding the project worktree", error))?;
+            // A local branch that already existed only needed its worktree.
+            Ok(if local { "created" } else { "adopted" })
+        })();
+        match creation {
+            Ok(action) => {
+                taken.push(branch.clone());
+                adoptions.push(ProjectAdoption {
+                    id: branch,
+                    action: action.to_string(),
+                    message: format!("worktree at {}", store.display()),
+                });
+            }
+            Err(error) => adoptions.push(skipped(error.message)),
+        }
+    }
+    Ok(adoptions)
+}
+
 
 /// The status card of the project assets tab: worktree path, branch, HEAD,
 /// cleanliness and how many commits have not reached `origin/<branch>` yet.
@@ -980,5 +1118,186 @@ fn remove_stale_files(dir: &Path, keep: &BTreeSet<String>) {
         if !keep.contains(&relative) {
             let _ = fs::remove_file(entry.path());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::Command;
+
+    const MARKER: &str = r#"{"schema":2,"kind":"agent-sync-store","created_at":0,"tool_version":"test"}"#;
+
+    fn git(dir: &Path, args: &[&str]) -> String {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .expect("run git");
+        assert!(
+            output.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).trim().to_string()
+    }
+
+    fn init_repo(dir: &Path) {
+        fs::create_dir_all(dir).unwrap();
+        git(dir, &["init", "-q", "-b", "main"]);
+        git(dir, &["config", "user.name", "test"]);
+        git(dir, &["config", "user.email", "test@localhost"]);
+        git(dir, &["config", "commit.gpgsign", "false"]);
+    }
+
+    fn write_files(dir: &Path, files: &[(&str, &str)]) {
+        for (path, content) in files {
+            let target = dir.join(path);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent).unwrap();
+            }
+            fs::write(target, content).unwrap();
+        }
+    }
+
+    fn commit_files(dir: &Path, files: &[(&str, &str)], message: &str) {
+        write_files(dir, files);
+        git(dir, &["add", "-A"]);
+        git(dir, &["commit", "-q", "-m", message]);
+    }
+
+    fn store_files() -> [(&'static str, &'static str); 2] {
+        [(repo::MARKER_FILE, MARKER), (repo::GITATTRIBUTES_FILE, "* -text\n")]
+    }
+
+    /// An origin with `main` plus one orphan project branch per id.
+    fn origin_with_projects(root: &Path, projects: &[&str]) {
+        init_repo(root);
+        let store = store_files();
+        commit_files(root, &store, "chore: initialize store");
+        for id in projects {
+            git(root, &["checkout", "-q", "--orphan", id]);
+            git(root, &["rm", "-rf", "--ignore-unmatch", "."]);
+            commit_files(root, &store, "chore: initialize project store");
+        }
+        git(root, &["checkout", "-q", "main"]);
+    }
+
+    fn clone_store(temp: &Path, origin: &Path) -> (PathBuf, PathBuf) {
+        let data_dir = temp.join("agent-sync");
+        let clone = data_dir.join("repo");
+        repo::init(&clone, Some(origin.to_str().unwrap())).unwrap();
+        (data_dir, clone)
+    }
+
+    #[test]
+    fn adopts_every_remote_project_branch_and_is_idempotent() {
+        let temp = tempfile::tempdir().unwrap();
+        let origin = temp.path().join("origin");
+        origin_with_projects(&origin, &["demo", "mabangcode"]);
+        let (data_dir, clone) = clone_store(temp.path(), &origin);
+
+        let adoptions = adopt_project_branches(&clone, &data_dir).unwrap();
+        let mut ids: Vec<&str> = adoptions.iter().map(|a| a.id.as_str()).collect();
+        ids.sort();
+        assert_eq!(ids, vec!["demo", "mabangcode"]);
+        for adoption in &adoptions {
+            assert_eq!(adoption.action, "adopted", "{adoption:?}");
+        }
+
+        for id in ["demo", "mabangcode"] {
+            let worktree = store_path(&data_dir, id);
+            assert!(worktree.join(".git").exists(), "{id} worktree missing");
+            assert_eq!(git::current_branch(&worktree).unwrap(), id);
+            assert!(worktree.join(repo::MARKER_FILE).is_file());
+            assert!(worktree.join(repo::GITATTRIBUTES_FILE).is_file());
+            assert_eq!(
+                git(&clone, &["rev-parse", "--abbrev-ref", &format!("{id}@{{upstream}}")]),
+                format!("origin/{id}")
+            );
+        }
+        // The main store is not itself a project.
+        assert!(!store_path(&data_dir, "main").exists());
+
+        // A second initialization reuses every store instead of failing.
+        let again = adopt_project_branches(&clone, &data_dir).unwrap();
+        assert_eq!(again.len(), 2);
+        for adoption in &again {
+            assert_eq!(adoption.action, "adopted", "{adoption:?}");
+            assert!(adoption.message.contains("already exists"), "{adoption:?}");
+        }
+    }
+
+    #[test]
+    fn only_project_store_branches_are_discovered() {
+        let temp = tempfile::tempdir().unwrap();
+        let origin = temp.path().join("origin");
+        origin_with_projects(&origin, &["demo"]);
+
+        // A branch that is not a project store: an orphan with no marker.
+        git(&origin, &["checkout", "-q", "--orphan", "feature"]);
+        git(&origin, &["rm", "-rf", "--ignore-unmatch", "."]);
+        commit_files(&origin, &[("README.md", "plain branch\n")], "feat: readme");
+
+        // A branch that carries the marker but whose name is not a valid id.
+        git(&origin, &["checkout", "-q", "--orphan", "Bad_Name"]);
+        git(&origin, &["rm", "-rf", "--ignore-unmatch", "."]);
+        let store = store_files();
+        commit_files(&origin, &store, "chore: initialize project store");
+        git(&origin, &["checkout", "-q", "main"]);
+
+        let (data_dir, clone) = clone_store(temp.path(), &origin);
+        let adoptions = adopt_project_branches(&clone, &data_dir).unwrap();
+
+        let demo = adoptions.iter().find(|a| a.id == "demo").unwrap();
+        assert_eq!(demo.action, "adopted");
+        let bad = adoptions.iter().find(|a| a.id == "Bad_Name").unwrap();
+        assert_eq!(bad.action, "skipped", "{bad:?}");
+        assert!(bad.message.contains("invalid project id"), "{bad:?}");
+        assert!(!adoptions.iter().any(|a| a.id == "feature"));
+        assert!(!adoptions.iter().any(|a| a.id == "main"));
+    }
+
+    #[test]
+    fn adopts_a_local_branch_that_has_no_worktree() {
+        let temp = tempfile::tempdir().unwrap();
+        let origin = temp.path().join("origin");
+        origin_with_projects(&origin, &["demo"]);
+        let (data_dir, clone) = clone_store(temp.path(), &origin);
+
+        // The branch exists locally but is checked out nowhere; the plain
+        // ensure path treats this as an error, adoption creates the worktree.
+        git(&clone, &["branch", "demo", "origin/demo"]);
+
+        let adoptions = adopt_project_branches(&clone, &data_dir).unwrap();
+        let demo = adoptions.iter().find(|a| a.id == "demo").unwrap();
+        assert_eq!(demo.action, "created", "{demo:?}");
+
+        let worktree = store_path(&data_dir, "demo");
+        assert_eq!(git::current_branch(&worktree).unwrap(), "demo");
+        assert_eq!(
+            git(&clone, &["rev-parse", "--abbrev-ref", "demo@{upstream}"]),
+            "origin/demo"
+        );
+        // The adopted store is then reused by the normal ensure path.
+        ensure_project_store(&clone, &worktree, "demo").unwrap();
+    }
+
+    #[test]
+    fn an_adopted_store_reports_its_unbound_status() {
+        let temp = tempfile::tempdir().unwrap();
+        let origin = temp.path().join("origin");
+        origin_with_projects(&origin, &["demo"]);
+        let (data_dir, clone) = clone_store(temp.path(), &origin);
+
+        adopt_project_branches(&clone, &data_dir).unwrap();
+        let worktree = store_path(&data_dir, "demo");
+        let status = project_status(&worktree, "demo").unwrap();
+        assert!(status.initialized);
+        assert_eq!(status.branch, "demo");
+        assert_eq!(status.path, worktree.display().to_string());
+        // Browsing the store does not need a project root.
+        assert!(project_assets(&worktree).unwrap().is_empty());
     }
 }

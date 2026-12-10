@@ -85,6 +85,21 @@ export type RepoStatus = {
   clean: boolean;
 };
 
+/** One project branch discovered by initialization. */
+export type ProjectAdoption = {
+  id: string;
+  /** `adopted`, `created` or `skipped`. */
+  action: string;
+  /** Why the branch was skipped, or where its worktree lives. */
+  message: string;
+};
+
+/** The result of initialization: the main store plus adopted project branches. */
+export type InitOutcome = {
+  repo: RepoStatus;
+  projects: ProjectAdoption[];
+};
+
 export type ExcludedFile = {
   /** Asset-relative path, `/`-separated. */
   path: string;

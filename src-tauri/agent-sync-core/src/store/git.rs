@@ -924,6 +924,76 @@ pub fn worktree_add_detached(root: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Add a worktree of `root` at `path` on an existing branch.
+pub fn worktree_add_branch(root: &Path, path: &Path, branch: &str) -> Result<()> {
+    reject_flaglike(branch, "branch")?;
+    let target = path.to_string_lossy().into_owned();
+    run_git(root, &["worktree", "add", "--", &target, branch])?;
+    Ok(())
+}
+
+/// Every branch `origin` carries, as names without the `origin/` prefix.
+/// `origin/HEAD` is a symbolic ref, not a branch, and is left out.
+pub fn remote_branches(root: &Path) -> Result<Vec<String>> {
+    let output = run_git(
+        root,
+        &["for-each-ref", "--format=%(refname:short)", "refs/remotes/origin"],
+    )?;
+    Ok(output
+        .lines()
+        .map(str::trim)
+        .filter_map(|line| line.strip_prefix("origin/"))
+        .filter(|name| !name.is_empty() && *name != "HEAD")
+        .map(str::to_string)
+        .collect())
+}
+
+/// The remote's default branch, read from `origin/HEAD`; `None` when the
+/// symbolic ref is missing (a local clone often does not carry it).
+pub fn default_remote_branch(root: &Path) -> Option<String> {
+    let output = run_git(
+        root,
+        &[
+            "symbolic-ref",
+            "--quiet",
+            "--short",
+            "refs/remotes/origin/HEAD",
+        ],
+    )
+    .ok()?;
+    let name = output.trim();
+    name.strip_prefix("origin/")
+        .filter(|branch| !branch.is_empty())
+        .map(str::to_string)
+}
+
+/// Create a local branch that tracks `origin/<branch>`.
+pub fn create_tracking_branch(root: &Path, branch: &str) -> Result<()> {
+    reject_flaglike(branch, "branch")?;
+    let remote = format!("origin/{branch}");
+    run_git(root, &["branch", "--track", branch, &remote])?;
+    Ok(())
+}
+
+/// Whether `branch` already tracks `remote_branch` (for example `origin/demo`).
+pub fn branch_tracks(root: &Path, branch: &str, remote_branch: &str) -> Result<bool> {
+    reject_flaglike(branch, "branch")?;
+    let spec = format!("{branch}@{{upstream}}");
+    match run_git(root, &["rev-parse", "--abbrev-ref", &spec]) {
+        Ok(upstream) => Ok(upstream.trim() == remote_branch),
+        Err(_) => Ok(false),
+    }
+}
+
+/// Point `branch` at `origin/<branch>` as its upstream.
+pub fn set_upstream(root: &Path, branch: &str) -> Result<()> {
+    reject_flaglike(branch, "branch")?;
+    let upstream = format!("origin/{branch}");
+    let spec = format!("--set-upstream-to={upstream}");
+    run_git(root, &["branch", &spec, branch])?;
+    Ok(())
+}
+
 /// Every branch checked out in any worktree of `root`, from the porcelain
 /// listing. Git refuses to check out the same branch twice, so callers use
 /// this to report "branch already in use" before attempting a checkout.

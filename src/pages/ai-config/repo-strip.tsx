@@ -20,6 +20,7 @@ import {
   agentSyncPull,
   agentSyncPush,
   isAgentSyncError,
+  type InitOutcome,
   type SyncOutcome,
 } from "@/commands";
 import { ToneBadge, baseName, KindIcon } from "@/components/agent-sync/display";
@@ -54,6 +55,7 @@ export function RepoStrip() {
   const [pushBusy, setPushBusy] = useState(false);
   const [pullOutcome, setPullOutcome] = useState<SyncOutcome | null>(null);
   const [pullOpen, setPullOpen] = useState(false);
+  const [initOutcome, setInitOutcome] = useState<InitOutcome | null>(null);
 
   const repo = status.data?.repo ?? null;
   const busy = initializing || pulling || pushBusy;
@@ -67,8 +69,9 @@ export function RepoStrip() {
     setInitializing(true);
 
     try {
-      await agentSyncInit(initRemote.trim() === "" ? null : initRemote.trim());
+      const outcome = await agentSyncInit(initRemote.trim() === "" ? null : initRemote.trim());
       setInitRemote("");
+      setInitOutcome(outcome);
       refreshAll();
       toast.success(t("agent-sync.repo.initialized"));
     } catch (cause: unknown) {
@@ -276,6 +279,31 @@ export function RepoStrip() {
           </Button>
         </div>
       </section>
+
+      {initOutcome !== null && initOutcome.projects.length > 0 && (
+        <section className="bg-card shadow-soft shrink-0 space-y-2 rounded-lg border px-4 py-3">
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="text-sm font-semibold">{t("agent-sync.repo.adoptedTitle")}</h2>
+            <p className="text-muted-foreground text-xs">{t("agent-sync.repo.adoptedHint")}</p>
+          </div>
+          <ul className="border-border divide-border divide-y rounded-md border text-xs">
+            {initOutcome.projects.map((project) => (
+              <li key={project.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                <FolderGit2 className="text-muted-foreground size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate font-mono font-medium">{project.id}</span>
+                <ToneBadge tone={project.action === "skipped" ? "muted" : "emerald"}>
+                  {t(`agent-sync.repo.adoption.${project.action}`, {
+                    defaultValue: project.action,
+                  })}
+                </ToneBadge>
+                <span className="text-muted-foreground w-full text-[11px] break-words">
+                  {project.message}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <Dialog open={pullOpen} onOpenChange={setPullOpen}>
         <DialogContent className="sm:max-w-xl">

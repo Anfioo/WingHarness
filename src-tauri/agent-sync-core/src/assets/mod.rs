@@ -182,6 +182,28 @@ pub struct RepoStatus {
     pub clean: bool,
 }
 
+/// One project branch discovered by initialization.
+///
+/// `action` is `adopted` when a remote branch was taken over into a worktree,
+/// `created` when an already-existing local branch received its worktree, and
+/// `skipped` when the branch could not be adopted (`message` says why).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectAdoption {
+    pub id: String,
+    pub action: String,
+    pub message: String,
+}
+
+/// The result of initialization: the main store's status plus every project
+/// branch that was discovered and adopted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InitOutcome {
+    pub repo: RepoStatus,
+    pub projects: Vec<ProjectAdoption>,
+}
+
 /// One file the ignore evaluator excluded from an asset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -181,7 +181,14 @@ export function DecisionTab() {
   const indexError = isProject ? projectError : scan.error;
   const indexErrorDetail = isProject ? projectErrorDetail : scan.errorDetail;
   const refreshIndex = isProject ? () => setProjectTicket((ticket) => ticket + 1) : scan.refresh;
-  const canScan = !isProject || projectId !== "";
+  const canScan =
+    !isProject ||
+    (projectId !== "" &&
+      (projects.find((project) => project.id === projectId)?.root.trim() ?? "") !== "");
+  const projectUnbound =
+    isProject &&
+    projectId !== "" &&
+    (projects.find((project) => project.id === projectId)?.root.trim() ?? "") === "";
   const assets = useMemo(() => index?.assets ?? [], [index]);
 
   const counts = useMemo(() => {
@@ -679,12 +686,24 @@ export function DecisionTab() {
                 <SelectContent>
                   {projects.map((project) => (
                     <SelectItem key={project.id} value={project.id}>
-                      {project.name || project.id}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate">{project.name || project.id}</span>
+                        {project.root.trim() === "" && (
+                          <span className="text-muted-foreground text-[11px]">
+                            {t("agent-sync.install.unbound")}
+                          </span>
+                        )}
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             ))}
+          {projectUnbound && (
+            <span className="text-muted-foreground text-xs">
+              {t("agent-sync.decision.projectUnbound")}
+            </span>
+          )}
         </div>
 
         {index !== null && index.assets.length > 0 && (

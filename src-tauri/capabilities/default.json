@@ -94,6 +94,7 @@
     "allow-agent-sync-project-scan-index",
     "allow-agent-sync-project-store-status",
     "allow-agent-sync-project-save",
+    "allow-agent-sync-project-bind",
     "allow-agent-sync-project-supported-agents-set",
     "allow-agent-sync-publish",
     "allow-agent-sync-pull",

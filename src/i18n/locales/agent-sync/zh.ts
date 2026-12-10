@@ -50,11 +50,21 @@ const agentSync = {
   },
   project: {
     title: "项目注册表",
-    description: "登记项目根目录后即可把资产安装到该项目；项目级扫描与分支属于后续阶段。",
+    description:
+      "登记项目根目录后即可把资产安装到该项目；每个项目还有自己的项目库，从主库分叉而来。",
     empty: "还没有登记项目。",
     id: "项目 ID",
     name: "名称",
     root: "根目录",
+    store: "项目库",
+    unbound: "未绑定",
+    unboundHint:
+      "还没有绑定项目文件夹。资产与历史仍可浏览；安装到该项目或扫描项目之前，请先绑定文件夹。",
+    bind: "绑定项目文件夹",
+    binding: "正在绑定…",
+    bindTitle: "绑定项目文件夹",
+    bindHint: "选择本机上的真实项目文件夹。",
+    bindStoreHint: "{{id}} 的项目库保持原位；绑定只会记录这个文件夹。",
     idHint: "项目 ID 可留空，会根据根目录名自动生成；根目录只保存在本机。",
     addTitle: "添加项目",
     editTitle: "编辑项目",
@@ -100,6 +110,14 @@ const agentSync = {
     blocked: "仓库 schema 不受支持",
     blockedHint: "该仓库由旧版本创建。请新建或重新克隆一个仓库；应用不会迁移它。",
     initialized: "仓库已就绪。",
+    adoptedTitle: "发现项目分支",
+    adoptedHint:
+      "这些分支带有项目库，已各自接管到独立的工作树。安装到某个项目之前，请先在「项目」标签里绑定它的文件夹。",
+    adoption: {
+      adopted: "已接管",
+      created: "已创建",
+      skipped: "已跳过",
+    },
     uninitializedHint:
       "远端可以留空，直接创建本地仓库。远端是可选的备份/同步目标；只有点「推送」才会联网上传。",
     pull: "拉取",
@@ -204,6 +222,7 @@ const agentSync = {
     neverScannedTitle: "还没有扫描索引",
     noProjects: "还没有注册项目。",
     selectProject: "选择项目",
+    projectUnbound: "请先到「项目」标签绑定该项目的文件夹，再扫描。",
     scanned: "扫描完成。",
     pendingCount: "{{count}} 项等待决策",
     candidates: "候选资产",
