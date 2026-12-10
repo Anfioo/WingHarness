@@ -300,7 +300,9 @@ header: **Setup** chooses exactly **one agent** and the **source** (the main
 store or one registered project) and the **target** (the global agent
 directories or one registered project); **Assets** chooses the source's assets;
 **Preflight** reviews the plan and installs. The selection survives switching
-tabs. A step already reached can be clicked in the stepper to go back to it.
+tabs. A step already reached stays clickable after going back; a step not yet
+reached cannot be skipped. Changing the source clears the selection and returns
+the stepper to Setup.
 
 The source and target are picked through two selectable cards, **Global** and
 **Project**. A selected card shows its store: the library path, the branch, the
@@ -318,13 +320,15 @@ asset and then materializes it from the target store:
   `fork[main](<type>/<id>): v<version>`;
 - project A → project B: fork from A into B and commit
   `fork[A](<type>/<id>): v<version>`;
-- project → global: merge into the main store and commit
-  `merge[<project>](<type>/<id>): v<version>`.
+- project → global: merge into the main store as a release — the project bumps
+  one patch version, the main store commits `merge[<project>](<type>/<id>):
+  v<version>` with that version, and the project records it as its base.
 
 The cross-store action is labelled on the preflight — **Fork** when the target
 is a project, **Merge** when it is the main store — and the primary button
-carries the same label instead of **Install**/**Update**. The version the
-selection would write is shown from the source asset's current data.
+carries the same label instead of **Install**/**Update**. The merge preview
+lists each asset with its action and its version change (`v3 → v4`), read from
+the same decision the install takes.
 
 The source asset must be `ready` and published (`version != 0.0.0`). A missing
 target is created. When the target already carries the same content the copy is
@@ -333,7 +337,7 @@ overwritten; a target that advanced (a local project publish) or has local
 changes is refused instead of silently overwritten. A skipped fork or merge is
 an install error, not a warning. Forked project metadata records
 `baseGlobalVersion = source version`; merged main metadata clears it
-(`baseGlobalVersion = null`) and keeps the source version.
+(`baseGlobalVersion = null`).
 
 The preflight reads the asset's **source** store, so the first global → project
 install shows the asset even though the project store does not carry it yet. The
@@ -456,18 +460,28 @@ The fork commit stays local (`pushed: false`). Uploading the project branch is
 the explicit **Push** action on the project card; a fork never talks to the
 remote.
 
-**Merging** copies a project-store asset back into the main store and commits
-`merge[<projectId>](<type>/<id>): v<version>`. The main store may be overwritten
-only while its version still equals the source's `baseGlobalVersion`; a main
-store that moved on, or one with local changes, is refused. A missing main asset
-is created, and identical content is a `noop`. The merged main metadata clears
-`baseGlobalVersion` (`null`) and keeps the source version. The merge commit
-stays local, exactly like a fork; only the explicit **Push** uploads. Merging
-is what a project → global install runs before materializing the global target.
-After a successful merge the project copy records the merged version as its new
-`baseGlobalVersion` and commits it as `meta(<type>/<id>): base v<version>`, so
-the next project publish can merge again instead of tripping the "main moved
-on" rule.
+**Merging** is a release, not a copy: the project and the main store end on
+the same version. The main store may be overwritten only while its version
+still equals the source's `baseGlobalVersion`; a main store that moved on, or
+one with local changes, is refused. A missing main asset is created at the
+source version without a bump, and identical content is a `noop` that writes
+nothing and bumps nothing. Otherwise a merge makes three commits:
+
+1. the project bumps the asset one patch version with unchanged content and
+   commits `meta(<type>/<id>): v<old> -> v<new>`;
+2. the main store receives that version and its files through one merge commit,
+   `merge[<projectId>](<type>/<id>): v<new>`, with `baseGlobalVersion` cleared;
+3. the project records the merged version as its new `baseGlobalVersion` and
+   commits `meta(<type>/<id>): base v<new>`.
+
+The metadata is written before the content is copied, and a failure while
+updating the main store restores the paths it touched, so a retry never starts
+from a half-applied asset. The merge commit stays local, exactly like a fork;
+only the explicit **Push** uploads. Merging is what a project → global install
+runs before materializing the global target. Because the project records the
+merged version as its base, the next project publish can merge again instead of
+tripping the "main moved on" rule. The install outcome reports the merge
+action, the source version and the version both stores now carry.
 
 Project-scoped materialization is isolated per project: the manifests and
 staging snapshots live under `<data dir>/agent-sync/state/projects/<projectId>/`

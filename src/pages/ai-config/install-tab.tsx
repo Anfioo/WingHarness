@@ -1,6 +1,8 @@
 // The install tab: three steps over one card layout — pick one agent and the
 // source/target pair, choose the source's assets, review the preflight plan and
-// install.
+// install. The stepper keeps the furthest step opened for the current source,
+// so a step already reached can be opened again; a step not yet reached cannot
+// be skipped.
 //
 // The asset selection lives in the page context so switching tabs keeps it; a
 // workspace navigates here through `openInstall(selection, preset)`. The plan
@@ -45,6 +47,7 @@ import {
   type InstallWrite,
   type InstalledSelection,
   type McpInstallWrite,
+  type MergeOutcome,
   type ProjectAssetSummary,
   type ProjectRecord,
   type ProjectStoreStatus,
@@ -459,6 +462,9 @@ export function InstallTab() {
   } = useAgentSyncPage();
 
   const [step, setStep] = useState<Step>(1);
+  // The furthest step opened for the current source. Going back does not close
+  // a later step; Next is what opens one.
+  const [reached, setReached] = useState<Step>(1);
   const [agent, setAgent] = useState<string>(AGENT_IDS[0] ?? "claude-code");
   const [sourceScope, setSourceScope] = useState<InstallScope>("global");
   const [sourceProjectId, setSourceProjectId] = useState("");
@@ -515,17 +521,22 @@ export function InstallTab() {
   }, [installTargetProjectId]);
 
   // A different source means a different asset list; the previous selection
-  // cannot be carried over. Target or agent changes keep it.
+  // cannot be carried over, and the later steps belong to the old source.
+  // Target or agent changes keep both.
   const changeSourceScope = (value: InstallScope) => {
     setSourceScope(value);
     setSourceProjectId(value === "project" ? sourceProjectId : "");
     setInstallSelection([]);
     setOutcome(null);
+    setStep(1);
+    setReached(1);
   };
   const changeSourceProject = (value: string) => {
     setSourceProjectId(value);
     setInstallSelection([]);
     setOutcome(null);
+    setStep(1);
+    setReached(1);
   };
   const changeTargetScope = (value: InstallScope) => {
     setTargetScope(value);
@@ -952,16 +963,31 @@ export function InstallTab() {
     }
   };
 
+  const goToStep = (next: Step) => {
+    setStep(next);
+    setReached((previous) => (next > previous ? next : previous));
+  };
+
+  // Forward jumps still need a ready source and target, and preflight still
+  // needs a selection. The step currently open stays clickable.
+  const stepReachable = (value: Step) => {
+    if (value === step) return true;
+    if (value > reached) return false;
+    if (value > step && !canContinue) return false;
+    if (value === 3 && selectedAssets.length === 0) return false;
+    return true;
+  };
+
   const renderStepper = () => (
     <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
       {([1, 2, 3] as Step[]).map((value, index) => {
-        const reachable = value <= step;
+        const reachable = stepReachable(value);
         return (
           <li key={value} className="flex items-center gap-1.5">
             {index > 0 && <ChevronRight className="text-muted-foreground/60 size-3.5 shrink-0" />}
             <button
               type="button"
-              onClick={() => reachable && setStep(value)}
+              onClick={() => reachable && goToStep(value)}
               disabled={!reachable || installing}
               className={cn(
                 "flex items-center gap-1.5 rounded-full px-1 py-0.5 transition-colors",
@@ -1369,6 +1395,8 @@ export function InstallTab() {
           <p className="text-muted-foreground text-sm">{t("agent-sync.install.planEmpty")}</p>
         )}
 
+        {renderMerges(plan.merge)}
+
         {writesByAgentDirectory(plan.writes).map(([writeAgent, directories]) => (
           <section key={`files:${writeAgent}`} className="border-border rounded-lg border">
             <header className="bg-muted/30 flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
@@ -1512,6 +1540,58 @@ export function InstallTab() {
     );
   };
 
+  const renderMerges = (merges: MergeOutcome[]) => {
+    if (merges.length === 0) return null;
+
+    // `v3 → v4` when the merge publishes a new patch, the single version
+    // otherwise; a noop merge only names the version it left alone.
+    const versionLabel = (entry: MergeOutcome) => {
+      const from = entry.sourceVersion;
+      const to = entry.targetVersion;
+      if (from && to && from !== to) {
+        return t("agent-sync.install.mergeVersions", { from, to });
+      }
+      const version = to ?? from;
+      return version ? t("agent-sync.install.mergeVersion", { version }) : "";
+    };
+
+    return (
+      <section className="border-border rounded-lg border">
+        <header className="bg-muted/30 flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
+          <span className="text-sm font-medium">{t("agent-sync.install.mergeTitle")}</span>
+          <span className="text-muted-foreground text-xs">
+            {t("agent-sync.install.mergeVersionHint")}
+          </span>
+        </header>
+        <ul className="divide-border divide-y text-xs">
+          {merges.map((entry) => (
+            <li
+              key={`${entry.kind}:${entry.id}`}
+              className="flex flex-wrap items-center gap-2 px-3 py-2"
+            >
+              <KindIcon kind={entry.kind} className="size-6" />
+              <span className="min-w-0 flex-1 truncate font-medium">{entry.id}</span>
+              <span className="text-muted-foreground font-mono">{versionLabel(entry)}</span>
+              <ToneBadge
+                tone={
+                  entry.action === "updated"
+                    ? "emerald"
+                    : entry.action === "created"
+                      ? "sky"
+                      : "muted"
+                }
+              >
+                {t(`agent-sync.install.mergeAction.${entry.action}`, {
+                  defaultValue: entry.action,
+                })}
+              </ToneBadge>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  };
+
   const renderOutcome = () => {
     if (outcome === null) return null;
     const paths = filePaths(outcome.installed);
@@ -1548,6 +1628,8 @@ export function InstallTab() {
             ))}
           </ul>
         )}
+
+        {renderMerges(outcome.merge)}
 
         {outcome.warnings.length > 0 && (
           <div className="space-y-1">
@@ -1759,6 +1841,7 @@ export function InstallTab() {
               onClick={() => {
                 setOutcome(null);
                 setStep(2);
+                setReached(2);
                 clearSelection();
               }}
             >
@@ -1770,7 +1853,7 @@ export function InstallTab() {
             <span className="text-muted-foreground text-xs">
               {t("agent-sync.install.stepOneHint")}
             </span>
-            <Button onClick={() => setStep(2)} disabled={!canContinue}>
+            <Button onClick={() => goToStep(2)} disabled={!canContinue}>
               {t("agent-sync.install.next")}
               <ArrowRight />
             </Button>
@@ -1784,7 +1867,7 @@ export function InstallTab() {
               })}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={() => setStep(1)} disabled={installing}>
+              <Button variant="outline" onClick={() => goToStep(1)} disabled={installing}>
                 <ArrowLeft />
                 {t("agent-sync.install.back")}
               </Button>
@@ -1796,7 +1879,7 @@ export function InstallTab() {
                 {t("agent-sync.install.clear")}
               </Button>
               <Button
-                onClick={() => setStep(3)}
+                onClick={() => goToStep(3)}
                 disabled={selectedAssets.length === 0 || !canContinue}
               >
                 {t("agent-sync.install.next")}
@@ -1810,7 +1893,7 @@ export function InstallTab() {
               {t("agent-sync.install.reviewHint")}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={() => setStep(2)} disabled={installing}>
+              <Button variant="outline" onClick={() => goToStep(2)} disabled={installing}>
                 <ArrowLeft />
                 {t("agent-sync.install.back")}
               </Button>

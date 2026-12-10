@@ -1616,6 +1616,7 @@ export type {
   LargeFile,
   McpInstallWrite,
   ForkOutcome,
+  MergeOutcome,
   ProjectAssetSummary,
   ProjectLocal,
   ProjectRecord,

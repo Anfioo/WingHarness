@@ -382,6 +382,28 @@ pub struct ForkOutcome {
     pub message: String,
 }
 
+/// The result of one project -> global merge (install-time or previewed by the
+/// preflight).
+///
+/// A merge is a release, not a copy: the project copy moves one patch version
+/// ahead, the main store receives that same version through a merge commit, and
+/// both stores end on it. `sourceVersion` is the project version before the
+/// merge; `targetVersion` is the version both stores carry afterwards.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeOutcome {
+    pub kind: AssetKind,
+    pub id: String,
+    /// `created`, `updated`, `noop` or `skipped`.
+    pub action: String,
+    /// The project version the merge started from.
+    pub source_version: Option<String>,
+    /// The version the main store carries after the merge (and the project
+    /// records as its new base).
+    pub target_version: Option<String>,
+    pub message: String,
+}
+
 /// A project's `.agent-sync.local.json`; P2 only reads this structure.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -749,6 +771,10 @@ pub struct InstallPlan {
     /// separate guess.
     #[serde(default)]
     pub targets: Vec<TargetAvailability>,
+    /// The cross-store merge a project -> global install would run. Empty for
+    /// any other source/target pair.
+    #[serde(default)]
+    pub merge: Vec<MergeOutcome>,
 }
 
 /// The result of editing `meta.supportedAgents` without touching asset files.
@@ -772,6 +798,9 @@ pub struct InstallOutcome {
     pub blocked: Vec<BlockedFile>,
     pub needs_confirm: bool,
     pub trust: Option<TrustEntry>,
+    /// The project -> global merges this install ran, one per selected asset.
+    #[serde(default)]
+    pub merge: Vec<MergeOutcome>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

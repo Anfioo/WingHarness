@@ -252,6 +252,24 @@ export type ForkOutcome = {
   message: string;
 };
 
+/**
+ * The result of one project -> global merge (install-time or previewed by the
+ * preflight). A merge is a release: the project moves one patch version ahead,
+ * the main store receives the same version through a merge commit, and both
+ * stores end on `targetVersion`.
+ */
+export type MergeOutcome = {
+  kind: AssetKind;
+  id: string;
+  /** `created`, `updated`, `noop` or `skipped`. */
+  action: string;
+  /** The project version the merge started from. */
+  sourceVersion: string | null;
+  /** The version both stores carry after the merge. */
+  targetVersion: string | null;
+  message: string;
+};
+
 export type GlobalLocal = {
   schema: number;
   remote: string | null;
@@ -447,6 +465,8 @@ export type InstallPlan = {
   /** Reserved for future bundle/partial support; empty in this round. */
   partial: string[];
   targets: TargetAvailability[];
+  /** The cross-store merge a project -> global install would run. */
+  merge: MergeOutcome[];
 };
 
 export type SupportedAgentsOutcome = {
@@ -463,6 +483,8 @@ export type InstallOutcome = {
   blocked: BlockedFile[];
   needsConfirm: boolean;
   trust: TrustEntry | null;
+  /** The project -> global merges this install ran, one per selected asset. */
+  merge: MergeOutcome[];
 };
 
 export type UninstallOutcome = {

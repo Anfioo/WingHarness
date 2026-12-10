@@ -51,6 +51,14 @@ fn subject(root: &Path) -> String {
         .to_string()
 }
 
+/// The last `count` commit subjects, newest first.
+fn subjects(root: &Path, count: usize) -> Vec<String> {
+    git_ok(root, &["log", &format!("-{count}"), "--format=%s"])
+        .lines()
+        .map(|line| line.trim().to_string())
+        .collect()
+}
+
 fn new_repo(temp: &Path) -> PathBuf {
     let root = temp.join("repo");
     repo::init(&root, None).unwrap();
@@ -201,6 +209,7 @@ fn merge_creates_a_missing_asset_noops_on_equal_content_and_overwrites_the_base(
     project::fork_asset(&main, &store, AssetKind::Skill, "web-search", "main").unwrap();
     let noop = project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
     assert_eq!(noop.action, "noop", "{}", noop.message);
+    assert_eq!(noop.target_version.as_deref(), Some("0.0.1"));
 
     // A project-local publish at the same base version may overwrite main.
     // Edit the working tree; publishing keeps the forked metadata's base.
@@ -221,14 +230,17 @@ fn merge_creates_a_missing_asset_noops_on_equal_content_and_overwrites_the_base(
     let merged =
         project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
     assert_eq!(merged.action, "updated", "{}", merged.message);
-    assert_eq!(subject(&main), "merge[demo](skill/web-search): v0.0.2");
+    // The merge is a release: both stores move to the next patch.
+    assert_eq!(merged.source_version.as_deref(), Some("0.0.2"));
+    assert_eq!(merged.target_version.as_deref(), Some("0.0.3"));
+    assert_eq!(subject(&main), "merge[demo](skill/web-search): v0.0.3");
     let main_meta = meta::read(&main, AssetKind::Skill, "web-search")
         .unwrap()
         .unwrap();
-    assert_eq!(main_meta.version, "0.0.2");
+    assert_eq!(main_meta.version, "0.0.3");
     assert_eq!(main_meta.base_global_version, None);
 
-    // A missing main asset is created.
+    // A missing main asset is created at the source version, without a bump.
     let fresh_version = stage_and_publish(
         &store,
         &project_state,
@@ -244,8 +256,223 @@ fn merge_creates_a_missing_asset_noops_on_equal_content_and_overwrites_the_base(
         project::merge_asset(&store, &main, AssetKind::Skill, "project-only", "demo").unwrap();
     assert_eq!(created.action, "created", "{}", created.message);
     assert_eq!(
+        created.source_version.as_deref(),
+        Some(fresh_version.as_str())
+    );
+    assert_eq!(
+        created.target_version.as_deref(),
+        Some(fresh_version.as_str())
+    );
+    assert_eq!(
         subject(&main),
         format!("merge[demo](skill/project-only): v{fresh_version}")
+    );
+}
+
+#[test]
+fn a_merge_bumps_the_project_and_the_main_store_to_the_same_patch() {
+    let (_temp, main, store, state, _project_root) = fixture();
+    project::fork_asset(&main, &store, AssetKind::Skill, "web-search", "main").unwrap();
+
+    let project_state = project::project_state_path(&state, "demo");
+    let skill = store.join("skills/web-search/SKILL.md");
+    for (body, expected) in [("Project v2.", "0.0.2"), ("Project v3.", "0.0.3")] {
+        fs::write(
+            &skill,
+            format!("---\nname: web-search\ndescription: Search\n---\n\n{body}\n"),
+        )
+        .unwrap();
+        assert_eq!(
+            publish_asset(&store, &project_state, AssetKind::Skill, "web-search", body),
+            expected
+        );
+    }
+
+    let merged =
+        project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
+    assert_eq!(merged.action, "updated", "{}", merged.message);
+    assert_eq!(merged.source_version.as_deref(), Some("0.0.3"));
+    assert_eq!(merged.target_version.as_deref(), Some("0.0.4"));
+
+    // Both stores carry v0.0.4.
+    let main_meta = meta::read(&main, AssetKind::Skill, "web-search")
+        .unwrap()
+        .unwrap();
+    let project_meta = meta::read(&store, AssetKind::Skill, "web-search")
+        .unwrap()
+        .unwrap();
+    assert_eq!(main_meta.version, "0.0.4");
+    assert_eq!(project_meta.version, "0.0.4");
+    assert_eq!(main_meta.base_global_version, None);
+    assert_eq!(project_meta.base_global_version.as_deref(), Some("0.0.4"));
+    assert_eq!(
+        main_meta.content_digest, project_meta.content_digest,
+        "both sides must carry the same content"
+    );
+
+    // The main store takes the release through one merge commit; the project
+    // records the bump and then the new base.
+    assert_eq!(subject(&main), "merge[demo](skill/web-search): v0.0.4");
+    assert_eq!(
+        subjects(&store, 2),
+        vec![
+            "meta(skill/web-search): base v0.0.4".to_string(),
+            "meta(skill/web-search): v0.0.3 -> v0.0.4".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn a_noop_merge_bumps_nothing() {
+    let (_temp, main, store, _state, _project_root) = fixture();
+    project::fork_asset(&main, &store, AssetKind::Skill, "web-search", "main").unwrap();
+
+    let main_head = head(&main);
+    let project_head = head(&store);
+    let noop = project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
+    assert_eq!(noop.action, "noop", "{}", noop.message);
+    assert_eq!(noop.source_version.as_deref(), Some("0.0.1"));
+    assert_eq!(noop.target_version.as_deref(), Some("0.0.1"));
+
+    assert_eq!(head(&main), main_head, "a noop merge must not commit");
+    assert_eq!(head(&store), project_head, "a noop merge must not commit");
+    let project_meta = meta::read(&store, AssetKind::Skill, "web-search")
+        .unwrap()
+        .unwrap();
+    assert_eq!(project_meta.version, "0.0.1");
+    assert_eq!(project_meta.base_global_version.as_deref(), Some("0.0.1"));
+}
+
+#[test]
+fn a_merge_is_refused_when_the_main_store_moved_on() {
+    let (_temp, main, store, state, _project_root) = fixture();
+    project::fork_asset(&main, &store, AssetKind::Skill, "web-search", "main").unwrap();
+
+    // The main store publishes a new version while the project copy stays on
+    // the version it was forked from.
+    stage_and_publish(
+        &main,
+        &state,
+        AssetKind::Skill,
+        "web-search",
+        &[(
+            "SKILL.md",
+            b"---\nname: web-search\ndescription: Search\n---\n\nMain moved.\n",
+        )],
+        "main moved",
+    );
+    fs::write(
+        store.join("skills/web-search/SKILL.md"),
+        b"---\nname: web-search\ndescription: Search\n---\n\nProject moved.\n",
+    )
+    .unwrap();
+    let project_state = project::project_state_path(&state, "demo");
+    publish_asset(
+        &store,
+        &project_state,
+        AssetKind::Skill,
+        "web-search",
+        "project moved",
+    );
+
+    let main_head = head(&main);
+    let project_head = head(&store);
+    let skipped =
+        project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
+    assert_eq!(skipped.action, "skipped");
+    assert!(
+        skipped.message.contains("main store moved"),
+        "{}",
+        skipped.message
+    );
+    assert_eq!(head(&main), main_head, "a refused merge must not commit");
+    assert_eq!(
+        head(&store),
+        project_head,
+        "a refused merge must not commit"
+    );
+    let project_meta = meta::read(&store, AssetKind::Skill, "web-search")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        project_meta.version, "0.0.2",
+        "a refused merge must not bump the project version"
+    );
+}
+
+#[test]
+fn the_preflight_previews_the_merge_action_and_versions_without_writing() {
+    let (_temp, main, store, state, _project_root) = fixture();
+    project::fork_asset(&main, &store, AssetKind::Skill, "web-search", "main").unwrap();
+    let project_state = project::project_state_path(&state, "demo");
+    fs::write(
+        store.join("skills/web-search/SKILL.md"),
+        b"---\nname: web-search\ndescription: Search\n---\n\nProject v2.\n",
+    )
+    .unwrap();
+    assert_eq!(
+        publish_asset(
+            &store,
+            &project_state,
+            AssetKind::Skill,
+            "web-search",
+            "project v2"
+        ),
+        "0.0.2"
+    );
+
+    let main_head = head(&main);
+    let project_head = head(&store);
+    let preview =
+        project::preview_merges(&store, &main, &selection_skills(&["web-search"])).unwrap();
+    assert_eq!(preview.len(), 1);
+    assert_eq!(preview[0].action, "updated", "{}", preview[0].message);
+    assert_eq!(preview[0].source_version.as_deref(), Some("0.0.2"));
+    assert_eq!(preview[0].target_version.as_deref(), Some("0.0.3"));
+    assert_eq!(head(&main), main_head, "a preview must not write");
+    assert_eq!(head(&store), project_head, "a preview must not write");
+}
+
+#[test]
+fn a_missing_main_asset_is_created_at_the_source_version_without_a_bump() {
+    let (_temp, main, store, state, _project_root) = fixture();
+    let project_state = project::project_state_path(&state, "demo");
+    let version = stage_and_publish(
+        &store,
+        &project_state,
+        AssetKind::Skill,
+        "project-only",
+        &[(
+            "SKILL.md",
+            b"---\nname: project-only\ndescription: P\n---\n\nProject body.\n",
+        )],
+        "project only",
+    );
+    assert_eq!(version, "0.0.1");
+
+    let created =
+        project::merge_asset(&store, &main, AssetKind::Skill, "project-only", "demo").unwrap();
+    assert_eq!(created.action, "created", "{}", created.message);
+    assert_eq!(created.source_version.as_deref(), Some("0.0.1"));
+    assert_eq!(created.target_version.as_deref(), Some("0.0.1"));
+
+    let main_meta = meta::read(&main, AssetKind::Skill, "project-only")
+        .unwrap()
+        .unwrap();
+    assert_eq!(main_meta.version, "0.0.1");
+    let project_meta = meta::read(&store, AssetKind::Skill, "project-only")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        project_meta.version, "0.0.1",
+        "creating a missing main asset must not bump the project version"
+    );
+    assert_eq!(project_meta.base_global_version.as_deref(), Some("0.0.1"));
+    assert_eq!(subject(&main), "merge[demo](skill/project-only): v0.0.1");
+    assert_eq!(
+        subject(&store),
+        "meta(skill/project-only): base v0.0.1",
+        "only the base commit follows a create"
     );
 }
 
@@ -780,34 +1007,39 @@ fn a_project_can_merge_again_after_its_next_publish() {
         "project v2",
     );
     assert_eq!(v2, "0.0.2");
-    let first = project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
+    let first =
+        project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
     assert_eq!(first.action, "updated", "{}", first.message);
-    assert_eq!(subject(&main), "merge[demo](skill/web-search): v0.0.2");
+    assert_eq!(first.target_version.as_deref(), Some("0.0.3"));
+    assert_eq!(subject(&main), "merge[demo](skill/web-search): v0.0.3");
 
     // The merge records the merged version as the project's new base, so the
     // next publish can merge again instead of hitting the "main moved on" rule.
     let project_meta = meta::read(&store, AssetKind::Skill, "web-search")
         .unwrap()
         .unwrap();
-    assert_eq!(project_meta.base_global_version.as_deref(), Some("0.0.2"));
-    assert_eq!(subject(&store), "meta(skill/web-search): base v0.0.2");
+    assert_eq!(project_meta.version, "0.0.3");
+    assert_eq!(project_meta.base_global_version.as_deref(), Some("0.0.3"));
+    assert_eq!(subject(&store), "meta(skill/web-search): base v0.0.3");
 
     fs::write(
         &skill,
         b"---\nname: web-search\ndescription: Search\n---\n\nProject v3.\n",
     )
     .unwrap();
-    let v3 = publish_asset(
+    let v4 = publish_asset(
         &store,
         &project_state,
         AssetKind::Skill,
         "web-search",
         "project v3",
     );
-    assert_eq!(v3, "0.0.3");
-    let second = project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
+    assert_eq!(v4, "0.0.4");
+    let second =
+        project::merge_asset(&store, &main, AssetKind::Skill, "web-search", "demo").unwrap();
     assert_eq!(second.action, "updated", "{}", second.message);
-    assert_eq!(subject(&main), "merge[demo](skill/web-search): v0.0.3");
+    assert_eq!(second.target_version.as_deref(), Some("0.0.5"));
+    assert_eq!(subject(&main), "merge[demo](skill/web-search): v0.0.5");
 
     let _ = temp;
 }

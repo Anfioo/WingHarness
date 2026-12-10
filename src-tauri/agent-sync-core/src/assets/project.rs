@@ -14,6 +14,13 @@
 //! when the main store has moved on, but never overwrites a project copy that
 //! carries local changes at the same base version.
 //!
+//! Merging a project asset back into the main store is a release, not a copy:
+//! the project publishes a patch bump of its version, the main store takes that
+//! same version through one merge commit, and the project records it as its new
+//! base. Both stores end on the same version, so the next project publish can
+//! merge again. The main store is only overwritten while it still sits on the
+//! project copy's base version; a merge never forces.
+//!
 //! There is deliberately no delete path here yet: removing a worktree or a
 //! branch is a TODO, and every failure mode below is an explicit error.
 
@@ -25,8 +32,8 @@ use sha2::{Digest, Sha256};
 use walkdir::WalkDir;
 
 use crate::assets::{
-    AgentSyncError, AgentSyncErrorCode, AssetKind, AssetState, ForkOutcome, InstalledSelection,
-    ProjectAssetSummary, ProjectStoreStatus, Result,
+    AgentSyncError, AgentSyncErrorCode, AssetKind, AssetState, Bump, ForkOutcome,
+    InstalledSelection, MergeOutcome, ProjectAssetSummary, ProjectStoreStatus, Result,
 };
 use crate::error::Error as StoreError;
 use crate::store::git;
@@ -486,13 +493,14 @@ pub fn fork_asset(
 }
 
 /// Merge every asset of the selection from the source project store into the
-/// main store. Each asset produces at most one local commit.
+/// main store. Each asset produces at most two local commits on the project
+/// branch and one on the main branch.
 pub fn merge_assets(
     source_root: &Path,
     main_root: &Path,
     selection: &InstalledSelection,
     source_label: &str,
-) -> Result<Vec<ForkOutcome>> {
+) -> Result<Vec<MergeOutcome>> {
     let mut outcomes = Vec::new();
     for (kind, ids) in [
         (AssetKind::Skill, &selection.skills),
@@ -509,147 +517,332 @@ pub fn merge_assets(
     Ok(outcomes)
 }
 
-/// Merge one project-store asset into the main store: copy the publishable
-/// bytes from `source_root` into `main_root` and commit metadata and content
-/// as one local commit (`merge[<sourceProjectId>](<type>/<id>): v<version>`).
+/// Preview the merge of every asset of the selection without writing anything.
 ///
-/// - `noop` when the main store already carries the same content;
-/// - `skipped` with a reason when the source asset is not ready/published, the
-///   main store does not sit on the source's `baseGlobalVersion` any more, or
-///   it has local changes;
-/// - `created` / `updated` otherwise. The merged metadata has
-///   `baseGlobalVersion = None` and keeps the source version.
+/// The preflight uses this to show the action and the version both stores end
+/// on before the user presses the button. The decision is the same one
+/// [`merge_asset`] takes, so the preview cannot promise a different outcome.
+pub fn preview_merges(
+    source_root: &Path,
+    main_root: &Path,
+    selection: &InstalledSelection,
+) -> Result<Vec<MergeOutcome>> {
+    let mut outcomes = Vec::new();
+    for (kind, ids) in [
+        (AssetKind::Skill, &selection.skills),
+        (AssetKind::Mcp, &selection.mcp),
+        (AssetKind::Agent, &selection.agents),
+    ] {
+        let mut ids: Vec<&String> = ids.iter().collect();
+        ids.sort();
+        ids.dedup();
+        for id in ids {
+            outcomes.push(plan_merge(source_root, main_root, kind, id)?);
+        }
+    }
+    Ok(outcomes)
+}
+
+/// Decide what a merge of one asset would do, without writing anything.
+pub fn plan_merge(
+    source_root: &Path,
+    main_root: &Path,
+    kind: AssetKind,
+    id: &str,
+) -> Result<MergeOutcome> {
+    let label = format!("{}/{}", meta::kind_key(kind), id);
+    Ok(merge_plan(source_root, main_root, kind, id, &label)?.outcome())
+}
+
+/// The decision behind a merge: what the source carries, what the main store
+/// commits, and the versions on both sides.
+struct MergePlan {
+    kind: AssetKind,
+    id: String,
+    source: Option<SourceAsset>,
+    action: String,
+    source_version: Option<String>,
+    target_version: Option<String>,
+    message: String,
+}
+
+impl MergePlan {
+    fn outcome(&self) -> MergeOutcome {
+        MergeOutcome {
+            kind: self.kind,
+            id: self.id.clone(),
+            action: self.action.clone(),
+            source_version: self.source_version.clone(),
+            target_version: self.target_version.clone(),
+            message: self.message.clone(),
+        }
+    }
+}
+
+fn skipped_merge(kind: AssetKind, id: &str, message: String) -> MergePlan {
+    MergePlan {
+        kind,
+        id: id.to_string(),
+        source: None,
+        action: "skipped".to_string(),
+        source_version: None,
+        target_version: None,
+        message,
+    }
+}
+
+/// Read both sides and decide the merge action.
+///
+/// The main store's committed metadata (`HEAD`) is the merge target, not its
+/// working tree: a half-written, uncommitted asset must never look like a
+/// completed merge or hide the version the guard compares against.
+fn merge_plan(
+    source_root: &Path,
+    main_root: &Path,
+    kind: AssetKind,
+    id: &str,
+    label: &str,
+) -> Result<MergePlan> {
+    meta::validate_id(id)?;
+    repo::ensure_openable(source_root)?;
+    repo::ensure_openable(main_root)?;
+
+    let source = match read_source_asset(source_root, kind, id, label)? {
+        Ok(source) => source,
+        Err(reason) => return Ok(skipped_merge(kind, id, reason)),
+    };
+    let source_version = source.version.clone();
+    let source_base = source.head_meta.base_global_version.clone();
+
+    let Some(existing) = publish::read_head_meta(main_root, kind, id)? else {
+        // Nothing committed in the main store yet: an ordinary create at the
+        // source's current version. Only a merge into an existing asset is a
+        // release that bumps the version.
+        return Ok(MergePlan {
+            kind,
+            id: id.to_string(),
+            source: Some(source),
+            action: "created".to_string(),
+            source_version: Some(source_version.clone()),
+            target_version: Some(source_version),
+            message: format!("{label}: new in the main store"),
+        });
+    };
+    if existing.deleted {
+        return Ok(skipped_merge(
+            kind,
+            id,
+            format!("{label}: the asset is marked deleted in the main store"),
+        ));
+    }
+    if let Some(worktree) = meta::read(main_root, kind, id)?
+        && meta::state(main_root, &worktree)? == AssetState::LocalChanges
+    {
+        return Ok(skipped_merge(
+            kind,
+            id,
+            format!("{label}: the main store copy has local changes; not overwritten"),
+        ));
+    }
+    if existing.content_digest.as_deref() == Some(source.digest.as_str()) {
+        let version = existing.version.clone();
+        return Ok(MergePlan {
+            kind,
+            id: id.to_string(),
+            source: Some(source),
+            action: "noop".to_string(),
+            source_version: Some(source_version),
+            target_version: Some(version.clone()),
+            message: format!("{label}: the main store already carries this content at v{version}"),
+        });
+    }
+
+    // The main store may be overwritten only while it still sits on the
+    // version the project copy was forked from. A main store that moved on is
+    // never force-merged.
+    let Some(source_base) = source_base.as_deref() else {
+        return Ok(skipped_merge(
+            kind,
+            id,
+            format!(
+                "{label}: the source has no base version for the main store; refusing to overwrite"
+            ),
+        ));
+    };
+    if existing.version != source_base {
+        return Ok(skipped_merge(
+            kind,
+            id,
+            format!(
+                "{label}: the main store moved to v{} since the fork from v{source_base}; not overwritten",
+                existing.version
+            ),
+        ));
+    }
+
+    let target_version = publish::bump_version(&source_version, Bump::Patch);
+    Ok(MergePlan {
+        kind,
+        id: id.to_string(),
+        source: Some(source),
+        action: "updated".to_string(),
+        source_version: Some(source_version),
+        target_version: Some(target_version),
+        message: format!("{label}: merged into the main store"),
+    })
+}
+
+/// Merge one project-store asset into the main store as a release.
+///
+/// The merge is three commits:
+///
+/// 1. the project bumps the asset one patch version without touching its
+///    content — `meta(<type>/<id>): v<old> -> v<new>`;
+/// 2. the main store receives that version and its files through one merge
+///    commit — `merge[<sourceProjectId>](<type>/<id>): v<new>`, with
+///    `baseGlobalVersion` cleared;
+/// 3. the project records the merged version as its new base —
+///    `meta(<type>/<id>): base v<new>`.
+///
+/// Both stores therefore end on the same version and the next project publish
+/// can merge again. The metadata is written before the content is copied, and
+/// a failure while updating the main store restores the paths it touched, so a
+/// retry never starts from a half-applied asset.
+///
+/// A project asset the main store does not have is an ordinary create at the
+/// source version: nothing is bumped. Equal content is a `noop` and writes
+/// nothing at all.
 pub fn merge_asset(
     source_root: &Path,
     main_root: &Path,
     kind: AssetKind,
     id: &str,
     source_label: &str,
-) -> Result<ForkOutcome> {
-    meta::validate_id(id)?;
-    repo::ensure_openable(source_root)?;
-    repo::ensure_openable(main_root)?;
-
+) -> Result<MergeOutcome> {
     let label = format!("{}/{}", meta::kind_key(kind), id);
-    let skipped = |message: String| ForkOutcome {
-        kind,
-        id: id.to_string(),
-        action: "skipped".to_string(),
-        version: None,
-        pushed: false,
-        message,
-    };
-    let source = match read_source_asset(source_root, kind, id, &label)? {
-        Ok(source) => source,
-        Err(reason) => return Ok(skipped(reason)),
-    };
-    let version = source.version.clone();
-    let source_base = source.head_meta.base_global_version.clone();
-
-    let existing = meta::read(main_root, kind, id)?;
-    let mut action = "created";
-    if let Some(existing) = existing.as_ref() {
-        action = "updated";
-        if existing.deleted {
-            return Ok(skipped(format!(
-                "{label}: the asset is marked deleted in the main store"
-            )));
-        }
-        if meta::state(main_root, existing)? == AssetState::LocalChanges {
-            return Ok(skipped(format!(
-                "{label}: the main store copy has local changes; not overwritten"
-            )));
-        }
-        if existing.content_digest.as_deref() == Some(source.digest.as_str()) {
-            return Ok(ForkOutcome {
-                kind,
-                id: id.to_string(),
-                action: "noop".to_string(),
-                version: Some(version),
-                pushed: false,
-                message: format!("{label}: the main store already carries this content"),
-            });
-        }
-        // The main store may be overwritten only while it still sits on the
-        // version the project copy was forked from.
-        let Some(source_base) = source_base.as_deref() else {
-            return Ok(skipped(format!(
-                "{label}: the source has no base version for the main store; refusing to overwrite"
-            )));
-        };
-        if existing.version != source_base {
-            return Ok(skipped(format!(
-                "{label}: the main store moved to v{} since the fork from v{source_base}; not overwritten",
-                existing.version
-            )));
-        }
+    let plan = merge_plan(source_root, main_root, kind, id, &label)?;
+    if plan.action != "created" && plan.action != "updated" {
+        return Ok(plan.outcome());
     }
-
-    let stale = stale_tracked_paths(main_root, kind, id, &source.files)?;
-    write_fork_files(main_root, kind, id, &source.files)?;
-
-    let mut new_meta = source.head_meta.clone();
-    new_meta.files = source.file_index;
-    new_meta.content_digest = Some(source.digest);
-    new_meta.base_global_version = None;
-    new_meta.version = version.clone();
-    meta::write(main_root, &new_meta)?;
-
+    let source = plan
+        .source
+        .as_ref()
+        .expect("a writable merge always carries its source");
+    let source_version = plan
+        .source_version
+        .clone()
+        .expect("a writable merge always carries a source version");
+    let target_version = plan
+        .target_version
+        .clone()
+        .expect("a writable merge always carries a target version");
     let meta_path = meta::meta_rel_path(kind, id);
-    let mut fresh: Vec<String> = source
-        .files
-        .iter()
-        .map(|(relative, _)| tree::repo_relative(kind, id, relative))
-        .collect();
-    fresh.sort();
-    let mut paths = std::slice::from_ref(&meta_path).to_vec();
-    paths.extend(fresh.iter().cloned());
-    paths.extend(stale.iter().cloned());
-    paths.sort();
-    paths.dedup();
 
-    git::add_paths(main_root, std::slice::from_ref(&meta_path))
-        .map_err(|error| map_git_error("staging the merged metadata", error))?;
-    if !stale.is_empty() {
-        let stale: Vec<String> = stale.iter().cloned().collect();
-        git::rm_paths(main_root, &stale)
-            .map_err(|error| map_git_error("staging the removed merge files", error))?;
-    }
-    git::add_paths(main_root, &fresh)
-        .map_err(|error| map_git_error("staging the merged files", error))?;
-    git::commit_paths(
-        main_root,
-        &paths,
-        &format!("merge[{source_label}]({label}): v{version}"),
-    )
-    .map_err(|error| map_git_error("committing the merge", error))?;
-
-    // The project copy now corresponds to the merged main version: record it
-    // as the new base so the next project publish can merge again instead of
-    // tripping the "main moved on" rule.
-    if source.head_meta.base_global_version.as_deref() != Some(version.as_str()) {
-        let mut project_meta = source.head_meta.clone();
-        project_meta.base_global_version = Some(version.clone());
-        meta::write(source_root, &project_meta)?;
-        let project_meta_path = meta::meta_rel_path(kind, id);
-        git::add_paths(source_root, std::slice::from_ref(&project_meta_path))
-            .map_err(|error| map_git_error("staging the project base version", error))?;
+    // 1. The project publishes the release: a patch bump with unchanged
+    // content. An asset the main store did not have yet is copied as-is.
+    let mut project_meta = source.head_meta.clone();
+    project_meta.files = source.file_index.clone();
+    project_meta.content_digest = Some(source.digest.clone());
+    project_meta.version = target_version.clone();
+    meta::write(source_root, &project_meta)?;
+    if plan.action == "updated" {
+        git::add_paths(source_root, std::slice::from_ref(&meta_path))
+            .map_err(|error| map_git_error("staging the project version bump", error))?;
         git::commit_paths(
             source_root,
-            std::slice::from_ref(&project_meta_path),
-            &format!("meta({label}): base v{version}"),
+            std::slice::from_ref(&meta_path),
+            &format!("meta({label}): v{source_version} -> v{target_version}"),
         )
-        .map_err(|error| map_git_error("committing the project base version", error))?;
+        .map_err(|error| map_git_error("committing the project version bump", error))?;
     }
 
-    Ok(ForkOutcome {
-        kind,
-        id: id.to_string(),
-        action: action.to_string(),
-        version: Some(version),
-        pushed: false,
-        message: format!("{label}: merged locally"),
-    })
+    // 2. The main store takes the release through one merge commit.
+    let stale = stale_tracked_paths(main_root, kind, id, &source.files)?;
+    let mut affected = vec![meta_path.clone()];
+    affected.extend(
+        source
+            .files
+            .iter()
+            .map(|(relative, _)| tree::repo_relative(kind, id, relative)),
+    );
+    affected.extend(stale.iter().cloned());
+    affected.sort();
+    affected.dedup();
+
+    let write_main = (|| -> Result<()> {
+        write_fork_files(main_root, kind, id, &source.files)?;
+        let mut new_meta = source.head_meta.clone();
+        new_meta.files = source.file_index.clone();
+        new_meta.content_digest = Some(source.digest.clone());
+        new_meta.base_global_version = None;
+        new_meta.version = target_version.clone();
+        meta::write(main_root, &new_meta)?;
+
+        let fresh: Vec<String> = source
+            .files
+            .iter()
+            .map(|(relative, _)| tree::repo_relative(kind, id, relative))
+            .collect();
+        git::add_paths(main_root, std::slice::from_ref(&meta_path))
+            .map_err(|error| map_git_error("staging the merged metadata", error))?;
+        if !stale.is_empty() {
+            let stale: Vec<String> = stale.iter().cloned().collect();
+            git::rm_paths(main_root, &stale)
+                .map_err(|error| map_git_error("staging the removed merge files", error))?;
+        }
+        git::add_paths(main_root, &fresh)
+            .map_err(|error| map_git_error("staging the merged files", error))?;
+        git::commit_paths(
+            main_root,
+            &affected,
+            &format!("merge[{source_label}]({label}): v{target_version}"),
+        )
+        .map_err(|error| map_git_error("committing the merge", error))?;
+        Ok(())
+    })();
+    if let Err(error) = write_main {
+        restore_paths_from_head(main_root, &affected);
+        return Err(error);
+    }
+
+    // 3. The project copy now corresponds to the merged main version: record
+    // it as the new base so the next project publish can merge again.
+    project_meta.base_global_version = Some(target_version.clone());
+    meta::write(source_root, &project_meta)?;
+    git::add_paths(source_root, std::slice::from_ref(&meta_path))
+        .map_err(|error| map_git_error("staging the project base version", error))?;
+    git::commit_paths(
+        source_root,
+        std::slice::from_ref(&meta_path),
+        &format!("meta({label}): base v{target_version}"),
+    )
+    .map_err(|error| map_git_error("committing the project base version", error))?;
+
+    Ok(plan.outcome())
+}
+
+/// Put the main store back on its committed state for the paths a failed merge
+/// touched. Without this, a merge that fails after writing its files would
+/// leave an uncommitted asset behind that the next attempt could mistake for a
+/// completed merge.
+fn restore_paths_from_head(root: &Path, paths: &[String]) {
+    if git::rev_parse(root, "HEAD").is_err() || git::reset_mixed_to(root, "HEAD").is_err() {
+        return;
+    }
+    let mut tracked = Vec::new();
+    let mut untracked = Vec::new();
+    for path in paths {
+        match git::ls_tree(root, "HEAD", path) {
+            Ok(entries) if entries.iter().any(|entry| entry == path) => tracked.push(path.clone()),
+            _ => untracked.push(path.clone()),
+        }
+    }
+    if !tracked.is_empty() {
+        let _ = git::checkout_paths(root, &tracked);
+    }
+    for path in untracked {
+        let _ = fs::remove_file(root.join(&path));
+    }
 }
 
 fn file_index_of(files: &[(String, Vec<u8>)]) -> Vec<crate::assets::AssetFile> {
@@ -789,4 +982,3 @@ fn remove_stale_files(dir: &Path, keep: &BTreeSet<String>) {
         }
     }
 }
-

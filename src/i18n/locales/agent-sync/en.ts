@@ -432,6 +432,16 @@ const agentSync = {
       "The assets are copied into the target store first, then written to the agent directories.",
     mergeHint:
       "The project copies are merged into the main store first, then written to the agent directories.",
+    mergeTitle: "Merge into the global repository",
+    mergeVersionHint: "The project publishes the release and the global repository takes it.",
+    mergeVersions: "v{{from}} → v{{to}}",
+    mergeVersion: "v{{version}}",
+    mergeAction: {
+      created: "New",
+      updated: "Merge",
+      noop: "No change",
+      skipped: "Skipped",
+    },
     reviewHint: "Nothing is written until you press the button.",
     planEmpty: "Nothing will be written with this selection.",
     planNoChanges: "Nothing needs to be written; the targets already match.",

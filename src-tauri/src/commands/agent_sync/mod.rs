@@ -18,10 +18,10 @@ use agent_sync_core::assets::{
     self, AgentSyncError, AgentSyncErrorCode, AgentSyncStatus, AssetDetail, AssetKind,
     AssetSummary, CheckReport, ForkOutcome, GlobalLocal, GlobalSourceMapEntry, InstallMapEntry,
     InstallOutcome, InstallPlan, InstallRequest, InstallSourceRequest, InstallTargetRequest,
-    InstalledSelection, ProjectAssetSummary, ProjectRecord, ProjectStoreStatus, PublishOutcome,
-    PublishRequest,
-    PushOutcome, RepoStatus, ScanDecision, ScanImportOutcome, ScanIndex, ScheduleSettings,
-    SupportedAgentsOutcome, SyncOutcome, UninstallOutcome, UninstallRequest,
+    InstalledSelection, MergeOutcome, ProjectAssetSummary, ProjectRecord, ProjectStoreStatus,
+    PublishOutcome, PublishRequest, PushOutcome, RepoStatus, ScanDecision, ScanImportOutcome,
+    ScanIndex, ScheduleSettings, SupportedAgentsOutcome, SyncOutcome, UninstallOutcome,
+    UninstallRequest,
 };
 use agent_sync_core::model::{AgentId, Scope};
 use agent_sync_core::store::git::GraphCommit;
@@ -570,6 +570,19 @@ fn require_cross_store(outcomes: Vec<ForkOutcome>) -> Result<(), AgentSyncError>
     Ok(())
 }
 
+/// The merge counterpart of [`require_cross_store`].
+fn require_cross_store_merge(outcomes: &[MergeOutcome]) -> Result<(), AgentSyncError> {
+    for outcome in outcomes {
+        if outcome.action == "skipped" {
+            return Err(AgentSyncError::new(
+                AgentSyncErrorCode::InvalidInput,
+                outcome.message.clone(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn plan_impl(dir: &Path, request: &InstallRequest) -> Result<InstallPlan, AgentSyncError> {
     let local = load_global(dir)?;
     let source = resolve_install_source(dir, &local, request.source.as_ref())?;
@@ -578,7 +591,7 @@ fn plan_impl(dir: &Path, request: &InstallRequest) -> Result<InstallPlan, AgentS
     // The preflight reads the asset from its source store, not the target
     // store: a global asset that has not been forked into the project yet
     // would otherwise look missing.
-    assets::install::plan_install_with_ledger(
+    let mut plan = assets::install::plan_install_with_ledger(
         &source.store,
         &state_root(dir),
         &request.selection,
@@ -586,7 +599,15 @@ fn plan_impl(dir: &Path, request: &InstallRequest) -> Result<InstallPlan, AgentS
         project_root.as_deref(),
         &local.install_map,
         project_id.as_deref(),
-    )
+    )?;
+    // A project -> global install first merges the project copies into the main
+    // store; the preflight reports the same action and versions the install
+    // will produce.
+    let main = store_root(dir);
+    if project_id.is_none() && source.store != main {
+        plan.merge = assets::project::preview_merges(&source.store, &main, &request.selection)?;
+    }
+    Ok(plan)
 }
 
 fn install_impl(dir: &Path, request: &InstallRequest) -> Result<InstallOutcome, AgentSyncError> {
@@ -614,15 +635,16 @@ fn install_impl(dir: &Path, request: &InstallRequest) -> Result<InstallOutcome, 
     // Copy across stores first: project -> global merges into the main store,
     // anything -> project forks into the target project store. A same-store
     // install writes no commit.
+    let mut merges = Vec::new();
     if source.store != target_store {
         if project_id.is_none() {
-            let outcomes = assets::project::merge_assets(
+            merges = assets::project::merge_assets(
                 &source.store,
                 &main,
                 &request.selection,
                 &source.project_id,
             )?;
-            require_cross_store(outcomes)?;
+            require_cross_store_merge(&merges)?;
         } else {
             let label = if source.scope == "global" {
                 "main".to_string()
@@ -668,6 +690,9 @@ fn install_impl(dir: &Path, request: &InstallRequest) -> Result<InstallOutcome, 
         &source.project_id,
         request.trust.as_ref(),
     )?;
+    // The merge commits happened before the trust gate; report them so the
+    // install page can show the action and the version both stores now carry.
+    outcome.merge = merges;
 
     // `apply_install` maintains `install_map` but not `installed`; the ledger
     // is a union so an asset installed earlier and not selected this time is
