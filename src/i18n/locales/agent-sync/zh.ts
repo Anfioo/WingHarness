@@ -126,6 +126,7 @@ const agentSync = {
     pushing: "正在推送…",
     pushDone: "本地提交已推送。",
     pushNothing: "没有需要推送的提交。",
+    noRemoteHint: "没有配置远程仓库，当前是本地库。推送与拉取保持禁用。",
   },
   assets: {
     title: "资产",
@@ -270,6 +271,18 @@ const agentSync = {
     title: "拉取结果",
     done: "仓库已更新。",
     none: "已是最新版本。",
+    resultHint: "下面按分支列出本次拉取检查过的每个分支及其结果。",
+    branches: "分支",
+    warnings: "警告",
+    scope: {
+      main: "主库",
+      project: "项目",
+    },
+    branch: {
+      updated: "已更新",
+      upToDate: "已是最新",
+      skipped: "已跳过",
+    },
     needsConfirm: "这些资产在远端发生了变化。写入本机前请先确认。",
     confirmHint: "确认这些变化后，到「安装」标签执行安装即可写入本机。",
     change: {

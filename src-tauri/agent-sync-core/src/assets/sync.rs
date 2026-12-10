@@ -17,8 +17,9 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::assets::{
-    AgentSyncError, AgentSyncErrorCode, AssetChange, AssetKind, GlobalLocal, InstalledSelection,
-    Result, ScheduleTick, SyncOutcome, SyncRecord, install, local, meta, repo, tree,
+    AgentSyncError, AgentSyncErrorCode, AssetChange, AssetKind, BranchPullOutcome, GlobalLocal,
+    InstalledSelection, ProjectRecord, Result, ScheduleTick, SyncOutcome, SyncRecord, install,
+    local, meta, project, repo, tree,
 };
 use crate::error::Error as StoreError;
 use crate::security::secret_scan;
@@ -199,6 +200,107 @@ fn scan_changed_assets(
     Ok(())
 }
 
+fn branch_result(
+    branch: &str,
+    scope: &str,
+    status: &str,
+    head: Option<String>,
+    message: Option<String>,
+) -> BranchPullOutcome {
+    BranchPullOutcome {
+        branch: branch.to_string(),
+        scope: scope.to_string(),
+        status: status.to_string(),
+        head,
+        message,
+    }
+}
+
+/// Fast-forward one project store's branch to the fetched `origin/<branch>`.
+///
+/// A project store is a worktree of the main repository on an orphan branch,
+/// so the fetch the main store already ran also refreshed `origin/<branch>`.
+/// Only a clean worktree whose branch tracks the remote is touched; a dirty or
+/// diverged branch is reported as `skipped` with its reason and never reset,
+/// rebased or force-merged.
+fn pull_project_branch(project_id: &str, store_root: &Path) -> BranchPullOutcome {
+    let skipped = |message: String| {
+        branch_result(project_id, "project", "skipped", None, Some(message))
+    };
+
+    if !store_root.join(".git").exists() {
+        return skipped("the project store does not exist yet".to_string());
+    }
+    let branch = match git::current_branch(store_root) {
+        Ok(branch) if !branch.is_empty() && branch != "HEAD" => branch,
+        Ok(_) => return skipped("the project store is not on a branch".to_string()),
+        Err(error) => return skipped(format!("cannot read the project branch: {error}")),
+    };
+    if branch != project_id {
+        return skipped(format!(
+            "the project store is on branch {branch:?}, not {project_id:?}"
+        ));
+    }
+    let head_before = git::rev_parse(store_root, "HEAD").ok();
+    match git::status_porcelain(store_root) {
+        Ok(status) if !status.trim().is_empty() => {
+            return skipped("the project worktree has uncommitted changes".to_string());
+        }
+        Ok(_) => {}
+        Err(error) => {
+            return skipped(format!("cannot read the project worktree status: {error}"));
+        }
+    }
+
+    let upstream = format!("origin/{branch}");
+    match git::branch_tracks(store_root, &branch, &upstream) {
+        Ok(true) => {}
+        Ok(false) => return skipped(format!("the branch {branch} has no upstream")),
+        Err(error) => return skipped(format!("cannot read the branch upstream: {error}")),
+    }
+    match git::remote_branch_exists(store_root, &branch) {
+        Ok(true) => {}
+        Ok(false) => return skipped(format!("{upstream} does not exist")),
+        Err(error) => return skipped(format!("cannot read {upstream}: {error}")),
+    }
+
+    match git::merge_ff_only(store_root, &branch) {
+        Ok(()) => {
+            let head_after = git::rev_parse(store_root, "HEAD").ok();
+            let updated = head_after != head_before;
+            branch_result(
+                &branch,
+                "project",
+                if updated { "updated" } else { "up-to-date" },
+                head_after,
+                None,
+            )
+        }
+        Err(StoreError::Diverged { .. }) => skipped(format!(
+            "the branch {branch} diverged from {upstream}; merge it by hand"
+        )),
+        Err(error) => skipped(format!("cannot fast-forward {branch}: {error}")),
+    }
+}
+
+/// Pull every registered project store, including an unbound one: the registry
+/// record, not a bound root, is what decides whether a store is examined. The
+/// store lives at `repo-<id>` next to the main store, the same path the command
+/// layer resolves.
+fn pull_project_branches(
+    state_root: &Path,
+    projects: &[ProjectRecord],
+) -> Vec<BranchPullOutcome> {
+    let data_dir = state_root.parent().unwrap_or(state_root);
+    projects
+        .iter()
+        .map(|project| {
+            let store = project::store_path(data_dir, &project.id);
+            pull_project_branch(&project.id, &store)
+        })
+        .collect()
+}
+
 pub fn pull_and_follow(
     store_root: &Path,
     state_root: &Path,
@@ -219,6 +321,28 @@ pub fn pull_and_follow(
 
     let store = Store::open(store_root)
         .map_err(|error| map_store_error("opening the repository", error))?;
+    // A local-only repository has nothing to fetch. Recording the tick keeps
+    // the schedule from retrying every minute; the page's Pull button is
+    // disabled in this state, and the scheduled pull takes the same path.
+    if status.remote.is_none() {
+        record_last_sync(
+            state_root,
+            local,
+            status.head.as_deref().unwrap_or_default(),
+            "ok",
+            None,
+        )?;
+        return Ok(SyncOutcome {
+            pulled: false,
+            head: status.head,
+            needs_confirm: false,
+            changed: Vec::new(),
+            materialized: 0,
+            warnings: Vec::new(),
+            branches: Vec::new(),
+        });
+    }
+
     let pulled = store
         .pull(false)
         .map_err(|error| map_store_error("pulling the remote", error))?;
@@ -229,15 +353,36 @@ pub fn pull_and_follow(
         Some(after.clone())
     };
 
+    let main_branch = if status.branch.is_empty() {
+        git::current_branch(store_root).unwrap_or_default()
+    } else {
+        status.branch.clone()
+    };
+    let mut branches = vec![branch_result(
+        &main_branch,
+        "main",
+        if pulled.updated { "updated" } else { "up-to-date" },
+        head.clone(),
+        None,
+    )];
+    let project_branches = pull_project_branches(state_root, &local.projects);
+    let project_updated = project_branches
+        .iter()
+        .any(|branch| branch.status == "updated");
+    branches.extend(project_branches);
+
     let mut outcome = SyncOutcome {
-        pulled: pulled.updated,
+        pulled: pulled.updated || project_updated,
         head,
         needs_confirm: false,
         changed: Vec::new(),
         materialized: 0,
         warnings: Vec::new(),
+        branches,
     };
 
+    // The follow path below is about the main store's installed assets; a
+    // project branch that fast-forwarded needs no follow of its own.
     if !pulled.updated {
         record_last_sync(state_root, local, &after, "ok", None)?;
         return Ok(outcome);
@@ -374,7 +519,8 @@ pub fn schedule_tick(local: &GlobalLocal, now: i64) -> Result<ScheduleTick> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assets::{ScheduleSettings, SyncRecord};
+    use crate::assets::{ProjectRecord, ScheduleSettings, SyncRecord};
+    use std::process::Command;
 
     fn local_with(schedule: ScheduleSettings, last_sync: Option<SyncRecord>) -> GlobalLocal {
         let mut local = local::default_global();
@@ -453,5 +599,228 @@ mod tests {
         let due = schedule_tick(&local_with(schedule, last_sync), 1_600).unwrap();
         assert!(due.due);
         assert!(due.skipped_reason.is_none());
+    }
+
+    fn git(dir: &Path, args: &[&str]) -> String {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .expect("run git");
+        assert!(
+            output.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).trim().to_string()
+    }
+
+    fn init_repo(dir: &Path) {
+        fs::create_dir_all(dir).unwrap();
+        git(dir, &["init", "-q", "-b", "main"]);
+        git(dir, &["config", "user.name", "test"]);
+        git(dir, &["config", "user.email", "test@localhost"]);
+        git(dir, &["config", "commit.gpgsign", "false"]);
+    }
+
+    fn commit_files(dir: &Path, files: &[(&str, &str)], message: &str) {
+        for (path, content) in files {
+            let target = dir.join(path);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent).unwrap();
+            }
+            fs::write(target, content).unwrap();
+        }
+        git(dir, &["add", "-A"]);
+        git(dir, &["commit", "-q", "-m", message]);
+    }
+
+    fn store_files() -> [(&'static str, &'static str); 2] {
+        [
+            (
+                repo::MARKER_FILE,
+                r#"{"schema":2,"kind":"agent-sync-store","created_at":0,"tool_version":"test"}"#,
+            ),
+            (repo::GITATTRIBUTES_FILE, "* -text\n"),
+        ]
+    }
+
+    /// An origin with `main` plus one orphan project branch per id.
+    fn origin_with_projects(root: &Path, projects: &[&str]) {
+        init_repo(root);
+        let store = store_files();
+        commit_files(root, &store, "chore: initialize store");
+        for id in projects {
+            git(root, &["checkout", "-q", "--orphan", id]);
+            git(root, &["rm", "-rf", "--ignore-unmatch", "."]);
+            commit_files(root, &store, "chore: initialize project store");
+        }
+        git(root, &["checkout", "-q", "main"]);
+    }
+
+    fn clone_store(temp: &Path, origin: &Path) -> (PathBuf, PathBuf) {
+        let data_dir = temp.join("agent-sync");
+        let clone = data_dir.join("repo");
+        repo::init(&clone, Some(origin.to_str().unwrap())).unwrap();
+        (data_dir, clone)
+    }
+
+    fn register_project(local: &mut GlobalLocal, id: &str, worktree: &Path) {
+        local.projects.push(ProjectRecord {
+            id: id.to_string(),
+            name: id.to_string(),
+            root: String::new(),
+            branch: id.to_string(),
+            worktree_path: worktree.display().to_string(),
+            updated_at: 0,
+        });
+    }
+
+    #[test]
+    fn a_pull_without_a_remote_is_a_no_op() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("agent-sync");
+        let store = data.join("repo");
+        repo::init(&store, None).unwrap();
+        let state = data.join("state");
+
+        let mut local = local::default_global();
+        let outcome = pull_and_follow(
+            &store,
+            &state,
+            &mut local,
+            &InstalledSelection::default(),
+            &[],
+        )
+        .unwrap();
+
+        assert!(!outcome.pulled);
+        assert!(outcome.branches.is_empty());
+        assert!(outcome.changed.is_empty());
+        assert!(outcome.warnings.is_empty());
+        // The tick is recorded so the schedule does not retry every minute.
+        assert_eq!(
+            local.last_sync.as_ref().map(|record| record.result.as_str()),
+            Some("ok")
+        );
+    }
+
+    #[test]
+    fn a_pull_fast_forwards_the_main_store_and_every_project_branch() {
+        let temp = tempfile::tempdir().unwrap();
+        let origin = temp.path().join("origin");
+        origin_with_projects(&origin, &["demo"]);
+        let (data, clone) = clone_store(temp.path(), &origin);
+        let worktree = project::store_path(&data, "demo");
+        let adoptions = project::adopt_project_branches(&clone, &data).unwrap();
+        assert_eq!(adoptions.len(), 1);
+
+        let main_before = git(&clone, &["rev-parse", "HEAD"]);
+        let demo_before = git(&worktree, &["rev-parse", "HEAD"]);
+
+        // Advance both branches on the origin.
+        commit_files(&origin, &[("notes/main.txt", "main\n")], "feat: main update");
+        git(&origin, &["checkout", "-q", "demo"]);
+        commit_files(&origin, &[("notes/demo.txt", "demo\n")], "feat: demo update");
+        git(&origin, &["checkout", "-q", "main"]);
+
+        let mut local = local::default_global();
+        register_project(&mut local, "demo", &worktree);
+        let state = data.join("state");
+        let outcome = pull_and_follow(
+            &clone,
+            &state,
+            &mut local,
+            &InstalledSelection::default(),
+            &[],
+        )
+        .unwrap();
+
+        assert!(outcome.pulled, "{:?}", outcome.branches);
+        let main = outcome.branches.iter().find(|b| b.scope == "main").unwrap();
+        assert_eq!(main.status, "updated", "{main:?}");
+        let demo = outcome.branches.iter().find(|b| b.branch == "demo").unwrap();
+        assert_eq!(demo.status, "updated", "{demo:?}");
+
+        assert_ne!(git(&clone, &["rev-parse", "HEAD"]), main_before);
+        assert_eq!(
+            git(&clone, &["rev-parse", "HEAD"]),
+            git(&origin, &["rev-parse", "main"])
+        );
+        assert_ne!(git(&worktree, &["rev-parse", "HEAD"]), demo_before);
+        assert_eq!(
+            git(&worktree, &["rev-parse", "HEAD"]),
+            git(&origin, &["rev-parse", "demo"])
+        );
+    }
+
+    #[test]
+    fn a_dirty_or_diverged_project_branch_is_skipped_with_a_reason() {
+        let temp = tempfile::tempdir().unwrap();
+        let origin = temp.path().join("origin");
+        origin_with_projects(&origin, &["demo"]);
+        let (data, clone) = clone_store(temp.path(), &origin);
+        let worktree = project::store_path(&data, "demo");
+        project::adopt_project_branches(&clone, &data).unwrap();
+
+        // A dirty project worktree is never touched.
+        fs::write(worktree.join("dirty.txt"), "local\n").unwrap();
+        // Advance origin/demo so there would be something to fast-forward.
+        git(&origin, &["checkout", "-q", "demo"]);
+        commit_files(&origin, &[("notes/one.txt", "one\n")], "feat: one");
+        git(&origin, &["checkout", "-q", "main"]);
+
+        let mut local = local::default_global();
+        register_project(&mut local, "demo", &worktree);
+        let state = data.join("state");
+        let outcome = pull_and_follow(
+            &clone,
+            &state,
+            &mut local,
+            &InstalledSelection::default(),
+            &[],
+        )
+        .unwrap();
+        let demo = outcome.branches.iter().find(|b| b.branch == "demo").unwrap();
+        assert_eq!(demo.status, "skipped", "{demo:?}");
+        assert!(
+            demo.message
+                .as_deref()
+                .unwrap_or_default()
+                .contains("uncommitted changes"),
+            "{demo:?}"
+        );
+        // The dirty worktree keeps its state; the pull does not reset it.
+        assert!(worktree.join("dirty.txt").is_file());
+
+        // Clean the worktree and give the local branch its own commit while
+        // the origin moved on: the branches now diverge, so the merge is
+        // refused and the local commit stays where it is.
+        fs::remove_file(worktree.join("dirty.txt")).unwrap();
+        commit_files(&worktree, &[("notes/local.txt", "local\n")], "feat: local");
+        let local_head = git(&worktree, &["rev-parse", "HEAD"]);
+        git(&origin, &["checkout", "-q", "demo"]);
+        commit_files(&origin, &[("notes/two.txt", "two\n")], "feat: two");
+        git(&origin, &["checkout", "-q", "main"]);
+
+        let outcome = pull_and_follow(
+            &clone,
+            &state,
+            &mut local,
+            &InstalledSelection::default(),
+            &[],
+        )
+        .unwrap();
+        let demo = outcome.branches.iter().find(|b| b.branch == "demo").unwrap();
+        assert_eq!(demo.status, "skipped", "{demo:?}");
+        assert!(
+            demo.message
+                .as_deref()
+                .unwrap_or_default()
+                .contains("diverged"),
+            "{demo:?}"
+        );
+        assert_eq!(git(&worktree, &["rev-parse", "HEAD"]), local_head);
     }
 }

@@ -1596,6 +1596,7 @@ export type {
   AssetSummary,
   AssetTree,
   BlockedFile,
+  BranchPullOutcome,
   Bump,
   CheckFinding,
   CheckReport,

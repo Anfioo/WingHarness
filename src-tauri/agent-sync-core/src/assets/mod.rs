@@ -841,6 +841,22 @@ pub struct BlockedFile {
     pub reason: String,
 }
 
+/// One branch a pull examined: the main store or a registered project store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchPullOutcome {
+    /// The branch name; the project id for a project store.
+    pub branch: String,
+    /// `main` or `project`.
+    pub scope: String,
+    /// `updated`, `up-to-date` or `skipped`.
+    pub status: String,
+    /// The branch tip after the pull, when it could be read.
+    pub head: Option<String>,
+    /// Why the branch was skipped, or a note about what happened.
+    pub message: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncOutcome {
@@ -850,6 +866,10 @@ pub struct SyncOutcome {
     pub changed: Vec<AssetChange>,
     pub materialized: usize,
     pub warnings: Vec<String>,
+    /// Every branch the pull examined: the main store first, then each
+    /// registered project store.
+    #[serde(default)]
+    pub branches: Vec<BranchPullOutcome>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

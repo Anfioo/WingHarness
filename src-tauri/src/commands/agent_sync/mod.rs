@@ -449,23 +449,11 @@ fn publish_impl(dir: &Path, request: &PublishRequest) -> Result<PublishOutcome, 
 
 fn pull_impl(dir: &Path) -> Result<SyncOutcome, AgentSyncError> {
     let store = store_root(dir);
-    let status = assets::repo::open(&store)?;
     let mut local = load_global(dir)?;
-    // A local-only repository has nothing to fetch; `Store::pull` treats a
-    // missing remote as a configuration error, which is not what the page's
-    // Pull button means before a remote is set.
-    if status.remote.is_none() {
-        return Ok(SyncOutcome {
-            pulled: false,
-            head: status.head,
-            needs_confirm: false,
-            changed: Vec::new(),
-            materialized: 0,
-            warnings: Vec::new(),
-        });
-    }
     let selection = local.installed.clone();
     let targets = local.install_targets.clone();
+    // The engine owns the no-remote rule: a local-only store has nothing to
+    // fetch, and the same call is what the schedule loop runs.
     assets::sync::pull_and_follow(&store, &state_root(dir), &mut local, &selection, &targets)
 }
 

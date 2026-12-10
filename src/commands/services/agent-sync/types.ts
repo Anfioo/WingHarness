@@ -514,6 +514,20 @@ export type BlockedFile = {
   reason: string;
 };
 
+/** One branch a pull examined: the main store or a registered project store. */
+export type BranchPullOutcome = {
+  /** The branch name; the project id for a project store. */
+  branch: string;
+  /** `main` or `project`. */
+  scope: string;
+  /** `updated`, `up-to-date` or `skipped`. */
+  status: string;
+  /** The branch tip after the pull, when it could be read. */
+  head: string | null;
+  /** Why the branch was skipped, or a note about what happened. */
+  message: string | null;
+};
+
 export type SyncOutcome = {
   pulled: boolean;
   head: string | null;
@@ -521,6 +535,8 @@ export type SyncOutcome = {
   changed: AssetChange[];
   materialized: number;
   warnings: string[];
+  /** The main store first, then each registered project store. */
+  branches: BranchPullOutcome[];
 };
 
 export type ScheduleTick = {

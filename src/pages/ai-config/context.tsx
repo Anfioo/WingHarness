@@ -68,6 +68,8 @@ export type AgentSyncPageState = {
   scan: AgentSyncScanState;
   /** The latest `agent-sync:*` message, shown in the repo strip. */
   activity: string | null;
+  /** Increments on every sync event so the project store cards re-read. */
+  syncTick: number;
   /** Refreshes the status, the assets and the scan index together. */
   refreshAll: () => void;
   /** The active tab id; the workspace and dialogs navigate through this. */
@@ -99,6 +101,7 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
   const [scanErrorDetail, setScanErrorDetail] = useState<string | null>(null);
   const [scanTicket, setScanTicket] = useState(0);
   const [activity, setActivity] = useState<string | null>(null);
+  const [syncTick, setSyncTick] = useState(0);
   const [tab, setTab] = useState("global");
   const [installSelection, setInstallSelection] = useState<AssetSummary[]>([]);
   const [installSourceProjectId, setInstallSourceProjectId] = useState<string | null>(null);
@@ -158,6 +161,9 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
       listen<AgentSyncSyncEvent>(AGENT_SYNC_SYNC_EVENT, ({ payload }) => {
         const key = SYNC_STEP_KEYS[payload.step];
         setActivity(key ? t(key) : null);
+        // A pull can fast-forward the project worktrees too, so the project
+        // assets tab re-reads its store instead of showing a stale HEAD.
+        setSyncTick((tick) => tick + 1);
         // A background pull can change what is installed; the installed and
         // check tabs read that from the status.
         if (payload.pulled || payload.materialized > 0) refreshStatus();
@@ -193,6 +199,7 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
       assets,
       scan,
       activity,
+      syncTick,
       refreshAll,
       tab,
       setTab,
@@ -212,6 +219,7 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
       refreshAll,
       scan,
       status,
+      syncTick,
       tab,
     ]
   );

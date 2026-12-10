@@ -63,8 +63,9 @@ one registered project, and the **target** is the global agent directories or
 one registered project. Every combination is allowed. The project tab maintains
 a machine-local registry (`id`, `name`, `root`); the project id is immutable and
 is recorded on every target and ledger entry. Saving a project creates its own
-store — a worktree on a project branch — before the registry record is written,
-while pulling only follows global targets.
+store — a worktree on a project branch — before the registry record is written.
+Pull fast-forwards the main store and every registered project worktree, but
+only the main store's installed assets are followed.
 
 ## Repository
 
@@ -115,9 +116,12 @@ does not add a third "state" commit.
 **Initialize** clones the given remote, or creates a local repository when the
 field is empty. A cloned v2 repository is reused as-is; `remote` is recorded in
 `global.local.json` either way. The remote is optional: it is only a backup or
-sync target. Initialization pushes the first commit when a remote is configured,
-but nothing else does — every later publish, import, fork and merge stays local
-until the user presses **Push**.
+sync target. A filesystem path is a valid remote as well as an https, ssh or git
+URL, so a store can sync through a folder or a network share. Initialization
+pushes the first commit when a remote is configured, but nothing else does —
+every later publish, import, fork and merge stays local until the user presses
+**Push**. With no remote, Push and Pull are disabled and a pull is a no-op; the
+local workflow — publish, install, fork and merge — works end to end.
 
 A clone fetches every remote branch but checks out only the default branch.
 Initialization therefore takes over each project branch: a branch whose tip
@@ -512,7 +516,8 @@ wrote the file.
 The **Project assets** tab shows one project at a time. Its status card carries
 the worktree path, the branch, HEAD, whether the worktree is clean, how many
 commits are not pushed yet, and a **Push** button for the project branch; with
-no remote the card says the branch stays local. Below it is the same workspace
+no remote the button is disabled and its tooltip explains that the branch stays
+local. Below it is the same workspace
 the global assets tab uses, over the project store: search and kind filters,
 the inspector's publish (the normal two-commit publish with the project store
 as the root and `<state>/projects/<projectId>/` as its staging root), install
@@ -558,8 +563,20 @@ rest of the shared config file is untouched.
 
 ### Pull and schedule
 
-**Pull** fetches the repository, scans every changed file of the installed
-assets, and materializes only when the trust record still matches. An incoming
+**Pull** fetches every branch of the remote. The main store is fast-forwarded
+and its installed assets are followed as before. Every registered project
+store — bound or not — is then fast-forwarded to `origin/<projectId>` when its
+worktree is clean and its branch tracks the remote. A dirty worktree or a branch
+that diverged from the remote is skipped and reported with its reason; the app
+never resets, rebases or force-merges it. Pull never pushes, and a project
+branch still reaches the remote only through the explicit **Push**. The result
+dialog lists each branch as updated, already up to date or skipped. With no
+remote, pull is a no-op and the main Push/Pull buttons and the project Push
+button are disabled with a tooltip; the schedule runs through the same path and
+also does nothing.
+
+It scans every changed file of the installed assets, and materializes only when
+the trust record still matches. An incoming
 commit with a new remote/commit pair returns `needs_confirm` and only updates
 the repository; the user confirms through the install tab, which writes the
 changes with a fresh trust entry. A pull rewrites the ledger entry of each asset

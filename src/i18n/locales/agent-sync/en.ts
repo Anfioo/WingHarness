@@ -137,6 +137,8 @@ const agentSync = {
     pushing: "Pushing…",
     pushDone: "Local commits pushed.",
     pushNothing: "Nothing to push.",
+    noRemoteHint:
+      "No remote is configured. This is a local-only repository, so Push and Pull stay disabled.",
   },
   assets: {
     title: "Assets",
@@ -284,6 +286,18 @@ const agentSync = {
     title: "Pull result",
     done: "Repository updated.",
     none: "Already up to date.",
+    resultHint: "Every branch this pull examined is listed below with its result.",
+    branches: "Branches",
+    warnings: "Warnings",
+    scope: {
+      main: "Main",
+      project: "Project",
+    },
+    branch: {
+      updated: "Updated",
+      upToDate: "Up to date",
+      skipped: "Skipped",
+    },
     needsConfirm:
       "These assets changed on the remote. Review them before writing them to this machine.",
     confirmHint:
