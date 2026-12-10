@@ -295,10 +295,20 @@ asset commit, so nothing is left behind.
 
 ### Install
 
-Installing is a two-step flow: first choose exactly **one agent**, the
-**source** (the main store or one registered project) and the **target** (the
-global agent directories or one registered project); then choose the source's
-assets and review the preflight plan. The selection survives switching tabs.
+Installing is a three-step flow over one card layout, with a stepper in the
+header: **Setup** chooses exactly **one agent** and the **source** (the main
+store or one registered project) and the **target** (the global agent
+directories or one registered project); **Assets** chooses the source's assets;
+**Preflight** reviews the plan and installs. The selection survives switching
+tabs. A step already reached can be clicked in the stepper to go back to it.
+
+The source and target are picked through two selectable cards, **Global** and
+**Project**. A selected card shows its store: the library path, the branch, the
+HEAD commit and whether the working tree is clean. The Global card reads the
+main repository's status; a Project card reads that project's own store
+(`repo-<projectId>`) and says so when the store does not exist yet. A project
+with an empty `root` is listed as **Not bound** and cannot be selected; binding
+such a project is a later phase.
 
 Any source/target combination is allowed. A same-store install (global →
 global, project X → X) only materializes. A cross-store install first copies the
@@ -310,6 +320,11 @@ asset and then materializes it from the target store:
   `fork[A](<type>/<id>): v<version>`;
 - project → global: merge into the main store and commit
   `merge[<project>](<type>/<id>): v<version>`.
+
+The cross-store action is labelled on the preflight — **Fork** when the target
+is a project, **Merge** when it is the main store — and the primary button
+carries the same label instead of **Install**/**Update**. The version the
+selection would write is shown from the source asset's current data.
 
 The source asset must be `ready` and published (`version != 0.0.0`). A missing
 target is created. When the target already carries the same content the copy is
@@ -323,18 +338,24 @@ an install error, not a warning. Forked project metadata records
 The preflight reads the asset's **source** store, so the first global → project
 install shows the asset even though the project store does not carry it yet. The
 plan reports, per asset, whether the chosen agent can install it. The asset list
-greys a rejected row and shows the engine's reason in a badge popover (not in
+greys a rejected row and shows the engine's reason inline under the row (not in
 `supportedAgents`, an unsupported scope, an unsupported MCP transport, an
 attachment rule, and so on); a row that is not ready is disabled with its
-state. Only a selectable row can be checked.
+state. Each row also shows the asset's `supportedAgents` — for a project source
+from its summary, for the global store from the availability plan, which the
+engine answers for every agent. The list has a search box, a select-all
+checkbox, and a footer with the selected count and **Back** / **Next**. Only a
+selectable row can be checked.
 
 Every planned write carries an action — `create`, `update` or `noop` — computed
 from the target file's current bytes (and, for a managed region, its current
-marker block). The preflight shows only `create`/`update` writes, grouped by
-target agent and directory; when the whole selection is already up to date it
-says that nothing needs writing. An asset already recorded in the ledger shows
-**Update** (and an "Update preflight" title) instead of **Install**. MCP server
-objects keep their own `create`/`update`/`noop` action.
+marker block). The preflight opens with a summary bar (source → target, the
+agent, the asset count, the file count and the cross-store action) and lists
+every planned write with its action badge, grouped by target agent and
+directory; a `noop` row is muted. When the whole selection is already up to
+date it says that nothing needs writing. An asset already recorded in the
+ledger shows **Update** instead of **Install**. MCP server objects keep their
+own `create`/`update`/`noop` action.
 
 **Install** materializes an asset per target:
 
