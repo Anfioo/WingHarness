@@ -307,6 +307,23 @@ function describeLineage(group: CommitNode[]): Lineage {
   };
 }
 
+/** The asset version a commit records, when its subject carries one. */
+function commitVersion(parsed: ParsedCommit): string | null {
+  switch (parsed.type) {
+    case "publish":
+      return parsed.version;
+    case "metaBump":
+      return parsed.to;
+    case "metaBase":
+      return parsed.version;
+    case "fork":
+    case "merge":
+      return parsed.version;
+    default:
+      return null;
+  }
+}
+
 /** Links commits that correspond across the subjects, not across parent edges. */
 function buildRelations(
   byHash: Map<string, CommitNode>,
@@ -441,7 +458,8 @@ function buildRelations(
     }
 
     if (parsed.type === "fork" || parsed.type === "merge") {
-      const publishes = (byAsset.get(assetKey(parsed.kind, parsed.id)) ?? []).filter(
+      const siblings = byAsset.get(assetKey(parsed.kind, parsed.id)) ?? [];
+      const publishes = siblings.filter(
         (candidate) =>
           candidate.parsed.type === "publish" && candidate.parsed.version === parsed.version
       );
@@ -450,13 +468,35 @@ function buildRelations(
         sourceLineage === undefined
           ? []
           : publishes.filter((candidate) => lineageOfHash(candidate.commit.hash) === sourceLineage);
-      const target =
+      let target: CommitNode | undefined =
         closestOlder(scoped, node) ??
         scoped[0] ??
         publishes.find(
           (candidate) => lineageOfHash(candidate.commit.hash) !== lineageOfHash(node.commit.hash)
         ) ??
         publishes[0];
+
+      // A fork copies the asset's *current version*, which a metadata-only
+      // commit can advance after the last publish — a supported-agents edit
+      // bumps the patch version without producing a publish commit. When no
+      // release carries the fork's version, land the wire on the newest commit
+      // of that asset in the source history that predates the fork.
+      if (target === undefined) {
+        const candidates = siblings.filter((candidate) => {
+          if (candidate.commit.hash === node.commit.hash) return false;
+          if (candidate.index <= node.index) return false;
+          const lineage = lineageOfHash(candidate.commit.hash);
+          if (lineage === lineageOfHash(node.commit.hash)) return false;
+          if (sourceLineage !== undefined && lineage !== sourceLineage) return false;
+          return true;
+        });
+        const exact = candidates.filter(
+          (candidate) => commitVersion(candidate.parsed) === parsed.version
+        );
+        target =
+          closestOlder(exact, node) ?? closestOlder(candidates, node) ?? exact[0] ?? candidates[0];
+      }
+
       if (target !== undefined) {
         link(node, target, {
           hash: target.commit.hash,
@@ -544,378 +584,209 @@ export type HistoryView = {
 };
 
 // ---------------------------------------------------------------------------
-// The graph layout
+// The board: one column per history, one card per asset path
 // ---------------------------------------------------------------------------
 
 /**
- * The picture is a free-floating map, not a git graph and not a row of lanes.
- * Every history keeps a colour, but the nodes are scattered over a 2D field by
- * a small deterministic force simulation:
- *
- * - every pair of nodes repels, so nothing overlaps and the field stays airy;
- * - a commit is pulled toward its parents and toward the commits it corresponds
- *   to (`relations`), so a release sits near the bump that produced it;
- * - every history pulls its own commits into a loose cluster, so the colours
- *   read as regions of the map without becoming columns.
- *
- * There is no time axis: the newest commit of a history seeds its cluster, and
- * the rest settle wherever the forces put them. The simulation is seeded, so the
- * same log always produces the same picture.
- *
- * Coordinates are pixels in the picture's own space, so the renderer only has
- * to draw and the scroll container only has to scroll.
+ * A commit as a link in a path's chain. The chain uses the store's own
+ * vocabulary: a metadata bump, a supported-agents edit, a publish, a fork or a
+ * merge, and a plain commit for anything else.
  */
-export type Cluster = {
-  lineage: Lineage;
-  index: number;
-  color: string;
-  /** The cluster's centre, for the legend and the faint region wash. */
-  x: number;
-  y: number;
-  radius: number;
-};
+export type ChainEvent = "meta" | "agents" | "publish" | "fork" | "merge" | "commit";
 
-export type GraphNode = {
+export type ChainNode = {
   node: CommitNode;
-  cluster: Cluster;
-  x: number;
-  y: number;
+  event: ChainEvent;
+  /** The asset path the node belongs to (`skill/foo`), or "" for a plain commit. */
+  path: string;
+  /** A fork or merge's source branch, as written in the subject. */
+  source: string | null;
+  /** A fork or merge whose source commit is not in the loaded log. */
+  warn: boolean;
 };
 
-/**
- * The line between two commits:
- *
- * - `branch`: a git parent edge whose two ends sit in the same history. Drawn
- *   solid in the history's colour, it is the thread that strings one branch's
- *   commits together.
- * - `merge`: a parent edge that crosses into another history, which only a
- *   merge can produce.
- * - `relation`: a semantic edge with no parent link — a metadata bump to the
- *   publish it produced, a fork or merge to the source branch's publish of the
- *   same version. Drawn dashed, it is the "this came from there" line.
- *
- * The map is not a git graph: these are curves over a scattered field, not
- * lanes and elbows.
- */
-export type GraphEdgeKind = "branch" | "merge" | "relation";
+export type PathCard = {
+  /** `skill/foo`, or "" for commits that speak about no asset. */
+  key: string;
+  kind: AssetKind | null;
+  id: string | null;
+  /** Oldest first, so the chain reads the way it grew. */
+  nodes: ChainNode[];
+};
 
-export type GraphEdge = {
-  id: string;
-  kind: GraphEdgeKind;
-  /** The semantic relation for a `relation` edge, else null. */
-  relation: RelationKind | null;
-  source: string;
-  target: string;
-  /** The bezier control points, already in picture coordinates. */
-  x1: number;
-  y1: number;
-  cx: number;
-  cy: number;
-  x2: number;
-  y2: number;
-  /** The colour the renderer should use for this line. */
+export type BranchColumn = {
+  lineage: Lineage;
+  /** The history's colour, as a CSS colour. */
   color: string;
+  /** The history's origin: its initialization commit, else its oldest commit. */
+  root: CommitNode;
+  /** How many filtered commits the column holds. */
+  commits: number;
+  cards: PathCard[];
 };
 
-export type GraphLayout = {
-  clusters: Cluster[];
-  nodes: Map<string, GraphNode>;
-  edges: GraphEdge[];
-  /** Every visible node, in a stable order, for the renderer. */
-  order: string[];
-  width: number;
-  height: number;
+export type BoardWire = {
+  id: string;
+  /** The fork or merge commit the wire points at. */
+  fork: string;
+  /** The asset path the fork carries. */
+  path: string;
+  /** The history the fork sits in. */
+  forkColumn: string;
+  /** The source commit, when the log carries it. */
+  source: string | null;
+  /** The history the source commit sits in, when the log carries it. */
+  sourceColumn: string | null;
+  /** True when no source commit could be found at all. */
+  warn: boolean;
+  /** True when the source commit is in the log but not in the filtered view. */
+  filtered: boolean;
 };
 
-export const GRAPH_METRICS = {
-  /** Room around the field for the cluster labels and the pill text. */
-  pad: 130,
-  /** Preferred distance between a node and the node it is tied to. */
-  link: 150,
-  /** Repulsion strength; larger spreads the map out. */
-  repel: 260000,
-  /** How hard a history pulls its own commits into one region. */
-  cluster: 0.05,
-  /** How hard a commit is pulled toward its parent and its relations. */
-  linkForce: 0.05,
-  iterations: 520,
-  /** The seed for the deterministic jitter, so a log always lays out the same. */
-  seed: 0x5eed,
-} as const;
+export type Board = {
+  columns: BranchColumn[];
+  wires: BoardWire[];
+  /** Every asset path on the board, sorted. */
+  paths: string[];
+};
 
-/** A small deterministic PRNG (mulberry32) so the layout is reproducible. */
-function random(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+/** The `kind/id` path a commit speaks about, or null. */
+export function assetPathOf(parsed: ParsedCommit): string | null {
+  const asset = assetOf(parsed);
+  return asset === null ? null : assetKey(asset.kind, asset.id);
 }
 
-type Point = { x: number; y: number; vx: number; vy: number; cluster: Cluster };
+const KIND_RANK: Record<string, number> = { skill: 0, mcp: 1, agent: 2 };
 
-export function layoutGraph(view: HistoryView): GraphLayout {
-  const { pad, link, repel, cluster: clusterForce, linkForce, iterations, seed } = GRAPH_METRICS;
-  const rand = random(seed);
-
-  const clusters: Cluster[] = view.lineages.map((entry, index) => ({
-    lineage: entry.lineage,
-    index,
-    color: `hsl(var(--graph-${entry.lineage.colorIndex}))`,
-    x: 0,
-    y: 0,
-    radius: 0,
-  }));
-  const clusterOf = new Map<string, Cluster>();
-  view.lineages.forEach((entry, index) => {
-    const cluster = clusters[index];
-    for (const node of entry.nodes) clusterOf.set(node.commit.hash, cluster);
-  });
-
-  // Seed each cluster on a ring so the histories start apart, and jitter every
-  // commit a little so two histories never collapse onto the same point.
-  const ringRadius = Math.max(180, 90 * clusters.length);
-  clusters.forEach((cluster, index) => {
-    const angle = (index / Math.max(1, clusters.length)) * Math.PI * 2;
-    cluster.x = Math.cos(angle) * ringRadius;
-    cluster.y = Math.sin(angle) * ringRadius;
-  });
-
-  const points = new Map<string, Point>();
-  for (const entry of view.lineages) {
-    const cluster = clusterOf.get(entry.nodes[0]?.commit.hash ?? "");
-    if (cluster === undefined) continue;
-    for (const node of entry.nodes) {
-      points.set(node.commit.hash, {
-        x: cluster.x + (rand() - 0.5) * 220,
-        y: cluster.y + (rand() - 0.5) * 220,
-        vx: 0,
-        vy: 0,
-        cluster,
-      });
-    }
+function chainEventOf(parsed: ParsedCommit): ChainEvent {
+  switch (parsed.type) {
+    case "metaBump":
+    case "metaBase":
+      return "meta";
+    case "metaAgents":
+      return "agents";
+    case "publish":
+      return "publish";
+    case "fork":
+      return "fork";
+    case "merge":
+      return "merge";
+    default:
+      return "commit";
   }
+}
 
-  // Ties: the git parents plus the semantic relations, both ends visible.
-  const ties: Array<{ from: string; to: string }> = [];
-  const seenTie = new Set<string>();
-  const addTie = (from: string, to: string) => {
-    if (from === to) return;
-    const key = from < to ? `${from}|${to}` : `${to}|${from}`;
-    if (seenTie.has(key)) return;
-    seenTie.add(key);
-    ties.push({ from, to });
-  };
-  for (const entry of view.lineages) {
-    for (const node of entry.nodes) {
-      for (const parent of node.parents) {
-        if (points.has(parent)) addTie(node.commit.hash, parent);
-      }
-    }
+/** The commit a fork or merge came from, when the log carries it. */
+function sourceCommitOf(model: HistoryModel, hash: string): CommitNode | null {
+  for (const relation of model.relations.get(hash) ?? []) {
+    if (relation.kind !== "source") continue;
+    return model.byHash.get(relation.hash) ?? null;
   }
-  for (const [hash, list] of view.relations) {
-    if (!points.has(hash)) continue;
-    for (const relation of list) {
-      if (points.has(relation.hash)) addTie(hash, relation.hash);
-    }
+  return null;
+}
+
+/** The history's origin: its oldest initialization commit, else its oldest commit. */
+function rootOf(lineage: Lineage): CommitNode | undefined {
+  for (let index = lineage.commits.length - 1; index >= 0; index -= 1) {
+    const node = lineage.commits[index];
+    if (node.parsed.type === "initStore" || node.parsed.type === "initProject") return node;
   }
+  return lineage.commits[lineage.commits.length - 1];
+}
 
-  const list = [...points.entries()];
-  const cooling = 0.9;
-
-  for (let step = 0; step < iterations; step += 1) {
-    const alpha = 1 - step / iterations;
-
-    // Pairwise repulsion.
-    for (let i = 0; i < list.length; i += 1) {
-      const a = list[i][1];
-      for (let j = i + 1; j < list.length; j += 1) {
-        const b = list[j][1];
-        let dx = a.x - b.x;
-        let dy = a.y - b.y;
-        let dist2 = dx * dx + dy * dy;
-        if (dist2 < 1) {
-          dx = rand() - 0.5;
-          dy = rand() - 0.5;
-          dist2 = dx * dx + dy * dy + 1;
-        }
-        const dist = Math.sqrt(dist2);
-        const force = repel / dist2;
-        const fx = (dx / dist) * force;
-        const fy = (dy / dist) * force;
-        a.vx += fx;
-        a.vy += fy;
-        b.vx -= fx;
-        b.vy -= fy;
-      }
-    }
-
-    // Ties: spring toward the linked node, and toward the preferred distance.
-    for (const tie of ties) {
-      const a = points.get(tie.from);
-      const b = points.get(tie.to);
-      if (a === undefined || b === undefined) continue;
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      const force = (dist - link) * linkForce;
-      const fx = (dx / dist) * force;
-      const fy = (dy / dist) * force;
-      a.vx += fx;
-      a.vy += fy;
-      b.vx -= fx;
-      b.vy -= fy;
-    }
-
-    // Each history pulls its own commits into a loose region.
-    for (const point of list.map((entry) => entry[1])) {
-      point.vx += (point.cluster.x - point.x) * clusterForce;
-      point.vy += (point.cluster.y - point.y) * clusterForce;
-    }
-
-    // Integrate, then slowly cool.
-    for (const [, point] of list) {
-      point.x += point.vx * alpha * cooling;
-      point.y += point.vy * alpha * cooling;
-      point.vx *= 0.6;
-      point.vy *= 0.6;
-    }
-  }
-
-  // Normalise into a padded box and derive each cluster's region.
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const [, point] of list) {
-    if (point.x < minX) minX = point.x;
-    if (point.x > maxX) maxX = point.x;
-    if (point.y < minY) minY = point.y;
-    if (point.y > maxY) maxY = point.y;
-  }
-  if (!Number.isFinite(minX)) {
-    minX = 0;
-    minY = 0;
-    maxX = 0;
-    maxY = 0;
-  }
-  const shiftX = pad - minX;
-  const shiftY = pad - minY;
-  for (const [, point] of list) {
-    point.x += shiftX;
-    point.y += shiftY;
-  }
-
-  const nodes = new Map<string, GraphNode>();
-  for (const [hash, point] of list) {
-    const node = view.lineages
-      .flatMap((entry) => entry.nodes)
-      .find((candidate) => candidate.commit.hash === hash);
-    if (node === undefined) continue;
-    nodes.set(hash, { node, cluster: point.cluster, x: point.x, y: point.y });
-  }
-
-  for (const cluster of clusters) {
-    const members = [...nodes.values()].filter((entry) => entry.cluster === cluster);
-    if (members.length === 0) {
-      cluster.x = pad;
-      cluster.y = pad;
-      continue;
-    }
-    cluster.x = members.reduce((sum, entry) => sum + entry.x, 0) / members.length;
-    cluster.y = members.reduce((sum, entry) => sum + entry.y, 0) / members.length;
-    cluster.radius =
-      Math.max(...members.map((entry) => Math.hypot(entry.x - cluster.x, entry.y - cluster.y))) +
-      pad * 0.6;
-  }
-
-  const width = maxX - minX + pad * 2;
-  const height = maxY - minY + pad * 2;
-  const order = [...nodes.keys()];
-  const edges = buildEdges(view, nodes);
-
-  return { clusters, nodes, edges, order, width, height };
+function cardRank(card: PathCard): [number, string] {
+  if (card.kind === null) return [3, ""];
+  return [KIND_RANK[card.kind] ?? 3, card.id ?? ""];
 }
 
 /**
- * Turns the ties into drawable curves. A tie between two commits of the same
- * history is a branch thread; one that crosses histories is a merge; a
- * semantic relation is dashed. The control point is pushed sideways from the
- * midpoint so a line bows away from the nodes it passes between, which keeps
- * the field readable instead of drawing straight chords across it.
+ * Turns the filtered view into the board: one column per history, one card per
+ * asset path inside it, and one wire per fork or merge. The cards are the
+ * chains the reference draws — oldest first, so a metadata bump sits above the
+ * publish it produced — and the wires are the cross-branch edges the chains
+ * cannot show on their own.
  */
-function buildEdges(view: HistoryView, nodes: Map<string, GraphNode>): GraphEdge[] {
-  const edges: GraphEdge[] = [];
-  const seen = new Set<string>();
-  const push = (
-    from: GraphNode,
-    to: GraphNode,
-    kind: GraphEdgeKind,
-    relation: RelationKind | null,
-    color: string
-  ) => {
-    const id = `${kind}:${from.node.commit.hash}>${to.node.commit.hash}:${relation ?? ""}`;
-    if (seen.has(id)) return;
-    seen.add(id);
-    const { x: x1, y: y1 } = from;
-    const { x: x2, y: y2 } = to;
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const length = Math.hypot(dx, dy) || 1;
-    // Bow perpendicular to the line; the longer the line, the deeper the bow.
-    const bow = Math.min(48, length * 0.16) * (kind === "relation" ? 1.4 : 1);
-    const side = from.node.commit.hash < to.node.commit.hash ? 1 : -1;
-    const cx = (x1 + x2) / 2 + (-dy / length) * bow * side;
-    const cy = (y1 + y2) / 2 + (dx / length) * bow * side;
-    edges.push({
-      id,
-      kind,
-      relation,
-      source: from.node.commit.hash,
-      target: to.node.commit.hash,
-      x1,
-      y1,
-      cx,
-      cy,
-      x2,
-      y2,
-      color,
-    });
-  };
+export function buildBoard(view: HistoryView, model: HistoryModel): Board {
+  const columns: BranchColumn[] = [];
+  const wires: BoardWire[] = [];
+  const paths = new Set<string>();
 
   for (const entry of view.lineages) {
+    const lineage = entry.lineage;
+    const root = rootOf(lineage);
+    if (root === undefined) continue;
+
+    const groups = new Map<string, ChainNode[]>();
     for (const node of entry.nodes) {
-      const child = nodes.get(node.commit.hash);
-      if (child === undefined) continue;
-      for (const parentHash of node.parents) {
-        const parent = nodes.get(parentHash);
-        if (parent === undefined) continue;
-        const same = parent.cluster === child.cluster;
-        push(
-          parent,
-          child,
-          same ? "branch" : "merge",
-          null,
-          same ? parent.cluster.color : `hsl(var(--graph-${parent.cluster.lineage.colorIndex}))`
-        );
+      if (node.commit.hash === root.commit.hash) continue;
+      const path = assetPathOf(node.parsed) ?? "";
+      const event = chainEventOf(node.parsed);
+      const source =
+        node.parsed.type === "fork" || node.parsed.type === "merge" ? node.parsed.source : null;
+      const chainNode: ChainNode = {
+        node,
+        event,
+        path,
+        source,
+        warn: source !== null && sourceCommitOf(model, node.commit.hash) === null,
+      };
+      const list = groups.get(path) ?? [];
+      list.push(chainNode);
+      groups.set(path, list);
+    }
+
+    const cards: PathCard[] = [];
+    for (const [key, list] of groups) {
+      list.sort((left, right) => right.node.index - left.node.index);
+      const asset = assetOf(list[0].node.parsed);
+      cards.push({
+        key,
+        kind: asset !== null && isAssetKind(asset.kind) ? asset.kind : null,
+        id: asset?.id ?? null,
+        nodes: list,
+      });
+      if (key !== "") paths.add(key);
+    }
+    cards.sort((left, right) => {
+      const [leftRank, leftId] = cardRank(left);
+      const [rightRank, rightId] = cardRank(right);
+      if (leftRank !== rightRank) return leftRank - rightRank;
+      return leftId.localeCompare(rightId);
+    });
+
+    for (const card of cards) {
+      for (const chainNode of card.nodes) {
+        if (chainNode.source === null) continue;
+        const source = sourceCommitOf(model, chainNode.node.commit.hash);
+        const sourceLineage =
+          source === null ? null : (model.lineageOf.get(source.commit.hash) ?? null);
+        wires.push({
+          id: `${chainNode.node.commit.hash}:${card.key}`,
+          fork: chainNode.node.commit.hash,
+          path: card.key,
+          forkColumn: lineage.key,
+          source: source?.commit.hash ?? null,
+          sourceColumn: sourceLineage?.key ?? null,
+          warn: source === null,
+          filtered: source !== null && !view.hashes.has(source.commit.hash),
+        });
       }
     }
+
+    columns.push({
+      lineage,
+      color: `hsl(var(--graph-${lineage.colorIndex}))`,
+      root,
+      commits: entry.nodes.length,
+      cards,
+    });
   }
 
-  for (const [hash, list] of view.relations) {
-    const from = nodes.get(hash);
-    if (from === undefined) continue;
-    for (const relation of list) {
-      const to = nodes.get(relation.hash);
-      if (to === undefined) continue;
-      push(from, to, "relation", relation.kind, from.cluster.color);
-    }
-  }
-
-  return edges;
+  return {
+    columns,
+    wires,
+    paths: [...paths].sort(),
+  };
 }
 
 export function filterHistory(model: HistoryModel, filter: HistoryFilter): HistoryView {

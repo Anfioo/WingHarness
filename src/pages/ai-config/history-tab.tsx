@@ -1,14 +1,12 @@
-// The History tab: the store repository's commits drawn as one picture.
+// The History tab: the store repository's commits drawn as a board.
 //
 // `agent_sync_history` returns one flat `git log --all --date-order` list. This
-// tab turns it into a single graph: every history the store has (the main store
-// plus one per project branch) is a vertical lane, every commit is a node on its
-// lane, rows are ordered by commit time so the lanes interleave, and the git
-// edges connect a commit to its parents — a straight segment inside a lane, a
-// curve where a merge crosses into another one. Commits that correspond without
-// a parent link (a metadata bump and the publish it produced, a fork and the
-// source version it came from) are drawn as dashed curves, so the picture shows
-// both the real history and the meaning the subjects carry.
+// tab turns it into a board with one column per history (the main store plus one
+// per project branch). Each column starts at its origin and then carries one
+// card per asset path; a card is the path's chain, oldest first — metadata,
+// supported agents, releases, forks and merges. A fork or merge also draws a
+// dashed wire from the source branch's release to the commit that copied it, so
+// the cross-branch provenance reads without opening the commits.
 //
 // Read-only by design: nothing here checks out, reverts or cherry-picks.
 
@@ -21,6 +19,7 @@ import {
   Copy,
   CornerUpLeft,
   GitBranch,
+  GitFork,
   GitMerge,
   History as HistoryIcon,
   Link2,
@@ -32,7 +31,15 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
@@ -51,6 +58,13 @@ import {
 } from "@/components/agent-sync/display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -58,26 +72,34 @@ import { cn } from "@/lib/utils";
 import { useAgentSyncPage } from "./context";
 import {
   assetOf,
+  assetPathOf,
+  buildBoard,
   buildHistory,
   filterHistory,
   isAssetKind,
   isMetadata,
-  layoutGraph,
   parseDecoration,
-  type Cluster,
+  type Board,
+  type BranchColumn,
+  type ChainEvent,
+  type ChainNode,
   type CommitEvent,
   type CommitNode,
-  type GraphLayout,
-  type GraphNode,
   type HistoryModel,
   type HistoryView,
   type Lineage,
   type ParsedCommit,
+  type PathCard,
   type RefInfo,
   type Relation,
 } from "./history-model";
 
 type Translator = ReturnType<typeof useAppTranslation>["t"];
+
+type Endpoint = "node" | "card";
+
+/** The Select value that means "no path picked". */
+const PATH_ALL = "__all__";
 
 const KIND_ICONS: Record<AssetKind, LucideIcon> = {
   skill: Sparkles,
@@ -85,18 +107,52 @@ const KIND_ICONS: Record<AssetKind, LucideIcon> = {
   agent: Bot,
 };
 
-/** Kind hues, kept apart from the lineage hues so the two never read as one. */
+/** Kind hues, kept apart from the chain hues so the two never read as one. */
 const KIND_COLORS: Record<AssetKind, string> = {
   skill: "var(--graph-7)",
   mcp: "var(--graph-1)",
   agent: "var(--graph-2)",
 };
 
+/** The chain's own palette: a border, the action word and the legend mark. */
+const EVENT_TONES: Record<ChainEvent, { border: string; text: string; mark: string }> = {
+  meta: {
+    border: "border-l-muted-foreground/50",
+    text: "text-muted-foreground",
+    mark: "var(--muted-foreground)",
+  },
+  agents: {
+    border: "border-l-amber-500",
+    text: "text-amber-600 dark:text-amber-400",
+    mark: "hsl(var(--graph-6))",
+  },
+  publish: {
+    border: "border-l-emerald-500",
+    text: "text-emerald-600 dark:text-emerald-400",
+    mark: "hsl(var(--graph-2))",
+  },
+  fork: {
+    border: "border-l-violet-500",
+    text: "text-violet-600 dark:text-violet-400",
+    mark: "hsl(var(--graph-3))",
+  },
+  merge: {
+    border: "border-l-violet-500",
+    text: "text-violet-600 dark:text-violet-400",
+    mark: "hsl(var(--graph-3))",
+  },
+  commit: {
+    border: "border-l-border",
+    text: "text-muted-foreground",
+    mark: "var(--muted-foreground)",
+  },
+};
+
 const ACTION_KEYS: Record<CommitEvent, string> = {
   initStore: "agent-sync.history.actionInit",
   initProject: "agent-sync.history.actionInit",
   metaBump: "agent-sync.history.actionMeta",
-  metaAgents: "agent-sync.history.actionMeta",
+  metaAgents: "agent-sync.history.actionAgents",
   metaBase: "agent-sync.history.actionMeta",
   publish: "agent-sync.history.actionPublish",
   fork: "agent-sync.history.actionFork",
@@ -186,13 +242,12 @@ function RefBadge({ info }: { info: RefInfo }) {
   );
 }
 
-function RefBadges({ refs, limit = 2 }: { refs: string[]; limit?: number }) {
-  const parsed = refs.map(parseDecoration).filter((info): info is RefInfo => info !== null);
-  if (parsed.length === 0) return null;
-  const shown = parsed.slice(0, limit);
-  const rest = parsed.length - shown.length;
+function RefBadgeList({ refs, limit = 2 }: { refs: RefInfo[]; limit?: number }) {
+  if (refs.length === 0) return null;
+  const shown = refs.slice(0, limit);
+  const rest = refs.length - shown.length;
   return (
-    <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+    <span className="flex shrink-0 flex-wrap items-center gap-1">
       {shown.map((info) => (
         <RefBadge key={`${info.kind}:${info.name}`} info={info} />
       ))}
@@ -201,7 +256,7 @@ function RefBadges({ refs, limit = 2 }: { refs: string[]; limit?: number }) {
   );
 }
 
-/** The spine marker: shape encodes the event, colour encodes the history. */
+/** The event marker: shape encodes the event, colour encodes the history. */
 function NodeMark({ event, color }: { event: CommitEvent; color: string }) {
   const halo = { boxShadow: `0 0 0 4px color-mix(in srgb, ${color} 16%, transparent)` };
   switch (event) {
@@ -249,7 +304,7 @@ function NodeMark({ event, color }: { event: CommitEvent; color: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// Event sentences
+// Event sentences and chain labels
 // ---------------------------------------------------------------------------
 
 function eventSentence(parsed: ParsedCommit, t: Translator): string {
@@ -297,65 +352,37 @@ function eventSentence(parsed: ParsedCommit, t: Translator): string {
 }
 
 /**
- * The two strings a node shows on the map itself, so the picture reads without
- * hovering: a short action word (`meta`, `publish`, `fork`…) and the thing it
- * touched (`skill/foo`, `v3`, `demo`). A bare dot tells the reader nothing.
+ * What one chain row shows: the action word, the thing it touched (the asset
+ * path is already the card header, so the row carries the version, the agents
+ * or the source branch) and an optional version chip.
  */
-function nodeLabel(
-  parsed: ParsedCommit,
-  subject: string,
+function chainLabel(
+  chain: ChainNode,
   t: Translator
-): { action: string; detail: string } {
-  const action = t(ACTION_KEYS[parsed.type]);
+): { action: string; detail: string; chip: string | null } {
+  const parsed = chain.node.parsed;
   switch (parsed.type) {
-    case "initStore":
-      return { action, detail: t("agent-sync.history.nodeStore") };
-    case "initProject":
-      return { action, detail: parsed.project };
     case "metaBump":
-      return { action, detail: `${parsed.id} · v${parsed.to}` };
-    case "metaAgents":
-      return { action, detail: parsed.id };
+      return {
+        action: t(ACTION_KEYS.metaBump),
+        detail: "",
+        chip: `v${parsed.from} → v${parsed.to}`,
+      };
     case "metaBase":
-      return { action, detail: `${parsed.id} · v${parsed.version}` };
+      return { action: t(ACTION_KEYS.metaBase), detail: "", chip: `base v${parsed.version}` };
+    case "metaAgents":
+      return { action: t(ACTION_KEYS.metaAgents), detail: parsed.agents || "—", chip: null };
     case "publish":
-      return { action, detail: `${parsed.id} · v${parsed.version}` };
+      return { action: t(ACTION_KEYS.publish), detail: "", chip: `v${parsed.version}` };
     case "fork":
     case "merge":
-      return { action, detail: `${parsed.id} · v${parsed.version}` };
-    default:
-      return { action, detail: subject };
-  }
-}
-
-/**
- * The event decides the silhouette, so the shape reads as part of the picture:
- * a release is a rounded lozenge, a metadata commit a squarer one, a fork a
- * pointed banner, a merge notched at both ends, an initialization a soft square.
- */
-function nodeShape(event: CommitEvent): { radius: string; clip?: string } {
-  switch (event) {
-    case "publish":
-      return { radius: "999px" };
-    case "metaBump":
-    case "metaAgents":
-    case "metaBase":
-      return { radius: "6px" };
-    case "fork":
       return {
-        radius: "4px",
-        clip: "polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%)",
+        action: t(ACTION_KEYS[parsed.type]),
+        detail: parsed.source,
+        chip: `v${parsed.version}`,
       };
-    case "merge":
-      return {
-        radius: "0px",
-        clip: "polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%)",
-      };
-    case "initStore":
-    case "initProject":
-      return { radius: "4px" };
     default:
-      return { radius: "10px" };
+      return { action: t(ACTION_KEYS.other), detail: chain.node.commit.subject, chip: null };
   }
 }
 
@@ -436,16 +463,520 @@ function RelatedChip({
 }
 
 // ---------------------------------------------------------------------------
-// Commit detail
+// The board
 // ---------------------------------------------------------------------------
 
-function CommitDetail({
+function ChainNodeRow({
+  chain,
+  selected,
+  flash,
+  onSelect,
+  onHover,
+  t,
+}: {
+  chain: ChainNode;
+  selected: boolean;
+  flash: boolean;
+  onSelect: (chain: ChainNode) => void;
+  onHover: (hash: string | null) => void;
+  t: Translator;
+}) {
+  const { action, detail, chip } = chainLabel(chain, t);
+  const tone = EVENT_TONES[chain.event];
+  const hash = chain.node.commit.hash;
+  return (
+    <button
+      type="button"
+      data-commit={hash}
+      aria-pressed={selected}
+      title={`${chain.node.commit.shortHash} · ${action}${detail !== "" ? ` · ${detail}` : ""}`}
+      onClick={() => onSelect(chain)}
+      onMouseEnter={() => onHover(hash)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={() => onHover(hash)}
+      onBlur={() => onHover(null)}
+      className={cn(
+        "focus-visible:ring-ring/50 bg-background/70 hover:bg-muted/70 flex w-full items-center gap-1.5 rounded-md border-l-2 px-1.5 py-1 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        tone.border,
+        selected && "ring-primary/40 bg-primary/10 ring-1",
+        flash && "animate-locate"
+      )}
+    >
+      <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
+        {chain.node.commit.shortHash}
+      </span>
+      <span className={cn("shrink-0 text-[10px] font-semibold tracking-wide uppercase", tone.text)}>
+        {action}
+      </span>
+      {chip !== null && <VersionChip>{chip}</VersionChip>}
+      {detail !== "" && (
+        <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-[10px]">
+          {detail}
+        </span>
+      )}
+      {chain.warn && (
+        <AlertTriangle
+          aria-label={t("agent-sync.history.warnMissingSource")}
+          className="text-destructive ml-auto size-3 shrink-0"
+        />
+      )}
+    </button>
+  );
+}
+
+function PathCardView({
+  card,
+  column,
+  pickedPath,
+  selected,
+  flash,
+  onSelect,
+  onPickPath,
+  onHover,
+  t,
+}: {
+  card: PathCard;
+  column: BranchColumn;
+  pickedPath: string | null;
+  selected: string | null;
+  flash: string | null;
+  onSelect: (chain: ChainNode) => void;
+  onPickPath: (path: string) => void;
+  onHover: (hash: string | null) => void;
+  t: Translator;
+}) {
+  const pickable = card.key !== "";
+  const picked = pickable && pickedPath === card.key;
+  const dimmed = pickedPath !== null && card.key !== pickedPath;
+  const label = pickable ? card.key : t("agent-sync.history.generalCard");
+  return (
+    <section
+      data-card={`${column.lineage.key}|${card.key}`}
+      className={cn(
+        "bg-card/40 rounded-lg border transition-all",
+        picked && "border-primary/50 bg-primary/5 ring-primary/20 ring-1",
+        dimmed && "opacity-40"
+      )}
+    >
+      {pickable ? (
+        <button
+          type="button"
+          onClick={() => onPickPath(card.key)}
+          aria-pressed={picked}
+          title={t("agent-sync.history.pickPath", { path: card.key })}
+          className="hover:bg-muted/50 flex w-full items-center gap-1.5 rounded-t-lg px-2 py-1.5 text-left transition-colors"
+        >
+          {card.kind !== null ? (
+            <KindGlyph kind={card.kind} />
+          ) : (
+            <HistoryIcon className="text-muted-foreground size-3.5 shrink-0" />
+          )}
+          <span className="truncate font-mono text-[11px] font-medium">{label}</span>
+          <span className="text-muted-foreground ml-auto shrink-0 text-[10px] tabular-nums">
+            {card.nodes.length}
+          </span>
+        </button>
+      ) : (
+        <div className="text-muted-foreground flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium">
+          <HistoryIcon className="size-3.5 shrink-0" />
+          <span className="truncate">{label}</span>
+          <span className="ml-auto shrink-0 text-[10px] tabular-nums">{card.nodes.length}</span>
+        </div>
+      )}
+      <div className="flex flex-col gap-1 px-1.5 pb-1.5">
+        {card.nodes.map((chain) => (
+          <ChainNodeRow
+            key={chain.node.commit.hash}
+            chain={chain}
+            selected={selected === chain.node.commit.hash}
+            flash={flash === chain.node.commit.hash}
+            onSelect={onSelect}
+            onHover={onHover}
+            t={t}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RootNode({
+  column,
+  selected,
+  flash,
+  onSelect,
+  onHover,
+  t,
+}: {
+  column: BranchColumn;
+  selected: string | null;
+  flash: string | null;
+  onSelect: (hash: string) => void;
+  onHover: (hash: string | null) => void;
+  t: Translator;
+}) {
+  const { root } = column;
+  const parsed = root.parsed;
+  const action =
+    parsed.type === "initStore" || parsed.type === "initProject"
+      ? t("agent-sync.history.actionInit")
+      : t("agent-sync.history.actionCommit");
+  const sentence =
+    parsed.type === "initStore"
+      ? t("agent-sync.history.eventInitStore")
+      : parsed.type === "initProject"
+        ? t("agent-sync.history.eventInitProject", { project: parsed.project })
+        : root.commit.subject;
+  const isSelected = selected === root.commit.hash;
+  return (
+    <button
+      type="button"
+      data-commit={root.commit.hash}
+      aria-pressed={isSelected}
+      title={`${root.commit.shortHash} · ${sentence}`}
+      onClick={() => onSelect(root.commit.hash)}
+      onMouseEnter={() => onHover(root.commit.hash)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={() => onHover(root.commit.hash)}
+      onBlur={() => onHover(null)}
+      className={cn(
+        "focus-visible:ring-ring/50 bg-muted/30 hover:bg-muted/50 mb-3 w-full rounded-lg border border-dashed px-2 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        isSelected && "ring-primary/40 bg-primary/10 ring-1",
+        flash === root.commit.hash && "animate-locate"
+      )}
+    >
+      <span className="flex items-center gap-1.5">
+        <span
+          aria-hidden
+          className="size-2 shrink-0 rounded-full"
+          style={{ background: column.color }}
+        />
+        <span className="text-muted-foreground font-mono text-[10px]">{root.commit.shortHash}</span>
+        <span className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
+          {action}
+        </span>
+      </span>
+      <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug" title={sentence}>
+        {sentence}
+      </span>
+    </button>
+  );
+}
+
+function BranchColumnView({
+  column,
+  warn,
+  pickedPath,
+  selected,
+  flash,
+  onSelect,
+  onSelectRoot,
+  onPickPath,
+  onHover,
+  t,
+}: {
+  column: BranchColumn;
+  warn: boolean;
+  pickedPath: string | null;
+  selected: string | null;
+  flash: string | null;
+  onSelect: (chain: ChainNode) => void;
+  onSelectRoot: (hash: string) => void;
+  onPickPath: (path: string) => void;
+  onHover: (hash: string | null) => void;
+  t: Translator;
+}) {
+  const refs = column.lineage.refs.filter((ref) => ref.kind === "tag" || ref.kind === "remote");
+  return (
+    <section
+      data-column={column.lineage.key}
+      className={cn(
+        "bg-background/40 w-72 shrink-0 rounded-xl border p-3",
+        warn && "border-destructive/50"
+      )}
+    >
+      <header className="mb-2 flex min-w-0 items-center gap-1.5 border-b pb-2">
+        <span
+          aria-hidden
+          className="size-2.5 shrink-0 rounded-full"
+          style={{ background: column.color }}
+        />
+        <span className="min-w-0 truncate text-xs font-semibold" title={column.lineage.name}>
+          {column.lineage.name}
+        </span>
+        {column.lineage.isHead && (
+          <ToneBadge tone="emerald" className="px-1.5 py-0 text-[9px]">
+            HEAD
+          </ToneBadge>
+        )}
+        <span className="text-muted-foreground ml-auto shrink-0 text-[10px] tabular-nums">
+          {t("agent-sync.history.chapterCommits", { count: column.commits })}
+        </span>
+      </header>
+      {refs.length > 0 && (
+        <div className="mb-2 flex items-center gap-1">
+          <RefBadgeList refs={refs} limit={2} />
+        </div>
+      )}
+      <RootNode
+        column={column}
+        selected={selected}
+        flash={flash}
+        onSelect={onSelectRoot}
+        onHover={onHover}
+        t={t}
+      />
+      <div className="flex flex-col gap-2">
+        {column.cards.map((card) => (
+          <PathCardView
+            key={card.key}
+            card={card}
+            column={column}
+            pickedPath={pickedPath}
+            selected={selected}
+            flash={flash}
+            onSelect={onSelect}
+            onPickPath={onPickPath}
+            onHover={onHover}
+            t={t}
+          />
+        ))}
+      </div>
+      {column.cards.length === 0 && (
+        <p className="text-muted-foreground px-1 py-2 text-[11px]">
+          {t("agent-sync.history.emptyColumn")}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The fork wires
+// ---------------------------------------------------------------------------
+
+type MeasuredWire = {
+  id: string;
+  fork: string;
+  source: string | null;
+  path: string;
+  d: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  colorFrom: string;
+  colorTo: string;
+  warn: boolean;
+};
+
+/**
+ * The wires are measured from the rendered cards, not computed from the model:
+ * a card's height depends on its chain, so the only reliable anchor is the DOM.
+ * The layer sits above the columns with pointer events off, exactly like the
+ * reference, and re-measures whenever the board, the hidden branches or the
+ * endpoint mode changes.
+ */
+function WireLayer({
+  board,
+  hidden,
+  endpoint,
+  contentRef,
+  pickedPath,
+  hover,
+}: {
+  board: Board;
+  hidden: Set<string>;
+  endpoint: Endpoint;
+  contentRef: RefObject<HTMLDivElement | null>;
+  pickedPath: string | null;
+  hover: string | null;
+}) {
+  const [wires, setWires] = useState<MeasuredWire[]>([]);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    if (content === null) return;
+    let disposed = false;
+
+    const measure = () => {
+      if (disposed) return;
+      const box = content.getBoundingClientRect();
+      const colors = new Map(board.columns.map((column) => [column.lineage.key, column.color]));
+      const next: MeasuredWire[] = [];
+
+      for (const wire of board.wires) {
+        if (hidden.has(wire.forkColumn)) continue;
+        if (wire.filtered) continue;
+        if (wire.sourceColumn !== null && hidden.has(wire.sourceColumn)) continue;
+
+        const forkNode = content.querySelector<HTMLElement>(`[data-commit="${wire.fork}"]`);
+        if (forkNode === null) continue;
+        const sourceNode =
+          wire.source === null
+            ? null
+            : content.querySelector<HTMLElement>(`[data-commit="${wire.source}"]`);
+        if (!wire.warn && sourceNode === null) continue;
+
+        const forkNodeRect = forkNode.getBoundingClientRect();
+        const forkCard =
+          endpoint === "card"
+            ? content.querySelector<HTMLElement>(`[data-card="${wire.forkColumn}|${wire.path}"]`)
+            : null;
+        const forkRect = forkCard?.getBoundingClientRect() ?? forkNodeRect;
+        const x2 = forkRect.left - box.left;
+        const y2 = forkRect.top - box.top + forkRect.height / 2;
+
+        let x1: number;
+        let y1: number;
+        if (wire.warn) {
+          const column = content.querySelector<HTMLElement>(`[data-column="${wire.forkColumn}"]`);
+          x1 = (column?.getBoundingClientRect().left ?? box.left) - box.left + 12;
+          y1 = forkNodeRect.top - box.top + forkNodeRect.height / 2;
+        } else if (sourceNode !== null) {
+          const sourceCard =
+            endpoint === "card" && wire.sourceColumn !== null
+              ? content.querySelector<HTMLElement>(
+                  `[data-card="${wire.sourceColumn}|${wire.path}"]`
+                )
+              : null;
+          const sourceRect =
+            sourceCard?.getBoundingClientRect() ?? sourceNode.getBoundingClientRect();
+          x1 = sourceRect.right - box.left;
+          y1 = sourceRect.top - box.top + sourceRect.height / 2;
+        } else {
+          continue;
+        }
+
+        const dx = Math.max(40, Math.abs(x2 - x1) * 0.5);
+        const sign = x2 >= x1 ? 1 : -1;
+        const d = `M ${x1} ${y1} C ${x1 + dx * sign} ${y1}, ${x2 - dx * sign} ${y2}, ${x2} ${y2}`;
+        next.push({
+          id: wire.id,
+          fork: wire.fork,
+          source: wire.source,
+          path: wire.path,
+          d,
+          x1,
+          y1,
+          x2,
+          y2,
+          colorFrom: wire.warn
+            ? "var(--destructive)"
+            : (colors.get(wire.sourceColumn ?? "") ??
+              colors.get(wire.forkColumn) ??
+              "var(--muted-foreground)"),
+          colorTo: wire.warn
+            ? "var(--destructive)"
+            : (colors.get(wire.forkColumn) ?? "var(--muted-foreground)"),
+          warn: wire.warn,
+        });
+      }
+
+      setWires(next);
+      setSize({ width: content.scrollWidth, height: content.scrollHeight });
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    window.addEventListener("resize", measure);
+    if (document.fonts) void document.fonts.ready.then(measure);
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [board, hidden, endpoint, contentRef]);
+
+  if (wires.length === 0) return null;
+
+  return (
+    <svg
+      aria-hidden
+      className="pointer-events-none absolute inset-0 z-20 overflow-visible"
+      width={size.width}
+      height={size.height}
+    >
+      <defs>
+        {wires.map((wire, index) => (
+          <g key={wire.id}>
+            {!wire.warn && (
+              <linearGradient
+                id={`history-wire-grad-${index}`}
+                gradientUnits="userSpaceOnUse"
+                x1={wire.x1}
+                y1={wire.y1}
+                x2={wire.x2}
+                y2={wire.y2}
+              >
+                <stop offset="0%" style={{ stopColor: wire.colorFrom }} />
+                <stop offset="100%" style={{ stopColor: wire.colorTo }} />
+              </linearGradient>
+            )}
+            <marker
+              id={`history-wire-arrow-${index}`}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" style={{ fill: wire.colorTo }} />
+            </marker>
+          </g>
+        ))}
+      </defs>
+      {wires.map((wire, index) => {
+        const highlighted =
+          hover !== null
+            ? hover === wire.fork || hover === wire.source
+            : pickedPath !== null && pickedPath === wire.path;
+        const dimmed = (hover !== null || pickedPath !== null) && !highlighted;
+        return (
+          <g key={wire.id}>
+            <path
+              d={wire.d}
+              fill="none"
+              style={{
+                stroke: wire.warn ? "var(--destructive)" : `url(#history-wire-grad-${index})`,
+              }}
+              strokeWidth={highlighted ? 2.4 : 1.6}
+              strokeLinecap="round"
+              strokeDasharray="5 4"
+              markerEnd={`url(#history-wire-arrow-${index})`}
+              opacity={dimmed ? 0.08 : highlighted ? 1 : 0.55}
+            />
+            {!wire.warn && (
+              <circle
+                cx={wire.x1}
+                cy={wire.y1}
+                r={2.5}
+                fill={wire.colorFrom}
+                opacity={dimmed ? 0.1 : 1}
+              />
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The footer
+// ---------------------------------------------------------------------------
+
+function CommitFooter({
   node,
   relations,
   byHash,
   t,
   language,
   onFocus,
+  onClose,
 }: {
   node: CommitNode;
   relations: Relation[];
@@ -453,10 +984,12 @@ function CommitDetail({
   t: Translator;
   language: string;
   onFocus: (hash: string) => void;
+  onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const { commit } = node;
+  const { commit, parsed } = node;
   const refs = commit.refs.map(parseDecoration).filter((info): info is RefInfo => info !== null);
+  const sentence = eventSentence(parsed, t);
 
   const copy = async () => {
     try {
@@ -470,465 +1003,191 @@ function CommitDetail({
   };
 
   return (
-    <div className="border-border/60 mt-1 border-t px-2.5 pt-2 pb-1">
-      <dl className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[11px]">
-        <dt className="text-muted-foreground">{t("agent-sync.history.detailHash")}</dt>
-        <dd className="flex min-w-0 items-center gap-1">
-          <span className="font-mono break-all">{commit.hash}</span>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="text-muted-foreground shrink-0"
-            aria-label={t("agent-sync.history.copyHash")}
-            title={t("agent-sync.history.copyHash")}
-            onClick={() => void copy()}
-          >
-            {copied ? <Check /> : <Copy />}
-          </Button>
-        </dd>
-
-        <dt className="text-muted-foreground">{t("agent-sync.history.detailSubject")}</dt>
-        <dd className="font-mono break-words">{commit.subject || "—"}</dd>
-
-        <dt className="text-muted-foreground">{t("agent-sync.history.detailAuthor")}</dt>
-        <dd className="truncate">{commit.author || "—"}</dd>
-
-        <dt className="text-muted-foreground">{t("agent-sync.history.detailTime")}</dt>
-        <dd>
-          {formatTime(commit.timestamp, language)} ·{" "}
+    <div className="max-h-52 shrink-0 overflow-y-auto border-t px-3 py-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
+          {t("agent-sync.history.detailHash")}
+        </span>
+        <span className="font-mono text-[11px] break-all">{commit.hash}</span>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground shrink-0"
+          aria-label={t("agent-sync.history.copyHash")}
+          title={t("agent-sync.history.copyHash")}
+          onClick={() => void copy()}
+        >
+          {copied ? <Check /> : <Copy />}
+        </Button>
+        <span className="min-w-0 flex-1 truncate text-xs font-medium" title={commit.subject}>
+          {commit.subject || "—"}
+        </span>
+        <span className="text-muted-foreground text-[11px]">{commit.author || "—"}</span>
+        <span className="text-muted-foreground text-[11px] tabular-nums">
+          {formatTime(commit.timestamp, language)}
+        </span>
+        <span className="text-muted-foreground text-[11px] tabular-nums">
           {relativeTime(commit.timestamp, language, t("agent-sync.history.justNow"))}
-        </dd>
-
-        <dt className="text-muted-foreground">{t("agent-sync.history.detailParents")}</dt>
-        <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {commit.parents.length === 0 && (
-            <span className="text-muted-foreground">{t("agent-sync.history.detailRoot")}</span>
-          )}
-          {commit.parents.map((hash) => {
-            const parent = byHash.get(hash);
-            return parent === undefined ? (
-              <span key={hash} className="text-muted-foreground font-mono">
-                {hash.slice(0, 7)}
-              </span>
-            ) : (
-              <button
-                key={hash}
-                type="button"
-                onClick={() => onFocus(hash)}
-                className="hover:text-foreground font-mono underline-offset-2 hover:underline"
-              >
-                {parent.commit.shortHash}
-              </button>
-            );
-          })}
-        </dd>
-
-        <dt className="text-muted-foreground">{t("agent-sync.history.detailRefs")}</dt>
-        <dd className="flex flex-wrap items-center gap-1">
-          {refs.length === 0 ? (
-            <span className="text-muted-foreground">{t("agent-sync.history.detailNoRefs")}</span>
+        </span>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground ml-auto shrink-0"
+          aria-label={t("agent-sync.history.closeDetail")}
+          title={t("agent-sync.history.closeDetail")}
+          onClick={onClose}
+        >
+          <X />
+        </Button>
+      </div>
+      {sentence !== "" && <p className="text-muted-foreground mt-1 text-[11px]">{sentence}</p>}
+      <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+        <span className="inline-flex flex-wrap items-center gap-1">
+          <span className="text-[10px] tracking-wide uppercase">
+            {t("agent-sync.history.detailParents")}
+          </span>
+          {commit.parents.length === 0 ? (
+            <span>{t("agent-sync.history.detailRoot")}</span>
           ) : (
-            refs.map((info) => <RefBadge key={`${info.kind}:${info.name}`} info={info} />)
-          )}
-        </dd>
-
-        {relations.length > 0 && (
-          <>
-            <dt className="text-muted-foreground">{t("agent-sync.history.detailRelated")}</dt>
-            <dd className="flex flex-wrap items-center gap-1">
-              {relations.map((relation) => (
-                <RelatedChip
-                  key={`${relation.hash}:${relation.kind}`}
-                  relation={relation}
-                  target={byHash.get(relation.hash)}
-                  t={t}
-                  onFocus={onFocus}
-                />
-              ))}
-            </dd>
-          </>
-        )}
-      </dl>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// The picture
-// ---------------------------------------------------------------------------
-
-/** The floating card's size; it is anchored to its node and never scrolls apart. */
-const CARD_WIDTH = 288;
-
-/** The legend strip: one chip per history, with its colour and counts. */
-function ClusterLegend({
-  clusters,
-  counts,
-  language,
-  t,
-  onHover,
-}: {
-  clusters: Cluster[];
-  counts: Map<string, { commits: number; assets: number }>;
-  language: string;
-  t: Translator;
-  onHover: (index: number | null) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {clusters.map((cluster) => {
-        const stats = counts.get(cluster.lineage.key) ?? { commits: 0, assets: 0 };
-        return (
-          <button
-            key={cluster.lineage.key}
-            type="button"
-            onMouseEnter={() => onHover(cluster.index)}
-            onMouseLeave={() => onHover(null)}
-            onFocus={() => onHover(cluster.index)}
-            onBlur={() => onHover(null)}
-            className="hover:bg-muted/60 flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition-colors"
-          >
-            <span
-              aria-hidden
-              className="size-2 shrink-0 rounded-full"
-              style={{ background: cluster.color }}
-            />
-            <span className="max-w-[10rem] truncate font-medium">{cluster.lineage.name}</span>
-            {cluster.lineage.isHead && (
-              <span className="font-mono text-[9px] tracking-wide text-emerald-600 dark:text-emerald-400">
-                HEAD
-              </span>
-            )}
-            <span className="text-muted-foreground tabular-nums">
-              {t("agent-sync.history.chapterCommits", { count: stats.commits })}
-            </span>
-            <span aria-hidden className="text-muted-foreground/60">
-              ·
-            </span>
-            <span className="text-muted-foreground tabular-nums">
-              {t("agent-sync.history.chapterAssets", { count: stats.assets })}
-            </span>
-            <span className="text-muted-foreground/60 hidden tabular-nums sm:inline">
-              {chapterRange(cluster.lineage, language)}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** One commit drawn as a card beside its node on the map. */
-function NodeCard({
-  entry,
-  relations,
-  byHash,
-  t,
-  language,
-  open,
-  flash,
-  side,
-  onToggle,
-  onFocus,
-}: {
-  entry: GraphNode;
-  relations: Map<string, Relation[]>;
-  byHash: Map<string, CommitNode>;
-  t: Translator;
-  language: string;
-  open: boolean;
-  flash: boolean;
-  side: 1 | -1;
-  onToggle: (hash: string) => void;
-  onFocus: (hash: string) => void;
-}) {
-  const { node, cluster } = entry;
-  const { commit, parsed } = node;
-  const asset = assetOf(parsed);
-  const kind = asset !== null && isAssetKind(asset.kind) ? asset.kind : null;
-  const sentence = eventSentence(parsed, t);
-  const list = relations.get(commit.hash) ?? [];
-
-  return (
-    <div
-      id={`commit-${commit.hash}`}
-      className="absolute z-30"
-      style={{
-        left: side === 1 ? entry.x + 14 : entry.x - 14 - CARD_WIDTH,
-        top: entry.y - 12,
-        width: CARD_WIDTH,
-      }}
-    >
-      <div
-        className={cn(
-          "bg-background/95 rounded-lg border shadow-md backdrop-blur-sm transition-colors",
-          open ? "border-border" : "border-border/60",
-          flash && "animate-locate"
-        )}
-      >
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={`${commit.shortHash} ${commit.subject || sentence}`}
-          onClick={() => onToggle(commit.hash)}
-          className="focus-visible:ring-ring/50 absolute inset-0 z-0 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
-        />
-        <div className="pointer-events-none relative z-10 px-2.5 py-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {kind !== null ? (
-              <KindGlyph kind={kind} />
-            ) : parsed.type === "initProject" ? (
-              <GitBranch aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
-            ) : (
-              <HistoryIcon aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
-            )}
-
-            <span className="text-muted-foreground shrink-0 text-[10px] font-semibold tracking-wider uppercase">
-              {t(ACTION_KEYS[parsed.type])}
-            </span>
-
-            {asset !== null ? (
-              <span className="truncate text-sm font-medium">{asset.id}</span>
-            ) : parsed.type === "initProject" ? (
-              <span className="truncate text-sm font-medium">{parsed.project}</span>
-            ) : parsed.type === "other" ? (
-              <span className="text-muted-foreground truncate text-sm">{commit.subject}</span>
-            ) : null}
-
-            {parsed.type === "publish" && <VersionChip>v{parsed.version}</VersionChip>}
-            {parsed.type === "metaBump" && (
-              <VersionChip>
-                v{parsed.from} → v{parsed.to}
-              </VersionChip>
-            )}
-            {parsed.type === "metaBase" && <VersionChip>v{parsed.version}</VersionChip>}
-            {(parsed.type === "fork" || parsed.type === "merge") && (
-              <>
-                <VersionChip>v{parsed.version}</VersionChip>
-                <span className="text-muted-foreground shrink-0 font-mono text-[10px]">
-                  {parsed.source}
+            commit.parents.map((hash) => {
+              const parent = byHash.get(hash);
+              return parent === undefined ? (
+                <span key={hash} className="font-mono">
+                  {hash.slice(0, 7)}
                 </span>
-              </>
-            )}
-
-            <span className="ml-auto pl-2">
-              <RefBadges refs={commit.refs} limit={1} />
-            </span>
-          </div>
-
-          {sentence !== "" && (
-            <p
-              className={cn(
-                "mt-0.5 line-clamp-2 text-[13px]",
-                isMetadata(parsed) ? "text-muted-foreground" : "text-foreground/90"
-              )}
-              title={sentence}
-            >
-              {sentence}
-            </p>
+              ) : (
+                <button
+                  key={hash}
+                  type="button"
+                  onClick={() => onFocus(hash)}
+                  className="font-mono underline-offset-2 hover:underline"
+                >
+                  {parent.commit.shortHash}
+                </button>
+              );
+            })
           )}
-
-          <div className="text-muted-foreground/80 mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px]">
-            <span
-              aria-hidden
-              className="size-1.5 shrink-0 rounded-full"
-              style={{ background: cluster.color }}
-            />
-            <span className="font-mono">{commit.shortHash}</span>
-            <span aria-hidden>·</span>
-            <span className="max-w-[7rem] truncate">{commit.author}</span>
-            <span aria-hidden>·</span>
-            <span className="tabular-nums">
-              {relativeTime(commit.timestamp, language, t("agent-sync.history.justNow"))}
+        </span>
+        <span className="inline-flex flex-wrap items-center gap-1">
+          <span className="text-[10px] tracking-wide uppercase">
+            {t("agent-sync.history.detailRefs")}
+          </span>
+          {refs.length === 0 ? (
+            <span>{t("agent-sync.history.detailNoRefs")}</span>
+          ) : (
+            <RefBadgeList refs={refs} limit={3} />
+          )}
+        </span>
+        {relations.length > 0 && (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <span className="text-[10px] tracking-wide uppercase">
+              {t("agent-sync.history.detailRelated")}
             </span>
-            {list.length > 0 && (
-              <span className="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-1">
-                {list.map((relation) => (
-                  <RelatedChip
-                    key={`${relation.hash}:${relation.kind}`}
-                    relation={relation}
-                    target={byHash.get(relation.hash)}
-                    t={t}
-                    onFocus={onFocus}
-                  />
-                ))}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {open && (
-          <CommitDetail
-            node={node}
-            relations={list}
-            byHash={byHash}
-            t={t}
-            language={language}
-            onFocus={onFocus}
-          />
+            {relations.map((relation) => (
+              <RelatedChip
+                key={`${relation.hash}:${relation.kind}`}
+                relation={relation}
+                target={byHash.get(relation.hash)}
+                t={t}
+                onFocus={onFocus}
+              />
+            ))}
+          </span>
         )}
       </div>
     </div>
   );
 }
 
-function GraphPicture({
-  model,
-  layout,
-  relations,
-  selected,
-  flash,
-  hover,
-  onHover,
-  onToggle,
-  onFocus,
-  language,
+function BoardSummary({
+  branches,
+  paths,
+  links,
+  warnings,
   t,
 }: {
-  model: HistoryModel;
-  layout: GraphLayout;
-  relations: Map<string, Relation[]>;
-  selected: string | null;
-  flash: string | null;
-  hover: string | null;
-  onHover: (hash: string | null) => void;
-  onToggle: (hash: string) => void;
-  onFocus: (hash: string) => void;
-  language: string;
+  branches: number;
+  paths: number;
+  links: number;
+  warnings: number;
   t: Translator;
 }) {
-  // The card belongs to the node under the pointer, or to the selected node
-  // when nothing is hovered, so a 200-commit map never draws 200 cards at once.
-  const focus = hover ?? selected;
-  const focusEntry = focus !== null ? layout.nodes.get(focus) : undefined;
-
   return (
-    <div className="relative" style={{ width: layout.width, height: layout.height }}>
-      {layout.clusters.map((cluster) => (
-        <span
-          key={`wash-${cluster.lineage.key}`}
-          aria-hidden
-          className="pointer-events-none absolute rounded-full blur-2xl"
-          style={{
-            left: cluster.x - cluster.radius,
-            top: cluster.y - cluster.radius,
-            width: cluster.radius * 2,
-            height: cluster.radius * 2,
-            background: cluster.color,
-            opacity: 0.07,
-          }}
-        />
-      ))}
-
-      <svg
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        width={layout.width}
-        height={layout.height}
-      >
-        {layout.edges.map((edge) => {
-          const linked = focus !== null && (edge.source === focus || edge.target === focus);
-          const dim = focus !== null && !linked;
-          const dashed = edge.kind === "relation";
-          return (
-            <path
-              key={edge.id}
-              d={`M ${edge.x1} ${edge.y1} Q ${edge.cx} ${edge.cy} ${edge.x2} ${edge.y2}`}
-              fill="none"
-              style={{ stroke: edge.color }}
-              strokeWidth={linked ? 2.2 : dashed ? 1 : 1.4}
-              strokeLinecap="round"
-              strokeDasharray={dashed ? "4 4" : undefined}
-              opacity={dim ? 0.08 : dashed ? (linked ? 0.95 : 0.4) : linked ? 1 : 0.55}
-            />
-          );
-        })}
-      </svg>
-
-      {layout.order.map((hash) => {
-        const entry = layout.nodes.get(hash);
-        if (entry === undefined) return null;
-        const { node, cluster } = entry;
-        const isFocus = focus === hash;
-        const isSelected = selected === hash;
-        const { action, detail } = nodeLabel(node.parsed, node.commit.subject, t);
-        const shape = nodeShape(node.parsed.type);
-        const tint = `color-mix(in srgb, ${cluster.color} ${isFocus ? 22 : 13}%, transparent)`;
-        const edge = `color-mix(in srgb, ${cluster.color} ${isFocus ? 65 : 32}%, transparent)`;
-        // The shape carries the event: a rounded release, a notched merge, a
-        // pointed fork, a square baseline. It is a soft tint of the history's
-        // colour with no border, so it melts into the field and its lines.
-        return (
-          <button
-            key={`node-${hash}`}
-            type="button"
-            aria-label={`${node.commit.shortHash} ${action} ${detail}`}
-            aria-pressed={isSelected}
-            title={`${node.commit.shortHash} · ${action} · ${detail}`}
-            onMouseEnter={() => onHover(hash)}
-            onMouseLeave={() => onHover(null)}
-            onFocus={() => onHover(hash)}
-            onBlur={() => onHover(null)}
-            onClick={() => onToggle(hash)}
-            className="absolute flex max-w-[240px] -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 px-2.5 py-[3px] text-left whitespace-nowrap transition-all duration-200 focus-visible:outline-none"
-            style={{
-              left: entry.x,
-              top: entry.y,
-              zIndex: isFocus ? 20 : 10,
-              background: tint,
-              borderRadius: shape.radius,
-              clipPath: shape.clip,
-              boxShadow: isFocus
-                ? `0 0 0 1px ${edge}, 0 6px 18px -6px ${cluster.color}`
-                : isSelected
-                  ? `0 0 0 1px ${edge}`
-                  : undefined,
-              transform: `translate(-50%, -50%) scale(${isFocus ? 1.05 : 1})`,
-            }}
-          >
-            <span className="flex size-3 shrink-0 items-center justify-center">
-              <NodeMark event={node.parsed.type} color={cluster.color} />
-            </span>
-            <span
-              className="shrink-0 text-[10px] font-semibold tracking-wide uppercase"
-              style={{ color: cluster.color }}
-            >
-              {action}
-            </span>
-            {detail !== "" && (
-              <span className="text-foreground/75 truncate font-mono text-[10px]">{detail}</span>
-            )}
-          </button>
-        );
-      })}
-
-      {focusEntry !== undefined && (
-        <NodeCard
-          key={`card-${focusEntry.node.commit.hash}`}
-          entry={focusEntry}
-          relations={relations}
-          byHash={model.byHash}
-          t={t}
-          language={language}
-          open={selected === focusEntry.node.commit.hash}
-          flash={flash === focusEntry.node.commit.hash}
-          side={focusEntry.x > layout.width * 0.62 ? -1 : 1}
-          onToggle={onToggle}
-          onFocus={onFocus}
-        />
+    <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-2 text-[11px]">
+      <span>{t("agent-sync.history.summaryBranches", { count: branches })}</span>
+      <span aria-hidden>·</span>
+      <span>{t("agent-sync.history.summaryPaths", { count: paths })}</span>
+      <span aria-hidden>·</span>
+      <span>{t("agent-sync.history.summaryLinks", { count: links })}</span>
+      {warnings > 0 && (
+        <>
+          <span aria-hidden>·</span>
+          <span className="text-destructive inline-flex items-center gap-1">
+            <AlertTriangle className="size-3" />
+            {t("agent-sync.history.summaryWarnings", { count: warnings })}
+          </span>
+        </>
       )}
+      <span className="ml-auto">{t("agent-sync.history.summaryHint")}</span>
     </div>
   );
 }
 
+function BranchChip({
+  column,
+  hidden,
+  onToggle,
+  language,
+  t,
+}: {
+  column: BranchColumn;
+  hidden: boolean;
+  onToggle: () => void;
+  language: string;
+  t: Translator;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={!hidden}
+      title={t(hidden ? "agent-sync.history.showBranch" : "agent-sync.history.hideBranch", {
+        name: column.lineage.name,
+      })}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition-colors",
+        hidden ? "text-muted-foreground border-dashed opacity-60" : "hover:bg-muted/60"
+      )}
+    >
+      <span
+        aria-hidden
+        className="size-2 shrink-0 rounded-full"
+        style={{ background: hidden ? "var(--muted-foreground)" : column.color }}
+      />
+      <span className="max-w-[10rem] truncate font-medium">{column.lineage.name}</span>
+      {column.lineage.isHead && (
+        <span className="font-mono text-[9px] tracking-wide text-emerald-600 dark:text-emerald-400">
+          HEAD
+        </span>
+      )}
+      <span className="text-muted-foreground tabular-nums">
+        {t("agent-sync.history.chapterCommits", { count: column.commits })}
+      </span>
+      <span className="text-muted-foreground/60 hidden tabular-nums sm:inline">
+        {chapterRange(column.lineage, language)}
+      </span>
+    </button>
+  );
+}
+
 // ---------------------------------------------------------------------------
-// The graph panel
+// The board panel
 // ---------------------------------------------------------------------------
 
-type ChronicleProps = {
+type BoardPanelProps = {
   model: HistoryModel;
   view: HistoryView;
-  layout: GraphLayout;
+  board: Board;
   kindCounts: Record<AssetKind, number>;
   metaCount: number;
   t: Translator;
@@ -939,19 +1198,13 @@ type ChronicleProps = {
   onKindChange: (value: AssetKind | "all") => void;
   showMeta: boolean;
   onShowMetaChange: (value: boolean) => void;
-  selected: string | null;
-  flash: string | null;
-  hover: string | null;
-  onHover: (hash: string | null) => void;
-  onToggleCommit: (hash: string) => void;
-  onFocus: (hash: string) => void;
   onClearFilters: () => void;
 };
 
-function Chronicle({
+function BoardPanel({
   model,
   view,
-  layout,
+  board,
   kindCounts,
   metaCount,
   t,
@@ -962,37 +1215,137 @@ function Chronicle({
   onKindChange,
   showMeta,
   onShowMetaChange,
-  selected,
-  flash,
-  hover,
-  onHover,
-  onToggleCommit,
-  onFocus,
   onClearFilters,
-}: ChronicleProps) {
+}: BoardPanelProps) {
+  const [hiddenBranches, setHiddenBranches] = useState<Set<string>>(() => new Set());
+  const [showWires, setShowWires] = useState(true);
+  const [endpoint, setEndpoint] = useState<Endpoint>("node");
+  const [pickedPath, setPickedPath] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+
+  const columns = useMemo(
+    () => board.columns.filter((column) => !hiddenBranches.has(column.lineage.key)),
+    [board, hiddenBranches]
+  );
+
+  const paths = useMemo(() => {
+    const set = new Set<string>();
+    for (const column of columns) {
+      for (const card of column.cards) {
+        if (card.key !== "") set.add(card.key);
+      }
+    }
+    return [...set].sort();
+  }, [columns]);
+
+  const warnColumns = useMemo(() => {
+    const set = new Set<string>();
+    for (const wire of board.wires) {
+      if (wire.warn) set.add(wire.forkColumn);
+    }
+    return set;
+  }, [board]);
+
+  const drawnWires = useMemo(() => {
+    if (!showWires) return 0;
+    let count = 0;
+    for (const wire of board.wires) {
+      if (hiddenBranches.has(wire.forkColumn)) continue;
+      if (wire.warn) {
+        count += 1;
+        continue;
+      }
+      if (wire.source === null || wire.sourceColumn === null) continue;
+      if (hiddenBranches.has(wire.sourceColumn)) continue;
+      if (wire.filtered) continue;
+      count += 1;
+    }
+    return count;
+  }, [board, hiddenBranches, showWires]);
+
+  const warnings = useMemo(
+    () => board.wires.filter((wire) => wire.warn && !hiddenBranches.has(wire.forkColumn)).length,
+    [board, hiddenBranches]
+  );
+
+  useEffect(() => {
+    if (selected !== null && !view.hashes.has(selected)) setSelected(null);
+  }, [selected, view]);
+
+  useEffect(() => {
+    if (pickedPath !== null && !paths.includes(pickedPath)) setPickedPath(null);
+  }, [pickedPath, paths]);
+
+  useEffect(() => {
+    if (flash === null) return;
+    const element = document.querySelector<HTMLElement>(`[data-commit="${flash}"]`);
+    element?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+    const timer = window.setTimeout(() => setFlash(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
+
+  const focusCommit = (hash: string) => {
+    const node = model.byHash.get(hash);
+    if (node === undefined) return;
+    const lineage = model.lineageOf.get(hash);
+    if (lineage !== undefined) {
+      setHiddenBranches((previous) => {
+        if (!previous.has(lineage.key)) return previous;
+        const next = new Set(previous);
+        next.delete(lineage.key);
+        return next;
+      });
+    }
+    if (!view.hashes.has(hash)) onClearFilters();
+    setPickedPath(assetPathOf(node.parsed));
+    setSelected(hash);
+    setFlash(hash);
+  };
+
+  const selectChain = (chain: ChainNode) => {
+    const hash = chain.node.commit.hash;
+    if (selected === hash) {
+      setSelected(null);
+      setPickedPath(null);
+      return;
+    }
+    setSelected(hash);
+    setPickedPath(chain.path === "" ? null : chain.path);
+  };
+
+  const selectRoot = (hash: string) => {
+    if (selected === hash) {
+      setSelected(null);
+      setPickedPath(null);
+      return;
+    }
+    setSelected(hash);
+    setPickedPath(null);
+  };
+
+  const pickPath = (path: string) => {
+    if (path === "") return;
+    setPickedPath((previous) => (previous === path ? null : path));
+  };
+
+  const toggleBranch = (key: string) => {
+    setHiddenBranches((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const filtering = query.trim() !== "" || kind !== "all" || !showMeta;
   const kinds = (Object.keys(kindCounts) as AssetKind[]).filter(
     (candidate) => kindCounts[candidate] > 0
   );
-  const filtering = query.trim() !== "" || kind !== "all" || !showMeta;
-  const counts = useMemo(() => {
-    const map = new Map<string, { commits: number; assets: number }>();
-    for (const entry of view.lineages) {
-      map.set(entry.lineage.key, { commits: entry.nodes.length, assets: entry.assets });
-    }
-    return map;
-  }, [view]);
-
-  // Hovering a legend chip lights the cluster's newest commit, which raises the
-  // card that names the history.
-  const onHoverCluster = (index: number | null) => {
-    if (index === null) {
-      onHover(null);
-      return;
-    }
-    const cluster = layout.clusters[index];
-    const first = view.lineages.find((entry) => entry.lineage.key === cluster?.lineage.key);
-    onHover(first?.nodes[0]?.commit.hash ?? null);
-  };
+  const selectedNode = selected === null ? null : (model.byHash.get(selected) ?? null);
+  const selectedRelations = selected === null ? [] : (model.relations.get(selected) ?? []);
 
   return (
     <div className="bg-background flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
@@ -1065,14 +1418,62 @@ function Chronicle({
         </span>
       </div>
 
-      <div className="shrink-0 border-b px-3 py-2">
-        <ClusterLegend
-          clusters={layout.clusters}
-          counts={counts}
-          language={language}
-          t={t}
-          onHover={onHoverCluster}
-        />
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2">
+        <span className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
+          {t("agent-sync.history.branchesLabel")}
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {board.columns.map((column) => (
+            <BranchChip
+              key={column.lineage.key}
+              column={column}
+              hidden={hiddenBranches.has(column.lineage.key)}
+              onToggle={() => toggleBranch(column.lineage.key)}
+              language={language}
+              t={t}
+            />
+          ))}
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <Select
+            value={pickedPath ?? PATH_ALL}
+            onValueChange={(value) => setPickedPath(value === PATH_ALL ? null : value)}
+            disabled={paths.length === 0}
+          >
+            <SelectTrigger
+              size="sm"
+              className="h-7 w-44 text-xs"
+              aria-label={t("agent-sync.history.pathLabel")}
+            >
+              <SelectValue placeholder={t("agent-sync.history.pathAll")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={PATH_ALL}>{t("agent-sync.history.pathAll")}</SelectItem>
+              {paths.map((path) => (
+                <SelectItem key={path} value={path}>
+                  {path}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FilterChip active={showWires} onClick={() => setShowWires((value) => !value)}>
+            <GitFork className="size-3" />
+            {t("agent-sync.history.forkLines")}
+          </FilterChip>
+          {showWires && (
+            <>
+              <span className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
+                {t("agent-sync.history.endpoint")}
+              </span>
+              <FilterChip active={endpoint === "node"} onClick={() => setEndpoint("node")}>
+                {t("agent-sync.history.endpointNode")}
+              </FilterChip>
+              <FilterChip active={endpoint === "card"} onClick={() => setEndpoint("card")}>
+                {t("agent-sync.history.endpointCard")}
+              </FilterChip>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
@@ -1086,26 +1487,78 @@ function Chronicle({
               {t("agent-sync.history.clearFilters")}
             </Button>
           </div>
+        ) : columns.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+            <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full">
+              <GitBranch className="size-4" />
+            </span>
+            <p className="text-muted-foreground max-w-md text-sm">
+              {t("agent-sync.history.allBranchesHidden")}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => setHiddenBranches(new Set())}>
+              {t("agent-sync.history.showAllBranches")}
+            </Button>
+          </div>
         ) : (
-          <GraphPicture
-            model={model}
-            layout={layout}
-            relations={view.relations}
-            selected={selected}
-            flash={flash}
-            hover={hover}
-            onHover={onHover}
-            t={t}
-            language={language}
-            onToggle={onToggleCommit}
-            onFocus={onFocus}
-          />
+          <div className="relative w-max min-w-full">
+            <div ref={contentRef} className="flex w-max min-w-full items-start gap-4 p-4">
+              {columns.map((column) => (
+                <BranchColumnView
+                  key={column.lineage.key}
+                  column={column}
+                  warn={warnColumns.has(column.lineage.key)}
+                  pickedPath={pickedPath}
+                  selected={selected}
+                  flash={flash}
+                  onSelect={selectChain}
+                  onSelectRoot={selectRoot}
+                  onPickPath={pickPath}
+                  onHover={setHover}
+                  t={t}
+                />
+              ))}
+            </div>
+            {showWires && (
+              <WireLayer
+                board={board}
+                hidden={hiddenBranches}
+                endpoint={endpoint}
+                contentRef={contentRef}
+                pickedPath={pickedPath}
+                hover={hover}
+              />
+            )}
+          </div>
         )}
       </div>
+
+      {selectedNode !== null ? (
+        <CommitFooter
+          node={selectedNode}
+          relations={selectedRelations}
+          byHash={model.byHash}
+          t={t}
+          language={language}
+          onFocus={focusCommit}
+          onClose={() => {
+            setSelected(null);
+            setPickedPath(null);
+          }}
+        />
+      ) : (
+        <BoardSummary
+          branches={columns.length}
+          paths={paths.length}
+          links={drawnWires}
+          warnings={warnings}
+          t={t}
+        />
+      )}
     </div>
   );
 }
 
+// ---------------------------------------------------------------------------
 // Header bits
 // ---------------------------------------------------------------------------
 
@@ -1118,11 +1571,19 @@ function Stat({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode 
   );
 }
 
-function LegendItem({ event, children }: { event: CommitEvent; children: ReactNode }) {
+function LegendItem({
+  event,
+  color = "var(--muted-foreground)",
+  children,
+}: {
+  event: CommitEvent;
+  color?: string;
+  children: ReactNode;
+}) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <span className="flex size-3 items-center justify-center">
-        <NodeMark event={event} color="var(--muted-foreground)" />
+        <NodeMark event={event} color={color} />
       </span>
       {children}
     </span>
@@ -1149,9 +1610,6 @@ export function HistoryTab() {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<AssetKind | "all">("all");
   const [showMeta, setShowMeta] = useState(true);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
-  const [hover, setHover] = useState<string | null>(null);
 
   useEffect(() => {
     if (!initialized) {
@@ -1185,7 +1643,7 @@ export function HistoryTab() {
     () => filterHistory(model, { query, kind, showMeta }),
     [model, query, kind, showMeta]
   );
-  const layout = useMemo(() => layoutGraph(view), [view]);
+  const board = useMemo(() => buildBoard(view, model), [view, model]);
 
   const kindCounts = useMemo(() => {
     const counts: Record<AssetKind, number> = { skill: 0, mcp: 0, agent: 0 };
@@ -1204,31 +1662,6 @@ export function HistoryTab() {
     return total;
   }, [model]);
 
-  useEffect(() => {
-    if (flash === null) return;
-    const element = document.getElementById(`commit-${flash}`);
-    if (element !== null) {
-      element.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
-    }
-    const timer = window.setTimeout(() => setFlash(null), 1600);
-    return () => window.clearTimeout(timer);
-  }, [flash]);
-
-  const focusCommit = (hash: string) => {
-    if (!model.byHash.has(hash)) return;
-    if (!view.hashes.has(hash)) {
-      setQuery("");
-      setKind("all");
-      setShowMeta(true);
-    }
-    setSelected(hash);
-    setFlash(hash);
-  };
-
-  const toggleCommit = (hash: string) => {
-    setSelected((previous) => (previous === hash ? null : hash));
-  };
-
   const clearFilters = () => {
     setQuery("");
     setKind("all");
@@ -1237,7 +1670,6 @@ export function HistoryTab() {
 
   const refresh = () => {
     setTicket((value) => value + 1);
-    setSelected(null);
     status.refresh();
   };
 
@@ -1287,11 +1719,26 @@ export function HistoryTab() {
 
           {hasCommits && (
             <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px]">
-              <LegendItem event="publish">{t("agent-sync.history.legendPublish")}</LegendItem>
-              <LegendItem event="metaBump">{t("agent-sync.history.legendMeta")}</LegendItem>
-              <LegendItem event="fork">{t("agent-sync.history.legendFork")}</LegendItem>
-              <LegendItem event="merge">{t("agent-sync.history.legendMerge")}</LegendItem>
+              <LegendItem event="publish" color={EVENT_TONES.publish.mark}>
+                {t("agent-sync.history.legendPublish")}
+              </LegendItem>
+              <LegendItem event="metaBump" color={EVENT_TONES.meta.mark}>
+                {t("agent-sync.history.legendMeta")}
+              </LegendItem>
+              <LegendItem event="metaAgents" color={EVENT_TONES.agents.mark}>
+                {t("agent-sync.history.legendAgents")}
+              </LegendItem>
+              <LegendItem event="fork" color={EVENT_TONES.fork.mark}>
+                {t("agent-sync.history.legendFork")}
+              </LegendItem>
+              <LegendItem event="merge" color={EVENT_TONES.merge.mark}>
+                {t("agent-sync.history.legendMerge")}
+              </LegendItem>
               <LegendItem event="initStore">{t("agent-sync.history.legendInit")}</LegendItem>
+              <span className="text-destructive inline-flex items-center gap-1.5">
+                <AlertTriangle aria-hidden className="size-3" />
+                {t("agent-sync.history.legendWarning")}
+              </span>
             </div>
           )}
         </div>
@@ -1389,10 +1836,10 @@ export function HistoryTab() {
               {t("agent-sync.history.singleCommit")}
             </p>
           )}
-          <Chronicle
+          <BoardPanel
             model={model}
             view={view}
-            layout={layout}
+            board={board}
             kindCounts={kindCounts.counts}
             metaCount={kindCounts.metaCount}
             t={t}
@@ -1403,12 +1850,6 @@ export function HistoryTab() {
             onKindChange={setKind}
             showMeta={showMeta}
             onShowMetaChange={setShowMeta}
-            selected={selected}
-            flash={flash}
-            hover={hover}
-            onHover={setHover}
-            onToggleCommit={toggleCommit}
-            onFocus={focusCommit}
             onClearFilters={clearFilters}
           />
         </div>

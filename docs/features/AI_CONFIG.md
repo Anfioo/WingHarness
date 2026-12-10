@@ -16,48 +16,41 @@ survives switching tabs. The decision tab uses the same list/inspector layout fo
 candidates. The **Project assets** tab is the same workspace over one project
 store, and its status card adds the project branch's push action.
 
-The **History** tab draws the whole repository as one free-floating map, in its
-own visual language rather than as a git graph. The backend returns a flat
-`git log --all --date-order` list; the tab scatters every commit over a 2D field
-with a small deterministic force simulation — nodes repel each other, a commit is
-pulled toward its parents and toward the commits it corresponds to, and each
-history (the main store plus one per project branch) pulls its own commits into a
-loose region of one palette colour. There is no time axis and no lane: a commit's
-place on the map says nothing about when it happened, only which history it
-belongs to and what it is tied to. The same log always produces the same map. A
-legend strip names each history with its colour, refs, commit and asset counts and
-date range.
+The **History** tab draws the repository as a board: one column per history,
+one card per asset path. The backend returns a flat `git log --all --date-order`
+list; the tab finds each history's origin — the main store plus one per project
+branch — and gives each one a column, HEAD first. A column starts at its origin
+(the initialization commit, or the oldest commit when there is none) and then
+carries one card per asset path, sorted by kind and id. A card is that path's
+chain, oldest first: metadata, supported-agents edits, releases, forks and
+merges. Commits that speak about no asset go to an **Other commits** card, and a
+column whose commits are all filtered away says so.
 
-Lines are drawn between commits, but as curves over the scattered field, never as
-lanes or elbows. A commit and its parent are joined in the history's colour — the
-thread that strings one branch together — and a parent edge that crosses into
-another history, which only a merge can produce, is drawn the same way in the
-source's colour. Commits that correspond without a parent link are joined by a
-dashed curve: a metadata bump to the publish it produced, and a fork or merge to
-the source branch's publish of the same version. Hovering a node brightens its
-own lines and fades the rest.
+A fork or merge is joined to the release it copied: the tab resolves the commit's
+source relation to the source branch's release of the same version and draws a
+dashed wire from that release to the fork, its stroke blending the source
+history's colour into the fork's. The wire is measured from the rendered cards,
+not computed from the model, so a card's real height is always the anchor. When
+the source commit is not in the loaded log, the wire becomes a red dashed stub
+from the column's edge, the node carries a warning icon and the column a red
+border; the footer counts the unresolved sources. Hiding a branch removes its
+column and every wire that touches it.
 
-Every subject is parsed (`meta(<kind>/<id>)`, `<kind>(<id>): publish (v…)`,
-`fork[<source>](…)`, `merge[<source>](…)`), and each node on the map is a labelled
-shape, not a bare dot. The event decides the silhouette — a release is a rounded
-lozenge, a metadata commit a squarer one, a fork a pointed banner, a merge
-notched at both ends, an initialization a soft square — and the shape is a
-borderless tint of the history's colour, so it melts into the field and its
-lines instead of sitting on them like a card. Inside, a short action word in the
-history's colour (`Metadata`, `Publish`, `Fork`, `Merge`, `Initialize`) is
-followed by the thing it touched and its version (`skill/foo · v3`), and the
-event's marker keeps its own encoding (a filled dot for a publish, a hollow dot
-for metadata, a diamond for a fork, a ring for a merge, a square for an
-initialization), so the map reads without hovering. A fuller card appears beside
-the node under the pointer or the selected node, so a large map never draws every
-card at once. A related commit on the card carries a chip that jumps to the other
-end — it clears the filters if needed, scrolls the map to it and flashes it.
-Clicking a card expands its full hash, raw subject, author, absolute and relative
-time, parents, refs and related commits. The toolbar searches subjects, ids,
-hashes and authors, filters by kind, hides metadata-only commits and shows how
-many commits survive; the map scrolls in both directions. Nothing checks out,
-reverts or cherry-picks. An uninitialized repository, an empty one, a load
-failure and a single-commit repository each get their own state.
+The toolbar searches subjects, ids, hashes, authors and refs, filters by kind,
+hides metadata-only commits and shows how many commits survive. The branch chips
+toggle each history's column — hiding every column shows an explicit empty
+state. The path select highlights one asset path across every branch, and
+clicking any node does the same while showing that commit in the footer; a
+second click clears both. The fork-lines switch hides the wires, and the
+endpoint switch attaches them to the version nodes or to the path cards. The
+footer shows the selected commit's full hash (copyable), subject, author,
+absolute and relative time, parents, refs and related commits. A related commit
+chip clears the filters, unhides the branch, scrolls the board to the target and
+flashes it. With nothing selected, the footer summarises the visible branches,
+paths, drawn lines and warnings. The header legend names the event markers and
+the missing-source warning. Nothing checks out, reverts or cherry-picks. An
+uninitialized repository, an empty one, a load failure and a single-commit
+repository each get their own state.
 
 File rows are previewable in both places. An asset's file row opens a dialog
 with the file content and its committed diff; a decision candidate's change or
