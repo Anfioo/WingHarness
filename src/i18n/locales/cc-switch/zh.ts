@@ -32,8 +32,6 @@ const ccSwitch = {
     empty: "暂无供应商",
     loading: "加载中…",
     name: "供应商名称",
-    notes: "备注",
-    website: "官网",
     deleteConfirm: "确定删除这个供应商吗？",
     dialogAddTitle: "新增供应商",
     dialogEditTitle: "编辑供应商",
@@ -63,7 +61,6 @@ const ccSwitch = {
       ccswitch: "cc-switch 数据库",
       json: "JSON 文件",
     },
-    preview: "预览",
     new: "新增",
     update: "更新",
     save: "导入所选",
@@ -81,7 +78,6 @@ const ccSwitch = {
     title: "应用配置",
     subtitle: "可见性、版本与配置目录",
     visible: "可见",
-    version: "版本",
     configDir: "配置目录",
     browse: "浏览",
     reset: "恢复默认",
@@ -99,13 +95,29 @@ const ccSwitch = {
     atLeastOneHint: "请至少启用一个应用，否则供应商页面无内容可切换。",
     versionUnavailable: "无法获取版本",
     versionMissing: "未安装",
-  },
-  error: {
-    unknownApp: "未知应用",
-    loadFailed: "加载失败",
-    saveFailed: "保存失败",
-    switchFailed: "切换失败",
-    importFailed: "导入失败",
+    claudePlugin: "应用到 Claude Code 插件",
+    claudePluginHelp:
+      "开启后 VS Code Claude Code 插件的供应商将随本软件切换。原理是在 Claude 配置目录的 config.json 写入 primaryApiKey。",
+    skipOnboarding: "跳过 Claude Code 初次安装确认",
+    skipOnboardingHelp:
+      "Claude Code 第一次启动时会先走一遍引导流程，要求选主题并登录 Anthropic 账号。如果你用的是第三方供应商，不需要登录官方账号，开启后就能跳过这一步直接使用。原理是在 ~/.claude.json 里写入 hasCompletedOnboarding: true；关闭时删除该字段，下次启动会重新出现引导。",
+    codexPreserveLogin: "非接管切换时保留官方登录",
+    codexPreserveLoginHelp:
+      "切换第三方供应商时不覆盖 Codex 官方登录（~/.codex/auth.json 只保留 ChatGPT 登录，第三方 Key 写进 config.toml 的路由表）。本软件始终如此，无需配置。",
+    codexPreserveLoginDescription: "始终开启：第三方 Key 不写入 auth.json，官方登录不被覆盖",
+    codexCompression: "压缩 Codex 历史会话",
+    codexCompressionHelp:
+      "打开后 Codex 每次启动时会在后台把 7 天以上没动过的会话文件压缩保存，明显减少占用的磁盘空间；在这些会话上继续对话时 Codex 会自动解压。这是 Codex 还在开发中的功能，需要较新版本的 Codex，重启 Codex 后生效。关闭后不再压缩，已压缩的会话保持原样。原理是写入 config.toml 的 [features] local_thread_store_compression。",
+    codexCompressionDescription: "会话目录当前占用 {{size}}",
+    dbDetected: "已检测到 {{path}}",
+    dbMissing: "未检测到 {{path}}，请先安装 CC Switch",
+    syncCcSwitch: "切换时同步到 CC Switch",
+    syncCcSwitchHelp:
+      "开启后，切换供应商时会顺带把官方 CC Switch 数据库（~/.cc-switch/cc-switch.db）里该应用的「当前供应商」标记改成同一条，两个工具显示的选择保持一致。只有当官方库里存在相同 ID 的供应商时才会写入。",
+    syncFromCcSwitch: "进入页面时采用 CC Switch 的选择",
+    syncFromCcSwitchHelp:
+      "开启后，打开「CC Switch - 供应商」页面或切换应用页签时，如果官方 CC Switch 数据库里的当前供应商与本软件不同、且本软件也有相同 ID 的供应商，就会自动切换过去，并把它的配置写入 CLI 配置文件。这样在 CC Switch 里换了供应商，回到本软件就能直接跟上；以 CC Switch 为准，会覆盖本软件的当前供应商。",
+    syncFromCcSwitchDescription: "以 CC Switch 的当前选择为准，覆盖本软件的当前供应商",
   },
   form: {
     name: "名称",
@@ -234,6 +246,12 @@ const ccSwitch = {
     claudeDesktopModelInvalid:
       "Claude Desktop 只接受 claude-* 或 anthropic/claude-* 形式的模型名。",
     claudeDesktopRawHint: "整个供应商节点；直连 profile 只使用上面的 env 键。",
+    fetchModels: "获取模型列表",
+    selectModel: "选择模型",
+    searchModels: "搜索模型…",
+    noMatchingModels: "没有匹配的模型。",
+    modelsFetched: "已获取 {{count}} 个模型",
+    modelsFetchedNone: "未获取到模型",
   },
 };
 

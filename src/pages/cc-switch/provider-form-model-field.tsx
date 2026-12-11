@@ -3,6 +3,7 @@ import { ChevronDown, Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { FetchedModel } from "@/commands/services/ccs/types";
 
 interface ModelFieldProps {
@@ -11,11 +12,12 @@ interface ModelFieldProps {
   placeholder?: string;
   models: FetchedModel[];
   loading: boolean;
-  /// 传入时显示获取按钮。
+  /// Shows the fetch button when set.
   onFetch?: () => void;
 }
 
-/// 模型输入框 + 「获取模型」按钮 + 可搜索下拉，对齐 cc-switch 的模型字段。
+/// Model input plus fetch button and searchable dropdown, matching cc-switch's
+/// model field.
 export function ModelField({
   value,
   onChange,
@@ -24,6 +26,7 @@ export function ModelField({
   loading,
   onFetch,
 }: ModelFieldProps) {
+  const { t } = useAppTranslation();
   return (
     <div className="flex gap-1">
       <Input
@@ -42,7 +45,7 @@ export function ModelField({
           className="shrink-0"
           onClick={onFetch}
           disabled={loading}
-          aria-label="获取模型列表"
+          aria-label={t("cc-switch.form.fetchModels")}
         >
           {loading ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
         </Button>
@@ -51,7 +54,8 @@ export function ModelField({
   );
 }
 
-/// 搜索式模型下拉（按 ownedBy 分组；平铺无 vendor 时直接列出）。
+/// Searchable model dropdown (grouped by ownedBy; flat rows without a vendor
+/// are listed directly).
 function ModelDropdown({
   models,
   onSelect,
@@ -59,6 +63,7 @@ function ModelDropdown({
   models: FetchedModel[];
   onSelect: (id: string) => void;
 }) {
+  const { t } = useAppTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
@@ -72,7 +77,7 @@ function ModelDropdown({
           variant="outline"
           size="icon"
           className="shrink-0"
-          aria-label="选择模型"
+          aria-label={t("cc-switch.form.selectModel")}
         >
           <ChevronDown className="size-4" />
         </Button>
@@ -82,14 +87,16 @@ function ModelDropdown({
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索模型…"
+            placeholder={t("cc-switch.form.searchModels")}
             className="h-8"
             autoFocus
           />
         </div>
         <div className="max-h-64 overflow-y-auto p-1">
           {filtered.length === 0 ? (
-            <p className="text-muted-foreground px-2 py-6 text-center text-sm">没有匹配的模型。</p>
+            <p className="text-muted-foreground px-2 py-6 text-center text-sm">
+              {t("cc-switch.form.noMatchingModels")}
+            </p>
           ) : (
             filtered.map((m) => (
               <button

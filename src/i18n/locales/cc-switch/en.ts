@@ -32,8 +32,6 @@ const ccSwitch = {
     empty: "No providers yet",
     loading: "Loading…",
     name: "Provider name",
-    notes: "Notes",
-    website: "Website",
     deleteConfirm: "Delete this provider?",
     dialogAddTitle: "Add provider",
     dialogEditTitle: "Edit provider",
@@ -63,7 +61,6 @@ const ccSwitch = {
       ccswitch: "cc-switch database",
       json: "JSON file",
     },
-    preview: "Preview",
     new: "New",
     update: "Update",
     save: "Import selected",
@@ -83,7 +80,6 @@ const ccSwitch = {
     title: "App configuration",
     subtitle: "Visibility, versions and config directories",
     visible: "Visible",
-    version: "Version",
     configDir: "Config directory",
     browse: "Browse",
     reset: "Reset",
@@ -102,13 +98,31 @@ const ccSwitch = {
       "Keep at least one app enabled; otherwise the Providers page has nothing to switch.",
     versionUnavailable: "Version unavailable",
     versionMissing: "Not installed",
-  },
-  error: {
-    unknownApp: "Unknown app",
-    loadFailed: "Failed to load",
-    saveFailed: "Failed to save",
-    switchFailed: "Failed to switch",
-    importFailed: "Failed to import",
+    claudePlugin: "Apply to the Claude Code plugin",
+    claudePluginHelp:
+      "When enabled, the VS Code Claude Code plugin's provider follows this app. It writes primaryApiKey into config.json in the Claude config directory.",
+    skipOnboarding: "Skip the Claude Code first-run wizard",
+    skipOnboardingHelp:
+      "Claude Code walks through a wizard on first launch and asks you to pick a theme and sign in to Anthropic. With a third-party provider you do not need the official login, so enabling this skips the wizard. It writes hasCompletedOnboarding: true to ~/.claude.json and removes the key when disabled, so the wizard returns on the next launch.",
+    codexPreserveLogin: "Keep the official login on non-takeover switches",
+    codexPreserveLoginHelp:
+      "Switching to a third-party provider does not overwrite the official Codex login (~/.codex/auth.json keeps only the ChatGPT login; the third-party key goes into config.toml's provider table). This app always behaves this way; no configuration is needed.",
+    codexPreserveLoginDescription:
+      "Always on: third-party keys never go to auth.json, so the official login is not overwritten",
+    codexCompression: "Compress Codex history sessions",
+    codexCompressionHelp:
+      "When enabled, Codex compresses session files untouched for more than 7 days in the background on each launch, which noticeably reduces disk usage; Codex decompresses them automatically when you continue the conversation. This is an in-development Codex feature and needs a recent Codex version; restart Codex for it to take effect. Disabling stops new compression and leaves already compressed sessions as they are. It writes [features] local_thread_store_compression to config.toml.",
+    codexCompressionDescription: "Session directory currently uses {{size}}",
+    dbDetected: "Detected {{path}}",
+    dbMissing: "{{path}} not found; install CC Switch first",
+    syncCcSwitch: "Sync to CC Switch on switch",
+    syncCcSwitchHelp:
+      "When enabled, switching a provider also updates that app's current-provider marker in the official CC Switch database (~/.cc-switch/cc-switch.db), so both tools show the same choice. It only writes when a provider with the same ID exists in the official database.",
+    syncFromCcSwitch: "Adopt CC Switch's choice when opening the page",
+    syncFromCcSwitchHelp:
+      "When enabled, opening the CC Switch providers page or changing the app tab adopts the official CC Switch database's current provider for that app if it differs and this app also has a provider with the same ID, then writes its configuration to the CLI config file. This way a switch made in CC Switch carries over; CC Switch wins and overwrites this app's current provider.",
+    syncFromCcSwitchDescription:
+      "CC Switch's current choice wins and overwrites this app's current provider",
   },
   form: {
     name: "Name",
@@ -251,6 +265,12 @@ const ccSwitch = {
       "Claude Desktop only accepts claude-* or anthropic/claude-* model names.",
     claudeDesktopRawHint:
       "The whole provider node. Only the env keys above are used by the direct profile.",
+    fetchModels: "Fetch models",
+    selectModel: "Choose a model",
+    searchModels: "Search models…",
+    noMatchingModels: "No matching models.",
+    modelsFetched: "Fetched {{count}} models",
+    modelsFetchedNone: "No models returned",
   },
 };
 

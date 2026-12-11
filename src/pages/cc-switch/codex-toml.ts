@@ -1,6 +1,7 @@
-/// 极简 TOML 行编辑器：只处理本表单用到的「顶层 key」与「[section] 内 key」。
-/// 不追求完整 TOML 语义，但对标准 config.toml（含注释、空行）足够，且对写入的
-/// 值做转义，避免远端模型名里的引号破坏/注入配置。
+/// Minimal TOML line editor: it only handles the top-level keys and the keys
+/// inside `[section]` that this form uses. It does not aim for full TOML
+/// semantics, but tolerates a normal config.toml (comments, blank lines) and
+/// escapes written values so a remote model name cannot break or inject config.
 
 const SECTION_RE = /^\s*\[([^\]]+)\]\s*$/;
 
@@ -8,8 +9,9 @@ function splitLines(text: string): string[] {
   return text.length === 0 ? [] : text.split(/\r?\n/);
 }
 
-/// 返回 section 的行区间 `[start, end)`：section 为 `null` 表示顶层（第一个
-/// section 头之前）。找不到 section 时返回 `null`。
+/// Returns the line region `[start, end)` of a section: `null` means the
+/// top-level area (before the first section header). Returns `null` when the
+/// section is not present.
 function region(lines: string[], section: string | null): { start: number; end: number } | null {
   if (section === null) {
     let end = lines.length;
@@ -38,7 +40,8 @@ function region(lines: string[], section: string | null): { start: number; end: 
 }
 
 function escapeBasic(s: string): string {
-  // 先按字符码剥掉控制字符（避免 no-control-regex），再转义引号/反斜杠。
+  // Strip control characters by code point (avoids a no-control-regex rule),
+  // then escape quotes and backslashes.
   const cleaned = Array.from(s)
     .filter((ch) => {
       const code = ch.charCodeAt(0);
@@ -62,7 +65,8 @@ function unquote(raw: string): string {
   return t;
 }
 
-/// 读取 `section` 内 `key` 的值（section 为 null 表示顶层）；不存在返回 ""。
+/// Reads the value of `key` in `section` (null means top level); returns "" when
+/// it is absent.
 export function getTomlValue(text: string, section: string | null, key: string): string {
   const lines = splitLines(text);
   const r = region(lines, section);
@@ -77,7 +81,8 @@ export function getTomlValue(text: string, section: string | null, key: string):
   return "";
 }
 
-/// 写入/删除 `section` 内 `key`：值非空写入，空则删除该键；section 不存在时按需新建。
+/// Writes/removes `key` in `section`: a non-empty value is written, an empty
+/// one removes the key; a missing section is created on demand.
 export function setTomlValue(
   text: string,
   section: string | null,
@@ -98,14 +103,15 @@ export function setTomlValue(
       }
     }
     if (v) {
-      // 顶层插在第一个 section 之前；section 内插在头行之后。
+      // Top level inserts before the first section; a section inserts after
+      // its header line.
       const insertAt = section === null ? r.end : r.start;
       lines.splice(insertAt, 0, `${key} = "${escapeBasic(v)}"`);
     }
     return lines.join("\n");
   }
 
-  // section 不存在：仅非空值时新建。
+  // Missing section: create it only for a non-empty value.
   if (!v) return lines.join("\n");
   if (lines.length && lines[lines.length - 1].trim() !== "") lines.push("");
   lines.push(`[${section}]`, `${key} = "${escapeBasic(v)}"`);

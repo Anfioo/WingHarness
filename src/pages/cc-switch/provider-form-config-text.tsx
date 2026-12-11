@@ -5,21 +5,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 interface ConfigTextEditorProps {
-  /// 唯一事实源（config.toml 文本）。
+  /// The single source of truth (config.toml text).
   value: string;
   onChange: (value: string) => void;
   label?: string;
   hint?: string;
   placeholder?: string;
-  /// 文本框上方的附加内容。
+  /// Extra content rendered above the textarea.
   children?: ReactNode;
 }
 
-/// 原始文本编辑框（TOML 等）。本地态避免用户输入过程中被外部格式化打断。
+/// Raw text editor (TOML and friends). Local state keeps an external update
+/// from interrupting the user mid-keystroke.
 export function ConfigTextEditor({
   value,
   onChange,
-  label = "配置",
+  label = "Configuration",
   hint,
   placeholder,
   children,

@@ -41,7 +41,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { loadToolVersions } from "./ccs-version-cache";
 
-/// 一行开关：名称 + 可选「?」说明 + 右侧开关。
+/// One switch row: label, optional help tooltip and the switch on the right.
 function SwitchRow({
   label,
   help,
@@ -88,8 +88,8 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(1)} ${units[unit]}`;
 }
 
-/// 版本文案与配色：已安装显示 vX.Y.Z；无 CLI 的应用统一显示「—」；
-/// 装了但取不到版本 / 未安装各给一句。
+/// Version label and colour: installed shows vX.Y.Z; apps without a CLI show
+/// "—"; a broken install and a missing CLI each get their own text.
 function versionLabel(
   v: ToolVersion | undefined,
   t: TFunction
@@ -156,8 +156,8 @@ export function CcsAppConfigSection() {
     void refresh();
   }, [refresh]);
 
-  // 版本检测单独走缓存：一次「打开设置」只检测一次，切分块回来不再重来。
-  // 详情见 ./ccs-version-cache。
+  // Version detection has its own cache: opening Settings checks once, and
+  // coming back to this section does not start over. See ./ccs-version-cache.
   useEffect(() => {
     let alive = true;
     void loadToolVersions()
@@ -207,12 +207,13 @@ export function CcsAppConfigSection() {
     }
   };
 
-  /// 应用是否在「供应商」页签展示（未显式设置时用后端默认值：全部可见）。
+  /// Whether the app appears on the Providers page (the backend default when
+  /// unset: visible).
   const isVisible = (app: AppId): boolean => visibleApps[app] ?? true;
 
   const handleToggleVisible = async (app: AppId, next: boolean) => {
     setTogglingApp(app);
-    // 乐观更新。
+    // Optimistic update.
     setSettings((prev) =>
       prev ? { ...prev, visibleApps: { ...prev.visibleApps, [app]: next } } : prev
     );
@@ -234,7 +235,7 @@ export function CcsAppConfigSection() {
   };
 
   const toggleClaudeSwitch = async (key: string, next: boolean) => {
-    // 乐观更新。
+    // Optimistic update.
     setClaudeSwitches((prev) => ({ ...prev, [key]: next }));
     try {
       if (key === "skipClaudeOnboarding") {
@@ -256,7 +257,7 @@ export function CcsAppConfigSection() {
       const applied = await ccsSetCodexSessionCompression(next);
       setCodexSwitches((prev) => (prev ? { ...prev, sessionCompression: applied } : prev));
       toast.success(t("cc-switch.settings.saved", "Saved"));
-      // 会话目录占用可能随开关变化，重新拉一次。
+      // The session-directory size may change with the switch; reload it.
       await refresh();
     } catch (error) {
       toast.error(String(error));
@@ -267,7 +268,7 @@ export function CcsAppConfigSection() {
   };
 
   const handleToggleSyncCcSwitch = async (next: boolean) => {
-    // 乐观更新。
+    // Optimistic update.
     setSettings((prev) => (prev ? { ...prev, syncCcSwitchDb: next } : prev));
     try {
       await ccsSetSyncCcSwitchDb(next);
@@ -279,7 +280,7 @@ export function CcsAppConfigSection() {
   };
 
   const handleToggleSyncFromCcSwitch = async (next: boolean) => {
-    // 乐观更新。
+    // Optimistic update.
     setSettings((prev) => (prev ? { ...prev, syncFromCcSwitch: next } : prev));
     try {
       await ccsSetSyncFromCcSwitch(next);
@@ -290,7 +291,8 @@ export function CcsAppConfigSection() {
     }
   };
 
-  /// Qoder / WorkBuddy 的版本（国际版 / 国内版）写回整份设置。
+  /// The Qoder / WorkBuddy edition (international / China) is written back as
+  /// the whole settings object.
   const handleEditionChange = async (app: AppId, edition: "global" | "cn") => {
     if (!settings) return;
     const next: CcsSettings =
@@ -298,7 +300,7 @@ export function CcsAppConfigSection() {
         ? { ...settings, qoderEdition: edition }
         : { ...settings, workbuddyEdition: edition };
     setBusyApp(app);
-    // 乐观更新：失败时 refresh 拉回服务端状态。
+    // Optimistic update: refresh pulls the server state back on failure.
     setSettings(next);
     try {
       await ccsSaveSettings(next);
@@ -311,7 +313,7 @@ export function CcsAppConfigSection() {
     }
   };
 
-  /// 版本选择行（仅 Qoder / WorkBuddy）。
+  /// Edition row (Qoder / WorkBuddy only).
   const editionRow = (app: AppId) => {
     if (app !== "qoder" && app !== "workbuddy") return null;
     const value =
@@ -353,7 +355,7 @@ export function CcsAppConfigSection() {
     );
   };
 
-  /// 目录行：路径只读展示 + 覆盖时显示重置 + 浏览。
+  /// Directory row: read-only path, reset when overridden, and browse.
   const directoryRow = (app: AppId) => {
     const overridden = !!overrides[app];
     return (
@@ -388,7 +390,8 @@ export function CcsAppConfigSection() {
     );
   };
 
-  /// 应用分块：图标 + 名称 + 版本 + 显示开关，卡片内放该应用专属开关与配置目录。
+  /// App block: icon, name, version and visibility switch; the card holds the
+  /// app-specific switches and the config directory.
   const appBlock = (app: AppId, switches?: ReactNode) => {
     const display = APP_DISPLAY[app];
     const version = versionLabel(versions[app], t);
@@ -429,20 +432,20 @@ export function CcsAppConfigSection() {
   const claudeSwitchesNode = (
     <>
       <SwitchRow
-        label="应用到 Claude Code 插件"
+        label={t("cc-switch.settings.claudePlugin")}
         help={{
-          title: "应用到 Claude Code 插件",
-          body: "开启后 VS Code Claude Code 插件的供应商将随本软件切换。原理是在 Claude 配置目录的 config.json 写入 primaryApiKey。",
+          title: t("cc-switch.settings.claudePlugin"),
+          body: t("cc-switch.settings.claudePluginHelp"),
         }}
         checked={!!claudeSwitches.enableClaudePluginIntegration}
         disabled={loading}
         onCheckedChange={(v) => toggleClaudeSwitch("enableClaudePluginIntegration", v)}
       />
       <SwitchRow
-        label="跳过 Claude Code 初次安装确认"
+        label={t("cc-switch.settings.skipOnboarding")}
         help={{
-          title: "跳过 Claude Code 初次安装确认",
-          body: "Claude Code 第一次启动时会先走一遍引导流程，要求选主题并登录 Anthropic 账号。如果你用的是第三方供应商，不需要登录官方账号，开启后就能跳过这一步直接使用。原理是在 ~/.claude.json 里写入 hasCompletedOnboarding: true；关闭时删除该字段，下次启动会重新出现引导。",
+          title: t("cc-switch.settings.skipOnboarding"),
+          body: t("cc-switch.settings.skipOnboardingHelp"),
         }}
         checked={!!claudeSwitches.skipClaudeOnboarding}
         disabled={loading}
@@ -454,23 +457,27 @@ export function CcsAppConfigSection() {
   const codexSwitchesNode = (
     <>
       <SwitchRow
-        label="非接管切换时保留官方登录"
+        label={t("cc-switch.settings.codexPreserveLogin")}
         help={{
-          title: "非接管切换时保留官方登录",
-          body: "切换第三方供应商时不覆盖 Codex 官方登录（~/.codex/auth.json 只保留 ChatGPT 登录，第三方 Key 写进 config.toml 的路由表）。本软件始终如此，无需配置。",
+          title: t("cc-switch.settings.codexPreserveLogin"),
+          body: t("cc-switch.settings.codexPreserveLoginHelp"),
         }}
-        description="始终开启：第三方 Key 不写入 auth.json，官方登录不被覆盖"
+        description={t("cc-switch.settings.codexPreserveLoginDescription")}
         checked
         disabled
       />
       <SwitchRow
-        label="压缩 Codex 历史会话"
+        label={t("cc-switch.settings.codexCompression")}
         help={{
-          title: "压缩 Codex 历史会话",
-          body: "打开后 Codex 每次启动时会在后台把 7 天以上没动过的会话文件压缩保存，明显减少占用的磁盘空间；在这些会话上继续对话时 Codex 会自动解压。这是 Codex 还在开发中的功能，需要较新版本的 Codex，重启 Codex 后生效。关闭后不再压缩，已压缩的会话保持原样。原理是写入 config.toml 的 [features] local_thread_store_compression。",
+          title: t("cc-switch.settings.codexCompression"),
+          body: t("cc-switch.settings.codexCompressionHelp"),
         }}
         description={
-          codexSwitches ? `会话目录当前占用 ${formatBytes(codexSwitches.sessionsBytes)}` : undefined
+          codexSwitches
+            ? t("cc-switch.settings.codexCompressionDescription", {
+                size: formatBytes(codexSwitches.sessionsBytes),
+              })
+            : undefined
         }
         checked={!!codexSwitches?.sessionCompression}
         disabled={loading || compressionBusy}
@@ -481,8 +488,8 @@ export function CcsAppConfigSection() {
 
   const databaseStatus = ccswitchDb
     ? ccswitchDb.exists
-      ? `已检测到 ${ccswitchDb.path}`
-      : `未检测到 ${ccswitchDb.path}，请先安装 CC Switch`
+      ? t("cc-switch.settings.dbDetected", { path: ccswitchDb.path })
+      : t("cc-switch.settings.dbMissing", { path: ccswitchDb.path })
     : undefined;
 
   return (
@@ -494,10 +501,10 @@ export function CcsAppConfigSection() {
 
       <div className="divide-border divide-y rounded-lg border px-3">
         <SwitchRow
-          label="切换时同步到 CC Switch"
+          label={t("cc-switch.settings.syncCcSwitch")}
           help={{
-            title: "切换时同步到 CC Switch",
-            body: "开启后，切换供应商时会顺带把官方 CC Switch 数据库（~/.cc-switch/cc-switch.db）里该应用的「当前供应商」标记改成同一条，两个工具显示的选择保持一致。只有当官方库里存在相同 ID 的供应商时才会写入。",
+            title: t("cc-switch.settings.syncCcSwitch"),
+            body: t("cc-switch.settings.syncCcSwitchHelp"),
           }}
           description={databaseStatus}
           checked={syncCcSwitchDb}
@@ -505,14 +512,14 @@ export function CcsAppConfigSection() {
           onCheckedChange={(v) => void handleToggleSyncCcSwitch(v)}
         />
         <SwitchRow
-          label="进入页面时采用 CC Switch 的选择"
+          label={t("cc-switch.settings.syncFromCcSwitch")}
           help={{
-            title: "进入页面时采用 CC Switch 的选择",
-            body: "开启后，打开「CC Switch - 供应商」页面或切换应用页签时，如果官方 CC Switch 数据库里的当前供应商与本软件不同、且本软件也有相同 ID 的供应商，就会自动切换过去，并把它的配置写入 CLI 配置文件。这样在 CC Switch 里换了供应商，回到本软件就能直接跟上；以 CC Switch 为准，会覆盖本软件的当前供应商。",
+            title: t("cc-switch.settings.syncFromCcSwitch"),
+            body: t("cc-switch.settings.syncFromCcSwitchHelp"),
           }}
           description={
             ccswitchDb?.exists
-              ? "以 CC Switch 的当前选择为准，覆盖本软件的当前供应商"
+              ? t("cc-switch.settings.syncFromCcSwitchDescription")
               : databaseStatus
           }
           checked={syncFromCcSwitch}

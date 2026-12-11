@@ -5,23 +5,25 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 interface ConfigJsonEditorProps {
-  /// settingsConfig（唯一事实源）；字段与开关都读写它。
+  /// settingsConfig, the single source of truth; fields and switches read and
+  /// write it.
   value: Record<string, unknown>;
   onChange: (value: Record<string, unknown>) => void;
   label?: string;
   hint?: string;
-  /// 文本框上方的附加内容（如快捷开关行）。
+  /// Extra content rendered above the textarea (e.g. quick switches).
   children?: ReactNode;
 }
 
-/// 供应商配置的原始 JSON 编辑框。
+/// Raw JSON editor for a provider configuration.
 ///
-/// 文本框用本地态：用户输入过程中不重排；仅当外部（字段/开关）改动了 config
-/// 时才重新格式化，避免每敲一个字符就把光标弹走。
+/// The textarea keeps local state so typing is not re-formatted; the text is
+/// replaced only when an external change (a field or switch) alters the config,
+/// which keeps the cursor from jumping on every keystroke.
 export function ConfigJsonEditor({
   value,
   onChange,
-  label = "配置 JSON",
+  label = "Configuration JSON",
   hint,
   children,
 }: ConfigJsonEditorProps) {
@@ -52,7 +54,7 @@ export function ConfigJsonEditor({
               onChange(parsed as Record<string, unknown>);
             }
           } catch {
-            // 用户正在输入，忽略非法 JSON。
+            // The user is still typing; ignore invalid JSON.
           }
         }}
       />
