@@ -36,7 +36,9 @@
 //! outside the lock (see the implementations in [`webview`]).
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
+
+use tauri::{AppHandle, Manager};
 
 pub mod apps;
 pub mod links;
@@ -136,6 +138,116 @@ pub struct BrowserError {
     pub code: String,
     pub message: String,
     pub detail: Option<String>,
+}
+
+/// Serializes creating and destroying tab webviews.
+///
+/// The frontend can ask to open and close the same tab in the same breath —
+/// React re-running an effect does exactly that — and both calls are
+/// asynchronous, so without this they interleave: the second open looks up the
+/// label before the first has registered it, then fails to create it because by
+/// then it exists. The tab is fine; the answer was not. One lock for all tabs is
+/// enough, because these calls are rare and each is quick.
+pub(crate) fn ops_lock() -> &'static Mutex<()> {
+    static OPS: OnceLock<Mutex<()>> = OnceLock::new();
+    OPS.get_or_init(|| Mutex::new(()))
+}
+
+/// Records `state` as the tab's bookkeeping entry.
+///
+/// Overwrites any previous entry: when a tab is reused across a navigation or a
+/// remount, the document now showing it is the one that owns it.
+pub(crate) fn insert_tab(app: &AppHandle, tab_id: &str, state: TabState) {
+    if let Ok(mut tabs) = app.state::<BrowserState>().tabs.lock() {
+        tabs.insert(tab_id.to_string(), state);
+    }
+}
+
+/// Drops the tab's bookkeeping entry, if there is one.
+pub(crate) fn forget_tab(app: &AppHandle, tab_id: &str) {
+    if let Ok(mut tabs) = app.state::<BrowserState>().tabs.lock() {
+        tabs.remove(tab_id);
+    }
+}
+
+/// The tab's bookkeeping entry, or `None` when the tab is unknown.
+///
+/// A poisoned lock is read as an empty table rather than a panic, matching the
+/// plugin page's registry.
+pub(crate) fn tab_state(app: &AppHandle, tab_id: &str) -> Option<TabState> {
+    app.state::<BrowserState>()
+        .tabs
+        .lock()
+        .ok()
+        .and_then(|tabs| tabs.get(tab_id).cloned())
+}
+
+/// The tabs `document` opened.
+pub(crate) fn tabs_owned_by(app: &AppHandle, document: &str) -> Vec<String> {
+    app.state::<BrowserState>()
+        .tabs
+        .lock()
+        .map(|tabs| {
+            tabs.iter()
+                .filter(|(_, tab)| tab.document == document)
+                .map(|(tab_id, _)| tab_id.clone())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Whether `tab_id` belongs to `document`.
+pub(crate) fn is_owned_by_document(app: &AppHandle, tab_id: &str, document: &str) -> bool {
+    tab_state(app, tab_id)
+        .map(|tab| tab.document == document)
+        .unwrap_or(false)
+}
+
+/// Closes every tab webview the previous document left behind, except `keep`.
+///
+/// Run as a new document opens one of its tabs. Within one window there is only
+/// ever one live browser document, so any tab owned by a different document —
+/// or by none at all, a leftover — belongs to the page that was just replaced
+/// and is safe to remove. Doing it on the way in, rather than only on the way
+/// out, is what makes a stale tab impossible: by the time the new document shows
+/// anything, the old document's webviews are gone, whether or not its own
+/// `pagehide` cleanup ran.
+///
+/// This matters because a child webview belongs to the window, not to the page
+/// that asked for it: navigating away or reloading the frontend does not make it
+/// disappear on its own.
+pub(crate) fn sweep_other_documents(app: &AppHandle, document: &str, keep: &str) {
+    // Tabs this table knows about, opened by another document.
+    let foreign: Vec<String> = app
+        .state::<BrowserState>()
+        .tabs
+        .lock()
+        .map(|tabs| {
+            tabs.iter()
+                .filter(|(tab_id, tab)| tab_id.as_str() != keep && tab.document != document)
+                .map(|(tab_id, _)| tab_id.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    for tab_id in foreign {
+        if let Some(webview) = app.get_webview(&label_of(&tab_id)) {
+            let _ = webview.close();
+        }
+        forget_tab(app, &tab_id);
+    }
+
+    // Webviews of this family that no tab claims at all: leftovers from a page
+    // load that never registered them. This window's live document owns every
+    // tab it opened, so anything unregistered here can be swept.
+    for (label, webview) in app.webviews() {
+        let Some(tab_id) = tab_id_of(&label) else {
+            continue;
+        };
+        if tab_id != keep && tab_state(app, &tab_id).is_none() {
+            let _ = webview.close();
+        }
+    }
 }
 
 #[cfg(test)]

@@ -53,12 +53,15 @@ pub fn is_allowed(raw: &str) -> Result<String, NavError> {
 /// An address with an explicit scheme is returned as typed, so a rejected
 /// scheme surfaces as [`NavError::NotHttp`] instead of turning into a host.
 /// `host:port` is recognized as a host with a port rather than as a scheme.
+/// An address that opens with `://` but has no legal scheme to the left of it
+/// is malformed rather than schemeless, so it is also returned as typed and the
+/// parser refuses it.
 pub fn normalize(raw: &str) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return String::new();
     }
-    if has_scheme(trimmed) {
+    if has_scheme(trimmed) || has_broken_scheme(trimmed) {
         trimmed.to_string()
     } else {
         format!("https://{trimmed}")
@@ -73,13 +76,7 @@ fn has_scheme(value: &str) -> bool {
     let Some((scheme, rest)) = value.split_once(':') else {
         return false;
     };
-
-    let mut chars = scheme.chars();
-    match chars.next() {
-        Some(first) if first.is_ascii_alphabetic() => {}
-        _ => return false,
-    }
-    if !chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')) {
+    if !is_scheme(scheme) {
         return false;
     }
 
@@ -87,6 +84,32 @@ fn has_scheme(value: &str) -> bool {
     let looks_like_port =
         !first_segment.is_empty() && first_segment.chars().all(|c| c.is_ascii_digit());
     !looks_like_port
+}
+
+/// Whether `value` opens with a `://` that no legal scheme precedes.
+///
+/// `ht!tp://x` is not a schemeless host: prefixing it with `https://` would turn
+/// a typo into a working address for a host named `ht!tp`. It is left alone so
+/// [`is_allowed`] reports [`NavError::Unparsable`]. A `://` after the first `/`
+/// belongs to a path or query (`example.com/a?next=https://x`) and does not
+/// count.
+fn has_broken_scheme(value: &str) -> bool {
+    let Some(colon) = value.find("://") else {
+        return false;
+    };
+    let prefix = &value[..colon];
+    !prefix.contains('/') && !is_scheme(prefix)
+}
+
+/// Whether `value` has the shape of a URL scheme: a leading ASCII letter
+/// followed by letters, digits, `+`, `-` or `.`.
+fn is_scheme(value: &str) -> bool {
+    let mut chars = value.chars();
+    match chars.next() {
+        Some(first) if first.is_ascii_alphabetic() => {}
+        _ => return false,
+    }
+    chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
 }
 
 /// Whether `host` is this app's own origin or a subdomain of it.
@@ -115,6 +138,18 @@ mod tests {
         assert_eq!(normalize("javascript:alert(1)"), "javascript:alert(1)");
         assert_eq!(normalize("file:///C:/Windows"), "file:///C:/Windows");
         assert_eq!(normalize("tauri://localhost"), "tauri://localhost");
+    }
+
+    #[test]
+    fn normalize_does_not_rescue_a_malformed_scheme() {
+        // `ht!tp://x` is malformed, not schemeless: gluing `https://` in front
+        // would invent a host named `ht!tp`.
+        assert_eq!(normalize("ht!tp://x"), "ht!tp://x");
+        // A `://` after the first `/` belongs to the path or query.
+        assert_eq!(
+            normalize("example.com/a?next=https://x"),
+            "https://example.com/a?next=https://x"
+        );
     }
 
     #[test]
@@ -185,7 +220,7 @@ mod tests {
 
     #[test]
     fn empty_and_unparsable_addresses_are_unparsable() {
-        for address in ["", "   ", "not a url", "http://", "https://"] {
+        for address in ["", "   ", "not a url", "http://", "https://", "ht!tp://x"] {
             assert_eq!(is_allowed(address), Err(NavError::Unparsable), "{address:?}");
         }
     }
