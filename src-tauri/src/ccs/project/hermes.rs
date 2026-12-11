@@ -5,6 +5,9 @@
 //! `model`, `models`, …). Because a sequence cannot be patched per element, the
 //! projection reads the live file, merges the provider into the sequence while
 //! keeping every other entry and unknown field, and sets the whole sequence.
+//!
+//! YAML is written through the shared `yaml_patch`, which reserializes the
+//! document: YAML comments are not preserved.
 
 use std::fs;
 use std::path::Path;

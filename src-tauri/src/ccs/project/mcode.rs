@@ -3,6 +3,9 @@
 //! Additive: each provider is a node under `custom_provider` in
 //! `~/.minimax/config.yaml`; the node keeps `options.baseURL/apiKey`, `api` and
 //! `models`.
+//!
+//! YAML is written through the shared `yaml_patch`, which reserializes the
+//! document: YAML comments are not preserved.
 
 use std::fs;
 use std::path::Path;
