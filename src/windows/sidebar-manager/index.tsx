@@ -326,6 +326,9 @@ function labelOf(item: SidebarItem, catalog: Catalog): string {
   if (item.kind === "route") {
     return item.label ?? catalog.routes.get(item.route)?.navLabel ?? item.route;
   }
+  // Bookmark entries get their own branch in W2; until then they show their
+  // custom label or their id rather than being read as a plugin.
+  if (item.kind !== "plugin") return item.label ?? item.id;
   return item.label ?? catalog.plugins.get(item.plugin)?.name ?? item.plugin;
 }
 
@@ -344,6 +347,10 @@ function leafDefaults(item: SidebarItem | null, catalog: Catalog) {
       notes: route?.description ?? "",
     };
   }
+
+  // Bookmark entries get their own defaults in W2; until then they fall back to
+  // empty placeholders rather than being read as a plugin.
+  if (item.kind !== "plugin") return { name: "", scope: "", notes: "" };
 
   const plugin = catalog.plugins.get(item.plugin);
   return {
@@ -596,8 +603,11 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
     setText(item.kind === "parent" ? item.name : (item.label ?? ""));
     setIcon(item.icon ?? null);
     setIconColor(item.iconColor ?? null);
-    setScope(item.kind === "parent" ? "" : (item.scope ?? ""));
-    setNotes(item.kind === "parent" ? "" : (item.notes ?? ""));
+    // Bookmark entries have no header text until W2 gives them a branch; the
+    // dialog opens their name only.
+    const hasHeader = item.kind === "route" || item.kind === "plugin";
+    setScope(hasHeader ? (item.scope ?? "") : "");
+    setNotes(hasHeader ? (item.notes ?? "") : "");
     setDraft({ mode: "editItem", id, parent: item.kind === "parent" });
   };
 
@@ -645,6 +655,9 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
         if (item.kind === "parent") {
           if (!name) return null;
           item.name = name;
+        } else if (item.kind === "link") {
+          // Bookmark entries only carry a label until W2 adds their defaults.
+          item.label = name || null;
         } else {
           // An empty field is "no override", not a blank row or header line.
           item.label = name || null;

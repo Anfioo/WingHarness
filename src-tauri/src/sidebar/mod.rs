@@ -97,6 +97,23 @@ pub enum SidebarItem {
         #[serde(default)]
         notes: Option<String>,
     },
+    /// A bookmark entry, referenced by its id in `links.json`.
+    ///
+    /// The URL and the bookmark's own label live in the bookmark file, so this
+    /// entry keeps only the reference plus the same overrides a route has.
+    /// Deleting a bookmark leaves the entry here; the sidebar skips it until a
+    /// bookmark with the same id comes back.
+    Link {
+        id: String,
+        link: String,
+        #[serde(default)]
+        label: Option<String>,
+        #[serde(default)]
+        icon: Option<String>,
+        /// CSS colour for the icon; the theme's own colour when unset.
+        #[serde(default, rename = "iconColor")]
+        icon_color: Option<String>,
+    },
     /// A container whose children are the second level.
     #[serde(rename_all = "camelCase")]
     Parent {
@@ -249,6 +266,26 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             )?;
             id
         }
+        SidebarItem::Link {
+            id,
+            link,
+            label,
+            icon,
+            icon_color,
+        } => {
+            if link.trim().is_empty() {
+                return Err(format!("Sidebar entry {id} names no bookmark."));
+            }
+            validate_texts(
+                id,
+                [
+                    ("name", label.as_deref()),
+                    ("icon", icon.as_deref()),
+                    ("colour", icon_color.as_deref()),
+                ],
+            )?;
+            id
+        }
         SidebarItem::Parent {
             id,
             name,
@@ -318,6 +355,7 @@ impl SidebarItem {
         match self {
             SidebarItem::Route { id, .. }
             | SidebarItem::Plugin { id, .. }
+            | SidebarItem::Link { id, .. }
             | SidebarItem::Parent { id, .. } => id,
         }
     }
@@ -381,5 +419,60 @@ mod tests {
     fn an_absent_colour_keeps_working() {
         let config = config_with(vec![route_with(None, None)]);
         assert!(validate(&config).is_ok());
+    }
+
+    #[test]
+    fn a_link_entry_round_trips() {
+        let config = config_with(vec![SidebarItem::Link {
+            id: "link:l_8f3a1c".to_string(),
+            link: "l_8f3a1c".to_string(),
+            label: Some("Example".to_string()),
+            icon: None,
+            icon_color: None,
+        }]);
+
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(json.contains("\"kind\":\"link\""), "{json}");
+        assert!(json.contains("\"link\":\"l_8f3a1c\""), "{json}");
+
+        let parsed: SidebarConfig = serde_json::from_str(&json).unwrap();
+        match &parsed.groups[0].items[0] {
+            SidebarItem::Link { link, label, .. } => {
+                assert_eq!(link, "l_8f3a1c");
+                assert_eq!(label.as_deref(), Some("Example"));
+            }
+            other => panic!("unexpected item: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_link_entry_without_a_bookmark_is_rejected() {
+        let config = config_with(vec![SidebarItem::Link {
+            id: "link:".to_string(),
+            link: "  ".to_string(),
+            label: None,
+            icon: None,
+            icon_color: None,
+        }]);
+        assert!(validate(&config).is_err());
+    }
+
+    /// A layout written before bookmarks existed carries no `link` entry and
+    /// must still parse — the version stays 1 on purpose.
+    #[test]
+    fn a_layout_without_links_still_parses() {
+        let json = r#"{
+            "version": 1,
+            "cachePages": false,
+            "groups": [{
+                "id": "group:workspace",
+                "name": "Workspace",
+                "items": [{ "kind": "route", "id": "route:notes", "route": "notes" }]
+            }]
+        }"#;
+
+        let parsed: SidebarConfig = serde_json::from_str(json).unwrap();
+        assert_eq!(parsed.version, 1);
+        assert!(matches!(parsed.groups[0].items[0], SidebarItem::Route { .. }));
     }
 }

@@ -7,6 +7,7 @@ import {
 } from "@/lib/app-routes";
 import { resolveIcon } from "@/lib/icon-set";
 import type {
+  Link,
   PluginView,
   SidebarConfig,
   SidebarGroup,
@@ -93,16 +94,18 @@ export function buildDefaultConfig(routes: AppRoute[]): SidebarConfig {
 
 /** One entry the sidebar can draw, with everything it needs already resolved. */
 export type ResolvedLeaf = {
-  kind: "route" | "plugin";
+  kind: "route" | "plugin" | "link";
   /** Entry id from the layout file. */
   id: string;
-  /** Route id or plugin id. */
+  /** Route id, plugin id, or a bookmark's id. */
   ref: string;
   label: string;
   icon: AppRouteIcon;
   /** The entry's chosen colour, or `null` for the theme's own. */
   iconColor: string | null;
   href: string;
+  /** Only for `kind === "link"`: the bookmark's URL. */
+  url?: string;
 };
 
 export type ResolvedParent = {
@@ -137,11 +140,25 @@ export function placedIds(config: SidebarConfig): {
   const visit = (item: SidebarItem) => {
     if (item.kind === "route") routes.add(item.route);
     else if (item.kind === "plugin") plugins.add(item.plugin);
-    else item.children.forEach(visit);
+    else if (item.kind === "parent") item.children.forEach(visit);
   };
 
   config.groups.forEach((group) => group.items.forEach(visit));
   return { routes, plugins };
+}
+
+/**
+ * Bookmark ids the layout places, wherever they sit.
+ *
+ * The sidebar manager uses this to tell which bookmarks are still available to
+ * drag in — the same question {@link placedIds} answers for routes and plugins.
+ */
+export function placedLinkIds(config: SidebarConfig): Set<string> {
+  const ids = new Set<string>();
+  for (const leaf of placedLeaves(config)) {
+    if (leaf.kind === "link") ids.add(leaf.link);
+  }
+  return ids;
 }
 
 /**
@@ -200,7 +217,10 @@ export function resolveSidebar(
   config: SidebarConfig,
   routes: AppRoute[],
   plugins: PluginView[],
-  customIcons?: Map<string, AppRouteIcon>
+  customIcons?: Map<string, AppRouteIcon>,
+  /** Optional: bookmark bodies; with none, every link entry is skipped. */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- resolved by F3 (W2).
+  _links?: Link[]
 ): ResolvedGroup[] {
   const routeById = new Map(routes.map((route) => [route.id, route]));
   const pluginById = new Map(plugins.map((plugin) => [plugin.id, plugin]));
@@ -218,6 +238,12 @@ export function resolveSidebar(
         iconColor: item.iconColor ?? null,
         href: route.path,
       };
+    }
+
+    if (item.kind === "link") {
+      // A bookmark's URL and label live in `links.json`. Resolving them belongs
+      // to W2's F3 track; until then every link entry is dangling and skipped.
+      return null;
     }
 
     const plugin = pluginById.get(item.plugin);

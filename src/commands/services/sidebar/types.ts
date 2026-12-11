@@ -58,6 +58,26 @@ export interface SidebarPluginItem {
   notes?: string | null;
 }
 
+/**
+ * A bookmark's sidebar entry, referenced by its id in `links.json`.
+ *
+ * The layout only stores the reference: the URL and the label live in the
+ * bookmark file, so deleting a bookmark leaves the entry dangling (and skipped)
+ * instead of rewriting `sidebar.json`.
+ */
+export interface SidebarLinkItem {
+  kind: "link";
+  id: string;
+  /** The bookmark id in `links.json`. */
+  link: string;
+  /** Custom name; the bookmark's own label is used when unset. */
+  label?: string | null;
+  /** Icon name from the picker's catalog; the bookmark is drawn with a globe when unset. */
+  icon?: string | null;
+  /** CSS colour for the icon; the theme's own colour is used when unset. */
+  iconColor?: string | null;
+}
+
 /** A container that opens one of its children. */
 export interface SidebarParentItem {
   kind: "parent";
@@ -73,7 +93,7 @@ export interface SidebarParentItem {
   children: SidebarLeafItem[];
 }
 
-export type SidebarLeafItem = SidebarRouteItem | SidebarPluginItem;
+export type SidebarLeafItem = SidebarRouteItem | SidebarPluginItem | SidebarLinkItem;
 export type SidebarItem = SidebarLeafItem | SidebarParentItem;
 
 /** One SVG the picker offers, read from the icons folder. */
