@@ -1,4 +1,4 @@
-import { Package } from "lucide-react";
+import { Globe, Package } from "lucide-react";
 import {
   type AppRoute,
   type AppRouteGroup,
@@ -218,12 +218,12 @@ export function resolveSidebar(
   routes: AppRoute[],
   plugins: PluginView[],
   customIcons?: Map<string, AppRouteIcon>,
-  /** Optional: bookmark bodies; with none, every link entry is skipped. */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- resolved by F3 (W2).
-  _links?: Link[]
+  /** Bookmark bodies; with none, every link entry is dangling and skipped. */
+  links: Link[] = []
 ): ResolvedGroup[] {
   const routeById = new Map(routes.map((route) => [route.id, route]));
   const pluginById = new Map(plugins.map((plugin) => [plugin.id, plugin]));
+  const linkById = new Map(links.map((link) => [link.id, link]));
 
   const leafOf = (item: SidebarLeafItem): ResolvedLeaf | null => {
     if (item.kind === "route") {
@@ -241,9 +241,21 @@ export function resolveSidebar(
     }
 
     if (item.kind === "link") {
-      // A bookmark's URL and label live in `links.json`. Resolving them belongs
-      // to W2's F3 track; until then every link entry is dangling and skipped.
-      return null;
+      // A bookmark's URL and label live in `links.json`. A missing entry is
+      // dangling: the row is skipped, and the layout keeps the reference so the
+      // bookmark reappears if it is added back under the same id.
+      const link = linkById.get(item.link);
+      if (!link) return null;
+      return {
+        kind: "link",
+        id: item.id,
+        ref: link.id,
+        label: item.label ?? (link.label || link.url),
+        icon: resolveIcon(item.icon, customIcons) ?? Globe,
+        iconColor: item.iconColor ?? null,
+        href: "/browser",
+        url: link.url,
+      };
     }
 
     const plugin = pluginById.get(item.plugin);
