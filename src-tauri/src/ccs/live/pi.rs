@@ -93,4 +93,12 @@ mod tests {
         assert!(read_live_at(&file).unwrap_err().contains("providers"));
         let _ = fs::remove_dir_all(file.parent().unwrap());
     }
+
+    #[test]
+    fn a_broken_file_is_an_english_error() {
+        let file = temp_file("broken", "{ \"providers\": ");
+        let error = read_live_at(&file).unwrap_err();
+        assert!(error.is_ascii(), "non-English error: {error}");
+        let _ = fs::remove_dir_all(file.parent().unwrap());
+    }
 }

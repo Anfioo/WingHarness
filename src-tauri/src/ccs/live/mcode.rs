@@ -114,4 +114,12 @@ mod tests {
             .join("config.yaml");
         assert!(read_live_at(&file).unwrap().is_empty());
     }
+
+    #[test]
+    fn a_broken_file_is_an_english_error() {
+        let file = temp_file("broken", "custom_provider: [\n");
+        let error = read_live_at(&file).unwrap_err();
+        assert!(error.is_ascii(), "non-English error: {error}");
+        let _ = fs::remove_dir_all(file.parent().unwrap());
+    }
 }

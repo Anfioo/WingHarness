@@ -303,4 +303,9 @@ mod tests {
         assert!(is_floor_path(&["caCertPath".into()]));
         assert!(!is_floor_path(&["theme".into()]));
     }
+
+    #[test]
+    fn remove_provider_is_a_no_op() {
+        assert!(remove_provider("gateway").is_ok());
+    }
 }

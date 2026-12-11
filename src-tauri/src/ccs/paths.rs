@@ -197,6 +197,34 @@ mod tests {
     }
 
     #[test]
+    fn claude_desktop_uses_the_config_library() {
+        let file = target_file(AppType::ClaudeDesktop, "profile");
+        assert!(file.ends_with(format!("{CLAUDE_DESKTOP_PROFILE_ID}.json")));
+        assert!(file
+            .parent()
+            .unwrap()
+            .ends_with(std::path::Path::new("Claude-3p/configLibrary")));
+    }
+
+    /// Qoder and WorkBuddy swap their directory with the edition selected in
+    /// Settings; either edition must resolve to one of the two known folders.
+    #[test]
+    fn edition_apps_resolve_one_of_the_known_directories() {
+        let qoder = config_dir(AppType::Qoder);
+        assert!(
+            qoder.ends_with(".qoder") || qoder.ends_with(".qoder-cn"),
+            "{}",
+            qoder.display()
+        );
+        let workbuddy = config_dir(AppType::WorkBuddy);
+        assert!(
+            workbuddy.ends_with(".workbuddy") || workbuddy.ends_with(".workbuddy-ai"),
+            "{}",
+            workbuddy.display()
+        );
+    }
+
+    #[test]
     fn target_files_follow_frozen_keys() {
         assert!(target_file(AppType::Codex, "auth").ends_with("auth.json"));
         assert!(target_file(AppType::Gemini, "env").ends_with(".env"));

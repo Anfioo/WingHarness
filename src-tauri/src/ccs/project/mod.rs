@@ -276,6 +276,24 @@ mod tests {
         assert!(!is_floor_path(AppType::ClaudeDesktop, "profile", &path));
     }
 
+    /// Switch-style apps keep no provider node: removal must be a no-op that
+    /// never touches the live file.
+    #[test]
+    fn switch_style_apps_remove_without_touching_files() {
+        let switch_style = [
+            AppType::Claude,
+            AppType::ClaudeDesktop,
+            AppType::Codex,
+            AppType::Gemini,
+            AppType::GrokBuild,
+            AppType::Agy,
+        ];
+        for app in switch_style {
+            assert!(!app.is_additive(), "{} is additive", app.as_str());
+            remove_provider(app, "p1").unwrap();
+        }
+    }
+
     #[test]
     fn claude_project_uses_main_target() {
         let provider = Provider::new(
