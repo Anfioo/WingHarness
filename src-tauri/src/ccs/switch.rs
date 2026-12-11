@@ -10,7 +10,7 @@
 
 use std::fs;
 
-use super::app_type::{AppType, ConfigFormat};
+use super::app_type::AppType;
 use super::patch;
 use super::paths;
 use super::project::{self, FileTarget};
@@ -25,8 +25,15 @@ pub async fn switch(app: AppType, provider_id: &str) -> Result<(), String> {
 
     let targets = project::project(app, &provider)?;
     for target in targets {
+        // A projection with nothing to write (A0 stubs) must not touch the file.
+        if target.raw.is_none() && target.ops.is_empty() {
+            continue;
+        }
         write_target(app, &target)?;
     }
+
+    // App-specific hook (Claude Desktop's `_meta.json`); a no-op elsewhere.
+    project::post_apply(app, &provider)?;
 
     store::set_current(app, Some(provider_id)).await?;
 
@@ -54,7 +61,7 @@ fn write_target(app: AppType, target: &FileTarget) -> Result<(), String> {
         return atomic_write(&file, raw);
     }
 
-    let format = target_format(app, &target.key);
+    let format = paths::target_format(app, &target.key);
     let existing = fs::read_to_string(&file).unwrap_or_default();
 
     let mut ops = Vec::new();
@@ -75,50 +82,19 @@ fn write_target(app: AppType, target: &FileTarget) -> Result<(), String> {
 
 /// 删除某供应商在累加式应用配置中的节点（删除供应商时调用）。
 ///
-/// 对切换式应用无意义（其配置随当前供应商整体投影），返回 Ok。
+/// 具体节点由各应用的 `project::remove_provider` 决定；清理失败只记日志，
+/// 不阻断数据库删除（安全清理）。
 pub async fn remove_provider_node(app: AppType, provider_id: &str) -> Result<(), String> {
     if !app.meta().additive {
         return Ok(());
     }
-    // 累加式应用的节点路径由投影器决定：重新投影一份空操作不现实，
-    // 这里按各应用已知的节点路径删除。
-    let paths_to_clear = additive_node_paths(app, provider_id);
-    for (target_key, node_path) in paths_to_clear {
-        let format = target_format(app, &target_key);
-        let file = paths::target_file(app, &target_key);
-        let existing = fs::read_to_string(&file).unwrap_or_default();
-        let ops = vec![patch::PatchOp::remove(
-            &node_path.iter().map(|s| s.as_str()).collect::<Vec<_>>(),
-        )];
-        let new_content = patch::apply_for(format, &existing, &ops)?;
-        atomic_write(&file, &new_content)?;
+    if let Err(e) = project::remove_provider(app, provider_id) {
+        eprintln!(
+            "Failed to clean up provider node for {} ({provider_id}): {e}",
+            app.as_str()
+        );
     }
     Ok(())
-}
-
-/// 累加式应用中某供应商的节点路径（target_key, path）。
-fn additive_node_paths(app: AppType, provider_id: &str) -> Vec<(String, Vec<String>)> {
-    match app {
-        AppType::OpenCode => vec![("main".into(), vec!["provider".into(), provider_id.into()])],
-        AppType::OpenClaw => vec![(
-            "main".into(),
-            vec!["models".into(), "providers".into(), provider_id.into()],
-        )],
-        // Hermes/Pi/Mcode 采用整片段编辑，节点路径不固定，删除时不做配置清理
-        // （数据已从 providers.json 移除，用户可在配置文件中手动清理）。
-        _ => vec![],
-    }
-}
-
-/// 解析某目标文件的格式。
-fn target_format(app: AppType, target_key: &str) -> ConfigFormat {
-    match (app, target_key) {
-        (AppType::Gemini, "env") => ConfigFormat::Env,
-        (AppType::Gemini, "settings") => ConfigFormat::Json,
-        // Codex 的 auth.json 是 JSON（放在 config.toml 同目录）。
-        (AppType::Codex, "auth") => ConfigFormat::Json,
-        _ => app.meta().format,
-    }
 }
 
 /// 原子写：先写临时文件，再 rename 覆盖目标。
@@ -131,30 +107,46 @@ pub(super) fn atomic_write(file: &std::path::Path, content: &str) -> Result<(), 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ccs::app_type::ConfigFormat;
 
     #[test]
     fn target_format_resolves_gemini() {
-        assert_eq!(target_format(AppType::Gemini, "env"), ConfigFormat::Env);
         assert_eq!(
-            target_format(AppType::Gemini, "settings"),
+            paths::target_format(AppType::Gemini, "env"),
+            ConfigFormat::Env
+        );
+        assert_eq!(
+            paths::target_format(AppType::Gemini, "settings"),
             ConfigFormat::Json
         );
-        assert_eq!(target_format(AppType::Claude, "main"), ConfigFormat::Json);
-        assert_eq!(target_format(AppType::Codex, "main"), ConfigFormat::Toml);
+        assert_eq!(
+            paths::target_format(AppType::Claude, "main"),
+            ConfigFormat::Json
+        );
+        assert_eq!(
+            paths::target_format(AppType::Codex, "main"),
+            ConfigFormat::Toml
+        );
     }
 
     #[test]
-    fn additive_node_paths_known() {
-        let paths = additive_node_paths(AppType::OpenCode, "x");
-        assert_eq!(paths[0].1, vec!["provider".to_string(), "x".to_string()]);
-        let paths = additive_node_paths(AppType::OpenClaw, "x");
+    fn qoder_switches_through_jsonc_so_comments_do_not_fail() {
+        // Qoder users may keep comments and trailing commas in settings.json.
+        let existing = "{\n  // provider comment\n  \"model\": {\"name\": \"auto\"},\n}\n";
+        let ops = vec![patch::PatchOp::set(
+            &[],
+            serde_json::json!({
+                "model": { "name": "example/vendor/one" },
+                "providers": { "example": { "baseUrl": "https://example.test" } }
+            }),
+        )];
+        let written =
+            patch::apply_for(paths::target_format(AppType::Qoder, "main"), existing, &ops).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&written).unwrap();
+        assert_eq!(parsed["model"]["name"], "example/vendor/one");
         assert_eq!(
-            paths[0].1,
-            vec![
-                "models".to_string(),
-                "providers".to_string(),
-                "x".to_string()
-            ]
+            parsed["providers"]["example"]["baseUrl"],
+            "https://example.test"
         );
     }
 

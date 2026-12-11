@@ -23,6 +23,8 @@ pub mod codex_switches;
 pub mod db;
 pub mod editor;
 pub mod import;
+pub mod live;
+pub mod migrate;
 pub mod models;
 pub mod onboarding;
 pub mod patch;

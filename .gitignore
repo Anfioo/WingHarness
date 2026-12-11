@@ -58,3 +58,4 @@ examples/plugin-showcase/generated.yml
 public/engines/
 public/pdfjs/
 .openidea
+.opencode

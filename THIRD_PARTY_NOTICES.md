@@ -55,9 +55,21 @@ maintained here as first-party code.
 - License: MIT
 - License text: [licenses/cc-switch-LICENSE.txt](./licenses/cc-switch-LICENSE.txt)
 
-`src-tauri/src/ccs` and the CC Switch page implement the same provider model and
-read cc-switch's SQLite database (`~/.cc-switch/cc-switch.db`). The `hermes.png`
-icon is copied from the upstream project.
+`src-tauri/src/ccs` and the CC Switch page implement the same provider model for
+19 AI coding CLIs and read cc-switch's SQLite database
+(`~/.cc-switch/cc-switch.db`). The per-app `settings_config` shapes follow
+upstream, and `src-tauri/src/ccs/patch/jsonc_patch.rs` is adapted from its
+`jsonc_document.rs` so OpenCode and Qoder JSONC files keep their comments and
+trailing commas. The `hermes.png`, `antigravity.svg` and `zcode.png` icons are
+copied from the upstream project.
+
+```
+cc-switch
+Copyright (c) 2025 Jason Young
+Licensed under the MIT License.
+Portions of the provider model, per-app configuration shapes and JSONC document
+handling are adapted from cc-switch.
+```
 
 ### devdeck
 

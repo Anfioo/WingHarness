@@ -1,11 +1,15 @@
-//! 供应商导入：预览 → 勾选 → 保存。
+//! Provider import: preview -> select -> save.
 //!
-//! 三个来源：
-//! - 本机 CLI 配置（`~/.claude/settings.json`、`~/.codex/config.toml` + `auth.json`）
-//! - 官方 cc-switch 的 SQLite 数据库（`~/.cc-switch/cc-switch.db` 或用户自选 `.db`）
-//! - 用户选择的 JSON 文件（本应用导出格式）
+//! Three sources:
+//! - The app's own live configuration (all 19 apps, read through [`super::live`])
+//! - The official cc-switch SQLite database
+//! - A JSON file in this app's export format
 //!
-//! 预览返回带 `status`（new / update）的条目供前端勾选；保存按 id 覆盖或新增。
+//! A preview marks every entry `new` or `update` relative to the selected app;
+//! saving overwrites an existing id or appends a new row. Importing a live
+//! configuration is additive for apps that keep several providers side by side
+//! and a single `default` row for switch-style apps. It never changes the
+//! current provider and never writes the app's CLI configuration.
 
 use std::path::Path;
 
@@ -13,11 +17,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::app_type::AppType;
+use super::live;
 use super::paths;
+use super::project::LiveProvider;
 use super::provider::{Provider, ProviderMeta};
 use super::store;
 
-/// 预览/导入条目（含相对当前应用的状态）。
+/// One preview/import row, with its status relative to the app's store.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportedProvider {
@@ -39,17 +45,13 @@ pub struct ImportedProvider {
     pub icon: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon_color: Option<String>,
-    /// `new`（该应用尚无此 id）或 `update`（已存在，导入即覆盖）。
+    /// `new` (the app has no row with this id yet) or `update` (saving replaces it).
     pub status: String,
 }
 
 impl ImportedProvider {
     async fn from_provider(app: AppType, p: Provider) -> Self {
-        let status = if store::get(app, &p.id).await.is_some() {
-            "update"
-        } else {
-            "new"
-        };
+        let status = status_label(store::get(app, &p.id).await.is_some());
         ImportedProvider {
             id: p.id,
             name: p.name,
@@ -61,7 +63,7 @@ impl ImportedProvider {
             meta: p.meta,
             icon: p.icon,
             icon_color: p.icon_color,
-            status: status.to_string(),
+            status,
         }
     }
 
@@ -83,68 +85,91 @@ impl ImportedProvider {
 }
 
 // ============================================================================
-// 来源一：本机 CLI 配置
+// Source one: the app's own live configuration
 // ============================================================================
 
-/// 预览本机 CLI 配置（Claude / Codex）。文件不存在时返回空列表。
+/// Previews the app's live configuration.
+///
+/// The additive reader runs first: every provider it finds becomes one row. When
+/// it finds nothing, the app is either switch-style or its live configuration is
+/// empty, so the default reader runs and yields a single `default` row. Both
+/// readers returning nothing is an empty preview, not an error; a malformed file
+/// is an error from the reader.
 pub async fn preview_live(app: AppType) -> Result<Vec<ImportedProvider>, String> {
-    let Some(provider) = read_live(app)? else {
+    let live_providers = live::read_live(app)?;
+    if !live_providers.is_empty() {
+        let mut existing = Vec::with_capacity(live_providers.len());
+        for provider in &live_providers {
+            existing.push(store::get(app, &provider.id).await.is_some());
+        }
+        return Ok(build_live_entries(live_providers, &existing));
+    }
+
+    let Some(provider) = live::read_live_default(app)? else {
         return Ok(Vec::new());
     };
-    Ok(vec![ImportedProvider::from_provider(app, provider).await])
+    let exists = store::get(app, "default").await.is_some();
+    Ok(vec![default_entry(provider, exists)])
 }
 
-/// 读取本机 live 配置为一条供应商。
-fn read_live(app: AppType) -> Result<Option<Provider>, String> {
-    match app {
-        AppType::Claude => {
-            let file = paths::config_file(app);
-            if !file.exists() {
-                return Ok(None);
-            }
-            let text = std::fs::read_to_string(&file)
-                .map_err(|e| format!("Failed to read {}: {e}", file.display()))?;
-            let settings: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({}));
-            Ok(Some(simple_provider(
-                "default",
-                "默认（本机配置）",
-                settings,
-            )))
-        }
-        AppType::Codex => {
-            let config_file = paths::config_file(app);
-            if !config_file.exists() {
-                return Ok(None);
-            }
-            let config_text = std::fs::read_to_string(&config_file)
-                .map_err(|e| format!("Failed to read {}: {e}", config_file.display()))?;
-            let auth_file = paths::config_dir(app).join("auth.json");
-            let auth: Value = std::fs::read_to_string(&auth_file)
-                .ok()
-                .and_then(|t| serde_json::from_str(&t).ok())
-                .unwrap_or_else(|| json!({}));
-            // 对齐 cc-switch：config.toml 文本 + auth.json 对象分开保存。
-            let settings = json!({ "config": config_text, "auth": auth });
-            Ok(Some(simple_provider(
-                "default",
-                "默认（本机配置）",
-                settings,
-            )))
-        }
-        _ => Ok(None),
+/// `new` or `update` for a row that may already exist in the app's store.
+fn status_label(exists: bool) -> String {
+    if exists { "update" } else { "new" }.to_string()
+}
+
+/// Maps one live provider to an import row.
+fn live_entry(live: LiveProvider, exists: bool) -> ImportedProvider {
+    ImportedProvider {
+        id: live.id,
+        name: live.name,
+        settings_config: live.settings_config,
+        website_url: None,
+        category: None,
+        created_at: None,
+        notes: None,
+        meta: live.meta,
+        icon: None,
+        icon_color: None,
+        status: status_label(exists),
+    }
+}
+
+/// Maps every live provider, pairing each with whether its id already exists.
+fn build_live_entries(live: Vec<LiveProvider>, existing: &[bool]) -> Vec<ImportedProvider> {
+    debug_assert_eq!(live.len(), existing.len());
+    live.into_iter()
+        .zip(existing.iter().copied())
+        .map(|(provider, exists)| live_entry(provider, exists))
+        .collect()
+}
+
+/// Builds the single `default` row a switch-style app imports.
+fn default_entry(provider: Provider, exists: bool) -> ImportedProvider {
+    ImportedProvider {
+        id: "default".to_string(),
+        name: "默认（本机配置）".to_string(),
+        settings_config: provider.settings_config,
+        website_url: None,
+        category: Some("custom".to_string()),
+        created_at: None,
+        notes: None,
+        meta: provider.meta,
+        icon: None,
+        icon_color: None,
+        status: status_label(exists),
     }
 }
 
 // ============================================================================
-// 来源二：官方 cc-switch 数据库
+// Source two: the official cc-switch database
 // ============================================================================
 
-/// cc-switch 数据库默认路径（`~/.cc-switch/cc-switch.db`）。
+/// Default cc-switch database path (`~/.cc-switch/cc-switch.db`).
 pub fn default_cc_switch_db() -> std::path::PathBuf {
     paths::home_dir().join(".cc-switch").join("cc-switch.db")
 }
 
-/// 预览 cc-switch 数据库中的供应商。`db_path` 为空时用默认路径。
+/// Previews the providers in a cc-switch database. An empty `db_path` uses the default.
 pub async fn preview_cc_switch_db(
     app: AppType,
     db_path: Option<String>,
@@ -153,20 +178,29 @@ pub async fn preview_cc_switch_db(
         .map(std::path::PathBuf::from)
         .unwrap_or_else(default_cc_switch_db);
     if !path.exists() {
-        return Err(format!("cc-switch 数据库不存在：{}", path.display()));
+        return Err(format!("cc-switch database not found: {}", path.display()));
     }
     read_cc_switch_db(app, &path).await
 }
 
 async fn read_cc_switch_db(app: AppType, path: &Path) -> Result<Vec<ImportedProvider>, String> {
-    // 直读官方库：表结构与官方 providers 表一致，可复用同一套 DAO 读取。
+    // Read the official database directly: its providers table matches ours, so
+    // the same DAO works unchanged for every app.
     let db = super::db::Database::open_readonly(path).await?;
+    read_providers_from(app, &db).await
+}
+
+/// Reads the providers table of an already opened database.
+async fn read_providers_from(
+    app: AppType,
+    db: &super::db::Database,
+) -> Result<Vec<ImportedProvider>, String> {
     let providers = db
         .list_providers(app.as_str())
         .await
-        .map_err(|e| format!("读取 providers 表失败：{e}"))?;
+        .map_err(|e| format!("Failed to read the providers table: {e}"))?;
 
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(providers.len());
     for provider in providers {
         out.push(ImportedProvider::from_provider(app, provider).await);
     }
@@ -174,18 +208,19 @@ async fn read_cc_switch_db(app: AppType, path: &Path) -> Result<Vec<ImportedProv
 }
 
 // ============================================================================
-// 来源三：JSON 文件（本应用导出格式）
+// Source three: a JSON file (this app's export format)
 // ============================================================================
 
-/// 预览 JSON 文件中的供应商。接受：`{data:{app:{list:[...]}}}` / `[...]` / `{...}`。
+/// Previews the providers in a JSON file. Accepts `{data:{app:{list:[...]}}}`,
+/// an array, or a single provider object.
 pub async fn preview_json_file(app: AppType, path: &str) -> Result<Vec<ImportedProvider>, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("无法读取文件 {path}：{e}"))?;
-    let value: Value = serde_json::from_str(&text).map_err(|e| format!("JSON 解析失败：{e}"))?;
+    let text = std::fs::read_to_string(path).map_err(|e| format!("Failed to read {path}: {e}"))?;
+    let value: Value = serde_json::from_str(&text).map_err(|e| format!("Invalid JSON: {e}"))?;
 
     let raw: Vec<Value> = match value {
         Value::Array(items) => items,
         Value::Object(ref map) => {
-            // 本应用导出格式：{ data: { <app>: { list: [...] } } }
+            // This app's export format: { data: { <app>: { list: [...] } } }
             if let Some(list) = map
                 .get("data")
                 .and_then(|d| d.get(app.as_str()))
@@ -197,7 +232,7 @@ pub async fn preview_json_file(app: AppType, path: &str) -> Result<Vec<ImportedP
                 vec![value.clone()]
             }
         }
-        _ => return Err("文件不是有效的供应商 JSON。".to_string()),
+        _ => return Err("The file is not a valid provider JSON.".to_string()),
     };
 
     let mut out = Vec::new();
@@ -230,11 +265,7 @@ async fn parse_provider_value(app: AppType, value: Value) -> Option<ImportedProv
         .get("meta")
         .and_then(|m| serde_json::from_value::<ProviderMeta>(m.clone()).ok());
     Some(ImportedProvider {
-        status: if store::get(app, &id).await.is_some() {
-            "update".to_string()
-        } else {
-            "new".to_string()
-        },
+        status: status_label(store::get(app, &id).await.is_some()),
         id,
         name,
         settings_config,
@@ -258,10 +289,11 @@ async fn parse_provider_value(app: AppType, value: Value) -> Option<ImportedProv
 }
 
 // ============================================================================
-// 保存
+// Saving
 // ============================================================================
 
-/// 保存勾选的导入条目：按 id 覆盖已有，否则新增。返回处理条数。
+/// Saves the selected import rows: overwrites an existing id, appends otherwise.
+/// Returns the number of rows handled.
 pub async fn save_imported(
     app: AppType,
     providers: Vec<ImportedProvider>,
@@ -280,69 +312,151 @@ pub async fn save_imported(
     Ok(count)
 }
 
-// ============================================================================
-// 辅助
-// ============================================================================
-
-fn simple_provider(id: &str, name: &str, settings_config: Value) -> Provider {
-    Provider {
-        id: id.to_string(),
-        name: name.to_string(),
-        settings_config,
-        website_url: None,
-        category: Some("custom".to_string()),
-        created_at: Some(now_ms()),
-        sort_index: None,
-        notes: None,
-        meta: None,
-        icon: None,
-        icon_color: None,
-    }
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    fn live_row(id: &str, name: &str) -> LiveProvider {
+        LiveProvider {
+            id: id.to_string(),
+            name: name.to_string(),
+            settings_config: json!({ "provider": { "type": "openai", "baseUrl": "https://x" } }),
+            meta: None,
+        }
+    }
+
+    fn temp_file(name: &str, body: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("ccs-import-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("providers.json");
+        std::fs::write(&path, body).unwrap();
+        path
+    }
+
+    #[test]
+    fn additive_live_rows_become_one_entry_each() {
+        let out = build_live_entries(
+            vec![live_row("a", "A"), live_row("b", "B")],
+            &[false, false],
+        );
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].id, "a");
+        assert_eq!(out[0].name, "A");
+        assert_eq!(out[1].id, "b");
+        assert_eq!(out[0].status, "new");
+        assert_eq!(out[1].status, "new");
+        assert_eq!(out[0].settings_config, live_row("a", "A").settings_config);
+    }
+
+    #[test]
+    fn existing_live_id_is_an_update() {
+        let out = build_live_entries(vec![live_row("a", "A")], &[true]);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].status, "update");
+    }
+
+    #[test]
+    fn live_entry_keeps_provider_meta() {
+        let mut row = live_row("oc", "OpenCode");
+        row.meta = Some(ProviderMeta {
+            opencode_config_format: Some("v2".to_string()),
+            ..Default::default()
+        });
+        let entry = live_entry(row, false);
+        assert_eq!(
+            entry
+                .meta
+                .as_ref()
+                .and_then(|meta| meta.opencode_config_format.as_deref()),
+            Some("v2")
+        );
+    }
+
+    #[test]
+    fn switch_style_default_is_one_custom_default_row() {
+        let provider = Provider::new(
+            "default".into(),
+            "live".into(),
+            json!({ "env": { "ANTHROPIC_BASE_URL": "https://x" } }),
+        );
+        let entry = default_entry(provider, false);
+        assert_eq!(entry.id, "default");
+        assert_eq!(entry.name, "默认（本机配置）");
+        assert_eq!(entry.category.as_deref(), Some("custom"));
+        assert_eq!(entry.status, "new");
+        assert_eq!(
+            entry.settings_config["env"]["ANTHROPIC_BASE_URL"],
+            "https://x"
+        );
+
+        assert_eq!(
+            default_entry(Provider::new("default".into(), "x".into(), json!({})), true).status,
+            "update"
+        );
+    }
+
+    #[tokio::test]
+    async fn official_database_rows_are_readable() {
+        let db = super::super::db::Database::memory().await.unwrap();
+        db.save_provider(
+            "kimi",
+            &Provider::new(
+                "p1".into(),
+                "Kimi Provider".into(),
+                json!({ "provider": { "type": "openai" } }),
+            ),
+        )
+        .await
+        .unwrap();
+
+        let out = read_providers_from(AppType::Kimi, &db).await.unwrap();
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].id, "p1");
+        assert_eq!(out[0].name, "Kimi Provider");
+        assert_eq!(out[0].settings_config["provider"]["type"], "openai");
+    }
 
     #[tokio::test]
     async fn parses_json_array_of_providers() {
-        let dir = std::env::temp_dir();
-        let path = dir.join(format!("ccs-import-{}.json", std::process::id()));
-        std::fs::write(
-            &path,
+        let path = temp_file(
+            "array",
             r#"[{"id":"x","name":"X","settingsConfig":{"env":{"ANTHROPIC_BASE_URL":"https://x"}}}]"#,
-        )
-        .unwrap();
+        );
         let out = preview_json_file(AppType::Claude, path.to_str().unwrap())
             .await
             .unwrap();
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].id, "x");
-        assert_eq!(out[0].status, "new");
         std::fs::remove_file(&path).unwrap();
     }
 
     #[tokio::test]
     async fn parses_store_file_shape() {
-        let dir = std::env::temp_dir();
-        let path = dir.join(format!("ccs-store-{}.json", std::process::id()));
-        std::fs::write(
-            &path,
+        let path = temp_file(
+            "store",
             r#"{"version":1,"data":{"claude":{"current":null,"list":[{"id":"a","name":"A","settingsConfig":{}}]}}}"#,
-        )
-        .unwrap();
+        );
         let out = preview_json_file(AppType::Claude, path.to_str().unwrap())
             .await
             .unwrap();
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].id, "a");
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[tokio::test]
+    async fn parses_single_provider_object() {
+        let path = temp_file(
+            "object",
+            r#"{"id":"one","name":"One","settingsConfig":{"url":"https://x"}}"#,
+        );
+        let out = preview_json_file(AppType::Kimi, path.to_str().unwrap())
+            .await
+            .unwrap();
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].id, "one");
+        assert_eq!(out[0].settings_config["url"], "https://x");
         std::fs::remove_file(&path).unwrap();
     }
 }

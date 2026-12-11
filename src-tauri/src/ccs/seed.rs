@@ -1,11 +1,12 @@
-//! 启动播种与「导入本机配置」。
+//! Startup seeding and the manual "import the local configuration" action.
 //!
-//! 对齐官方 cc-switch 的首次运行行为：全新安装时把用户**已有的** CLI 配置文件
-//! 读成一条 `default` 供应商并设为当前（这样用户原本就在用的中转站/官方登录不会
-//! 凭空消失），再补一条官方预设条目作为「切回官方」的入口。
+//! Mirrors cc-switch's first-run behaviour: on a fresh install the user's
+//! **existing** CLI configuration is read into a `default` provider and made
+//! current, so the relay or official login already in use does not vanish, and
+//! an official preset row is added as a way back to the official endpoint.
 //!
-//! 本轮只支持 Claude Code（读 `~/.claude/settings.json`）；其余应用返回空，命令行
-//! 为后续扩展预留。
+//! Startup seeding only covers Claude Code (it reads `~/.claude/settings.json`);
+//! the manual import command reaches every app through [`super::import`].
 
 use serde_json::json;
 
@@ -14,7 +15,8 @@ use super::paths;
 use super::provider::Provider;
 use super::store;
 
-/// 官方预设供应商的稳定 ID（与投影器无关，仅用于去重与识别）。
+/// Stable id of the official preset row (used for de-duplication only, not by
+/// the projector).
 pub fn official_id(app: AppType) -> Option<&'static str> {
     match app {
         AppType::Claude => Some("claude-official"),
@@ -22,7 +24,7 @@ pub fn official_id(app: AppType) -> Option<&'static str> {
     }
 }
 
-/// 构造某应用的官方预设供应商（空配置 = 官方端点）。
+/// Builds an app's official preset provider (empty config = official endpoint).
 pub fn official_provider(app: AppType) -> Option<Provider> {
     match app {
         AppType::Claude => Some(Provider {
@@ -42,9 +44,14 @@ pub fn official_provider(app: AppType) -> Option<Provider> {
     }
 }
 
-/// 读取本机 live 配置为一条供应商（id = `default`）。
+/// Reads the local live configuration as one provider (id = `default`).
 ///
-/// 文件不存在或解析失败时返回 `Ok(None)`（不报错，保证应用始终可用）。
+/// Returns `Ok(None)` when the file is missing or unreadable; startup must never
+/// fail because a CLI has no configuration yet.
+///
+/// Only Claude is handled here: this function is the startup path, and first run
+/// deliberately seeds just a Claude row. The manual import command uses
+/// [`import_and_activate`], which covers all 19 apps.
 pub fn import_live_config(app: AppType) -> Result<Option<Provider>, String> {
     match app {
         AppType::Claude => {
@@ -70,15 +77,17 @@ pub fn import_live_config(app: AppType) -> Result<Option<Provider>, String> {
                 icon_color: None,
             }))
         }
-        // 其余应用（Codex 为 TOML 等）留待后续。
+        // Codex and the other apps are handled by the manual import path.
         _ => Ok(None),
     }
 }
 
-/// 启动时调用一次：为每个应用导入本机配置并补官方条目。
+/// Startup hook: imports the local configuration for each app and adds the
+/// official row.
 ///
-/// - 仅当该应用 store 为空时导入 live 为 `default` 并设为当前；
-/// - 官方条目按全局标记文件只播一次，用户删除后不复活。
+/// - A live import only happens when the app's store is empty;
+/// - the official row is seeded once per install (marker file), so deleting it
+///   does not resurrect it on the next launch.
 pub async fn init() {
     for app in AppType::ALL {
         import_live_if_empty(app).await;
@@ -90,23 +99,41 @@ pub async fn init() {
     mark_seeded();
 }
 
-/// 手动把本机配置导入为供应商（空状态「导入当前配置」按钮）。
+/// Imports the local live configuration and activates it (manual import).
 ///
-/// 已存在 id 为 `default` 的供应商时返回 `Ok(false)`，不覆盖。
+/// Switch-style apps import a single `default` provider and switch to it.
+/// Additive apps import every provider found in the live file and leave the
+/// current pointer alone; the user picks a provider on the page.
+///
+/// Returns `Ok(false)` when the app already has a user provider (an official
+/// seed row does not count) or when the live configuration is empty.
 pub async fn import_and_activate(app: AppType) -> Result<bool, String> {
-    if store::get(app, "default").await.is_some() {
+    let official = official_id(app);
+    let has_user_provider = store::list(app)
+        .await
+        .iter()
+        .any(|provider| Some(provider.id.as_str()) != official);
+    if has_user_provider {
         return Ok(false);
     }
-    let Some(provider) = import_live_config(app)? else {
+
+    let previews = super::import::preview_live(app).await?;
+    if previews.is_empty() {
         return Ok(false);
-    };
-    let id = store::add(app, provider).await?;
-    store::set_current(app, Some(&id)).await?;
-    super::switch::switch(app, &id).await?;
+    }
+    let first_id = previews.first().map(|provider| provider.id.clone());
+    super::import::save_imported(app, previews).await?;
+
+    if !app.is_additive() {
+        if let Some(id) = first_id {
+            store::set_current(app, Some(&id)).await?;
+            super::switch::switch(app, &id).await?;
+        }
+    }
     Ok(true)
 }
 
-/// 若该应用尚无任何供应商，导入 live 并设为当前。
+/// Imports live into an app with no providers and makes it current.
 async fn import_live_if_empty(app: AppType) {
     if !store::list(app).await.is_empty() {
         return;
@@ -118,7 +145,7 @@ async fn import_live_if_empty(app: AppType) {
     }
 }
 
-/// 追加官方条目（已存在同 id 时跳过）。
+/// Adds the official row (skipped when the same id already exists).
 async fn seed_official(app: AppType) {
     let Some(provider) = official_provider(app) else {
         return;
@@ -130,12 +157,13 @@ async fn seed_official(app: AppType) {
     let _ = store::add(app, provider).await;
 }
 
-/// 官方条目是否已播种过（标记文件存在即视为已播）。
+/// Whether the official row has been seeded (the marker file answers that).
 fn seeded_already() -> bool {
     paths::seed_marker_file().exists()
 }
 
-/// 落标记文件；失败静默（下次启动会重试，代价可接受）。
+/// Writes the marker; failures are silent because the next launch retries and
+/// the cost is negligible.
 fn mark_seeded() {
     let file = paths::seed_marker_file();
     if let Some(parent) = file.parent() {
@@ -165,7 +193,8 @@ mod tests {
     }
 
     #[test]
-    fn import_unsupported_app_is_none() {
+    fn startup_import_only_reads_claude() {
         assert!(import_live_config(AppType::Codex).unwrap().is_none());
+        assert!(import_live_config(AppType::OpenCode).unwrap().is_none());
     }
 }

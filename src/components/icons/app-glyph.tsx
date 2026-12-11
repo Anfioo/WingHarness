@@ -1,16 +1,21 @@
 import { cn } from "@/lib/utils";
 import type { AppId } from "@/commands/services/ccs/types";
+import antigravityIcon from "@/assets/app-icons/antigravity.svg";
 import hermesIcon from "@/assets/app-icons/hermes.png";
+import zcodeIcon from "@/assets/app-icons/zcode.png";
 import { APP_ICON_SVG } from "./app-icon-svg";
 
 /**
- * 各应用在官方图标集里的名字。
+ * The upstream icon-set name for each app.
  *
- * 与官方 `AppGlyph` 的 `APP_ICON_NAME` 一致：Codex 用 OpenAI 的标，Grok Build 用
- * grok，MiniMax Code 用 minimax —— 图标跟的是背后的模型厂商，不跟 CLI 自己的名字。
+ * Matches cc-switch's `APP_ICON_NAME`: Codex uses the OpenAI mark, Grok Build
+ * uses grok and MiniMax Code uses minimax — the icon follows the model vendor,
+ * not the CLI's own name. DeepSeek Harness uses DeepSeek, and Copilot CLI uses
+ * the GitHub Copilot mark.
  */
 const APP_ICON_NAME: Record<AppId, string> = {
   claude: "claude",
+  "claude-desktop": "claude",
   codex: "openai",
   gemini: "gemini",
   grokbuild: "grok",
@@ -19,24 +24,37 @@ const APP_ICON_NAME: Record<AppId, string> = {
   hermes: "hermes",
   pi: "pi",
   mcode: "minimax",
+  kimi: "kimi",
+  dsh: "deepseek",
+  agy: "antigravity",
+  omp: "omp",
+  copilot: "githubcopilot",
+  workbuddy: "workbuddy",
+  codebuddy: "codebuddy",
+  zcode: "zcode",
+  qoder: "qoder",
 };
 
-/// 只有光栅素材的应用（官方也只给了 PNG）。
+/// Apps whose upstream asset is raster or a standalone SVG file.
 const APP_ICON_RASTER: Partial<Record<AppId, string>> = {
   hermes: hermesIcon,
+  agy: antigravityIcon,
+  zcode: zcodeIcon,
 };
 
-/** 不给尺寸时的兜底边长，与侧栏图标同档。 */
+/** Fallback edge length when no size class is given, matching the sidebar icons. */
 const FALLBACK_SIZE = "size-4";
 
 /**
- * 应用品牌图标（Claude Code / Codex / Gemini CLI …）。
+ * App brand icon (Claude Code / Codex / Gemini CLI …).
  *
- * 素材与配色都取自官方 cc-switch：SVG 以字符串原样注入，`currentColor` 的跟随外层
- * 文字色，品牌固定色的保持原样。内联 SVG 自带 `width/height="1em"`，会被 class 的
- * width/height 覆盖，所以这里让内部 svg 撑满外层盒子，尺寸统一由 `className` 决定。
+ * Assets and colors come from cc-switch: SVG strings are injected as-is, so
+ * `currentColor` follows the surrounding text while brand colors stay fixed.
+ * The inline SVG's own `width/height="1em"` is overridden by the class, so the
+ * size is decided by `className`.
  *
- * 装饰性元素：名称由旁边的文字给出，图标本身对辅助技术隐藏。
+ * Decorative: the adjacent label supplies the name, so the icon is hidden from
+ * assistive technology.
  */
 export function AppGlyph({ app, className }: { app: AppId; className?: string }) {
   const raster = APP_ICON_RASTER[app];

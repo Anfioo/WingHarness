@@ -1,14 +1,18 @@
 import { useId, type CSSProperties } from "react";
 
 /**
- * CC Switch 官方 logo（取自官方仓库 `src/assets/icons/logo.svg`）。
+ * The official CC Switch logo (from the upstream repository's
+ * `src/assets/icons/logo.svg`).
  *
- * 内联成组件而不是 `.svg` 资源，是为了能像 lucide 图标那样只靠 `className` 定尺寸，
- * 直接放进 `AppRoute.icon`、设置菜单这类位置。渐变 id 由 `useId` 派生，同一页面
- * 渲染多次也不会互相串色（React 的 useId 含冒号，不适合放进 url(#...)，故先剔掉）。
+ * Inlined as a component rather than a `.svg` asset so it can be sized by
+ * `className` like a lucide icon and dropped into `AppRoute.icon` or the
+ * settings menu. Gradient ids come from `useId`, so rendering it several times
+ * on one page does not mix the colours (React's useId contains colons, which
+ * do not belong in url(#...), so they are stripped first).
  *
- * 配色固定在渐变里，所以侧边栏的 `iconColor` 对它没有效果——收下 `style` 只是为了
- * 和其它图标共用同一个渲染接口。
+ * The palette is fixed in the gradients, so the sidebar's `iconColor` has no
+ * effect on it; `style` is accepted only to share the same render interface as
+ * the other icons.
  */
 export function CcSwitchLogo({ className, style }: { className?: string; style?: CSSProperties }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");

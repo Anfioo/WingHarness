@@ -6,6 +6,7 @@
 
 pub mod env_patch;
 pub mod json_patch;
+pub mod jsonc_patch;
 pub mod toml_patch;
 pub mod yaml_patch;
 
@@ -55,6 +56,7 @@ pub fn owned_path(path: &[&str]) -> Vec<String> {
 pub fn apply_for(format: ConfigFormat, contents: &str, ops: &[PatchOp]) -> Result<String, String> {
     match format {
         ConfigFormat::Json => json_patch::apply(contents, ops),
+        ConfigFormat::Jsonc => jsonc_patch::apply(contents, ops),
         ConfigFormat::Toml => toml_patch::apply(contents, ops),
         ConfigFormat::Yaml => yaml_patch::apply(contents, ops),
         ConfigFormat::Env => env_patch::apply(contents, ops),
@@ -69,6 +71,7 @@ pub fn floor_removals_for(
 ) -> Vec<PatchOp> {
     match format {
         ConfigFormat::Json => json_patch::floor_removals(contents, is_floor),
+        ConfigFormat::Jsonc => jsonc_patch::floor_removals(contents, is_floor),
         ConfigFormat::Toml => toml_patch::floor_removals(contents, is_floor),
         ConfigFormat::Yaml => yaml_patch::floor_removals(contents, is_floor),
         ConfigFormat::Env => env_patch::floor_removals(contents, is_floor),

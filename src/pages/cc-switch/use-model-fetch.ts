@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ccsFetchModels } from "@/commands";
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { AppId, FetchedModel, Provider } from "@/commands/services/ccs/types";
 
-/// 获取模型列表：用当前表单的 settingsConfig 构造一个临时 provider 交给后端探测。
+/// Fetches the model list: the current form's settingsConfig is wrapped in a
+/// temporary provider and probed by the backend.
 export function useModelFetch(
   app: AppId,
   buildProvider: () => Provider
 ): { models: FetchedModel[]; loading: boolean; fetch: () => Promise<void> } {
+  const { t } = useAppTranslation();
   const [models, setModels] = useState<FetchedModel[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -16,8 +19,8 @@ export function useModelFetch(
     try {
       const list = await ccsFetchModels(app, buildProvider());
       setModels(list);
-      if (list.length === 0) toast.info("未获取到模型");
-      else toast.success(`已获取 ${list.length} 个模型`);
+      if (list.length === 0) toast.info(t("cc-switch.form.modelsFetchedNone"));
+      else toast.success(t("cc-switch.form.modelsFetched", { count: list.length }));
     } catch (error) {
       toast.error(String(error));
     } finally {

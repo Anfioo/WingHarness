@@ -29,6 +29,17 @@ pub struct CcsSettings {
     /// 进入供应商页时是否采用官方 cc-switch 的当前选择。
     #[serde(rename = "syncFromCcSwitch")]
     pub sync_from_cc_switch: bool,
+    /// Qoder CLI 的版本：`global`（国际版）或 `cn`（国内版）。
+    #[serde(rename = "qoderEdition", default = "default_edition")]
+    pub qoder_edition: String,
+    /// WorkBuddy 的版本：`global`（WorkBuddy AI）或 `cn`（WorkBuddy）。
+    #[serde(rename = "workbuddyEdition", default = "default_edition")]
+    pub workbuddy_edition: String,
+}
+
+/// 版本字段的默认值：国际版。
+pub fn default_edition() -> String {
+    "global".to_string()
 }
 
 impl Default for CcsSettings {
@@ -38,6 +49,8 @@ impl Default for CcsSettings {
             config_dirs: HashMap::new(),
             sync_cc_switch_db: false,
             sync_from_cc_switch: false,
+            qoder_edition: default_edition(),
+            workbuddy_edition: default_edition(),
         }
     }
 }
@@ -82,6 +95,24 @@ impl CcsSettings {
             None => {
                 self.config_dirs.remove(app.as_str());
             }
+        }
+    }
+
+    /// 归一化后的 Qoder 版本（未知值按国际版处理）。
+    pub fn qoder_edition(&self) -> &str {
+        if self.qoder_edition.eq_ignore_ascii_case("cn") {
+            "cn"
+        } else {
+            "global"
+        }
+    }
+
+    /// 归一化后的 WorkBuddy 版本（未知值按国际版处理）。
+    pub fn workbuddy_edition(&self) -> &str {
+        if self.workbuddy_edition.eq_ignore_ascii_case("cn") {
+            "cn"
+        } else {
+            "global"
         }
     }
 
@@ -138,8 +169,20 @@ mod tests {
     #[test]
     fn falls_back_to_default_visibility() {
         let settings = CcsSettings::default();
-        assert!(settings.is_visible(AppType::Claude));
-        assert!(!settings.is_visible(AppType::Hermes));
+        for app in AppType::ALL {
+            assert!(settings.is_visible(app), "{} should be visible", app.as_str());
+        }
+    }
+
+    #[test]
+    fn edition_fields_default_to_global_and_normalize() {
+        let mut settings = CcsSettings::default();
+        assert_eq!(settings.qoder_edition(), "global");
+        assert_eq!(settings.workbuddy_edition(), "global");
+        settings.qoder_edition = "CN".into();
+        settings.workbuddy_edition = "unknown".into();
+        assert_eq!(settings.qoder_edition(), "cn");
+        assert_eq!(settings.workbuddy_edition(), "global");
     }
 
     #[test]

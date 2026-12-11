@@ -58,6 +58,11 @@ pub struct ProviderMeta {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(rename = "apiKeyField")]
     pub api_key_field: Option<String>,
+    /// OpenCode declaration format the row came from: `v1` (`provider` map) or
+    /// `v2` (`providers` map). Set only by the OpenCode live reader.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "opencodeConfigFormat")]
+    pub opencode_config_format: Option<String>,
 }
 
 impl Provider {

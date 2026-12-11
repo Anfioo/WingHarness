@@ -10,7 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
+import { APP_DISPLAY } from "./app-meta";
 import type { AppId, ImportedProvider, ImportSource } from "@/commands/services/ccs/types";
 
 interface ProviderImportDialogProps {
@@ -20,11 +22,7 @@ interface ProviderImportDialogProps {
   onImported: () => void;
 }
 
-const SOURCES: { id: ImportSource; label: string }[] = [
-  { id: "live", label: "本机配置" },
-  { id: "ccswitch", label: "cc-switch 数据库" },
-  { id: "json", label: "JSON 文件" },
-];
+const SOURCES: ImportSource[] = ["live", "ccswitch", "json"];
 
 export function ProviderImportDialog({
   app,
@@ -32,6 +30,7 @@ export function ProviderImportDialog({
   onOpenChange,
   onImported,
 }: ProviderImportDialogProps) {
+  const { t } = useAppTranslation();
   const [source, setSource] = useState<ImportSource>("live");
   const [providers, setProviders] = useState<ImportedProvider[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -63,7 +62,8 @@ export function ProviderImportDialog({
     }
   }, [open, load]);
 
-  // JSON 文件需要先选文件；cc-switch 数据库默认路径不存在时也可自选。
+  // A JSON file needs a path first; the cc-switch database may also be browsed
+  // when the default path is missing.
   const chooseSource = async (src: ImportSource) => {
     setSource(src);
     if (src === "json") {
@@ -101,7 +101,12 @@ export function ProviderImportDialog({
     setSaving(true);
     try {
       const n = await ccsImportSave(app, picked);
-      toast.success(`已导入 ${n} 个供应商`);
+      toast.success(
+        t("cc-switch.import.saved", {
+          count: n,
+          defaultValue: `Imported ${n} providers`,
+        })
+      );
       onImported();
       onOpenChange(false);
     } catch (error) {
@@ -111,49 +116,71 @@ export function ProviderImportDialog({
     }
   };
 
+  const additive = APP_DISPLAY[app].additive;
+  const sourceHint = additive
+    ? t(
+        "cc-switch.import.hintAdditive",
+        "This app keeps providers side by side: every provider in the live config is imported."
+      )
+    : t(
+        "cc-switch.import.hintSwitch",
+        "This app uses one active provider: the live config is imported as a single provider."
+      );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>导入供应商</DialogTitle>
-          <DialogDescription>从以下来源导入供应商。</DialogDescription>
+          <DialogTitle>{t("cc-switch.import.title")}</DialogTitle>
+          <DialogDescription>
+            {t("cc-switch.import.description", "Import providers from one of the sources below.")}
+            <span className="mt-1 block">{sourceHint}</span>
+          </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-wrap items-center gap-2">
-          {SOURCES.map((s) => (
+          {SOURCES.map((src) => (
             <button
-              key={s.id}
+              key={src}
               type="button"
-              onClick={() => void chooseSource(s.id)}
+              onClick={() => void chooseSource(src)}
               className={cn(
                 "rounded-md border px-3 py-1.5 text-sm transition-colors",
-                source === s.id
+                source === src
                   ? "border-primary bg-primary text-primary-foreground"
                   : "bg-card hover:bg-accent"
               )}
             >
-              {s.label}
+              {t(`cc-switch.import.source.${src}`)}
             </button>
           ))}
           {(source === "ccswitch" || source === "json") && (
             <Button type="button" variant="outline" size="sm" onClick={() => void browse()}>
-              选择文件…
+              {t("cc-switch.import.chooseFile", "Choose file…")}
             </Button>
           )}
         </div>
 
         {loading ? (
-          <div className="text-muted-foreground py-10 text-center text-sm">读取中…</div>
+          <div className="text-muted-foreground py-10 text-center text-sm">
+            {t("cc-switch.provider.loading")}
+          </div>
         ) : providers.length === 0 ? (
           <div className="border-card rounded-xl border border-dashed py-10 text-center">
-            <p className="text-muted-foreground text-sm">没有可导入的供应商。</p>
+            <p className="text-muted-foreground text-sm">
+              {t("cc-switch.import.empty", "Nothing to import.")}
+            </p>
           </div>
         ) : (
           <div className="space-y-3">
             <div className="text-muted-foreground flex items-center gap-3 text-xs">
-              <span>共 {providers.length} 个</span>
-              <span className="text-emerald-600 dark:text-emerald-400">新增 {newCount}</span>
-              <span className="text-amber-600 dark:text-amber-400">更新 {updateCount}</span>
+              <span>{providers.length}</span>
+              <span className="text-emerald-600 dark:text-emerald-400">
+                {t("cc-switch.import.new")} {newCount}
+              </span>
+              <span className="text-amber-600 dark:text-amber-400">
+                {t("cc-switch.import.update")} {updateCount}
+              </span>
             </div>
 
             <div className="border-card divide-border overflow-hidden rounded-xl border">
@@ -162,11 +189,14 @@ export function ProviderImportDialog({
                   type="checkbox"
                   checked={allSelected}
                   onChange={toggleAll}
+                  aria-label={t("cc-switch.import.selectAll", "Select all")}
                   className="accent-primary size-4"
                 />
-                <span className="flex-1">名称</span>
+                <span className="flex-1">{t("cc-switch.provider.name")}</span>
                 <span className="w-40 shrink-0 truncate">ID</span>
-                <span className="w-16 shrink-0 text-right">状态</span>
+                <span className="w-16 shrink-0 text-right">
+                  {t("cc-switch.import.status", "Status")}
+                </span>
               </div>
               <div className="divide-border max-h-[45vh] divide-y overflow-y-auto">
                 {providers.map((p) => (
@@ -193,7 +223,9 @@ export function ProviderImportDialog({
                             : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
                         )}
                       >
-                        {p.status === "new" ? "新增" : "更新"}
+                        {p.status === "new"
+                          ? t("cc-switch.import.new")
+                          : t("cc-switch.import.update")}
                       </span>
                     </span>
                   </label>
@@ -205,13 +237,16 @@ export function ProviderImportDialog({
 
         <DialogFooter>
           <span className="text-muted-foreground mr-auto self-center text-xs">
-            已选 {selected.size} 个
+            {t("cc-switch.import.selected", {
+              count: selected.size,
+              defaultValue: `${selected.size} selected`,
+            })}
           </span>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-            取消
+            {t("cc-switch.provider.cancel")}
           </Button>
           <Button onClick={handleSave} disabled={saving || selected.size === 0}>
-            导入
+            {t("cc-switch.import.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

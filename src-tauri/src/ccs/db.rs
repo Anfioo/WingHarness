@@ -53,6 +53,7 @@ impl Database {
         let db = Self { pool };
         db.create_tables().await?;
         db.migrate_legacy_json().await?;
+        super::migrate::run_once()?;
         Ok(db)
     }
 

@@ -1,14 +1,34 @@
-/// 支持的 AI 编程 CLI 应用标识。
+/// Supported AI coding CLI app identifiers (matches cc-switch's AppId).
 export type AppId =
-  "claude" | "codex" | "gemini" | "grokbuild" | "opencode" | "openclaw" | "hermes" | "pi" | "mcode";
+  | "claude"
+  | "claude-desktop"
+  | "codex"
+  | "gemini"
+  | "grokbuild"
+  | "opencode"
+  | "openclaw"
+  | "hermes"
+  | "pi"
+  | "mcode"
+  | "kimi"
+  | "dsh"
+  | "agy"
+  | "omp"
+  | "copilot"
+  | "workbuddy"
+  | "codebuddy"
+  | "zcode"
+  | "qoder";
 
 /// 配置文件格式。
-export type ConfigFormat = "json" | "toml" | "yaml" | "env";
+export type ConfigFormat = "json" | "jsonc" | "toml" | "yaml" | "env";
 
 /// 供应商元数据。
 export interface ProviderMeta {
   providerType?: string;
   apiKeyField?: string;
+  /// OpenCode node shape (V1 `provider` or V2 `providers`).
+  opencodeConfigFormat?: "v1" | "v2";
 }
 
 /// 供应商。
@@ -53,6 +73,10 @@ export interface CcsSettings {
   syncCcSwitchDb: boolean;
   /** 进入供应商页时是否采用官方 cc-switch 的当前选择。 */
   syncFromCcSwitch: boolean;
+  /** Qoder CLI edition: international or mainland China. */
+  qoderEdition?: "global" | "cn";
+  /** WorkBuddy edition: WorkBuddy AI or WorkBuddy. */
+  workbuddyEdition?: "global" | "cn";
 }
 
 /// 官方 cc-switch 数据库的探测结果。
@@ -75,6 +99,7 @@ export interface ToolVersion {
   version: string | null;
   error: string | null;
   installedButBroken: boolean;
+  /** `windows` / `macos` / `linux`; `none` for apps without a CLI. */
   envType: string;
 }
 

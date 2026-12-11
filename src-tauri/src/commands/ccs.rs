@@ -404,7 +404,7 @@ pub async fn ccs_fetch_models(
         let (base_url, api_key, models_url, api_format) = match app {
             AppType::Claude => models::claude_fetch_params(&provider.settings_config),
             AppType::Codex => models::codex_fetch_params(&provider.settings_config),
-            _ => return Err("该应用暂不支持获取模型列表".to_string()),
+            _ => return Err("Model listing is not supported for this app".to_string()),
         };
         models::fetch_models(
             &base_url,
@@ -421,7 +421,9 @@ pub async fn ccs_fetch_models(
 // 导入本机配置
 // ============================================================================
 
-/// 把本机已有的 CLI 配置导入为一条供应商（id = `default`）并设为当前。
+/// Imports the app's local CLI configuration as provider rows. Switch-style apps
+/// import one `default` provider and activate it; additive apps import every
+/// provider found in the live file.
 #[tauri::command]
 pub async fn ccs_import_live_config(app: String) -> Result<bool, String> {
     let app = AppType::from_str(&app).ok_or_else(|| format!("Unknown app {app}"))?;
@@ -445,7 +447,7 @@ pub async fn ccs_import_preview(
         "live" => import::preview_live(app).await,
         "ccswitch" => import::preview_cc_switch_db(app, db_path).await,
         "json" => {
-            let path = db_path.ok_or_else(|| "缺少文件路径".to_string())?;
+            let path = db_path.ok_or_else(|| "A file path is required".to_string())?;
             import::preview_json_file(app, &path).await
         }
         other => Err(format!("Unknown import source {other}")),
@@ -470,7 +472,7 @@ pub async fn ccs_pick_import_file(
 ) -> Result<Option<String>, String> {
     let (extensions, label) = match kind.as_str() {
         "json" => (vec!["json"], "JSON"),
-        _ => (vec!["db"], "cc-switch 数据库"),
+        _ => (vec!["db"], "cc-switch database"),
     };
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()

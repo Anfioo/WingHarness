@@ -156,7 +156,7 @@ pnpm dlx shadcn@latest add button
 | [ARCHIVE.zh-CN.md](./docs/features/ARCHIVE.zh-CN.md)                           | 任务队列、嵌套与就地解压、六种压缩格式、资源管理器右键与打开方式集成                                                    |
 | [AUTOSTART.zh-CN.md](./docs/features/AUTOSTART.zh-CN.md)                       | 启动分区：登录注册、管理员计划任务、模块启动顺序与已知限制                                                              |
 | [BACKUP.zh-CN.md](./docs/features/BACKUP.zh-CN.md)                             | 加密 `.whz` 备份与恢复：三档、归档格式、预约恢复、路径改写、外部清单与项目数据库工作区                                  |
-| [CC_SWITCH.zh-CN.md](./docs/features/CC_SWITCH.zh-CN.md)                       | AI 编码 CLI 的供应商管理                                                                                                |
+| [CC_SWITCH.zh-CN.md](./docs/features/CC_SWITCH.zh-CN.md)                       | 19 个 AI 编码 CLI 的供应商管理                                                                                           |
 | [CLAUDE_CODE.zh-CN.md](./docs/features/CLAUDE_CODE.zh-CN.md)                   | Claude 对话、历史与工作流三个页面                                                                                       |
 | [CODEG.zh-CN.md](./docs/features/CODEG.zh-CN.md)                               | 以原生子 webview 嵌入 Codeg：一个页面、把它自己的路由映射成页签、服务的归属、外观与语言同步，以及应用自行安装的发布归档 |
 | [DATABASE.zh-CN.md](./docs/features/DATABASE.zh-CN.md)                         | 数据源、带页签的数据源窗口（查询文件与页签持久化）、SQL 控制台、执行计划、表数据与对象管理                              |

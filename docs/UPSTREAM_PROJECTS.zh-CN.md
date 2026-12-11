@@ -61,7 +61,7 @@ WingHarness 源自作者自己的私有工作流应用
 | [Frpilot](https://github.com/leapfu/frpilot)                                | MIT               | `frp-core`、`frp` 页面                                                                            | 属改写，无相同文件；`frp-core/UPSTREAM.md`                                                                                                                  |
 | [jetbrains-cc-gui](https://github.com/zhukunpenglinyutong/jetbrains-cc-gui) | MIT               | `claude-chat` 页面、`claude_history.rs`                                                           | 行为移植；1 个相同的通用小工具 `cn.ts`                                                                                                                      |
 | [use-claude](https://github.com/ekaone/use-claude)                          | MIT               | `src/lib/use-claude`                                                                              | 文件头注明 Vendored from `@ekaone/use-claude` (MIT)                                                                                                         |
-| [cc-switch](https://github.com/farion1231/cc-switch)                        | MIT               | `ccs`、`cc-switch` 页面                                                                           | 图标取自其 `src/icons/extracted`；读取其 SQLite 数据库                                                                                                      |
+| [cc-switch](https://github.com/farion1231/cc-switch)                        | MIT               | `ccs`、`cc-switch` 页面                                                                           | 图标取自其 `src/icons/extracted`（`hermes.png`、`antigravity.svg`、`zcode.png`）；读取其 SQLite 数据库；19 应用供应商模型、各应用 `settings_config` 形状与 `jsonc_document.rs` 处理方式按上游移植。 |
 | [openidea](https://github.com/l0ng-ai/openidea)                             | Apache-2.0        | `db-core`、数据库页面（`src/pages/database`）：SQL 编辑器、结果表格、对象树、工作区页签、执行计划 | 按本项目约定改写，无相同文件；`db-core/UPSTREAM.md` 与 `src/pages/database/UPSTREAM.md`                                                                     |
 | [SpacePreview](https://github.com/likehao19/SpacePreview)                   | MIT               | `space-preview-core`、`src/lib/space-preview`、`src/components/space-preview`、`preview-window`   | 版本 0.10.22（`db531eb`）；引擎与查看器近乎逐字移植，宿主与独立窗口属重写；`space-preview-core/UPSTREAM.md` 与 `src/components/space-preview/UPSTREAM.md`   |
 
@@ -75,8 +75,10 @@ WingHarness 源自作者自己的私有工作流应用
 - **MangoDisk** 与 **TizuMark** 是 GPL-3.0-only，依 GPLv3 §13 并入本
   AGPL-3.0-only 作品。这两部分保留其 GPL-3.0-only 声明，完整 GPL 文本见
   `licenses/GPL-3.0.txt`。它们也是本项目保持著佐权、而非改为宽松许可的原因。
-- **cc-switch** 主要是集成而非复制：应用读取 `~/.cc-switch/cc-switch.db`。唯一逐
-  字节相同的文件是它的 `hermes.png` 图标，声明仍然必须随行。
+- **cc-switch** 主要是集成而非复制：应用读取 `~/.cc-switch/cc-switch.db`。19 应用
+  供应商模型、各应用 `settings_config` 形状与 `jsonc_patch.rs`（源自
+  `jsonc_document.rs`）按上游移植，`hermes.png`、`antigravity.svg` 与 `zcode.png`
+  图标逐字节复制，声明仍然必须随行。
 - 每个整块搬过来的 crate 或子系统都保留一份目录级 `UPSTREAM.md`：`git-core`、
   `svn-core`、`systools-core`、`md-editor-core`、`frp-core`、`server-core`、
   `agent-sync-core`、`db-core`、`argus-core`、`argus-service`、
