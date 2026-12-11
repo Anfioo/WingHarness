@@ -27,7 +27,8 @@ use url::Url;
 use super::nav::{self, NavError};
 use super::{
     forget_tab, insert_tab, is_owned_by_document, label_of, ops_lock, sweep_other_documents,
-    tabs_owned_by, Bounds, BrowserError, ClearDataReport, Direction, TabState, PROFILE,
+    tab_id_of, tabs_owned_by, Bounds, BrowserError, BrowserState, ClearDataReport, Direction,
+    TabState, PROFILE,
 };
 
 /// A structured failure, serialized into a command's `Err` string.
@@ -317,18 +318,136 @@ pub fn close_all(app: &AppHandle, document: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Requests a browsing-data clear.
+/// Whether `label` belongs to this module's webview family.
 ///
-/// B3 fills the body: it asks every live webview to clear its profile data and
-/// only removes the profile directory when no webview is left. The report is
-/// deliberately honest — a clear is asynchronous, so it never claims the data
-/// is gone.
-pub fn clear_data(_app: &AppHandle) -> Result<ClearDataReport, String> {
-    Ok(ClearDataReport {
-        requested: false,
-        pending: true,
-        removed_directory: false,
-    })
+/// The tab id is the only thing that tells a browser tab apart; a label with an
+/// empty tab id or a dot cannot have come from [`super::label_of`].
+fn is_our_label(label: &str) -> bool {
+    tab_id_of(label).is_some()
+}
+
+/// Whether the profile directory may be removed: only once no tab is left that
+/// could still hold it open.
+fn should_remove_directory(alive: usize) -> bool {
+    alive == 0
+}
+
+/// Builds the report from what the clear actually managed to do.
+///
+/// The three fields must agree with one another: nothing is removed unless a
+/// clear was requested, and a directory that was removed cannot also be
+/// pending. Computing them in one place is what keeps [`clear_data`] from
+/// returning a report that contradicts itself.
+fn report(requested: bool, alive: usize, removed: bool) -> ClearDataReport {
+    let removed_directory = requested && should_remove_directory(alive) && removed;
+    ClearDataReport {
+        requested,
+        pending: alive > 0 || (requested && !removed_directory),
+        removed_directory,
+    }
+}
+
+/// Labels of every live webview in this module's family.
+///
+/// Two sources, because a child webview belongs to the window rather than to
+/// the page: the tab table is this module's own record of what the page asked
+/// for, and the webview map adds leftovers no tab claims. Only a label with a
+/// live webview can be asked to clear, so both are filtered through
+/// `get_webview`.
+fn live_labels(app: &AppHandle) -> Vec<String> {
+    let tab_labels: Vec<String> = app
+        .state::<BrowserState>()
+        .tabs
+        .lock()
+        .map(|tabs| tabs.keys().map(|tab_id| label_of(tab_id)).collect())
+        .unwrap_or_default();
+
+    let mut labels: Vec<String> = Vec::new();
+    for label in tab_labels
+        .into_iter()
+        .chain(app.webviews().into_keys().filter(|label| is_our_label(label)))
+    {
+        if app.get_webview(&label).is_some() && !labels.contains(&label) {
+            labels.push(label);
+        }
+    }
+    labels
+}
+
+/// Requests a browsing-data clear for every live browser webview.
+///
+/// `clear_all_browsing_data` returns once the request has been dispatched, not
+/// once the data is gone, so this function never claims the profile is empty.
+/// The report separates "the request was made" from "something is still
+/// outstanding": while any tab is alive the clear is left to WebView2 and
+/// `pending` stays `true`; the profile directory is deleted only when no tab is
+/// left to hold it. A failed delete is reported through `pending` rather than as
+/// an error, because a directory still in use is the normal case. The UI must
+/// therefore say "clear requested", never "deleted".
+///
+/// Bookmarks and local apps live in `browser/` and are user data: only
+/// `browser-webview/` is ever touched.
+pub fn clear_data(app: &AppHandle) -> Result<ClearDataReport, String> {
+    let mut requested = false;
+    let mut first_error: Option<String> = None;
+    let alive: usize;
+
+    {
+        let _guard = ops_lock()
+            .lock()
+            .map_err(|_| error("internal", "The browser lock is poisoned."))?;
+
+        for label in live_labels(app) {
+            let Some(webview) = app.get_webview(&label) else {
+                continue;
+            };
+            match webview.clear_all_browsing_data() {
+                Ok(()) => requested = true,
+                Err(cause) => {
+                    // A webview closed before the request reached it has nothing
+                    // left to clear, so that failure is not one.
+                    if app.get_webview(&label).is_some() && first_error.is_none() {
+                        eprintln!("browser: failed to request a data clear for {label}: {cause}");
+                        first_error =
+                            Some(error("internal", "The browsing data could not be cleared."));
+                    }
+                }
+            }
+        }
+
+        // Read before the lock is released, so an open or close cannot slip
+        // between the last request and this count.
+        alive = app
+            .webviews()
+            .keys()
+            .filter(|label| is_our_label(label))
+            .count();
+    }
+
+    let mut removed = false;
+    if requested && should_remove_directory(alive) {
+        // Deliberately outside the lock: deleting the profile can take a while
+        // and must not stall every other browser command. A webview opened in
+        // between keeps its files busy, so the delete simply fails below and
+        // the report stays honest.
+        let directory = crate::config::dir().join("browser-webview");
+        if directory.exists() {
+            match std::fs::remove_dir_all(&directory) {
+                Ok(()) => removed = true,
+                Err(cause) => eprintln!("browser: could not remove the profile directory: {cause}"),
+            }
+        }
+    }
+
+    // Nothing was cleared: report the first real failure instead of a report
+    // that claims a clear nobody could request.
+    if !requested {
+        if let Some(failure) = first_error {
+            return Err(failure);
+        }
+    }
+
+    Ok(report(requested, alive, removed))
 }
 
 #[cfg(test)]
@@ -354,6 +473,43 @@ mod tests {
         ] {
             let parsed: serde_json::Value = serde_json::from_str(&gate_error(reason)).unwrap();
             assert_eq!(parsed["code"], code);
+        }
+    }
+
+    #[test]
+    fn only_browser_labels_belong_to_the_family() {
+        assert!(is_our_label(&label_of("a1b2c3d4")));
+        assert!(!is_our_label("main"));
+        assert!(!is_our_label("plugin-view-default-x"));
+        assert!(!is_our_label("browser-view-work-a1b2"));
+        assert!(!is_our_label("browser-view-default-"));
+    }
+
+    #[test]
+    fn the_profile_directory_goes_only_when_no_webview_is_left() {
+        assert!(should_remove_directory(0));
+        assert!(!should_remove_directory(1));
+        assert!(!should_remove_directory(3));
+    }
+
+    #[test]
+    fn the_report_fields_never_contradict_each_other() {
+        for requested in [false, true] {
+            for alive in [0usize, 1, 4] {
+                for removed in [false, true] {
+                    let report = report(requested, alive, removed);
+                    if !report.requested {
+                        assert!(!report.removed_directory, "{report:?}");
+                    }
+                    if report.removed_directory {
+                        assert!(!report.pending, "{report:?}");
+                    }
+                    if alive > 0 {
+                        assert!(report.pending, "{report:?}");
+                        assert!(!report.removed_directory, "{report:?}");
+                    }
+                }
+            }
         }
     }
 }
