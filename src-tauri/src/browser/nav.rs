@@ -178,6 +178,17 @@ mod tests {
     }
 
     #[test]
+    fn a_plain_http_url_keeps_its_port_and_query() {
+        // The acceptance matrix names this exact case: a bare `http` URL with a
+        // non-default port and a query string must survive normalization and the
+        // gate unchanged.
+        assert_eq!(
+            is_allowed("http://example.com:8080/a?b=c").unwrap(),
+            "http://example.com:8080/a?b=c"
+        );
+    }
+
+    #[test]
     fn local_development_hosts_are_allowed() {
         assert!(is_allowed("localhost:3000").is_ok());
         assert!(is_allowed("http://127.0.0.1:8080/").is_ok());
