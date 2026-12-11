@@ -13,6 +13,11 @@ const browser = {
   },
   address: {
     placeholder: "输入网址",
+    back: "后退",
+    forward: "前进",
+    reload: "重新加载",
+    devtools: "打开开发者工具",
+    openExternal: "在系统浏览器中打开",
     navigate: "打开",
     invalid: "无法打开该网址。",
     blocked: "此应用不允许打开该网址。",

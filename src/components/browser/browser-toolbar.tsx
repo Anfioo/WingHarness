@@ -59,6 +59,8 @@ export function BrowserToolbar({
         size="sm"
         className="h-6 px-1.5"
         disabled={disabled}
+        title={t("browser.address.back")}
+        aria-label={t("browser.address.back")}
         onClick={onBack}
       >
         <ArrowLeft className="size-3.5" />
@@ -69,6 +71,8 @@ export function BrowserToolbar({
         size="sm"
         className="h-6 px-1.5"
         disabled={disabled}
+        title={t("browser.address.forward")}
+        aria-label={t("browser.address.forward")}
         onClick={onForward}
       >
         <ArrowRight className="size-3.5" />
@@ -79,6 +83,8 @@ export function BrowserToolbar({
         size="sm"
         className="h-6 px-1.5"
         disabled={disabled}
+        title={t("browser.address.reload")}
+        aria-label={t("browser.address.reload")}
         onClick={onReload}
       >
         <RotateCw className="size-3.5" />
@@ -93,6 +99,8 @@ export function BrowserToolbar({
           size="sm"
           className="h-6 px-1.5"
           disabled={disabled}
+          title={t("browser.address.devtools")}
+          aria-label={t("browser.address.devtools")}
           onClick={onDevtools}
         >
           <Code2 className="size-3.5" />
@@ -117,6 +125,8 @@ export function BrowserToolbar({
         size="sm"
         className="h-6 px-1.5"
         disabled={!address.trim()}
+        title={t("browser.address.openExternal")}
+        aria-label={t("browser.address.openExternal")}
         onClick={onOpenExternal}
       >
         <ExternalLink className="size-3.5" />

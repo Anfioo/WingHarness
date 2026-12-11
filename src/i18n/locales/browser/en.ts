@@ -13,6 +13,11 @@ const browser = {
   },
   address: {
     placeholder: "Enter an address",
+    back: "Back",
+    forward: "Forward",
+    reload: "Reload",
+    devtools: "Open developer tools",
+    openExternal: "Open in the system browser",
     navigate: "Go",
     invalid: "That address cannot be opened.",
     blocked: "This app blocks that address.",
