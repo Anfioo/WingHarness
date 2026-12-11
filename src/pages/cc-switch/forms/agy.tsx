@@ -111,9 +111,9 @@ export function AgyForm(props: AppFormProps) {
     lastIdsKey.current = JSON.stringify(ids);
     const next = { ...gateway };
     if (ids.length > 0) {
+      // Keep the chosen default while a model ID is being retyped; the backend
+      // falls back to the first model when it no longer names a listed one.
       next.models = ids;
-      const defaultModel = str(next.defaultModel).trim();
-      if (defaultModel && !ids.includes(defaultModel)) delete next.defaultModel;
     } else {
       delete next.models;
       delete next.defaultModel;
