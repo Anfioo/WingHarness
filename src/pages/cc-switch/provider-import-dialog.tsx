@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
+import { APP_DISPLAY } from "./app-meta";
 import type { AppId, ImportedProvider, ImportSource } from "@/commands/services/ccs/types";
 
 interface ProviderImportDialogProps {
@@ -22,27 +23,6 @@ interface ProviderImportDialogProps {
 }
 
 const SOURCES: ImportSource[] = ["live", "ccswitch", "json"];
-
-/**
- * Apps whose live config holds many providers side by side. Mirrors
- * `AppMeta.additive` in `ccs/app_type.rs`; kept here because `APP_DISPLAY` does
- * not expose the flag yet (see the inbox coordination note).
- */
-const ADDITIVE_APPS: ReadonlySet<AppId> = new Set<AppId>([
-  "opencode",
-  "openclaw",
-  "hermes",
-  "pi",
-  "mcode",
-  "kimi",
-  "dsh",
-  "omp",
-  "copilot",
-  "workbuddy",
-  "codebuddy",
-  "zcode",
-  "qoder",
-]);
 
 export function ProviderImportDialog({
   app,
@@ -136,7 +116,7 @@ export function ProviderImportDialog({
     }
   };
 
-  const additive = ADDITIVE_APPS.has(app);
+  const additive = APP_DISPLAY[app].additive;
   const sourceHint = additive
     ? t(
         "cc-switch.import.hintAdditive",
