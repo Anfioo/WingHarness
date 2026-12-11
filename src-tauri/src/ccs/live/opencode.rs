@@ -12,7 +12,7 @@ use crate::ccs::app_type::AppType;
 use crate::ccs::patch::jsonc_patch;
 use crate::ccs::paths;
 use crate::ccs::project::LiveProvider;
-use crate::ccs::provider::Provider;
+use crate::ccs::provider::{Provider, ProviderMeta};
 
 pub fn read_live() -> Result<Vec<LiveProvider>, String> {
     read_live_at(&paths::config_file(AppType::OpenCode))
@@ -43,13 +43,18 @@ fn read_live_at(file: &Path) -> Result<Vec<LiveProvider>, String> {
                 .filter(|name| !name.is_empty())
                 .unwrap_or(id.as_str())
                 .to_string();
+            // Remember which declaration map the row came from: a V2 built-in
+            // override may only carry `models`, which the projector cannot tell
+            // apart from a V1 node by shape alone.
+            let format = if map_key == "provider" { "v1" } else { "v2" };
             let provider = LiveProvider {
                 id: id.clone(),
                 name,
                 settings_config: node.clone(),
-                // The V1/V2 marker travels in ProviderMeta when the shared type
-                // grows the frozen `opencodeConfigFormat` field; see B2.md.
-                meta: None,
+                meta: Some(ProviderMeta {
+                    opencode_config_format: Some(format.to_string()),
+                    ..Default::default()
+                }),
             };
             match providers.iter().position(|entry| entry.id == *id) {
                 // V2 is read second and replaces the V1 declaration.
@@ -88,9 +93,30 @@ mod tests {
         assert_eq!(providers.len(), 3);
         assert_eq!(providers[0].id, "v1");
         assert_eq!(providers[0].name, "One");
+        assert_eq!(
+            providers[0]
+                .meta
+                .as_ref()
+                .and_then(|meta| meta.opencode_config_format.as_deref()),
+            Some("v1")
+        );
         let shared = providers.iter().find(|p| p.id == "shared").unwrap();
         assert_eq!(shared.name, "New");
         assert_eq!(shared.settings_config["package"], "y");
+        assert_eq!(
+            shared
+                .meta
+                .as_ref()
+                .and_then(|meta| meta.opencode_config_format.as_deref()),
+            Some("v2")
+        );
+        let v2 = providers.iter().find(|p| p.id == "v2").unwrap();
+        assert_eq!(
+            v2.meta
+                .as_ref()
+                .and_then(|meta| meta.opencode_config_format.as_deref()),
+            Some("v2")
+        );
         let _ = fs::remove_dir_all(file.parent().unwrap());
     }
 
