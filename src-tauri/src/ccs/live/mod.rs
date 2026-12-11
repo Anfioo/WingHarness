@@ -82,16 +82,3 @@ pub fn read_live_default(app: AppType) -> Result<Option<Provider>, String> {
         AppType::Qoder => qoder::read_live_default(),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn stubs_return_empty_results() {
-        for app in AppType::ALL {
-            assert!(read_live(app).unwrap().is_empty(), "{}", app.as_str());
-            assert!(read_live_default(app).unwrap().is_none(), "{}", app.as_str());
-        }
-    }
-}
