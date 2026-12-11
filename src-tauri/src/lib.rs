@@ -5,6 +5,7 @@
 mod agent_sync;
 mod argus;
 pub mod autostart;
+pub mod browser;
 pub mod ccs;
 mod codeg;
 mod commands;
@@ -324,6 +325,7 @@ pub fn run() {
             app.manage(server_core::ServerState::new(app.handle().clone()));
             app.manage(frp_core::FrpState::new(app.handle().clone()));
             app.manage(space_preview_core::state::PreviewState::default());
+            app.manage(browser::BrowserState::default());
             // The Windows space agent hooks the keyboard while Explorer, the
             // desktop or Everything has focus. A0 leaves the entry point empty;
             // B2 implements the hook, the Shell COM reader and Everything.
