@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import type { TFunction } from "i18next";
 import { FolderOpen, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -8,6 +9,7 @@ import {
   ccsGetCodexSwitches,
   ccsGetResolvedDirs,
   ccsGetSettings,
+  ccsSaveSettings,
   ccsSetAppVisible,
   ccsSetCodexSessionCompression,
   ccsSetConfigDir,
@@ -18,12 +20,21 @@ import {
 } from "@/commands";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { HelpTip } from "@/components/ui/help-tip";
 import { AppGlyph } from "@/components/icons/app-glyph";
 import { ALL_APP_IDS, APP_DISPLAY } from "@/pages/cc-switch/app-meta";
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import type {
   AppId,
   CcsCodexSwitches,
+  CcsSettings,
   CcsSwitchDb,
   ToolVersion,
 } from "@/commands/services/ccs/types";
@@ -77,28 +88,36 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(1)} ${units[unit]}`;
 }
 
-/// 默认在「供应商」页签展示的应用（与后端 app_type 的 default_visible 一致）。
-const DEFAULT_VISIBLE_APPS: AppId[] = ["claude", "codex", "gemini", "grokbuild", "opencode"];
-
-/// 版本文案与配色：已安装显示 vX.Y.Z，装了但取不到版本 / 未安装各给一句。
-function versionLabel(v: ToolVersion | undefined): { text: string; className: string } | null {
+/// 版本文案与配色：已安装显示 vX.Y.Z；无 CLI 的应用统一显示「—」；
+/// 装了但取不到版本 / 未安装各给一句。
+function versionLabel(
+  v: ToolVersion | undefined,
+  t: TFunction
+): { text: string; className: string } | null {
   if (!v) return null;
+  if (v.envType === "none") return { text: "—", className: "text-muted-foreground" };
   if (v.version != null) {
     return { text: `v${v.version}`, className: "text-emerald-600 dark:text-emerald-400" };
   }
-  if (v.installedButBroken) return { text: "无法获取版本", className: "text-warning" };
-  return { text: "未安装", className: "text-muted-foreground" };
+  if (v.installedButBroken) {
+    return {
+      text: t("cc-switch.settings.versionUnavailable", "Version unavailable"),
+      className: "text-warning",
+    };
+  }
+  return {
+    text: t("cc-switch.settings.versionMissing", "Not installed"),
+    className: "text-muted-foreground",
+  };
 }
 
 export function CcsAppConfigSection() {
+  const { t } = useAppTranslation();
   const [claudeSwitches, setClaudeSwitches] = useState<Record<string, boolean>>({});
   const [codexSwitches, setCodexSwitches] = useState<CcsCodexSwitches | null>(null);
   const [resolved, setResolved] = useState<Record<string, string>>({});
-  const [overrides, setOverrides] = useState<Record<string, string>>({});
-  const [visibleApps, setVisibleApps] = useState<Record<string, boolean>>({});
+  const [settings, setSettings] = useState<CcsSettings | null>(null);
   const [ccswitchDb, setCcswitchDb] = useState<CcsSwitchDb | null>(null);
-  const [syncCcSwitchDb, setSyncCcSwitchDb] = useState(false);
-  const [syncFromCcSwitch, setSyncFromCcSwitch] = useState(false);
   const [versions, setVersions] = useState<Record<string, ToolVersion>>({});
   const [versionsLoading, setVersionsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -106,10 +125,15 @@ export function CcsAppConfigSection() {
   const [togglingApp, setTogglingApp] = useState<string | null>(null);
   const [compressionBusy, setCompressionBusy] = useState(false);
 
+  const overrides = settings?.configDirs ?? {};
+  const visibleApps = settings?.visibleApps ?? {};
+  const syncCcSwitchDb = !!settings?.syncCcSwitchDb;
+  const syncFromCcSwitch = !!settings?.syncFromCcSwitch;
+
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [claude, codex, dirs, settings, ccswitch] = await Promise.all([
+      const [claude, codex, dirs, nextSettings, ccswitch] = await Promise.all([
         ccsGetClaudeSwitches(),
         ccsGetCodexSwitches(),
         ccsGetResolvedDirs(),
@@ -119,10 +143,7 @@ export function CcsAppConfigSection() {
       setClaudeSwitches(claude);
       setCodexSwitches(codex);
       setResolved(dirs);
-      setOverrides(settings.configDirs ?? {});
-      setVisibleApps(settings.visibleApps ?? {});
-      setSyncCcSwitchDb(!!settings.syncCcSwitchDb);
-      setSyncFromCcSwitch(!!settings.syncFromCcSwitch);
+      setSettings(nextSettings);
       setCcswitchDb(ccswitch);
     } catch (error) {
       toast.error(String(error));
@@ -163,7 +184,7 @@ export function CcsAppConfigSection() {
       const picked = await ccsBrowseDirectory(app);
       if (picked) {
         await ccsSetConfigDir(app, picked);
-        toast.success("配置目录已更新");
+        toast.success(t("cc-switch.settings.configDirUpdated", "Config directory updated"));
         await refresh();
       }
     } catch (error) {
@@ -177,7 +198,7 @@ export function CcsAppConfigSection() {
     setBusyApp(app);
     try {
       await ccsSetConfigDir(app, null);
-      toast.success("已重置为默认目录");
+      toast.success(t("cc-switch.settings.configDirReset", "Reset to the default directory"));
       await refresh();
     } catch (error) {
       toast.error(String(error));
@@ -186,18 +207,24 @@ export function CcsAppConfigSection() {
     }
   };
 
-  /// 应用是否在「供应商」页签展示（未显式设置时用默认可见性）。
-  const isVisible = (app: AppId): boolean => visibleApps[app] ?? DEFAULT_VISIBLE_APPS.includes(app);
+  /// 应用是否在「供应商」页签展示（未显式设置时用后端默认值：全部可见）。
+  const isVisible = (app: AppId): boolean => visibleApps[app] ?? true;
 
   const handleToggleVisible = async (app: AppId, next: boolean) => {
     setTogglingApp(app);
     // 乐观更新。
-    setVisibleApps((prev) => ({ ...prev, [app]: next }));
+    setSettings((prev) =>
+      prev ? { ...prev, visibleApps: { ...prev.visibleApps, [app]: next } } : prev
+    );
     try {
       await ccsSetAppVisible(app, next);
       const s = await ccsGetSettings();
-      setVisibleApps(s.visibleApps ?? {});
-      toast.success(next ? "已开启该应用" : "已关闭该应用");
+      setSettings(s);
+      toast.success(
+        next
+          ? t("cc-switch.settings.enabled", "Enabled")
+          : t("cc-switch.settings.disabled", "Disabled")
+      );
     } catch (error) {
       toast.error(String(error));
       await refresh();
@@ -215,7 +242,7 @@ export function CcsAppConfigSection() {
       } else if (key === "enableClaudePluginIntegration") {
         await ccsSetPluginIntegration(next);
       }
-      toast.success("已保存");
+      toast.success(t("cc-switch.settings.saved", "Saved"));
     } catch (error) {
       toast.error(String(error));
       await refresh();
@@ -228,7 +255,7 @@ export function CcsAppConfigSection() {
     try {
       const applied = await ccsSetCodexSessionCompression(next);
       setCodexSwitches((prev) => (prev ? { ...prev, sessionCompression: applied } : prev));
-      toast.success("已保存");
+      toast.success(t("cc-switch.settings.saved", "Saved"));
       // 会话目录占用可能随开关变化，重新拉一次。
       await refresh();
     } catch (error) {
@@ -241,10 +268,10 @@ export function CcsAppConfigSection() {
 
   const handleToggleSyncCcSwitch = async (next: boolean) => {
     // 乐观更新。
-    setSyncCcSwitchDb(next);
+    setSettings((prev) => (prev ? { ...prev, syncCcSwitchDb: next } : prev));
     try {
       await ccsSetSyncCcSwitchDb(next);
-      toast.success("已保存");
+      toast.success(t("cc-switch.settings.saved", "Saved"));
     } catch (error) {
       toast.error(String(error));
       await refresh();
@@ -253,23 +280,85 @@ export function CcsAppConfigSection() {
 
   const handleToggleSyncFromCcSwitch = async (next: boolean) => {
     // 乐观更新。
-    setSyncFromCcSwitch(next);
+    setSettings((prev) => (prev ? { ...prev, syncFromCcSwitch: next } : prev));
     try {
       await ccsSetSyncFromCcSwitch(next);
-      toast.success("已保存");
+      toast.success(t("cc-switch.settings.saved", "Saved"));
     } catch (error) {
       toast.error(String(error));
       await refresh();
     }
   };
 
+  /// Qoder / WorkBuddy 的版本（国际版 / 国内版）写回整份设置。
+  const handleEditionChange = async (app: AppId, edition: "global" | "cn") => {
+    if (!settings) return;
+    const next: CcsSettings =
+      app === "qoder"
+        ? { ...settings, qoderEdition: edition }
+        : { ...settings, workbuddyEdition: edition };
+    setBusyApp(app);
+    // 乐观更新：失败时 refresh 拉回服务端状态。
+    setSettings(next);
+    try {
+      await ccsSaveSettings(next);
+      toast.success(t("cc-switch.settings.saved", "Saved"));
+    } catch (error) {
+      toast.error(String(error));
+      await refresh();
+    } finally {
+      setBusyApp(null);
+    }
+  };
+
+  /// 版本选择行（仅 Qoder / WorkBuddy）。
+  const editionRow = (app: AppId) => {
+    if (app !== "qoder" && app !== "workbuddy") return null;
+    const value =
+      app === "qoder"
+        ? (settings?.qoderEdition ?? "global")
+        : (settings?.workbuddyEdition ?? "global");
+    const hint =
+      app === "qoder"
+        ? t(
+            "cc-switch.settings.qoderEditionHint",
+            "Global uses ~/.qoder; mainland China uses ~/.qoder-cn."
+          )
+        : t(
+            "cc-switch.settings.workbuddyEditionHint",
+            "Select the WorkBuddy edition installed on this machine."
+          );
+    return (
+      <div className="flex items-center gap-3 py-2.5">
+        <span className="w-28 shrink-0 text-sm">{t("cc-switch.settings.edition")}</span>
+        <Select
+          value={value}
+          onValueChange={(next) => void handleEditionChange(app, next as "global" | "cn")}
+          disabled={loading || busyApp === app}
+        >
+          <SelectTrigger size="sm" className="w-44" aria-label={t("cc-switch.settings.edition")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="global">
+              {t("cc-switch.settings.editionGlobal", "Global")}
+            </SelectItem>
+            <SelectItem value="cn">
+              {t("cc-switch.settings.editionCn", "China (Mainland)")}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{hint}</span>
+      </div>
+    );
+  };
+
   /// 目录行：路径只读展示 + 覆盖时显示重置 + 浏览。
   const directoryRow = (app: AppId) => {
-    const display = APP_DISPLAY[app];
     const overridden = !!overrides[app];
     return (
       <div className="flex items-center gap-3 py-2.5">
-        <span className="w-28 shrink-0 text-sm">{display.name}</span>
+        <span className="w-28 shrink-0 text-sm">{t("cc-switch.settings.configDir")}</span>
         <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs">
           {resolved[app] ?? "—"}
         </span>
@@ -282,7 +371,7 @@ export function CcsAppConfigSection() {
             onClick={() => handleReset(app)}
           >
             <RotateCcw className="size-3.5" />
-            重置
+            {t("cc-switch.settings.reset")}
           </Button>
         )}
         <Button
@@ -293,7 +382,7 @@ export function CcsAppConfigSection() {
           onClick={() => handleBrowse(app)}
         >
           <FolderOpen className="size-3.5" />
-          浏览
+          {t("cc-switch.settings.browse")}
         </Button>
       </div>
     );
@@ -302,7 +391,7 @@ export function CcsAppConfigSection() {
   /// 应用分块：图标 + 名称 + 版本 + 显示开关，卡片内放该应用专属开关与配置目录。
   const appBlock = (app: AppId, switches?: ReactNode) => {
     const display = APP_DISPLAY[app];
-    const version = versionLabel(versions[app]);
+    const version = versionLabel(versions[app], t);
     return (
       <div key={app} className="space-y-2">
         <div className="flex items-center gap-2">
@@ -313,7 +402,7 @@ export function CcsAppConfigSection() {
           {versionsLoading ? (
             <Loader2
               className="text-muted-foreground size-3 animate-spin"
-              aria-label="正在检测版本"
+              aria-label={t("cc-switch.settings.detectingVersions", "Detecting versions")}
             />
           ) : (
             version && (
@@ -325,10 +414,11 @@ export function CcsAppConfigSection() {
             checked={isVisible(app)}
             disabled={loading || togglingApp === app}
             onCheckedChange={(checked) => void handleToggleVisible(app, checked)}
-            aria-label={`在供应商页展示 ${display.name}`}
+            aria-label={`${display.name} · ${t("cc-switch.settings.visible")}`}
           />
         </div>
         <div className="divide-border divide-y rounded-lg border px-3">
+          {editionRow(app)}
           {switches}
           {directoryRow(app)}
         </div>
@@ -398,11 +488,8 @@ export function CcsAppConfigSection() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="mb-1 text-lg font-semibold">应用配置</h2>
-        <p className="text-muted-foreground text-sm">
-          管理各 AI 编程 CLI 的显示开关与配置目录，以及 Claude Code / Codex 的应用专属选项。
-          标题右侧的开关控制该应用是否出现在「CC Switch - 供应商」页签中。
-        </p>
+        <h2 className="mb-1 text-lg font-semibold">{t("cc-switch.settings.title")}</h2>
+        <p className="text-muted-foreground text-sm">{t("cc-switch.settings.subtitle")}</p>
       </div>
 
       <div className="divide-border divide-y rounded-lg border px-3">
@@ -444,7 +531,10 @@ export function CcsAppConfigSection() {
       </div>
 
       <p className="text-muted-foreground text-xs">
-        提示：至少需要保留一个应用开启，否则「供应商」页签将没有可切换的应用。
+        {t(
+          "cc-switch.settings.atLeastOneHint",
+          "Keep at least one app enabled; otherwise the Providers page has nothing to switch."
+        )}
       </p>
     </div>
   );

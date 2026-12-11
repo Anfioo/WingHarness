@@ -1,25 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Plus, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import {
-  ccsDuplicateProvider,
   ccsDeleteProvider,
-  ccsGetProviders,
+  ccsDuplicateProvider,
   ccsGetCurrentProvider,
+  ccsGetProviders,
   ccsGetVisibleApps,
   ccsSwitchProvider,
   ccsSyncFromCcSwitch,
 } from "@/commands";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
 import type { AppId, Provider } from "@/commands/services/ccs/types";
-import { AppGlyph } from "@/components/icons/app-glyph";
+import { useAppTranslation } from "@/hooks/use-app-translation";
+import { cn } from "@/lib/utils";
 import { APP_DISPLAY } from "./app-meta";
+import { AppRail } from "./app-rail";
+import { ProviderCard } from "./provider-card";
 import { ProviderDialog } from "./provider-dialog";
 import { ProviderImportDialog } from "./provider-import-dialog";
 
 export function ProvidersTab() {
+  const { t } = useAppTranslation();
   const [visibleApps, setVisibleApps] = useState<AppId[]>([]);
   const [currentApp, setCurrentApp] = useState<AppId | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
@@ -31,16 +33,18 @@ export function ProvidersTab() {
   const [editing, setEditing] = useState<Provider | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
-  // 首次：加载可见应用，选中第一个。
+  // On first mount: load the visible apps and select the first one.
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         const visible = await ccsGetVisibleApps();
-        const apps = visible as AppId[];
+        const apps = visible.filter((id): id is AppId => id in APP_DISPLAY);
         setVisibleApps(apps);
         if (apps.length > 0) setCurrentApp(apps[0]);
+        else setLoading(false);
       } catch (error) {
         toast.error(String(error));
+        setLoading(false);
       }
     })();
   }, []);
@@ -60,18 +64,27 @@ export function ProvidersTab() {
 
   useEffect(() => {
     if (!currentApp) return;
+    // Hide the previous app's cards immediately; the sync call may take a moment.
+    setLoading(true);
     void (async () => {
-      // 进页面（或换应用页签）时先按设置对齐官方 CC Switch 的选择；
-      // 开关关闭时后端直接返回 null。
+      // Entering the page (or switching apps) first aligns with the official CC
+      // Switch selection; the backend returns null when the switch is off.
       try {
         const applied = await ccsSyncFromCcSwitch(currentApp);
-        if (applied) toast.success(`已按 CC Switch 的选择切换到 ${applied}`);
+        if (applied) {
+          toast.success(
+            t("cc-switch.provider.syncedFromCcSwitch", {
+              name: applied,
+              defaultValue: `Switched to ${applied} from CC Switch`,
+            })
+          );
+        }
       } catch (error) {
         toast.error(String(error));
       }
       await loadProviders(currentApp);
     })();
-  }, [currentApp, loadProviders]);
+  }, [currentApp, loadProviders, t]);
 
   const handleSwitch = async (provider: Provider) => {
     if (!currentApp || provider.id === currentId) return;
@@ -79,7 +92,12 @@ export function ProvidersTab() {
     try {
       await ccsSwitchProvider(currentApp, provider.id);
       setCurrentId(provider.id);
-      toast.success(`已切换到 ${provider.name}`);
+      toast.success(
+        t("cc-switch.provider.switched", {
+          name: provider.name,
+          defaultValue: `Switched to ${provider.name}`,
+        })
+      );
     } catch (error) {
       toast.error(String(error));
     } finally {
@@ -93,7 +111,7 @@ export function ProvidersTab() {
     try {
       await ccsDuplicateProvider(currentApp, provider.id);
       await loadProviders(currentApp);
-      toast.success("已复制供应商");
+      toast.success(t("cc-switch.provider.duplicated", "Provider duplicated"));
     } catch (error) {
       toast.error(String(error));
     } finally {
@@ -103,12 +121,19 @@ export function ProvidersTab() {
 
   const handleDelete = async (provider: Provider) => {
     if (!currentApp) return;
-    if (!window.confirm(`确定删除供应商「${provider.name}」吗？`)) return;
+    if (!window.confirm(t("cc-switch.provider.deleteConfirm"))) return;
     setBusyId(provider.id);
     try {
       await ccsDeleteProvider(currentApp, provider.id);
       await loadProviders(currentApp);
-      toast.success("已删除供应商");
+      // The delete command only returns a boolean, so whether the live config
+      // still references the provider cannot be reported yet.
+      toast.success(
+        t(
+          "cc-switch.provider.deletedResidue",
+          "Provider deleted. Clean up any remaining config entries manually."
+        )
+      );
     } catch (error) {
       toast.error(String(error));
     } finally {
@@ -126,165 +151,93 @@ export function ProvidersTab() {
     setDialogOpen(true);
   };
 
+  const headerTitle = currentApp ? APP_DISPLAY[currentApp].name : t("cc-switch.provider.title");
+  const headerDescription = currentApp
+    ? t(`cc-switch.app.${currentApp}.description`)
+    : t("cc-switch.provider.subtitle");
+
   return (
-    <div className="space-y-4">
-      {/* 应用切换栏（仅可见应用） */}
-      <div className="flex flex-wrap items-center gap-2">
-        {visibleApps.map((appId) => {
-          const display = APP_DISPLAY[appId];
-          const active = appId === currentApp;
-          return (
-            <button
-              key={appId}
-              onClick={() => setCurrentApp(appId)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition-colors",
-                active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "bg-card hover:bg-accent"
-              )}
+    <div className="flex w-full flex-col gap-4 md:flex-row md:items-start md:gap-6">
+      <AppRail apps={visibleApps} current={currentApp} onSelect={setCurrentApp} />
+
+      <div className="min-w-0 flex-1 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold">{headerTitle}</h2>
+            <p className="text-muted-foreground text-sm">{headerDescription}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              title={t("cc-switch.provider.refresh", "Refresh")}
+              aria-label={t("cc-switch.provider.refresh", "Refresh")}
+              onClick={() => currentApp && loadProviders(currentApp)}
+              disabled={!currentApp || loading}
             >
-              <AppGlyph app={appId} className="size-4" />
-              {display.name}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold">
-            {currentApp ? APP_DISPLAY[currentApp].name : "供应商"}
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            管理该工具的供应商，点击「切换」将配置写入对应配置文件。
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => currentApp && loadProviders(currentApp)}
-            disabled={loading}
-          >
-            <RefreshCw className={cn("size-4", loading && "animate-spin")} />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setImportOpen(true)}
-            disabled={!currentApp}
-          >
-            <Upload className="size-4" />
-            导入
-          </Button>
-          <Button size="sm" onClick={openAdd} disabled={!currentApp}>
-            <Plus className="size-4" />
-            新增供应商
-          </Button>
-        </div>
-      </div>
-
-      {/* 供应商卡片列表 */}
-      {loading ? (
-        <div className="text-muted-foreground py-10 text-center text-sm">加载中…</div>
-      ) : providers.length === 0 ? (
-        <div className="border-card rounded-xl border border-dashed py-12 text-center">
-          <p className="text-muted-foreground text-sm">还没有供应商。</p>
-          <div className="mt-3 flex items-center justify-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
-              <Upload className="size-4" />
-              导入配置
+              <RefreshCw className={cn("size-4", loading && "animate-spin")} />
             </Button>
-            <Button size="sm" onClick={openAdd}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              disabled={!currentApp}
+            >
+              <Upload className="size-4" />
+              {t("cc-switch.import.title")}
+            </Button>
+            <Button size="sm" onClick={openAdd} disabled={!currentApp}>
               <Plus className="size-4" />
-              新增供应商
+              {t("cc-switch.provider.add")}
             </Button>
           </div>
         </div>
-      ) : (
-        // 流式列数：按可用宽度自动排，卡片窄了就换行，不再固定两列。
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
-          {providers.map((provider) => {
-            const active = provider.id === currentId;
-            return (
-              <div
-                key={provider.id}
-                className={cn(
-                  "bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-sm transition-colors",
-                  active && "border-primary ring-primary/20 ring-1"
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium">{provider.name}</span>
-                      {active && (
-                        <Badge className="gap-1" variant="secondary">
-                          <Check className="size-3" />
-                          使用中
-                        </Badge>
-                      )}
-                    </div>
-                    {provider.websiteUrl && (
-                      <a
-                        href={provider.websiteUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-muted-foreground mt-0.5 block truncate text-xs hover:underline"
-                      >
-                        {provider.websiteUrl}
-                      </a>
-                    )}
-                  </div>
-                  {provider.category && (
-                    <Badge variant="outline" className="shrink-0 text-xs">
-                      {provider.category}
-                    </Badge>
-                  )}
-                </div>
 
-                <div className="mt-auto flex items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    variant={active ? "secondary" : "default"}
-                    className="flex-1"
-                    disabled={active || busyId === provider.id}
-                    onClick={() => handleSwitch(provider)}
-                  >
-                    {active ? "当前使用" : "切换"}
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    disabled={busyId === provider.id}
-                    onClick={() => openEdit(provider)}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    disabled={busyId === provider.id}
-                    onClick={() => handleCopy(provider)}
-                  >
-                    <Copy className="size-4" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="text-destructive hover:text-destructive"
-                    disabled={busyId === provider.id}
-                    onClick={() => handleDelete(provider)}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+        {!currentApp ? (
+          <div className="border-card rounded-xl border border-dashed py-12 text-center">
+            <p className="text-muted-foreground text-sm">
+              {t(
+                "cc-switch.provider.noVisibleApps",
+                "No visible apps. Enable at least one in Settings."
+              )}
+            </p>
+          </div>
+        ) : loading ? (
+          <div className="text-muted-foreground py-10 text-center text-sm">
+            {t("cc-switch.provider.loading")}
+          </div>
+        ) : providers.length === 0 ? (
+          <div className="border-card rounded-xl border border-dashed py-12 text-center">
+            <p className="text-muted-foreground text-sm">{t("cc-switch.provider.empty")}</p>
+            <div className="mt-3 flex items-center justify-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+                <Upload className="size-4" />
+                {t("cc-switch.import.title")}
+              </Button>
+              <Button size="sm" onClick={openAdd}>
+                <Plus className="size-4" />
+                {t("cc-switch.provider.add")}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          // Fluid columns: the grid adds as many cards as the width allows.
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
+            {providers.map((provider) => (
+              <ProviderCard
+                key={provider.id}
+                provider={provider}
+                active={provider.id === currentId}
+                busy={busyId === provider.id}
+                onSwitch={handleSwitch}
+                onEdit={openEdit}
+                onCopy={handleCopy}
+                onDelete={handleDelete}
+              />
+            ))}
+          </div>
+        )}
+      </div>
 
       {currentApp && dialogOpen && (
         <ProviderDialog

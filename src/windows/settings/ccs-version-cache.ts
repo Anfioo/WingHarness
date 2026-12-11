@@ -14,6 +14,9 @@ import type { ToolVersion } from "@/commands/services/ccs/types";
  *
  * 并发的重复调用共享同一个在途请求（React StrictMode 下开发时会挂载两次），
  * 所以一次打开最多只检测一次。
+ *
+ * Apps without a CLI are reported by the backend as `envType: "none"`; those
+ * entries are cached like any other and the settings page renders them as "—".
  */
 let cached: ToolVersion[] | null = null;
 let inFlight: Promise<ToolVersion[]> | null = null;
