@@ -67,7 +67,7 @@ for the project name (2026-11-05).
 | [Frpilot](https://github.com/leapfu/frpilot)                                | MIT               | `frp-core`, `frp` page                                                                                              | Rewritten, no identical files; `frp-core/UPSTREAM.md`                                                                                                                                                           |
 | [jetbrains-cc-gui](https://github.com/zhukunpenglinyutong/jetbrains-cc-gui) | MIT               | `claude-chat` page, `claude_history.rs`                                                                             | Behaviour port; 1 identical generic helper (`cn.ts`)                                                                                                                                                            |
 | [use-claude](https://github.com/ekaone/use-claude)                          | MIT               | `src/lib/use-claude`                                                                                                | "Vendored from `@ekaone/use-claude` (MIT)" in headers                                                                                                                                                           |
-| [cc-switch](https://github.com/farion1231/cc-switch)                        | MIT               | `ccs`, `cc-switch` page                                                                                             | Icon assets copied from `src/icons/extracted`; reads its SQLite DB                                                                                                                                              |
+| [cc-switch](https://github.com/farion1231/cc-switch)                        | MIT               | `ccs`, `cc-switch` page                                                                                             | Icon assets (`hermes.png`, `antigravity.svg`, `zcode.png`) copied from `src/icons/extracted`; reads its SQLite DB; the 19-app provider model, per-app `settings_config` shapes and `jsonc_document.rs` handling are adapted from upstream. |
 | [openidea](https://github.com/l0ng-ai/openidea)                             | Apache-2.0        | `db-core`, database pages (`src/pages/database`): SQL editor, result grid, object tree, workspace tabs, query plans | Reworked for this app's conventions, no identical files; `db-core/UPSTREAM.md` and `src/pages/database/UPSTREAM.md`                                                                                             |
 | [SpacePreview](https://github.com/likehao19/SpacePreview)                   | MIT               | `space-preview-core`, `src/lib/space-preview`, `src/components/space-preview`, `preview-window`                     | Version 0.10.22 (`db531eb`); engines and viewers carried over nearly verbatim, the host and the window are a rewrite; `space-preview-core/UPSTREAM.md` and `src/components/space-preview/UPSTREAM.md`           |
 
@@ -84,8 +84,10 @@ for the project name (2026-11-05).
   notice; the full GPL text is in `licenses/GPL-3.0.txt`. They are why the
   project stayed copyleft rather than moving to a permissive licence.
 - **cc-switch** is mostly integrated rather than copied: the app reads
-  `~/.cc-switch/cc-switch.db`. The only byte-identical file is its `hermes.png`
-  icon, so the notice still has to travel.
+  `~/.cc-switch/cc-switch.db`. Its 19-app provider model, the per-app
+  `settings_config` shapes and `jsonc_patch.rs` (from `jsonc_document.rs`) are
+  adapted from upstream, and the `hermes.png`, `antigravity.svg` and `zcode.png`
+  icons are copied verbatim, so the notice has to travel.
 - Every whole crate or subsystem carried over keeps a per-directory
   `UPSTREAM.md`: `git-core`, `svn-core`, `systools-core`, `md-editor-core`,
   `frp-core`, `server-core`, `agent-sync-core`, `db-core`,
