@@ -274,7 +274,8 @@ impl AppType {
                 command: Some("qodercli"),
                 default_dir: ".qoder",
                 config_file: Some("settings.json"),
-                format: ConfigFormat::Json,
+                // Qoder tolerates comments and trailing commas in settings.json.
+                format: ConfigFormat::Jsonc,
                 additive: true,
                 default_visible: true,
             },
@@ -334,6 +335,18 @@ mod tests {
         for app in AppType::ALL {
             assert!(app.meta().default_visible, "{} is hidden", app.as_str());
         }
+    }
+
+    #[test]
+    fn config_formats_match_the_files_on_disk() {
+        assert_eq!(AppType::OpenCode.meta().format, ConfigFormat::Jsonc);
+        // Qoder's settings.json may contain comments and trailing commas.
+        assert_eq!(AppType::Qoder.meta().format, ConfigFormat::Jsonc);
+        assert!(!AppType::Agy.is_additive());
+        // Copilot's bring-your-own-model cards are additive; only its official
+        // login card is imported as a single entry.
+        assert!(AppType::Copilot.is_additive());
+        assert!(AppType::Qoder.is_additive());
     }
 
     #[test]

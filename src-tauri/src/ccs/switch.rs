@@ -130,6 +130,27 @@ mod tests {
     }
 
     #[test]
+    fn qoder_switches_through_jsonc_so_comments_do_not_fail() {
+        // Qoder users may keep comments and trailing commas in settings.json.
+        let existing = "{\n  // provider comment\n  \"model\": {\"name\": \"auto\"},\n}\n";
+        let ops = vec![patch::PatchOp::set(
+            &[],
+            serde_json::json!({
+                "model": { "name": "example/vendor/one" },
+                "providers": { "example": { "baseUrl": "https://example.test" } }
+            }),
+        )];
+        let written =
+            patch::apply_for(paths::target_format(AppType::Qoder, "main"), existing, &ops).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&written).unwrap();
+        assert_eq!(parsed["model"]["name"], "example/vendor/one");
+        assert_eq!(
+            parsed["providers"]["example"]["baseUrl"],
+            "https://example.test"
+        );
+    }
+
+    #[test]
     fn switching_clears_previous_provider_floor() {
         use serde_json::json;
 

@@ -233,14 +233,39 @@ mod tests {
 
     #[test]
     fn every_app_projects_without_error() {
-        let provider = Provider::new("p1".into(), "T".into(), json!({}));
         for app in AppType::ALL {
+            // Every app tolerates the empty row the placeholder form produces,
+            // except Claude Desktop: its direct profile needs a gateway.
+            let provider = if app == AppType::ClaudeDesktop {
+                Provider::new(
+                    "p1".into(),
+                    "T".into(),
+                    json!({
+                        "env": {
+                            "ANTHROPIC_BASE_URL": "https://example.test",
+                            "ANTHROPIC_AUTH_TOKEN": "token"
+                        }
+                    }),
+                )
+            } else {
+                Provider::new("p1".into(), "T".into(), json!({}))
+            };
             let targets = project(app, &provider).unwrap();
             // Claude Desktop / Pi / OMP / Agy keep their dedicated target key.
             for target in targets {
                 assert!(!target.key.is_empty(), "{} has an empty target key", app.as_str());
             }
         }
+    }
+
+    #[test]
+    fn claude_desktop_rejects_a_row_without_env() {
+        let provider = Provider::new("p1".into(), "T".into(), json!({}));
+        let error = project(AppType::ClaudeDesktop, &provider).unwrap_err();
+        assert!(
+            error.contains("missing env configuration"),
+            "unexpected error: {error}"
+        );
     }
 
     #[test]

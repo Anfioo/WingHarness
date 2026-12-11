@@ -214,6 +214,7 @@ mod tests {
         assert_eq!(target_format(AppType::Codex, "auth"), ConfigFormat::Json);
         assert_eq!(target_format(AppType::Codex, "main"), ConfigFormat::Toml);
         assert_eq!(target_format(AppType::OpenCode, "main"), ConfigFormat::Jsonc);
+        assert_eq!(target_format(AppType::Qoder, "main"), ConfigFormat::Jsonc);
         assert_eq!(target_format(AppType::Omp, "models"), ConfigFormat::Yaml);
         assert_eq!(target_format(AppType::Claude, "main"), ConfigFormat::Json);
     }
