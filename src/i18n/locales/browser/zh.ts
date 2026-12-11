@@ -8,7 +8,6 @@ const browser = {
   tabs: {
     new: "新标签页",
     close: "关闭标签页",
-    empty: "没有打开的标签页",
     untitled: "新标签页",
   },
   address: {
@@ -18,9 +17,7 @@ const browser = {
     reload: "重新加载",
     devtools: "打开开发者工具",
     openExternal: "在系统浏览器中打开",
-    navigate: "打开",
     invalid: "无法打开该网址。",
-    blocked: "此应用不允许打开该网址。",
   },
   blank: {
     title: "开始浏览",
@@ -33,19 +30,15 @@ const browser = {
     label: "名称",
     save: "保存",
     cancel: "取消",
-    delete: "删除书签",
-    deleteConfirm: "删除这个书签？指向它的侧栏条目会保留，重新添加同一条书签后再次出现。",
     added: "已添加书签",
     updated: "已更新书签",
   },
   apps: {
-    title: "本地应用",
     add: "添加应用",
     search: "搜索应用",
     empty: "还没有本地应用。",
     missing: "该路径已不存在。",
     launch: "打开",
-    launchFailed: "无法启动该应用。",
     edit: "编辑",
     delete: "删除应用",
     deleteConfirm: "从列表中移除「{{label}}」？",

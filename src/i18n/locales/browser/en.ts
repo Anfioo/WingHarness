@@ -8,7 +8,6 @@ const browser = {
   tabs: {
     new: "New tab",
     close: "Close tab",
-    empty: "No tabs open",
     untitled: "New tab",
   },
   address: {
@@ -18,9 +17,7 @@ const browser = {
     reload: "Reload",
     devtools: "Open developer tools",
     openExternal: "Open in the system browser",
-    navigate: "Go",
     invalid: "That address cannot be opened.",
-    blocked: "This app blocks that address.",
   },
   blank: {
     title: "Start browsing",
@@ -33,20 +30,15 @@ const browser = {
     label: "Name",
     save: "Save",
     cancel: "Cancel",
-    delete: "Delete bookmark",
-    deleteConfirm:
-      "Remove this bookmark? Sidebar entries that point to it are kept and reappear if it is added back.",
     added: "Bookmark added",
     updated: "Bookmark updated",
   },
   apps: {
-    title: "Local apps",
     add: "Add app",
     search: "Search apps",
     empty: "No local apps yet.",
     missing: "This path no longer exists.",
     launch: "Open",
-    launchFailed: "The app could not be started.",
     edit: "Edit",
     delete: "Delete app",
     deleteConfirm: "Remove “{{label}}” from the list?",
