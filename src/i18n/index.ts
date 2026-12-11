@@ -41,6 +41,8 @@ import autostartEn from "./locales/autostart/en";
 import autostartZh from "./locales/autostart/zh";
 import agentSyncEn from "./locales/agent-sync/en";
 import agentSyncZh from "./locales/agent-sync/zh";
+import ccSwitchEn from "./locales/cc-switch/en";
+import ccSwitchZh from "./locales/cc-switch/zh";
 
 i18n
   .use(LanguageDetector)
@@ -69,6 +71,7 @@ i18n
           archive: archiveEn,
           autostart: autostartEn,
           "agent-sync": agentSyncEn,
+          "cc-switch": ccSwitchEn,
         },
       },
       zh: {
@@ -93,6 +96,7 @@ i18n
           archive: archiveZh,
           autostart: autostartZh,
           "agent-sync": agentSyncZh,
+          "cc-switch": ccSwitchZh,
         },
       },
     },
