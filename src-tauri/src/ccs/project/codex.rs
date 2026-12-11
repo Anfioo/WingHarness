@@ -1,14 +1,18 @@
-//! Codex 投影器（`~/.codex/config.toml` + `~/.codex/auth.json`）。
+//! Codex projector (`~/.codex/config.toml` + `~/.codex/auth.json`).
 //!
-//! 对齐 cc-switch：Codex 供应商行是 `{ "config": "<config.toml 文本>", "auth": {...} }`。
-//! 投影时——
-//! - `config` 解析成 config.toml 的关键字段（选路、地址、模型、wire_api）；
-//! - `auth.OPENAI_API_KEY` **注入路由表的 `experimental_bearer_token`**（Codex 0.149 起
-//!   自定义 provider 不再读 auth.json 里的 Key，auth.json 只留给官方登录）；
-//! - auth.json 本身在保存/导入时作为独立文件保留（官方登录态等），切换时整体写入，
-//!   但第三方 Key 不进 auth.json。
+//! Aligned with cc-switch: a Codex provider row is
+//! `{ "config": "<config.toml text>", "auth": { ... } }`. Projection:
+//! - parses the `config` text and keeps only the provider-owned fields (routing,
+//!   endpoint, model, wire API);
+//! - injects `auth.OPENAI_API_KEY` into the route table's
+//!   `experimental_bearer_token` (Codex 0.149+ no longer reads the key from
+//!   `auth.json` for custom providers, so `auth.json` is reserved for the official
+//!   login);
+//! - writes `auth.json` as a whole file only when it carries login material other
+//!   than a third-party API key.
 //!
-//! 兼容旧式：settings_config 直接是 config.toml 的 JSON 结构。
+//! Legacy rows whose `settings_config` is the config.toml structure itself are
+//! still accepted.
 
 use serde_json::{json, Value};
 
@@ -16,12 +20,10 @@ use crate::ccs::patch::PatchOp;
 use crate::ccs::project::FileTarget;
 use crate::ccs::provider::Provider;
 
-/// CC Switch 写入的路由表 id。
+/// Route table id written by cc-switch.
 const ROUTE_ID: &str = "custom";
-/// 路由表所在的 section。
-const PROVIDER_SECTION: &str = "model_providers.custom";
 
-/// 顶层关键字段。
+/// Top-level floor keys.
 const FLOOR_TOP: &[&str] = &[
     "model_provider",
     "openai_base_url",
@@ -36,19 +38,34 @@ const FLOOR_TOP: &[&str] = &[
     "wire_api",
 ];
 
-/// 判断键路径是否为关键字段。
+/// Model names nested inside user-owned tables: only these keys are cleared.
+const FLOOR_NESTED: &[&[&str]] = &[
+    &["agents", "default_subagent_model"],
+    &["agents", "default_subagent_reasoning_effort"],
+    &["memories", "extract_model"],
+    &["memories", "consolidation_model"],
+];
+
+/// Whether a key path in `config.toml` is owned by the provider.
 pub fn is_floor_path(path: &[String]) -> bool {
     match path {
         [key] => FLOOR_TOP.contains(&key.as_str()),
         [section, id, ..] if section == "model_providers" && id == ROUTE_ID => true,
-        _ => false,
+        _ => FLOOR_NESTED.iter().any(|segments| {
+            segments.len() == path.len()
+                && segments
+                    .iter()
+                    .zip(path)
+                    .all(|(expected, actual)| *expected == actual.as_str())
+        }),
     }
 }
 
-/// 从 config.toml 文本读出当前选中的 `model_provider` id（非空）。
+/// Reads the `model_provider` id currently selected in a config.toml text (non-empty).
 ///
-/// live 里选中的路由表（可能是别的 id，如 cc-switch 写的 `CodexPlusPlus`）也归关键字段，
-/// 切走时一并清掉，避免遗留旧供应商的 `[model_providers.<id>]` 表。
+/// The live route table may use another id (for example one written by an older
+/// cc-switch); it is a floor path too, so switching away clears the stale
+/// `[model_providers.<id>]` table.
 pub fn selected_provider_id(existing: &str) -> Option<String> {
     let doc: toml_edit::DocumentMut = existing.parse().ok()?;
     let id = doc.get("model_provider")?.as_str()?.trim();
@@ -59,23 +76,24 @@ pub fn selected_provider_id(existing: &str) -> Option<String> {
     }
 }
 
-/// 把供应商投影成目标文件操作（config.toml + 可选 auth.json）。
+/// Projects a provider into target file operations (config.toml + optional auth.json).
 pub fn project(provider: &Provider) -> Result<Vec<FileTarget>, String> {
     let config = &provider.settings_config;
 
-    // 新式：config 是 TOML 文本字符串；auth 是独立对象。
+    // Official shape: `config` is TOML text and `auth` is a separate object.
     if let Some(text) = config.get("config").and_then(Value::as_str) {
         let mut targets = Vec::new();
         let mut toml_json = if text.trim().is_empty() {
             json!({})
         } else {
             toml::from_str::<toml::Value>(text)
-                .ok()
-                .and_then(|t| serde_json::to_value(t).ok())
-                .unwrap_or_else(|| json!({}))
+                .map_err(|e| format!("Invalid Codex config.toml: {e}"))
+                .and_then(|t| {
+                    serde_json::to_value(t).map_err(|e| format!("Invalid Codex config.toml: {e}"))
+                })?
         };
 
-        // 行的 API Key 注入路由表的 experimental_bearer_token。
+        // The row's API key goes into the route table's bearer token.
         if let Some(key) = config
             .get("auth")
             .and_then(|a| a.get("OPENAI_API_KEY"))
@@ -87,32 +105,33 @@ pub fn project(provider: &Provider) -> Result<Vec<FileTarget>, String> {
 
         let mut ops = Vec::new();
         flatten(&[], &toml_json, &mut ops);
-        // 只写关键字段（floor）：projects / windows / mcp_servers 等用户内容一律不投影，
-        // 切换时从 live 原样保留。
+        // Only floor fields are projected; projects / windows / mcp_servers and any
+        // other user content stay in live untouched.
         ops.retain(|op| is_floor_path(op.path()));
         targets.push(FileTarget::main_target(ops));
 
-        // auth.json 只承载官方登录：第三方行的 auth 只是 OPENAI_API_KEY（已注入 config），
-        // 不写进 auth.json，避免覆盖用户的 ChatGPT 登录。空 auth 同样不写。
+        // auth.json carries the official login only. A third-party row's auth holds
+        // just OPENAI_API_KEY (already injected into config.toml), so it is not
+        // written to auth.json and cannot overwrite the user's ChatGPT login.
         if let Some(auth) = config.get("auth").and_then(Value::as_object) {
             if !auth.is_empty() && !auth.contains_key("OPENAI_API_KEY") {
                 let content = serde_json::to_string_pretty(&Value::Object(auth.clone()))
-                    .map_err(|e| format!("auth 序列化失败：{e}"))?;
+                    .map_err(|e| format!("Failed to serialize Codex auth: {e}"))?;
                 targets.push(FileTarget::raw("auth", content));
             }
         }
         return Ok(targets);
     }
 
-    // 旧式：settings_config 直接就是 config.toml 结构。
+    // Legacy shape: settings_config is the config.toml structure itself.
     let mut ops = Vec::new();
     flatten(&[], config, &mut ops);
     ops.retain(|op| is_floor_path(op.path()));
     Ok(vec![FileTarget::main_target(ops)])
 }
 
-/// 把 API Key 写进 `[model_providers.custom].experimental_bearer_token`，
-/// 并保证选路指向 custom（Codex 只从路由表读 Key）。
+/// Writes the API key into `[model_providers.custom].experimental_bearer_token` and
+/// makes sure the selected route points at `custom` (Codex reads the key from there).
 fn inject_bearer_token(toml_json: &mut Value, key: &str) {
     let Some(root) = toml_json.as_object_mut() else {
         return;
@@ -130,7 +149,7 @@ fn inject_bearer_token(toml_json: &mut Value, key: &str) {
     }
 }
 
-/// 递归把 JSON 对象展开成「叶子路径 → set」操作。
+/// Recursively flattens a JSON object into leaf `set` operations.
 fn flatten(prefix: &[String], value: &Value, ops: &mut Vec<PatchOp>) {
     match value {
         Value::Object(map) => {
@@ -166,11 +185,14 @@ mod tests {
             "custom".into(),
             "base_url".into()
         ]));
+        assert!(is_floor_path(&["agents".into(), "default_subagent_model".into()]));
+        assert!(is_floor_path(&["memories".into(), "extract_model".into()]));
         assert!(!is_floor_path(&[
             "model_providers".into(),
             "other".into(),
             "x".into()
         ]));
+        assert!(!is_floor_path(&["agents".into(), "other".into()]));
     }
 
     #[test]
@@ -190,9 +212,9 @@ mod tests {
         let paths: Vec<String> = main.ops.iter().map(|o| o.path().join(".")).collect();
         assert!(paths.contains(&"model_provider".to_string()));
         assert!(paths.contains(&"model_providers.custom.base_url".to_string()));
-        // Key 注入 config.toml 的路由表（Codex 只从这里读）。
+        // The key is injected into the route table (Codex reads it from there).
         assert!(paths.contains(&"model_providers.custom.experimental_bearer_token".to_string()));
-        // auth 只含 OPENAI_API_KEY：不写 auth.json（避免覆盖官方登录）。
+        // auth only holds OPENAI_API_KEY: auth.json is not written.
         assert_eq!(targets.len(), 1);
     }
 
@@ -237,6 +259,16 @@ mod tests {
     }
 
     #[test]
+    fn invalid_config_toml_is_an_error() {
+        let provider = Provider::new(
+            "p1".into(),
+            "T".into(),
+            json!({ "config": "model = [", "auth": {} }),
+        );
+        assert!(project(&provider).is_err());
+    }
+
+    #[test]
     fn legacy_format_projects_directly() {
         let provider = Provider::new(
             "p1".into(),
@@ -250,5 +282,10 @@ mod tests {
         let targets = project(&provider).unwrap();
         assert_eq!(targets.len(), 1);
         assert!(targets[0].raw.is_none());
+    }
+
+    #[test]
+    fn remove_provider_is_a_no_op() {
+        assert!(remove_provider("p1").is_ok());
     }
 }
