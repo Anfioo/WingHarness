@@ -467,22 +467,27 @@ fn discover_agents(scope: Scope, base: &Path, out: &mut Vec<Candidate>, skipped:
 
 fn read_json_servers(
     path: &Path,
-    servers_key: &str,
+    keys: &[&str],
 ) -> std::result::Result<Vec<(String, Value)>, String> {
     let raw = match fs::read_to_string(path) {
         Ok(raw) => raw,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
     };
-    let value: Value = serde_json::from_str(&raw)
+    let value: Value = crate::jsonc::parse_value(&raw)
         .map_err(|error| format!("invalid JSON in {}: {error}", path.display()))?;
-    let Some(servers) = value.get(servers_key) else {
-        return Ok(Vec::new());
-    };
-    let servers = servers.as_object().ok_or_else(|| {
+    let mut current = &value;
+    for key in keys {
+        match current.get(*key) {
+            None => return Ok(Vec::new()),
+            Some(next) => current = next,
+        }
+    }
+    let servers = current.as_object().ok_or_else(|| {
         format!(
-            "{}: {servers_key:?} is not an object; refusing to read MCP servers from it",
-            path.display()
+            "{}: {:?} is not an object; refusing to read MCP servers from it",
+            path.display(),
+            keys.join(".")
         )
     })?;
     Ok(servers
@@ -525,9 +530,11 @@ fn read_mcp_servers(
     format: &McpConfigFormat,
 ) -> std::result::Result<Vec<(String, Value)>, String> {
     match format {
-        McpConfigFormat::Json { servers_key } | McpConfigFormat::OpenCodeJson { servers_key } => {
-            read_json_servers(path, servers_key)
-        }
+        McpConfigFormat::Json { servers_key } => read_json_servers(path, &[servers_key]),
+        McpConfigFormat::OpenCodeJson {
+            container_key,
+            servers_key,
+        } => read_json_servers(path, &[container_key, servers_key]),
         McpConfigFormat::TomlTables { table_prefix } => read_toml_servers(path, table_prefix),
     }
 }

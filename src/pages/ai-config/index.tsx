@@ -8,13 +8,14 @@ import { CheckTab } from "./check-tab";
 import { AgentSyncPageProvider, useAgentSyncPage } from "./context";
 import { DecisionTab } from "./decision-tab";
 import { GlobalTab } from "./global-tab";
+import { HistoryTab } from "./history-tab";
 import { InstallTab } from "./install-tab";
 import { ProjectAssetsTab } from "./project-assets-tab";
 import { ProjectTab } from "./project-tab";
 import { UninstallTab } from "./uninstall-tab";
 
 /**
- * The AI config sync page shell: the header and the six tabs. All backend
+ * The AI config sync page shell: the header and the eight tabs. All backend
  * state lives in `AgentSyncPageProvider`, so the tabs share one status, one
  * asset list and one scan index, and a refresh anywhere updates every tab.
  * The tab value is context state so other tabs can navigate programmatically
@@ -85,6 +86,7 @@ function AiConfigContent() {
             </TabsTrigger>
             <TabsTrigger value="uninstall">{t("agent-sync.tabs.uninstall")}</TabsTrigger>
             <TabsTrigger value="check">{t("agent-sync.tabs.check")}</TabsTrigger>
+            <TabsTrigger value="history">{t("agent-sync.tabs.history")}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="global" className="flex min-h-0 flex-1 flex-col">
@@ -113,6 +115,10 @@ function AiConfigContent() {
 
           <TabsContent value="check" className="min-h-0 flex-1 overflow-y-auto">
             <CheckTab />
+          </TabsContent>
+
+          <TabsContent value="history" className="flex min-h-0 flex-1 flex-col">
+            <HistoryTab />
           </TabsContent>
         </Tabs>
       </div>

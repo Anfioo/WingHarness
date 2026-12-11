@@ -42,10 +42,14 @@ pub struct McpTarget {
 pub enum McpConfigFormat {
     /// Dedicated JSON file: `{ "mcpServers": { "name": { ... } } }`.
     Json { servers_key: &'static str },
-    /// OpenCode shared settings: `{ "mcp": { "name": { "type": "local"|"remote", ... } } }`.
+    /// OpenCode shared settings, V2 shape:
+    /// `{ "mcp": { "servers": { "name": { "type": "local"|"remote", ... } } } }`.
     /// Stdio → `type: local` with `command` as `[cmd, ...args]` and `environment`;
     /// HTTP → `type: remote` with `url` and optional Bearer via `{env:NAME}`.
-    OpenCodeJson { servers_key: &'static str },
+    OpenCodeJson {
+        container_key: &'static str,
+        servers_key: &'static str,
+    },
     /// Shared TOML settings file: `[mcp_servers.name]` tables (Codex).
     TomlTables { table_prefix: &'static str },
 }
@@ -117,7 +121,7 @@ pub trait Agent: Send + Sync {
     /// either the agent has no MCP support, or its config shape isn't safe
     /// to merge into yet. Override with `McpConfigFormat::Json` for a
     /// dedicated MCP file, `McpConfigFormat::OpenCodeJson` for OpenCode's
-    /// `mcp` object shape, or `McpConfigFormat::TomlTables` for a shared
+    /// `mcp.servers` object shape, or `McpConfigFormat::TomlTables` for a shared
     /// settings file where only `[mcp_servers.*]` is rewritten (Codex).
     /// Independent of `supported_scopes()`.
     fn mcp_target(&self, _scope: Scope, _project_root: &Path) -> Option<McpTarget> {

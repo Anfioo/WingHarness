@@ -85,6 +85,21 @@ export type RepoStatus = {
   clean: boolean;
 };
 
+/** One project branch discovered by initialization. */
+export type ProjectAdoption = {
+  id: string;
+  /** `adopted`, `created` or `skipped`. */
+  action: string;
+  /** Why the branch was skipped, or where its worktree lives. */
+  message: string;
+};
+
+/** The result of initialization: the main store plus adopted project branches. */
+export type InitOutcome = {
+  repo: RepoStatus;
+  projects: ProjectAdoption[];
+};
+
 export type ExcludedFile = {
   /** Asset-relative path, `/`-separated. */
   path: string;
@@ -252,6 +267,24 @@ export type ForkOutcome = {
   message: string;
 };
 
+/**
+ * The result of one project -> global merge (install-time or previewed by the
+ * preflight). A merge is a release: the project moves one patch version ahead,
+ * the main store receives the same version through a merge commit, and both
+ * stores end on `targetVersion`.
+ */
+export type MergeOutcome = {
+  kind: AssetKind;
+  id: string;
+  /** `created`, `updated`, `noop` or `skipped`. */
+  action: string;
+  /** The project version the merge started from. */
+  sourceVersion: string | null;
+  /** The version both stores carry after the merge. */
+  targetVersion: string | null;
+  message: string;
+};
+
 export type GlobalLocal = {
   schema: number;
   remote: string | null;
@@ -360,6 +393,20 @@ export type CommitSummary = {
   at: number;
 };
 
+/** One node of the store repository's commit graph. */
+export type GraphCommit = {
+  hash: string;
+  /** The seven-character abbreviation the history list shows. */
+  shortHash: string;
+  parents: string[];
+  author: string;
+  /** Unix seconds. */
+  timestamp: number;
+  /** `%D` decorations: `HEAD -> main`, `tag: v1.2.3`, `origin/main`, … */
+  refs: string[];
+  subject: string;
+};
+
 export type AssetDetail = {
   meta: AssetMeta;
   files: AssetFile[];
@@ -433,6 +480,8 @@ export type InstallPlan = {
   /** Reserved for future bundle/partial support; empty in this round. */
   partial: string[];
   targets: TargetAvailability[];
+  /** The cross-store merge a project -> global install would run. */
+  merge: MergeOutcome[];
 };
 
 export type SupportedAgentsOutcome = {
@@ -449,6 +498,8 @@ export type InstallOutcome = {
   blocked: BlockedFile[];
   needsConfirm: boolean;
   trust: TrustEntry | null;
+  /** The project -> global merges this install ran, one per selected asset. */
+  merge: MergeOutcome[];
 };
 
 export type UninstallOutcome = {
@@ -463,6 +514,20 @@ export type BlockedFile = {
   reason: string;
 };
 
+/** One branch a pull examined: the main store or a registered project store. */
+export type BranchPullOutcome = {
+  /** The branch name; the project id for a project store. */
+  branch: string;
+  /** `main` or `project`. */
+  scope: string;
+  /** `updated`, `up-to-date` or `skipped`. */
+  status: string;
+  /** The branch tip after the pull, when it could be read. */
+  head: string | null;
+  /** Why the branch was skipped, or a note about what happened. */
+  message: string | null;
+};
+
 export type SyncOutcome = {
   pulled: boolean;
   head: string | null;
@@ -470,6 +535,8 @@ export type SyncOutcome = {
   changed: AssetChange[];
   materialized: number;
   warnings: string[];
+  /** The main store first, then each registered project store. */
+  branches: BranchPullOutcome[];
 };
 
 export type ScheduleTick = {

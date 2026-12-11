@@ -10,6 +10,7 @@ pub mod config;
 pub mod discovery;
 pub mod editor;
 pub mod error;
+mod jsonc;
 pub mod materialize;
 pub mod mcp;
 pub mod model;

@@ -12,7 +12,7 @@ import {
   GitFork,
   RefreshCw,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
@@ -20,6 +20,7 @@ import {
   agentSyncPull,
   agentSyncPush,
   isAgentSyncError,
+  type InitOutcome,
   type SyncOutcome,
 } from "@/commands";
 import { ToneBadge, baseName, KindIcon } from "@/components/agent-sync/display";
@@ -44,6 +45,12 @@ const PULL_CHANGE_KEYS: Record<string, string> = {
   deleted: "agent-sync.pull.change.deleted",
 };
 
+const BRANCH_STATUS_KEYS: Record<string, string> = {
+  updated: "agent-sync.pull.branch.updated",
+  "up-to-date": "agent-sync.pull.branch.upToDate",
+  skipped: "agent-sync.pull.branch.skipped",
+};
+
 export function RepoStrip() {
   const { t } = useAppTranslation();
   const { status, activity, refreshAll } = useAgentSyncPage();
@@ -54,9 +61,25 @@ export function RepoStrip() {
   const [pushBusy, setPushBusy] = useState(false);
   const [pullOutcome, setPullOutcome] = useState<SyncOutcome | null>(null);
   const [pullOpen, setPullOpen] = useState(false);
+  const [initOutcome, setInitOutcome] = useState<InitOutcome | null>(null);
 
   const repo = status.data?.repo ?? null;
+  const hasRemote = repo?.remote != null;
   const busy = initializing || pulling || pushBusy;
+
+  // A disabled button swallows pointer events, so the tooltip hangs off a
+  // wrapper span instead of the button itself.
+  const withRemoteTooltip = (button: ReactNode) =>
+    hasRemote ? (
+      button
+    ) : (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex">{button}</span>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">{t("agent-sync.repo.noRemoteHint")}</TooltipContent>
+      </Tooltip>
+    );
 
   const showError = (cause: unknown) => {
     console.error("Agent-sync repository action failed:", cause);
@@ -67,8 +90,9 @@ export function RepoStrip() {
     setInitializing(true);
 
     try {
-      await agentSyncInit(initRemote.trim() === "" ? null : initRemote.trim());
+      const outcome = await agentSyncInit(initRemote.trim() === "" ? null : initRemote.trim());
       setInitRemote("");
+      setInitOutcome(outcome);
       refreshAll();
       toast.success(t("agent-sync.repo.initialized"));
     } catch (cause: unknown) {
@@ -85,7 +109,7 @@ export function RepoStrip() {
       const outcome = await agentSyncPull();
       refreshAll();
 
-      if (outcome.needsConfirm) {
+      if (outcome.needsConfirm || outcome.branches.length > 0) {
         setPullOutcome(outcome);
         setPullOpen(true);
       } else if (outcome.pulled) {
@@ -266,27 +290,114 @@ export function RepoStrip() {
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void handlePull()} disabled={busy}>
-            <CloudDownload className={pulling ? "animate-pulse" : undefined} />
-            {pulling ? t("agent-sync.repo.pulling") : t("agent-sync.repo.pull")}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => void handlePush()} disabled={busy}>
-            <CloudUpload className={pushBusy ? "animate-pulse" : undefined} />
-            {pushBusy ? t("agent-sync.repo.pushing") : t("agent-sync.repo.push")}
-          </Button>
+          {withRemoteTooltip(
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handlePull()}
+              disabled={busy || !hasRemote}
+            >
+              <CloudDownload className={pulling ? "animate-pulse" : undefined} />
+              {pulling ? t("agent-sync.repo.pulling") : t("agent-sync.repo.pull")}
+            </Button>
+          )}
+          {withRemoteTooltip(
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handlePush()}
+              disabled={busy || !hasRemote}
+            >
+              <CloudUpload className={pushBusy ? "animate-pulse" : undefined} />
+              {pushBusy ? t("agent-sync.repo.pushing") : t("agent-sync.repo.push")}
+            </Button>
+          )}
         </div>
       </section>
 
+      {initOutcome !== null && initOutcome.projects.length > 0 && (
+        <section className="bg-card shadow-soft shrink-0 space-y-2 rounded-lg border px-4 py-3">
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="text-sm font-semibold">{t("agent-sync.repo.adoptedTitle")}</h2>
+            <p className="text-muted-foreground text-xs">{t("agent-sync.repo.adoptedHint")}</p>
+          </div>
+          <ul className="border-border divide-border divide-y rounded-md border text-xs">
+            {initOutcome.projects.map((project) => (
+              <li key={project.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                <FolderGit2 className="text-muted-foreground size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate font-mono font-medium">{project.id}</span>
+                <ToneBadge tone={project.action === "skipped" ? "muted" : "emerald"}>
+                  {t(`agent-sync.repo.adoption.${project.action}`, {
+                    defaultValue: project.action,
+                  })}
+                </ToneBadge>
+                <span className="text-muted-foreground w-full text-[11px] break-words">
+                  {project.message}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <Dialog open={pullOpen} onOpenChange={setPullOpen}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{t("agent-sync.pull.title")}</DialogTitle>
-            <DialogDescription>{t("agent-sync.pull.needsConfirm")}</DialogDescription>
+            <DialogDescription>
+              {pullOutcome?.needsConfirm
+                ? t("agent-sync.pull.needsConfirm")
+                : t("agent-sync.pull.resultHint")}
+            </DialogDescription>
           </DialogHeader>
+
+          {pullOutcome !== null && pullOutcome.branches.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-medium">{t("agent-sync.pull.branches")}</h3>
+              <ul className="border-border divide-border divide-y rounded-md border text-xs">
+                {pullOutcome.branches.map((branch) => (
+                  <li
+                    key={`${branch.scope}:${branch.branch}`}
+                    className="flex flex-wrap items-center gap-2 px-3 py-2"
+                  >
+                    <GitBranch className="text-muted-foreground size-3.5 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate font-mono font-medium">
+                      {branch.branch}
+                    </span>
+                    <span className="text-muted-foreground text-[11px]">
+                      {t(`agent-sync.pull.scope.${branch.scope}`, {
+                        defaultValue: branch.scope,
+                      })}
+                    </span>
+                    <ToneBadge
+                      tone={
+                        branch.status === "updated"
+                          ? "emerald"
+                          : branch.status === "skipped"
+                            ? "amber"
+                            : "muted"
+                      }
+                    >
+                      {t(BRANCH_STATUS_KEYS[branch.status] ?? branch.status, {
+                        defaultValue: branch.status,
+                      })}
+                    </ToneBadge>
+                    {branch.message && (
+                      <span className="text-muted-foreground w-full text-[11px] break-words">
+                        {branch.message}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {pullOutcome !== null && pullOutcome.changed.length > 0 && (
             <div className="space-y-3">
-              <p className="text-muted-foreground text-xs">{t("agent-sync.pull.confirmHint")}</p>
+              {pullOutcome.needsConfirm && (
+                <p className="text-muted-foreground text-xs">{t("agent-sync.pull.confirmHint")}</p>
+              )}
               <ul className="border-border divide-border divide-y rounded-md border text-xs">
                 {pullOutcome.changed.map((change) => (
                   <li
@@ -301,6 +412,19 @@ export function RepoStrip() {
                         ? t(PULL_CHANGE_KEYS[change.change])
                         : change.change}
                     </ToneBadge>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {pullOutcome !== null && pullOutcome.warnings.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-medium">{t("agent-sync.pull.warnings")}</h3>
+              <ul className="text-muted-foreground space-y-1 text-xs">
+                {pullOutcome.warnings.map((warning, index) => (
+                  <li key={index} className="break-words">
+                    — {warning}
                   </li>
                 ))}
               </ul>

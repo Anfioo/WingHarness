@@ -3,8 +3,9 @@
 The AI config sync page keeps this machine's AI tool assets — skills, MCP
 server definitions and subagents — in one git repository, and installs assets
 from that repository into the agent tools installed here. The page is at
-`/ai-config` (sidebar: **AI config sync**) and has six tabs: **Assets**,
-**Install**, **Projects**, **Decision**, **Installed** and **Check report**.
+`/ai-config` (sidebar: **AI config sync**) and has eight tabs: **Assets**,
+**Install**, **Projects**, **Project assets**, **Decision**, **Installed**,
+**Check report** and **History**.
 
 The assets tab is a workspace: a searchable asset list on the left and an
 inspector on the right. The inspector carries the publish, install and
@@ -14,6 +15,42 @@ source's assets, reviews the preflight plan and installs; its selection
 survives switching tabs. The decision tab uses the same list/inspector layout for scan
 candidates. The **Project assets** tab is the same workspace over one project
 store, and its status card adds the project branch's push action.
+
+The **History** tab draws the repository as a board: one column per history,
+one card per asset path. The backend returns a flat `git log --all --date-order`
+list; the tab finds each history's origin — the main store plus one per project
+branch — and gives each one a column, HEAD first. A column starts at its origin
+(the initialization commit, or the oldest commit when there is none) and then
+carries one card per asset path, sorted by kind and id. A card is that path's
+chain, oldest first: metadata, supported-agents edits, releases, forks and
+merges. Commits that speak about no asset go to an **Other commits** card, and a
+column whose commits are all filtered away says so.
+
+A fork or merge is joined to the release it copied: the tab resolves the commit's
+source relation to the source branch's release of the same version and draws a
+dashed wire from that release to the fork, its stroke blending the source
+history's colour into the fork's. The wire is measured from the rendered cards,
+not computed from the model, so a card's real height is always the anchor. When
+the source commit is not in the loaded log, the wire becomes a red dashed stub
+from the column's edge, the node carries a warning icon and the column a red
+border; the footer counts the unresolved sources. Hiding a branch removes its
+column and every wire that touches it.
+
+The toolbar searches subjects, ids, hashes, authors and refs, filters by kind,
+hides metadata-only commits and shows how many commits survive. The branch chips
+toggle each history's column — hiding every column shows an explicit empty
+state. The path select highlights one asset path across every branch, and
+clicking any node does the same while showing that commit in the footer; a
+second click clears both. The fork-lines switch hides the wires, and the
+endpoint switch attaches them to the version nodes or to the path cards. The
+footer shows the selected commit's full hash (copyable), subject, author,
+absolute and relative time, parents, refs and related commits. A related commit
+chip clears the filters, unhides the branch, scrolls the board to the target and
+flashes it. With nothing selected, the footer summarises the visible branches,
+paths, drawn lines and warnings. The header legend names the event markers and
+the missing-source warning. Nothing checks out, reverts or cherry-picks. An
+uninitialized repository, an empty one, a load failure and a single-commit
+repository each get their own state.
 
 File rows are previewable in both places. An asset's file row opens a dialog
 with the file content and its committed diff; a decision candidate's change or
@@ -26,8 +63,9 @@ one registered project, and the **target** is the global agent directories or
 one registered project. Every combination is allowed. The project tab maintains
 a machine-local registry (`id`, `name`, `root`); the project id is immutable and
 is recorded on every target and ledger entry. Saving a project creates its own
-store — a worktree on a project branch — before the registry record is written,
-while pulling only follows global targets.
+store — a worktree on a project branch — before the registry record is written.
+Pull fast-forwards the main store and every registered project worktree, but
+only the main store's installed assets are followed.
 
 ## Repository
 
@@ -78,9 +116,25 @@ does not add a third "state" commit.
 **Initialize** clones the given remote, or creates a local repository when the
 field is empty. A cloned v2 repository is reused as-is; `remote` is recorded in
 `global.local.json` either way. The remote is optional: it is only a backup or
-sync target. Initialization pushes the first commit when a remote is configured,
-but nothing else does — every later publish, import, fork and merge stays local
-until the user presses **Push**.
+sync target. A filesystem path is a valid remote as well as an https, ssh or git
+URL, so a store can sync through a folder or a network share. Initialization
+pushes the first commit when a remote is configured, but nothing else does —
+every later publish, import, fork and merge stays local until the user presses
+**Push**. With no remote, Push and Pull are disabled and a pull is a no-op; the
+local workflow — publish, install, fork and merge — works end to end.
+
+A clone fetches every remote branch but checks out only the default branch.
+Initialization therefore takes over each project branch: a branch whose tip
+carries the schema 2 marker and `.gitattributes`, and whose name is a valid
+project id, gets a local branch `<id>` tracking `origin/<id>` and a worktree at
+`<data dir>/agent-sync/repo-<id>`. The registry records it with an empty `root`
+— **Not bound** — so the store is immediately browsable while the user still has
+to pick the real project folder. A branch that was already adopted is reused, so
+a repeated initialization changes nothing. The result reports every discovered
+project branch as `adopted`, `created` (a local branch already existed without a
+worktree) or `skipped` (with the reason: an invalid id, a directory that is not
+a store, or a branch checked out elsewhere). A branch that is not a project
+store is not listed at all, and a local-only repository has no project branches.
 
 ### Scan
 
@@ -98,6 +152,23 @@ The source bytes are copied verbatim on import; nothing is re-rendered.
   imported.
 - MCP: the server entries of the agent tool's own configuration file; each
   server becomes one `mcp/<id>.toml`.
+
+OpenCode is the one agent with a JSONC config. Its shared file is
+`<project>/opencode.jsonc` (falling back to `opencode.json`, then
+`.opencode/opencode.jsonc`, then `.opencode/opencode.json`) for a project, and
+`$XDG_CONFIG_HOME/opencode/opencode.jsonc` (or `opencode.json`) globally. This
+matches `opencode mcp add`: the project root wins over `.opencode/`, `.jsonc`
+wins over `.json` within a directory, and when none exists the engine creates
+the root `<project>/opencode.json`. Servers live under `mcp.servers`, each as
+`{ "type": "local", "command": [cmd, ...args], "environment": { ... } }` (or
+`type: "remote"` with a `url`), with the command array written multi-line.
+Reads accept `//` and `/* */` comments and trailing commas. A write rewrites
+`mcp.servers` entry by entry, so unchanged entries keep their exact bytes and
+every comment — around `mcp`, inside `servers`, and between entries — plus
+`mcp`'s other keys (`timeout`, …), indentation and key order survive. The same
+tolerant parser is used for every JSON config; only OpenCode's files are
+spliced this way, and a document whose structure cannot be followed falls back
+to a pretty-printed rewrite.
 
 There is no separate draft area and no `.skillignore`. One app-side evaluator
 decides the publishable set for scan, check and publish:
@@ -241,10 +312,22 @@ asset commit, so nothing is left behind.
 
 ### Install
 
-Installing is a two-step flow: first choose exactly **one agent**, the
-**source** (the main store or one registered project) and the **target** (the
-global agent directories or one registered project); then choose the source's
-assets and review the preflight plan. The selection survives switching tabs.
+Installing is a three-step flow over one card layout, with a stepper in the
+header: **Setup** chooses exactly **one agent** and the **source** (the main
+store or one registered project) and the **target** (the global agent
+directories or one registered project); **Assets** chooses the source's assets;
+**Preflight** reviews the plan and installs. The selection survives switching
+tabs. A step already reached stays clickable after going back; a step not yet
+reached cannot be skipped. Changing the source clears the selection and returns
+the stepper to Setup.
+
+The source and target are picked through two selectable cards, **Global** and
+**Project**. A selected card shows its store: the library path, the branch, the
+HEAD commit and whether the working tree is clean. The Global card reads the
+main repository's status; a Project card reads that project's own store
+(`repo-<projectId>`) and says so when the store does not exist yet. A project
+with an empty `root` is listed as **Not bound** and cannot be selected; binding
+its folder in the projects tab makes it usable without touching the store.
 
 Any source/target combination is allowed. A same-store install (global →
 global, project X → X) only materializes. A cross-store install first copies the
@@ -254,8 +337,15 @@ asset and then materializes it from the target store:
   `fork[main](<type>/<id>): v<version>`;
 - project A → project B: fork from A into B and commit
   `fork[A](<type>/<id>): v<version>`;
-- project → global: merge into the main store and commit
-  `merge[<project>](<type>/<id>): v<version>`.
+- project → global: merge into the main store as a release — the project bumps
+  one patch version, the main store commits `merge[<project>](<type>/<id>):
+  v<version>` with that version, and the project records it as its base.
+
+The cross-store action is labelled on the preflight — **Fork** when the target
+is a project, **Merge** when it is the main store — and the primary button
+carries the same label instead of **Install**/**Update**. The merge preview
+lists each asset with its action and its version change (`v3 → v4`), read from
+the same decision the install takes.
 
 The source asset must be `ready` and published (`version != 0.0.0`). A missing
 target is created. When the target already carries the same content the copy is
@@ -264,23 +354,29 @@ overwritten; a target that advanced (a local project publish) or has local
 changes is refused instead of silently overwritten. A skipped fork or merge is
 an install error, not a warning. Forked project metadata records
 `baseGlobalVersion = source version`; merged main metadata clears it
-(`baseGlobalVersion = null`) and keeps the source version.
+(`baseGlobalVersion = null`).
 
 The preflight reads the asset's **source** store, so the first global → project
 install shows the asset even though the project store does not carry it yet. The
 plan reports, per asset, whether the chosen agent can install it. The asset list
-greys a rejected row and shows the engine's reason in a badge popover (not in
+greys a rejected row and shows the engine's reason inline under the row (not in
 `supportedAgents`, an unsupported scope, an unsupported MCP transport, an
 attachment rule, and so on); a row that is not ready is disabled with its
-state. Only a selectable row can be checked.
+state. Each row also shows the asset's `supportedAgents` — for a project source
+from its summary, for the global store from the availability plan, which the
+engine answers for every agent. The list has a search box, a select-all
+checkbox, and a footer with the selected count and **Back** / **Next**. Only a
+selectable row can be checked.
 
 Every planned write carries an action — `create`, `update` or `noop` — computed
 from the target file's current bytes (and, for a managed region, its current
-marker block). The preflight shows only `create`/`update` writes, grouped by
-target agent and directory; when the whole selection is already up to date it
-says that nothing needs writing. An asset already recorded in the ledger shows
-**Update** (and an "Update preflight" title) instead of **Install**. MCP server
-objects keep their own `create`/`update`/`noop` action.
+marker block). The preflight opens with a summary bar (source → target, the
+agent, the asset count, the file count and the cross-store action) and lists
+every planned write with its action badge, grouped by target agent and
+directory; a `noop` row is muted. When the whole selection is already up to
+date it says that nothing needs writing. An asset already recorded in the
+ledger shows **Update** instead of **Install**. MCP server objects keep their
+own `create`/`update`/`noop` action.
 
 **Install** materializes an asset per target:
 
@@ -296,7 +392,7 @@ objects keep their own `create`/`update`/`noop` action.
   entry, no ledger target, no false "installed";
 - a managed region (`.cursorrules`, a legacy rules file) is planned as the
   union of the assets already installed into that `(agent, scope, project,
-  file)` plus the new selection. Installing C after A+B rewrites A+B+C; every
+file)` plus the new selection. Installing C after A+B rewrites A+B+C; every
   contributor's ledger digest follows the merged region.
 
 `meta.supportedAgents` (empty = all) is the first filter, followed by the
@@ -355,6 +451,12 @@ store's history.
   without a worktree, and a `repo-<projectId>` directory that is not a valid
   schema 2 store are all explicit errors; the app never guesses or repairs them.
 - An existing valid store is reused; nothing is deleted or recreated.
+- An adopted project starts unbound: its registry record carries an empty
+  `root`. Its store — assets, commits and status — is still browsable, but the
+  project cannot be an install target or a project-scan source until **Bind
+  project folder** records a root. Binding only writes the `root`; it never
+  creates, rebuilds or moves the store. A project added by hand still creates
+  its store when it is saved.
 
 **Forking** copies each selected asset's publishable files from the source
 store into the target project store and commits **once**, as
@@ -381,18 +483,28 @@ The fork commit stays local (`pushed: false`). Uploading the project branch is
 the explicit **Push** action on the project card; a fork never talks to the
 remote.
 
-**Merging** copies a project-store asset back into the main store and commits
-`merge[<projectId>](<type>/<id>): v<version>`. The main store may be overwritten
-only while its version still equals the source's `baseGlobalVersion`; a main
-store that moved on, or one with local changes, is refused. A missing main asset
-is created, and identical content is a `noop`. The merged main metadata clears
-`baseGlobalVersion` (`null`) and keeps the source version. The merge commit
-stays local, exactly like a fork; only the explicit **Push** uploads. Merging
-is what a project → global install runs before materializing the global target.
-After a successful merge the project copy records the merged version as its new
-`baseGlobalVersion` and commits it as `meta(<type>/<id>): base v<version>`, so
-the next project publish can merge again instead of tripping the "main moved
-on" rule.
+**Merging** is a release, not a copy: the project and the main store end on
+the same version. The main store may be overwritten only while its version
+still equals the source's `baseGlobalVersion`; a main store that moved on, or
+one with local changes, is refused. A missing main asset is created at the
+source version without a bump, and identical content is a `noop` that writes
+nothing and bumps nothing. Otherwise a merge makes three commits:
+
+1. the project bumps the asset one patch version with unchanged content and
+   commits `meta(<type>/<id>): v<old> -> v<new>`;
+2. the main store receives that version and its files through one merge commit,
+   `merge[<projectId>](<type>/<id>): v<new>`, with `baseGlobalVersion` cleared;
+3. the project records the merged version as its new `baseGlobalVersion` and
+   commits `meta(<type>/<id>): base v<new>`.
+
+The metadata is written before the content is copied, and a failure while
+updating the main store restores the paths it touched, so a retry never starts
+from a half-applied asset. The merge commit stays local, exactly like a fork;
+only the explicit **Push** uploads. Merging is what a project → global install
+runs before materializing the global target. Because the project records the
+merged version as its base, the next project publish can merge again instead of
+tripping the "main moved on" rule. The install outcome reports the merge
+action, the source version and the version both stores now carry.
 
 Project-scoped materialization is isolated per project: the manifests and
 staging snapshots live under `<data dir>/agent-sync/state/projects/<projectId>/`
@@ -404,7 +516,8 @@ wrote the file.
 The **Project assets** tab shows one project at a time. Its status card carries
 the worktree path, the branch, HEAD, whether the worktree is clean, how many
 commits are not pushed yet, and a **Push** button for the project branch; with
-no remote the card says the branch stays local. Below it is the same workspace
+no remote the button is disabled and its tooltip explains that the branch stays
+local. Below it is the same workspace
 the global assets tab uses, over the project store: search and kind filters,
 the inspector's publish (the normal two-commit publish with the project store
 as the root and `<state>/projects/<projectId>/` as its staging root), install
@@ -450,8 +563,20 @@ rest of the shared config file is untouched.
 
 ### Pull and schedule
 
-**Pull** fetches the repository, scans every changed file of the installed
-assets, and materializes only when the trust record still matches. An incoming
+**Pull** fetches every branch of the remote. The main store is fast-forwarded
+and its installed assets are followed as before. Every registered project
+store — bound or not — is then fast-forwarded to `origin/<projectId>` when its
+worktree is clean and its branch tracks the remote. A dirty worktree or a branch
+that diverged from the remote is skipped and reported with its reason; the app
+never resets, rebases or force-merges it. Pull never pushes, and a project
+branch still reaches the remote only through the explicit **Push**. The result
+dialog lists each branch as updated, already up to date or skipped. With no
+remote, pull is a no-op and the main Push/Pull buttons and the project Push
+button are disabled with a tooltip; the schedule runs through the same path and
+also does nothing.
+
+It scans every changed file of the installed assets, and materializes only when
+the trust record still matches. An incoming
 commit with a new remote/commit pair returns `needs_confirm` and only updates
 the repository; the user confirms through the install tab, which writes the
 changes with a fresh trust entry. A pull rewrites the ledger entry of each asset
@@ -525,14 +650,15 @@ this asset come from" without rescanning to rediscover it.
 `global.local.json` is machine-local and is never committed. It is written
 atomically and only accepts schema 3; a missing file falls back to the defaults,
 while a present file that cannot be parsed (including an older shape or schema
-1) is reported as an error and left in place, never silently defaulted or
-migrated. Its `projects` list is the registry the project tab edits; each record
-carries the project `branch` and, once the store exists, its `worktreePath`.
-Each registered project also gets a record at
-`<data dir>/agent-sync/projects/<id>.local.json` with its immutable id and
-root; nothing is written into the project directory until an install actually
-targets it. Removing a project deletes that record but leaves the project's
-files, worktree and branch alone (TODO).
+
+1. is reported as an error and left in place, never silently defaulted or
+   migrated. Its `projects` list is the registry the project tab edits; each record
+   carries the project `branch` and, once the store exists, its `worktreePath`.
+   Each registered project also gets a record at
+   `<data dir>/agent-sync/projects/<id>.local.json` with its immutable id and
+   root; nothing is written into the project directory until an install actually
+   targets it. Removing a project deletes that record but leaves the project's
+   files, worktree and branch alone (TODO).
 
 ## Security
 

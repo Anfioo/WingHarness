@@ -15,6 +15,8 @@ import type {
   AssetSummary,
   CheckReport,
   ForkOutcome,
+  GraphCommit,
+  InitOutcome,
   InstallOutcome,
   InstallPlan,
   InstallRequest,
@@ -24,7 +26,6 @@ import type {
   PublishOutcome,
   PublishRequest,
   PushOutcome,
-  RepoStatus,
   ScanDecision,
   ScanImportOutcome,
   ScanIndex,
@@ -47,9 +48,16 @@ export function agentSyncStatus(): Promise<AgentSyncStatus> {
   return invokeCommand<Record<string, never>, AgentSyncStatus>("agent_sync_status", {});
 }
 
-/** Initializes or clones the global repository. */
-export function agentSyncInit(remote: string | null): Promise<RepoStatus> {
-  return invokeCommand<{ remote: string | null }, RepoStatus>("agent_sync_init", { remote });
+/** The store repository's commit graph, newest first. Read-only. */
+export function agentSyncHistory(limit?: number): Promise<GraphCommit[]> {
+  return invokeCommand<{ limit: number | null }, GraphCommit[]>("agent_sync_history", {
+    limit: limit ?? null,
+  });
+}
+
+/** Initializes or clones the global repository and adopts its project branches. */
+export function agentSyncInit(remote: string | null): Promise<InitOutcome> {
+  return invokeCommand<{ remote: string | null }, InitOutcome>("agent_sync_init", { remote });
 }
 
 /** Scans this machine into the local index; the repository is not written. */
@@ -147,6 +155,14 @@ export function agentSyncProjectSave(project: ProjectRecord): Promise<ProjectRec
 /** Removes one project from the registry; installed targets are untouched. */
 export function agentSyncProjectRemove(id: string): Promise<void> {
   return invokeCommand<{ id: string }, void>("agent_sync_project_remove", { id });
+}
+
+/** Binds a registered project to a folder without rebuilding its store. */
+export function agentSyncProjectBind(id: string, root: string): Promise<ProjectRecord> {
+  return invokeCommand<{ id: string; root: string }, ProjectRecord>("agent_sync_project_bind", {
+    id,
+    root,
+  });
 }
 
 /** The project store's status card: path, branch, HEAD, cleanliness, ahead. */

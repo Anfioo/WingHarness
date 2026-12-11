@@ -801,17 +801,20 @@ AGENTMEMORY_URL = "http://localhost:3111"
     let opencode = home.path().join(".config/opencode");
     fs::create_dir_all(&opencode).unwrap();
     fs::write(
-        opencode.join("opencode.json"),
-        serde_json::to_string_pretty(&serde_json::json!({
-            "mcp": {
-                "agentmemory": {
-                    "type": "local",
-                    "command": ["cmd", "/c", "npx", "-y", "@agentmemory/mcp"],
-                    "enabled": true
-                }
-            }
-        }))
-        .unwrap(),
+        opencode.join("opencode.jsonc"),
+        r#"{
+  // OpenCode's config is JSONC.
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "agentmemory": {
+        "type": "local",
+        "command": ["cmd", "/c", "npx", "-y", "@agentmemory/mcp"],
+        "enabled": true,
+      },
+    },
+  },
+}"#,
     )
     .unwrap();
 

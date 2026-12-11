@@ -16,14 +16,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use agent_sync_core::assets::{
     self, AgentSyncError, AgentSyncErrorCode, AgentSyncStatus, AssetDetail, AssetKind,
-    AssetSummary, CheckReport, ForkOutcome, GlobalLocal, GlobalSourceMapEntry, InstallMapEntry,
-    InstallOutcome, InstallPlan, InstallRequest, InstallSourceRequest, InstallTargetRequest,
-    InstalledSelection, ProjectAssetSummary, ProjectRecord, ProjectStoreStatus, PublishOutcome,
-    PublishRequest,
-    PushOutcome, RepoStatus, ScanDecision, ScanImportOutcome, ScanIndex, ScheduleSettings,
-    SupportedAgentsOutcome, SyncOutcome, UninstallOutcome, UninstallRequest,
+    AssetSummary, CheckReport, ForkOutcome, GlobalLocal, GlobalSourceMapEntry, InitOutcome,
+    InstallMapEntry, InstallOutcome, InstallPlan, InstallRequest, InstallSourceRequest,
+    InstallTargetRequest, InstalledSelection, MergeOutcome, ProjectAssetSummary, ProjectRecord,
+    ProjectStoreStatus, PublishOutcome, PublishRequest, PushOutcome, ScanDecision,
+    ScanImportOutcome, ScanIndex, ScheduleSettings, SupportedAgentsOutcome, SyncOutcome,
+    UninstallOutcome, UninstallRequest,
 };
 use agent_sync_core::model::{AgentId, Scope};
+use agent_sync_core::store::git::GraphCommit;
 use serde::Serialize;
 use tauri::{Emitter, State};
 
@@ -293,7 +294,7 @@ fn status_impl(dir: &Path) -> Result<AgentSyncStatus, AgentSyncError> {
     })
 }
 
-fn init_impl(dir: &Path, remote: Option<&str>) -> Result<RepoStatus, AgentSyncError> {
+fn init_impl(dir: &Path, remote: Option<&str>) -> Result<InitOutcome, AgentSyncError> {
     let store = store_root(dir);
     let status = assets::repo::init(&store, remote)?;
     let mut global = load_global(dir)?;
@@ -301,14 +302,86 @@ fn init_impl(dir: &Path, remote: Option<&str>) -> Result<RepoStatus, AgentSyncEr
     if status.remote.is_some() {
         global.remote = status.remote.clone();
     }
+
+    // A normal clone brings every project branch along as `origin/<id>`, but
+    // checks out only the default branch. Take the project branches over into
+    // local worktrees so the projects tab lists them without an extra step. A
+    // local repository has no remote and therefore nothing to adopt.
+    let projects = if status.initialized && status.remote.is_some() {
+        assets::project::adopt_project_branches(&store, dir)?
+    } else {
+        Vec::new()
+    };
+    for adoption in &projects {
+        if adoption.action == "skipped" {
+            continue;
+        }
+        let worktree = assets::project::store_path(dir, &adoption.id);
+        let now = unix_now();
+        let root = match global
+            .projects
+            .iter_mut()
+            .find(|project| project.id == adoption.id)
+        {
+            Some(existing) => {
+                // An already-bound project keeps its root and name; adoption
+                // only refreshes where its store lives.
+                existing.branch = adoption.id.clone();
+                existing.worktree_path = worktree.display().to_string();
+                existing.updated_at = now;
+                existing.root.clone()
+            }
+            None => {
+                global.projects.push(ProjectRecord {
+                    id: adoption.id.clone(),
+                    name: adoption.id.clone(),
+                    // Empty root means "not bound": the user picks the real
+                    // project folder later; the store already exists.
+                    root: String::new(),
+                    branch: adoption.id.clone(),
+                    worktree_path: worktree.display().to_string(),
+                    updated_at: now,
+                });
+                String::new()
+            }
+        };
+        let project_local = dir
+            .join("projects")
+            .join(format!("{}.local.json", adoption.id));
+        let mut project_state = assets::local::read_project(&project_local)?;
+        project_state.project_id = adoption.id.clone();
+        project_state.project_root = root;
+        assets::local::write_project_record_atomic(&project_local, &project_state)?;
+    }
+
     save_global(dir, &global)?;
-    Ok(status)
+    Ok(InitOutcome {
+        repo: status,
+        projects,
+    })
 }
 
 fn assets_impl(dir: &Path) -> Result<Vec<AssetSummary>, AgentSyncError> {
     // An import writes working-tree metadata at `0.0.0`, so the list derives
     // the unpublished state from the metadata itself instead of counting drafts.
     assets::meta::list_summaries(&store_root(dir))
+}
+
+/// The global store's commit graph, newest first by commit date. Read-only.
+fn history_impl(dir: &Path, limit: usize) -> Result<Vec<GraphCommit>, AgentSyncError> {
+    let store = store_root(dir);
+    if !store.join(".git").exists() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::RepoNotInitialized,
+            "the repository has not been initialized yet",
+        ));
+    }
+    agent_sync_core::store::git::log_graph(&store, limit).map_err(|error| {
+        AgentSyncError::new(
+            AgentSyncErrorCode::Internal,
+            format!("cannot read the repository history: {error}"),
+        )
+    })
 }
 
 /// Run the scan and record where each asset was found in the machine-local
@@ -376,23 +449,11 @@ fn publish_impl(dir: &Path, request: &PublishRequest) -> Result<PublishOutcome, 
 
 fn pull_impl(dir: &Path) -> Result<SyncOutcome, AgentSyncError> {
     let store = store_root(dir);
-    let status = assets::repo::open(&store)?;
     let mut local = load_global(dir)?;
-    // A local-only repository has nothing to fetch; `Store::pull` treats a
-    // missing remote as a configuration error, which is not what the page's
-    // Pull button means before a remote is set.
-    if status.remote.is_none() {
-        return Ok(SyncOutcome {
-            pulled: false,
-            head: status.head,
-            needs_confirm: false,
-            changed: Vec::new(),
-            materialized: 0,
-            warnings: Vec::new(),
-        });
-    }
     let selection = local.installed.clone();
     let targets = local.install_targets.clone();
+    // The engine owns the no-remote rule: a local-only store has nothing to
+    // fetch, and the same call is what the schedule loop runs.
     assets::sync::pull_and_follow(&store, &state_root(dir), &mut local, &selection, &targets)
 }
 
@@ -431,13 +492,7 @@ fn resolve_install_target(
                         format!("unknown project {id:?}; add it in the project tab first"),
                     )
                 })?;
-            let root = PathBuf::from(&project.root);
-            if !root.is_dir() {
-                return Err(AgentSyncError::new(
-                    AgentSyncErrorCode::InvalidInput,
-                    format!("the project root {} does not exist", root.display()),
-                ));
-            }
+            let root = bound_project_root(project)?;
             Ok((Some(root), Some(project.id.clone())))
         }
         other => Err(AgentSyncError::new(
@@ -448,27 +503,55 @@ fn resolve_install_target(
 }
 
 /// Resolve a registered project by id. The id must be a valid project store
-/// branch name; the root must exist on this machine.
-fn resolve_project<'a>(
+/// branch name.
+fn project_record<'a>(
     local: &'a GlobalLocal,
     project_id: &str,
-) -> Result<(&'a ProjectRecord, PathBuf), AgentSyncError> {
+) -> Result<&'a ProjectRecord, AgentSyncError> {
     assets::project::validate_project_id(project_id)?;
-    let project = local.projects.iter().find(|project| project.id == project_id).ok_or_else(
-        || {
+    local
+        .projects
+        .iter()
+        .find(|project| project.id == project_id)
+        .ok_or_else(|| {
             AgentSyncError::new(
                 AgentSyncErrorCode::InvalidInput,
                 format!("unknown project {project_id:?}; add it in the project tab first"),
             )
-        },
-    )?;
-    let root = PathBuf::from(&project.root);
+        })
+}
+
+/// The root of a bound project. An unbound project (empty root) has a store
+/// but no project folder, so anything that reads project-level directories is
+/// refused with a clear message.
+fn bound_project_root(project: &ProjectRecord) -> Result<PathBuf, AgentSyncError> {
+    let trimmed = project.root.trim();
+    if trimmed.is_empty() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!(
+                "the project {:?} is not bound yet; bind a project folder in the projects tab first",
+                project.id
+            ),
+        ));
+    }
+    let root = PathBuf::from(trimmed);
     if !root.is_dir() {
         return Err(AgentSyncError::new(
             AgentSyncErrorCode::InvalidInput,
             format!("the project root {} does not exist", root.display()),
         ));
     }
+    Ok(root)
+}
+
+/// Resolve a registered, bound project by id.
+fn resolve_project<'a>(
+    local: &'a GlobalLocal,
+    project_id: &str,
+) -> Result<(&'a ProjectRecord, PathBuf), AgentSyncError> {
+    let project = project_record(local, project_id)?;
+    let root = bound_project_root(project)?;
     Ok((project, root))
 }
 
@@ -510,7 +593,9 @@ fn resolve_install_source(
                         "a project source needs a projectId",
                     )
                 })?;
-            resolve_project(local, id)?;
+            // A source is read from its store; an unbound project still has
+            // one, so browsing/forking does not require a bound root.
+            project_record(local, id)?;
             Ok(ResolvedSource {
                 store: require_project_store(dir, id)?,
                 scope: "project".to_string(),
@@ -552,6 +637,19 @@ fn require_cross_store(outcomes: Vec<ForkOutcome>) -> Result<(), AgentSyncError>
     Ok(())
 }
 
+/// The merge counterpart of [`require_cross_store`].
+fn require_cross_store_merge(outcomes: &[MergeOutcome]) -> Result<(), AgentSyncError> {
+    for outcome in outcomes {
+        if outcome.action == "skipped" {
+            return Err(AgentSyncError::new(
+                AgentSyncErrorCode::InvalidInput,
+                outcome.message.clone(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn plan_impl(dir: &Path, request: &InstallRequest) -> Result<InstallPlan, AgentSyncError> {
     let local = load_global(dir)?;
     let source = resolve_install_source(dir, &local, request.source.as_ref())?;
@@ -560,7 +658,7 @@ fn plan_impl(dir: &Path, request: &InstallRequest) -> Result<InstallPlan, AgentS
     // The preflight reads the asset from its source store, not the target
     // store: a global asset that has not been forked into the project yet
     // would otherwise look missing.
-    assets::install::plan_install_with_ledger(
+    let mut plan = assets::install::plan_install_with_ledger(
         &source.store,
         &state_root(dir),
         &request.selection,
@@ -568,7 +666,15 @@ fn plan_impl(dir: &Path, request: &InstallRequest) -> Result<InstallPlan, AgentS
         project_root.as_deref(),
         &local.install_map,
         project_id.as_deref(),
-    )
+    )?;
+    // A project -> global install first merges the project copies into the main
+    // store; the preflight reports the same action and versions the install
+    // will produce.
+    let main = store_root(dir);
+    if project_id.is_none() && source.store != main {
+        plan.merge = assets::project::preview_merges(&source.store, &main, &request.selection)?;
+    }
+    Ok(plan)
 }
 
 fn install_impl(dir: &Path, request: &InstallRequest) -> Result<InstallOutcome, AgentSyncError> {
@@ -596,15 +702,16 @@ fn install_impl(dir: &Path, request: &InstallRequest) -> Result<InstallOutcome, 
     // Copy across stores first: project -> global merges into the main store,
     // anything -> project forks into the target project store. A same-store
     // install writes no commit.
+    let mut merges = Vec::new();
     if source.store != target_store {
         if project_id.is_none() {
-            let outcomes = assets::project::merge_assets(
+            merges = assets::project::merge_assets(
                 &source.store,
                 &main,
                 &request.selection,
                 &source.project_id,
             )?;
-            require_cross_store(outcomes)?;
+            require_cross_store_merge(&merges)?;
         } else {
             let label = if source.scope == "global" {
                 "main".to_string()
@@ -650,6 +757,9 @@ fn install_impl(dir: &Path, request: &InstallRequest) -> Result<InstallOutcome, 
         &source.project_id,
         request.trust.as_ref(),
     )?;
+    // The merge commits happened before the trust gate; report them so the
+    // install page can show the action and the version both stores now carry.
+    outcome.merge = merges;
 
     // `apply_install` maintains `install_map` but not `installed`; the ledger
     // is a union so an asset installed earlier and not selected this time is
@@ -840,13 +950,60 @@ fn project_remove_impl(dir: &Path, id: &str) -> Result<(), AgentSyncError> {
     Ok(())
 }
 
+/// Bind a project folder to a registered project.
+///
+/// Binding only records the root. The project store already exists — it was
+/// adopted from a remote branch at initialization, or created when the project
+/// was saved — so nothing is created, rebuilt or moved here.
+fn project_bind_impl(dir: &Path, id: &str, root: &str) -> Result<ProjectRecord, AgentSyncError> {
+    assets::project::validate_project_id(id)?;
+    let root = root.trim();
+    if root.is_empty() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            "a project needs a root directory",
+        ));
+    }
+    let path = Path::new(root);
+    if !path.is_dir() {
+        return Err(AgentSyncError::new(
+            AgentSyncErrorCode::InvalidInput,
+            format!("the project root {root} does not exist"),
+        ));
+    }
+
+    let mut local = load_global(dir)?;
+    let record = local
+        .projects
+        .iter_mut()
+        .find(|project| project.id == id)
+        .ok_or_else(|| {
+            AgentSyncError::new(
+                AgentSyncErrorCode::InvalidInput,
+                format!("unknown project {id:?}; add it in the project tab first"),
+            )
+        })?;
+    record.root = root.to_string();
+    record.updated_at = unix_now();
+    let record = record.clone();
+    save_global(dir, &local)?;
+
+    let project_local = dir.join("projects").join(format!("{id}.local.json"));
+    let mut project_state = assets::local::read_project(&project_local)?;
+    project_state.project_id = record.id.clone();
+    project_state.project_root = record.root.clone();
+    assets::local::write_project_record_atomic(&project_local, &project_state)?;
+
+    Ok(record)
+}
+
 /// The project store status card of the project assets section.
 fn project_store_status_impl(
     dir: &Path,
     project_id: &str,
 ) -> Result<ProjectStoreStatus, AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     assets::project::project_status(&project_store_root(dir, project_id), project_id)
 }
 
@@ -856,7 +1013,7 @@ fn project_assets_impl(
     project_id: &str,
 ) -> Result<Vec<ProjectAssetSummary>, AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     let store = require_project_store(dir, project_id)?;
     assets::project::project_assets(&store)
 }
@@ -869,7 +1026,7 @@ fn project_fork_impl(
     id: &str,
 ) -> Result<ForkOutcome, AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     let store = project_store_root(dir, project_id);
     if !store.join(".git").exists() {
         return Err(AgentSyncError::new(
@@ -891,7 +1048,7 @@ fn project_publish_impl(
     request: &PublishRequest,
 ) -> Result<PublishOutcome, AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     let store = project_store_root(dir, project_id);
     if !store.join(".git").exists() {
         return Err(AgentSyncError::new(
@@ -928,7 +1085,7 @@ fn project_scan_index_impl(
     project_id: &str,
 ) -> Result<Option<ScanIndex>, AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     assets::scan_index::read_index(&project_scan_index_path(dir, project_id))
 }
 
@@ -941,7 +1098,7 @@ fn project_scan_decision_impl(
     decision: ScanDecision,
 ) -> Result<ScanIndex, AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     assets::scan_index::mark_decision(
         &project_scan_index_path(dir, project_id),
         kind,
@@ -985,7 +1142,7 @@ fn project_asset_detail_impl(
     id: &str,
 ) -> Result<AssetDetail, AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     let store = require_project_store(dir, project_id)?;
     assets::meta::detail(&store, kind, id)
 }
@@ -998,7 +1155,7 @@ fn project_check_impl(
     request: &PublishRequest,
 ) -> Result<CheckReport, AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     let store = require_project_store(dir, project_id)?;
     assets::check::check_tree(&store, request.kind, &request.id)
 }
@@ -1011,7 +1168,7 @@ fn project_abort_impl(
     id: &str,
 ) -> Result<(), AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     let store = require_project_store(dir, project_id)?;
     let project_state = assets::project::project_state_path(&state_root(dir), project_id);
     assets::publish::abort(&store, &project_state, kind, id)
@@ -1025,7 +1182,7 @@ fn project_supported_agents_impl(
     agents: &[String],
 ) -> Result<SupportedAgentsOutcome, AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     let store = require_project_store(dir, project_id)?;
     assets::publish::set_supported_agents(&store, kind, id, agents)
 }
@@ -1033,7 +1190,7 @@ fn project_supported_agents_impl(
 /// Push the project branch only; no fetch-and-merge and no rebase.
 fn project_push_impl(dir: &Path, project_id: &str) -> Result<PushOutcome, AgentSyncError> {
     let local = load_global(dir)?;
-    resolve_project(&local, project_id)?;
+    project_record(&local, project_id)?;
     let store = require_project_store(dir, project_id)?;
     assets::publish::push_only(&store)
 }
@@ -1182,11 +1339,21 @@ pub async fn agent_sync_status(
     run_blocking(&state, status_impl).await
 }
 
+/// Reads the store repository's commit graph for the History tab.
+#[tauri::command]
+pub async fn agent_sync_history(
+    limit: Option<u32>,
+    state: State<'_, AgentSyncState>,
+) -> Result<Vec<GraphCommit>, AgentSyncError> {
+    let limit = limit.unwrap_or(200).clamp(1, 1000) as usize;
+    run_blocking(&state, move |dir| history_impl(dir, limit)).await
+}
+
 #[tauri::command]
 pub async fn agent_sync_init(
     remote: Option<String>,
     state: State<'_, AgentSyncState>,
-) -> Result<RepoStatus, AgentSyncError> {
+) -> Result<InitOutcome, AgentSyncError> {
     run_blocking(&state, move |dir| init_impl(dir, remote.as_deref())).await
 }
 
@@ -1338,6 +1505,16 @@ pub async fn agent_sync_project_remove(
     state: State<'_, AgentSyncState>,
 ) -> Result<(), AgentSyncError> {
     run_blocking(&state, move |dir| project_remove_impl(dir, &id)).await
+}
+
+/// Binds a registered project to a folder without touching its store.
+#[tauri::command]
+pub async fn agent_sync_project_bind(
+    id: String,
+    root: String,
+    state: State<'_, AgentSyncState>,
+) -> Result<ProjectRecord, AgentSyncError> {
+    run_blocking(&state, move |dir| project_bind_impl(dir, &id, &root)).await
 }
 
 /// The project store's status card: worktree path, branch, HEAD, cleanliness
@@ -1617,6 +1794,48 @@ mod tests {
         ))
     }
 
+    fn git_run(dir: &Path, args: &[&str]) -> String {
+        let output = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .expect("run git");
+        assert!(
+            output.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).trim().to_string()
+    }
+
+    /// An origin with `main` plus one orphan project branch per id, each
+    /// carrying the schema 2 marker and `.gitattributes`.
+    fn origin_with_projects(root: &Path, projects: &[&str]) {
+        const MARKER: &str =
+            r#"{"schema":2,"kind":"agent-sync-store","created_at":0,"tool_version":"test"}"#;
+        fs::create_dir_all(root).unwrap();
+        git_run(root, &["init", "-q", "-b", "main"]);
+        git_run(root, &["config", "user.name", "test"]);
+        git_run(root, &["config", "user.email", "test@localhost"]);
+        fs::write(root.join(".agent-sync-store.json"), MARKER).unwrap();
+        fs::write(root.join(".gitattributes"), "* -text\n").unwrap();
+        git_run(root, &["add", "-A"]);
+        git_run(root, &["commit", "-q", "-m", "chore: initialize store"]);
+        for id in projects {
+            git_run(root, &["checkout", "-q", "--orphan", id]);
+            git_run(root, &["rm", "-rf", "--ignore-unmatch", "."]);
+            fs::write(root.join(".agent-sync-store.json"), MARKER).unwrap();
+            fs::write(root.join(".gitattributes"), "* -text\n").unwrap();
+            git_run(root, &["add", "-A"]);
+            git_run(
+                root,
+                &["commit", "-q", "-m", "chore: initialize project store"],
+            );
+        }
+        git_run(root, &["checkout", "-q", "main"]);
+    }
+
     #[test]
     fn a_project_id_is_derived_or_normalized_instead_of_rejected() {
         assert_eq!(project_id_slug("Demo"), "demo");
@@ -1750,6 +1969,115 @@ mod tests {
         };
         let error = plan_impl(&dir, &request).unwrap_err();
         assert_eq!(error.code, AgentSyncErrorCode::RepoNotInitialized);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn initialization_adopts_remote_project_branches_as_unbound_projects() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let origin = dir.join("origin");
+        origin_with_projects(&origin, &["demo", "mabangcode"]);
+
+        let outcome = init_impl(&dir, Some(origin.to_str().unwrap())).unwrap();
+        assert!(outcome.repo.initialized);
+        let mut ids: Vec<&str> = outcome
+            .projects
+            .iter()
+            .map(|entry| entry.id.as_str())
+            .collect();
+        ids.sort();
+        assert_eq!(ids, vec!["demo", "mabangcode"]);
+        assert!(outcome
+            .projects
+            .iter()
+            .all(|entry| entry.action == "adopted"));
+
+        let local = load_global(&dir).unwrap();
+        for id in ["demo", "mabangcode"] {
+            let record = local
+                .projects
+                .iter()
+                .find(|project| project.id == id)
+                .expect("adopted project is registered");
+            assert_eq!(record.name, id);
+            // An adopted project has no folder yet: the user binds one.
+            assert_eq!(record.root, "");
+            assert_eq!(record.branch, id);
+            assert!(dir.join(format!("repo-{id}")).join(".git").exists());
+            assert_eq!(
+                git_run(
+                    &dir.join(format!("repo-{id}")),
+                    &["rev-parse", "--abbrev-ref", "HEAD"]
+                ),
+                id
+            );
+            assert!(dir
+                .join("projects")
+                .join(format!("{id}.local.json"))
+                .is_file());
+        }
+
+        // A repeated initialization is idempotent: no duplicate records, no
+        // worktree errors.
+        let again = init_impl(&dir, Some(origin.to_str().unwrap())).unwrap();
+        assert_eq!(again.projects.len(), 2);
+        assert_eq!(load_global(&dir).unwrap().projects.len(), 2);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn binding_writes_the_root_without_rebuilding_the_store() {
+        let dir = scratch_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let origin = dir.join("origin");
+        origin_with_projects(&origin, &["demo"]);
+        init_impl(&dir, Some(origin.to_str().unwrap())).unwrap();
+
+        let store = dir.join("repo-demo");
+        let head_before = git_run(&store, &["rev-parse", "HEAD"]);
+
+        // Browsing an unbound project's store works; scanning its project
+        // directories needs a bound root.
+        assert!(project_store_status_impl(&dir, "demo").unwrap().initialized);
+        assert!(project_assets_impl(&dir, "demo").unwrap().is_empty());
+        let error = project_scan_impl(&dir, "demo").unwrap_err();
+        assert_eq!(error.code, AgentSyncErrorCode::InvalidInput);
+
+        let root = dir.join("real-project");
+        fs::create_dir_all(&root).unwrap();
+        let record = project_bind_impl(&dir, "demo", root.to_str().unwrap()).unwrap();
+        assert_eq!(record.root, root.display().to_string());
+        assert_eq!(
+            load_global(&dir).unwrap().projects[0].root,
+            root.display().to_string()
+        );
+        // Binding only records the root; the store is untouched.
+        assert_eq!(git_run(&store, &["rev-parse", "HEAD"]), head_before);
+
+        // A bound project can be an install target; an unbound one is refused.
+        let request = InstallRequest {
+            selection: InstalledSelection::default(),
+            source: None,
+            target: Some(InstallTargetRequest {
+                scope: "project".to_string(),
+                project_id: Some("demo".to_string()),
+            }),
+            agent: "claude-code".to_string(),
+            trust: None,
+        };
+        assert!(plan_impl(&dir, &request).is_ok());
+        let mut local = load_global(&dir).unwrap();
+        local.projects[0].root = String::new();
+        save_global(&dir, &local).unwrap();
+        assert_eq!(
+            plan_impl(&dir, &request).unwrap_err().code,
+            AgentSyncErrorCode::InvalidInput
+        );
+
+        assert!(project_bind_impl(&dir, "demo", dir.join("missing").to_str().unwrap()).is_err());
 
         let _ = fs::remove_dir_all(&dir);
     }

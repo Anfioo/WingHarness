@@ -50,6 +50,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useAgentSyncPage } from "./context";
 
@@ -86,7 +87,7 @@ function projectEntries(
 
 export function ProjectAssetsTab() {
   const { t } = useAppTranslation();
-  const { status, openInstall } = useAgentSyncPage();
+  const { status, openInstall, syncTick } = useAgentSyncPage();
 
   const projects = useMemo(() => status.data?.global.projects ?? [], [status.data]);
   const [projectId, setProjectId] = useState("");
@@ -171,7 +172,7 @@ export function ProjectAssetsTab() {
     return () => {
       disposed = true;
     };
-  }, [projectId, ticket]);
+  }, [projectId, ticket, syncTick]);
 
   const selectedProject = useMemo(
     () => projects.find((project) => project.id === projectId) ?? null,
@@ -321,7 +322,7 @@ export function ProjectAssetsTab() {
             <span className="text-muted-foreground font-mono text-xs">
               {t("agent-sync.projectAssets.head")}: {storeStatus.head?.slice(0, 8) ?? "—"}
             </span>
-            {storeStatus.remote !== null && (
+            {storeStatus.remote !== null ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -331,6 +332,20 @@ export function ProjectAssetsTab() {
                 <Upload className={pushing ? "animate-pulse" : undefined} />
                 {pushing ? t("agent-sync.repo.pushing") : t("agent-sync.projectAssets.push")}
               </Button>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <Button variant="outline" size="sm" disabled>
+                      <Upload />
+                      {t("agent-sync.projectAssets.push")}
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {t("agent-sync.projectAssets.noRemote")}
+                </TooltipContent>
+              </Tooltip>
             )}
           </div>
         </div>
@@ -425,7 +440,13 @@ export function ProjectAssetsTab() {
       {selectedProject !== null && (
         <p className="text-muted-foreground shrink-0 px-1 text-xs">
           {selectedProject.name || selectedProject.id} ·{" "}
-          <span className="font-mono">{selectedProject.root}</span>
+          {selectedProject.root.trim() === "" ? (
+            <span className="text-amber-700 dark:text-amber-400">
+              {t("agent-sync.project.unbound")}
+            </span>
+          ) : (
+            <span className="font-mono">{selectedProject.root}</span>
+          )}
         </p>
       )}
 

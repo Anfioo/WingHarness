@@ -1372,6 +1372,7 @@ fn apply_install_with_source(
         blocked: Vec::new(),
         needs_confirm: false,
         trust: None,
+        merge: Vec::new(),
     };
     if plan.writes.is_empty() && plan.mcp_writes.is_empty() {
         return Ok(outcome);

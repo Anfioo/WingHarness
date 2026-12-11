@@ -1,5 +1,8 @@
-// The install tab: pick one agent and the source/target pair, then choose the
-// source's assets, review the preflight plan and install.
+// The install tab: three steps over one card layout — pick one agent and the
+// source/target pair, choose the source's assets, review the preflight plan and
+// install. The stepper keeps the furthest step opened for the current source,
+// so a step already reached can be opened again; a step not yet reached cannot
+// be skipped.
 //
 // The asset selection lives in the page context so switching tabs keeps it; a
 // workspace navigates here through `openInstall(selection, preset)`. The plan
@@ -7,14 +10,30 @@
 // per-asset availability the engine already computed. A remote/commit that the
 // trust record does not cover is confirmed here before the write runs.
 
-import { ArrowLeft, CheckCircle2, Download, RefreshCw, ShieldCheck } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Download,
+  FolderGit2,
+  GitBranch,
+  GitCommitHorizontal,
+  GitFork,
+  GitMerge,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
   agentSyncInstall,
   agentSyncInstallPlan,
   agentSyncProjectAssets,
+  agentSyncProjectStoreStatus,
   isAgentSyncError,
   type AgentSyncActionError,
   type AssetKind,
@@ -28,7 +47,10 @@ import {
   type InstallWrite,
   type InstalledSelection,
   type McpInstallWrite,
+  type MergeOutcome,
   type ProjectAssetSummary,
+  type ProjectRecord,
+  type ProjectStoreStatus,
   type TargetAvailability,
   type TrustEntry,
 } from "@/commands";
@@ -45,8 +67,7 @@ import {
 } from "@/components/agent-sync/display";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -54,9 +75,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { useAgentSyncPage } from "./context";
+
+type Step = 1 | 2 | 3;
+
+const STEP_KEYS: Record<Step, string> = {
+  1: "agent-sync.install.steps.setup",
+  2: "agent-sync.install.steps.assets",
+  3: "agent-sync.install.steps.preflight",
+};
+
+const STEP_DESCRIPTION_KEYS: Record<Step, string> = {
+  1: "agent-sync.install.descriptionStepOne",
+  2: "agent-sync.install.descriptionStepTwo",
+  3: "agent-sync.install.descriptionStepThree",
+};
+
+/** The picker needs the project's supportedAgents; the global list has none. */
+type PickerAsset = AssetSummary & { supportedAgents?: string[] };
 
 function assetKey(kind: AssetSummary["kind"], id: string): string {
   return `${kind}:${id}`;
@@ -73,7 +112,7 @@ function buildSelection(assets: AssetSummary[]): InstalledSelection {
 }
 
 /** The project asset list has no description; the picker renders one shape. */
-function toSummary(asset: ProjectAssetSummary): AssetSummary {
+function toSummary(asset: ProjectAssetSummary): PickerAsset {
   return {
     kind: asset.kind,
     id: asset.id,
@@ -81,6 +120,7 @@ function toSummary(asset: ProjectAssetSummary): AssetSummary {
     version: asset.version,
     state: asset.state,
     description: "",
+    supportedAgents: asset.supportedAgents,
   };
 }
 
@@ -100,13 +140,12 @@ function isEffective(write: { action: string }): boolean {
 }
 
 /**
- * Groups the effective file writes by agent and then by target directory, so
- * the preflight shows what is actually created or updated.
+ * Groups the planned file writes by agent and then by target directory. Noop
+ * writes stay in the list, muted, so the preflight shows every planned action.
  */
 function writesByAgentDirectory(writes: InstallWrite[]): [string, [string, InstallWrite[]][]][] {
   const agents = new Map<string, Map<string, InstallWrite[]>>();
   for (const write of writes) {
-    if (!isEffective(write)) continue;
     const directory = write.path.replace(/[\\/][^\\/]*$/, "");
     const directories = agents.get(write.agent) ?? new Map<string, InstallWrite[]>();
     const list = directories.get(directory) ?? [];
@@ -124,7 +163,6 @@ function writesByAgentDirectory(writes: InstallWrite[]): [string, [string, Insta
 function mcpByAgent(writes: McpInstallWrite[]): [string, McpInstallWrite[]][] {
   const map = new Map<string, McpInstallWrite[]>();
   for (const write of writes) {
-    if (!isEffective(write)) continue;
     const list = map.get(write.agent) ?? [];
     list.push(write);
     map.set(write.agent, list);
@@ -133,9 +171,9 @@ function mcpByAgent(writes: McpInstallWrite[]): [string, McpInstallWrite[]][] {
 }
 
 /**
- * The engine prefixes every reason with `kind/id: `, but the popover already
- * prints that prefix itself. Drop the engine's copy so the line reads
- * `kind/id: reason` instead of `kind/id: kind/id: reason`.
+ * The engine prefixes every reason with `kind/id: `, but the row already shows
+ * the id. Drop the engine's copy so the line reads `reason` instead of
+ * `kind/id: reason`.
  */
 function engineReason(
   assetType: AssetKind,
@@ -197,6 +235,220 @@ function targetFor(
   );
 }
 
+type ProjectStoreState = {
+  status: ProjectStoreStatus | null;
+  loading: boolean;
+  error: AgentSyncActionError | null;
+};
+
+/**
+ * The store status of one project, for the source/target card. `revision` is
+ * the page status object: a refresh (after an install) reloads the card.
+ */
+function useProjectStoreStatus(projectId: string | null, revision: unknown): ProjectStoreState {
+  const [state, setState] = useState<ProjectStoreState>({
+    status: null,
+    loading: false,
+    error: null,
+  });
+
+  useEffect(() => {
+    if (projectId === null || projectId === "") {
+      setState({ status: null, loading: false, error: null });
+      return;
+    }
+
+    let disposed = false;
+    setState({ status: null, loading: true, error: null });
+
+    agentSyncProjectStoreStatus(projectId)
+      .then((next) => {
+        if (!disposed) setState({ status: next, loading: false, error: null });
+      })
+      .catch((cause: unknown) => {
+        if (disposed) return;
+        console.error("Failed to load the project store status:", cause);
+        setState({
+          status: null,
+          loading: false,
+          error: isAgentSyncError(cause) ? cause.code : "unknown",
+        });
+      });
+
+    return () => {
+      disposed = true;
+    };
+    // `revision` is the page status identity; it only forces a reload.
+  }, [projectId, revision]);
+
+  return state;
+}
+
+/** One selectable card: a radio header plus its detail body. */
+function OptionCard({
+  selected,
+  disabled,
+  icon: Icon,
+  title,
+  hint,
+  onSelect,
+  children,
+}: {
+  selected: boolean;
+  disabled: boolean;
+  icon: typeof FolderGit2;
+  title: string;
+  hint?: string;
+  onSelect: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-2 rounded-lg border p-3 transition-colors",
+        selected ? "border-primary/50 bg-primary/5" : "border-border",
+        disabled && "opacity-60"
+      )}
+    >
+      <button
+        type="button"
+        onClick={onSelect}
+        disabled={disabled}
+        aria-pressed={selected}
+        className={cn(
+          "flex min-w-0 items-center gap-2 text-left",
+          disabled ? "cursor-not-allowed" : "cursor-pointer"
+        )}
+      >
+        <span
+          className={cn(
+            "flex size-7 shrink-0 items-center justify-center rounded-md",
+            selected ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1 text-sm font-medium">{title}</span>
+        <span
+          className={cn(
+            "flex size-4 shrink-0 items-center justify-center rounded-full border",
+            selected ? "border-primary bg-primary text-primary-foreground" : "border-border"
+          )}
+        >
+          {selected && <Check className="size-3" />}
+        </span>
+      </button>
+      {hint && !selected && <p className="text-muted-foreground text-xs">{hint}</p>}
+      {selected && children && <div className="min-w-0 space-y-1.5">{children}</div>}
+    </div>
+  );
+}
+
+/** Path, branch, HEAD and clean state of one store, or its missing prompt. */
+function StoreFacts({
+  loading,
+  path,
+  branch,
+  head,
+  clean,
+  missing,
+  compact,
+}: {
+  loading: boolean;
+  path?: string;
+  branch?: string;
+  head?: string | null;
+  clean?: boolean;
+  missing?: string;
+  compact?: boolean;
+}) {
+  const { t } = useAppTranslation();
+
+  if (loading) {
+    return (
+      <div className="space-y-1.5">
+        <Skeleton className="h-3 w-3/4" />
+        <Skeleton className="h-3 w-1/2" />
+      </div>
+    );
+  }
+
+  if (missing) {
+    return <p className="text-muted-foreground text-xs">{missing}</p>;
+  }
+
+  if (!path) return null;
+
+  return (
+    <div className="space-y-1">
+      <PathText path={path} maxLength={compact ? 40 : 64} />
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <span className="text-muted-foreground inline-flex min-w-0 items-center gap-1">
+          <GitBranch className="size-3.5 shrink-0" />
+          <span className="max-w-40 truncate font-mono">{branch || "—"}</span>
+        </span>
+        <span className="text-muted-foreground inline-flex items-center gap-1">
+          <GitCommitHorizontal className="size-3.5 shrink-0" />
+          <span className="font-mono">{head ? head.slice(0, 8) : "—"}</span>
+        </span>
+        {clean !== undefined && (
+          <ToneBadge tone={clean ? "emerald" : "amber"}>
+            {clean ? t("agent-sync.repo.clean") : t("agent-sync.repo.dirty")}
+          </ToneBadge>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The project dropdown; a project without a root is listed but not usable. */
+function ProjectPicker({
+  value,
+  onChange,
+  projects,
+  disabled,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  projects: ProjectRecord[];
+  disabled: boolean;
+}) {
+  const { t } = useAppTranslation();
+
+  if (projects.length === 0) {
+    return <p className="text-muted-foreground text-xs">{t("agent-sync.install.noProjects")}</p>;
+  }
+
+  return (
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger className="h-8 w-full text-xs">
+        <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")} />
+      </SelectTrigger>
+      <SelectContent>
+        {projects.map((project) => {
+          const unbound = project.root.trim() === "";
+          return (
+            <SelectItem key={project.id} value={project.id} disabled={unbound}>
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate">{project.name || project.id}</span>
+                {unbound ? (
+                  <span className="text-muted-foreground text-[11px]">
+                    {t("agent-sync.install.unbound")}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground max-w-56 truncate font-mono text-[11px]">
+                    {project.root}
+                  </span>
+                )}
+              </span>
+            </SelectItem>
+          );
+        })}
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function InstallTab() {
   const { t } = useAppTranslation();
   const {
@@ -209,14 +461,18 @@ export function InstallTab() {
     refreshAll,
   } = useAgentSyncPage();
 
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<Step>(1);
+  // The furthest step opened for the current source. Going back does not close
+  // a later step; Next is what opens one.
+  const [reached, setReached] = useState<Step>(1);
   const [agent, setAgent] = useState<string>(AGENT_IDS[0] ?? "claude-code");
   const [sourceScope, setSourceScope] = useState<InstallScope>("global");
   const [sourceProjectId, setSourceProjectId] = useState("");
   const [targetScope, setTargetScope] = useState<InstallScope>("global");
   const [targetProjectId, setTargetProjectId] = useState("");
+  const [query, setQuery] = useState("");
 
-  const [projectAssets, setProjectAssets] = useState<AssetSummary[] | null>(null);
+  const [projectAssets, setProjectAssets] = useState<PickerAsset[] | null>(null);
   const [projectLoading, setProjectLoading] = useState(false);
   const [projectError, setProjectError] = useState<AgentSyncActionError | null>(null);
   const [projectErrorDetail, setProjectErrorDetail] = useState<string | null>(null);
@@ -235,6 +491,22 @@ export function InstallTab() {
   const [pendingTrust, setPendingTrust] = useState<TrustEntry | null>(null);
 
   const projects = status.data?.global.projects ?? [];
+  const repo = status.data?.repo ?? null;
+  const statusData = status.data;
+
+  const projectById = (id: string): ProjectRecord | null =>
+    projects.find((project) => project.id === id) ?? null;
+  const projectName = (id: string): string => projectById(id)?.name || id;
+  const projectBound = (id: string): boolean => (projectById(id)?.root.trim() ?? "") !== "";
+
+  const sourceStore = useProjectStoreStatus(
+    sourceScope === "project" && sourceProjectId !== "" ? sourceProjectId : null,
+    statusData
+  );
+  const targetStore = useProjectStoreStatus(
+    targetScope === "project" && targetProjectId !== "" ? targetProjectId : null,
+    statusData
+  );
 
   // A workspace can preselect the source and/or target project. A change to
   // the preset is the only thing these effects follow; a manual choice
@@ -249,17 +521,22 @@ export function InstallTab() {
   }, [installTargetProjectId]);
 
   // A different source means a different asset list; the previous selection
-  // cannot be carried over. Target or agent changes keep it.
+  // cannot be carried over, and the later steps belong to the old source.
+  // Target or agent changes keep both.
   const changeSourceScope = (value: InstallScope) => {
     setSourceScope(value);
     setSourceProjectId(value === "project" ? sourceProjectId : "");
     setInstallSelection([]);
     setOutcome(null);
+    setStep(1);
+    setReached(1);
   };
   const changeSourceProject = (value: string) => {
     setSourceProjectId(value);
     setInstallSelection([]);
     setOutcome(null);
+    setStep(1);
+    setReached(1);
   };
   const changeTargetScope = (value: InstallScope) => {
     setTargetScope(value);
@@ -271,8 +548,10 @@ export function InstallTab() {
     setOutcome(null);
   };
 
-  const sourceReady = sourceScope === "global" || sourceProjectId !== "";
-  const targetReady = targetScope === "global" || targetProjectId !== "";
+  const sourceReady =
+    sourceScope === "global" || (sourceProjectId !== "" && projectBound(sourceProjectId));
+  const targetReady =
+    targetScope === "global" || (targetProjectId !== "" && projectBound(targetProjectId));
 
   const sourceRequest = useMemo<InstallSourceRequest>(
     () => ({
@@ -289,9 +568,9 @@ export function InstallTab() {
     [targetProjectId, targetScope]
   );
 
-  // Load a project source's assets when step 2 needs them.
+  // Load a project source's assets when the picker needs them.
   useEffect(() => {
-    if (step !== 2 || sourceScope !== "project" || sourceProjectId === "") {
+    if (step < 2 || sourceScope !== "project" || sourceProjectId === "") {
       setProjectAssets(null);
       setProjectLoading(false);
       setProjectError(null);
@@ -324,7 +603,7 @@ export function InstallTab() {
     };
   }, [projectTicket, sourceProjectId, sourceScope, step]);
 
-  const sourceAssets = useMemo(
+  const sourceAssets = useMemo<PickerAsset[]>(
     () => (sourceScope === "global" ? (assets.data ?? []) : (projectAssets ?? [])),
     [assets.data, projectAssets, sourceScope]
   );
@@ -360,7 +639,7 @@ export function InstallTab() {
     availability.key === availabilityRequestKey;
 
   useEffect(() => {
-    if (step !== 2 || availabilityRequestKey === null || !sourceReady || !targetReady) {
+    if (step < 2 || availabilityRequestKey === null || !sourceReady || !targetReady) {
       setAvailability(null);
       setAvailabilityError(null);
       return;
@@ -430,6 +709,31 @@ export function InstallTab() {
     return map;
   }, [agent, availability, availabilityCurrent, sourceAssets]);
 
+  // The supportedAgents of each asset. A project summary carries the list; a
+  // global summary does not, so it comes from the availability plan, which the
+  // engine answers for every agent.
+  const supportedByAsset = useMemo(() => {
+    const map = new Map<string, string[]>();
+    if (sourceScope === "project") {
+      for (const asset of sourceAssets) {
+        if (asset.supportedAgents) {
+          map.set(assetKey(asset.kind, asset.id), asset.supportedAgents);
+        }
+      }
+      return map;
+    }
+    const availabilityPlan = availability?.plan ?? null;
+    if (availabilityPlan === null) return map;
+    for (const target of availabilityPlan.targets) {
+      if (!target.inSupportedAgents) continue;
+      const key = assetKey(target.assetType, target.assetId);
+      const list = map.get(key) ?? [];
+      if (!list.includes(target.agent)) list.push(target.agent);
+      map.set(key, list);
+    }
+    return map;
+  }, [availability, sourceAssets, sourceScope]);
+
   // A change of agent or target can make a checked asset unusable (scope,
   // supportedAgents, transport). Drop those from the selection once the new
   // availability answer lands instead of installing around a checked row.
@@ -459,7 +763,7 @@ export function InstallTab() {
   const planCurrent = plan !== null && planKey === planRequestKey;
 
   useEffect(() => {
-    if (step !== 2 || planRequestKey === null || !sourceReady || !targetReady) {
+    if (step !== 3 || planRequestKey === null || !sourceReady || !targetReady) {
       setPlan(null);
       setPlanKey(null);
       setPlanError(null);
@@ -502,16 +806,17 @@ export function InstallTab() {
     return () => {
       disposed = true;
     };
-    // `planRequestKey` captures the selection, the source, the target and the agent.
+    // `planRequestKey` captures the selection, the source, the target and the
+    // agent; `step` re-runs it when the preflight step is entered.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planRequestKey]);
+  }, [planRequestKey, step, sourceReady, targetReady]);
 
   const installableCount = selectedAssets.filter(
     (asset) => availabilityMap.get(assetKey(asset.kind, asset.id))?.available === true
   ).length;
 
   const canInstall =
-    step === 2 &&
+    step === 3 &&
     selectedAssets.length > 0 &&
     sourceReady &&
     targetReady &&
@@ -535,11 +840,52 @@ export function InstallTab() {
     [selectedAssets, status.data]
   );
 
+  // A same-store install only materializes; a cross-store install copies first.
+  const sameStore =
+    sourceScope === targetScope &&
+    (sourceScope === "global" || sourceProjectId === targetProjectId);
+  const crossAction: "fork" | "merge" | null = sameStore
+    ? null
+    : targetScope === "global"
+      ? "merge"
+      : "fork";
+
   const effectiveWrites = useMemo(() => (plan?.writes ?? []).filter(isEffective), [plan]);
+  const effectiveMcpWrites = useMemo(() => (plan?.mcpWrites ?? []).filter(isEffective), [plan]);
   const selectedFileCount = effectiveWrites.length;
-  const selectedAgentCount = useMemo(
-    () => new Set(effectiveWrites.map((write) => write.agent)).size,
-    [effectiveWrites]
+  const noChanges =
+    plan !== null &&
+    (plan.writes.length > 0 || plan.mcpWrites.length > 0) &&
+    selectedFileCount === 0 &&
+    effectiveMcpWrites.length === 0;
+
+  const versionByAsset = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const asset of sourceAssets) map.set(assetKey(asset.kind, asset.id), asset.version);
+    return map;
+  }, [sourceAssets]);
+
+  const filteredAssets = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (needle === "") return sourceAssets;
+    return sourceAssets.filter(
+      (asset) =>
+        asset.id.toLowerCase().includes(needle) || asset.name.toLowerCase().includes(needle)
+    );
+  }, [query, sourceAssets]);
+
+  const selectableVisible = useMemo(
+    () =>
+      filteredAssets.filter(
+        (asset) => availabilityMap.get(assetKey(asset.kind, asset.id))?.available === true
+      ),
+    [availabilityMap, filteredAssets]
+  );
+  const allVisibleSelected =
+    selectableVisible.length > 0 &&
+    selectableVisible.every((asset) => selectedKeys.has(assetKey(asset.kind, asset.id)));
+  const someVisibleSelected = selectableVisible.some((asset) =>
+    selectedKeys.has(assetKey(asset.kind, asset.id))
   );
 
   const reportError = (cause: unknown) => {
@@ -560,6 +906,25 @@ export function InstallTab() {
         ? previous.filter((entry) => assetKey(entry.kind, entry.id) !== key)
         : [...previous, asset];
     });
+    setOutcome(null);
+  };
+
+  const toggleAllVisible = () => {
+    const keys = selectableVisible.map((asset) => assetKey(asset.kind, asset.id));
+    if (allVisibleSelected) {
+      const remove = new Set(keys);
+      setInstallSelection((previous) =>
+        previous.filter((entry) => !remove.has(assetKey(entry.kind, entry.id)))
+      );
+    } else {
+      setInstallSelection((previous) => {
+        const existing = new Set(previous.map((entry) => assetKey(entry.kind, entry.id)));
+        const additions = selectableVisible.filter(
+          (asset) => !existing.has(assetKey(asset.kind, asset.id))
+        );
+        return [...previous, ...additions];
+      });
+    }
     setOutcome(null);
   };
 
@@ -598,86 +963,184 @@ export function InstallTab() {
     }
   };
 
-  const renderProjectSelect = (
-    value: string,
-    onChange: (value: string) => void,
-    disabled: boolean
-  ) => {
-    if (projects.length === 0) {
-      return <p className="text-muted-foreground text-xs">{t("agent-sync.install.noProjects")}</p>;
-    }
+  const goToStep = (next: Step) => {
+    setStep(next);
+    setReached((previous) => (next > previous ? next : previous));
+  };
+
+  // Forward jumps still need a ready source and target, and preflight still
+  // needs a selection. The step currently open stays clickable.
+  const stepReachable = (value: Step) => {
+    if (value === step) return true;
+    if (value > reached) return false;
+    if (value > step && !canContinue) return false;
+    if (value === 3 && selectedAssets.length === 0) return false;
+    return true;
+  };
+
+  const renderStepper = () => (
+    <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+      {([1, 2, 3] as Step[]).map((value, index) => {
+        const reachable = stepReachable(value);
+        return (
+          <li key={value} className="flex items-center gap-1.5">
+            {index > 0 && <ChevronRight className="text-muted-foreground/60 size-3.5 shrink-0" />}
+            <button
+              type="button"
+              onClick={() => reachable && goToStep(value)}
+              disabled={!reachable || installing}
+              className={cn(
+                "flex items-center gap-1.5 rounded-full px-1 py-0.5 transition-colors",
+                reachable ? "cursor-pointer" : "cursor-default",
+                value !== step && reachable && "hover:bg-accent/40"
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold",
+                  value === step
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : reachable
+                      ? "border-primary/40 text-primary"
+                      : "border-border text-muted-foreground"
+                )}
+              >
+                {value}
+              </span>
+              <span
+                className={cn(
+                  value === step ? "text-foreground font-medium" : "text-muted-foreground"
+                )}
+              >
+                {t(STEP_KEYS[value])}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+
+  const renderScopeCard = (which: "source" | "target") => {
+    const isSource = which === "source";
+    const scope = isSource ? sourceScope : targetScope;
+    const projectId = isSource ? sourceProjectId : targetProjectId;
+    const store = isSource ? sourceStore : targetStore;
+    const changeScope = isSource ? changeSourceScope : changeTargetScope;
+    const changeProject = isSource ? changeSourceProject : changeTargetProject;
+    const storeMissing =
+      store.error === "repo-not-initialized"
+        ? t("agent-sync.install.projectStoreMissing")
+        : store.error !== null
+          ? t(agentSyncErrorKey(store.error))
+          : undefined;
+
     return (
-      <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")} />
-        </SelectTrigger>
-        <SelectContent>
-          {projects.map((project) => (
-            <SelectItem key={project.id} value={project.id}>
-              {project.name || project.id} · {project.root}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <section className="bg-card shadow-soft flex flex-col gap-3 rounded-lg border px-4 py-3">
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="text-sm font-semibold">
+            {t(isSource ? "agent-sync.install.source" : "agent-sync.install.target")}
+          </h3>
+          <p className="text-muted-foreground text-xs">
+            {t(isSource ? "agent-sync.install.sourceHint" : "agent-sync.install.targetHint")}
+          </p>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <OptionCard
+            selected={scope === "global"}
+            disabled={installing}
+            icon={FolderGit2}
+            title={t(
+              isSource ? "agent-sync.install.sourceGlobal" : "agent-sync.install.targetGlobal"
+            )}
+            hint={t("agent-sync.install.globalHint")}
+            onSelect={() => changeScope("global")}
+          >
+            <StoreFacts
+              loading={status.loading && repo === null}
+              path={repo?.path}
+              branch={repo?.branch}
+              head={repo?.head}
+              clean={repo?.clean}
+              missing={
+                repo !== null && !repo.initialized
+                  ? t("agent-sync.repo.uninitialized")
+                  : repo === null && status.error !== null
+                    ? t(agentSyncErrorKey(status.error))
+                    : undefined
+              }
+              compact
+            />
+          </OptionCard>
+
+          <OptionCard
+            selected={scope === "project"}
+            disabled={installing}
+            icon={GitFork}
+            title={t(
+              isSource ? "agent-sync.install.sourceProject" : "agent-sync.install.targetProject"
+            )}
+            hint={t("agent-sync.install.projectHint")}
+            onSelect={() => changeScope("project")}
+          >
+            <ProjectPicker
+              value={projectId}
+              onChange={changeProject}
+              projects={projects}
+              disabled={installing}
+            />
+            {projectId !== "" && !projectBound(projectId) && (
+              <p className="text-muted-foreground text-xs">{t("agent-sync.install.unboundHint")}</p>
+            )}
+            {projectId !== "" && projectBound(projectId) && (
+              <StoreFacts
+                loading={store.loading}
+                path={store.status?.path}
+                branch={store.status?.branch}
+                head={store.status?.head}
+                clean={store.status?.clean}
+                missing={
+                  storeMissing ??
+                  (store.status !== null && !store.status.initialized
+                    ? t("agent-sync.install.projectStoreMissing")
+                    : undefined)
+                }
+                compact
+              />
+            )}
+          </OptionCard>
+        </div>
+      </section>
     );
   };
 
   const renderStepOne = () => (
-    <div className="grid gap-4 md:grid-cols-2">
-      <div className="space-y-1.5">
-        <Label>{t("agent-sync.install.agent")}</Label>
-        <Select value={agent} onValueChange={setAgent} disabled={installing}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder={t("agent-sync.install.agentPlaceholder")} />
-          </SelectTrigger>
-          <SelectContent>
-            {AGENT_IDS.map((id) => (
-              <SelectItem key={id} value={id}>
-                {agentLabel(id)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p className="text-muted-foreground text-xs">{t("agent-sync.install.agentHint")}</p>
-      </div>
+    <div className="space-y-3">
+      <section className="bg-card shadow-soft flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <h3 className="text-sm font-semibold">{t("agent-sync.install.agent")}</h3>
+          <p className="text-muted-foreground text-xs">{t("agent-sync.install.agentHint")}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <AgentChip agent={agent} />
+          <Select value={agent} onValueChange={setAgent} disabled={installing}>
+            <SelectTrigger className="h-8 w-48 text-xs">
+              <SelectValue placeholder={t("agent-sync.install.agentPlaceholder")} />
+            </SelectTrigger>
+            <SelectContent>
+              {AGENT_IDS.map((id) => (
+                <SelectItem key={id} value={id}>
+                  {agentLabel(id)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </section>
 
-      <div className="space-y-1.5">
-        <Label>{t("agent-sync.install.source")}</Label>
-        <Select
-          value={sourceScope}
-          onValueChange={(value) => changeSourceScope(value as InstallScope)}
-          disabled={installing}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="global">{t("agent-sync.install.sourceGlobal")}</SelectItem>
-            <SelectItem value="project">{t("agent-sync.install.sourceProject")}</SelectItem>
-          </SelectContent>
-        </Select>
-        {sourceScope === "project" &&
-          renderProjectSelect(sourceProjectId, changeSourceProject, installing)}
-      </div>
-
-      <div className="space-y-1.5">
-        <Label>{t("agent-sync.install.target")}</Label>
-        <Select
-          value={targetScope}
-          onValueChange={(value) => changeTargetScope(value as InstallScope)}
-          disabled={installing}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="global">{t("agent-sync.install.targetGlobal")}</SelectItem>
-            <SelectItem value="project">{t("agent-sync.install.targetProject")}</SelectItem>
-          </SelectContent>
-        </Select>
-        {targetScope === "project" &&
-          renderProjectSelect(targetProjectId, changeTargetProject, installing)}
-      </div>
+      {renderScopeCard("source")}
+      {renderScopeCard("target")}
     </div>
   );
 
@@ -685,9 +1148,9 @@ export function InstallTab() {
     if (sourceLoading) {
       return (
         <div className="space-y-2 p-3">
-          <div className="bg-muted/40 h-9 animate-pulse rounded-md" />
-          <div className="bg-muted/40 h-9 animate-pulse rounded-md" />
-          <div className="bg-muted/40 h-9 animate-pulse rounded-md" />
+          {[0, 1, 2, 3, 4].map((index) => (
+            <Skeleton key={index} className="h-12 w-full" />
+          ))}
         </div>
       );
     }
@@ -698,7 +1161,7 @@ export function InstallTab() {
           <p className="text-destructive">{t(agentSyncErrorKey(sourceError))}</p>
           {sourceScope === "project" && sourceError === "repo-not-initialized" && (
             <p className="text-muted-foreground text-xs">
-              {t("agent-sync.install.sourceProjectMissing")}
+              {t("agent-sync.install.projectStoreMissing")}
             </p>
           )}
           {sourceErrorDetail && (
@@ -731,82 +1194,162 @@ export function InstallTab() {
       );
     }
 
+    if (filteredAssets.length === 0) {
+      return (
+        <p className="text-muted-foreground p-3 text-sm">{t("agent-sync.assets.noResults")}</p>
+      );
+    }
+
     return (
-      <div className="border-border mx-3 my-2 overflow-hidden rounded-md border">
+      <div className="space-y-2 p-3">
         {KIND_ORDER.map((kind) => {
-          const group = sourceAssets.filter((asset) => asset.kind === kind);
+          const group = filteredAssets.filter((asset) => asset.kind === kind);
           if (group.length === 0) return null;
 
           return (
-            <div key={kind}>
-              <div className="bg-muted/40 text-muted-foreground px-3 py-1 text-[11px] font-medium tracking-wide uppercase">
-                {t(KIND_KEYS[kind])}
+            <div key={kind} className="border-border overflow-hidden rounded-lg border">
+              <div className="bg-muted/40 text-muted-foreground flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium tracking-wide uppercase">
+                <KindIcon kind={kind} className="size-5 rounded-sm" />
+                <span>{t(KIND_KEYS[kind])}</span>
+                <span className="ml-auto tabular-nums">{group.length}</span>
               </div>
-              {group.map((asset) => {
-                const key = assetKey(asset.kind, asset.id);
-                const availability = availabilityMap.get(key) ?? {
-                  available: false,
-                  inSupportedAgents: true,
-                  reason: null,
-                  pending: true,
-                };
-                const selectable = availability.available;
-                const checked = selectedKeys.has(key);
+              <ul className="divide-border divide-y">
+                {group.map((asset) => {
+                  const key = assetKey(asset.kind, asset.id);
+                  const availability = availabilityMap.get(key) ?? {
+                    available: false,
+                    inSupportedAgents: true,
+                    reason: null,
+                    pending: true,
+                  };
+                  const selectable = availability.available;
+                  const checked = selectedKeys.has(key);
+                  // An empty list means every agent, both in a project summary
+                  // and in the availability plan.
+                  const supported = supportedByAsset.get(key);
+                  const supportedLabel =
+                    supported === undefined
+                      ? null
+                      : supported.length === 0 || supported.length === AGENT_IDS.length
+                        ? t("agent-sync.install.allAgents")
+                        : `${supported
+                            .slice(0, 3)
+                            .map((id) => agentLabel(id))
+                            .join(", ")}${supported.length > 3 ? ` +${supported.length - 3}` : ""}`;
 
-                return (
-                  <label
-                    key={key}
-                    className={cn(
-                      "border-border hover:bg-accent/30 flex items-center gap-2 border-t px-3 py-1.5 text-xs",
-                      selectable ? "cursor-pointer" : "cursor-not-allowed opacity-60"
-                    )}
-                  >
-                    <Checkbox
-                      checked={checked}
-                      disabled={
-                        !selectable || installing || !availabilityCurrent || availability.pending
-                      }
-                      onCheckedChange={() => toggleAsset(asset)}
-                    />
-                    <span className="min-w-0 flex-1 truncate">{asset.name || asset.id}</span>
-                    <span className="text-muted-foreground hidden font-mono sm:inline">
-                      {asset.version}
-                    </span>
-                    <StateBadge state={asset.state} />
-                    {!selectable &&
-                      (availability.pending ? (
-                        <span className="text-muted-foreground text-[11px]">
-                          {t("agent-sync.install.checkingAvailability")}
-                        </span>
-                      ) : (
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <button
-                              type="button"
-                              className="inline-flex shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0"
-                            >
-                              <ToneBadge tone="muted">
-                                {t("agent-sync.install.assetUnsupported")}
-                              </ToneBadge>
-                            </button>
-                          </PopoverTrigger>
-                          <PopoverContent
-                            align="start"
-                            className="w-max max-w-[min(24rem,calc(100vw-2rem))] p-3 text-left text-xs leading-relaxed break-words"
-                            onOpenAutoFocus={(event) => event.preventDefault()}
-                            onCloseAutoFocus={(event) => event.preventDefault()}
-                          >
-                            {availability.reason ?? t("agent-sync.install.assetUnsupportedGeneric")}
-                          </PopoverContent>
-                        </Popover>
-                      ))}
-                  </label>
-                );
-              })}
+                  return (
+                    <li key={key}>
+                      <label
+                        className={cn(
+                          "flex items-start gap-2.5 px-3 py-2 text-xs transition-colors",
+                          selectable
+                            ? "hover:bg-accent/30 cursor-pointer"
+                            : "cursor-not-allowed opacity-60"
+                        )}
+                      >
+                        <Checkbox
+                          className="mt-0.5"
+                          checked={checked}
+                          disabled={
+                            !selectable ||
+                            installing ||
+                            !availabilityCurrent ||
+                            availability.pending
+                          }
+                          onCheckedChange={() => toggleAsset(asset)}
+                        />
+                        <KindIcon kind={asset.kind} className="size-7 rounded-md" />
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="truncate text-sm font-medium">
+                              {asset.name || asset.id}
+                            </span>
+                            <span className="text-muted-foreground font-mono text-[11px]">
+                              {asset.version}
+                            </span>
+                            {asset.state !== "ready" && <StateBadge state={asset.state} />}
+                          </div>
+                          <div className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                            <span className="truncate font-mono">{asset.id}</span>
+                            {supportedLabel && (
+                              <>
+                                <span aria-hidden>·</span>
+                                <span className="min-w-0 truncate">
+                                  {t("agent-sync.assets.supportedAgents")}: {supportedLabel}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          {!selectable && availability.reason && (
+                            <p className="text-muted-foreground line-clamp-2 text-[11px]">
+                              {availability.reason}
+                            </p>
+                          )}
+                        </div>
+                        {availability.pending ? (
+                          <span className="text-muted-foreground mt-0.5 shrink-0 text-[11px]">
+                            {t("agent-sync.install.checkingAvailability")}
+                          </span>
+                        ) : selectable ? (
+                          <ToneBadge tone="emerald" className="mt-0.5">
+                            {t("agent-sync.install.available")}
+                          </ToneBadge>
+                        ) : (
+                          <ToneBadge tone="muted" className="mt-0.5">
+                            {t("agent-sync.install.assetUnsupported")}
+                          </ToneBadge>
+                        )}
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           );
         })}
       </div>
+    );
+  };
+
+  const renderSummary = () => {
+    const sourceLabel =
+      sourceScope === "global"
+        ? t("agent-sync.install.scopeGlobalShort")
+        : projectName(sourceProjectId);
+    const targetLabel =
+      targetScope === "global"
+        ? t("agent-sync.install.scopeGlobalShort")
+        : projectName(targetProjectId);
+
+    return (
+      <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="max-w-48 truncate text-sm font-semibold">{sourceLabel}</span>
+          <ArrowRight className="text-muted-foreground size-4 shrink-0" />
+          <span className="max-w-48 truncate text-sm font-semibold">{targetLabel}</span>
+          {crossAction !== null && (
+            <ToneBadge tone={crossAction === "fork" ? "sky" : "emerald"}>
+              {crossAction === "fork"
+                ? t("agent-sync.install.actionFork")
+                : t("agent-sync.install.actionMerge")}
+            </ToneBadge>
+          )}
+        </div>
+        <AgentChip agent={agent} />
+        <span className="text-muted-foreground text-xs tabular-nums">
+          {t("agent-sync.install.summaryAssets", { count: selectedAssets.length })}
+        </span>
+        <span className="text-muted-foreground text-xs tabular-nums">
+          {t("agent-sync.install.summaryFiles", { count: selectedFileCount })}
+        </span>
+        {crossAction !== null && (
+          <span className="text-muted-foreground w-full text-xs">
+            {crossAction === "fork"
+              ? t("agent-sync.install.forkHint")
+              : t("agent-sync.install.mergeHint")}
+          </span>
+        )}
+      </section>
     );
   };
 
@@ -833,54 +1376,64 @@ export function InstallTab() {
     }
 
     if (!planCurrent || plan === null) {
-      return <p className="text-muted-foreground text-sm">{t("agent-sync.install.planLoading")}</p>;
+      return (
+        <div className="space-y-2">
+          {[0, 1, 2, 3].map((index) => (
+            <Skeleton key={index} className="h-14 w-full" />
+          ))}
+        </div>
+      );
     }
 
     return (
-      <div className="border-border overflow-hidden rounded-md border text-xs">
-        <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-          <span className="font-medium">
-            {selectedInstalled ? t("agent-sync.install.planUpdate") : t("agent-sync.install.plan")}
-          </span>
-          <span className="text-muted-foreground tabular-nums">
-            {t("agent-sync.install.planSummary", {
-              files: selectedFileCount,
-              agents: selectedAgentCount,
-            })}
-          </span>
-        </div>
+      <div className="space-y-3">
+        {noChanges && (
+          <p className="text-muted-foreground text-sm">{t("agent-sync.install.planNoChanges")}</p>
+        )}
 
-        <div className="space-y-3 px-3 py-2">
-          {selectedFileCount === 0 &&
-            mcpByAgent(plan.mcpWrites).length === 0 &&
-            (plan.writes.length > 0 || plan.mcpWrites.length > 0 ? (
-              <p className="text-muted-foreground">{t("agent-sync.install.planNoChanges")}</p>
-            ) : (
-              <p className="text-muted-foreground">{t("agent-sync.install.planEmpty")}</p>
-            ))}
+        {plan.writes.length === 0 && plan.mcpWrites.length === 0 && (
+          <p className="text-muted-foreground text-sm">{t("agent-sync.install.planEmpty")}</p>
+        )}
 
-          {writesByAgentDirectory(plan.writes).map(([writeAgent, directories]) => (
-            <div key={`files:${writeAgent}`} className="space-y-1">
-              <div className="flex items-center gap-2">
-                <AgentChip agent={writeAgent} />
-                <span className="text-muted-foreground tabular-nums">
-                  {t("agent-sync.install.planFileCount", {
-                    count: directories.reduce<number>((total, entry) => total + entry[1].length, 0),
-                  })}
-                </span>
-              </div>
+        {renderMerges(plan.merge)}
+
+        {writesByAgentDirectory(plan.writes).map(([writeAgent, directories]) => (
+          <section key={`files:${writeAgent}`} className="border-border rounded-lg border">
+            <header className="bg-muted/30 flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
+              <AgentChip agent={writeAgent} />
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {t("agent-sync.install.planFileCount", {
+                  count: directories.reduce<number>((total, entry) => total + entry[1].length, 0),
+                })}
+              </span>
+            </header>
+            <div className="space-y-2 px-3 py-2 text-xs">
               {directories.map(([directory, writes]) => (
-                <div key={`${writeAgent}:${directory}`} className="space-y-0.5 pl-1">
+                <div key={`${writeAgent}:${directory}`} className="space-y-1">
                   <PathText path={directory} maxLength={72} />
-                  <ul className="space-y-0.5 pl-1">
+                  <ul className="space-y-1">
                     {writes.map((write) => (
                       <li
                         key={`${write.agent}:${write.assetId}:${write.path}`}
-                        className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
+                        className={cn(
+                          "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5",
+                          !isEffective(write) && "opacity-60"
+                        )}
                       >
                         <span className="font-medium">{write.path.replace(/^.*[\\/]/, "")}</span>
                         <span className="text-muted-foreground">{write.assetId}</span>
-                        <ToneBadge tone={write.action === "create" ? "emerald" : "sky"}>
+                        <span className="text-muted-foreground font-mono text-[11px]">
+                          {versionByAsset.get(assetKey(write.assetType, write.assetId))}
+                        </span>
+                        <ToneBadge
+                          tone={
+                            write.action === "create"
+                              ? "emerald"
+                              : write.action === "update"
+                                ? "sky"
+                                : "muted"
+                          }
+                        >
                           {t(`agent-sync.install.action.${write.action}`, {
                             defaultValue: write.action,
                           })}
@@ -891,86 +1444,151 @@ export function InstallTab() {
                 </div>
               ))}
             </div>
-          ))}
+          </section>
+        ))}
 
-          {mcpByAgent(plan.mcpWrites).map(([writeAgent, writes]) => (
-            <div key={`mcp:${writeAgent}`} className="space-y-1">
-              <div className="flex items-center gap-2">
-                <AgentChip agent={writeAgent} />
-                <span className="text-muted-foreground">{t("agent-sync.install.mcpPreview")}</span>
-              </div>
-              <ul className="space-y-1 pl-1">
-                {writes.map((write) => (
-                  <li key={`${write.agent}:${write.server}`} className="space-y-0.5">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="font-medium">{write.server}</span>
-                      <span className="text-muted-foreground">
-                        {t(`agent-sync.install.action.${write.action}`, {
-                          defaultValue: write.action,
-                        })}
-                      </span>
-                      <PathText path={write.path} maxLength={56} />
-                    </div>
-                    {write.summary && (
-                      <p className="text-muted-foreground break-all">{write.summary}</p>
-                    )}
-                    {write.credentialWarning && (
-                      <p className="text-amber-700 dark:text-amber-400">
-                        {t("agent-sync.install.mcpCredentialWarning")}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        {mcpByAgent(plan.mcpWrites).map(([writeAgent, writes]) => (
+          <section key={`mcp:${writeAgent}`} className="border-border rounded-lg border">
+            <header className="bg-muted/30 flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
+              <AgentChip agent={writeAgent} />
+              <span className="text-muted-foreground text-xs">
+                {t("agent-sync.install.mcpPreview")}
+              </span>
+            </header>
+            <ul className="space-y-2 px-3 py-2 text-xs">
+              {writes.map((write) => (
+                <li
+                  key={`${write.agent}:${write.server}`}
+                  className={cn("space-y-0.5", !isEffective(write) && "opacity-60")}
+                >
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-medium">{write.server}</span>
+                    <ToneBadge
+                      tone={
+                        write.action === "create"
+                          ? "emerald"
+                          : write.action === "update"
+                            ? "sky"
+                            : "muted"
+                      }
+                    >
+                      {t(`agent-sync.install.action.${write.action}`, {
+                        defaultValue: write.action,
+                      })}
+                    </ToneBadge>
+                    <PathText path={write.path} maxLength={56} />
+                  </div>
+                  {write.summary && (
+                    <p className="text-muted-foreground break-all">{write.summary}</p>
+                  )}
+                  {write.credentialWarning && (
+                    <p className="text-amber-700 dark:text-amber-400">
+                      {t("agent-sync.install.mcpCredentialWarning")}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
 
-          {plan.blocked.length > 0 && (
-            <details open className="text-destructive">
-              <summary className="cursor-pointer font-medium">
-                {t("agent-sync.install.planBlocked")} ({plan.blocked.length})
-              </summary>
-              <ul className="mt-1 space-y-0.5 pl-1">
-                {plan.blocked.map((blocked, index) => (
-                  <li key={`${blocked.path}:${index}`} className="break-words">
-                    {blocked.reason}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
+        {plan.blocked.length > 0 && (
+          <section className="border-destructive/40 bg-destructive/5 space-y-1 rounded-lg border px-3 py-2 text-xs">
+            <h4 className="text-destructive font-medium">
+              {t("agent-sync.install.planBlocked")} ({plan.blocked.length})
+            </h4>
+            <ul className="space-y-0.5">
+              {plan.blocked.map((blocked, index) => (
+                <li key={`${blocked.path}:${index}`} className="break-words">
+                  {blocked.reason}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-          {plan.skipped.length > 0 && (
-            <details className="text-muted-foreground">
-              <summary className="cursor-pointer font-medium">
-                {t("agent-sync.install.planSkipped")} ({plan.skipped.length})
-              </summary>
-              <ul className="mt-1 space-y-0.5 pl-1">
-                {plan.skipped.map((reason, index) => (
-                  <li key={`${reason}:${index}`} className="break-words">
-                    {reason}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
+        {plan.warnings.length > 0 && (
+          <section className="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs">
+            <h4 className="font-medium text-amber-700 dark:text-amber-400">
+              {t("agent-sync.install.planWarnings")} ({plan.warnings.length})
+            </h4>
+            <ul className="space-y-0.5">
+              {plan.warnings.map((warning, index) => (
+                <li key={`${warning}:${index}`} className="break-words">
+                  {warning}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-          {plan.warnings.length > 0 && (
-            <details className="text-amber-700 dark:text-amber-400">
-              <summary className="cursor-pointer font-medium">
-                {t("agent-sync.install.planWarnings")} ({plan.warnings.length})
-              </summary>
-              <ul className="mt-1 space-y-0.5 pl-1">
-                {plan.warnings.map((warning, index) => (
-                  <li key={`${warning}:${index}`} className="break-words">
-                    {warning}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </div>
+        {plan.skipped.length > 0 && (
+          <details className="text-muted-foreground text-xs">
+            <summary className="cursor-pointer font-medium">
+              {t("agent-sync.install.planSkipped")} ({plan.skipped.length})
+            </summary>
+            <ul className="mt-1 space-y-0.5">
+              {plan.skipped.map((reason, index) => (
+                <li key={`${reason}:${index}`} className="break-words">
+                  {reason}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
+    );
+  };
+
+  const renderMerges = (merges: MergeOutcome[]) => {
+    if (merges.length === 0) return null;
+
+    // `v3 → v4` when the merge publishes a new patch, the single version
+    // otherwise; a noop merge only names the version it left alone.
+    const versionLabel = (entry: MergeOutcome) => {
+      const from = entry.sourceVersion;
+      const to = entry.targetVersion;
+      if (from && to && from !== to) {
+        return t("agent-sync.install.mergeVersions", { from, to });
+      }
+      const version = to ?? from;
+      return version ? t("agent-sync.install.mergeVersion", { version }) : "";
+    };
+
+    return (
+      <section className="border-border rounded-lg border">
+        <header className="bg-muted/30 flex flex-wrap items-center gap-2 border-b px-3 py-1.5">
+          <span className="text-sm font-medium">{t("agent-sync.install.mergeTitle")}</span>
+          <span className="text-muted-foreground text-xs">
+            {t("agent-sync.install.mergeVersionHint")}
+          </span>
+        </header>
+        <ul className="divide-border divide-y text-xs">
+          {merges.map((entry) => (
+            <li
+              key={`${entry.kind}:${entry.id}`}
+              className="flex flex-wrap items-center gap-2 px-3 py-2"
+            >
+              <KindIcon kind={entry.kind} className="size-6" />
+              <span className="min-w-0 flex-1 truncate font-medium">{entry.id}</span>
+              <span className="text-muted-foreground font-mono">{versionLabel(entry)}</span>
+              <ToneBadge
+                tone={
+                  entry.action === "updated"
+                    ? "emerald"
+                    : entry.action === "created"
+                      ? "sky"
+                      : "muted"
+                }
+              >
+                {t(`agent-sync.install.mergeAction.${entry.action}`, {
+                  defaultValue: entry.action,
+                })}
+              </ToneBadge>
+            </li>
+          ))}
+        </ul>
+      </section>
     );
   };
 
@@ -1010,6 +1628,8 @@ export function InstallTab() {
             ))}
           </ul>
         )}
+
+        {renderMerges(outcome.merge)}
 
         {outcome.warnings.length > 0 && (
           <div className="space-y-1">
@@ -1102,6 +1722,27 @@ export function InstallTab() {
 
   const showOutcome = outcome !== null;
   const showTrust = pendingTrust !== null;
+  const showSteps = !showTrust && !showOutcome;
+
+  const primaryLabel = installing
+    ? t("agent-sync.install.installing")
+    : crossAction === "fork"
+      ? t("agent-sync.install.actionFork")
+      : crossAction === "merge"
+        ? t("agent-sync.install.actionMerge")
+        : selectedInstalled
+          ? t("agent-sync.install.update")
+          : t("agent-sync.install.install");
+
+  const primaryIcon = installing ? (
+    <RefreshCw className="animate-spin" />
+  ) : crossAction === "fork" ? (
+    <GitFork />
+  ) : crossAction === "merge" ? (
+    <GitMerge />
+  ) : (
+    <Download />
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -1113,12 +1754,12 @@ export function InstallTab() {
               ? t("agent-sync.install.trustTitle")
               : showOutcome
                 ? t("agent-sync.install.outcome")
-                : step === 1
-                  ? t("agent-sync.install.descriptionStepOne")
-                  : t("agent-sync.install.descriptionStepTwo")}
+                : t(STEP_DESCRIPTION_KEYS[step])}
           </p>
         </div>
-        {!showTrust && !showOutcome && (
+        {showSteps ? (
+          renderStepper()
+        ) : (
           <span className="text-muted-foreground text-xs tabular-nums">
             {t("agent-sync.install.selectedCount", { count: selectedAssets.length })}
           </span>
@@ -1130,27 +1771,40 @@ export function InstallTab() {
           {showTrust ? renderTrust() : renderOutcome()}
         </section>
       ) : step === 1 ? (
-        <section className="bg-card shadow-soft min-h-0 flex-1 overflow-y-auto rounded-lg border px-4 py-4">
-          {renderStepOne()}
+        <section className="min-h-0 flex-1 overflow-y-auto">{renderStepOne()}</section>
+      ) : step === 2 ? (
+        <section className="bg-card shadow-soft flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+          <header className="border-border flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2.5">
+            <div className="relative min-w-0 flex-1">
+              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("agent-sync.assets.search")}
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+            <label className="text-muted-foreground flex shrink-0 cursor-pointer items-center gap-1.5 text-xs">
+              <Checkbox
+                checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
+                disabled={selectableVisible.length === 0 || installing}
+                onCheckedChange={toggleAllVisible}
+              />
+              {t("agent-sync.install.selectAll")}
+            </label>
+            <AgentChip agent={agent} />
+          </header>
+
+          <div className="min-h-0 flex-1 overflow-y-auto">{renderAssetPicker()}</div>
         </section>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:grid-rows-1">
-          <section className="bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
-            <header className="border-border flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">
-              <h3 className="text-sm font-semibold">{t("agent-sync.install.assets")}</h3>
-              <span className="text-muted-foreground text-xs">{agentLabel(agent)}</span>
-            </header>
-
-            <div className="min-h-0 flex-1 overflow-y-auto">{renderAssetPicker()}</div>
-          </section>
-
-          <section className="bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-3">
-              {renderPlan()}
-              {actionError !== null && (
-                <p className="text-destructive text-xs">{t(agentSyncErrorKey(actionError))}</p>
-              )}
-            </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
+          {renderSummary()}
+          <section className="bg-card shadow-soft min-h-0 flex-1 overflow-y-auto rounded-lg border px-4 py-3">
+            {renderPlan()}
+            {actionError !== null && (
+              <p className="text-destructive mt-3 text-xs">{t(agentSyncErrorKey(actionError))}</p>
+            )}
           </section>
         </div>
       )}
@@ -1186,6 +1840,8 @@ export function InstallTab() {
             <Button
               onClick={() => {
                 setOutcome(null);
+                setStep(2);
+                setReached(2);
                 clearSelection();
               }}
             >
@@ -1197,11 +1853,12 @@ export function InstallTab() {
             <span className="text-muted-foreground text-xs">
               {t("agent-sync.install.stepOneHint")}
             </span>
-            <Button onClick={() => setStep(2)} disabled={!canContinue}>
+            <Button onClick={() => goToStep(2)} disabled={!canContinue}>
               {t("agent-sync.install.next")}
+              <ArrowRight />
             </Button>
           </>
-        ) : (
+        ) : step === 2 ? (
           <>
             <span className="text-muted-foreground text-xs tabular-nums">
               {t("agent-sync.install.footerSelected", {
@@ -1210,28 +1867,43 @@ export function InstallTab() {
               })}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={() => setStep(1)} disabled={installing}>
+              <Button variant="outline" onClick={() => goToStep(1)} disabled={installing}>
                 <ArrowLeft />
                 {t("agent-sync.install.back")}
               </Button>
               <Button
-                variant="outline"
+                variant="ghost"
                 onClick={clearSelection}
                 disabled={installing || selectedAssets.length === 0}
               >
                 {t("agent-sync.install.clear")}
               </Button>
               <Button
+                onClick={() => goToStep(3)}
+                disabled={selectedAssets.length === 0 || !canContinue}
+              >
+                {t("agent-sync.install.next")}
+                <ArrowRight />
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="text-muted-foreground text-xs">
+              {t("agent-sync.install.reviewHint")}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => goToStep(2)} disabled={installing}>
+                <ArrowLeft />
+                {t("agent-sync.install.back")}
+              </Button>
+              <Button
                 onClick={() => void runInstall(null)}
                 disabled={!canInstall}
                 title={selectedAssets.length === 0 ? t("agent-sync.install.empty") : undefined}
               >
-                {installing ? <RefreshCw className="animate-spin" /> : <Download />}
-                {installing
-                  ? t("agent-sync.install.installing")
-                  : selectedInstalled
-                    ? t("agent-sync.install.update")
-                    : t("agent-sync.install.install")}
+                {primaryIcon}
+                {primaryLabel}
               </Button>
             </div>
           </>

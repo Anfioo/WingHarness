@@ -182,6 +182,28 @@ pub struct RepoStatus {
     pub clean: bool,
 }
 
+/// One project branch discovered by initialization.
+///
+/// `action` is `adopted` when a remote branch was taken over into a worktree,
+/// `created` when an already-existing local branch received its worktree, and
+/// `skipped` when the branch could not be adopted (`message` says why).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectAdoption {
+    pub id: String,
+    pub action: String,
+    pub message: String,
+}
+
+/// The result of initialization: the main store's status plus every project
+/// branch that was discovered and adopted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InitOutcome {
+    pub repo: RepoStatus,
+    pub projects: Vec<ProjectAdoption>,
+}
+
 /// One file the ignore evaluator excluded from an asset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -379,6 +401,28 @@ pub struct ForkOutcome {
     pub action: String,
     pub version: Option<String>,
     pub pushed: bool,
+    pub message: String,
+}
+
+/// The result of one project -> global merge (install-time or previewed by the
+/// preflight).
+///
+/// A merge is a release, not a copy: the project copy moves one patch version
+/// ahead, the main store receives that same version through a merge commit, and
+/// both stores end on it. `sourceVersion` is the project version before the
+/// merge; `targetVersion` is the version both stores carry afterwards.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeOutcome {
+    pub kind: AssetKind,
+    pub id: String,
+    /// `created`, `updated`, `noop` or `skipped`.
+    pub action: String,
+    /// The project version the merge started from.
+    pub source_version: Option<String>,
+    /// The version the main store carries after the merge (and the project
+    /// records as its new base).
+    pub target_version: Option<String>,
     pub message: String,
 }
 
@@ -749,6 +793,10 @@ pub struct InstallPlan {
     /// separate guess.
     #[serde(default)]
     pub targets: Vec<TargetAvailability>,
+    /// The cross-store merge a project -> global install would run. Empty for
+    /// any other source/target pair.
+    #[serde(default)]
+    pub merge: Vec<MergeOutcome>,
 }
 
 /// The result of editing `meta.supportedAgents` without touching asset files.
@@ -772,6 +820,9 @@ pub struct InstallOutcome {
     pub blocked: Vec<BlockedFile>,
     pub needs_confirm: bool,
     pub trust: Option<TrustEntry>,
+    /// The project -> global merges this install ran, one per selected asset.
+    #[serde(default)]
+    pub merge: Vec<MergeOutcome>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -790,6 +841,22 @@ pub struct BlockedFile {
     pub reason: String,
 }
 
+/// One branch a pull examined: the main store or a registered project store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BranchPullOutcome {
+    /// The branch name; the project id for a project store.
+    pub branch: String,
+    /// `main` or `project`.
+    pub scope: String,
+    /// `updated`, `up-to-date` or `skipped`.
+    pub status: String,
+    /// The branch tip after the pull, when it could be read.
+    pub head: Option<String>,
+    /// Why the branch was skipped, or a note about what happened.
+    pub message: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncOutcome {
@@ -799,6 +866,10 @@ pub struct SyncOutcome {
     pub changed: Vec<AssetChange>,
     pub materialized: usize,
     pub warnings: Vec<String>,
+    /// Every branch the pull examined: the main store first, then each
+    /// registered project store.
+    #[serde(default)]
+    pub branches: Vec<BranchPullOutcome>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

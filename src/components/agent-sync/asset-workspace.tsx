@@ -334,7 +334,7 @@ export function AssetWorkspace({
           <ul className="border-border divide-border divide-y rounded-md border text-xs">
             {installedStates.map((state) => (
               <li
-                key={`${state.agent}:${state.scope}:${state.projectId}:${state.path}`}
+                key={`${state.assetType}:${state.assetId}:${state.agent}:${state.scope}:${state.projectId}:${state.path}:${state.form}`}
                 className="space-y-1 px-3 py-2"
               >
                 <div className="flex flex-wrap items-center gap-2">

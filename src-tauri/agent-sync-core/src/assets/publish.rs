@@ -94,7 +94,7 @@ fn parse_version(version: &str) -> (u64, u64, u64) {
     (major, minor, patch)
 }
 
-fn bump_version(version: &str, bump: Bump) -> String {
+pub(crate) fn bump_version(version: &str, bump: Bump) -> String {
     let (mut major, mut minor, mut patch) = parse_version(version);
     match bump {
         Bump::Major => {

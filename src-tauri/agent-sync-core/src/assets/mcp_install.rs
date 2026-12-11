@@ -510,25 +510,47 @@ fn merge_entry(existing: Option<&Value>, candidate: &Value, format: &McpConfigFo
 
 fn read_servers(target: &McpTarget) -> Result<BTreeMap<String, Value>> {
     match &target.format {
-        McpConfigFormat::Json { servers_key } | McpConfigFormat::OpenCodeJson { servers_key } => {
+        McpConfigFormat::Json { servers_key } => {
             let top = read_top_level_json(&target.path)?;
-            match top.get(*servers_key) {
-                Some(Value::Object(inner)) => {
-                    Ok(inner.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
-                }
-                None => Ok(BTreeMap::new()),
-                Some(other) => Err(internal(format!(
-                    "{}: {:?} is {}, not a JSON object",
-                    target.path.display(),
-                    servers_key,
-                    json_type_name(other)
-                ))),
-            }
+            read_json_servers_at(&top, &[servers_key], &target.path)
+        }
+        McpConfigFormat::OpenCodeJson {
+            container_key,
+            servers_key,
+        } => {
+            let top = read_top_level_json(&target.path)?;
+            read_json_servers_at(&top, &[container_key, servers_key], &target.path)
         }
         McpConfigFormat::TomlTables { table_prefix } => {
             read_toml_servers(&target.path, table_prefix)
         }
     }
+}
+
+fn read_json_servers_at(
+    top: &Map<String, Value>,
+    path: &[&str],
+    file: &Path,
+) -> Result<BTreeMap<String, Value>> {
+    let mut current = top;
+    for key in path {
+        match current.get(*key) {
+            None => return Ok(BTreeMap::new()),
+            Some(Value::Object(next)) => current = next,
+            Some(other) => {
+                return Err(internal(format!(
+                    "{}: {:?} is {}, not a JSON object",
+                    file.display(),
+                    key,
+                    json_type_name(other)
+                )));
+            }
+        }
+    }
+    Ok(current
+        .iter()
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect())
 }
 
 /// Read one server entry from a config file. Used by uninstall to compare the
@@ -659,12 +681,20 @@ pub fn apply_mcp_writes(
         // needs the provenance record; rewriting it would reformat a file for
         // nothing.
         let changed = writes.iter().any(|write| write.action != "noop");
-        if changed && let Err(error) = write_servers(&target, &servers) {
-            outcome.blocked.push(BlockedFile {
-                path: path.clone(),
-                reason: error.message,
-            });
-            continue;
+        if changed {
+            match write_servers(&target, &servers) {
+                Ok(true) => {}
+                Ok(false) => outcome.warnings.push(format!(
+                    "{path}: rewrote the whole file; JSONC comments and formatting were not preserved"
+                )),
+                Err(error) => {
+                    outcome.blocked.push(BlockedFile {
+                        path: path.clone(),
+                        reason: error.message,
+                    });
+                    continue;
+                }
+            }
         }
         if let Err(error) = manifest.save(&manifest_path) {
             outcome.warnings.push(format!(
@@ -725,7 +755,10 @@ pub fn apply_mcp_writes(
 fn read_top_level_json(path: &Path) -> Result<Map<String, Value>> {
     match fs::read_to_string(path) {
         Ok(raw) => {
-            let value: Value = serde_json::from_str(&raw).map_err(|error| {
+            // JSONC tolerance: OpenCode's shared config may carry `//`/`/* */`
+            // comments and trailing commas. The same parser is used for every
+            // JSON config, so a hand-edited `.json` does not block a merge.
+            let value: Value = crate::jsonc::parse_value(&raw).map_err(|error| {
                 internal(format!(
                     "{}: invalid JSON ({error}); refusing to merge MCP servers into it",
                     path.display()
@@ -769,32 +802,91 @@ fn backup(path: &Path) {
     }
 }
 
-fn write_servers(target: &McpTarget, servers: &BTreeMap<String, Value>) -> Result<()> {
+fn write_servers(target: &McpTarget, servers: &BTreeMap<String, Value>) -> Result<bool> {
     match &target.format {
-        McpConfigFormat::Json { servers_key } | McpConfigFormat::OpenCodeJson { servers_key } => {
-            write_json_servers(&target.path, servers_key, servers)
+        McpConfigFormat::Json { servers_key } => {
+            write_json_servers(&target.path, &[servers_key], servers)
         }
+        McpConfigFormat::OpenCodeJson {
+            container_key,
+            servers_key,
+        } => write_json_servers(&target.path, &[container_key, servers_key], servers),
         McpConfigFormat::TomlTables { table_prefix } => {
-            write_toml_servers(&target.path, table_prefix, servers)
+            write_toml_servers(&target.path, table_prefix, servers)?;
+            Ok(true)
         }
     }
 }
 
-fn write_json_servers(path: &Path, key: &str, servers: &BTreeMap<String, Value>) -> Result<()> {
+/// Returns `true` when a JSONC document's comments and formatting survived the
+/// write (or there was nothing to preserve), `false` when the whole file had to
+/// be reformatted.
+fn write_json_servers(
+    path: &Path,
+    keys: &[&str],
+    servers: &BTreeMap<String, Value>,
+) -> Result<bool> {
     let mut top = read_top_level_json(path)?;
     // `servers` is the complete set read from this file plus the planned
     // changes, so writing it as the whole object both installs and removes
-    // correctly while every other top-level key stays untouched.
+    // correctly while every other key stays untouched.
     let object: Map<String, Value> = servers
         .iter()
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
-    top.insert(key.to_string(), Value::Object(object));
-    let mut text = serde_json::to_string_pretty(&Value::Object(top))
-        .map_err(|error| internal(format!("cannot serialize {}: {error}", path.display())))?;
-    text.push('\n');
+    let value = Value::Object(object);
+    insert_json_path(&mut top, keys, value.clone())
+        .map_err(|message| internal(format!("{}: {message}", path.display())))?;
+
+    let existing = fs::read_to_string(path).ok();
+    let mut preserved = true;
+
+    let mut text = match existing
+        .as_deref()
+        .and_then(|raw| crate::jsonc::splice_object_entries(raw, keys, servers))
+    {
+        Some(spliced) => spliced,
+        None => {
+            // A new file has nothing to preserve; an existing one that cannot
+            // be spliced falls back to a full rewrite.
+            preserved = existing.is_none();
+            pretty_json_document(path, &top)?
+        }
+    };
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
     backup(path);
-    write_atomic_config(path, &text)
+    write_atomic_config(path, &text)?;
+    Ok(preserved)
+}
+
+/// Insert `value` at `keys`, creating missing intermediate objects.
+fn insert_json_path(
+    top: &mut Map<String, Value>,
+    keys: &[&str],
+    value: Value,
+) -> std::result::Result<(), String> {
+    let Some((last, parents)) = keys.split_last() else {
+        return Err("empty JSON key path".to_string());
+    };
+    let mut current = top;
+    for key in parents {
+        let entry = current
+            .entry((*key).to_string())
+            .or_insert_with(|| Value::Object(Map::new()));
+        let Value::Object(next) = entry else {
+            return Err(format!("{key:?} is not a JSON object"));
+        };
+        current = next;
+    }
+    current.insert((*last).to_string(), value);
+    Ok(())
+}
+
+fn pretty_json_document(path: &Path, top: &Map<String, Value>) -> Result<String> {
+    serde_json::to_string_pretty(&Value::Object(top.clone()))
+        .map_err(|error| internal(format!("cannot serialize {}: {error}", path.display())))
 }
 
 fn read_toml_document(path: &Path) -> Result<DocumentMut> {
@@ -1020,5 +1112,5 @@ pub fn remove_server(agent: &str, scope: &str, path: &Path, server: &str) -> Res
     if servers.remove(server).is_none() {
         return Ok(());
     }
-    write_servers(&target, &servers)
+    write_servers(&target, &servers).map(|_| ())
 }
