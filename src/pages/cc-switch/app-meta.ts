@@ -1,23 +1,30 @@
 import type { AppId } from "@/commands/services/ccs/types";
 
-/// 应用在界面上的展示信息。
+/// Display metadata for an app.
 ///
-/// 图标不在这里：各应用用的是官方品牌图标，统一由 `<AppGlyph app={...} />` 渲染。
+/// Icons are not here: every app renders the upstream brand icon through
+/// `<AppGlyph app={...} />`. Descriptions are English placeholders; the
+/// `cc-switch` i18n namespace overrides them in F-track components.
 export interface AppDisplay {
-  /// 完整名称。
+  /// Full product name.
   name: string;
-  /// 主题色（Tailwind 类名，用于图标底色与 currentColor 型图标着色）。
+  /// Theme color (Tailwind classes for the icon backdrop and tint).
   color: string;
-  /// 简短描述。
+  /// Short description; UI copy uses i18n instead.
   description: string;
 }
 
-/// 各应用的展示元数据，顺序即应用 Tab / 列表的展示顺序。
+/// Display metadata for every app, in official `AppType::ALL` order.
 export const APP_DISPLAY: Record<AppId, AppDisplay> = {
   claude: {
     name: "Claude Code",
     color: "bg-orange-500/10 text-orange-500",
-    description: "Anthropic 官方 AI 编程 CLI",
+    description: "Anthropic official AI coding CLI",
+  },
+  "claude-desktop": {
+    name: "Claude Desktop",
+    color: "bg-amber-500/10 text-amber-600",
+    description: "Claude Desktop direct-connection profiles",
   },
   codex: {
     name: "Codex",
@@ -27,7 +34,7 @@ export const APP_DISPLAY: Record<AppId, AppDisplay> = {
   gemini: {
     name: "Gemini CLI",
     color: "bg-blue-500/10 text-blue-500",
-    description: "Google Gemini AI 编程 CLI",
+    description: "Google Gemini AI coding CLI",
   },
   grokbuild: {
     name: "Grok Build",
@@ -37,7 +44,7 @@ export const APP_DISPLAY: Record<AppId, AppDisplay> = {
   opencode: {
     name: "OpenCode",
     color: "bg-violet-500/10 text-violet-500",
-    description: "开源 AI 编程工具",
+    description: "Open-source AI coding tool",
   },
   openclaw: {
     name: "OpenClaw",
@@ -57,9 +64,54 @@ export const APP_DISPLAY: Record<AppId, AppDisplay> = {
   mcode: {
     name: "MiniMax Code",
     color: "bg-red-500/10 text-red-500",
-    description: "MiniMax AI 编程 CLI",
+    description: "MiniMax AI coding CLI",
+  },
+  kimi: {
+    name: "Kimi Code",
+    color: "bg-sky-500/10 text-sky-500",
+    description: "Moonshot Kimi coding CLI",
+  },
+  dsh: {
+    name: "DeepSeek Harness",
+    color: "bg-indigo-500/10 text-indigo-500",
+    description: "DeepSeek Harness CLI",
+  },
+  agy: {
+    name: "Antigravity",
+    color: "bg-purple-500/10 text-purple-500",
+    description: "Google Antigravity CLI",
+  },
+  omp: {
+    name: "Oh My Pi",
+    color: "bg-fuchsia-500/10 text-fuchsia-500",
+    description: "Oh My Pi CLI",
+  },
+  copilot: {
+    name: "Copilot CLI",
+    color: "bg-teal-500/10 text-teal-500",
+    description: "GitHub Copilot CLI",
+  },
+  workbuddy: {
+    name: "WorkBuddy",
+    color: "bg-emerald-500/10 text-emerald-600",
+    description: "WorkBuddy AI assistant",
+  },
+  codebuddy: {
+    name: "CodeBuddy",
+    color: "bg-blue-500/10 text-blue-600",
+    description: "Tencent CodeBuddy",
+  },
+  zcode: {
+    name: "ZCode",
+    color: "bg-zinc-500/10 text-zinc-500",
+    description: "Z.ai ZCode",
+  },
+  qoder: {
+    name: "Qoder CLI",
+    color: "bg-green-500/10 text-green-600",
+    description: "Qoder CLI",
   },
 };
 
-/// 全部应用 ID，按展示顺序排列。
+/// Every app id, in display order.
 export const ALL_APP_IDS = Object.keys(APP_DISPLAY) as AppId[];
