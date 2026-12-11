@@ -106,6 +106,21 @@ export function ClaudeForm(props: AppFormProps) {
   const toggleConfig = (key: string, on: string, checked: boolean) =>
     onConfigChange(withEnvKey(config, key, checked ? on : ""));
 
+  // Moving the credential to the other field deletes the previous key so the two
+  // never hold separate values.
+  const changeAuthField = (next: string) => {
+    if (next === authKey) return;
+    const value = str(e[authKey]) || str(e[next]);
+    const nextEnv = { ...e };
+    delete nextEnv[authKey];
+    if (value) nextEnv[next] = value;
+    const out = { ...config };
+    if (Object.keys(nextEnv).length === 0) delete out.env;
+    else out.env = nextEnv;
+    onConfigChange(out);
+    props.onApiKeyFieldChange?.(next);
+  };
+
   const {
     models,
     loading: modelsLoading,
@@ -154,7 +169,7 @@ export function ClaudeForm(props: AppFormProps) {
       <SelectField
         label={t("cc-switch.form.authField")}
         value={authKey}
-        onChange={(value) => props.onApiKeyFieldChange?.(value)}
+        onChange={changeAuthField}
         options={AUTH_FIELDS.map((opt) => ({
           value: opt.value,
           label: t(`cc-switch.${opt.labelKey}`),
