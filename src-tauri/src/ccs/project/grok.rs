@@ -29,6 +29,11 @@ pub fn project(provider: &Provider) -> Result<Vec<crate::ccs::patch::PatchOp>, S
     Ok(flatten_config(&provider.settings_config))
 }
 
+/// Switch-style apps have no per-provider node to clean up.
+pub fn remove_provider(_provider_id: &str) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

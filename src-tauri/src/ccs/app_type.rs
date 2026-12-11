@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 pub enum AppType {
     /// Claude Code（Anthropic 官方 CLI）
     Claude,
+    /// Claude Desktop（直连 profile）
+    #[serde(rename = "claude-desktop")]
+    ClaudeDesktop,
     /// OpenAI Codex CLI
     Codex,
     /// Google Gemini CLI
@@ -27,6 +30,24 @@ pub enum AppType {
     Pi,
     /// MiniMax Code
     Mcode,
+    /// Kimi Code
+    Kimi,
+    /// DeepSeek Harness
+    Dsh,
+    /// Antigravity CLI
+    Agy,
+    /// Oh My Pi
+    Omp,
+    /// GitHub Copilot CLI
+    Copilot,
+    /// WorkBuddy
+    WorkBuddy,
+    /// CodeBuddy
+    Codebuddy,
+    /// ZCode
+    ZCode,
+    /// Qoder CLI
+    Qoder,
 }
 
 /// 应用的静态元数据。
@@ -34,11 +55,11 @@ pub enum AppType {
 pub struct AppMeta {
     /// 稳定的字符串标识（与 serde 序列化结果一致）。
     pub id: &'static str,
-    /// 版本检测时执行的命令名。
-    pub command: &'static str,
+    /// 版本检测时执行的命令名；没有统一 CLI 的应用为 `None`。
+    pub command: Option<&'static str>,
     /// 相对用户主目录的默认配置目录。
     pub default_dir: &'static str,
-    /// 主配置文件名（相对配置目录）。累加式或路径特殊的应用可能为 `None`。
+    /// 主配置文件名（相对配置目录）。路径特殊的应用可能为 `None`。
     pub config_file: Option<&'static str>,
     /// 配置文件格式。
     pub format: ConfigFormat,
@@ -53,15 +74,17 @@ pub struct AppMeta {
 #[serde(rename_all = "lowercase")]
 pub enum ConfigFormat {
     Json,
+    Jsonc,
     Toml,
     Yaml,
     Env,
 }
 
 impl AppType {
-    /// 全部支持的应用，按主页面展示顺序排列。
-    pub const ALL: [AppType; 9] = [
+    /// 全部支持的应用，按主页面展示顺序排列（与官方 `AppType::ALL` 一致）。
+    pub const ALL: [AppType; 19] = [
         AppType::Claude,
+        AppType::ClaudeDesktop,
         AppType::Codex,
         AppType::Gemini,
         AppType::GrokBuild,
@@ -70,6 +93,15 @@ impl AppType {
         AppType::Hermes,
         AppType::Pi,
         AppType::Mcode,
+        AppType::Kimi,
+        AppType::Dsh,
+        AppType::Agy,
+        AppType::Omp,
+        AppType::Copilot,
+        AppType::WorkBuddy,
+        AppType::Codebuddy,
+        AppType::ZCode,
+        AppType::Qoder,
     ];
 
     /// 返回该应用的静态元数据。
@@ -77,16 +109,25 @@ impl AppType {
         match self {
             AppType::Claude => AppMeta {
                 id: "claude",
-                command: "claude",
+                command: Some("claude"),
                 default_dir: ".claude",
                 config_file: Some("settings.json"),
                 format: ConfigFormat::Json,
                 additive: false,
                 default_visible: true,
             },
+            AppType::ClaudeDesktop => AppMeta {
+                id: "claude-desktop",
+                command: None,
+                default_dir: ".config/Claude-3p/configLibrary",
+                config_file: None,
+                format: ConfigFormat::Json,
+                additive: false,
+                default_visible: true,
+            },
             AppType::Codex => AppMeta {
                 id: "codex",
-                command: "codex",
+                command: Some("codex"),
                 default_dir: ".codex",
                 config_file: Some("config.toml"),
                 format: ConfigFormat::Toml,
@@ -95,7 +136,7 @@ impl AppType {
             },
             AppType::Gemini => AppMeta {
                 id: "gemini",
-                command: "gemini",
+                command: Some("gemini"),
                 default_dir: ".gemini",
                 config_file: Some("settings.json"),
                 format: ConfigFormat::Json,
@@ -104,7 +145,7 @@ impl AppType {
             },
             AppType::GrokBuild => AppMeta {
                 id: "grokbuild",
-                command: "grok",
+                command: Some("grok"),
                 default_dir: ".grok",
                 config_file: Some("config.toml"),
                 format: ConfigFormat::Toml,
@@ -113,48 +154,129 @@ impl AppType {
             },
             AppType::OpenCode => AppMeta {
                 id: "opencode",
-                command: "opencode",
+                command: Some("opencode"),
                 default_dir: ".config/opencode",
                 config_file: Some("opencode.json"),
-                format: ConfigFormat::Json,
+                format: ConfigFormat::Jsonc,
                 additive: true,
                 default_visible: true,
             },
             AppType::OpenClaw => AppMeta {
                 id: "openclaw",
-                command: "openclaw",
+                command: Some("openclaw"),
                 default_dir: ".openclaw",
                 config_file: Some("openclaw.json"),
                 format: ConfigFormat::Json,
                 additive: true,
-                default_visible: false,
+                default_visible: true,
             },
             AppType::Hermes => AppMeta {
                 id: "hermes",
-                command: "hermes",
+                command: Some("hermes"),
                 default_dir: ".hermes",
                 config_file: Some("config.yaml"),
                 format: ConfigFormat::Yaml,
                 additive: true,
-                default_visible: false,
+                default_visible: true,
             },
             AppType::Pi => AppMeta {
                 id: "pi",
-                command: "pi",
-                default_dir: ".pi",
-                config_file: None,
+                command: Some("pi"),
+                default_dir: ".pi/agent",
+                config_file: Some("models.json"),
                 format: ConfigFormat::Json,
                 additive: true,
-                default_visible: false,
+                default_visible: true,
             },
             AppType::Mcode => AppMeta {
                 id: "mcode",
-                command: "mcode",
+                command: Some("mcode"),
                 default_dir: ".minimax",
-                config_file: None,
+                config_file: Some("config.yaml"),
+                format: ConfigFormat::Yaml,
+                additive: true,
+                default_visible: true,
+            },
+            AppType::Kimi => AppMeta {
+                id: "kimi",
+                command: Some("kimi"),
+                default_dir: ".kimi-code",
+                config_file: Some("config.toml"),
+                format: ConfigFormat::Toml,
+                additive: true,
+                default_visible: true,
+            },
+            AppType::Dsh => AppMeta {
+                id: "dsh",
+                command: Some("dsh"),
+                default_dir: ".dsh",
+                config_file: Some("cordis.patch.yml"),
+                format: ConfigFormat::Yaml,
+                additive: true,
+                default_visible: true,
+            },
+            AppType::Agy => AppMeta {
+                id: "agy",
+                command: Some("agy"),
+                default_dir: ".gemini",
+                config_file: Some("config/config.json"),
+                format: ConfigFormat::Json,
+                additive: false,
+                default_visible: true,
+            },
+            AppType::Omp => AppMeta {
+                id: "omp",
+                command: Some("omp"),
+                default_dir: ".omp/agent",
+                config_file: Some("models.yml"),
+                format: ConfigFormat::Yaml,
+                additive: true,
+                default_visible: true,
+            },
+            AppType::Copilot => AppMeta {
+                id: "copilot",
+                command: Some("copilot"),
+                default_dir: ".copilot",
+                config_file: Some("providers.json"),
                 format: ConfigFormat::Json,
                 additive: true,
-                default_visible: false,
+                default_visible: true,
+            },
+            AppType::WorkBuddy => AppMeta {
+                id: "workbuddy",
+                command: None,
+                default_dir: ".workbuddy",
+                config_file: Some("models.json"),
+                format: ConfigFormat::Json,
+                additive: true,
+                default_visible: true,
+            },
+            AppType::Codebuddy => AppMeta {
+                id: "codebuddy",
+                command: Some("codebuddy"),
+                default_dir: ".codebuddy",
+                config_file: Some("models.json"),
+                format: ConfigFormat::Json,
+                additive: true,
+                default_visible: true,
+            },
+            AppType::ZCode => AppMeta {
+                id: "zcode",
+                command: None,
+                default_dir: ".zcode",
+                config_file: Some("v2/provider_config.json"),
+                format: ConfigFormat::Json,
+                additive: true,
+                default_visible: true,
+            },
+            AppType::Qoder => AppMeta {
+                id: "qoder",
+                command: Some("qodercli"),
+                default_dir: ".qoder",
+                config_file: Some("settings.json"),
+                format: ConfigFormat::Json,
+                additive: true,
+                default_visible: true,
             },
         }
     }
@@ -196,17 +318,29 @@ mod tests {
     }
 
     #[test]
-    fn serde_uses_lowercase_ids() {
+    fn serde_uses_official_ids() {
         let json = serde_json::to_string(&AppType::GrokBuild).unwrap();
         assert_eq!(json, "\"grokbuild\"");
+        let json = serde_json::to_string(&AppType::ClaudeDesktop).unwrap();
+        assert_eq!(json, "\"claude-desktop\"");
         let parsed: AppType = serde_json::from_str("\"opencode\"").unwrap();
         assert_eq!(parsed, AppType::OpenCode);
+        let parsed: AppType = serde_json::from_str("\"claude-desktop\"").unwrap();
+        assert_eq!(parsed, AppType::ClaudeDesktop);
     }
 
     #[test]
-    fn first_five_default_visible() {
-        assert!(AppType::Claude.meta().default_visible);
-        assert!(AppType::OpenCode.meta().default_visible);
-        assert!(!AppType::Hermes.meta().default_visible);
+    fn all_apps_default_visible() {
+        for app in AppType::ALL {
+            assert!(app.meta().default_visible, "{} is hidden", app.as_str());
+        }
+    }
+
+    #[test]
+    fn apps_without_cli_have_no_command() {
+        assert_eq!(AppType::ClaudeDesktop.meta().command, None);
+        assert_eq!(AppType::WorkBuddy.meta().command, None);
+        assert_eq!(AppType::ZCode.meta().command, None);
+        assert_eq!(AppType::Claude.meta().command, Some("claude"));
     }
 }

@@ -13,3 +13,8 @@ pub fn is_floor_path(_path: &[String]) -> bool {
 pub fn project(provider: &Provider) -> Result<Vec<PatchOp>, String> {
     Ok(flatten_config(&provider.settings_config))
 }
+
+/// Hermes-style apps use whole-section editing; nodes cannot be determined safely.
+pub fn remove_provider(_provider_id: &str) -> Result<(), String> {
+    Ok(())
+}

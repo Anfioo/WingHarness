@@ -70,10 +70,6 @@ fn is_command_not_found(io_err: Option<&std::io::Error>, output: &str) -> bool {
 
 /// 探测单个工具的版本。
 pub async fn detect_version(app: AppType) -> ToolVersion {
-    let command = app.meta().command;
-
-    let output_result = run_version_command(command).await;
-
     let base = ToolVersion {
         name: app.as_str().to_string(),
         version: None,
@@ -81,6 +77,16 @@ pub async fn detect_version(app: AppType) -> ToolVersion {
         installed_but_broken: false,
         env_type: env_type().to_string(),
     };
+
+    // Apps without a unified CLI have nothing to probe; report `none`.
+    let Some(command) = app.meta().command else {
+        return ToolVersion {
+            env_type: "none".to_string(),
+            ..base
+        };
+    };
+
+    let output_result = run_version_command(command).await;
 
     match output_result {
         Err(err) => {

@@ -54,17 +54,29 @@ fn settings_path(db_path: &Path) -> PathBuf {
 
 /// cc-switch's `currentProvider*` key for an app.
 ///
-/// Pi and MiniMax Code have no pointer: cc-switch tracks them as additive apps.
+/// Only the apps cc-switch tracks a device-level pointer for have a key; the
+/// remaining additive apps have none.
 fn current_key(app: AppType) -> Option<&'static str> {
     Some(match app {
         AppType::Claude => "currentProviderClaude",
+        AppType::ClaudeDesktop => "currentProviderClaudeDesktop",
         AppType::Codex => "currentProviderCodex",
         AppType::Gemini => "currentProviderGemini",
         AppType::GrokBuild => "currentProviderGrokbuild",
         AppType::OpenCode => "currentProviderOpencode",
         AppType::OpenClaw => "currentProviderOpenclaw",
         AppType::Hermes => "currentProviderHermes",
-        AppType::Pi | AppType::Mcode => return None,
+        AppType::Agy => "currentProviderAgy",
+        AppType::Copilot => "currentProviderCopilot",
+        AppType::ZCode => "currentProviderZcode",
+        AppType::Pi
+        | AppType::Mcode
+        | AppType::Kimi
+        | AppType::Dsh
+        | AppType::Omp
+        | AppType::WorkBuddy
+        | AppType::Codebuddy
+        | AppType::Qoder => return None,
     })
 }
 
@@ -350,9 +362,21 @@ mod tests {
     fn apps_without_a_pointer_are_skipped() {
         assert_eq!(current_key(AppType::Pi), None);
         assert_eq!(current_key(AppType::Mcode), None);
+        assert_eq!(current_key(AppType::Kimi), None);
+        assert_eq!(current_key(AppType::Qoder), None);
         assert_eq!(
             current_key(AppType::OpenCode),
             Some("currentProviderOpencode")
         );
+        assert_eq!(
+            current_key(AppType::ClaudeDesktop),
+            Some("currentProviderClaudeDesktop")
+        );
+        assert_eq!(current_key(AppType::Agy), Some("currentProviderAgy"));
+        assert_eq!(
+            current_key(AppType::Copilot),
+            Some("currentProviderCopilot")
+        );
+        assert_eq!(current_key(AppType::ZCode), Some("currentProviderZcode"));
     }
 }

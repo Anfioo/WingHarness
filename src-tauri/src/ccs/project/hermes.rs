@@ -19,6 +19,11 @@ pub fn project(provider: &Provider) -> Result<Vec<PatchOp>, String> {
     Ok(flatten_config(&provider.settings_config))
 }
 
+/// Hermes uses whole-section editing; nodes cannot be determined safely.
+pub fn remove_provider(_provider_id: &str) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

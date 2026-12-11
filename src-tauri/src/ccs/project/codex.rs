@@ -147,6 +147,11 @@ fn flatten(prefix: &[String], value: &Value, ops: &mut Vec<PatchOp>) {
     }
 }
 
+/// Switch-style apps have no per-provider node to clean up.
+pub fn remove_provider(_provider_id: &str) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

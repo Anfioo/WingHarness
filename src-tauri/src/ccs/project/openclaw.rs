@@ -54,6 +54,15 @@ pub fn project(provider: &Provider) -> Result<Vec<PatchOp>, String> {
     )])
 }
 
+/// Removes the OpenClaw provider node written by this app.
+pub fn remove_provider(provider_id: &str) -> Result<(), String> {
+    super::remove_node(
+        crate::ccs::app_type::AppType::OpenClaw,
+        "main",
+        &["models", "providers", provider_id],
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

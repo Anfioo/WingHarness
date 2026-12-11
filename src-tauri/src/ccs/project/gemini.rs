@@ -81,6 +81,11 @@ pub fn project(provider: &Provider) -> Result<Vec<FileTarget>, String> {
     ])
 }
 
+/// Switch-style apps have no per-provider node to clean up.
+pub fn remove_provider(_provider_id: &str) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
