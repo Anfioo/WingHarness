@@ -1651,3 +1651,15 @@ export type {
   UninstallRequest,
   WrittenFile,
 } from "./services/agent-sync/types";
+export * as browser from "./services/browser";
+export type {
+  AppView,
+  AppsView,
+  Bounds,
+  BrowserError,
+  BrowserErrorCode,
+  ClearDataReport,
+  Link,
+  LinksFile,
+  LocalApp,
+} from "./services/browser/types";

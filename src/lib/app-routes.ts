@@ -13,6 +13,7 @@ import {
   FileText,
   GitBranch,
   GitFork,
+  Globe,
   History,
   Mail,
   NotebookPen,
@@ -81,7 +82,8 @@ export type AppRouteId =
   | "moin"
   | "mise"
   | "codeg"
-  | "codegDev";
+  | "codegDev"
+  | "browser";
 
 export type AppRoute = {
   id: AppRouteId;
@@ -184,6 +186,17 @@ const routeTable: AppRoute[] = [
     icon: Wrench,
     scope: "Windows 系统工具 / 五个页签",
     items: ["卸载与残留", "系统优化", "磁盘分析", "重复文件", "大文件"],
+  },
+  {
+    id: "browser",
+    group: "workspace",
+    path: "/browser",
+    title: "浏览器",
+    navLabel: "浏览器",
+    description: "任意网址浏览与本地应用启动。",
+    icon: Globe,
+    scope: "工具 / 浏览",
+    items: ["多标签", "收藏", "本地应用"],
   },
   {
     id: "taskManager",
