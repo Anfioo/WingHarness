@@ -10,6 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { AppId, Provider } from "@/commands/services/ccs/types";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { APP_DISPLAY } from "./app-meta";
@@ -31,6 +33,10 @@ function newProviderId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `p-${Date.now()}`;
 }
 
+function nonEmpty(value: unknown): boolean {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
 export function ProviderDialog({ app, editing, open, onOpenChange, onSaved }: ProviderDialogProps) {
   const { t } = useAppTranslation();
   const [name, setName] = useState(editing?.name ?? "");
@@ -42,6 +48,9 @@ export function ProviderDialog({ app, editing, open, onOpenChange, onSaved }: Pr
   const [apiKeyField, setApiKeyField] = useState(
     editing?.meta?.apiKeyField ?? "ANTHROPIC_AUTH_TOKEN"
   );
+  // A CodeBuddy provider id is the models.json entry id, which CodeBuddy uses
+  // as the model name, so it is chosen up front instead of generated.
+  const [codebuddyModelId, setCodebuddyModelId] = useState(editing?.id ?? "");
   const [saving, setSaving] = useState(false);
   // Editor view (displayed/edited) and baseline (delta calculation), computed by the backend.
   const baselineRef = useRef<unknown>(null);
@@ -67,7 +76,18 @@ export function ProviderDialog({ app, editing, open, onOpenChange, onSaved }: Pr
     };
   }, [open, app, editing, isEditorApp]);
 
-  const canSave = name.trim().length > 0;
+  const needsCodebuddyModelId = app === "codebuddy" && !editing;
+  // Claude Desktop rejects a profile without both values, so it is checked here
+  // because the frozen `AppFormProps` has no validity channel.
+  const claudeDesktopEnv = (config.env ?? {}) as Record<string, unknown>;
+  const claudeDesktopIncomplete =
+    app === "claude-desktop" &&
+    (!nonEmpty(claudeDesktopEnv.ANTHROPIC_BASE_URL) ||
+      !nonEmpty(claudeDesktopEnv.ANTHROPIC_AUTH_TOKEN));
+  const canSave =
+    name.trim().length > 0 &&
+    !claudeDesktopIncomplete &&
+    (!needsCodebuddyModelId || codebuddyModelId.trim().length > 0);
 
   const handleSave = async () => {
     let settingsConfig: Record<string, unknown> = config;
@@ -83,7 +103,7 @@ export function ProviderDialog({ app, editing, open, onOpenChange, onSaved }: Pr
     }
 
     const provider: Provider = {
-      id: editing?.id ?? newProviderId(),
+      id: editing?.id ?? (needsCodebuddyModelId ? codebuddyModelId.trim() : newProviderId()),
       name: name.trim(),
       settingsConfig,
       websiteUrl: websiteUrl.trim() || undefined,
@@ -129,6 +149,24 @@ export function ProviderDialog({ app, editing, open, onOpenChange, onSaved }: Pr
           </DialogDescription>
         </DialogHeader>
 
+        {needsCodebuddyModelId && (
+          <div className="space-y-1.5 sm:max-w-sm">
+            <Label htmlFor="ccs-codebuddy-model-id">
+              {t("cc-switch.provider.codebuddyModelId")}
+            </Label>
+            <Input
+              id="ccs-codebuddy-model-id"
+              value={codebuddyModelId}
+              onChange={(e) => setCodebuddyModelId(e.target.value)}
+              placeholder="deepseek-chat"
+              autoComplete="off"
+            />
+            <p className="text-muted-foreground text-xs">
+              {t("cc-switch.provider.codebuddyModelIdHint")}
+            </p>
+          </div>
+        )}
+
         <Form
           app={app}
           config={config}
@@ -144,6 +182,11 @@ export function ProviderDialog({ app, editing, open, onOpenChange, onSaved }: Pr
         />
 
         <DialogFooter>
+          {claudeDesktopIncomplete && (
+            <p className="text-destructive mr-auto text-sm">
+              {t("cc-switch.provider.claudeDesktopIncomplete")}
+            </p>
+          )}
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t("cc-switch.provider.cancel")}
           </Button>

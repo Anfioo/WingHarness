@@ -48,6 +48,10 @@ const ccSwitch = {
     noVisibleApps: "No visible apps. Enable at least one in Settings.",
     duplicate: "Duplicate provider",
     delete: "Delete provider",
+    codebuddyModelId: "Model ID",
+    codebuddyModelIdHint:
+      "CodeBuddy uses this as the models.json entry ID and the /model name. It cannot be changed after the provider is created.",
+    claudeDesktopIncomplete: "Base URL and auth token are required.",
   },
   appRail: {
     empty: "No visible apps",
@@ -184,6 +188,69 @@ const ccSwitch = {
       "A plain key, an $ENV reference or a !command is kept as written and resolved by Pi.",
     piRawHint: "The provider node written to models.json. Unknown fields are kept as written.",
     mcodeRawHint: "The provider node written to config.yaml. Unknown fields are kept as written.",
+    providerType: "Provider type",
+    providerTypePlaceholder: "Choose a protocol",
+    kimiTypeHint: "The wire protocol Kimi Code uses for this provider.",
+    modelKey: "Model key",
+    kimiRawHint:
+      "The provider and its models as written to config.toml. Unknown fields are kept as written.",
+    dshRawHint:
+      "The provider node written into cordis.patch.yml. Unknown fields are kept as written.",
+    agyGatewayHint:
+      "This is Antigravity's own configuration. The gateway block below is Antigravity's Enterprise Gateway, not a local proxy.",
+    agyModelHint: "The model Antigravity requests by default; leave blank for its built-in choice.",
+    advancedOptions: "Advanced gateway options",
+    wireProtocol: "Wire protocol",
+    agyWireHint: "The protocol Antigravity uses when it calls the gateway.",
+    agyModelsHint: "Model IDs the gateway exposes. The first one is the default unless set below.",
+    agyDefaultModelPlaceholder: "Choose a model",
+    customHeaders: "Custom headers",
+    addHeader: "Add header",
+    headersEmpty: "No custom headers.",
+    headerName: "Header name",
+    headerValue: "Header value",
+    removeHeader: "Remove header",
+    caCertPath: "CA certificate path",
+    agyCaCertHint: "Antigravity reads this certificate when it calls the gateway.",
+    agyRawHint:
+      "The whole Antigravity provider row (env, gateway and any other fields). Unknown fields are kept as written.",
+    ompApiKeyHint: "A plain key or an $ENV reference is kept as written and resolved by Oh My Pi.",
+    ompApiHint: "Oh My Pi rejects the whole models file when one provider names an unknown API.",
+    ompRawHint: "The provider node written to models.yml. Unknown fields are kept as written.",
+    copilotByokHint:
+      "A bring-your-own-model provider. GitHub Copilot's own login is not configured here.",
+    copilotRawHint:
+      "The provider and model entries written to providers.json. Unknown fields are kept as written.",
+    vendor: "Vendor",
+    authType: "Auth type",
+    workbuddyUrlHint:
+      "Full Chat Completions endpoint. It is copied into every model entry that has no endpoint override.",
+    workbuddyVendorHint: "Vendor label WorkBuddy shows next to the model ID.",
+    workbuddyRawHint: "The whole provider node. Unknown fields are kept as written.",
+    modelUrlOverride: "Endpoint override (optional)",
+    modelApiKeyOverride: "API key override (optional)",
+    codebuddySingleEntryHint:
+      "One provider is one models.json entry. The entry ID is the provider ID CodeBuddy uses as the model name.",
+    codebuddyUrlHint: "Full Chat Completions endpoint, including /chat/completions.",
+    codebuddyVendorHint: "Vendor label CodeBuddy shows next to the model ID.",
+    codebuddyRawHint: "The whole models.json entry. Unknown fields are kept as written.",
+    zcodeKindHint: "The API protocol ZCode uses when talking to this endpoint.",
+    zcodeUrlHint: "Base URL written to the provider rule. ZCode keeps all providers live at once.",
+    zcodeRawHint: "The whole provider rule. Unknown fields and token limits are kept as written.",
+    qoderEditionHint: "The Qoder edition (global or China) is selected on the settings page.",
+    qoderUrlHint: "Base URL written to providers.<id> in settings.json.",
+    qoderModelsHint:
+      "The first model is used as the provider default unless the raw configuration selects another one.",
+    qoderRawHint: "The whole provider node. Unknown fields are kept as written.",
+    claudeDesktopDirectHint:
+      "Only direct Anthropic-compatible upstreams are supported. Gateway routing, model remapping and official accounts are not handled here.",
+    claudeDesktopBaseUrlHint: "Required. Written to ANTHROPIC_BASE_URL in the Desktop profile.",
+    claudeDesktopTokenHint: "Required. Written to ANTHROPIC_AUTH_TOKEN in the Desktop profile.",
+    claudeDesktopModelHint: "Optional. Leave blank to let Claude Desktop discover models.",
+    claudeDesktopModelInvalid:
+      "Claude Desktop only accepts claude-* or anthropic/claude-* model names.",
+    claudeDesktopRawHint:
+      "The whole provider node. Only the env keys above are used by the direct profile.",
   },
 };
 
