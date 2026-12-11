@@ -11,9 +11,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { BookmarkDialog } from "@/components/browser/bookmark-dialog";
 import { Button } from "@/components/ui/button";
 import { browser as browserCommands, type Link } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useBrowserLinks } from "@/hooks/use-browser-links";
 import { subscribeBrowserOpen } from "@/lib/browser-open";
 import { DOCUMENT_ID } from "@/lib/document-id";
 import { cn } from "@/lib/utils";
@@ -38,14 +40,22 @@ export default function BrowserPage() {
   // A URL handed over by a sidebar bookmark. The web view consumes it and calls
   // back, so the same request cannot open a second tab on a later render.
   const [openRequest, setOpenRequest] = useState<string | null>(null);
-  // Bookmark bodies are F2's store (W2); until then the view gets an empty list.
-  const [links] = useState<Link[]>([]);
-  const [linksLoading] = useState(false);
+  // The bookmark store lives in F2's hook; the dialog only collects the entry
+  // and hands it back, so saving stays one path for every caller.
+  const { links, loading: linksLoading, save: saveLink } = useBrowserLinks();
+  const [bookmarkOpen, setBookmarkOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
 
-  const onAddBookmark = useCallback(() => {
-    // F2 (W2) opens the bookmark dialog from here.
-  }, []);
+  const onAddBookmark = useCallback(() => setBookmarkOpen(true), []);
+
+  const saveBookmark = useCallback(
+    async (link: Link) => {
+      const creating = link.id === "";
+      await saveLink(link);
+      toast.success(t(creating ? "browser.bookmark.added" : "browser.bookmark.updated"));
+    },
+    [saveLink, t]
+  );
 
   const onOpenRequestHandled = useCallback(() => setOpenRequest(null), []);
 
@@ -79,6 +89,8 @@ export default function BrowserPage() {
       const report = await browserCommands.clearData();
       // The clear is asynchronous; only claim what the backend confirmed.
       if (report.requested) toast.success(t("browser.clear.requested"));
+      // No webview existed to ask: nothing was there to clear, not a failure.
+      else if (!report.pending) toast.info(t("browser.clear.empty"));
       else toast.error(t("browser.error.internal"));
     } catch (error) {
       console.error("Failed to clear browsing data:", error);
@@ -145,6 +157,13 @@ export default function BrowserPage() {
           )}
         </div>
       </div>
+
+      <BookmarkDialog
+        open={bookmarkOpen}
+        link={null}
+        onOpenChange={setBookmarkOpen}
+        onSave={saveBookmark}
+      />
 
       <AlertDialog open={clearOpen} onOpenChange={setClearOpen}>
         <AlertDialogContent>

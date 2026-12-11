@@ -44,7 +44,7 @@ const browser = {
     launchFailed: "The app could not be started.",
     edit: "Edit",
     delete: "Delete app",
-    deleteConfirm: "Remove this app from the list?",
+    deleteConfirm: "Remove “{{label}}” from the list?",
     label: "Name",
     path: "Path",
     args: "Arguments",
@@ -58,6 +58,7 @@ const browser = {
       "Cookies, site storage and the cache are cleared for every browser tab. The request takes effect after the app restarts.",
     confirm: "Request clear",
     requested: "Clear requested. Restart the app to finish.",
+    empty: "There is nothing to clear.",
   },
   error: {
     notFound: "That item no longer exists.",

@@ -43,7 +43,7 @@ const browser = {
     launchFailed: "无法启动该应用。",
     edit: "编辑",
     delete: "删除应用",
-    deleteConfirm: "从列表中移除这个应用？",
+    deleteConfirm: "从列表中移除「{{label}}」？",
     label: "名称",
     path: "路径",
     args: "参数",
@@ -56,6 +56,7 @@ const browser = {
     description: "将清除所有浏览器标签页的 Cookie、站点存储与缓存。请求会在应用重启后完成。",
     confirm: "请求清除",
     requested: "已请求清除，请重启应用以完成。",
+    empty: "没有需要清除的数据。",
   },
   error: {
     notFound: "该项目已不存在。",
