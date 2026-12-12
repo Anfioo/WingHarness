@@ -10,6 +10,10 @@
 独立 workspace crate：每个操作都需要 `AppHandle`。本项目无上游来源；插件页的
 webview 子系统只用于参考行为，没有复制代码。
 
+页面还能保存网站密码。它们存放在凭据保险库，而不是浏览器目录：工具条的钥匙按钮
+列出当前站点的账号并按需填充，保险库窗口负责导入浏览器导出的 CSV。见
+[网站密码](#网站密码)。
+
 ## 路由与文件
 
 | 路由 | 渲染内容 |
@@ -21,15 +25,18 @@ webview 子系统只用于参考行为，没有复制代码。
 | `src/pages/browser/index.tsx` | 页面壳：视图切换、清除浏览数据对话框、书签通道与 `pagehide` 清理 |
 | `src/pages/browser/web-view.tsx` | 标签栏、地址工具条、页面容器与 bounds 同步 |
 | `src/pages/browser/apps-view.tsx` | 本地应用网格：搜索、添加、编辑、删除与启动 |
-| `src/components/browser/browser-toolbar.tsx` | 后退 / 前进 / 重载 / 开发者工具 / 地址栏 / 外部打开 |
+| `src/components/browser/browser-toolbar.tsx` | 后退 / 前进 / 重载 / 开发者工具 / 地址栏 / 外部打开 / 已保存密码 |
 | `src/components/browser/blank-page.tsx` | 空白标签的书签网格 |
 | `src/components/browser/bookmark-dialog.tsx` | 新建与编辑单条书签 |
 | `src/components/browser/app-dialog.tsx` | 新建与编辑单个本地应用 |
+| `src/components/browser/credentials-panel.tsx` | 当前站点已保存账号的弹出面板 |
+| `src/components/browser/credential-dialog.tsx` | 新建与编辑单个网站账号 |
 | `src/hooks/use-browser-tabs.ts` | 标签状态机：新增、切换、打开、关闭、首次导航创建 webview |
 | `src/hooks/use-browser-links.ts` | 书签存储、`browser:links-changed` 订阅与增删改 |
 | `src/hooks/use-browser-apps.ts` | 本地应用存储、`browser:apps-changed` 订阅与增删改 |
+| `src/hooks/use-browser-credentials.ts` | origin 匹配、账号列表状态机与保存 / 删除 / 填充 |
 | `src/lib/browser-open.ts` | 侧栏书签向浏览器页请求 URL 的模块级通道 |
-| `src/commands/services/browser/` | 十九条 `browser_*` 命令与 DTO 的类型化封装 |
+| `src/commands/services/browser/` | 二十四条 `browser_*` 命令与 DTO 的类型化封装 |
 | `src/i18n/locales/browser/` | `browser.*` 命名空间，中英逐键一致 |
 | `src/lib/sidebar-config.ts` | `link` 叶子类型及从 `links.json` 解析正文 |
 | `src/components/app-sidebar.tsx` | 渲染 `link` 叶子；点击走 `browser-open` |
@@ -39,7 +46,8 @@ webview 子系统只用于参考行为，没有复制代码。
 | `src-tauri/src/browser/webview.rs` | 打开 / 导航 / bounds / 可见性 / 历史 / 关闭 / 清除数据 |
 | `src-tauri/src/browser/links.rs` | `links.json` 读取与原子写 |
 | `src-tauri/src/browser/apps.rs` | `apps.json` 读取、写入与启动 |
-| `src-tauri/src/commands/browser.rs` | 十九条命令的薄层 |
+| `src-tauri/src/browser/credentials.rs` | origin 与 field 键、CSV 解析、列出 / 保存 / 删除 / 填充 / 导入 |
+| `src-tauri/src/commands/browser.rs` | 二十四条命令的薄层 |
 | `src-tauri/backup-core/src/catalog/items.rs` | `core.browser` 备份条目 |
 
 没有 `standalonePaths` 条目，也没有窗口记录：一切都在主窗口内发生，侧栏分组用
@@ -52,9 +60,11 @@ webview 子系统只用于参考行为，没有复制代码。
 ├── 页头        标题、副标题、网页 / 应用切换与清除浏览数据
 ├── 网页视图
 │   ├── 标签栏    每个页面一个标签，外加「新标签页」
-│   ├── 工具条    后退、前进、重载、地址栏、外部打开
-│   └── 页面槽    活动子 webview 被移动到的矩形
-│       └── BlankPage  标签尚无 webview 时显示的书签网格
+│   ├── 工具条    后退、前进、重载、地址栏、外部打开、已保存密码
+│   ├── 页面槽    活动子 webview 被移动到的矩形
+│   │   └── BlankPage  标签尚无 webview 时显示的书签网格
+│   ├── CredentialsPanel  当前 origin 已保存的账号
+│   └── CredentialDialog  新建 / 编辑单个账号
 ├── 应用视图
 │   ├── 工具栏    搜索与「添加应用」
 │   └── 网格      每个应用一张卡片：图标、名称、路径、启动、编辑、删除
@@ -144,11 +154,151 @@ webview 子系统只用于参考行为，没有复制代码。
   并标灰，仍可编辑或删除。启动它会以 `app-missing` 错误码被拒绝，不会尝试创建进程。
 - 原子写、`.bak-<unix 秒>` 恢复与 `version > 1` 拒绝规则与书签相同。
 
+## 网站密码
+
+网站账号是保险库条目，不是浏览器文件。密码由
+[`vault-core`](../../src-tauri/vault-core) 加密，与服务器或邮件密码完全相同，因此
+保险库的锁定、空闲超时、「在此设备记住」与备份规则原样适用。浏览器模块只通过保险库
+引擎读写。
+
+### 面板
+
+工具条的钥匙按钮打开**当前标签 origin** 的面板。标签尚未加载页面时按钮禁用；切换
+标签或 origin 时面板关闭，因此一个站点的账号不会留在另一个站点上。
+
+| 状态 | 面板显示 |
+| --- | --- |
+| 保险库未初始化 | 「保险库尚未初始化。」以及打开保险库窗口的按钮 |
+| 保险库已锁定 | 「解锁保险库后即可使用已保存的密码。」与「解锁」按钮（共用解锁框） |
+| 加载中 | 旋转图标 |
+| 没有账号 | 空态与「保存账号」 |
+| 有账号 | 每账号一行：用户名（或占位文案）、名称、更新时间、填充、编辑、删除 |
+
+- **保存账号**打开账号对话框。origin 不在那里编辑：它由标签固定，换站点要删除后
+  重新添加。
+- **编辑**时密码框留空，并提示「留空表示保留当前密码」；新建时留空会被拒绝。
+- **删除**先要求二次确认。
+- **在保险库中管理**打开保险库窗口，同样的条目列在 `浏览器` 分组下。
+- 使用明文 `http` 的页面会多一行提示：在此填充会以明文发送密码。保存与填充仍可用。
+- 浏览器页是 OS 级子 webview，会盖住弹出层，因此面板或账号对话框打开期间用
+  `browser_set_visible(false)` 让页面让位。关闭面板后页面恢复，且不会重新加载。
+
+### 数据模型
+
+| 字段 | 值 |
+| --- | --- |
+| `module` | `browser` |
+| `ownerId` | 规范化 origin，例如 `https://example.com` 或 `http://localhost:3000` |
+| `field` | 用户名为空时 `password`，否则 `password:<username>` |
+| `kind` | `password` |
+| `label` | 用户填写的名称；为空时回退到 host |
+| `username` | 账号名；纯密码站点为 `null` |
+| `value` | 密码，落盘时加密 |
+
+- origin 是 **scheme + host + port**：host 小写，默认端口（80/443）省略，非默认端口
+  与 IPv6 方括号保留，且只接受 `http` / `https`。`https://Example.com:443/x` 变成
+  `https://example.com`。
+- 列表、保存、填充与导入去重都做字符串全等匹配。没有子域通配，因此
+  `accounts.example.com` 永远不会匹配 `evil.example.com`。
+- 一个 origin 可以有多个账号，每个账号有自己的条目 id，
+  `browser:<origin>:<field>`（例如 `browser:https://example.com:password:alice`）。
+  id 只做键；origin 本身含冒号，因此不会从 id 反解析。
+- 修改用户名会移动账号：先写新条目，再删除旧条目，失败时不会丢账号。在**保险库
+  窗口**的通用编辑器里改用户名不会改 `field`（该行保持原 id，直到浏览器面板再次
+  保存该账号）。这是展示层差异，见[保险库](./VAULT.zh-CN.md)。
+
+### 填充
+
+只有用户对某个账号按下**填充**时才会发生。
+
+1. 后端找到标签的 webview 并读取当前地址。
+2. 地址的 origin 必须与条目的 `ownerId` 全等；否则命令以 `origin-mismatch` 失败，
+   不向页面写入任何内容。
+3. 从保险库读取密码（锁定时为 `vault-locked`；前端弹出全局解锁框并重试一次）。
+4. 用 `webview.eval` 注入一段自执行脚本。用户名与密码是 JSON 字符串字面量，因此
+   其中的引号或反斜杠无法跳出脚本；脚本不含任何 Tauri API。
+
+脚本会：
+
+- 填充第一个**可见**、未禁用、非只读的 `input[type=password]`；
+- 在它之前的可见 text/email/tel 输入中挑选用户名框，优先 name/id/autocomplete/
+  placeholder 里带有 user、email、login、account 或 phone 提示的那个；
+- 通过原生 value setter 赋值并派发 `input` 与 `change`，因此 React 受控表单也能
+  感知变化；
+- 从不调用 `form.submit()`、不点按钮、不按 Enter。
+
+界面只说**「已请求填充。」**——后端确实注入了值，但页面自己的 JavaScript 是否接受
+是页面的事。
+
+已知限制：
+
+- 只触碰**顶层文档**；iframe 内的输入不会填充。
+- 只填**第一个**可见密码框。有两个密码框的改密页可能填错字段。
+- 先问用户名的多步登录第一步只填用户名；页面跳转后再点一次填充填密码。
+- 非标准控件、Shadow DOM 输入，以及点击后才渲染表单的页面可能忽略脚本。
+- 用户名启发式在少见表单上可能选错文本框。
+- 不做页面加载自动填充、不自动提交、不在 Enter 时提交。
+
+### CSV 导入
+
+导入位于**保险库窗口**（页头的**导入 CSV**按钮），因为批量管理属于那里。它接受：
+
+| 浏览器 | 表头 |
+| --- | --- |
+| Chrome | `name,url,username,password`（允许末尾多一列 `note`） |
+| Edge | `name,url,username,password` |
+| Firefox | `url,username,password` |
+
+- 文件必须是 UTF-8，允许 UTF-8 BOM。其他编码以 `invalid-input` 拒绝，不做猜测。
+- 解析遵循 RFC 4180：引号字段可含逗号与换行，`""` 表示一个引号，记录以 LF 或
+  CRLF 分隔。
+- 第一行若包含 `url` / `origin` / `website`、`username` / `user` / `login` 与
+  `password` / `pass`（不区分大小写），按表头映射；没有这样的表头时按位置读取：
+  `0 = url, 1 = username, 2 = password`。
+- URL 不是 http(s) 的行计入 `invalidUrl`；密码为空（或超过 4096 字符）计入
+  `invalidRow`。
+- 上限：单文件 10 MiB、10,000 条记录、单字段 8192 字符。触到上限即停止解析并置
+  `truncated`；此前读到的内容保留。
+- 去重键是 `(origin, field)`。文件内先出现者胜，其余计入 `duplicateInFile`。保险库
+  已有的账号计入 `alreadyPresent`，**绝不覆盖**。
+- 报告包含 `total`、`imported`、`alreadyPresent`、`duplicateInFile`、`invalidUrl`、
+  `invalidRow` 与 `truncated` 标志。它从不回显某一行或某个密码。
+- 所有写入走一次 `vault::set_many`，失败时保险库保持原样。
+- CSV 是明文。对话框会说明，并请用户导入后删除源文件。应用不复制、不移动、不删除
+  该文件。
+
+保存、删除或导入成功后发出 `browser:credentials-changed`（payload
+`{ origins: string[] }`）与 `vault:changed`，浏览器面板与保险库窗口因此无需手动刷新。
+面板也监听 `vault:changed`，所以在保险库窗口编辑后返回即可看到最新值。
+
+### 安全边界
+
+- 远程页面能读到写进它自己 DOM 的任何值。这是填充表单的固有边界；通过只允许用户
+  显式触发、从不自动填充来限制风险。
+- 密码从不进入主页面的 React 代码。`browser_credentials_list` 只返回元数据，
+  `browser_credential_fill` 在后端读取秘密并注入标签页的 webview。
+- 填充脚本不含 `__TAURI_INTERNALS__` 访问，因此被填充的页面得不到它原本没有的
+  能力。浏览器标签本身也没有任何 Tauri 命令访问权（见[安全](#安全)）。
+- 读取秘密前会重新核对 origin，并按字符串全等比较；已跳转离开的标签会被拒绝。
+- 密码与 CSV 行从不写日志，也不写临时文件。
+- 保险库窗口的**查看**与**复制**仍要求它的查看会话；浏览器命令使用模块级 secret
+  函数，不要求窗口会话。
+
+### 回退
+
+保险库格式仍是 v1，header、KDF 与 AEAD 未变。变化的是 `module` 值：**旧版本不认识
+`browser`，读到使用该值的条目会反序列化失败，因此保存过网站密码后回退会让保险库
+打不开。** 没有自动降级。回退前请在保险库窗口删除浏览器条目，或保留旧版本对应的
+保险库备份（`.bak`）。
+
 ## 备份
 
 `core.browser` 备份条目覆盖整个 `browser/` 目录——`links.json` 与 `apps.json`。它在
 轻量、标准与完整三档中都存在。`browser-webview/` 永不进备份：它体积大且保存明文
 会话数据。
+
+网站密码**不在**这个条目里。它们是保险库条目，由单独的 `vault.file` 条目以与其他
+凭据相同的加密形式携带；其备份与恢复规则不变。
 
 ## 安全
 
@@ -157,6 +307,10 @@ webview 子系统只用于参考行为，没有复制代码。
 - 导航闸门与 app origin 拒绝，是阻止远程页面到达 Local origin 的唯一屏障。
 - 日志与错误消息从不打印完整 URL 查询串（可能含 token），也不回显应用的 `args`
   原文。被拦截的导航只记 scheme 与 host；启动只记 id 与扩展名。
+- 网站密码从不进入主窗口的 JavaScript：面板只收到元数据，后端把秘密注入标签页。
+  明文只存在于加密保险库、后端内存、`eval` 字符串与页面自己的输入框中——见
+  [安全边界](#安全边界)。
+- 密码、用户名与 CSV 行从不写日志，导入也不复制源文件。
 
 ## 疑难排查
 
@@ -174,6 +328,25 @@ webview 子系统只用于参考行为，没有复制代码。
 它的条目已从 `links.json` 删除。侧栏叶子会保留，若用相同的 id 把书签加回来就会
 再次显示。
 
+**面板提示保险库已锁定**
+用面板上的按钮解锁。锁定时后端无法读取密码，因此列表显示锁定状态，填充在解锁前
+以 `vault-locked` 被拒绝。
+
+**面板提示保险库尚未初始化**
+还没有保险库。从面板打开保险库窗口并在那里创建；密码在该窗口设置。
+
+**填充没有反应**
+页面可能把登录表单放在 iframe 里、使用非标准控件，或在点击后才渲染。改为打开
+保险库窗口复制密码。改密页也可能有多个密码框，而只填第一个可见的。
+
+**CSV 导入提示不是 UTF-8**
+从浏览器重新导出；导出文件是 UTF-8。应用不猜测编码，因为猜错会把乱码密码写进
+保险库。
+
+**导入报告说文件被截断**
+文件超过了某个上限（10 MiB、10,000 条记录、单字段 8192 字符）。拆分导出后分批
+导入；上限之前读到的内容已经导入。
+
 ## 升级与回退
 
 本版本新增了 `link` 侧栏类型。**旧**版本的 `SidebarItem` 不认识 `kind: "link"`，
@@ -181,3 +354,6 @@ webview 子系统只用于参考行为，没有复制代码。
 
 回退之前，先在侧栏管理器里把书签叶子从布局中移除，或者备份
 `<data dir>/sidebar.json`。回退后恢复该文件即可找回布局。
+
+保存过的网站密码还有第二重、也更严重的回退风险：旧版本读不了 `browser` 保险库
+模块，保险库会整体打不开。回退前请在保险库窗口删除这些条目。见[回退](#回退)。
