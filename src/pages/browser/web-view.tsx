@@ -1,13 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openUrl as openExternal } from "@tauri-apps/plugin-opener";
 import { Plus, X } from "lucide-react";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { toast } from "sonner";
-import { browser as browserCommands, type Bounds, type Link } from "@/commands";
+import {
+  browser as browserCommands,
+  type Bounds,
+  type BrowserCredentialInput,
+  type BrowserCredentialView,
+  type Link,
+} from "@/commands";
 import { BlankPage } from "@/components/browser/blank-page";
 import { BrowserToolbar } from "@/components/browser/browser-toolbar";
+import { CredentialDialog } from "@/components/browser/credential-dialog";
+import { CredentialsPanel } from "@/components/browser/credentials-panel";
+import { Popover } from "@/components/ui/popover";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import {
+  browserErrorKeyOf,
+  isInsecureOrigin,
+  originOf,
+  useBrowserCredentials,
+} from "@/hooks/use-browser-credentials";
 import { useBrowserTabs } from "@/hooks/use-browser-tabs";
+import { requestVaultUnlock } from "@/hooks/use-vault-unlock";
 import { usePageActive } from "@/lib/page-active";
+import { openVaultWindow } from "@/lib/vault-window";
 import { cn } from "@/lib/utils";
 
 /** How often the backend is asked where the active tab is. */
@@ -15,6 +33,9 @@ const URL_POLL_INTERVAL = 400;
 
 /** How many bookmarks a blank tab shows. */
 const BLANK_PAGE_LINK_LIMIT = 12;
+
+/** Which form the account dialog is showing, or nothing. */
+type CredentialDialogState = { mode: "create" } | { mode: "edit"; entry: BrowserCredentialView };
 
 export type WebViewProps = {
   /** A URL handed over by a sidebar bookmark; consume it and call the callback. */
@@ -81,6 +102,19 @@ export default function WebView({
 
   const activeUrl = active.url;
   const activeLoaded = activeUrl !== null;
+  // Accounts are keyed by the exact origin, not the host: two ports or two
+  // schemes are different sites and never share a password.
+  const activeOrigin = useMemo(() => (activeUrl ? originOf(activeUrl) : null), [activeUrl]);
+  const insecure = isInsecureOrigin(activeOrigin);
+  const credentials = useBrowserCredentials(activeOrigin);
+
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
+  const [credentialDialog, setCredentialDialog] = useState<CredentialDialogState | null>(null);
+  const [credentialError, setCredentialError] = useState<string | null>(null);
+  // A save closes the dialog; this asks for the panel to come back with the
+  // refreshed list instead of leaving the user on a blank page.
+  const reopenPanelAfterSave = useRef(false);
+
   const loadedKey = tabs
     .filter((tab) => tab.url !== null)
     .map((tab) => tab.id)
@@ -91,6 +125,15 @@ export default function WebView({
   useEffect(() => {
     if (!editing.current) setDraft(activeUrl ?? "");
   }, [activeId, activeUrl]);
+
+  // The panel belongs to the site it was opened on; a new tab or a new origin
+  // must not leave another site's accounts on screen.
+  useEffect(() => {
+    setCredentialsOpen(false);
+    setCredentialDialog(null);
+    setCredentialError(null);
+    reopenPanelAfterSave.current = false;
+  }, [activeId, activeOrigin]);
 
   const syncBounds = useCallback(() => {
     // A blank tab has no webview to place; asking would only waste a round trip.
@@ -126,18 +169,22 @@ export default function WebView({
     };
   }, [syncBounds]);
 
+  // A popover or dialog drawn by the main webview cannot paint over a native
+  // child page, so the page steps aside while the credentials UI is up.
+  const overlayOpen = credentialsOpen || credentialDialog !== null;
+
   // Show only the active page. A cached (off-screen) page hides all of them
   // rather than destroy them, so coming back does not reload anything.
   useEffect(() => {
     const ids = loadedKey === "" ? [] : loadedKey.split(",");
     for (const id of ids) {
-      const visible = pageActive && id === activeId;
+      const visible = pageActive && id === activeId && !overlayOpen;
       void browserCommands
         .setVisible(id, visible)
         .catch((error: unknown) => console.error("Failed to show or hide a browser tab:", error));
     }
     if (pageActive) syncBounds();
-  }, [activeId, loadedKey, pageActive, syncBounds]);
+  }, [activeId, loadedKey, overlayOpen, pageActive, syncBounds]);
 
   // Follow the active page's address. Client-side routing inside the page is
   // not reported to the host, so this is a poll, not an event.
@@ -189,8 +236,7 @@ export default function WebView({
   const reportError = useCallback(
     (error: unknown) => {
       console.error("Browser command failed:", error);
-      const code = browserCommands.isBrowserError(error) ? error.code : "internal";
-      toast.error(t(browserCommands.browserErrorKey(code)));
+      toast.error(t(browserErrorKeyOf(error)));
     },
     [t]
   );
@@ -219,6 +265,82 @@ export default function WebView({
     void openExternal(target).catch((error: unknown) => {
       console.error("Failed to open an address externally:", error);
       toast.error(t("browser.address.invalid"));
+    });
+  };
+
+  const closeCredentialDialog = () => {
+    setCredentialDialog(null);
+    setCredentialError(null);
+
+    if (reopenPanelAfterSave.current) {
+      reopenPanelAfterSave.current = false;
+      setCredentialsOpen(true);
+    }
+  };
+
+  const openCreateCredential = () => {
+    if (!activeOrigin) return;
+    reopenPanelAfterSave.current = false;
+    setCredentialsOpen(false);
+    setCredentialError(null);
+    setCredentialDialog({ mode: "create" });
+  };
+
+  const openEditCredential = (entry: BrowserCredentialView) => {
+    reopenPanelAfterSave.current = false;
+    setCredentialsOpen(false);
+    setCredentialError(null);
+    setCredentialDialog({ mode: "edit", entry });
+  };
+
+  const handleCredentialSave = async (input: BrowserCredentialInput) => {
+    try {
+      await credentials.save(input);
+      toast.success(t("browser.credentials.saved"));
+      setCredentialError(null);
+      reopenPanelAfterSave.current = true;
+    } catch (failure) {
+      console.error("Failed to save a website account:", failure);
+      setCredentialError(t(browserErrorKeyOf(failure)));
+      // The dialog keeps the typed values open on a rejection.
+      throw failure;
+    }
+  };
+
+  const handleFillCredential = async (entry: BrowserCredentialView) => {
+    if (!activeLoaded) return;
+    try {
+      await credentials.fill(activeId, entry.id);
+      // The backend injected the values; whether the form took them is the
+      // page's business, so the wording stays "requested".
+      toast.success(t("browser.credentials.fillRequested"));
+      setCredentialsOpen(false);
+    } catch (failure) {
+      console.error("Failed to fill a saved website account:", failure);
+      toast.error(t(browserErrorKeyOf(failure)));
+    }
+  };
+
+  const handleRemoveCredential = async (entry: BrowserCredentialView) => {
+    try {
+      await credentials.remove(entry.id);
+    } catch (failure) {
+      console.error("Failed to remove a saved website account:", failure);
+      toast.error(t(browserErrorKeyOf(failure)));
+    }
+  };
+
+  const handleUnlockVault = () => {
+    void requestVaultUnlock().then((unlocked) => {
+      if (unlocked) void credentials.refresh();
+    });
+  };
+
+  const handleManageCredentials = () => {
+    setCredentialsOpen(false);
+    void openVaultWindow().catch((error: unknown) => {
+      console.error("Failed to open the vault window:", error);
+      toast.error(t("browser.error.internal"));
     });
   };
 
@@ -303,21 +425,59 @@ export default function WebView({
         </button>
       </div>
 
-      <BrowserToolbar
-        address={draft}
-        onAddressChange={setDraft}
-        onSubmit={handleSubmit}
-        onBack={() => run(() => browserCommands.back(activeId))}
-        onForward={() => run(() => browserCommands.forward(activeId))}
-        onReload={() => run(() => browserCommands.reload(activeId))}
-        onDevtools={() => run(() => browserCommands.devtools(activeId))}
-        onOpenExternal={handleOpenExternal}
-        disabled={!activeLoaded}
-        addressRef={addressRef}
-        onEditingChange={(next) => {
-          editing.current = next;
-          if (!next) setDraft(activeUrl ?? "");
+      <Popover open={credentialsOpen} onOpenChange={setCredentialsOpen}>
+        <div className="relative">
+          <BrowserToolbar
+            address={draft}
+            onAddressChange={setDraft}
+            onSubmit={handleSubmit}
+            onBack={() => run(() => browserCommands.back(activeId))}
+            onForward={() => run(() => browserCommands.forward(activeId))}
+            onReload={() => run(() => browserCommands.reload(activeId))}
+            onDevtools={() => run(() => browserCommands.devtools(activeId))}
+            onOpenExternal={handleOpenExternal}
+            disabled={!activeLoaded}
+            credentialsDisabled={!activeLoaded || !activeOrigin}
+            credentialsActive={credentialsOpen}
+            onCredentials={() => setCredentialsOpen((open) => !open)}
+            addressRef={addressRef}
+            onEditingChange={(next) => {
+              editing.current = next;
+              if (!next) setDraft(activeUrl ?? "");
+            }}
+          />
+          {/* The toolbar's key button is the last item, so its rectangle is the
+              toolbar's bottom-right corner; this invisible anchor sits on it. */}
+          <PopoverPrimitive.Anchor asChild>
+            <span aria-hidden className="pointer-events-none absolute top-1 right-2 size-6" />
+          </PopoverPrimitive.Anchor>
+        </div>
+
+        <CredentialsPanel
+          origin={activeOrigin ?? ""}
+          insecure={insecure}
+          entries={credentials.entries}
+          loading={credentials.loading}
+          locked={credentials.locked}
+          initialized={credentials.initialized}
+          onUnlock={handleUnlockVault}
+          onAdd={openCreateCredential}
+          onEdit={openEditCredential}
+          onRemove={handleRemoveCredential}
+          onFill={handleFillCredential}
+          onManage={handleManageCredentials}
+        />
+      </Popover>
+
+      <CredentialDialog
+        open={credentialDialog !== null}
+        origin={activeOrigin ?? ""}
+        entry={credentialDialog?.mode === "edit" ? credentialDialog.entry : null}
+        onOpenChange={(next) => {
+          if (!next) closeCredentialDialog();
         }}
+        onSave={handleCredentialSave}
+        error={credentialError}
       />
 
       {/* The space the active webview is moved onto. The app draws nothing here

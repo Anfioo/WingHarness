@@ -1,8 +1,9 @@
-import { ArrowLeft, ArrowRight, Code2, ExternalLink, RotateCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Code2, ExternalLink, KeyRound, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { DEV_BUILD } from "@/lib/dev-flag";
+import { cn } from "@/lib/utils";
 
 export type BrowserToolbarProps = {
   /** The address bar's content (controlled). */
@@ -18,6 +19,12 @@ export type BrowserToolbarProps = {
   onOpenExternal: () => void;
   /** A blank tab has no webview: history, reload and devtools are unavailable. */
   disabled: boolean;
+  /** The site has no address yet, so its saved accounts cannot be listed. */
+  credentialsDisabled?: boolean;
+  /** The credentials popover is showing. */
+  credentialsActive?: boolean;
+  /** Toggles the saved-accounts popover; the web view owns its placement. */
+  onCredentials: () => void;
   /** The address input, for Ctrl+L and for focusing after a new tab. */
   addressRef: React.RefObject<HTMLInputElement | null>;
   /** Reports focus changes so the caller can keep the poll out of a draft. */
@@ -40,6 +47,9 @@ export function BrowserToolbar({
   onDevtools,
   onOpenExternal,
   disabled,
+  credentialsDisabled = false,
+  credentialsActive = false,
+  onCredentials,
   addressRef,
   onEditingChange,
 }: BrowserToolbarProps) {
@@ -130,6 +140,23 @@ export function BrowserToolbar({
         onClick={onOpenExternal}
       >
         <ExternalLink className="size-3.5" />
+      </Button>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        // The panel treats a press on this button as its own toggle rather
+        // than as a dismissal, so it must be able to find it in the DOM.
+        data-browser-credentials-trigger=""
+        className={cn("h-6 px-1.5", credentialsActive && "bg-muted text-foreground")}
+        disabled={credentialsDisabled}
+        title={t("browser.credentials.title")}
+        aria-label={t("browser.credentials.title")}
+        aria-pressed={credentialsActive}
+        onClick={onCredentials}
+      >
+        <KeyRound className="size-3.5" />
       </Button>
     </form>
   );
