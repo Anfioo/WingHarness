@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { KeyRound, Lock, Search } from "lucide-react";
+import { FileUp, KeyRound, Lock, Search } from "lucide-react";
 import { toast } from "sonner";
 import { getConfig, saveConfig, type ConfigView } from "@/commands";
 import { useVault } from "@/hooks/use-vault";
@@ -10,6 +10,7 @@ import { VAULT_FOCUS_EVENT } from "@/lib/vault-window";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ImportCsvDialog } from "@/components/vault/import-csv-dialog";
 import { vaultErrorKey, vaultErrorKeyFromCode } from "@/components/vault/vault-error";
 import { VaultAutoLockSelect } from "./vault-auto-lock-select";
 import { VaultChangePasswordDialog } from "./vault-change-password-dialog";
@@ -36,6 +37,7 @@ export function VaultPage() {
   const [busy, setBusy] = useState(false);
   const [config, setConfig] = useState<ConfigView | null>(null);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [importingCsv, setImportingCsv] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
@@ -98,9 +100,13 @@ export function VaultPage() {
     };
   }, [session]);
 
-  // A lock, whether manual or idle, also ends any password change in progress.
+  // A lock, whether manual or idle, also ends any password change or import in
+  // progress.
   useEffect(() => {
-    if (!session) setChangingPassword(false);
+    if (!session) {
+      setChangingPassword(false);
+      setImportingCsv(false);
+    }
   }, [session]);
 
   const matches = useMemo(() => {
@@ -149,6 +155,15 @@ export function VaultPage() {
         </div>
         {session && (
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => setImportingCsv(true)}
+            >
+              <FileUp />
+              {t("browser.credentials.import")}
+            </Button>
             <VaultAutoLockSelect
               value={config ? config.config.vault.autoLockMinutes : null}
               disabled={busy}
@@ -241,6 +256,14 @@ export function VaultPage() {
           remembered={status.remembered}
           onClose={() => setChangingPassword(false)}
           onChanged={() => void vault.refresh()}
+        />
+      )}
+
+      {status?.initialized && session && (
+        <ImportCsvDialog
+          open={importingCsv}
+          onOpenChange={setImportingCsv}
+          onImported={() => void vault.refresh()}
         />
       )}
     </div>

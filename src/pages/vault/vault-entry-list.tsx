@@ -2,8 +2,8 @@ import type { VaultEntryView, VaultModule, VaultSetInput } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { VaultEntryRow } from "./vault-entry-row";
 
-/** The order the four modules are listed in, whatever the vault stores. */
-const MODULE_ORDER: VaultModule[] = ["servers", "mail", "database", "frp"];
+/** The order the five modules are listed in, whatever the vault stores. */
+const MODULE_ORDER: VaultModule[] = ["servers", "mail", "database", "frp", "browser"];
 
 type VaultEntryListProps = {
   entries: VaultEntryView[];
