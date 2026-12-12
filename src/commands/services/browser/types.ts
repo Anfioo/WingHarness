@@ -59,6 +59,41 @@ export interface AppsView {
 }
 
 /**
+ * One website account in the vault, as the credentials panel receives it.
+ *
+ * The password never leaves the backend; `origin` is the exact match key.
+ */
+export interface BrowserCredentialView {
+  id: string;
+  origin: string;
+  username: string | null;
+  label: string;
+  /** Unix milliseconds. */
+  updatedAt: number;
+}
+
+/** One website account as the panel saves it. */
+export interface BrowserCredentialInput {
+  id?: string | null;
+  origin: string;
+  username: string;
+  label: string;
+  /** Required on create; null keeps the stored password on edit. */
+  password: string | null;
+}
+
+/** What one CSV import did, counted per outcome. */
+export interface CsvImportReport {
+  total: number;
+  imported: number;
+  alreadyPresent: number;
+  duplicateInFile: number;
+  invalidUrl: number;
+  invalidRow: number;
+  truncated: boolean;
+}
+
+/**
  * What a browsing-data clear could do. Clearing is asynchronous, so `pending`
  * is the normal answer and the UI must not claim the data is already gone.
  */
@@ -76,6 +111,8 @@ export type BrowserErrorCode =
   | "app-missing"
   | "spawn-failed"
   | "webview-unavailable"
+  | "vault-locked"
+  | "origin-mismatch"
   | "internal";
 
 /** A rejected command, serialized into the `Err` string and parsed back here. */
@@ -93,6 +130,8 @@ const BROWSER_ERROR_CODES = new Set<string>([
   "app-missing",
   "spawn-failed",
   "webview-unavailable",
+  "vault-locked",
+  "origin-mismatch",
   "internal",
 ]);
 
@@ -105,6 +144,8 @@ const BROWSER_ERROR_KEYS: Record<BrowserErrorCode, string> = {
   "app-missing": "appMissing",
   "spawn-failed": "spawnFailed",
   "webview-unavailable": "webviewUnavailable",
+  "vault-locked": "vaultLocked",
+  "origin-mismatch": "originMismatch",
   internal: "internal",
 };
 
@@ -113,6 +154,9 @@ export const BROWSER_LINKS_CHANGED = "browser:links-changed";
 
 /** The event a local-app write announces, with `{ apps: AppView[] }`. */
 export const BROWSER_APPS_CHANGED = "browser:apps-changed";
+
+/** The event a credential write announces, with `{ origins: string[] }`. */
+export const BROWSER_CREDENTIALS_CHANGED = "browser:credentials-changed";
 
 /**
  * Whether a rejected command carries a structured browser error.

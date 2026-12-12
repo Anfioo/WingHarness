@@ -49,6 +49,7 @@ const vault = {
     mail: "Mail",
     database: "Database",
     frp: "FRP",
+    browser: "Browser",
   },
   kind: {
     password: "Password",

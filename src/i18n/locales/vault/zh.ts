@@ -45,6 +45,7 @@ const vault = {
     mail: "邮件",
     database: "数据库",
     frp: "FRP",
+    browser: "浏览器",
   },
   kind: {
     password: "密码",

@@ -1,19 +1,23 @@
 //! The browser page's command surface.
 //!
-//! Nineteen commands, all thin: each one validates its arguments only where the
-//! webview API requires it, then calls the module that owns the work. They are
-//! all `async` and run the module call on a blocking thread — on Windows a
+//! Twenty-four commands, all thin: each one validates its arguments only where
+//! the webview API requires it, then calls the module that owns the work. They
+//! are all `async` and run the module call on a blocking thread — on Windows a
 //! webview operation has to reach the main thread, and that wait would deadlock
 //! a synchronous command (`WebviewBuilder::new`, wry#583).
 //!
 //! `browser_links_save`, `browser_links_remove`, `browser_apps_save` and
 //! `browser_apps_remove` emit an event after a successful write, because the
 //! sidebar and the page are separate components that both draw the same data.
-//! The other commands are plain request/response.
+//! The credential writes announce `browser:credentials-changed` for the same
+//! reason. The other commands are plain request/response.
 
 use tauri::{AppHandle, Emitter};
 
 use crate::browser::apps::{self, AppsView, LocalApp};
+use crate::browser::credentials::{
+    self, BrowserCredentialInput, BrowserCredentialView, CsvImportReport,
+};
 use crate::browser::links::{self as link_store, Link, LinksFile};
 use crate::browser::webview;
 use crate::browser::{Bounds, ClearDataReport, Direction};
@@ -23,6 +27,9 @@ pub const BROWSER_LINKS_CHANGED: &str = "browser:links-changed";
 
 /// Emitted after a local-app write, with `{ apps: AppView[] }`.
 pub const BROWSER_APPS_CHANGED: &str = "browser:apps-changed";
+
+/// Emitted after a credential write, with `{ origins: string[] }`.
+pub const BROWSER_CREDENTIALS_CHANGED: &str = "browser:credentials-changed";
 
 /// Runs one webview operation off the main thread.
 async fn off_thread<F>(work: F) -> Result<(), String>
@@ -183,4 +190,59 @@ pub async fn browser_apps_remove(app: AppHandle, id: String) -> Result<AppsView,
 #[tauri::command]
 pub async fn browser_apps_launch(id: String) -> Result<(), String> {
     off_thread(move || apps::launch(&id)).await
+}
+
+/// The accounts saved for one origin.
+#[tauri::command]
+pub async fn browser_credentials_list(
+    origin: String,
+) -> Result<Vec<BrowserCredentialView>, String> {
+    off_thread_t(move || credentials::list(&origin)).await
+}
+
+/// Creates or updates one website credential, then announces its origin.
+#[tauri::command]
+pub async fn browser_credential_save(
+    app: AppHandle,
+    input: BrowserCredentialInput,
+) -> Result<BrowserCredentialView, String> {
+    let view = off_thread_t(move || credentials::save(input)).await?;
+    let _ = app.emit(
+        BROWSER_CREDENTIALS_CHANGED,
+        serde_json::json!({ "origins": [&view.origin] }),
+    );
+    Ok(view)
+}
+
+/// Removes one website credential, then announces the change.
+#[tauri::command]
+pub async fn browser_credential_remove(app: AppHandle, id: String) -> Result<(), String> {
+    off_thread(move || credentials::remove(&id)).await?;
+    // The stub returns no entry, so the removed origin is not known here yet;
+    // the implementation fills this list in.
+    let _ = app.emit(BROWSER_CREDENTIALS_CHANGED, serde_json::json!({ "origins": [] }));
+    Ok(())
+}
+
+/// Fills a tab's login form from one saved account.
+#[tauri::command]
+pub async fn browser_credential_fill(
+    app: AppHandle,
+    tab_id: String,
+    credential_id: String,
+) -> Result<(), String> {
+    off_thread(move || credentials::fill(&app, &tab_id, &credential_id)).await
+}
+
+/// Imports website credentials from a browser CSV export.
+#[tauri::command]
+pub async fn browser_credentials_import_csv(
+    app: AppHandle,
+    path: String,
+) -> Result<CsvImportReport, String> {
+    let report = off_thread_t(move || credentials::import_csv(std::path::Path::new(&path))).await?;
+    // The stub returns no report rows, so the touched origins are not known
+    // here yet; the implementation fills this list in.
+    let _ = app.emit(BROWSER_CREDENTIALS_CHANGED, serde_json::json!({ "origins": [] }));
+    Ok(report)
 }

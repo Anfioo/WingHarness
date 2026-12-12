@@ -10,7 +10,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-/// The four modules whose credentials live in the vault.
+/// The five modules whose credentials live in the vault.
 ///
 /// The serialized value doubles as the first segment of an entry id, e.g.
 /// `servers:<profile-id>:password`.
@@ -21,6 +21,7 @@ pub enum VaultModule {
     Mail,
     Database,
     Frp,
+    Browser,
 }
 
 impl VaultModule {
@@ -30,6 +31,7 @@ impl VaultModule {
             VaultModule::Mail => "mail",
             VaultModule::Database => "database",
             VaultModule::Frp => "frp",
+            VaultModule::Browser => "browser",
         }
     }
 }

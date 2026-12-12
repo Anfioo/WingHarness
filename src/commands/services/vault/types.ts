@@ -2,11 +2,11 @@
 //
 // Mirrors `vault-core/src/models.rs` and `vault-core/src/error.rs`. Every field
 // is camelCase on the wire. The vault's own errors use `VaultErrorCode`; the
-// four module commands return the separate `vault-locked` code when a secret
-// cannot be read, which `isVaultLocked` recognizes.
+// module commands return the separate `vault-locked` code when a secret cannot
+// be read, which `isVaultLocked` recognizes.
 
-/** The four modules whose credentials live in the vault. */
-export type VaultModule = "servers" | "mail" | "database" | "frp";
+/** The five modules whose credentials live in the vault. */
+export type VaultModule = "servers" | "mail" | "database" | "frp" | "browser";
 
 /** What kind of secret an entry holds. */
 export type VaultKind = "password" | "privateKey" | "passphrase" | "token" | "secretKey";
@@ -135,8 +135,19 @@ export function isVaultError(value: unknown): value is VaultError {
  *
  * The module error enums each carry the shared `vault-locked` wire code, so
  * this checks that code instead of narrowing to the vault's own error type.
+ * Module commands answer with a JSON string rather than an object, so a string
+ * is parsed first; a plain message does not parse and is not a lock refusal.
  */
 export function isVaultLocked(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  return (error as { code?: unknown }).code === "vault-locked";
+  const parsed = typeof error === "string" ? parseJson(error) : error;
+  if (typeof parsed !== "object" || parsed === null) return false;
+  return (parsed as { code?: unknown }).code === "vault-locked";
+}
+
+function parseJson(value: string): unknown {
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return null;
+  }
 }

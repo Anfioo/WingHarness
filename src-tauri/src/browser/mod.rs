@@ -41,6 +41,7 @@ use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Manager};
 
 pub mod apps;
+pub mod credentials;
 pub mod links;
 pub mod nav;
 pub mod webview;

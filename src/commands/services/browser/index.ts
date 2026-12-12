@@ -1,5 +1,15 @@
 import { invokeCommand } from "../../base";
-import type { AppsView, Bounds, ClearDataReport, Link, LinksFile, LocalApp } from "./types";
+import type {
+  AppsView,
+  Bounds,
+  BrowserCredentialInput,
+  BrowserCredentialView,
+  ClearDataReport,
+  CsvImportReport,
+  Link,
+  LinksFile,
+  LocalApp,
+} from "./types";
 
 /**
  * The browser page's child webviews.
@@ -111,8 +121,34 @@ export function appsLaunch(id: string): Promise<void> {
   return invokeCommand("browser_apps_launch", { id });
 }
 
+/** The website accounts saved for one exact origin. */
+export function listCredentials(origin: string): Promise<BrowserCredentialView[]> {
+  return invokeCommand("browser_credentials_list", { origin });
+}
+
+/** Creates or updates one website account. */
+export function saveCredential(input: BrowserCredentialInput): Promise<BrowserCredentialView> {
+  return invokeCommand("browser_credential_save", { input });
+}
+
+/** Removes one website account by its entry id. */
+export function removeCredential(id: string): Promise<void> {
+  return invokeCommand("browser_credential_remove", { id });
+}
+
+/** Fills a tab's login form from one saved account. */
+export function fillCredential(tabId: string, credentialId: string): Promise<void> {
+  return invokeCommand("browser_credential_fill", { tabId, credentialId });
+}
+
+/** Imports website accounts from a browser CSV export. */
+export function importCredentialsCsv(path: string): Promise<CsvImportReport> {
+  return invokeCommand("browser_credentials_import_csv", { path });
+}
+
 export {
   BROWSER_APPS_CHANGED,
+  BROWSER_CREDENTIALS_CHANGED,
   BROWSER_LINKS_CHANGED,
   browserErrorKey,
   isBrowserError,
