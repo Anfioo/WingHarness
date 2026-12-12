@@ -401,11 +401,8 @@ pub async fn ccs_fetch_models(
     let app = AppType::from_str(&app).ok_or_else(|| format!("Unknown app {app}"))?;
     // reqwest::blocking 不能跑在 tokio worker 线程上，丢到独立 blocking 线程池。
     tauri::async_runtime::spawn_blocking(move || {
-        let (base_url, api_key, models_url, api_format) = match app {
-            AppType::Claude => models::claude_fetch_params(&provider.settings_config),
-            AppType::Codex => models::codex_fetch_params(&provider.settings_config),
-            _ => return Err("Model listing is not supported for this app".to_string()),
-        };
+        let (base_url, api_key, models_url, api_format) =
+            models::app_fetch_params(app, &provider.settings_config);
         models::fetch_models(
             &base_url,
             &api_key,

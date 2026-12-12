@@ -266,6 +266,7 @@ const ccSwitch = {
     claudeDesktopRawHint:
       "The whole provider node. Only the env keys above are used by the direct profile.",
     fetchModels: "Fetch models",
+    loadingModels: "Loading models…",
     selectModel: "Choose a model",
     searchModels: "Search models…",
     noMatchingModels: "No matching models.",

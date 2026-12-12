@@ -247,6 +247,7 @@ const ccSwitch = {
       "Claude Desktop 只接受 claude-* 或 anthropic/claude-* 形式的模型名。",
     claudeDesktopRawHint: "整个供应商节点；直连 profile 只使用上面的 env 键。",
     fetchModels: "获取模型列表",
+    loadingModels: "正在加载模型…",
     selectModel: "选择模型",
     searchModels: "搜索模型…",
     noMatchingModels: "没有匹配的模型。",

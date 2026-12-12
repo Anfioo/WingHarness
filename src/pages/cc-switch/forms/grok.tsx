@@ -1,4 +1,5 @@
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useModelFetch } from "../use-model-fetch";
 import { getTomlValue, setTomlValue } from "../codex-toml";
 import {
   ModelField,
@@ -92,6 +93,15 @@ export function GrokForm(props: AppFormProps) {
 
   const configText = typeof config.config === "string" ? config.config : "";
   const fields = readFields(configText);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("grokbuild", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
 
   const setConfigText = (next: string) => {
     const out = { ...config };
@@ -150,8 +160,9 @@ export function GrokForm(props: AppFormProps) {
           value={fields.model || fields.profile}
           onChange={(value) => apply({ model: value })}
           placeholder="grok-4.5"
-          models={[]}
-          loading={false}
+          models={fetchedModels}
+          loading={modelsLoading}
+          onFetch={fetchModels}
         />
       </div>
 

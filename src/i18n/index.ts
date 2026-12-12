@@ -43,6 +43,8 @@ import agentSyncEn from "./locales/agent-sync/en";
 import agentSyncZh from "./locales/agent-sync/zh";
 import ccSwitchEn from "./locales/cc-switch/en";
 import ccSwitchZh from "./locales/cc-switch/zh";
+import browserEn from "./locales/browser/en";
+import browserZh from "./locales/browser/zh";
 
 i18n
   .use(LanguageDetector)
@@ -72,6 +74,7 @@ i18n
           autostart: autostartEn,
           "agent-sync": agentSyncEn,
           "cc-switch": ccSwitchEn,
+          browser: browserEn,
         },
       },
       zh: {
@@ -97,6 +100,7 @@ i18n
           autostart: autostartZh,
           "agent-sync": agentSyncZh,
           "cc-switch": ccSwitchZh,
+          browser: browserZh,
         },
       },
     },

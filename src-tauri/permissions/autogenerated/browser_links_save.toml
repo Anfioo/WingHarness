@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-links-save"
+description = "Enables the browser_links_save command without any pre-configured scope."
+commands.allow = ["browser_links_save"]
+
+[[permission]]
+identifier = "deny-browser-links-save"
+description = "Denies the browser_links_save command without any pre-configured scope."
+commands.deny = ["browser_links_save"]

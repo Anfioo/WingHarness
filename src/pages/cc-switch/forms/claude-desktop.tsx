@@ -1,5 +1,14 @@
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { NameField, NotesField, RawJsonEditor, SecretField, TextField, WebsiteField } from "./kit";
+import { useModelFetch } from "../use-model-fetch";
+import {
+  ModelField,
+  NameField,
+  NotesField,
+  RawJsonEditor,
+  SecretField,
+  TextField,
+  WebsiteField,
+} from "./kit";
 import type { AppFormProps } from "./types";
 
 function str(value: unknown): string {
@@ -50,6 +59,15 @@ export function ClaudeDesktopForm(props: AppFormProps) {
   const env = record(config.env);
   const model = str(env.ANTHROPIC_MODEL);
   const modelInvalid = model.trim() !== "" && !isClaudeModel(model);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("claude-desktop", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
 
   const setEnv = (key: string, value: string) => onConfigChange(withEnvKey(config, key, value));
 
@@ -103,16 +121,21 @@ export function ClaudeDesktopForm(props: AppFormProps) {
       />
 
       <div className="space-y-1.5">
-        <TextField
-          label={t("cc-switch.form.defaultModel")}
+        <p className="text-sm font-medium">{t("cc-switch.form.defaultModel")}</p>
+        <ModelField
           value={model}
           onChange={(value) => setEnv("ANTHROPIC_MODEL", value)}
           placeholder="claude-sonnet-4-5"
-          hint={t(
+          models={fetchedModels}
+          loading={modelsLoading}
+          onFetch={fetchModels}
+        />
+        <p className="text-muted-foreground text-xs">
+          {t(
             "cc-switch.form.claudeDesktopModelHint",
             "Optional. Leave blank to let Claude Desktop discover models."
           )}
-        />
+        </p>
         {modelInvalid && (
           <p className="text-destructive text-xs">
             {t(

@@ -1,6 +1,6 @@
 # Vault
 
-The credential vault keeps the secrets of four features in one encrypted file
+The credential vault keeps the secrets of five features in one encrypted file
 under the data directory:
 
 | Module   | Stored secrets                                                                   |
@@ -9,6 +9,7 @@ under the data directory:
 | Mail     | account IMAP / SMTP password or app password                                     |
 | Database | saved `secrets.json` passwords and the `user:password` of a URL-only data source |
 | FRP      | profile `token` and the `secretKey` of STCP / XTCP tunnels                       |
+| Browser  | website login `password` (optionally with a `username`) per origin               |
 
 The feature is a standalone window at **`/vault-window`** with the Tauri label
 `vault`. It is opened from **Settings → Data → Open vault** (and from any secret
@@ -17,9 +18,9 @@ entry). It has no sidebar entry.
 
 The engine is a workspace crate, `src-tauri/vault-core`, with no Tauri
 dependency. The root crate hands it the data directory once at startup; the four
-module crates read and write secrets through its free functions and never own a
-Tauri state for it. The feature is original to WingHarness and has no upstream
-project.
+module crates and the browser module read and write secrets through its free
+functions and never own a Tauri state for it. The feature is original to
+WingHarness and has no upstream project.
 
 ## Vault file
 
@@ -107,8 +108,13 @@ ciphertext.
 ## First migration
 
 The app forces the migration when it finds plaintext in scope: setting up the
-vault password leads into the migration dialog, and the four module pages keep
+vault password leads into the migration dialog, and the module pages keep
 working with their vault-backed behavior afterwards.
+
+Only the four modules that had plaintext storage are scanned — servers, mail,
+database and FRP. The browser module has no plaintext predecessor (its accounts
+arrive through the vault window's CSV import), so `vault_migration_status` and
+`vault_migrate` deliberately keep their four-module wording.
 
 Each module reads its plaintext, writes the vault, reads every value back, and
 only then drops the source (rewrites its file, clears the SQLite column in one
@@ -161,6 +167,20 @@ user's own file.
 | Mail     | The account form leaves the password field empty; the badge and eye button open the vault window at the stored entry                                                                                       | An empty password keeps the stored one; a non-empty one replaces it. Testing an existing account with an empty password uses the vault entry                     | Deleting an account removes its entry            |
 | Database | `hasSavedPassword` comes from the vault; the URL password segment is hidden. The badge and eye button open the vault window at the entry                                                                   | `db_set_password` writes the vault; saving a URL-only source moves any `user:password` into the vault and rewrites the URL without the password                  | Deleting a data source removes its entry         |
 | FRP      | `hasToken` / `hasSecretKey`; the UI masks both and shows the same badge and eye button                                                                                                                     | A token omitted or `null` is kept, an empty string clears it, a value replaces it; a secret tunnel's `secretKey` is kept when omitted and replaced when supplied | Deleting a profile or tunnel removes its entries |
+| Browser  | The browser page's key button lists the accounts for the active origin; the vault window shows the `浏览器` group and each row's `password` / `password:<username>` field. Reveal, copy, edit and delete work like any other row | The browser panel creates and updates accounts; an edit with an empty password keeps the stored one. Importing a CSV writes the whole batch at once. A username change moves the entry to its new id and removes the old one | Deleting the row removes the account; the browser panel stops listing it |
+
+Browser entries are organized by origin and field, not by a server or account
+record:
+
+- `ownerId` is the normalized origin (scheme + host + port), and `field` is
+  `password` when the username is empty or `password:<username>` otherwise, so
+  one origin can hold several accounts. Matching is exact everywhere.
+- The vault window's generic editor can change a row's username without changing
+  its `field`; the row keeps its id. The browser panel's next save of that
+  account recomputes the field, writes the new entry and removes the old one, so
+  no duplicate is left behind.
+- The backup item `vault.file` is unchanged: browser credentials are carried in
+  the same encrypted file as every other secret.
 
 For a runtime that resolves environment templates (official `frpc`), the
 generated `frpc.toml` references `{{ .Envs.WH_FRP_TOKEN }}` and
@@ -216,9 +236,9 @@ the session. The root crate ends the session on the `vault` window's
 Errors serialize as `{ code, message, detail? }` with these codes:
 `not-initialized`, `already-initialized`, `locked`, `wrong-password`,
 `corrupt`, `invalid-password`, `not-found`, `unsupported-version`,
-`keychain-unavailable`, `io`, `not-implemented`, `internal`. The four module
-crates map the vault's `locked` to their own `vault-locked`, which is the one the
-frontend's `isVaultLocked()` recognizes.
+`keychain-unavailable`, `io`, `not-implemented`, `internal`. The module crates
+and the browser module map the vault's `locked` to their own `vault-locked`,
+which is the one the frontend's `isVaultLocked()` recognizes.
 
 ## Verification status
 
@@ -233,6 +253,10 @@ Automated coverage:
 - Module tests: plaintext migration, idempotent retry, locked-vault behavior,
   list responses without secret values, URL password splitting, `frpc.toml`
   environment templates and vault-backed secret reads.
+- Browser tests: origin normalization and exact matching, `password[:username]`
+  field and entry-id uniqueness across accounts, the CSV parser (three headers,
+  no header, quoting, BOM, CRLF, limits) and every import counter. The live
+  `eval` fill is `#[ignore]`d because it needs a running app and a real page.
 - `cargo test -p vault-core --test python_script_vault -- --ignored` opens a
   vault written by the Python repair script with the production Rust reader when
   the `WH_VAULT_TEST_*` variables point at the fixture.
@@ -246,6 +270,8 @@ services and were not run as part of the automation):
 - A real SSH, IMAP/SMTP, database and FRP connection using vault values.
 - `frpc verify` and a live STCP/XTCP tunnel with the environment templates.
 - Reading the vault window, copying, editing and deleting entries by hand.
+- The browser group: saving an account from the browser page, importing each
+  browser's CSV and filling a real login form.
 
 The synthetic migration fixture (server, mail, database and FRP samples with
 sentinel values) produced a vault that the Rust reader opened, kept the previous
@@ -274,5 +300,5 @@ first start or by the repair script after the user confirms.
   Closing it ends viewing access but is not the same as locking the vault:
   module operations may keep using the remembered device key or the unlocked
   state until the idle timeout.
-- **The vault password** is unrecoverable; forgetting it means the four
-  modules' credentials have to be re-entered.
+- **The vault password** is unrecoverable; forgetting it means the five
+  features' credentials have to be re-entered.

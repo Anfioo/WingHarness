@@ -155,6 +155,30 @@ const COMMANDS: &[&str] = &[
     "branch_merge",
     "branch_rebase",
     "branch_rename",
+    "browser_apps_launch",
+    "browser_apps_list",
+    "browser_apps_remove",
+    "browser_apps_save",
+    "browser_back",
+    "browser_clear_data",
+    "browser_close",
+    "browser_close_all",
+    "browser_credential_fill",
+    "browser_credential_remove",
+    "browser_credential_save",
+    "browser_credentials_import_csv",
+    "browser_credentials_list",
+    "browser_current_url",
+    "browser_devtools",
+    "browser_forward",
+    "browser_links_list",
+    "browser_links_remove",
+    "browser_links_save",
+    "browser_navigate",
+    "browser_open",
+    "browser_reload",
+    "browser_set_bounds",
+    "browser_set_visible",
     "cancel_update_download",
     "ccs_add_provider",
     "ccs_browse_directory",
@@ -804,6 +828,16 @@ const COMMANDS: &[&str] = &[
 ];
 
 fn main() {
+    // Windows gives the process's main thread 1 MB of stack by default (Linux
+    // and macOS give 8 MB). A debug build cannot shrink the frames involved in
+    // creating a child webview, and wry pumps messages while it waits for
+    // WebView2 to create the controller; an IPC call arriving during that pump
+    // runs inline on top of those frames. Opening a browser tab while the page
+    // is polling was enough to exceed the 1 MB limit and abort with
+    // STATUS_STACK_OVERFLOW. Raise the main thread to the usual 8 MB.
+    #[cfg(windows)]
+    println!("cargo:rustc-link-arg=/STACK:8388608");
+
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),

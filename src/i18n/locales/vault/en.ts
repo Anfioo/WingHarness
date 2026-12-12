@@ -1,7 +1,7 @@
 const vault = {
   title: "Vault",
   subtitle:
-    "Server, mail, database and FRP credentials are encrypted on this machine. Unlock the vault to view them.",
+    "Server, mail, database, FRP and browser credentials are encrypted on this machine. Unlock the vault to view them.",
   badge: {
     inVault: "In vault",
     unlocked: "Unlocked",
@@ -49,6 +49,7 @@ const vault = {
     mail: "Mail",
     database: "Database",
     frp: "FRP",
+    browser: "Browser",
   },
   kind: {
     password: "Password",

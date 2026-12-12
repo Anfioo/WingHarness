@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { FetchModelsButton } from "../fetch-models-button";
+import { useModelFetch } from "../use-model-fetch";
 import {
+  ModelKeyField,
   NameField,
   NotesField,
   RawJsonEditor,
@@ -73,41 +75,6 @@ function withModels(config: Record<string, unknown>, models: ModelMap): Record<s
   return next;
 }
 
-/// Model id input over an object key: the rename is committed on blur so the
-/// row is not remounted on every keystroke.
-function ModelKeyInput({
-  value,
-  onRename,
-  placeholder,
-}: {
-  value: string;
-  onRename: (value: string) => boolean;
-  placeholder: string;
-}) {
-  const [text, setText] = useState(value);
-
-  useEffect(() => {
-    setText(value);
-  }, [value]);
-
-  return (
-    <Input
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={() => {
-        const next = text.trim();
-        if (!next || next === value || onRename(next)) {
-          setText(next || value);
-        } else {
-          setText(value);
-        }
-      }}
-      placeholder={placeholder}
-      autoComplete="off"
-    />
-  );
-}
-
 /// ZCode provider form.
 ///
 /// The native node is `kind` + `options.baseURL` / `options.apiKey` + a models
@@ -119,6 +86,15 @@ export function ZCodeForm(props: AppFormProps) {
   const options = record(config.options);
   const models = modelsMap(config);
   const kind = str(config.kind);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("zcode", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
 
   // The provider name is written into the rule, so it follows the card name.
   const setName = (value: string) => {
@@ -225,10 +201,13 @@ export function ZCodeForm(props: AppFormProps) {
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label>{t("cc-switch.form.models")}</Label>
-          <Button type="button" variant="outline" size="sm" onClick={addModel}>
-            <Plus className="size-4" />
-            {t("cc-switch.form.addModel")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <FetchModelsButton loading={modelsLoading} onFetch={fetchModels} />
+            <Button type="button" variant="outline" size="sm" onClick={addModel}>
+              <Plus className="size-4" />
+              {t("cc-switch.form.addModel")}
+            </Button>
+          </div>
         </div>
         {Object.keys(models).length === 0 ? (
           <p className="text-muted-foreground text-xs">{t("cc-switch.form.modelsEmpty")}</p>
@@ -236,10 +215,11 @@ export function ZCodeForm(props: AppFormProps) {
           <div className="space-y-2">
             {Object.entries(models).map(([id, model]) => (
               <div key={id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                <ModelKeyInput
+                <ModelKeyField
                   value={id}
                   onRename={(value) => renameModel(id, value)}
                   placeholder={t("cc-switch.form.modelId")}
+                  models={fetchedModels}
                 />
                 <Input
                   value={str(model.name)}

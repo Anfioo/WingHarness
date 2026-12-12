@@ -36,6 +36,8 @@ import { useRouter } from "@/lib/router";
 import { usePluginsStore } from "@/hooks/use-plugins-store";
 import { useCustomIcons } from "@/hooks/use-custom-icons";
 import { useSidebarStore } from "@/hooks/use-sidebar-store";
+import { useBrowserLinks } from "@/hooks/use-browser-links";
+import { requestBrowserOpen } from "@/lib/browser-open";
 import {
   PLUGIN_FOCUS_PATH,
   resolveSidebar,
@@ -71,18 +73,21 @@ export function AppSidebar({ activePath }: AppSidebarProps) {
   const { config } = useSidebarStore();
   const { plugins } = usePluginsStore();
   const { byName: customIcons } = useCustomIcons();
+  const { links } = useBrowserLinks();
 
-  // Routes resolve from the static table, plugins from the store, so an entry
-  // whose target is gone simply does not appear.
+  // Routes resolve from the static table, plugins from the store, and bookmarks
+  // from `links.json`, so an entry whose target is gone simply does not appear.
   const groups = useMemo(
-    () => (config ? resolveSidebar(config, appRoutes, plugins, customIcons) : []),
-    [config, plugins, customIcons]
+    () => (config ? resolveSidebar(config, appRoutes, plugins, customIcons, links) : []),
+    [config, plugins, customIcons, links]
   );
 
-  const isLeafActive = (leaf: ResolvedLeaf) =>
-    leaf.kind === "route"
-      ? leaf.href === activePath
-      : activePath === PLUGIN_FOCUS_PATH && leaf.ref === activePluginId;
+  const isLeafActive = (leaf: ResolvedLeaf) => {
+    // A bookmark is not a page of its own, so it is never highlighted.
+    if (leaf.kind === "link") return false;
+    if (leaf.kind === "route") return leaf.href === activePath;
+    return activePath === PLUGIN_FOCUS_PATH && leaf.ref === activePluginId;
+  };
 
   // The header names the entry the sidebar currently has selected, so it follows
   // both the route and the layout's custom labels.
@@ -196,6 +201,13 @@ function LeafEntry({
       onClick={(event) => {
         if (!isPlainLeftClick(event)) return;
         event.preventDefault();
+        // A bookmark hands its URL to the browser page, then opens that page;
+        // the URL never travels in the path or query string.
+        if (leaf.kind === "link" && leaf.url) {
+          requestBrowserOpen(leaf.url);
+          navigate("/browser");
+          return;
+        }
         navigate(leaf.href);
       }}
     >
