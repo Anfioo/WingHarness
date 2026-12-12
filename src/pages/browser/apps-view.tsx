@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, AppWindow, Pencil, Play, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { browser as browserCommands, type AppView, type LocalApp } from "@/commands";
+import type { AppView, LocalApp } from "@/commands";
 import { AppDialog } from "@/components/browser/app-dialog";
 import {
   AlertDialog,
@@ -18,14 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { browserErrorKeyOf } from "@/hooks/use-browser-credentials";
 import { useBrowserApps } from "@/hooks/use-browser-apps";
 import { cn } from "@/lib/utils";
-
-/** The i18n key a failed command is shown as, never the raw error. */
-function failureKey(error: unknown): string {
-  const code = browserCommands.isBrowserError(error) ? error.code : "internal";
-  return browserCommands.browserErrorKey(code);
-}
 
 /**
  * The local-app view: a grid of `.exe` / `.lnk` shortcuts.
@@ -59,7 +54,7 @@ export default function AppsView() {
       // No success toast: the app is an external process the user can see.
     } catch (failure) {
       console.error("Failed to start a local app:", failure);
-      toast.error(t(failureKey(failure)));
+      toast.error(t(browserErrorKeyOf(failure)));
     }
   };
 
@@ -86,7 +81,7 @@ export default function AppsView() {
       await remove(pendingDelete.app.id);
     } catch (failure) {
       console.error("Failed to remove a local app:", failure);
-      toast.error(t(failureKey(failure)));
+      toast.error(t(browserErrorKeyOf(failure)));
     } finally {
       setDeleting(false);
       setPendingDelete(null);
