@@ -1,6 +1,6 @@
 const vault = {
   title: "保险库",
-  subtitle: "服务器、邮件、数据库与 FRP 的凭据在本机加密保存，解锁后才能查看。",
+  subtitle: "服务器、邮件、数据库、FRP 与浏览器的凭据在本机加密保存，解锁后才能查看。",
   badge: {
     inVault: "已存入保险库",
     unlocked: "已解锁",
