@@ -99,7 +99,7 @@ export function ImportCsvDialog({ open, onOpenChange, onImported }: ImportCsvDia
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            {t("browser.credentials.cancel")}
+            {t("browser.credentials.close")}
           </Button>
           <Button onClick={() => void choose()} disabled={busy}>
             {busy ? <Loader2 className="animate-spin" /> : <FileUp />}

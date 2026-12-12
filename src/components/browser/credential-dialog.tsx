@@ -155,9 +155,13 @@ export function CredentialDialog({
                 variant="ghost"
                 size="sm"
                 className="h-8 px-2"
-                aria-label={t("browser.credentials.password")}
+                aria-label={t(
+                  visible ? "browser.credentials.hidePassword" : "browser.credentials.showPassword"
+                )}
                 aria-pressed={visible}
-                title={t("browser.credentials.password")}
+                title={t(
+                  visible ? "browser.credentials.hidePassword" : "browser.credentials.showPassword"
+                )}
                 onClick={() => setVisible((current) => !current)}
               >
                 {visible ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
