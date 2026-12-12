@@ -4,7 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { FetchModelsButton } from "../fetch-models-button";
+import { useModelFetch } from "../use-model-fetch";
 import {
+  ModelIdField,
   NameField,
   NotesField,
   RawJsonEditor,
@@ -90,15 +92,19 @@ export function QoderForm(props: AppFormProps) {
   const { t } = useAppTranslation();
   const { config, onConfigChange } = props;
   const rows = modelRows(config);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("qoder", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
   const protocol = str(config.protocol) || "openai";
   const authType = str(config.authType) || (protocol === "anthropic" ? "api-key" : "bearer");
 
   const setField = (key: string, value: string) => onConfigChange(withField(config, key, value));
-
-  const addFetchedModel = (id: string) => {
-    if (rows.some((row) => str(row.model) === id)) return;
-    onConfigChange(withRows(config, [...modelRows(config), { model: id, displayName: id }]));
-  };
 
   const setProtocol = (value: string) =>
     onConfigChange({
@@ -197,16 +203,7 @@ export function QoderForm(props: AppFormProps) {
         <div className="flex items-center justify-between">
           <Label>{t("cc-switch.form.models")}</Label>
           <div className="flex items-center gap-2">
-            <FetchModelsButton
-              app="qoder"
-              buildProvider={() => ({
-                id: "temp",
-                name: props.name || "temp",
-                settingsConfig: config,
-              })}
-              existing={rows.map((row) => str(row.model))}
-              onPick={addFetchedModel}
-            />
+            <FetchModelsButton loading={modelsLoading} onFetch={fetchModels} />
             <Button type="button" variant="outline" size="sm" onClick={addRow}>
               <Plus className="size-4" />
               {t("cc-switch.form.addModel")}
@@ -219,12 +216,11 @@ export function QoderForm(props: AppFormProps) {
           <div className="space-y-2">
             {rows.map((row, index) => (
               <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                <Input
+                <ModelIdField
                   value={str(row.model)}
-                  onChange={(event) => updateRow(index, "model", event.target.value)}
+                  onChange={(value) => updateRow(index, "model", value)}
                   placeholder={t("cc-switch.form.modelId")}
-                  aria-label={t("cc-switch.form.modelId")}
-                  autoComplete="off"
+                  models={fetchedModels}
                 />
                 <Input
                   value={str(row.displayName)}

@@ -173,9 +173,10 @@ suffixes additionally try the root. `google-generative-ai` bases use
 `modelsUrl` in `settingsConfig` wins. The auth header follows the `apiFormat` —
 `Authorization: Bearer` by default, `x-api-key` for `anthropic-messages` and
 Qoder's `api-key` auth, `x-goog-api-key` for `google-generative-ai`. 15 s
-timeout; 404/405 falls through to the next candidate. The form shows the
-fetch action next to a single model field as a dropdown, and next to a model
-list as a picker that adds the chosen ids as rows.
+timeout; 404/405 falls through to the next candidate. A single model field has
+the fetch action beside it, and the fetched ids appear in that field's
+dropdown. A model list has one fetch button above it, and every row's model-id
+input offers the same dropdown so a fetched id can be picked in place.
 
 `ccs_get_tool_versions` runs `<command> --version` for each enabled app
 concurrently with a 10 s timeout and extracts a semver from whatever it prints.

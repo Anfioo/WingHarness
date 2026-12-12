@@ -151,8 +151,9 @@ OpenCode/MiniMax/DeepSeek Harness/ZCode 走 `options`，Kimi/Copilot 走 provide
 `models/<id>` 名称。`settingsConfig` 中显式的 `modelsUrl` 优先。认证头跟随
 `apiFormat`——默认 `Authorization: Bearer`，`anthropic-messages` 与 Qoder 的
 `api-key` 认证用 `x-api-key`，`google-generative-ai` 用 `x-goog-api-key`。
-超时 15 秒；404/405 则继续下一个候选。单个模型字段旁是「获取模型」按钮加
-下拉选择；模型列表旁是选择器，点选后把模型追加为一行。
+超时 15 秒；404/405 则继续下一个候选。单个模型字段旁是「获取模型」按钮，
+获取结果出现在该字段的下拉里；模型列表上方有一个获取按钮，每一行的模型 ID
+输入旁都有同样的下拉，可直接在行内选择。
 
 `ccs_get_tool_versions` 对每个已启用应用并发运行 `<command> --version`，超时
 10 秒，并从其输出中提取 semver。命令能运行但输出无法解析时，报告为已安装但

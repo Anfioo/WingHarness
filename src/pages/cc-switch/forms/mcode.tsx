@@ -1,11 +1,19 @@
-import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { FetchModelsButton } from "../fetch-models-button";
-import { NameField, NotesField, RawJsonEditor, SecretField, TextField, WebsiteField } from "./kit";
+import { useModelFetch } from "../use-model-fetch";
+import {
+  ModelKeyField,
+  NameField,
+  NotesField,
+  RawJsonEditor,
+  SecretField,
+  TextField,
+  WebsiteField,
+} from "./kit";
 import type { AppFormProps } from "./types";
 
 function str(value: unknown): string {
@@ -59,41 +67,6 @@ function withModels(config: Record<string, unknown>, models: ModelMap): Record<s
   return next;
 }
 
-/// Model id input over an object key: the rename is committed on blur so the
-/// row is not remounted (and the input not blurred) on every keystroke.
-function ModelKeyInput({
-  value,
-  onRename,
-  placeholder,
-}: {
-  value: string;
-  onRename: (value: string) => boolean;
-  placeholder: string;
-}) {
-  const [text, setText] = useState(value);
-
-  useEffect(() => {
-    setText(value);
-  }, [value]);
-
-  return (
-    <Input
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={() => {
-        const next = text.trim();
-        if (!next || next === value || onRename(next)) {
-          setText(next || value);
-        } else {
-          setText(value);
-        }
-      }}
-      placeholder={placeholder}
-      autoComplete="off"
-    />
-  );
-}
-
 /// MiniMax Code provider form.
 ///
 /// The provider node lives under `custom_provider.<id>` in
@@ -103,6 +76,15 @@ export function McodeForm(props: AppFormProps) {
   const { config, onConfigChange } = props;
   const options = record(config.options);
   const models = modelsMap(config);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("mcode", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
 
   const setOption = (key: string, value: string) => onConfigChange(withOption(config, key, value));
 
@@ -137,13 +119,6 @@ export function McodeForm(props: AppFormProps) {
       key = `model-${index}`;
     }
     next[key] = {};
-    onConfigChange(withModels(config, next));
-  };
-
-  const addFetchedModel = (id: string) => {
-    if (id in models) return;
-    const next = modelsMap(config);
-    next[id] = { name: id };
     onConfigChange(withModels(config, next));
   };
 
@@ -191,16 +166,7 @@ export function McodeForm(props: AppFormProps) {
         <div className="flex items-center justify-between">
           <Label>{t("cc-switch.form.models", "Models")}</Label>
           <div className="flex items-center gap-2">
-            <FetchModelsButton
-              app="mcode"
-              buildProvider={() => ({
-                id: "temp",
-                name: props.name || "temp",
-                settingsConfig: config,
-              })}
-              existing={Object.keys(models)}
-              onPick={addFetchedModel}
-            />
+            <FetchModelsButton loading={modelsLoading} onFetch={fetchModels} />
             <Button type="button" variant="outline" size="sm" onClick={addModel}>
               <Plus className="size-4" />
               {t("cc-switch.form.addModel", "Add model")}
@@ -215,10 +181,11 @@ export function McodeForm(props: AppFormProps) {
           <div className="space-y-2">
             {Object.entries(models).map(([id, model]) => (
               <div key={id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                <ModelKeyInput
+                <ModelKeyField
                   value={id}
                   onRename={(value) => renameModel(id, value)}
                   placeholder={t("cc-switch.form.modelId", "Model ID")}
+                  models={fetchedModels}
                 />
                 <Input
                   value={str(model.name)}

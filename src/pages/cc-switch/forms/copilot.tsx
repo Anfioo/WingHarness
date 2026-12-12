@@ -4,7 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { FetchModelsButton } from "../fetch-models-button";
+import { useModelFetch } from "../use-model-fetch";
 import {
+  ModelIdField,
   NameField,
   NotesField,
   RawJsonEditor,
@@ -121,14 +123,18 @@ export function CopilotForm(props: AppFormProps) {
   const { config, onConfigChange } = props;
   const provider = record(config.provider);
   const rows = modelRows(config);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("copilot", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
 
   const setProviderField = (key: string, value: string) =>
     onConfigChange(withProviderField(config, key, value));
-
-  const addFetchedModel = (id: string) => {
-    if (rows.some((row) => str(row.id) === id)) return;
-    onConfigChange(withRows(config, [...modelRows(config), { id, name: id }]));
-  };
 
   const setApiFormat = (id: string) => {
     const next = { ...config };
@@ -215,16 +221,7 @@ export function CopilotForm(props: AppFormProps) {
         <div className="flex items-center justify-between">
           <Label>{t("cc-switch.form.models", "Models")}</Label>
           <div className="flex items-center gap-2">
-            <FetchModelsButton
-              app="copilot"
-              buildProvider={() => ({
-                id: "temp",
-                name: props.name || "temp",
-                settingsConfig: config,
-              })}
-              existing={rows.map((row) => str(row.id))}
-              onPick={addFetchedModel}
-            />
+            <FetchModelsButton loading={modelsLoading} onFetch={fetchModels} />
             <Button type="button" variant="outline" size="sm" onClick={addRow}>
               <Plus className="size-4" />
               {t("cc-switch.form.addModel", "Add model")}
@@ -239,11 +236,11 @@ export function CopilotForm(props: AppFormProps) {
           <div className="space-y-2">
             {rows.map((model, index) => (
               <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                <Input
+                <ModelIdField
                   value={str(model.id)}
-                  onChange={(event) => updateRow(index, "id", event.target.value)}
+                  onChange={(value) => updateRow(index, "id", value)}
                   placeholder={t("cc-switch.form.modelId", "Model ID")}
-                  autoComplete="off"
+                  models={fetchedModels}
                 />
                 <Input
                   value={str(model.name)}

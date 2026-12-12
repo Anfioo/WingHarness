@@ -9,6 +9,7 @@ import { FetchModelsButton } from "../fetch-models-button";
 import { useModelFetch } from "../use-model-fetch";
 import {
   ModelField,
+  ModelIdField,
   NameField,
   NotesField,
   RawJsonEditor,
@@ -131,11 +132,6 @@ export function AgyForm(props: AppFormProps) {
       delete next.defaultModel;
     }
     commitGateway(next);
-  };
-
-  const addFetchedModel = (id: string) => {
-    if (modelRows.some((row) => row.trim() === id)) return;
-    commitModelIds([...modelRows, id]);
   };
 
   // Custom headers follow the same draft pattern for the same reason.
@@ -269,7 +265,6 @@ export function AgyForm(props: AppFormProps) {
           placeholder="gemini-3.8-flash"
           models={fetchedModels}
           loading={modelsLoading}
-          onFetch={fetchModels}
         />
         <p className="text-muted-foreground text-xs">
           {t(
@@ -315,16 +310,7 @@ export function AgyForm(props: AppFormProps) {
             <div className="flex items-center justify-between">
               <Label>{t("cc-switch.form.models", "Models")}</Label>
               <div className="flex items-center gap-2">
-                <FetchModelsButton
-                  app="agy"
-                  buildProvider={() => ({
-                    id: "temp",
-                    name: props.name || "temp",
-                    settingsConfig: config,
-                  })}
-                  existing={modelRows.map((id) => id.trim()).filter(Boolean)}
-                  onPick={addFetchedModel}
-                />
+                <FetchModelsButton loading={modelsLoading} onFetch={fetchModels} />
                 <Button
                   type="button"
                   variant="outline"
@@ -344,15 +330,13 @@ export function AgyForm(props: AppFormProps) {
               <div className="space-y-2">
                 {modelRows.map((id, index) => (
                   <div key={index} className="grid grid-cols-[1fr_auto] items-center gap-2">
-                    <Input
+                    <ModelIdField
                       value={id}
-                      onChange={(event) =>
-                        commitModelIds(
-                          modelRows.map((other, i) => (i === index ? event.target.value : other))
-                        )
+                      onChange={(value) =>
+                        commitModelIds(modelRows.map((other, i) => (i === index ? value : other)))
                       }
                       placeholder="gemini-3.8-flash"
-                      autoComplete="off"
+                      models={fetchedModels}
                     />
                     <Button
                       type="button"
