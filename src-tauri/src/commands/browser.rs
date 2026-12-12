@@ -10,7 +10,8 @@
 //! `browser_apps_remove` emit an event after a successful write, because the
 //! sidebar and the page are separate components that both draw the same data.
 //! The credential writes announce `browser:credentials-changed` for the same
-//! reason. The other commands are plain request/response.
+//! reason, and `vault:changed` so the vault window reloads its list. The other
+//! commands are plain request/response.
 
 use tauri::{AppHandle, Emitter};
 
@@ -211,16 +212,24 @@ pub async fn browser_credential_save(
         BROWSER_CREDENTIALS_CHANGED,
         serde_json::json!({ "origins": [&view.origin] }),
     );
+    let _ = app.emit("vault:changed", serde_json::json!({}));
     Ok(view)
 }
 
 /// Removes one website credential, then announces the change.
 #[tauri::command]
 pub async fn browser_credential_remove(app: AppHandle, id: String) -> Result<(), String> {
-    off_thread(move || credentials::remove(&id)).await?;
-    // The stub returns no entry, so the removed origin is not known here yet;
-    // the implementation fills this list in.
-    let _ = app.emit(BROWSER_CREDENTIALS_CHANGED, serde_json::json!({ "origins": [] }));
+    let origin = off_thread_t(move || {
+        let origin = credentials::origin_for_id(&id)?;
+        credentials::remove(&id)?;
+        Ok(origin)
+    })
+    .await?;
+    let _ = app.emit(
+        BROWSER_CREDENTIALS_CHANGED,
+        serde_json::json!({ "origins": [origin] }),
+    );
+    let _ = app.emit("vault:changed", serde_json::json!({}));
     Ok(())
 }
 
@@ -240,9 +249,14 @@ pub async fn browser_credentials_import_csv(
     app: AppHandle,
     path: String,
 ) -> Result<CsvImportReport, String> {
-    let report = off_thread_t(move || credentials::import_csv(std::path::Path::new(&path))).await?;
-    // The stub returns no report rows, so the touched origins are not known
-    // here yet; the implementation fills this list in.
-    let _ = app.emit(BROWSER_CREDENTIALS_CHANGED, serde_json::json!({ "origins": [] }));
+    let (report, origins) = off_thread_t(move || {
+        credentials::import_csv_with_origins(std::path::Path::new(&path))
+    })
+    .await?;
+    let _ = app.emit(
+        BROWSER_CREDENTIALS_CHANGED,
+        serde_json::json!({ "origins": origins }),
+    );
+    let _ = app.emit("vault:changed", serde_json::json!({}));
     Ok(report)
 }
