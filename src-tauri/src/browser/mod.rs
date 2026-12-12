@@ -130,9 +130,9 @@ pub struct ClearDataReport {
 /// A structured failure, serialized into the `Err` string of a command.
 ///
 /// `code` is one of `not-found`, `invalid-input`, `blocked-navigation`,
-/// `unsupported-version`, `app-missing`, `spawn-failed`, `webview-unavailable`
-/// or `internal`. `message` is an English fallback; `detail` is for logs and is
-/// never rendered as-is.
+/// `unsupported-version`, `app-missing`, `spawn-failed`, `webview-unavailable`,
+/// `vault-locked`, `origin-mismatch` or `internal`. `message` is an English
+/// fallback; `detail` is for logs and is never rendered as-is.
 #[derive(Clone, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserError {

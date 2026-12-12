@@ -75,7 +75,7 @@ const browser = {
     import: "Import CSV",
     importTitle: "Import passwords from CSV",
     importDescription:
-      "Passwords exported by Chrome, Edge or Firefox are imported into the vault. Existing entries are kept, and the CSV file is not copied.",
+      "Passwords exported by Chrome, Edge or Firefox are imported into the vault. Existing entries are kept, and the CSV file is not copied. The CSV is plaintext, so delete the source file after importing.",
     importPick: "Choose CSV file",
     importReport:
       "Imported {{imported}} of {{total}}. Already in vault: {{present}}, duplicate in file: {{duplicate}}, invalid URL: {{invalidUrl}}, invalid row: {{invalidRow}}.",

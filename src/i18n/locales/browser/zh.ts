@@ -75,7 +75,7 @@ const browser = {
     import: "导入 CSV",
     importTitle: "从 CSV 导入密码",
     importDescription:
-      "将 Chrome、Edge 或 Firefox 导出的密码导入保险库。已存在的条目会保留，CSV 文件不会被复制。",
+      "将 Chrome、Edge 或 Firefox 导出的密码导入保险库。已存在的条目会保留，CSV 文件不会被复制。CSV 文件是明文，导入后请删除源文件。",
     importPick: "选择 CSV 文件",
     importReport:
       "共 {{total}} 条，导入 {{imported}} 条。保险库已存在 {{present}} 条，文件内重复 {{duplicate}} 条，无效网址 {{invalidUrl}} 条，无效行 {{invalidRow}} 条。",
