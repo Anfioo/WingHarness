@@ -18,7 +18,7 @@ import type { AppFormProps } from "./types";
 ///
 /// F tracks may use these components but must not modify them.
 
-export { ModelField } from "../provider-form-model-field";
+export { ModelField, ModelIdField, ModelKeyField } from "../provider-form-model-field";
 
 interface TextFieldProps {
   id?: string;

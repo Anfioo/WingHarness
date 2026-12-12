@@ -140,13 +140,20 @@ home patch 与可解析的 `profiles/*` patch、Copilot 的供应商与模型条
 
 ## 模型列表与版本检查
 
-`ccs_fetch_models` 向供应商的 base URL 请求其模型列表。候选 URL 由 base 推导：
-`/vN` 后缀得到 `{base}/models`（N 不是 1 时还有 `{base}/v1/models`），其他情况
-得到 `{base}/v1/models`，已知的 Anthropic 兼容后缀还会额外尝试根路径。
-`settingsConfig` 中显式的 `modelsUrl` 优先。认证头跟随 `apiFormat`——默认
-`Authorization: Bearer`，`anthropic-messages` 用 `x-api-key`，
-`google-generative-ai` 用 `x-goog-api-key`。超时 15 秒；404/405 则继续下一个
-候选。仅 Claude 与 Codex 支持此功能；其余 17 个应用的模型在表单里手动填写。
+`ccs_fetch_models` 向供应商的 base URL 请求其模型列表，19 个应用都支持：后端
+按各应用自己的 `settingsConfig` 形状读取端点和凭据（Claude/Claude Desktop/
+Gemini/Antigravity 走 env 键，Codex/Grok 走 config.toml 的模型表，
+OpenCode/MiniMax/DeepSeek Harness/ZCode 走 `options`，Kimi/Copilot 走 provider
+节点，其余走各自的平铺字段）。候选 URL 由 base 推导：`/vN` 后缀得到
+`{base}/models`（N 不是 1 时还有 `{base}/v1/models`），其他情况得到
+`{base}/v1/models`，已知的 Anthropic 兼容后缀还会额外尝试根路径。
+`google-generative-ai` 使用 `{base}/v1beta/models`，并接受原生的
+`models/<id>` 名称。`settingsConfig` 中显式的 `modelsUrl` 优先。认证头跟随
+`apiFormat`——默认 `Authorization: Bearer`，`anthropic-messages` 与 Qoder 的
+`api-key` 认证用 `x-api-key`，`google-generative-ai` 用 `x-goog-api-key`。
+超时 15 秒；404/405 则继续下一个候选。单个模型字段旁是「获取模型」按钮，
+获取结果出现在该字段的下拉里；模型列表上方有一个获取按钮，每一行的模型 ID
+输入旁都有同样的下拉，可直接在行内选择。
 
 `ccs_get_tool_versions` 对每个已启用应用并发运行 `<command> --version`，超时
 10 秒，并从其输出中提取 semver。命令能运行但输出无法解析时，报告为已安装但
@@ -242,6 +249,6 @@ Claude 与 Codex 对话框使用；其他应用直接保存 `settings_config`。
 | 从 cc-switch 导入失败                           | `~/.cc-switch/cc-switch.db` 不存在，或它被 cc-switch 锁定                                         |
 | 版本显示为已安装但损坏                          | 命令运行了但输出无法解析，或在 10 秒时超时                                                        |
 | Claude Desktop / WorkBuddy / ZCode 的版本列为空 | 这些应用没有统一 CLI，「—」是预期结果                                                             |
-| 模型列表为空                                    | 非 Claude/Codex 应用、key 字段缺失或命名不对，或所有候选 URL 都返回 404                           |
+| 模型列表为空                                    | base URL 或 API key 为空/命名不对，或所有候选 URL 都返回 404                                      |
 | 删除供应商后残留旧节点                          | 节点无法判定归属；页面会提示手动清理                                                              |
 | 升级后仍显示旧形状的供应商                      | 旧形状无法识别；用原始编辑器修改                                                                  |

@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { FetchModelsButton } from "../fetch-models-button";
+import { useModelFetch } from "../use-model-fetch";
 import {
+  ModelKeyField,
   NameField,
   NotesField,
   RawJsonEditor,
@@ -88,41 +90,6 @@ function withModels(config: Record<string, unknown>, models: ModelMap): Record<s
   return next;
 }
 
-/// Model key input over an object key: the rename is committed on blur so the
-/// row is not remounted (and the input not blurred) on every keystroke.
-function ModelKeyInput({
-  value,
-  onRename,
-  placeholder,
-}: {
-  value: string;
-  onRename: (value: string) => boolean;
-  placeholder: string;
-}) {
-  const [text, setText] = useState(value);
-
-  useEffect(() => {
-    setText(value);
-  }, [value]);
-
-  return (
-    <Input
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={() => {
-        const next = text.trim();
-        if (!next || next === value || onRename(next)) {
-          setText(next || value);
-        } else {
-          setText(value);
-        }
-      }}
-      placeholder={placeholder}
-      autoComplete="off"
-    />
-  );
-}
-
 /// DeepSeek Harness provider form.
 ///
 /// The editor works on the provider node `{ api, options: { baseURL, apiKey },
@@ -133,6 +100,15 @@ export function DshForm(props: AppFormProps) {
   const { config, onConfigChange } = props;
   const options = record(config.options);
   const models = modelsMap(config);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("dsh", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
 
   const setField = (key: string, value: string) => onConfigChange(withField(config, key, value));
   const setOption = (key: string, value: string) => onConfigChange(withOption(config, key, value));
@@ -228,10 +204,13 @@ export function DshForm(props: AppFormProps) {
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label>{t("cc-switch.form.models", "Models")}</Label>
-          <Button type="button" variant="outline" size="sm" onClick={addModel}>
-            <Plus className="size-4" />
-            {t("cc-switch.form.addModel", "Add model")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <FetchModelsButton loading={modelsLoading} onFetch={fetchModels} />
+            <Button type="button" variant="outline" size="sm" onClick={addModel}>
+              <Plus className="size-4" />
+              {t("cc-switch.form.addModel", "Add model")}
+            </Button>
+          </div>
         </div>
         {Object.keys(models).length === 0 ? (
           <p className="text-muted-foreground text-xs">
@@ -241,10 +220,11 @@ export function DshForm(props: AppFormProps) {
           <div className="space-y-2">
             {Object.entries(models).map(([id, model]) => (
               <div key={id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                <ModelKeyInput
+                <ModelKeyField
                   value={id}
                   onRename={(value) => renameModel(id, value)}
                   placeholder={t("cc-switch.form.modelId", "Model ID")}
+                  models={fetchedModels}
                 />
                 <Input
                   value={str(model.name)}

@@ -3,7 +3,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { NameField, NotesField, RawJsonEditor, SecretField, TextField, WebsiteField } from "./kit";
+import { FetchModelsButton } from "../fetch-models-button";
+import { useModelFetch } from "../use-model-fetch";
+import {
+  ModelIdField,
+  NameField,
+  NotesField,
+  RawJsonEditor,
+  SecretField,
+  TextField,
+  WebsiteField,
+} from "./kit";
 import type { AppFormProps } from "./types";
 
 function str(value: unknown): string {
@@ -59,6 +69,15 @@ export function WorkBuddyForm(props: AppFormProps) {
   const { t } = useAppTranslation();
   const { config, onConfigChange } = props;
   const rows = modelRows(config);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("workbuddy", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
 
   const setField = (key: string, value: string) => onConfigChange(withField(config, key, value));
 
@@ -136,10 +155,13 @@ export function WorkBuddyForm(props: AppFormProps) {
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label>{t("cc-switch.form.models")}</Label>
-          <Button type="button" variant="outline" size="sm" onClick={addRow}>
-            <Plus className="size-4" />
-            {t("cc-switch.form.addModel")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <FetchModelsButton loading={modelsLoading} onFetch={fetchModels} />
+            <Button type="button" variant="outline" size="sm" onClick={addRow}>
+              <Plus className="size-4" />
+              {t("cc-switch.form.addModel")}
+            </Button>
+          </div>
         </div>
         {rows.length === 0 ? (
           <p className="text-muted-foreground text-xs">{t("cc-switch.form.modelsEmpty")}</p>
@@ -148,12 +170,11 @@ export function WorkBuddyForm(props: AppFormProps) {
             {rows.map((row, index) => (
               <div key={index} className="border-border space-y-2 rounded-md border p-2">
                 <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                  <Input
+                  <ModelIdField
                     value={str(row.id)}
-                    onChange={(event) => updateRow(index, "id", event.target.value)}
+                    onChange={(value) => updateRow(index, "id", value)}
                     placeholder={t("cc-switch.form.modelId")}
-                    aria-label={t("cc-switch.form.modelId")}
-                    autoComplete="off"
+                    models={fetchedModels}
                   />
                   <Input
                     value={str(row.name)}
