@@ -877,8 +877,16 @@ mod tests {
         assert_eq!(plan.rows[0].field, "password:alice");
         assert_eq!(plan.rows[1].field, "password:bob");
         assert_ne!(
-            entry_id(VaultModule::Browser, &plan.rows[0].origin, &plan.rows[0].field),
-            entry_id(VaultModule::Browser, &plan.rows[1].origin, &plan.rows[1].field)
+            entry_id(
+                VaultModule::Browser,
+                &plan.rows[0].origin,
+                &plan.rows[0].field
+            ),
+            entry_id(
+                VaultModule::Browser,
+                &plan.rows[1].origin,
+                &plan.rows[1].field
+            )
         );
     }
 
@@ -901,8 +909,8 @@ mod tests {
 
     #[test]
     fn same_origin_rejects_a_different_scheme_or_port() {
-        let failure = ensure_same_origin("http://example.com/login", "https://example.com")
-            .unwrap_err();
+        let failure =
+            ensure_same_origin("http://example.com/login", "https://example.com").unwrap_err();
         let parsed: serde_json::Value = serde_json::from_str(&failure).unwrap();
         assert_eq!(parsed["code"], "origin-mismatch");
 
@@ -1087,7 +1095,10 @@ https://g.com,grace,
 
         assert!(!plan.report.truncated);
         assert_eq!(plan.report.imported, 1);
-        assert_eq!(plan.rows[0].username.as_deref().unwrap().len(), MAX_FIELD_CHARS);
+        assert_eq!(
+            plan.rows[0].username.as_deref().unwrap().len(),
+            MAX_FIELD_CHARS
+        );
     }
 
     #[test]
@@ -1100,6 +1111,36 @@ https://g.com,grace,
 
         assert_eq!(plan.report.invalid_row, 1);
         assert_eq!(plan.report.imported, 0);
+    }
+
+    #[test]
+    fn csv_file_limits_and_encoding_are_enforced() {
+        let directory = std::env::temp_dir();
+        let stamp = std::process::id();
+
+        let oversized = directory.join(format!("wingharness-csv-oversized-{stamp}.csv"));
+        let file = std::fs::File::create(&oversized).unwrap();
+        // A sparse file reaches the size check without writing 10 MiB.
+        file.set_len(MAX_FILE_BYTES + 1).unwrap();
+        drop(file);
+        let failure = read_csv(&oversized).unwrap_err();
+        let parsed: serde_json::Value = serde_json::from_str(&failure).unwrap();
+        assert_eq!(parsed["code"], "invalid-input");
+        std::fs::remove_file(&oversized).ok();
+
+        let binary = directory.join(format!("wingharness-csv-binary-{stamp}.csv"));
+        std::fs::write(&binary, [0xff, 0xfe, 0x00]).unwrap();
+        let failure = read_csv(&binary).unwrap_err();
+        let parsed: serde_json::Value = serde_json::from_str(&failure).unwrap();
+        assert_eq!(parsed["code"], "invalid-input");
+        std::fs::remove_file(&binary).ok();
+
+        let wrong_extension = directory.join(format!("wingharness-csv-{stamp}.txt"));
+        std::fs::write(&wrong_extension, "url,username,password\n").unwrap();
+        let failure = read_csv(&wrong_extension).unwrap_err();
+        let parsed: serde_json::Value = serde_json::from_str(&failure).unwrap();
+        assert_eq!(parsed["code"], "invalid-input");
+        std::fs::remove_file(&wrong_extension).ok();
     }
 
     #[test]
