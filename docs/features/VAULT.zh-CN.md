@@ -1,6 +1,6 @@
 # 保险库
 
-凭据保险库把四类功能的秘密集中保存在数据目录下的一个加密文件里：
+凭据保险库把五类功能的秘密集中保存在数据目录下的一个加密文件里：
 
 | 模块   | 保存的秘密                                                                   |
 | ------ | ---------------------------------------------------------------------------- |
@@ -8,14 +8,15 @@
 | 邮件   | 账号的 IMAP / SMTP 密码或授权码                                              |
 | 数据库 | `secrets.json` 中已保存的密码，以及 URL-only 数据源 URL 里的 `user:password` |
 | FRP    | 档案 `token` 与 STCP / XTCP 隧道的 `secretKey`                               |
+| 浏览器 | 按 origin 保存的网站登录 `password`（可带 `username`）                       |
 
 入口是独立窗口 **`/vault-window`**，Tauri label 为 `vault`。它从
 **设置 → 数据 → 打开保险库** 进入；任何秘密字段的「已存入保险库」徽标或眼睛按钮
 也会打开该窗口，并指向对应条目。侧栏不再保留保险库入口。
 
 引擎是 workspace crate `src-tauri/vault-core`，不依赖 Tauri。根 crate 在启动时把
-数据目录交给它一次；四类模块通过它的自由函数读写秘密，自己不持有 Tauri 状态。
-本功能为 WingHarness 原创实现，没有上游项目。
+数据目录交给它一次；四类模块与浏览器模块通过它的自由函数读写秘密，自己不持有
+Tauri 状态。本功能为 WingHarness 原创实现，没有上游项目。
 
 ## 保险库文件
 
@@ -84,8 +85,12 @@ entry（每条凭据一条）
 
 ## 首次迁移
 
-应用在范围内发现明文时强制迁移：设置保险库密码后进入迁移对话框；迁移完成后四类
+应用在范围内发现明文时强制迁移：设置保险库密码后进入迁移对话框；迁移完成后各
 模块页面按保险库方式继续工作。
+
+迁移只扫描原本有明文存储的四类模块——服务器、邮件、数据库与 FRP。浏览器模块没有
+明文前身（账号来自保险库窗口的 CSV 导入），因此 `vault_migration_status` 与
+`vault_migrate` 有意保留四模块的措辞。
 
 每个模块先读明文、写保险库、逐条回读，确认后才丢弃源：改写自己的文件、在一个事务里
 清空 SQLite 列，或删除 `secrets.json`。失败时该模块文件保持原样；保险库按确定性的 id
@@ -128,6 +133,16 @@ python .dev/Plans/vault/migrate_current_data.py
 | 邮件   | 账号表单的密码框留空；徽标与眼睛按钮会打开保险库窗口并指向该条目                                                                                           | 空密码保留已保存值，非空则替换。编辑已有账号时空密码测试连接会使用保险库条目                           | 删除账号会清理其条目       |
 | 数据库 | `hasSavedPassword` 来自保险库；URL 中的密码段隐藏。徽标与眼睛按钮会打开保险库窗口并指向该条目                                                              | `db_set_password` 写保险库；保存 URL-only 数据源时把 `user:password` 移入保险库，并把 URL 改成不含密码 | 删除数据源会清理其条目     |
 | FRP    | `hasToken` / `hasSecretKey`；界面掩码两者，并显示同样的徽标与眼睛按钮                                                                                      | token 省略或 `null` 保留，空串清除，有值替换；隧道 `secretKey` 省略时保留、提供时替换                  | 删除档案或隧道会清理其条目 |
+| 浏览器 | 浏览器页的钥匙按钮列出当前 origin 的账号；保险库窗口显示 `浏览器` 分组，每行是 `password` / `password:<username>` 字段。查看、复制、编辑、删除与其他行一致 | 浏览器面板新建与更新账号；编辑时密码留空保留已存值。CSV 导入整批一次写入。改用户名会把条目移到新 id 并删除旧条目 | 删除该行即删除账号，浏览器面板不再列出 |
+
+浏览器条目按 origin 与 field 组织，而不是按服务器或账号记录：
+
+- `ownerId` 是规范化 origin（scheme + host + port）；用户名为空时 `field` 为
+  `password`，否则为 `password:<username>`，因此一个 origin 可以有多个账号。所有
+  匹配都是全等。
+- 保险库窗口的通用编辑器可以改行的 username 而不改 `field`，该行保持原 id。浏览器
+  面板下次保存该账号时会重算 field、写入新条目并删除旧条目，不会留下重复项。
+- 备份条目 `vault.file` 不变：浏览器凭据与其他秘密在同一个加密文件里。
 
 对支持环境变量模板的运行时（官方 `frpc`），生成的 `frpc.toml` 引用
 `{{ .Envs.WH_FRP_TOKEN }}` 与 `{{ .Envs.WH_FRP_SECRET_<n> }}`，`frp_start` /
@@ -176,8 +191,8 @@ python .dev/Plans/vault/migrate_current_data.py
 错误序列化为 `{ code, message, detail? }`，code 为：`not-initialized`、
 `already-initialized`、`locked`、`wrong-password`、`corrupt`、
 `invalid-password`、`not-found`、`unsupported-version`、
-`keychain-unavailable`、`io`、`not-implemented`、`internal`。四类模块把自己的
-`vault-locked` 映射自保险库的 `locked`，前端 `isVaultLocked()` 识别的是前者。
+`keychain-unavailable`、`io`、`not-implemented`、`internal`。各模块与浏览器模块把
+自己的 `vault-locked` 映射自保险库的 `locked`，前端 `isVaultLocked()` 识别的是前者。
 
 ## 验收情况
 
@@ -189,6 +204,9 @@ python .dev/Plans/vault/migrate_current_data.py
   删除 owner，以及共享测试向量。
 - 模块测试：明文迁移、幂等重试、锁定行为、列表响应不含秘密值、URL 密码拆分、
   `frpc.toml` 环境变量模板与从保险库读取秘密。
+- 浏览器测试：origin 规范化与全等匹配、`password[:username]` 字段与多账号 id 唯一
+  性、CSV 解析（三种表头、无表头、引号、BOM、CRLF、上限）以及全部导入计数。真实
+  `eval` 填充需要运行中的应用与真实页面，标为 `#[ignore]`。
 - `cargo test -p vault-core --test python_script_vault -- --ignored` 在
   `WH_VAULT_TEST_*` 指向测试夹具时，用生产 Rust 读取器打开 Python 修复脚本写出的
   保险库。
@@ -200,6 +218,7 @@ python .dev/Plans/vault/migrate_current_data.py
 - 使用保险库值完成真实 SSH、IMAP/SMTP、数据库与 FRP 连接。
 - 用环境变量模板运行 `frpc verify` 与真实 STCP/XTCP 隧道。
 - 手工浏览保险库窗口、复制、编辑、删除条目。
+- 浏览器分组：从浏览器页保存账号、导入三种浏览器的 CSV，并在真实登录页填充。
 
 合成迁移夹具（服务器、邮件、数据库与 FRP 的样本，使用哨兵值）生成的保险库可被
 Rust 读取；上一版密文保留在 `.bak`，没有 `.tmp` 残留，`secrets.json` 已删除，
@@ -219,4 +238,4 @@ Rust 读取；上一版密文保留在 `.bak`，没有 `.tmp` 残留，`secrets.
 - **遗留的 `privateKeyPath` 文件**会被读入保险库但留在磁盘上，因为它属于用户。
 - **打开的保险库窗口**会一直保留查看会话，直到关闭。关闭窗口结束查看权限，但不等于
   锁定保险库：模块操作仍可能使用记住的设备密钥或已解锁状态，直到空闲超时。
-- **保险库密码**不可恢复；忘记后四类模块的凭据只能重新输入。
+- **保险库密码**不可恢复；忘记后五类功能的凭据只能重新输入。
