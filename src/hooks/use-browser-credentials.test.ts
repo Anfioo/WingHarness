@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BrowserCredentialView } from "@/commands";
 import {
+  browserErrorKeyOf,
   classifyLoadFailure,
   concernsOrigin,
   credentialsReducer,
@@ -57,6 +58,30 @@ describe("concernsOrigin", () => {
     expect(concernsOrigin(["https://b.example"], "https://a.example")).toBe(false);
     expect(concernsOrigin([], "https://a.example")).toBe(false);
     expect(concernsOrigin(["https://a.example"], null)).toBe(false);
+  });
+
+  it("matches one origin in a multi-origin import", () => {
+    const origins = ["https://a.example", "https://c.example"];
+    expect(concernsOrigin(origins, "https://c.example")).toBe(true);
+    expect(concernsOrigin(origins, "https://b.example")).toBe(false);
+  });
+});
+
+describe("browserErrorKeyOf", () => {
+  it("parses the JSON string a command rejects with", () => {
+    const failure = JSON.stringify({ code: "origin-mismatch", message: "gone" });
+    expect(browserErrorKeyOf(failure)).toBe("browser.error.originMismatch");
+  });
+
+  it("accepts an already-parsed error object", () => {
+    expect(browserErrorKeyOf({ code: "vault-locked", message: "locked" })).toBe(
+      "browser.error.vaultLocked"
+    );
+  });
+
+  it("falls back to the internal copy for a plain message", () => {
+    expect(browserErrorKeyOf("boom")).toBe("browser.error.internal");
+    expect(browserErrorKeyOf(new Error("boom"))).toBe("browser.error.internal");
   });
 });
 
@@ -141,5 +166,22 @@ describe("credentialsReducer", () => {
   it("starts loading only when there is an origin", () => {
     expect(initialCredentialsLoad(null).loading).toBe(false);
     expect(initialCredentialsLoad("https://a.example").loading).toBe(true);
+  });
+
+  it("ignores a refresh and a failure aimed at another origin", () => {
+    const state = credentialsReducer(initialCredentialsLoad("https://a.example"), {
+      type: "origin",
+      origin: "https://a.example",
+      request: 2,
+    });
+    const refreshed = credentialsReducer(state, {
+      type: "refresh",
+      origin: "https://b.example",
+      request: 3,
+    });
+    const failed = credentialsReducer(refreshed, { type: "failed", request: 99 });
+
+    expect(refreshed).toBe(state);
+    expect(failed).toBe(state);
   });
 });

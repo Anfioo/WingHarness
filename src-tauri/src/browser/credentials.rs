@@ -853,6 +853,36 @@ mod tests {
     }
 
     #[test]
+    fn accounts_on_one_origin_get_distinct_ids() {
+        let origin = "https://example.com";
+        let alice = entry_id(VaultModule::Browser, origin, &field_for("alice"));
+        let bob = entry_id(VaultModule::Browser, origin, &field_for("bob"));
+        let password_only = entry_id(VaultModule::Browser, origin, &field_for(""));
+
+        assert_ne!(alice, bob);
+        assert_ne!(alice, password_only);
+        assert_ne!(bob, password_only);
+        assert_eq!(password_only, "browser:https://example.com:password");
+    }
+
+    #[test]
+    fn csv_imports_two_accounts_on_the_same_origin() {
+        let plan = plan_for(
+            "url,username,password\nhttps://a.com,alice,one\nhttps://a.com,bob,two\n",
+            &[],
+        );
+
+        assert_eq!(plan.report.imported, 2);
+        assert_eq!(plan.report.duplicate_in_file, 0);
+        assert_eq!(plan.rows[0].field, "password:alice");
+        assert_eq!(plan.rows[1].field, "password:bob");
+        assert_ne!(
+            entry_id(VaultModule::Browser, &plan.rows[0].origin, &plan.rows[0].field),
+            entry_id(VaultModule::Browser, &plan.rows[1].origin, &plan.rows[1].field)
+        );
+    }
+
+    #[test]
     fn a_blank_label_falls_back_to_the_host() {
         assert_eq!(label_for("https://example.com", "  "), "example.com");
         assert_eq!(label_for("http://localhost:3000", ""), "localhost");
@@ -867,6 +897,19 @@ mod tests {
         )
         .is_ok());
         assert!(ensure_same_origin("http://localhost:3000/a", "http://localhost:3000").is_ok());
+    }
+
+    #[test]
+    fn same_origin_rejects_a_different_scheme_or_port() {
+        let failure = ensure_same_origin("http://example.com/login", "https://example.com")
+            .unwrap_err();
+        let parsed: serde_json::Value = serde_json::from_str(&failure).unwrap();
+        assert_eq!(parsed["code"], "origin-mismatch");
+
+        let failure = ensure_same_origin("https://example.com:8443/login", "https://example.com")
+            .unwrap_err();
+        let parsed: serde_json::Value = serde_json::from_str(&failure).unwrap();
+        assert_eq!(parsed["code"], "origin-mismatch");
     }
 
     #[test]
@@ -1018,6 +1061,45 @@ https://g.com,grace,
         assert_eq!(plan.report.invalid_row, 1);
         assert!(!plan.report.truncated);
         assert_eq!(plan.rows.len(), 3);
+    }
+
+    #[test]
+    fn a_repeat_of_an_existing_account_is_counted_twice() {
+        // The first row is an account the vault already has; the second repeats
+        // it inside the file. Both outcomes count, and neither overwrites.
+        let plan = plan_for(
+            "url,username,password\nhttps://a.com,alice,one\nhttps://a.com,alice,two\n",
+            &[("https://a.com", "password:alice")],
+        );
+
+        assert_eq!(plan.report.total, 2);
+        assert_eq!(plan.report.already_present, 1);
+        assert_eq!(plan.report.duplicate_in_file, 1);
+        assert_eq!(plan.report.imported, 0);
+        assert!(plan.rows.is_empty());
+    }
+
+    #[test]
+    fn csv_accepts_a_field_exactly_at_the_limit() {
+        let username = "x".repeat(MAX_FIELD_CHARS);
+        let text = format!("https://a.com,{username},one\n");
+        let plan = plan_for(&text, &[]);
+
+        assert!(!plan.report.truncated);
+        assert_eq!(plan.report.imported, 1);
+        assert_eq!(plan.rows[0].username.as_deref().unwrap().len(), MAX_FIELD_CHARS);
+    }
+
+    #[test]
+    fn csv_rejects_a_password_over_the_password_limit() {
+        let text = format!(
+            "url,username,password\nhttps://a.com,alice,{}\n",
+            "x".repeat(MAX_PASSWORD_CHARS + 1)
+        );
+        let plan = plan_for(&text, &[]);
+
+        assert_eq!(plan.report.invalid_row, 1);
+        assert_eq!(plan.report.imported, 0);
     }
 
     #[test]
