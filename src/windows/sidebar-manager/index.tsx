@@ -27,9 +27,18 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertTriangle, GripVertical, Layers, Package, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Globe,
+  GripVertical,
+  Layers,
+  Package,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
-import type { PluginView, SidebarConfig, SidebarItem, SidebarLeafItem } from "@/commands";
+import type { Link, PluginView, SidebarConfig, SidebarItem, SidebarLeafItem } from "@/commands";
 import { IconPicker } from "@/components/icon-picker";
 import { TitleBar } from "@/components/title-bar";
 import { WindowFrame } from "@/components/window-frame";
@@ -52,10 +61,12 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useCustomIcons } from "@/hooks/use-custom-icons";
 import { usePluginsStore } from "@/hooks/use-plugins-store";
 import { useSidebarStore } from "@/hooks/use-sidebar-store";
+import { useBrowserLinks } from "@/hooks/use-browser-links";
 import { appRoutes, type AppRoute, type AppRouteIcon } from "@/lib/app-routes";
 import { resolveIcon } from "@/lib/icon-set";
 import {
   placedIds,
+  placedLinkIds,
   pluginItemId,
   pluginTagline,
   routeItemId,
@@ -141,10 +152,12 @@ function dragKindOf(config: SidebarConfig, activeId: string): DragKind | null {
   return item.kind === "parent" ? "parent" : "leaf";
 }
 
-/** The route, plugin, and custom-icon tables the board needs to label entries. */
+/** The route, plugin, bookmark, and custom-icon tables the board labels entries from. */
 interface Catalog {
   routes: Map<string, AppRoute>;
   plugins: Map<string, PluginView>;
+  /** Bookmark bodies from `links.json`, read-only — the manager never writes it. */
+  links: Map<string, Link>;
   /** Custom SVGs from the icons folder, by file stem. */
   custom: Map<string, AppRouteIcon>;
 }
@@ -326,6 +339,10 @@ function labelOf(item: SidebarItem, catalog: Catalog): string {
   if (item.kind === "route") {
     return item.label ?? catalog.routes.get(item.route)?.navLabel ?? item.route;
   }
+  if (item.kind === "link") {
+    const link = catalog.links.get(item.link);
+    return item.label ?? link?.label ?? link?.url ?? item.link;
+  }
   return item.label ?? catalog.plugins.get(item.plugin)?.name ?? item.plugin;
 }
 
@@ -345,6 +362,12 @@ function leafDefaults(item: SidebarItem | null, catalog: Catalog) {
     };
   }
 
+  if (item.kind === "link") {
+    const link = catalog.links.get(item.link);
+    const url = link?.url ?? "";
+    return { name: link ? link.label || url : "", scope: url, notes: "" };
+  }
+
   const plugin = catalog.plugins.get(item.plugin);
   return {
     name: plugin?.name ?? "",
@@ -360,6 +383,7 @@ function defaultIcon(item: SidebarItem, catalog: Catalog): AppRouteIcon {
     return child ? defaultIcon(child, catalog) : Layers;
   }
   if (item.kind === "route") return catalog.routes.get(item.route)?.icon ?? Package;
+  if (item.kind === "link") return Globe;
   return Package;
 }
 
@@ -430,18 +454,21 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
   const { t } = useAppTranslation();
   const { plugins: packages } = usePluginsStore();
   const { byName: customIcons } = useCustomIcons();
+  const { links } = useBrowserLinks();
   const { save } = useSidebarStore();
 
   const catalog = useMemo<Catalog>(
     () => ({
       routes: new Map(appRoutes.map((route) => [route.id, route])),
       plugins: new Map(packages.map((plugin) => [plugin.id, plugin])),
+      links: new Map(links.map((link) => [link.id, link])),
       custom: customIcons,
     }),
-    [packages, customIcons]
+    [packages, customIcons, links]
   );
 
   const placed = useMemo(() => placedIds(config), [config]);
+  const placedLinks = useMemo(() => placedLinkIds(config), [config]);
   const unplacedRoutes = useMemo(
     () => appRoutes.filter((route) => !placed.routes.has(route.id)),
     [placed]
@@ -449,6 +476,12 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
   const tabPlugins = useMemo(
     () => packages.filter((plugin) => sidebarReady(plugin) && !placed.plugins.has(plugin.id)),
     [packages, placed]
+  );
+  // A failed read leaves `links` empty, which simply makes every bookmark entry
+  // look unplaced here — the manager never surfaces that as an error.
+  const unplacedLinks = useMemo(
+    () => links.filter((link) => !placedLinks.has(link.id)),
+    [links, placedLinks]
   );
 
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -562,7 +595,7 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
     }
 
     // Not in the layout: an entry dragged in from 其他 or from the pool.
-    const leaf = leafFor(itemId, unplacedRoutes, tabPlugins);
+    const leaf = leafFor(itemId, unplacedRoutes, tabPlugins, unplacedLinks);
     if (!leaf) return;
     commit((current) => insertLeaf(current, leaf, target));
   };
@@ -596,8 +629,11 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
     setText(item.kind === "parent" ? item.name : (item.label ?? ""));
     setIcon(item.icon ?? null);
     setIconColor(item.iconColor ?? null);
-    setScope(item.kind === "parent" ? "" : (item.scope ?? ""));
-    setNotes(item.kind === "parent" ? "" : (item.notes ?? ""));
+    // Bookmark entries have no header text until W2 gives them a branch; the
+    // dialog opens their name only.
+    const hasHeader = item.kind === "route" || item.kind === "plugin";
+    setScope(hasHeader ? (item.scope ?? "") : "");
+    setNotes(hasHeader ? (item.notes ?? "") : "");
     setDraft({ mode: "editItem", id, parent: item.kind === "parent" });
   };
 
@@ -645,6 +681,9 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
         if (item.kind === "parent") {
           if (!name) return null;
           item.name = name;
+        } else if (item.kind === "link") {
+          // Bookmark entries only carry a label until W2 adds their defaults.
+          item.label = name || null;
         } else {
           // An empty field is "no override", not a blank row or header line.
           item.label = name || null;
@@ -769,16 +808,26 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
                 hint={t("sidebarManager.otherHint")}
                 empty={t("sidebarManager.otherEmpty")}
               >
-                {unplacedRoutes.map((route) => (
-                  <DraggableRow
-                    key={routeItemId(route.id)}
-                    // The `itm:` prefix is what makes `onDragEnd` treat the row as
-                    // an entry at all; the id behind it stays the layout id.
-                    id={sortItemId(routeItemId(route.id))}
-                    label={route.navLabel}
-                    icon={route.icon}
-                  />
-                ))}
+                {[
+                  ...unplacedRoutes.map((route) => (
+                    <DraggableRow
+                      key={routeItemId(route.id)}
+                      // The `itm:` prefix is what makes `onDragEnd` treat the row as
+                      // an entry at all; the id behind it stays the layout id.
+                      id={sortItemId(routeItemId(route.id))}
+                      label={route.navLabel}
+                      icon={route.icon}
+                    />
+                  )),
+                  ...unplacedLinks.map((link) => (
+                    <DraggableRow
+                      key={`link:${link.id}`}
+                      id={sortItemId(`link:${link.id}`)}
+                      label={link.label || link.url}
+                      icon={Globe}
+                    />
+                  )),
+                ]}
               </OutsideCard>
 
               <OutsideCard
@@ -844,7 +893,9 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
                   </div>
                 )}
 
-                {draft?.mode === "editItem" && !draft.parent && (
+                {/* A bookmark has no page header, and its URL belongs to the
+                    browser page, so only its name and icon are editable here. */}
+                {draft?.mode === "editItem" && !draft.parent && editedItem?.kind !== "link" && (
                   <>
                     <div className="space-y-1.5">
                       <Label htmlFor="sidebar-entry-scope">{t("sidebarManager.scope")}</Label>
@@ -936,7 +987,8 @@ function findItem(config: SidebarConfig, id: string): SidebarItem | null {
 function leafFor(
   itemId: string,
   unplacedRoutes: AppRoute[],
-  tabPlugins: PluginView[]
+  tabPlugins: PluginView[],
+  unplacedLinks: Link[]
 ): SidebarLeafItem | null {
   const [kind, ...rest] = itemId.split(":");
   const ref = rest.join(":");
@@ -946,6 +998,9 @@ function leafFor(
   }
   if (kind === "plugin" && tabPlugins.some((plugin) => plugin.id === ref)) {
     return { kind: "plugin", id: itemId, plugin: ref };
+  }
+  if (kind === "link" && unplacedLinks.some((link) => link.id === ref)) {
+    return { kind: "link", id: itemId, link: ref };
   }
   return null;
 }

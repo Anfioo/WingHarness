@@ -6,6 +6,8 @@ A plugin is an ordinary **Scoop app** that carries a `plugin.json` at its root. 
 
 The app knows nothing about any particular plugin — **installing a new one requires no frontend change and no Rust change**, only a manifest in a bucket.
 
+The plugin page's webview and the browser page's webview are two independent pages with separate data directories; the browser page has its own guide in [BROWSER.md](./BROWSER.md).
+
 The one thing a plugin must carry is the name: **a plugin's Scoop app name starts with `wingharness-`**, and that prefix is the only marker there is (§1a).
 
 ## 1. Package layout and the bucket

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-apps-list"
+description = "Enables the browser_apps_list command without any pre-configured scope."
+commands.allow = ["browser_apps_list"]
+
+[[permission]]
+identifier = "deny-browser-apps-list"
+description = "Denies the browser_apps_list command without any pre-configured scope."
+commands.deny = ["browser_apps_list"]

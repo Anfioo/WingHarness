@@ -41,6 +41,7 @@ const pageMap = {
   "/systools-window": lazy(() => import("./pages/systools/window")),
   "/servers": lazy(() => import("./pages/servers/index")),
   "/archive": lazy(() => import("./pages/archive/index")),
+  "/browser": lazy(() => import("./pages/browser/index")),
   "/mise": lazy(() => import("./pages/mise/index")),
   "/task-manager": lazy(() => import("./pages/task-manager/index")),
   "/one-mail": lazy(() => import("./pages/one-mail/index")),

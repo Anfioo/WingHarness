@@ -84,12 +84,12 @@ carries the first three.
 | **Standard** | Default. User data including private content, but no credentials                |
 | **Full**     | Adds every credential item, after a typed confirmation. Scoop persist stays off |
 
-The catalog has 42 packable items in seven groups, plus 22 external/system
+The catalog has 41 packable items in seven groups, plus 22 external/system
 records that are written to the manifest but never packed.
 
 | Group        | Covers                                                                                                                  |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `core`       | `config.json`, projects list, sidebar, icons, tray, plugins, preview, system tools, Markdown settings, UI preferences   |
+| `core`       | `config.json`, projects list, sidebar, icons, tray, plugins, browser (bookmarks and local apps), preview, system tools, Markdown settings, UI preferences |
 | `content`    | Notes, mail database and settings, moin database/settings/categories, Claude history, Markdown recent and session files |
 | `workspace`  | Databases workspace, Git, Subversion and API client stores                                                              |
 | `dev`        | mise configuration, Scoop inventory, Scoop persist, plugin persist, Scoop config                                        |

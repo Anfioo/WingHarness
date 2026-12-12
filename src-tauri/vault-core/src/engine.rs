@@ -3,8 +3,8 @@
 //! One [`VaultEngine`] owns the data directory, the in-memory unlocked state and
 //! the window session that authorizes viewing and editing entries. The root
 //! crate calls [`init`] once from `.setup()`; module crates reach the same
-//! engine through the free [`secret`] / [`set_secret`] / [`remove_owner`]
-//! functions, so no module has to hold Tauri state.
+//! engine through the free [`secret`] / [`set_secret`] / [`set_many`] /
+//! [`remove_owner`] functions, so no module has to hold Tauri state.
 //!
 //! ## Lock discipline
 //!
@@ -23,7 +23,7 @@
 //! there, and closing the window ends it without locking the vault for the
 //! modules.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
@@ -437,6 +437,73 @@ impl VaultEngine {
         self.upsert(input, None).map(|_| ())
     }
 
+    /// Upsert many entries with one snapshot and one save.
+    ///
+    /// The batch is all-or-nothing: every id is validated before the snapshot,
+    /// and any later failure leaves both the in-memory state and the file
+    /// untouched. A duplicate id inside the batch keeps the last value. Returns
+    /// the number of distinct entries written; an empty batch is a no-op.
+    pub fn set_many(&self, inputs: Vec<VaultSetInput>) -> VaultResult<usize> {
+        if inputs.is_empty() {
+            return Ok(0);
+        }
+
+        // Validate before taking the snapshot, so a bad id cannot leave a
+        // half-applied batch behind.
+        let mut keyed: Vec<(String, VaultSetInput)> = Vec::with_capacity(inputs.len());
+        for input in inputs {
+            let id = entry_id(input.module, &input.owner_id, &input.field);
+            if let Some(requested) = &input.id {
+                if requested != &id {
+                    return Err(VaultError::internal(
+                        "The entry id does not match its module, owner and field.",
+                    ));
+                }
+            }
+            keyed.push((id, input));
+        }
+
+        let _guard = self.lock_operations()?;
+        self.prepare_write(None)?;
+
+        let (key, mut header, mut entries) = self.snapshot()?;
+        let now = now_millis();
+        let mut seen: HashSet<String> = HashSet::with_capacity(keyed.len());
+        for (id, input) in keyed {
+            let created_at = entries
+                .get(&id)
+                .map(|entry| entry.created_at)
+                .unwrap_or(now);
+            let entry = VaultEntry {
+                id: id.clone(),
+                module: input.module,
+                owner_id: input.owner_id,
+                field: input.field,
+                kind: input.kind,
+                label: input.label,
+                username: input.username,
+                value: input.value,
+                created_at,
+                updated_at: now,
+            };
+            // A repeated id overwrites its own earlier value; the set keeps the
+            // count at distinct entries.
+            seen.insert(id.clone());
+            entries.insert(id, entry);
+        }
+        let written = seen.len();
+
+        header.entry_count = entries.len() as u32;
+        crypto::reseal_verifier(&key, &mut header)?;
+        let ordered = ordered_entries(&entries);
+        let sealed = crypto::seal_entries(&key, &header, &ordered)?;
+        drop(ordered);
+        store::save(&self.vault_file(), &header, &sealed)?;
+        self.replace_state(key, header, entries)?;
+        self.touch();
+        Ok(written)
+    }
+
     pub fn remove_secret(&self, module: VaultModule, owner: &str, field: &str) -> VaultResult<()> {
         let _guard = self.lock_operations()?;
         self.prepare_write(None)?;
@@ -751,6 +818,17 @@ pub fn set_secret(input: VaultSetInput) -> VaultResult<()> {
         }
     }
     global()?.set_secret(input)
+}
+
+/// Upsert many secrets through the active engine.
+pub fn set_many(inputs: Vec<VaultSetInput>) -> VaultResult<usize> {
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        if let Some(engine) = test_support::current() {
+            return engine.set_many(inputs);
+        }
+    }
+    global()?.set_many(inputs)
 }
 
 /// Remove every entry of one module and owner through the active engine.
@@ -1232,6 +1310,191 @@ mod tests {
         );
     }
 
+    fn browser_input(origin: &str, field: &str, value: &str) -> VaultSetInput {
+        VaultSetInput {
+            id: None,
+            module: VaultModule::Browser,
+            owner_id: origin.to_string(),
+            field: field.to_string(),
+            kind: VaultKind::Password,
+            label: origin.to_string(),
+            username: None,
+            value: Zeroizing::new(value.to_string()),
+        }
+    }
+
+    /// Decrypt the file the engine wrote, so a test can inspect timestamps the
+    /// views do not expose.
+    fn disk_entries(scratch: &Scratch) -> Vec<VaultEntry> {
+        let stored = store::load(&scratch.vault())
+            .expect("load")
+            .expect("the vault file exists");
+        let key = crypto::verify_password(&stored.header, PASSWORD.as_bytes()).expect("key");
+        crypto::open_entries(&key, &stored.header, &stored.entries).expect("open")
+    }
+
+    #[test]
+    fn set_many_writes_every_entry_in_one_save() {
+        let (scratch, engine) = engine("set-many");
+        engine.init_vault(PASSWORD, false).expect("init");
+
+        let written = engine
+            .set_many(vec![
+                input("owner-a", "password", "one"),
+                input("owner-a", "passphrase", "two"),
+                input("owner-b", "password", "three"),
+            ])
+            .expect("set many");
+        assert_eq!(written, 3);
+        assert_eq!(engine.list().expect("list").len(), 3);
+
+        // The single save already holds the whole batch.
+        let stored = store::load(&scratch.vault())
+            .expect("load")
+            .expect("present");
+        assert_eq!(stored.header.entry_count, 3);
+        assert_eq!(disk_entries(&scratch).len(), 3);
+    }
+
+    #[test]
+    fn an_empty_batch_neither_reads_nor_writes() {
+        let (scratch, engine) = engine("set-many-empty");
+        assert_eq!(engine.set_many(Vec::new()).expect("empty"), 0);
+        assert!(
+            !scratch.vault().exists(),
+            "an empty batch must not create the vault file"
+        );
+
+        engine.init_vault(PASSWORD, false).expect("init");
+        let before = std::fs::read(scratch.vault()).expect("read");
+        assert_eq!(engine.set_many(Vec::new()).expect("empty"), 0);
+        assert_eq!(std::fs::read(scratch.vault()).expect("read"), before);
+    }
+
+    #[test]
+    fn a_duplicate_id_in_one_batch_keeps_the_last_value() {
+        let (_scratch, engine) = engine("set-many-duplicate");
+        engine.init_vault(PASSWORD, false).expect("init");
+
+        let written = engine
+            .set_many(vec![
+                input("owner", "password", "first"),
+                input("owner", "password", "second"),
+            ])
+            .expect("set many");
+        assert_eq!(written, 1);
+        assert_eq!(engine.list().expect("list").len(), 1);
+        assert_eq!(
+            engine
+                .secret(VaultModule::Servers, "owner", "password")
+                .expect("secret")
+                .expect("present")
+                .as_str(),
+            "second"
+        );
+    }
+
+    #[test]
+    fn set_many_fails_while_locked_without_touching_the_file() {
+        let (scratch, engine) = engine("set-many-locked");
+        engine.init_vault(PASSWORD, false).expect("init");
+        let before = std::fs::read(scratch.vault()).expect("read");
+        engine.lock(false).expect("lock");
+
+        let error = engine
+            .set_many(vec![input("owner", "password", "value")])
+            .expect_err("locked");
+        assert_eq!(error.code, VaultErrorCode::Locked);
+        assert_eq!(std::fs::read(scratch.vault()).expect("read"), before);
+    }
+
+    #[test]
+    fn set_many_creates_entries_for_any_module_and_owner() {
+        let (_scratch, engine) = engine("set-many-new-combos");
+        engine.init_vault(PASSWORD, false).expect("init");
+
+        let mut mail = input("account-1", "password", "mail-secret");
+        mail.module = VaultModule::Mail;
+        let mut frp = input("frp-profile", "token", "frp-secret");
+        frp.module = VaultModule::Frp;
+        assert_eq!(engine.set_many(vec![mail, frp]).expect("set many"), 2);
+
+        assert_eq!(
+            engine
+                .secret(VaultModule::Mail, "account-1", "password")
+                .expect("mail")
+                .expect("present")
+                .as_str(),
+            "mail-secret"
+        );
+        assert_eq!(
+            engine
+                .secret(VaultModule::Frp, "frp-profile", "token")
+                .expect("frp")
+                .expect("present")
+                .as_str(),
+            "frp-secret"
+        );
+    }
+
+    #[test]
+    fn set_many_stores_browser_credentials() {
+        let (_scratch, engine) = engine("set-many-browser");
+        engine.init_vault(PASSWORD, false).expect("init");
+
+        let origin = "https://example.com";
+        let written = engine
+            .set_many(vec![browser_input(origin, "password", "browser-secret")])
+            .expect("set many");
+        assert_eq!(written, 1);
+        assert_eq!(
+            engine.list().expect("list")[0].id,
+            "browser:https://example.com:password"
+        );
+        assert_eq!(
+            engine
+                .secret(VaultModule::Browser, origin, "password")
+                .expect("secret")
+                .expect("present")
+                .as_str(),
+            "browser-secret"
+        );
+    }
+
+    #[test]
+    fn set_many_keeps_created_at_and_replaces_the_value() {
+        let (scratch, engine) = engine("set-many-created-at");
+        engine.init_vault(PASSWORD, false).expect("init");
+        engine
+            .set_secret(input("owner", "password", "old"))
+            .expect("first write");
+        let created_at = disk_entries(&scratch)[0].created_at;
+
+        engine
+            .set_many(vec![input("owner", "password", "new")])
+            .expect("update");
+        let entries = disk_entries(&scratch);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].created_at, created_at);
+        assert_eq!(entries[0].value.as_str(), "new");
+    }
+
+    #[test]
+    fn set_many_rejects_a_mismatched_id_before_writing() {
+        let (scratch, engine) = engine("set-many-bad-id");
+        engine.init_vault(PASSWORD, false).expect("init");
+        let before = std::fs::read(scratch.vault()).expect("read");
+
+        let mut bad = input("owner", "password", "value");
+        bad.id = Some("servers:another-owner:password".to_string());
+        let error = engine
+            .set_many(vec![input("ok", "password", "fine"), bad])
+            .expect_err("mismatched id");
+        assert_eq!(error.code, VaultErrorCode::Internal);
+        assert!(engine.list().expect("list").is_empty());
+        assert_eq!(std::fs::read(scratch.vault()).expect("read"), before);
+    }
+
     #[test]
     fn the_free_functions_prefer_the_thread_local_engine() {
         let scratch = Scratch::new("isolated");
@@ -1242,6 +1505,16 @@ mod tests {
                 .expect("read through test engine")
                 .expect("present");
             assert_eq!(value.as_str(), "isolated-value");
+
+            assert_eq!(
+                crate::engine::set_many(vec![input("bulk", "password", "bulk-value")])
+                    .expect("set many through test engine"),
+                1
+            );
+            let value = crate::engine::secret(VaultModule::Servers, "bulk", "password")
+                .expect("read through test engine")
+                .expect("present");
+            assert_eq!(value.as_str(), "bulk-value");
         });
 
         // Outside `with_engine` there is no global engine in this test binary.
