@@ -3,7 +3,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { NameField, NotesField, RawJsonEditor, SecretField, TextField, WebsiteField } from "./kit";
+import { FetchModelsButton } from "../fetch-models-button";
+import { useModelFetch } from "../use-model-fetch";
+import {
+  ModelField,
+  NameField,
+  NotesField,
+  RawJsonEditor,
+  SecretField,
+  TextField,
+  WebsiteField,
+} from "./kit";
 import type { AppFormProps } from "./types";
 
 function str(value: unknown): string {
@@ -58,8 +68,22 @@ export function HermesForm(props: AppFormProps) {
   const { t } = useAppTranslation();
   const { config, onConfigChange } = props;
   const rows = modelRows(config);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("hermes", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
 
   const setField = (key: string, value: string) => onConfigChange(withField(config, key, value));
+
+  const addFetchedModel = (id: string) => {
+    if (rows.some((row) => str(row.id) === id)) return;
+    onConfigChange(withRows(config, [...modelRows(config), { id, name: id }]));
+  };
 
   const updateRow = (index: number, key: string, value: string) => {
     const next = modelRows(config);
@@ -117,20 +141,37 @@ export function HermesForm(props: AppFormProps) {
         placeholder="•••••••"
       />
 
-      <TextField
-        label={t("cc-switch.form.defaultModel")}
-        value={str(config.model)}
-        onChange={(value) => setField("model", value)}
-        placeholder={t("cc-switch.form.modelId", "Model ID")}
-      />
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium">{t("cc-switch.form.defaultModel")}</p>
+        <ModelField
+          value={str(config.model)}
+          onChange={(value) => setField("model", value)}
+          placeholder={t("cc-switch.form.modelId", "Model ID")}
+          models={fetchedModels}
+          loading={modelsLoading}
+          onFetch={fetchModels}
+        />
+      </div>
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label>{t("cc-switch.form.models", "Models")}</Label>
-          <Button type="button" variant="outline" size="sm" onClick={addRow}>
-            <Plus className="size-4" />
-            {t("cc-switch.form.addModel", "Add model")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <FetchModelsButton
+              app="hermes"
+              buildProvider={() => ({
+                id: "temp",
+                name: props.name || "temp",
+                settingsConfig: config,
+              })}
+              existing={rows.map((row) => str(row.id))}
+              onPick={addFetchedModel}
+            />
+            <Button type="button" variant="outline" size="sm" onClick={addRow}>
+              <Plus className="size-4" />
+              {t("cc-switch.form.addModel", "Add model")}
+            </Button>
+          </div>
         </div>
         {rows.length === 0 ? (
           <p className="text-muted-foreground text-xs">

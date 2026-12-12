@@ -5,7 +5,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { FetchModelsButton } from "../fetch-models-button";
+import { useModelFetch } from "../use-model-fetch";
 import {
+  ModelField,
   NameField,
   NotesField,
   RawJsonEditor,
@@ -88,6 +91,15 @@ export function AgyForm(props: AppFormProps) {
   const { config, onConfigChange } = props;
   const env = record(config.env);
   const gateway = record(config.gateway);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("agy", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
 
   const setEnv = (key: string, value: string) => onConfigChange(withEnv(config, key, value));
   const commitGateway = (next: Record<string, unknown>) =>
@@ -119,6 +131,11 @@ export function AgyForm(props: AppFormProps) {
       delete next.defaultModel;
     }
     commitGateway(next);
+  };
+
+  const addFetchedModel = (id: string) => {
+    if (modelRows.some((row) => row.trim() === id)) return;
+    commitModelIds([...modelRows, id]);
   };
 
   // Custom headers follow the same draft pattern for the same reason.
@@ -244,16 +261,23 @@ export function AgyForm(props: AppFormProps) {
         placeholder="•••••••"
       />
 
-      <TextField
-        label={t("cc-switch.form.defaultModel")}
-        value={str(env.GEMINI_MODEL)}
-        onChange={(value) => setEnv("GEMINI_MODEL", value)}
-        placeholder="gemini-3.8-flash"
-        hint={t(
-          "cc-switch.form.agyModelHint",
-          "The model Antigravity requests by default; leave blank for its built-in choice."
-        )}
-      />
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium">{t("cc-switch.form.defaultModel")}</p>
+        <ModelField
+          value={str(env.GEMINI_MODEL)}
+          onChange={(value) => setEnv("GEMINI_MODEL", value)}
+          placeholder="gemini-3.8-flash"
+          models={fetchedModels}
+          loading={modelsLoading}
+          onFetch={fetchModels}
+        />
+        <p className="text-muted-foreground text-xs">
+          {t(
+            "cc-switch.form.agyModelHint",
+            "The model Antigravity requests by default; leave blank for its built-in choice."
+          )}
+        </p>
+      </div>
 
       <Collapsible
         open={advancedOpen}
@@ -290,15 +314,27 @@ export function AgyForm(props: AppFormProps) {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label>{t("cc-switch.form.models", "Models")}</Label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => commitModelIds([...modelRows, ""])}
-              >
-                <Plus className="size-4" />
-                {t("cc-switch.form.addModel", "Add model")}
-              </Button>
+              <div className="flex items-center gap-2">
+                <FetchModelsButton
+                  app="agy"
+                  buildProvider={() => ({
+                    id: "temp",
+                    name: props.name || "temp",
+                    settingsConfig: config,
+                  })}
+                  existing={modelRows.map((id) => id.trim()).filter(Boolean)}
+                  onPick={addFetchedModel}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => commitModelIds([...modelRows, ""])}
+                >
+                  <Plus className="size-4" />
+                  {t("cc-switch.form.addModel", "Add model")}
+                </Button>
+              </div>
             </div>
             {modelRows.length === 0 ? (
               <p className="text-muted-foreground text-xs">

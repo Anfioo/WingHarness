@@ -9,20 +9,26 @@ import type { AppId, FetchedModel, Provider } from "@/commands/services/ccs/type
 export function useModelFetch(
   app: AppId,
   buildProvider: () => Provider
-): { models: FetchedModel[]; loading: boolean; fetch: () => Promise<void> } {
+): {
+  models: FetchedModel[];
+  loading: boolean;
+  fetch: () => Promise<FetchedModel[]>;
+} {
   const { t } = useAppTranslation();
   const [models, setModels] = useState<FetchedModel[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const fetch = async () => {
+  const fetch = async (): Promise<FetchedModel[]> => {
     setLoading(true);
     try {
       const list = await ccsFetchModels(app, buildProvider());
       setModels(list);
       if (list.length === 0) toast.info(t("cc-switch.form.modelsFetchedNone"));
       else toast.success(t("cc-switch.form.modelsFetched", { count: list.length }));
+      return list;
     } catch (error) {
       toast.error(String(error));
+      return [];
     } finally {
       setLoading(false);
     }

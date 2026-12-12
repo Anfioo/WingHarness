@@ -160,15 +160,22 @@ removed and the page tells the user to clean up manually.
 
 ## Model lists and version checks
 
-`ccs_fetch_models` asks the provider's base URL for its model list. The candidate
-URLs are derived from the base: a `/vN` suffix yields `{base}/models` (and
-`{base}/v1/models` when N is not 1), everything else yields `{base}/v1/models`,
-and known Anthropic-compatible suffixes additionally try the root. An explicit
-`modelsUrl` in `settingsConfig` wins. The auth header follows the
-`apiFormat` — `Authorization: Bearer` by default, `x-api-key` for
-`anthropic-messages`, `x-goog-api-key` for `google-generative-ai`. 15 s timeout;
-404/405 falls through to the next candidate. Only Claude and Codex support this;
-the other 17 apps have their models typed into the form.
+`ccs_fetch_models` asks the provider's base URL for its model list, for every
+app: the backend reads the endpoint and credential from each app's own
+`settingsConfig` shape (env keys for Claude/Claude Desktop/Gemini/Antigravity,
+the config.toml model table for Codex/Grok, `options` for
+OpenCode/MiniMax/DeepSeek Harness/ZCode, provider nodes for Kimi/Copilot, and
+the flat fields of the rest). The candidate URLs are derived from the base: a
+`/vN` suffix yields `{base}/models` (and `{base}/v1/models` when N is not 1),
+everything else yields `{base}/v1/models`, and known Anthropic-compatible
+suffixes additionally try the root. `google-generative-ai` bases use
+`{base}/v1beta/models` and accept the native `models/<id>` names. An explicit
+`modelsUrl` in `settingsConfig` wins. The auth header follows the `apiFormat` —
+`Authorization: Bearer` by default, `x-api-key` for `anthropic-messages` and
+Qoder's `api-key` auth, `x-goog-api-key` for `google-generative-ai`. 15 s
+timeout; 404/405 falls through to the next candidate. The form shows the
+fetch action next to a single model field as a dropdown, and next to a model
+list as a picker that adds the chosen ids as rows.
 
 `ccs_get_tool_versions` runs `<command> --version` for each enabled app
 concurrently with a 10 s timeout and extracts a semver from whatever it prints.
@@ -285,6 +292,6 @@ directly.
 | Importing from cc-switch fails                                     | `~/.cc-switch/cc-switch.db` is missing, or cc-switch has it locked                                      |
 | A version shows as installed but broken                            | The command ran but printed nothing parseable, or timed out at 10 s                                     |
 | The version column is empty for Claude Desktop / WorkBuddy / ZCode | Those apps have no common CLI; "—" is expected                                                          |
-| The model list is empty                                            | A non-Claude/Codex app, a missing or misnamed key field, or every candidate URL returned 404            |
+| The model list is empty                                            | The base URL or key field is empty or misnamed, or every candidate URL returned 404                     |
 | Deleting a provider leaves a stale node                            | The node could not be attributed; the page asks for a manual cleanup                                    |
 | An old provider still shows after upgrading                        | Its legacy shape could not be recognized; edit it in the raw editor                                     |

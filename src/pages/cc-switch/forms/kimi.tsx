@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { FetchModelsButton } from "../fetch-models-button";
 import {
   NameField,
   NotesField,
@@ -159,6 +160,13 @@ export function KimiForm(props: AppFormProps) {
     onConfigChange(withModels(config, next));
   };
 
+  const addFetchedModel = (id: string) => {
+    if (id in models) return;
+    const next = modelsMap(config);
+    next[id] = { model: id, display_name: id };
+    onConfigChange(withModels(config, next));
+  };
+
   const removeModel = (id: string) => {
     const next = modelsMap(config);
     delete next[id];
@@ -220,10 +228,22 @@ export function KimiForm(props: AppFormProps) {
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label>{t("cc-switch.form.models", "Models")}</Label>
-          <Button type="button" variant="outline" size="sm" onClick={addModel}>
-            <Plus className="size-4" />
-            {t("cc-switch.form.addModel", "Add model")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <FetchModelsButton
+              app="kimi"
+              buildProvider={() => ({
+                id: "temp",
+                name: props.name || "temp",
+                settingsConfig: config,
+              })}
+              existing={Object.keys(models)}
+              onPick={addFetchedModel}
+            />
+            <Button type="button" variant="outline" size="sm" onClick={addModel}>
+              <Plus className="size-4" />
+              {t("cc-switch.form.addModel", "Add model")}
+            </Button>
+          </div>
         </div>
         {Object.keys(models).length === 0 ? (
           <p className="text-muted-foreground text-xs">

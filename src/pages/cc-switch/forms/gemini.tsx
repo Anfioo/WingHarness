@@ -1,4 +1,5 @@
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useModelFetch } from "../use-model-fetch";
 import {
   ModelField,
   NameField,
@@ -61,6 +62,15 @@ export function GeminiForm(props: AppFormProps) {
   const env = asObject(config.env);
   const settings = asObject(config.config);
   const model = str(asObject(settings.model).name) || str(env.GEMINI_MODEL);
+  const {
+    models: fetchedModels,
+    loading: modelsLoading,
+    fetch: fetchModels,
+  } = useModelFetch("gemini", () => ({
+    id: "temp",
+    name: props.name || "temp",
+    settingsConfig: config,
+  }));
 
   const setEnv = (key: string, value: string) =>
     onConfigChange(withEnvKey(config, key, value.trim()));
@@ -112,8 +122,9 @@ export function GeminiForm(props: AppFormProps) {
           value={model}
           onChange={setModel}
           placeholder="gemini-2.5-pro"
-          models={[]}
-          loading={false}
+          models={fetchedModels}
+          loading={modelsLoading}
+          onFetch={fetchModels}
         />
       </div>
 

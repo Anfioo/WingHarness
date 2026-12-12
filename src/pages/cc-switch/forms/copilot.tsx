@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { FetchModelsButton } from "../fetch-models-button";
 import {
   NameField,
   NotesField,
@@ -124,6 +125,11 @@ export function CopilotForm(props: AppFormProps) {
   const setProviderField = (key: string, value: string) =>
     onConfigChange(withProviderField(config, key, value));
 
+  const addFetchedModel = (id: string) => {
+    if (rows.some((row) => str(row.id) === id)) return;
+    onConfigChange(withRows(config, [...modelRows(config), { id, name: id }]));
+  };
+
   const setApiFormat = (id: string) => {
     const next = { ...config };
     const updated = applyApiFormat(provider, id);
@@ -208,10 +214,22 @@ export function CopilotForm(props: AppFormProps) {
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label>{t("cc-switch.form.models", "Models")}</Label>
-          <Button type="button" variant="outline" size="sm" onClick={addRow}>
-            <Plus className="size-4" />
-            {t("cc-switch.form.addModel", "Add model")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <FetchModelsButton
+              app="copilot"
+              buildProvider={() => ({
+                id: "temp",
+                name: props.name || "temp",
+                settingsConfig: config,
+              })}
+              existing={rows.map((row) => str(row.id))}
+              onPick={addFetchedModel}
+            />
+            <Button type="button" variant="outline" size="sm" onClick={addRow}>
+              <Plus className="size-4" />
+              {t("cc-switch.form.addModel", "Add model")}
+            </Button>
+          </div>
         </div>
         {rows.length === 0 ? (
           <p className="text-muted-foreground text-xs">

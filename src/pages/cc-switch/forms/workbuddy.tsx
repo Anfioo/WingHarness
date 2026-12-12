@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { FetchModelsButton } from "../fetch-models-button";
 import { NameField, NotesField, RawJsonEditor, SecretField, TextField, WebsiteField } from "./kit";
 import type { AppFormProps } from "./types";
 
@@ -61,6 +62,11 @@ export function WorkBuddyForm(props: AppFormProps) {
   const rows = modelRows(config);
 
   const setField = (key: string, value: string) => onConfigChange(withField(config, key, value));
+
+  const addFetchedModel = (id: string) => {
+    if (rows.some((row) => str(row.id) === id)) return;
+    onConfigChange(withRows(config, [...modelRows(config), { id, name: id }]));
+  };
 
   const updateRow = (index: number, key: string, value: string) => {
     const next = modelRows(config);
@@ -136,10 +142,22 @@ export function WorkBuddyForm(props: AppFormProps) {
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label>{t("cc-switch.form.models")}</Label>
-          <Button type="button" variant="outline" size="sm" onClick={addRow}>
-            <Plus className="size-4" />
-            {t("cc-switch.form.addModel")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <FetchModelsButton
+              app="workbuddy"
+              buildProvider={() => ({
+                id: "temp",
+                name: props.name || "temp",
+                settingsConfig: config,
+              })}
+              existing={rows.map((row) => str(row.id))}
+              onPick={addFetchedModel}
+            />
+            <Button type="button" variant="outline" size="sm" onClick={addRow}>
+              <Plus className="size-4" />
+              {t("cc-switch.form.addModel")}
+            </Button>
+          </div>
         </div>
         {rows.length === 0 ? (
           <p className="text-muted-foreground text-xs">{t("cc-switch.form.modelsEmpty")}</p>
