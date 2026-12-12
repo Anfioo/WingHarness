@@ -823,6 +823,16 @@ const COMMANDS: &[&str] = &[
 ];
 
 fn main() {
+    // Windows gives the process's main thread 1 MB of stack by default (Linux
+    // and macOS give 8 MB). A debug build cannot shrink the frames involved in
+    // creating a child webview, and wry pumps messages while it waits for
+    // WebView2 to create the controller; an IPC call arriving during that pump
+    // runs inline on top of those frames. Opening a browser tab while the page
+    // is polling was enough to exceed the 1 MB limit and abort with
+    // STATUS_STACK_OVERFLOW. Raise the main thread to the usual 8 MB.
+    #[cfg(windows)]
+    println!("cargo:rustc-link-arg=/STACK:8388608");
+
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
