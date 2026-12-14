@@ -689,6 +689,7 @@
     "allow-scoop-shims",
     "allow-scoop-status",
     "allow-set-data-dir",
+    "allow-show-main-window",
     "allow-sidebar-get",
     "allow-sidebar-icons-dir",
     "allow-sidebar-icons-list",

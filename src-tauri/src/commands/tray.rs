@@ -1,3 +1,13 @@
+/// Brings the main window forward, rebuilding it when it was destroyed.
+///
+/// The tray popup lives in its own window and reaches Rust through the command
+/// layer, so its "show" row needs this rather than a frontend lookup: a lookup
+/// only finds a window that still exists.
+#[tauri::command]
+pub fn show_main_window(app: tauri::AppHandle) -> Result<(), String> {
+    crate::show_or_create_main_window(&app).map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 pub fn update_tray_menu(
     app: tauri::AppHandle,

@@ -1,6 +1,7 @@
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { emit, emitTo, once } from "@tauri-apps/api/event";
+import { showMainWindow } from "@/commands/services/tray";
 import { SETTINGS_SECTION_EVENT } from "@/lib/task-manager/settings-event";
 
 const createWindowLoading: Record<string, boolean> = {};
@@ -73,6 +74,11 @@ async function calcCenterPosition(
 export async function toggleWindow(label: string) {
   const window = await WebviewWindow.getByLabel(label);
   if (!window) {
+    // The main window can be destroyed (a page used to be able to do it), so
+    // an absent one is rebuilt rather than treated as "nothing to toggle".
+    if (label === "main") {
+      await showMainWindow();
+    }
     return;
   }
   if ((await window.isVisible()) && !(await window.isMinimized()) && (await window.isFocused())) {
@@ -85,6 +91,9 @@ export async function toggleWindow(label: string) {
 export async function showWindow(label: string) {
   const window = await WebviewWindow.getByLabel(label);
   if (!window) {
+    if (label === "main") {
+      await showMainWindow();
+    }
     return;
   }
 

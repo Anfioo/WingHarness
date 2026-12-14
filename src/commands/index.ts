@@ -380,6 +380,7 @@ export type { RuntimeKind, RuntimeTarget } from "./services/runtime/types";
 export {
   quitApp,
   setTrayMenuExpanded,
+  showMainWindow,
   trayAppsList,
   trayAppsSave,
   updateTrayMenu,

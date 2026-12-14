@@ -682,6 +682,7 @@ const COMMANDS: &[&str] = &[
     "server_transfer_start",
     "server_write",
     "set_data_dir",
+    "show_main_window",
     "sidebar_get",
     "sidebar_icons_dir",
     "sidebar_icons_list",
