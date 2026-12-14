@@ -1,13 +1,28 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 // Only the platforms that keep a native menu build one.
 #[cfg(not(target_os = "windows"))]
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-#[cfg(not(target_os = "windows"))]
-use tauri_plugin_dialog::DialogExt;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
     plugin::{Builder, TauriPlugin},
     AppHandle, Emitter, Manager, Runtime,
 };
+#[cfg(not(target_os = "windows"))]
+use tauri_plugin_dialog::DialogExt;
+
+/// Set when the user asks for `main` after startup — a tray click, the tray
+/// menu, a second launch or the settings window's shortcut.
+///
+/// A login launch keeps the window in the tray, but that rule only covers the
+/// window built during setup: a window rebuilt on request has to be shown,
+/// which is exactly what this flag tells [`init`]'s hook.
+static MAIN_WINDOW_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+/// Records that the next `main` window is a user request, not the startup one.
+pub(crate) fn mark_main_window_requested() {
+    MAIN_WINDOW_REQUESTED.store(true, Ordering::SeqCst);
+}
 
 /// Label prefix of a plugin's own window. A window with this label is one the
 /// plugins page may be showing as a greyed-out tab, so its destruction has to be
@@ -79,10 +94,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                         } => {
                             // Left click to show main window
                             let app = tray.app_handle();
-                            if let Some(window) = app.get_webview_window("main") {
-                                let _ = window.show();
-                                let _ = window.unminimize();
-                                let _ = window.set_focus();
+                            if let Err(error) = crate::show_or_create_main_window(app) {
+                                eprintln!("main_window_show_failed error={error}");
                             }
                         }
                         #[cfg(target_os = "windows")]
@@ -102,10 +115,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 })
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
+                        if let Err(error) = crate::show_or_create_main_window(app) {
+                            eprintln!("main_window_show_failed error={error}");
                         }
                     }
                     "preview-toggle" => {
@@ -215,8 +226,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             // next launch still has to open it.
             //
             // A login launch is the exception: it starts hidden in the tray, so
-            // signing in neither puts a window on screen nor steals focus.
-            if crate::autostart::launched_from_autostart() {
+            // signing in neither puts a window on screen nor steals focus. A
+            // window rebuilt later at the user's request is not that startup
+            // window, so it always shows.
+            if crate::autostart::launched_from_autostart()
+                && !MAIN_WINDOW_REQUESTED.load(Ordering::SeqCst)
+            {
                 let _ = window.hide();
             } else {
                 let _ = window.show();

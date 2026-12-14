@@ -70,7 +70,7 @@ fn dev_flag(name: &str) -> bool {
 /// Build the `main` window from its `tauri.conf.json` record. It is declared
 /// with `create: false` because a restore boot must not mount it at all; in
 /// normal mode the setup hook builds it once the restore marker is ruled out.
-fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
+fn create_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<()> {
     if let Some(config) = app
         .config()
         .app
@@ -79,8 +79,33 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
         .find(|window| window.label == "main")
         .cloned()
     {
-        tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
+        tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?;
     }
+    Ok(())
+}
+
+/// Brings the `main` window forward, rebuilding it when it no longer exists.
+///
+/// `main` is created once at startup and normally only hides on close, so the
+/// common path is a show and a focus. A window that really was destroyed used
+/// to leave every caller with nothing to show — the tray entries, a second
+/// launch and the settings window's shortcut all looked the window up and
+/// silently gave up. Rebuilding it from its config keeps those paths working
+/// without a restart.
+pub(crate) fn show_or_create_main_window<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
+    }
+
+    // The request came after startup, so a login launch's "stay hidden" rule
+    // must not apply to the window this creates.
+    plugins::system_tray::mark_main_window_requested();
+    create_main_window(app)?;
     Ok(())
 }
 
@@ -124,7 +149,7 @@ pub fn run() {
                 }
                 // `main` is declared with `create: false`: it is built here,
                 // in normal mode only, once the restore marker is ruled out.
-                create_main_window(app)?;
+                create_main_window(app.handle())?;
                 // The credential vault keeps `vault.whv` under
                 // `<data dir>/vault`. It must be initialized before any module
                 // state: the server, mail, database and FRP engines read their
@@ -317,7 +342,7 @@ pub fn run() {
             } else {
                 // Data directory unavailable: still show a window instead of
                 // starting with no UI at all.
-                create_main_window(app)?;
+                create_main_window(app.handle())?;
             }
             // Registered unconditionally: the page must open (and say the data
             // directory is unavailable) rather than fail to resolve state.
@@ -365,10 +390,11 @@ pub fn run() {
             if crate::autostart::args_request_autostart(&args) {
                 return;
             }
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_focus();
-                let _ = window.unminimize();
-                let _ = window.show();
+            // A destroyed window is rebuilt here too: a second launch must
+            // bring the app up even when the tray no longer has a window to
+            // show.
+            if let Err(error) = crate::show_or_create_main_window(app) {
+                eprintln!("main_window_show_failed error={error}");
             }
             // The shell hands every selected file its own invocation; the
             // plugin forwards argv with the executable at index 0.

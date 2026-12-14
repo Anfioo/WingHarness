@@ -628,6 +628,7 @@ macro_rules! all_commands {
             crate::commands::sidebar::sidebar_icons_open_dir,
             crate::commands::theme::theme_fonts_css,
             crate::commands::tray::quit_app,
+            crate::commands::tray::show_main_window,
             crate::commands::tray::tray_menu_set_expanded,
             crate::commands::tray::update_tray_menu,
             crate::commands::tray_apps::tray_apps_list,

@@ -21,6 +21,17 @@ export function quitApp(): Promise<void> {
   return invokeCommand("quit_app", {});
 }
 
+/**
+ * Brings the main window forward, rebuilding it if it was destroyed.
+ *
+ * A frontend lookup can only find a window that still exists, so the windows
+ * that can ask for `main` (the tray popup, the settings shortcut) go through
+ * this instead.
+ */
+export function showMainWindow(): Promise<void> {
+  return invokeCommand("show_main_window", {});
+}
+
 /** The apps the tray's second-level menu offers, with their curation lists. */
 export function trayAppsList(): Promise<TrayAppsView> {
   return invokeCommand<Record<string, never>, TrayAppsView>("tray_apps_list", {});

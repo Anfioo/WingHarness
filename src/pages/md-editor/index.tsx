@@ -434,6 +434,17 @@ export default function MdEditorPage() {
     let unlisten: (() => void) | undefined;
     let disposed = false;
 
+    // `/md-editor` is a page of the main window, and `main` only ever hides on
+    // close — the tray still owns the app. Destroying it here left the tray
+    // with nothing to reopen until the process restarted.
+    const closeWindow = async () => {
+      if (appWindow.label === "main") {
+        await appWindow.hide();
+      } else {
+        await appWindow.destroy();
+      }
+    };
+
     void appWindow
       .onCloseRequested(async (event) => {
         if (closingRef.current) return;
@@ -441,6 +452,7 @@ export default function MdEditorPage() {
         const dirty = state.tabs.some((tab) => tab.content !== tab.savedContent);
         if (!dirty) {
           await state.flushSession();
+          await closeWindow();
           return;
         }
 
@@ -450,7 +462,7 @@ export default function MdEditorPage() {
           const proceed = await confirmDiscardAll();
           if (!proceed) return;
           await useMdEditorStore.getState().flushSession();
-          await appWindow.destroy();
+          await closeWindow();
         } finally {
           closingRef.current = false;
         }
