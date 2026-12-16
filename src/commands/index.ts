@@ -252,6 +252,7 @@ export {
   browseDirectory as ccsBrowseDirectory,
   duplicateProvider as ccsDuplicateProvider,
   deleteProvider as ccsDeleteProvider,
+  exportToCcSwitch as ccsExportToCcSwitch,
   getClaudeSwitches as ccsGetClaudeSwitches,
   getCodexSwitches as ccsGetCodexSwitches,
   getCcSwitchDb as ccsGetCcSwitchDb,

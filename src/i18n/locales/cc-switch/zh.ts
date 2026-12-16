@@ -110,7 +110,15 @@ const ccSwitch = {
       "打开后 Codex 每次启动时会在后台把 7 天以上没动过的会话文件压缩保存，明显减少占用的磁盘空间；在这些会话上继续对话时 Codex 会自动解压。这是 Codex 还在开发中的功能，需要较新版本的 Codex，重启 Codex 后生效。关闭后不再压缩，已压缩的会话保持原样。原理是写入 config.toml 的 [features] local_thread_store_compression。",
     codexCompressionDescription: "会话目录当前占用 {{size}}",
     dbDetected: "已检测到 {{path}}",
-    dbMissing: "未检测到 {{path}}，请先安装 CC Switch",
+    dbMissing: "未检测到 {{path}}，请先安装并运行一次 CC Switch",
+    exportTitle: "导出供应商到 CC Switch",
+    exportDescription:
+      "导出所有应用（含隐藏应用）的供应商。同一应用下 ID 相同的配置会被覆盖，包括 API Key。不会删除其他供应商或切换当前选择。",
+    exportAction: "一键导出",
+    exporting: "正在导出…",
+    exportSuccess: "已导出到 CC Switch：新增 {{added}} 个，更新 {{updated}} 个",
+    exportUnchanged: "没有需要新增或更新的供应商",
+    exportFailed: "导出失败，请退出 CC Switch 后重试",
     syncCcSwitch: "切换时同步到 CC Switch",
     syncCcSwitchHelp:
       "开启后，切换供应商时会顺带把官方 CC Switch 数据库（~/.cc-switch/cc-switch.db）里该应用的「当前供应商」标记改成同一条，两个工具显示的选择保持一致。只有当官方库里存在相同 ID 的供应商时才会写入。",

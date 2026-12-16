@@ -8,8 +8,8 @@
 是配置文件，而不是本应用。
 
 本模块读取与 [cc-switch](https://github.com/farion1231/cc-switch)（MIT）相同的
-SQLite schema，并可从其数据库导入。只有开启了下面的同步开关时，它才会写入
-`~/.cc-switch`。
+SQLite schema，并可从其数据库导入。只有在手动导出供应商或开启「切换时同步到
+CC Switch」后，才会写入 `~/.cc-switch`。
 
 ## 支持的应用
 
@@ -174,6 +174,17 @@ CLI，版本列显示「—」。
 应用级设置（可见应用、配置目录、Qoder/WorkBuddy 版本）存放在应用自己的
 `config.json` 的 `ccs` 下。
 
+## 导出供应商到 CC Switch
+
+在**设置 → CC Switch → 应用配置**中点**一键导出**，即可把所有应用（含隐藏应用）
+的供应商直接写入 `~/.cc-switch/cc-switch.db`，无需开启同步开关。按钮置灰时，请先
+运行一次 CC Switch 创建数据库，再重新进入本设置页。
+
+WingHarness 会新增缺少的供应商，按**应用 + 供应商 ID** 更新已有配置（包括 API Key），
+保留其他供应商、已有排序位置、故障转移标记和当前选择，不写 `settings.json` 或 CLI
+配置文件。完成后显示新增和更新的数量。写入失败会整批回滚；如数据库被占用，请退出
+CC Switch 后重试。若列表未刷新，请重新打开 CC Switch。
+
 ## 与官方 cc-switch 数据库同步
 
 设置 → CC Switch → 应用配置里有两个互不影响的开关，用来让当前供应商与官方
@@ -202,7 +213,7 @@ cc-switch 数据库（`~/.cc-switch/cc-switch.db`）保持一致。检测不到�
 | 分组         | 命令                                                                                                                                                                                                                                                                                          |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 供应商       | `ccs_get_providers`、`ccs_get_current_provider`、`ccs_add_provider`、`ccs_update_provider`、`ccs_delete_provider`、`ccs_duplicate_provider`、`ccs_switch_provider`、`ccs_sync_from_ccswitch`、`ccs_update_sort_order`                                                                         |
-| 导入         | `ccs_import_live_config`、`ccs_import_preview`、`ccs_import_save`、`ccs_pick_import_file`                                                                                                                                                                                                     |
+| 导入与导出   | `ccs_import_live_config`、`ccs_import_preview`、`ccs_import_save`、`ccs_pick_import_file`、`ccs_export_to_ccswitch`                                                                                                                                                                           |
 | 应用与设置   | `ccs_get_tool_versions`、`ccs_get_visible_apps`、`ccs_set_app_visible`、`ccs_get_settings`、`ccs_save_settings`、`ccs_get_config_dir`、`ccs_set_config_dir`、`ccs_browse_directory`、`ccs_get_resolved_dirs`、`ccs_get_ccswitch_db`、`ccs_set_sync_ccswitch_db`、`ccs_set_sync_from_ccswitch` |
 | 编辑器与杂项 | `ccs_editor_base`、`ccs_editor_delta`、`ccs_fetch_models`、`ccs_get_claude_switches`、`ccs_set_skip_onboarding`、`ccs_set_plugin_integration`、`ccs_get_codex_switches`、`ccs_set_codex_session_compression`                                                                                  |
 

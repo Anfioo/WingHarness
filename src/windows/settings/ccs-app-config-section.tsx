@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
-import { FolderOpen, Loader2, RotateCcw } from "lucide-react";
+import { FolderOpen, Loader2, RotateCcw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import {
   ccsBrowseDirectory,
+  ccsExportToCcSwitch,
   ccsGetCcSwitchDb,
   ccsGetClaudeSwitches,
   ccsGetCodexSwitches,
@@ -118,6 +119,7 @@ export function CcsAppConfigSection() {
   const [resolved, setResolved] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<CcsSettings | null>(null);
   const [ccswitchDb, setCcswitchDb] = useState<CcsSwitchDb | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [versions, setVersions] = useState<Record<string, ToolVersion>>({});
   const [versionsLoading, setVersionsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -264,6 +266,24 @@ export function CcsAppConfigSection() {
       await refresh();
     } finally {
       setCompressionBusy(false);
+    }
+  };
+
+  const handleExport = async () => {
+    if (exporting || !ccswitchDb?.exists) return;
+    setExporting(true);
+    try {
+      const { added, updated } = await ccsExportToCcSwitch();
+      if (added || updated) {
+        toast.success(t("cc-switch.settings.exportSuccess", { added, updated }));
+      } else {
+        toast.info(t("cc-switch.settings.exportUnchanged"));
+      }
+    } catch (error) {
+      toast.error(t("cc-switch.settings.exportFailed"), { description: String(error) });
+      await refresh();
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -526,6 +546,31 @@ export function CcsAppConfigSection() {
           disabled={loading || !ccswitchDb?.exists}
           onCheckedChange={(v) => void handleToggleSyncFromCcSwitch(v)}
         />
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <div className="min-w-0">
+            <span id="ccs-export-title" className="text-sm font-medium">
+              {t("cc-switch.settings.exportTitle")}
+            </span>
+            <p id="ccs-export-description" className="text-muted-foreground mt-0.5 text-xs">
+              {t("cc-switch.settings.exportDescription")}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-describedby="ccs-export-title ccs-export-description"
+            disabled={loading || exporting || !ccswitchDb?.exists}
+            onClick={() => void handleExport()}
+          >
+            {exporting ? (
+              <Loader2 data-icon="inline-start" className="animate-spin" />
+            ) : (
+              <Upload data-icon="inline-start" />
+            )}
+            {t(exporting ? "cc-switch.settings.exporting" : "cc-switch.settings.exportAction")}
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-4">

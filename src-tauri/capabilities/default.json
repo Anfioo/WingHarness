@@ -232,6 +232,7 @@
     "allow-ccs-duplicate-provider",
     "allow-ccs-editor-base",
     "allow-ccs-editor-delta",
+    "allow-ccs-export-to-ccswitch",
     "allow-ccs-fetch-models",
     "allow-ccs-get-ccswitch-db",
     "allow-ccs-get-claude-switches",

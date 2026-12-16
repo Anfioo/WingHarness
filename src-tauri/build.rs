@@ -186,6 +186,7 @@ const COMMANDS: &[&str] = &[
     "ccs_duplicate_provider",
     "ccs_editor_base",
     "ccs_editor_delta",
+    "ccs_export_to_ccswitch",
     "ccs_fetch_models",
     "ccs_get_ccswitch_db",
     "ccs_get_claude_switches",

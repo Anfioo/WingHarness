@@ -136,6 +136,12 @@ pub async fn ccs_get_ccswitch_db() -> Result<CcsSwitchDb, String> {
     })
 }
 
+/// Merge all saved providers into the existing default CC Switch database.
+#[tauri::command]
+pub async fn ccs_export_to_ccswitch() -> Result<crate::ccs::ccswitch::ExportResult, String> {
+    crate::ccs::ccswitch::export_providers().await
+}
+
 /// 开关「切换供应商时同步官方 cc-switch 数据库」。
 #[tauri::command]
 pub async fn ccs_set_sync_ccswitch_db(enabled: bool) -> Result<bool, String> {

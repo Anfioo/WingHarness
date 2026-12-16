@@ -18,6 +18,7 @@ macro_rules! all_commands {
             crate::commands::ccs::ccs_browse_directory,
             crate::commands::ccs::ccs_editor_base,
             crate::commands::ccs::ccs_editor_delta,
+            crate::commands::ccs::ccs_export_to_ccswitch,
             crate::commands::ccs::ccs_fetch_models,
             crate::commands::ccs::ccs_get_ccswitch_db,
             crate::commands::ccs::ccs_get_config_dir,

@@ -114,7 +114,15 @@ const ccSwitch = {
       "When enabled, Codex compresses session files untouched for more than 7 days in the background on each launch, which noticeably reduces disk usage; Codex decompresses them automatically when you continue the conversation. This is an in-development Codex feature and needs a recent Codex version; restart Codex for it to take effect. Disabling stops new compression and leaves already compressed sessions as they are. It writes [features] local_thread_store_compression to config.toml.",
     codexCompressionDescription: "Session directory currently uses {{size}}",
     dbDetected: "Detected {{path}}",
-    dbMissing: "{{path}} not found; install CC Switch first",
+    dbMissing: "{{path}} not found. Install CC Switch and open it once.",
+    exportTitle: "Export providers to CC Switch",
+    exportDescription:
+      "Includes all apps, even hidden ones. Matching provider IDs in the same app overwrite existing settings, including API keys. Other providers and the current selection stay unchanged.",
+    exportAction: "Export now",
+    exporting: "Exporting…",
+    exportSuccess: "Exported to CC Switch: {{added}} added, {{updated}} updated",
+    exportUnchanged: "No providers to add or update",
+    exportFailed: "Export failed. Quit CC Switch and try again.",
     syncCcSwitch: "Sync to CC Switch on switch",
     syncCcSwitchHelp:
       "When enabled, switching a provider also updates that app's current-provider marker in the official CC Switch database (~/.cc-switch/cc-switch.db), so both tools show the same choice. It only writes when a provider with the same ID exists in the official database.",

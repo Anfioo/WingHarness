@@ -5,15 +5,15 @@
 //! (`currentProvider<App>`). Its UI reads that pointer first and only falls back
 //! to the database's `is_current` column, so a switch here has to write both.
 //!
-//! Only the default paths are supported. Without the database the user has no
-//! cc-switch installed and every call is a no-op. Writing is best-effort: a
-//! failure never affects this app's own switch.
+//! Only the default paths are supported. Selection sync is best-effort; the
+//! explicit provider export reports failures and never changes the selection.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use serde::Serialize;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use sqlx::SqlitePool;
+use sqlx::{ConnectOptions, Connection, SqlitePool};
 
 use super::app_type::AppType;
 use super::import;
@@ -22,6 +22,88 @@ use super::switch::atomic_write;
 /// Default cc-switch database path (`~/.cc-switch/cc-switch.db`).
 pub fn default_db_path() -> PathBuf {
     import::default_cc_switch_db()
+}
+
+#[derive(Debug, Serialize)]
+pub struct ExportResult {
+    pub added: u64,
+    pub updated: u64,
+}
+
+/// Export all stored apps, regardless of visibility or the selection sync switches.
+pub async fn export_providers() -> Result<ExportResult, String> {
+    let target = default_db_path();
+    if !target.is_file() {
+        return Err(format!(
+            "CC Switch database not found: {}",
+            target.display()
+        ));
+    }
+    export_to(&super::paths::store_db(), &target).await
+}
+
+async fn export_to(source: &Path, target: &Path) -> Result<ExportResult, String> {
+    // Use a dedicated connection so the attachment never reaches a pooled query.
+    // Keep settings_config in SQLite: the UI only receives the two counts.
+    let mut source_uri = url::Url::from_file_path(source)
+        .map_err(|_| "Invalid provider database path".to_string())?;
+    source_uri.set_query(Some("mode=ro"));
+    let mut conn = SqliteConnectOptions::new()
+        .filename(target)
+        .create_if_missing(false)
+        .busy_timeout(Duration::from_secs(2))
+        .connect()
+        .await
+        .map_err(|e| format!("Failed to open the CC Switch database: {e}"))?;
+    sqlx::query("ATTACH DATABASE ? AS wing")
+        .bind(source_uri.as_str())
+        .execute(&mut conn)
+        .await
+        .map_err(|e| format!("Failed to open the provider database: {e}"))?;
+
+    let mut tx = conn.begin().await.map_err(|e| e.to_string())?;
+    // Update in place to keep related rows, ordering, selection and failover state.
+    // Merge metadata because CC Switch knows fields our provider editor does not.
+    let updated = sqlx::query(
+        "UPDATE main.providers AS dst SET
+            name = src.name, settings_config = src.settings_config,
+            website_url = src.website_url, category = src.category, notes = src.notes,
+            icon = src.icon, icon_color = src.icon_color, meta = json_patch(dst.meta, src.meta)
+         FROM wing.providers AS src
+         WHERE dst.app_type = src.app_type AND dst.id = src.id
+           AND (dst.name, dst.settings_config, dst.website_url, dst.category,
+                dst.notes, dst.icon, dst.icon_color, dst.meta)
+           IS NOT (src.name, src.settings_config, src.website_url, src.category,
+                   src.notes, src.icon, src.icon_color, json_patch(dst.meta, src.meta))",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| format!("Failed to update CC Switch providers: {e}"))?
+    .rows_affected();
+    // Append only missing providers, in the same order as the local list.
+    let added = sqlx::query(
+        "INSERT INTO main.providers (
+            id, app_type, name, settings_config, website_url, category, created_at,
+            sort_index, notes, icon, icon_color, meta, is_current, in_failover_queue
+         ) SELECT src.id, src.app_type, src.name, src.settings_config, src.website_url,
+                  src.category, src.created_at,
+                  COALESCE(existing.last_index, -1) + ROW_NUMBER() OVER (
+                      PARTITION BY src.app_type
+                      ORDER BY COALESCE(src.sort_index, 999999), src.created_at, src.id
+                  ),
+                  src.notes, src.icon, src.icon_color, src.meta, 0, 0
+           FROM wing.providers AS src
+           LEFT JOIN (SELECT app_type, MAX(sort_index) AS last_index
+                      FROM main.providers GROUP BY app_type) AS existing USING (app_type)
+           WHERE NOT EXISTS (SELECT 1 FROM main.providers AS dst
+                             WHERE dst.app_type = src.app_type AND dst.id = src.id)",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| format!("Failed to add CC Switch providers: {e}"))?
+    .rows_affected();
+    tx.commit().await.map_err(|e| e.to_string())?;
+    Ok(ExportResult { added, updated })
 }
 
 /// Moves the app's "current" marker in the default database to `provider_id`.
@@ -212,47 +294,24 @@ async fn write_current(pool: &SqlitePool, app: AppType, provider_id: &str) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ccs::db::Database;
 
-    /// A minimal database with a `providers` table: `a` is current, `b` is not.
+    /// The official database starts with `a` current and `b` unselected.
     async fn temp_db(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("ccswitch-sync-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = std::env::temp_dir().join(format!("ccswitch-{name}-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("cc-switch.db");
-
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect_with(
-                SqliteConnectOptions::new()
-                    .filename(&path)
-                    .create_if_missing(true),
-            )
-            .await
-            .unwrap();
+        let db = Database::open_local(&path).await.unwrap();
         sqlx::query(
-            "CREATE TABLE providers (
-                id TEXT NOT NULL,
-                app_type TEXT NOT NULL,
-                settings_config TEXT NOT NULL,
-                is_current BOOLEAN NOT NULL DEFAULT 0,
-                PRIMARY KEY (id, app_type)
-            )",
+            r#"INSERT INTO providers (id, app_type, name, settings_config, is_current,
+                                      in_failover_queue, sort_index, meta) VALUES
+               ('a', 'claude', 'A', '{}', 1, 1, 4, '{"other":true}'),
+               ('b', 'claude', 'B', '{}', 0, 0, 5, '{}')"#,
         )
-        .execute(&pool)
+        .execute(&db.pool)
         .await
         .unwrap();
-        for (id, current) in [("a", 1), ("b", 0)] {
-            sqlx::query(
-                "INSERT INTO providers (id, app_type, settings_config, is_current)
-                 VALUES (?1, 'claude', '{}', ?2)",
-            )
-            .bind(id)
-            .bind(current)
-            .execute(&pool)
-            .await
-            .unwrap();
-        }
-        pool.close().await;
+        db.pool.close().await;
         path
     }
 
@@ -279,6 +338,108 @@ mod tests {
         .unwrap();
         pool.close().await;
         ids
+    }
+
+    #[tokio::test]
+    async fn exports_all_apps_without_changing_selection_or_cc_switch_state() {
+        let target = temp_db("export").await;
+        let source = target.with_file_name("local #1.db");
+        let db = Database::open_local(&source).await.unwrap();
+        sqlx::query(
+            r#"INSERT INTO providers (id, app_type, name, settings_config, meta, is_current, sort_index) VALUES
+               ('a', 'claude', 'New A', '{"env":{"model":"test"}}', '{"providerType":"custom"}', 0, 0),
+               ('a', 'codex', 'Codex A', '{"config":"test"}', '{}', 1, 0),
+               ('c', 'claude', 'C', '{}', '{}', 1, 2),
+               ('d', 'claude', 'D', '{}', '{}', 0, 1)"#,
+        )
+        .execute(&db.pool)
+        .await
+        .unwrap();
+        db.pool.close().await;
+        write_settings(&target, r#"{"currentProviderClaude":"b"}"#);
+
+        let result = export_to(&source, &target).await.unwrap();
+        assert_eq!((result.added, result.updated), (3, 1));
+        let again = export_to(&source, &target).await.unwrap();
+        assert_eq!((again.added, again.updated), (0, 0));
+        assert_eq!(current_ids(&target).await, ["a"]);
+        assert_eq!(read_settings(&target)["currentProviderClaude"], "b");
+        let db = Database::open_readonly(&target).await.unwrap();
+        assert_eq!(db.get_current_provider("codex").await.unwrap(), None);
+        let ordered = db.list_providers("claude").await.unwrap();
+        assert_eq!(
+            ordered.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+            ["a", "b", "d", "c"]
+        );
+        let a = &ordered[0];
+        assert_eq!(a.name, "New A");
+        assert_eq!(a.settings_config["env"]["model"], "test");
+        assert_eq!(a.sort_index, Some(4));
+        assert_eq!(
+            a.meta.as_ref().unwrap().provider_type.as_deref(),
+            Some("custom")
+        );
+        let preserved: bool = sqlx::query_scalar(
+            "SELECT in_failover_queue AND json_extract(meta, '$.other')
+             FROM providers WHERE app_type = 'claude' AND id = 'a'",
+        )
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+        assert!(preserved);
+        assert_eq!(ordered[1].name, "B");
+        assert_eq!(
+            db.get_provider("codex", "a").await.unwrap().unwrap().name,
+            "Codex A"
+        );
+        db.pool.close().await;
+        let _ = std::fs::remove_dir_all(target.parent().unwrap());
+    }
+
+    #[tokio::test]
+    async fn export_rolls_back_updates_if_an_insert_fails() {
+        let target = temp_db("export-rollback").await;
+        let source = target.with_file_name("local.db");
+        let db = Database::open_local(&source).await.unwrap();
+        sqlx::query(
+            "INSERT INTO providers (id, app_type, name, settings_config) VALUES
+             ('a', 'claude', 'Changed', '{}'), ('c', 'claude', 'C', '{}')",
+        )
+        .execute(&db.pool)
+        .await
+        .unwrap();
+        db.pool.close().await;
+        let mut conn = SqliteConnectOptions::new()
+            .filename(&target)
+            .connect()
+            .await
+            .unwrap();
+        sqlx::query(
+            "CREATE TRIGGER reject_new BEFORE INSERT ON providers WHEN NEW.id = 'c'
+             BEGIN SELECT RAISE(ABORT, 'Rejected provider'); END",
+        )
+        .execute(&mut conn)
+        .await
+        .unwrap();
+        let err = export_to(&source, &target).await.unwrap_err();
+        assert!(err.contains("Rejected provider"), "{err}");
+        let name: String = sqlx::query_scalar("SELECT name FROM providers WHERE id = 'a'")
+            .fetch_one(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!(name, "A");
+        conn.close().await.unwrap();
+        let _ = std::fs::remove_dir_all(target.parent().unwrap());
+    }
+
+    #[tokio::test]
+    async fn export_never_creates_a_missing_database() {
+        let existing = temp_db("export-missing").await;
+        let missing = existing.with_file_name("missing.db");
+        assert!(export_to(&existing, &missing).await.is_err());
+        assert!(export_to(&missing, &existing).await.is_err());
+        assert!(!missing.exists());
+        let _ = std::fs::remove_dir_all(existing.parent().unwrap());
     }
 
     #[tokio::test]
