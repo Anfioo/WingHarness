@@ -111,9 +111,17 @@ const ccSwitch = {
     codexCompressionDescription: "会话目录当前占用 {{size}}",
     dbDetected: "已检测到 {{path}}",
     dbMissing: "未检测到 {{path}}，请先安装并运行一次 CC Switch",
+    importTitle: "从 CC Switch 导入供应商",
+    importDescription:
+      "将官方 CC Switch 的供应商配置同步到本软件，包含隐藏应用。同一应用下 ID 相同的供应商将以官方配置为准，包括 API Key。",
+    importAction: "一键导入",
+    importing: "正在导入…",
+    importSuccess: "导入完成：新增 {{added}} 个，更新 {{updated}} 个，跳过 {{skipped}} 个",
+    importUnchanged: "供应商数据已是最新",
+    importFailed: "从 CC Switch 导入供应商失败",
     exportTitle: "导出供应商到 CC Switch",
     exportDescription:
-      "导出所有应用（含隐藏应用）的供应商。同一应用下 ID 相同的配置会被覆盖，包括 API Key。不会删除其他供应商或切换当前选择。",
+      "将本软件的供应商配置同步到官方 CC Switch，包含隐藏应用。同一应用下 ID 相同的供应商将以本地配置为准，包括 API Key。",
     exportAction: "一键导出",
     exporting: "正在导出…",
     exportSuccess: "已导出到 CC Switch：新增 {{added}} 个，更新 {{updated}} 个",

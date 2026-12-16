@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
-import { FolderOpen, Loader2, RotateCcw, Upload } from "lucide-react";
+import { Download, FolderOpen, Loader2, RotateCcw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import {
   ccsBrowseDirectory,
@@ -10,6 +10,7 @@ import {
   ccsGetCodexSwitches,
   ccsGetResolvedDirs,
   ccsGetSettings,
+  ccsImportFromCcSwitch,
   ccsSaveSettings,
   ccsSetAppVisible,
   ccsSetCodexSessionCompression,
@@ -119,7 +120,7 @@ export function CcsAppConfigSection() {
   const [resolved, setResolved] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<CcsSettings | null>(null);
   const [ccswitchDb, setCcswitchDb] = useState<CcsSwitchDb | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [transfer, setTransfer] = useState<"import" | "export" | null>(null);
   const [versions, setVersions] = useState<Record<string, ToolVersion>>({});
   const [versionsLoading, setVersionsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -269,21 +270,35 @@ export function CcsAppConfigSection() {
     }
   };
 
-  const handleExport = async () => {
-    if (exporting || !ccswitchDb?.exists) return;
-    setExporting(true);
+  const transferDisabled = loading || transfer !== null || !ccswitchDb?.exists;
+  const handleTransfer = async (direction: "import" | "export") => {
+    if (transferDisabled) return;
+    setTransfer(direction);
+    const importing = direction === "import";
     try {
-      const { added, updated } = await ccsExportToCcSwitch();
-      if (added || updated) {
-        toast.success(t("cc-switch.settings.exportSuccess", { added, updated }));
+      const result = importing ? await ccsImportFromCcSwitch() : await ccsExportToCcSwitch();
+      if (result.added || result.updated) {
+        toast.success(
+          t(
+            importing ? "cc-switch.settings.importSuccess" : "cc-switch.settings.exportSuccess",
+            result
+          )
+        );
       } else {
-        toast.info(t("cc-switch.settings.exportUnchanged"));
+        toast.info(
+          t(importing ? "cc-switch.settings.importUnchanged" : "cc-switch.settings.exportUnchanged")
+        );
       }
     } catch (error) {
-      toast.error(t("cc-switch.settings.exportFailed"), { description: String(error) });
+      toast.error(
+        t(importing ? "cc-switch.settings.importFailed" : "cc-switch.settings.exportFailed"),
+        {
+          description: String(error),
+        }
+      );
       await refresh();
     } finally {
-      setExporting(false);
+      setTransfer(null);
     }
   };
 
@@ -546,31 +561,43 @@ export function CcsAppConfigSection() {
           disabled={loading || !ccswitchDb?.exists}
           onCheckedChange={(v) => void handleToggleSyncFromCcSwitch(v)}
         />
-        <div className="flex items-center justify-between gap-4 py-2.5">
-          <div className="min-w-0">
-            <span id="ccs-export-title" className="text-sm font-medium">
-              {t("cc-switch.settings.exportTitle")}
-            </span>
-            <p id="ccs-export-description" className="text-muted-foreground mt-0.5 text-xs">
-              {t("cc-switch.settings.exportDescription")}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-describedby="ccs-export-title ccs-export-description"
-            disabled={loading || exporting || !ccswitchDb?.exists}
-            onClick={() => void handleExport()}
-          >
-            {exporting ? (
-              <Loader2 data-icon="inline-start" className="animate-spin" />
-            ) : (
-              <Upload data-icon="inline-start" />
-            )}
-            {t(exporting ? "cc-switch.settings.exporting" : "cc-switch.settings.exportAction")}
-          </Button>
-        </div>
+        {(["import", "export"] as const).map((direction) => {
+          const Icon = direction === "import" ? Download : Upload;
+          const busy = transfer === direction;
+          const id = `ccs-${direction}`;
+          return (
+            <div key={direction} className="flex items-center justify-between gap-4 py-2.5">
+              <div className="min-w-0">
+                <span id={`${id}-title`} className="text-sm font-medium">
+                  {t(`cc-switch.settings.${direction}Title`)}
+                </span>
+                <p id={`${id}-description`} className="text-muted-foreground mt-0.5 text-xs">
+                  {t(`cc-switch.settings.${direction}Description`)}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-describedby={`${id}-title ${id}-description`}
+                aria-busy={busy}
+                disabled={transferDisabled}
+                onClick={() => void handleTransfer(direction)}
+              >
+                {busy ? (
+                  <Loader2 data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <Icon data-icon="inline-start" />
+                )}
+                {t(
+                  busy
+                    ? `cc-switch.settings.${direction}ing`
+                    : `cc-switch.settings.${direction}Action`
+                )}
+              </Button>
+            </div>
+          );
+        })}
       </div>
 
       <div className="space-y-4">

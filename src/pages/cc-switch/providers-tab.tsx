@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { Plus, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -60,6 +61,18 @@ export function ProvidersTab() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  // A settings import only refreshes the list. Never run selection sync on this event.
+  const onImported = useEffectEvent(() => {
+    if (currentApp) void loadProviders(currentApp);
+  });
+
+  useEffect(() => {
+    const unlisten = listen("ccs:providers-imported", () => onImported(), { target: "main" });
+    return () => {
+      void unlisten.then((stop) => stop());
+    };
   }, []);
 
   useEffect(() => {

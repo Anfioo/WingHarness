@@ -115,9 +115,17 @@ const ccSwitch = {
     codexCompressionDescription: "Session directory currently uses {{size}}",
     dbDetected: "Detected {{path}}",
     dbMissing: "{{path}} not found. Install CC Switch and open it once.",
+    importTitle: "Import providers from CC Switch",
+    importDescription:
+      "Copy providers from CC Switch to WingHarness, including hidden apps. Matching IDs in the same app replace local settings, including API keys.",
+    importAction: "Import now",
+    importing: "Importing…",
+    importSuccess: "Import complete: {{added}} added, {{updated}} updated, {{skipped}} skipped",
+    importUnchanged: "Providers are already up to date",
+    importFailed: "Failed to import providers from CC Switch",
     exportTitle: "Export providers to CC Switch",
     exportDescription:
-      "Includes all apps, even hidden ones. Matching provider IDs in the same app overwrite existing settings, including API keys. Other providers and the current selection stay unchanged.",
+      "Copy providers from WingHarness to CC Switch, including hidden apps. Matching IDs in the same app replace CC Switch settings, including API keys.",
     exportAction: "Export now",
     exporting: "Exporting…",
     exportSuccess: "Exported to CC Switch: {{added}} added, {{updated}} updated",

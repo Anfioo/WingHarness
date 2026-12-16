@@ -5,15 +5,16 @@
 //! (`currentProvider<App>`). Its UI reads that pointer first and only falls back
 //! to the database's `is_current` column, so a switch here has to write both.
 //!
-//! Only the default paths are supported. Selection sync is best-effort; the
-//! explicit provider export reports failures and never changes the selection.
+//! Only the default paths are supported. Selection sync is best-effort; manual
+//! provider transfers report failures and never change the selection.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Serialize;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use sqlx::{ConnectOptions, Connection, SqlitePool};
+use sqlx::{ConnectOptions, Connection, SqliteConnection, SqlitePool};
+use tokio::sync::Mutex;
 
 use super::app_type::AppType;
 use super::import;
@@ -25,13 +26,33 @@ pub fn default_db_path() -> PathBuf {
 }
 
 #[derive(Debug, Serialize)]
+pub struct ImportResult {
+    pub added: u64,
+    pub updated: u64,
+    pub skipped: u64,
+}
+
+#[derive(Debug, Serialize)]
 pub struct ExportResult {
     pub added: u64,
     pub updated: u64,
 }
 
+// Also guard against a second command after the settings section is remounted.
+static TRANSFER: Mutex<()> = Mutex::const_new(());
+
+pub async fn import_providers() -> Result<ImportResult, String> {
+    let _guard = TRANSFER
+        .try_lock()
+        .map_err(|_| "A provider transfer is already in progress")?;
+    import_from(&default_db_path(), &super::paths::store_db()).await
+}
+
 /// Export all stored apps, regardless of visibility or the selection sync switches.
 pub async fn export_providers() -> Result<ExportResult, String> {
+    let _guard = TRANSFER
+        .try_lock()
+        .map_err(|_| "A provider transfer is already in progress")?;
     let target = default_db_path();
     if !target.is_file() {
         return Err(format!(
@@ -42,9 +63,8 @@ pub async fn export_providers() -> Result<ExportResult, String> {
     export_to(&super::paths::store_db(), &target).await
 }
 
-async fn export_to(source: &Path, target: &Path) -> Result<ExportResult, String> {
-    // Use a dedicated connection so the attachment never reaches a pooled query.
-    // Keep settings_config in SQLite: the UI only receives the two counts.
+/// Keep the read-only attachment off the pool and the credentials inside SQLite.
+async fn transfer_connection(source: &Path, target: &Path) -> Result<SqliteConnection, String> {
     let mut source_uri = url::Url::from_file_path(source)
         .map_err(|_| "Invalid provider database path".to_string())?;
     source_uri.set_query(Some("mode=ro"));
@@ -54,13 +74,69 @@ async fn export_to(source: &Path, target: &Path) -> Result<ExportResult, String>
         .busy_timeout(Duration::from_secs(2))
         .connect()
         .await
-        .map_err(|e| format!("Failed to open the CC Switch database: {e}"))?;
-    sqlx::query("ATTACH DATABASE ? AS wing")
+        .map_err(|e| format!("Failed to open the destination provider database: {e}"))?;
+    sqlx::query("ATTACH DATABASE ? AS incoming")
         .bind(source_uri.as_str())
         .execute(&mut conn)
         .await
-        .map_err(|e| format!("Failed to open the provider database: {e}"))?;
+        .map_err(|e| format!("Failed to open the source provider database: {e}"))?;
+    Ok(conn)
+}
 
+async fn import_from(source: &Path, target: &Path) -> Result<ImportResult, String> {
+    if !source.is_file() {
+        return Err(format!(
+            "CC Switch database not found: {}",
+            source.display()
+        ));
+    }
+    let mut conn = transfer_connection(source, target).await?;
+    let apps = serde_json::to_string(&AppType::ALL).map_err(|e| e.to_string())?;
+    let mut tx = conn.begin().await.map_err(|e| e.to_string())?;
+    let total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM incoming.providers
+         WHERE app_type IN (SELECT value FROM json_each(?1))",
+    )
+    .bind(&apps)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| format!("Failed to read CC Switch providers: {e}"))?;
+
+    // Copy the entire metadata document, including fields unknown to ProviderMeta.
+    // Keep the local selection, failover state and both ordering keys intact.
+    let updated = sqlx::query(
+        "UPDATE main.providers AS dst SET
+            name = src.name, settings_config = src.settings_config,
+            website_url = src.website_url, category = src.category, notes = src.notes,
+            icon = src.icon, icon_color = src.icon_color, meta = src.meta
+         FROM incoming.providers AS src
+         WHERE src.app_type IN (SELECT value FROM json_each(?1))
+           AND dst.app_type = src.app_type AND dst.id = src.id
+           AND (dst.name, dst.settings_config, dst.website_url, dst.category,
+                dst.notes, dst.icon, dst.icon_color, dst.meta)
+           IS NOT (src.name, src.settings_config, src.website_url, src.category,
+                   src.notes, src.icon, src.icon_color, src.meta)",
+    )
+    .bind(&apps)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| "Failed to update local providers. The import was rolled back.")?
+    .rows_affected();
+    let added = append_missing(&mut tx, Some(&apps))
+        .await
+        .map_err(|_| "Failed to add local providers. The import was rolled back.")?;
+    tx.commit()
+        .await
+        .map_err(|e| format!("Failed to commit the provider import: {e}"))?;
+    Ok(ImportResult {
+        added,
+        updated,
+        skipped: total as u64 - added - updated,
+    })
+}
+
+async fn export_to(source: &Path, target: &Path) -> Result<ExportResult, String> {
+    let mut conn = transfer_connection(source, target).await?;
     let mut tx = conn.begin().await.map_err(|e| e.to_string())?;
     // Update in place to keep related rows, ordering, selection and failover state.
     // Merge metadata because CC Switch knows fields our provider editor does not.
@@ -69,7 +145,7 @@ async fn export_to(source: &Path, target: &Path) -> Result<ExportResult, String>
             name = src.name, settings_config = src.settings_config,
             website_url = src.website_url, category = src.category, notes = src.notes,
             icon = src.icon, icon_color = src.icon_color, meta = json_patch(dst.meta, src.meta)
-         FROM wing.providers AS src
+         FROM incoming.providers AS src
          WHERE dst.app_type = src.app_type AND dst.id = src.id
            AND (dst.name, dst.settings_config, dst.website_url, dst.category,
                 dst.notes, dst.icon, dst.icon_color, dst.meta)
@@ -80,8 +156,20 @@ async fn export_to(source: &Path, target: &Path) -> Result<ExportResult, String>
     .await
     .map_err(|e| format!("Failed to update CC Switch providers: {e}"))?
     .rows_affected();
-    // Append only missing providers, in the same order as the local list.
-    let added = sqlx::query(
+    let added = append_missing(&mut tx, None)
+        .await
+        .map_err(|e| format!("Failed to add CC Switch providers: {e}"))?;
+    tx.commit().await.map_err(|e| e.to_string())?;
+    Ok(ExportResult { added, updated })
+}
+
+/// Append per app in list_providers order, even after rows with a NULL sort index.
+/// Imports filter on AppType::ALL; exports include every stored app.
+async fn append_missing(
+    conn: &mut SqliteConnection,
+    apps: Option<&str>,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
         "INSERT INTO main.providers (
             id, app_type, name, settings_config, website_url, category, created_at,
             sort_index, notes, icon, icon_color, meta, is_current, in_failover_queue
@@ -92,18 +180,17 @@ async fn export_to(source: &Path, target: &Path) -> Result<ExportResult, String>
                       ORDER BY COALESCE(src.sort_index, 999999), src.created_at, src.id
                   ),
                   src.notes, src.icon, src.icon_color, src.meta, 0, 0
-           FROM wing.providers AS src
-           LEFT JOIN (SELECT app_type, MAX(sort_index) AS last_index
+           FROM incoming.providers AS src
+           LEFT JOIN (SELECT app_type, MAX(COALESCE(sort_index, 999999)) AS last_index
                       FROM main.providers GROUP BY app_type) AS existing USING (app_type)
-           WHERE NOT EXISTS (SELECT 1 FROM main.providers AS dst
+           WHERE (?1 IS NULL OR src.app_type IN (SELECT value FROM json_each(?1)))
+             AND NOT EXISTS (SELECT 1 FROM main.providers AS dst
                              WHERE dst.app_type = src.app_type AND dst.id = src.id)",
     )
-    .execute(&mut *tx)
-    .await
-    .map_err(|e| format!("Failed to add CC Switch providers: {e}"))?
-    .rows_affected();
-    tx.commit().await.map_err(|e| e.to_string())?;
-    Ok(ExportResult { added, updated })
+    .bind(apps)
+    .execute(conn)
+    .await?;
+    Ok(result.rows_affected())
 }
 
 /// Moves the app's "current" marker in the default database to `provider_id`.
@@ -338,6 +425,202 @@ mod tests {
         .unwrap();
         pool.close().await;
         ids
+    }
+
+    #[tokio::test]
+    async fn imports_all_supported_apps_and_preserves_local_state() {
+        let target = temp_db("import").await;
+        let source = target.with_file_name("official #1.db");
+        let official = Database::open_local(&source).await.unwrap();
+        for app in AppType::ALL {
+            sqlx::query(
+                "INSERT INTO providers (app_type, id, name, settings_config, is_current,
+                                        in_failover_queue, sort_index)
+                 VALUES (?, 'shared', 'Shared', '{}', 1, 1, 2)",
+            )
+            .bind(app.as_str())
+            .execute(&official.pool)
+            .await
+            .unwrap();
+        }
+        sqlx::query(
+            r##"INSERT INTO providers (app_type, id, name, settings_config, website_url,
+                                      category, notes, icon, icon_color, meta, sort_index, created_at)
+                VALUES ('claude', 'a', 'Updated',
+                        '{"env":{"ANTHROPIC_API_KEY":"fixture","ANTHROPIC_BASE_URL":"https://example.test","ANTHROPIC_MODEL":"test-model"}}',
+                        'https://example.test', 'custom', 'A note', 'star', '#123456',
+                        '{"providerType":"custom","extra":{"nested":true}}', 99, 123),
+                       ('claude', 'last', 'Last', '{}', NULL, NULL, NULL, NULL, NULL, '{}', NULL, 1),
+                       ('claude', 'first', 'First', '{}', NULL, NULL, NULL, NULL, NULL, '{}', 1, 42),
+                       ('unsupported', 'x', 'X', '{}', NULL, NULL, NULL, NULL, NULL, '{}', 0, 0)"##,
+        )
+        .execute(&official.pool)
+        .await
+        .unwrap();
+        official.pool.close().await;
+        write_settings(&source, r#"{"currentProviderClaude":"shared"}"#);
+        let before = std::fs::read(&source).unwrap();
+
+        let result = import_from(&source, &target).await.unwrap();
+        let added = AppType::ALL.len() as u64 + 2;
+        assert_eq!(
+            (result.added, result.updated, result.skipped),
+            (added, 1, 0)
+        );
+        assert_eq!(std::fs::read(&source).unwrap(), before);
+        assert_eq!(read_settings(&source)["currentProviderClaude"], "shared");
+        let local = Database::open_local(&target).await.unwrap();
+        for app in AppType::ALL {
+            assert!(local
+                .get_provider(app.as_str(), "shared")
+                .await
+                .unwrap()
+                .is_some());
+        }
+        assert!(local
+            .list_providers("unsupported")
+            .await
+            .unwrap()
+            .is_empty());
+        assert_eq!(current_ids(&target).await, ["a"]);
+        assert_eq!(local.get_current_provider("codex").await.unwrap(), None);
+        let list = local.list_providers("claude").await.unwrap();
+        assert_eq!(
+            list.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+            ["a", "b", "first", "shared", "last"]
+        );
+        assert_eq!((list[1].name.as_str(), list[1].sort_index), ("B", Some(5)));
+        assert_eq!(list[2].created_at, Some(42));
+        let a = &list[0];
+        assert_eq!((a.name.as_str(), a.sort_index), ("Updated", Some(4)));
+        assert_eq!(a.settings_config["env"]["ANTHROPIC_API_KEY"], "fixture");
+        assert_eq!(a.claude_base_url().as_deref(), Some("https://example.test"));
+        assert_eq!(a.settings_config["env"]["ANTHROPIC_MODEL"], "test-model");
+        assert_eq!(a.website_url.as_deref(), Some("https://example.test"));
+        assert_eq!(a.category.as_deref(), Some("custom"));
+        assert_eq!(a.notes.as_deref(), Some("A note"));
+        assert_eq!(a.icon.as_deref(), Some("star"));
+        assert_eq!(a.icon_color.as_deref(), Some("#123456"));
+        let (meta, queued): (String, bool) = sqlx::query_as(
+            "SELECT meta, in_failover_queue FROM providers WHERE app_type = 'claude' AND id = 'a'",
+        )
+        .fetch_one(&local.pool)
+        .await
+        .unwrap();
+        assert_eq!(meta, r#"{"providerType":"custom","extra":{"nested":true}}"#);
+        assert!(queued);
+
+        // Counts alone would not catch an unnecessary write of identical values.
+        sqlx::query(
+            "CREATE TRIGGER reject_update BEFORE UPDATE ON providers
+             BEGIN SELECT RAISE(ABORT, 'Unexpected update'); END",
+        )
+        .execute(&local.pool)
+        .await
+        .unwrap();
+        let again = import_from(&source, &target).await.unwrap();
+        assert_eq!(
+            (again.added, again.updated, again.skipped),
+            (0, 0, added + 1)
+        );
+        local.pool.close().await;
+        let _ = std::fs::remove_dir_all(target.parent().unwrap());
+    }
+
+    #[tokio::test]
+    async fn import_counts_only_config_changes_and_appends_after_null_indices() {
+        let source = temp_db("import-order").await;
+        let target = source.with_file_name("local.db");
+        let local = Database::open_local(&target).await.unwrap();
+        sqlx::query(
+            r#"INSERT INTO providers (app_type, id, name, settings_config, meta, sort_index) VALUES
+               ('claude', 'a', 'A', '{}', '{"other":true}', NULL),
+               ('claude', 'b', 'B', '{}', '{"obsolete":true}', 1)"#,
+        )
+        .execute(&local.pool)
+        .await
+        .unwrap();
+        let official = Database::open_local(&source).await.unwrap();
+        sqlx::query(
+            "INSERT INTO providers (app_type, id, name, settings_config, sort_index, created_at) VALUES
+             ('claude', 'c', 'C', '{}', 0, 2), ('claude', 'd', 'D', '{}', 0, 1)",
+        )
+        .execute(&official.pool)
+        .await
+        .unwrap();
+        official.pool.close().await;
+        let result = import_from(&source, &target).await.unwrap();
+        assert_eq!((result.added, result.updated, result.skipped), (2, 1, 1));
+        let list = local.list_providers("claude").await.unwrap();
+        assert_eq!(
+            list.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+            ["b", "a", "d", "c"]
+        );
+        assert_eq!(list[1].sort_index, None);
+        assert_eq!(local.get_current_provider("claude").await.unwrap(), None);
+        local.pool.close().await;
+        let _ = std::fs::remove_dir_all(source.parent().unwrap());
+    }
+
+    #[tokio::test]
+    async fn import_rolls_back_the_batch_if_an_insert_fails() {
+        let target = temp_db("import-rollback").await;
+        let source = target.with_file_name("official.db");
+        let official = Database::open_local(&source).await.unwrap();
+        sqlx::query(
+            "INSERT INTO providers (id, app_type, name, settings_config) VALUES
+             ('a', 'claude', 'Changed', '{}'), ('c', 'claude', 'C', '{}')",
+        )
+        .execute(&official.pool)
+        .await
+        .unwrap();
+        official.pool.close().await;
+        let local = Database::open_local(&target).await.unwrap();
+        sqlx::query(
+            "CREATE TRIGGER reject_insert BEFORE INSERT ON providers
+             WHEN NEW.id = 'c' AND (SELECT name FROM providers WHERE id = 'a') = 'Changed'
+             BEGIN SELECT RAISE(ABORT, 'Private row detail'); END",
+        )
+        .execute(&local.pool)
+        .await
+        .unwrap();
+        let error = import_from(&source, &target).await.unwrap_err();
+        assert!(error.contains("rolled back"));
+        assert!(!error.contains("Private row detail"));
+        let list = local.list_providers("claude").await.unwrap();
+        assert_eq!(
+            list.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
+            ["A", "B"]
+        );
+        local.pool.close().await;
+        let _ = std::fs::remove_dir_all(target.parent().unwrap());
+    }
+
+    #[tokio::test]
+    async fn import_never_creates_a_missing_database_and_attaches_read_only() {
+        let target = temp_db("import-missing").await;
+        let source = target.with_file_name("official.db");
+        let error = import_from(&source, &target).await.unwrap_err();
+        assert!(error.contains("not found"));
+        assert!(!source.exists());
+        let official = Database::open_local(&source).await.unwrap();
+        official.pool.close().await;
+        let mut conn = transfer_connection(&source, &target).await.unwrap();
+        let error = sqlx::query(
+            "INSERT INTO incoming.providers (app_type, id, name, settings_config)
+                                 VALUES ('claude', 'x', 'X', '{}')",
+        )
+        .execute(&mut conn)
+        .await
+        .unwrap_err();
+        assert_eq!(
+            error.as_database_error().unwrap().code().as_deref(),
+            Some("8")
+        );
+        conn.close().await.unwrap();
+        let empty = import_from(&source, &target).await.unwrap();
+        assert_eq!((empty.added, empty.updated, empty.skipped), (0, 0, 0));
+        let _ = std::fs::remove_dir_all(target.parent().unwrap());
     }
 
     #[tokio::test]

@@ -263,6 +263,7 @@ export {
   getSettings as ccsGetSettings,
   getToolVersions as ccsGetToolVersions,
   getVisibleApps as ccsGetVisibleApps,
+  importFromCcSwitch as ccsImportFromCcSwitch,
   importLiveConfig as ccsImportLiveConfig,
   importPreview as ccsImportPreview,
   importSave as ccsImportSave,

@@ -109,6 +109,11 @@ export function getCcSwitchDb(): Promise<CcsSwitchDb> {
   return invokeCommand("ccs_get_ccswitch_db", {});
 }
 
+/** Import the supported apps from the default database without exposing their credentials. */
+export function importFromCcSwitch(): Promise<{ added: number; updated: number; skipped: number }> {
+  return invokeCommand("ccs_import_from_ccswitch", {});
+}
+
 /** Merge all saved providers into the default CC Switch database. */
 export function exportToCcSwitch(): Promise<{ added: number; updated: number }> {
   return invokeCommand("ccs_export_to_ccswitch", {});

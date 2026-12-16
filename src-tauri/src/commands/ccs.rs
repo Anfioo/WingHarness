@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 
+use tauri::Emitter;
 use tauri_plugin_dialog::DialogExt;
 
 use crate::ccs::app_type::AppType;
@@ -134,6 +135,16 @@ pub async fn ccs_get_ccswitch_db() -> Result<CcsSwitchDb, String> {
         path: path.to_string_lossy().to_string(),
         exists: path.is_file(),
     })
+}
+
+/// Refresh an open provider list only after the entire import has committed.
+#[tauri::command]
+pub async fn ccs_import_from_ccswitch(
+    app: tauri::AppHandle,
+) -> Result<crate::ccs::ccswitch::ImportResult, String> {
+    let result = crate::ccs::ccswitch::import_providers().await?;
+    let _ = app.emit_to("main", "ccs:providers-imported", ());
+    Ok(result)
 }
 
 /// Merge all saved providers into the existing default CC Switch database.

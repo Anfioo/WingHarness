@@ -26,6 +26,7 @@ macro_rules! all_commands {
             crate::commands::ccs::ccs_get_settings,
             crate::commands::ccs::ccs_get_tool_versions,
             crate::commands::ccs::ccs_get_visible_apps,
+            crate::commands::ccs::ccs_import_from_ccswitch,
             crate::commands::ccs::ccs_import_live_config,
             crate::commands::ccs::ccs_import_preview,
             crate::commands::ccs::ccs_import_save,

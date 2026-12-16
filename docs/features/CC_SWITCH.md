@@ -199,19 +199,34 @@ makes importing from its database a straight read. App-level settings (visible
 apps, config directories, Qoder/WorkBuddy editions) are stored in the app's own
 `config.json` under `ccs`.
 
-## Exporting providers to CC Switch
+## One-click provider import and export
 
-In **Settings → CC Switch → Application configuration**, click **Export now**
-to write all saved providers, including those for hidden apps, directly to
-`~/.cc-switch/cc-switch.db`. Neither sync switch needs to be on. If the button
-is disabled, open CC Switch once to create its database, then reopen this section.
+**Settings → CC Switch → Application configuration** has two manual actions.
+Both use `~/.cc-switch/cc-switch.db` and run immediately, without a file picker,
+provider selection or confirmation. If both buttons are disabled, open CC Switch
+once to create the database, then reopen this section. Only one transfer can run
+at a time. Neither action depends on the selection sync switches or schedules
+background work.
 
-WingHarness adds missing providers and updates matching **app + provider ID**
-entries, including API keys. It keeps other providers, existing sort positions,
-failover flags and the current selection. It does not write `settings.json` or
-CLI files. The export reports the number of additions and changes. If a write
-fails, the whole batch rolls back. If CC Switch has the database locked, quit it
-and try again. Reopen CC Switch if its list hasn't refreshed.
+- **Import now** opens the official database read-only and imports providers for
+  all supported apps, even hidden ones. For a matching **app + provider ID**,
+  CC Switch wins: WingHarness copies the name, full configuration (API keys,
+  endpoints and models), website, category, notes, icon, color and metadata.
+  It skips unchanged entries without rewriting them and appends new ones in
+  CC Switch order within each app. The toast reports added, updated and skipped
+  counts or says the list is up to date. An open Providers page refreshes without
+  applying the official selection. To choose individual providers or a different
+  database, use **Import** on the Providers page instead.
+- **Export now** writes all saved providers, including those for hidden apps, to
+  CC Switch. Matching entries use the WingHarness configuration, including API
+  keys. The toast reports additions and updates. If CC Switch has the database
+  locked, quit it and try again. Reopen CC Switch if its list hasn't refreshed.
+
+Both actions keep destination-only providers, existing sort positions, failover
+flags and the current selection. They never change app visibility, config
+directories, sync settings, `settings.json` or CLI files. Each batch runs in one
+SQLite transaction and rolls back on failure. The transfer command returns only
+counts; provider credentials stay in the databases.
 
 ## Syncing with official cc-switch
 
@@ -249,7 +264,7 @@ and the page is opened again.
 | Group              | Commands                                                                                                                                                                                                                                                                                      |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Providers          | `ccs_get_providers`, `ccs_get_current_provider`, `ccs_add_provider`, `ccs_update_provider`, `ccs_delete_provider`, `ccs_duplicate_provider`, `ccs_switch_provider`, `ccs_sync_from_ccswitch`, `ccs_update_sort_order`                                                                         |
-| Import and export  | `ccs_import_live_config`, `ccs_import_preview`, `ccs_import_save`, `ccs_pick_import_file`, `ccs_export_to_ccswitch`                                                                                                                                                                           |
+| Import and export  | `ccs_import_live_config`, `ccs_import_preview`, `ccs_import_save`, `ccs_pick_import_file`, `ccs_import_from_ccswitch`, `ccs_export_to_ccswitch`                                                                                                                                               |
 | Apps and settings  | `ccs_get_tool_versions`, `ccs_get_visible_apps`, `ccs_set_app_visible`, `ccs_get_settings`, `ccs_save_settings`, `ccs_get_config_dir`, `ccs_set_config_dir`, `ccs_browse_directory`, `ccs_get_resolved_dirs`, `ccs_get_ccswitch_db`, `ccs_set_sync_ccswitch_db`, `ccs_set_sync_from_ccswitch` |
 | Editors and extras | `ccs_editor_base`, `ccs_editor_delta`, `ccs_fetch_models`, `ccs_get_claude_switches`, `ccs_set_skip_onboarding`, `ccs_set_plugin_integration`, `ccs_get_codex_switches`, `ccs_set_codex_session_compression`                                                                                  |
 
