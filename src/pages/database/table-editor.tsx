@@ -477,7 +477,7 @@ export function TableEditor({
           autoComplete="off"
           className={cn(
             "h-7 w-44 font-mono text-xs",
-            orderInvalid && "border-destructive text-destructive"
+            orderInvalid && "border-destructive text-foreground"
           )}
           onChange={(event) => setOrderDraft(event.target.value)}
           onBlur={() => {
@@ -611,8 +611,11 @@ export function TableEditor({
       )}
 
       {error && (
-        <div className="border-destructive/40 bg-destructive/5 text-destructive m-3 flex items-start gap-2 rounded-md border px-3 py-2 text-xs">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+        <div
+          role="alert"
+          className="border-destructive/40 bg-destructive/5 text-foreground m-3 flex items-start gap-2 rounded-md border px-3 py-2 text-xs"
+        >
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{error}</span>
         </div>
       )}

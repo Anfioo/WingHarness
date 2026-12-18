@@ -162,7 +162,7 @@ export function QuickDoc({ open, target, object, onOpenChange }: QuickDocProps):
             <p className="text-muted-foreground py-4 text-sm">{t("database.quickDoc.notFound")}</p>
           ) : state.status === "failed" ? (
             <div className="flex flex-col items-start gap-2 py-2">
-              <p className="text-destructive text-sm">
+              <p role="alert" className="text-foreground text-sm">
                 {t("database.quickDoc.failed", { error: describeFailure(state.error) })}
               </p>
               <Button

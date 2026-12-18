@@ -136,7 +136,9 @@ export function HistoryDialog({
 
         <div className="flex h-[min(70vh,560px)] min-h-0 flex-col gap-3">
           {failure !== null && (
-            <p className="text-destructive text-xs">{describeFailure(failure)}</p>
+            <p role="alert" className="text-foreground text-xs">
+              {describeFailure(failure)}
+            </p>
           )}
 
           <div className="flex min-h-0 flex-1 gap-3">

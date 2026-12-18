@@ -485,7 +485,7 @@ export function QueryTab(props: QueryTabProps & { ref?: Ref<QueryTabHandle> }): 
           )}
           {paramCount > 0 && (
             <span
-              className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[11px]"
+              className="bg-secondary text-secondary-foreground rounded px-1.5 py-0.5 font-mono text-[11px]"
               title={t("database.console.params")}
             >
               {t("database.console.params")} · {paramCount}
@@ -507,8 +507,11 @@ export function QueryTab(props: QueryTabProps & { ref?: Ref<QueryTabHandle> }): 
 
       <div className="shrink-0 border-b p-3">
         {doc?.error && (
-          <div className="border-destructive/40 bg-destructive/5 text-destructive mb-2 flex items-start gap-2 rounded-md border px-3 py-2 text-xs">
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          <div
+            role="alert"
+            className="border-destructive/40 bg-destructive/5 text-foreground mb-2 flex items-start gap-2 rounded-md border px-3 py-2 text-xs"
+          >
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{doc.error}</span>
             <Button
               variant="ghost"

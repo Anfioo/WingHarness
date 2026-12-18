@@ -116,7 +116,7 @@ export function RepoGroupDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closeDialog()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
             {existing
@@ -172,7 +172,7 @@ export function RepoGroupDialog() {
                     onClick={() => setColor(index)}
                     className={cn(
                       "flex size-7 items-center justify-center rounded-full transition-transform",
-                      "focus-visible:ring-primary/60 focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
+                      "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2",
                       selected ? "scale-110" : "hover:scale-105"
                     )}
                     style={{ backgroundColor: repoGroupColor(index) }}
@@ -188,7 +188,7 @@ export function RepoGroupDialog() {
           {existing && (
             <Button
               variant="ghost"
-              className="text-destructive hover:text-destructive mr-auto"
+              className="mr-auto text-red-600 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400"
               onClick={() => void remove()}
             >
               {t("gitRepo.extras.repoGroup.ungroup")}

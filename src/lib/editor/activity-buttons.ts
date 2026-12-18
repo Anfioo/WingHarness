@@ -10,6 +10,15 @@
 // Both the Git buttons and the project database button are this, so it lives
 // here rather than once per extension.
 
+import "./activity-buttons.css";
+
+/** A label, or a getter read on every refresh so it follows a language change. */
+export type ActivityLabel = string | (() => string);
+
+export function resolveActivityLabel(label: ActivityLabel): string {
+  return typeof label === "function" ? label() : label;
+}
+
 /** Lucide's `database`, in the stroke shape codelet's own icons are drawn in. */
 export const DATABASE_ICON = [
   '<ellipse cx="12" cy="5" rx="9" ry="3"/>',
@@ -19,7 +28,7 @@ export const DATABASE_ICON = [
 
 export interface ActivityButtonSpec {
   /** The label codelet gives the contributed container's button. */
-  label: string;
+  label: ActivityLabel;
   /** Inner SVG markup. */
   icon: string;
   /** Whether the view this button opens is showing. */
@@ -69,6 +78,14 @@ export function attachActivityButtons(options: ActivityButtonsOptions): Activity
       (candidate) => candidate.getAttribute("aria-label") === label
     ) ?? null;
 
+  /** Keeps the button's accessible name and visible label in step with its getter. */
+  const applyLabel = (element: HTMLButtonElement, label: string) => {
+    if (element.getAttribute("aria-label") !== label) element.setAttribute("aria-label", label);
+    if (element.title !== label) element.title = label;
+    const text = element.querySelector<HTMLElement>(".cl-activity-label");
+    if (text && text.textContent !== label) text.textContent = label;
+  };
+
   const paintIcon = (element: HTMLButtonElement, icon: string) => {
     const svg = element.querySelector("svg");
     if (!svg) return;
@@ -85,19 +102,31 @@ export function attachActivityButtons(options: ActivityButtonsOptions): Activity
   };
 
   const attach = (spec: ActivityButtonSpec): void => {
-    const element = findButton(spec.label);
+    const label = resolveActivityLabel(spec.label);
+    const dynamicLabel = typeof spec.label === "function";
+    let existing = attached.find((entry) => entry.spec === spec);
+    if (existing && !existing.element.isConnected) {
+      existing.element.removeEventListener("click", existing.onClick, true);
+      existing.element.removeAttribute(ACTIVE_ATTRIBUTE);
+      existing.element.removeAttribute("aria-pressed");
+      attached.splice(attached.indexOf(existing), 1);
+      existing = undefined;
+    }
+    const element = existing?.element ?? findButton(label);
     if (!element) return;
-    const existing = attached.find((entry) => entry.spec.label === spec.label);
     if (existing?.element === element) {
       paintIcon(element, spec.icon);
+      if (dynamicLabel) applyLabel(element, label);
       return;
     }
-    if (existing) existing.element.removeEventListener("click", existing.onClick, true);
+    const sameLabel = attached.find((entry) => entry.element === element);
+    if (sameLabel) sameLabel.element.removeEventListener("click", sameLabel.onClick, true);
     const onClick = intercept(spec.onActivate);
     element.addEventListener("click", onClick, true);
     paintIcon(element, spec.icon);
+    if (dynamicLabel) applyLabel(element, label);
     const entry: Attached = { element, spec, onClick };
-    if (existing) attached[attached.indexOf(existing)] = entry;
+    if (sameLabel) attached[attached.indexOf(sameLabel)] = entry;
     else attached.push(entry);
   };
 
@@ -111,8 +140,10 @@ export function attachActivityButtons(options: ActivityButtonsOptions): Activity
     }
     for (const spec of buttons) attach(spec);
     for (const entry of attached) {
-      if (entry.spec.isActive()) entry.element.setAttribute(ACTIVE_ATTRIBUTE, "");
+      const active = entry.spec.isActive();
+      if (active) entry.element.setAttribute(ACTIVE_ATTRIBUTE, "");
       else entry.element.removeAttribute(ACTIVE_ATTRIBUTE);
+      entry.element.setAttribute("aria-pressed", active ? "true" : "false");
     }
   };
 
@@ -138,6 +169,8 @@ export function attachActivityButtons(options: ActivityButtonsOptions): Activity
       if (onOtherClick) parent.removeEventListener("click", handleOther, true);
       for (const entry of attached) {
         entry.element.removeEventListener("click", entry.onClick, true);
+        entry.element.removeAttribute(ACTIVE_ATTRIBUTE);
+        entry.element.removeAttribute("aria-pressed");
       }
       attached.length = 0;
     },

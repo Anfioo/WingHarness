@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import {
-  AlertCircle,
   Archive,
   ArrowLeft,
   ChevronDown,
@@ -28,6 +27,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SvnErrorBar } from "@/components/svn-workspace/error-bar";
 import { openWorkspaceTarget } from "@/commands";
 import { useSvnWorkspace } from "@/features/svn-workspace/use-workspace";
 import { hasChanges, useSvnWorkspaceStore, type SvnTabId } from "@/features/svn-workspace/store";
@@ -281,7 +281,7 @@ export function WorkspaceView({ path }: { path: string }) {
         >
           {GROUPS.map((group) => (
             <div key={group} className="mb-2">
-              <div className="text-faint px-2 py-1 text-[11px] font-semibold tracking-wide uppercase">
+              <div className="text-muted-foreground px-2 py-1 text-[11px] font-semibold tracking-wide uppercase">
                 {t(`svnWorkspace.common.groups.${group}`)}
               </div>
               {TABS.filter((tab) => tab.group === group).map((tab) => {
@@ -305,7 +305,9 @@ export function WorkspaceView({ path }: { path: string }) {
                       {t(`svnWorkspace.common.tabs.${tab.id}`)}
                     </span>
                     {tab.id === "changes" && statusList.length > 0 ? (
-                      <span className="text-faint text-xs">{statusList.length}</span>
+                      <span className="text-muted-foreground text-xs tabular-nums">
+                        {statusList.length}
+                      </span>
                     ) : null}
                   </button>
                 );
@@ -315,15 +317,7 @@ export function WorkspaceView({ path }: { path: string }) {
         </nav>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {error ? (
-            <div
-              role="alert"
-              className="border-destructive/40 bg-destructive/5 text-destructive flex items-start gap-2 border-b px-3 py-2 text-xs"
-            >
-              <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-              <span className="min-w-0 break-words">{error}</span>
-            </div>
-          ) : null}
+          {error ? <SvnErrorBar message={error} /> : null}
           {statusIsStale ? (
             <div
               role="status"
@@ -345,7 +339,7 @@ export function WorkspaceView({ path }: { path: string }) {
         </div>
       </div>
 
-      <footer className="border-border text-faint flex h-6 shrink-0 items-center justify-between gap-3 border-t px-3 text-[11px]">
+      <footer className="border-border text-muted-foreground flex h-6 shrink-0 items-center justify-between gap-3 border-t px-3 text-[11px]">
         <span className="min-w-0 truncate" title={workspacePath}>
           {workspacePath}
         </span>

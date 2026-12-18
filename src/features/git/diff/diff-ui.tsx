@@ -22,7 +22,7 @@ export function Hint({
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="border-border bg-muted text-muted-foreground rounded border px-1 font-mono text-[10px] leading-4">
+    <kbd className="border-border bg-muted text-foreground rounded border px-1 font-mono text-[10px] leading-4">
       {children}
     </kbd>
   );

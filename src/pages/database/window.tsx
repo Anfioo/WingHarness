@@ -139,7 +139,7 @@ function ConnectionBar() {
         title={status}
       />
       <span
-        className={cn("min-w-0 flex-1 truncate text-xs", failed && "text-destructive")}
+        className={cn("min-w-0 flex-1 truncate text-xs", failed && "font-medium")}
         title={status}
       >
         {status}

@@ -205,7 +205,7 @@ export function Inspector() {
           />
         ) : commitError ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
-            <p className="text-destructive text-xs [overflow-wrap:anywhere]">
+            <p className="text-foreground text-xs [overflow-wrap:anywhere]">
               {t("gitRepo.inspector.loadCommitFailed", { error: commitError })}
             </p>
             <Button variant="ghost" size="sm" onClick={retry}>

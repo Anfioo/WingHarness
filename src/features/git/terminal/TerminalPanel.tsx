@@ -190,7 +190,7 @@ export function TerminalPanel() {
         <span className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
           {t("gitRepo.shell.terminal.title")}
         </span>
-        <span className="text-muted-foreground/70 ml-2 min-w-0 flex-1 truncate font-mono text-[10px]">
+        <span className="text-muted-foreground ml-2 min-w-0 flex-1 truncate font-mono text-[10px]">
           {repoPath}
         </span>
         <Hint label={t("gitRepo.shell.terminal.close")}>

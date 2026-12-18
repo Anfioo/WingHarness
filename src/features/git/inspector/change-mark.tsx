@@ -7,9 +7,9 @@ export type ChangeMarkTone = "info" | "success" | "destructive" | "primary" | "n
 const TONES: Record<ChangeMarkTone, string> = {
   info: "bg-info/15 text-info",
   success: "bg-success/15 text-success",
-  destructive: "bg-destructive/15 text-destructive",
+  destructive: "bg-destructive/15 text-red-600 dark:text-red-400",
   primary: "bg-primary/15 text-primary",
-  neutral: "bg-muted text-muted-foreground",
+  neutral: "bg-secondary text-secondary-foreground",
 };
 
 export function ChangeMark({
@@ -62,7 +62,7 @@ export const statusMeta: Record<
   deleted: {
     labelKey: "gitRepo.inspector.status.deleted",
     mark: "D",
-    className: "text-destructive",
+    className: "text-red-600 dark:text-red-400",
     tone: "destructive",
   },
   renamed: {

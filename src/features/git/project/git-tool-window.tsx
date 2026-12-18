@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { ChevronDown, RotateCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -47,18 +48,55 @@ export function GitToolWindow({
     { id: "console", label: t("projectGit.consoleTab") },
     { id: "workingTree", label: t("projectGit.workingTreeTab") },
   ];
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const tabId = (id: GitToolTab) => `project-git-tab-${id}`;
+  const panelId = "project-git-panel";
+
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, id: GitToolTab) => {
+    const els = Array.from(tabListRef.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []);
+    const index = els.indexOf(event.currentTarget);
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      if (els.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      els[(index + step + els.length) % els.length]?.focus();
+      return;
+    }
+    if (event.key === "Home" || event.key === "End") {
+      if (els.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      els[event.key === "Home" ? 0 : els.length - 1]?.focus();
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      setTab(id);
+    }
+  };
 
   return (
     <div className="bg-background flex h-full min-h-0 flex-col">
-      <div className="border-border flex h-7 shrink-0 items-stretch gap-1 border-b px-1.5">
+      <div
+        ref={tabListRef}
+        role="tablist"
+        aria-label={t("projectGit.tabListAria")}
+        className="border-border flex h-7 shrink-0 items-stretch gap-1 border-b px-1.5"
+      >
         {tabs.map((item) => (
           <button
             key={item.id}
             type="button"
             role="tab"
+            id={tabId(item.id)}
             aria-selected={tab === item.id}
+            aria-controls={panelId}
+            tabIndex={tab === item.id ? 0 : -1}
             className={tabClass(tab === item.id)}
             onClick={() => setTab(item.id)}
+            onKeyDown={(event) => onTabKeyDown(event, item.id)}
           >
             {item.label}
           </button>
@@ -96,7 +134,7 @@ export function GitToolWindow({
         </Button>
       </div>
 
-      <div className="min-h-0 flex-1">
+      <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className="min-h-0 flex-1">
         {tab === "log" ? (
           <GitLogView repo={repo} openers={openers} />
         ) : tab === "console" ? (

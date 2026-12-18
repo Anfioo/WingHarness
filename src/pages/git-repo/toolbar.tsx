@@ -95,14 +95,14 @@ function RepoSwitcher() {
         <button
           type="button"
           aria-label={t("gitRepo.shell.toolbar.switchRepository")}
-          className="hover:bg-accent focus-visible:ring-ring/50 mx-1 flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          className="hover:bg-accent focus-visible:outline-foreground mx-1 flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <FolderGit2 className="text-foreground size-4 shrink-0" />
           <span className="min-w-0">
             <span className="block truncate text-sm leading-4 font-medium">
               {repo?.name ?? t("gitRepo.shell.statusBar.noRepository")}
             </span>
-            <span className="text-muted-foreground/70 block truncate text-[10px] leading-4">
+            <span className="text-muted-foreground block truncate text-[10px] leading-4">
               {repo?.isDetached
                 ? t("gitRepo.shell.refs.detached")
                 : (repo?.headBranch ?? t("gitRepo.shell.statusBar.noRepository"))}
@@ -118,7 +118,7 @@ function RepoSwitcher() {
           <>
             <DropdownMenuLabel className="flex flex-col gap-0.5">
               <span className="truncate font-medium">{repo.name}</span>
-              <span className="text-muted-foreground/70 truncate font-mono text-[10px] font-normal">
+              <span className="text-muted-foreground truncate font-mono text-[10px] font-normal">
                 {shortenHome(repo.path)}
               </span>
             </DropdownMenuLabel>
@@ -130,7 +130,7 @@ function RepoSwitcher() {
             {recent.path === repo?.path ? <Check className="text-primary" /> : <FolderGit2 />}
             <span className="flex min-w-0 flex-col">
               <span className="truncate">{recent.name}</span>
-              <span className="text-muted-foreground/70 truncate font-mono text-[10px]">
+              <span className="text-muted-foreground truncate font-mono text-[10px]">
                 {shortenHome(recent.path)}
               </span>
             </span>
@@ -237,7 +237,7 @@ function StateActions() {
         <button
           type="button"
           aria-label={t("gitRepo.shell.toolbar.stateActions", { state: label })}
-          className="border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:ring-destructive/40 flex items-center gap-1 rounded-md border px-2 py-1 font-mono text-[11px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          className="border-destructive/40 bg-destructive/10 text-foreground hover:bg-destructive/20 focus-visible:outline-foreground flex items-center gap-1 rounded-md border px-2 py-1 font-mono text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {label}
           <ChevronDown className="size-3" />

@@ -74,7 +74,7 @@ export function FileHistoryTab({
             {t("projectGit.fileHistory.from", { oid: fromOid.slice(0, 8) })}
           </Badge>
         )}
-        <span className="text-faint text-[11px]">
+        <span className="text-muted-foreground text-[11px]">
           {t("projectGit.fileHistory.count", { count: commits.length })}
         </span>
         {error && (
@@ -90,7 +90,7 @@ export function FileHistoryTab({
             <Loader2 className="text-muted-foreground size-5 animate-spin" />
           </div>
         ) : error ? (
-          <p className="text-destructive px-3 py-4 text-sm [overflow-wrap:anywhere]">
+          <p className="text-foreground px-3 py-4 text-sm [overflow-wrap:anywhere]">
             {t("gitRepo.diff.panel.loadError", { message: error })}
           </p>
         ) : commits.length === 0 ? (
@@ -116,7 +116,7 @@ export function FileHistoryTab({
                     className="hover:bg-muted flex w-full flex-col gap-0.5 border-b border-transparent px-3 py-1.5 text-left transition-colors last:border-b-0"
                   >
                     <span className="w-full truncate text-xs">{commit.summary}</span>
-                    <span className="text-faint flex w-full items-center gap-2 text-[11px]">
+                    <span className="text-muted-foreground flex w-full items-center gap-2 text-[11px]">
                       <code className="font-mono">{commit.shortOid}</code>
                       <span className="min-w-0 truncate">{commit.author.name}</span>
                       <span className="shrink-0">{timeAgo(commit.author.time)}</span>
@@ -126,7 +126,7 @@ export function FileHistoryTab({
               ))}
             </ul>
             {truncated && (
-              <p className="text-faint border-border border-t px-3 py-1 text-[11px]">
+              <p className="text-muted-foreground border-border border-t px-3 py-1 text-[11px]">
                 {t("projectGit.fileHistory.truncated", { count: commits.length })}
               </p>
             )}

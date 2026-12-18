@@ -1,5 +1,5 @@
 import { memo, type KeyboardEvent, type MouseEvent } from "react";
-import { Tag } from "lucide-react";
+import { Check, Tag } from "lucide-react";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { CommitInfo, GraphRow, RefInfo } from "@/lib/git-core";
 import { groupRefs, laneColor, type RefGroup } from "@/features/git/graph/graph-row";
@@ -120,7 +120,7 @@ const REF_CLASS = {
   head: "text-[hsl(var(--graph-6))]",
   local: "text-success",
   remote: "text-info",
-  tag: "text-faint",
+  tag: "text-muted-foreground",
   stash: "text-muted-foreground",
 } as const;
 
@@ -155,7 +155,10 @@ function RefLabels({
     return head;
   });
   return (
-    <span className="flex max-w-[50%] min-w-0 shrink items-center gap-2 overflow-hidden">
+    <span
+      role="gridcell"
+      className="flex max-w-[50%] min-w-0 shrink items-center gap-2 overflow-hidden"
+    >
       {groups.map((group, index) => (
         <span
           key={group.primary.name}
@@ -176,6 +179,8 @@ export const LogRow = memo(function LogRow({
   gutterWidth,
   laneWidth,
   selected,
+  active,
+  rowIndex,
   headBranch,
   onSelect,
   onContextMenu,
@@ -186,6 +191,8 @@ export const LogRow = memo(function LogRow({
   gutterWidth: number;
   laneWidth: number;
   selected: boolean;
+  active?: boolean;
+  rowIndex?: number;
   headBranch: string | null;
   onSelect: (oid: string, event: MouseEvent<HTMLDivElement>) => void;
   onContextMenu: (commit: CommitInfo, event: MouseEvent<HTMLDivElement>) => void;
@@ -197,15 +204,16 @@ export const LogRow = memo(function LogRow({
     <div
       role="row"
       aria-selected={selected}
-      tabIndex={0}
+      aria-rowindex={rowIndex}
+      tabIndex={active ? 0 : -1}
       data-oid={commit.oid}
       onClick={(event) => onSelect(commit.oid, event)}
       onContextMenu={(event) => onContextMenu(commit, event)}
       onKeyDown={(event) => onKeyDown(event, commit)}
       className={cn(
-        "flex cursor-pointer items-center gap-1.5 px-2 text-xs whitespace-nowrap select-none",
+        "relative flex cursor-pointer items-center gap-1.5 px-2 text-xs whitespace-nowrap select-none",
         "bg-background outline-none [--log-row-bg:var(--background)]",
-        "focus-visible:ring-ring focus-visible:ring-1 focus-visible:ring-inset",
+        "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2",
         selected
           ? "bg-primary/10 [--log-row-bg:color-mix(in_oklab,var(--primary)_10%,var(--background))]"
           : "hover:bg-muted hover:[--log-row-bg:var(--muted)]"
@@ -214,6 +222,7 @@ export const LogRow = memo(function LogRow({
     >
       <GraphCell row={row} laneWidth={laneWidth} width={gutterWidth} head={commit.isHead} />
       <span
+        role="gridcell"
         className={cn(
           "min-w-0 flex-1 truncate",
           commit.isHead && "font-semibold",
@@ -221,23 +230,34 @@ export const LogRow = memo(function LogRow({
         )}
         title={commit.summary}
       >
-        {commit.summary || <span className="text-faint">{t("gitRepo.graph.row.noMessage")}</span>}
+        {commit.summary || (
+          <span className="text-muted-foreground">{t("gitRepo.graph.row.noMessage")}</span>
+        )}
       </span>
       <RefLabels refs={commit.refs} isHead={commit.isHead} headBranch={headBranch} />
       <span
-        className="text-faint hidden shrink-0 truncate text-[11px] @min-[30rem]:block"
+        role="gridcell"
+        className="text-muted-foreground hidden shrink-0 truncate text-xs tabular-nums @min-[30rem]:block"
         style={{ width: AUTHOR_COL_WIDTH }}
         title={`${commit.author.name} <${commit.author.email}>`}
       >
         {commit.author.name}
       </span>
       <span
-        className="text-faint hidden shrink-0 text-[11px] @min-[22rem]:block"
+        role="gridcell"
+        className="text-muted-foreground hidden shrink-0 text-xs tabular-nums @min-[22rem]:block"
         style={{ width: DATE_COL_WIDTH }}
         title={formatDate(commit.author.time)}
       >
         {timeAgo(commit.author.time)}
       </span>
+      {selected && (
+        <Check
+          aria-hidden
+          strokeWidth={2.5}
+          className="text-primary pointer-events-none absolute top-1/2 right-1 size-3 -translate-y-1/2"
+        />
+      )}
     </div>
   );
 });

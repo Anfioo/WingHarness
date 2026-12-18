@@ -489,7 +489,7 @@ export function ProjectSqlTab({ tab }: { tab: ProjectDbTab }): ReactNode {
           )}
           {paramCount > 0 && (
             <span
-              className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[11px]"
+              className="bg-secondary text-secondary-foreground rounded px-1.5 py-0.5 font-mono text-[11px]"
               title={t("database.console.params")}
             >
               {t("database.console.params")} · {paramCount}
@@ -510,8 +510,11 @@ export function ProjectSqlTab({ tab }: { tab: ProjectDbTab }): ReactNode {
       </div>
 
       {conflict && (
-        <div className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs">
-          <AlertTriangle className="size-3.5 shrink-0" />
+        <div
+          role="alert"
+          className="border-destructive/40 bg-destructive/5 text-foreground flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs"
+        >
+          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 break-words">{t("projectDb.sql.conflict")}</span>
           <Button variant="outline" size="xs" onClick={() => void reloadFile(tabId)}>
             <RefreshCw />
@@ -524,8 +527,11 @@ export function ProjectSqlTab({ tab }: { tab: ProjectDbTab }): ReactNode {
       )}
 
       {doc?.error && !conflict && (
-        <div className="border-destructive/40 bg-destructive/5 text-destructive flex items-start gap-2 border-b px-3 py-2 text-xs">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+        <div
+          role="alert"
+          className="border-destructive/40 bg-destructive/5 text-foreground flex items-start gap-2 border-b px-3 py-2 text-xs"
+        >
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{doc.error}</span>
           <Button
             variant="ghost"

@@ -69,11 +69,11 @@ export function statusTone(code: string): string {
     case "missing":
     case "conflicted":
     case "obstructed":
-      return "bg-destructive/15 text-destructive";
+      return "bg-destructive/15 text-red-600 dark:text-red-400";
     case "unversioned":
-      return "bg-muted text-muted-foreground";
+      return "bg-secondary text-secondary-foreground";
     default:
-      return "bg-muted text-muted-foreground";
+      return "bg-secondary text-secondary-foreground";
   }
 }
 

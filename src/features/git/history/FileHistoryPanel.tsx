@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   Copy,
   FileCheck,
   FileText,
@@ -301,8 +302,11 @@ export function FileHistoryPanel() {
         >
           {historyError ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
-              <p className="text-destructive text-sm">
-                {t("gitRepo.inspector.history.errorTitle", { error: historyError })}
+              <p className="text-foreground flex items-start gap-1.5 text-sm [overflow-wrap:anywhere]">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="min-w-0 break-words">
+                  {t("gitRepo.inspector.history.errorTitle", { error: historyError })}
+                </span>
               </p>
               <Button variant="ghost" size="sm" onClick={() => setHistoryAttempt((n) => n + 1)}>
                 {t("gitRepo.inspector.history.retry")}
@@ -440,7 +444,8 @@ export function FileHistoryPanel() {
               <div
                 ref={scrollRef}
                 data-history-diff-scroller
-                className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+                tabIndex={0}
+                className="focus-visible:outline-foreground min-h-0 min-w-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2"
               >
                 {diffLoading ? (
                   <div className="flex h-full items-center justify-center">

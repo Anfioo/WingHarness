@@ -273,43 +273,138 @@ function translatable(node: Node): boolean {
   return !element?.closest(OPAQUE);
 }
 
-function translateTextNode(strings: CodeletStrings, node: Text): void {
-  if (!translatable(node) || !node.data.trim()) return;
-  const label = node.data.trim();
-  const translated = translate(strings, label);
-  if (translated === null) return;
-  // The whitespace around a label is the shell's spacing, not part of it; the
-  // replacement goes where the label was, so ` lines` becomes ` 行`.
-  node.data = node.data.replace(label, () => translated);
+/** What a node held before translation, so a language change can restore it. */
+interface TranslatedText {
+  base: string;
+  applied: string;
 }
 
-function translateAttributes(strings: CodeletStrings, element: Element): void {
-  if (!translatable(element)) return;
-  for (const name of ["title", "aria-label", "placeholder"]) {
-    const value = element.getAttribute(name);
-    if (value === null || !value.trim()) continue;
-    const translated = translate(strings, value.trim());
-    if (translated !== null) element.setAttribute(name, translated);
-  }
-}
-
-function translateSubtree(strings: CodeletStrings, root: Node): void {
-  if (root.nodeType === Node.TEXT_NODE) {
-    translateTextNode(strings, root as Text);
-    return;
-  }
-  if (!(root instanceof Element)) return;
-  translateAttributes(strings, root);
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    if (node.nodeType === Node.TEXT_NODE) translateTextNode(strings, node as Text);
-    else translateAttributes(strings, node as Element);
-  }
+interface TranslatedAttr {
+  base: string;
+  applied: string;
 }
 
 /**
- * Rewrites the shell's chrome as it is drawn.
+ * The reverse of the dictionary, for text that was already translated before
+ * the observer was attached — the manifests cloned by `localizeExtensions`.
+ * A string already in its Chinese form has no English base otherwise.
+ */
+const reverseCache = new WeakMap<CodeletStrings, Map<string, string>>();
+
+function reverseDictionary(strings: CodeletStrings): Map<string, string> {
+  let map = reverseCache.get(strings);
+  if (!map) {
+    map = new Map();
+    for (const [english, translated] of Object.entries(strings.dictionary)) {
+      if (!map.has(translated)) map.set(translated, english);
+    }
+    reverseCache.set(strings, map);
+  }
+  return map;
+}
+
+function baseOf(
+  current: string,
+  strings: CodeletStrings | null,
+  reversed: Map<string, string> | null
+): string {
+  if (!strings || !reversed || !current.trim()) return current;
+  const label = current.trim();
+  if (translate(strings, label) !== null) return current;
+  const original = reversed.get(label);
+  return original === undefined ? current : current.replace(label, () => original);
+}
+
+function applyTranslation(base: string, strings: CodeletStrings | null): string {
+  const label = base.trim();
+  if (!label || !strings) return base;
+  const translated = translate(strings, label);
+  if (translated === null) return base;
+  return base.replace(label, () => translated);
+}
+
+function translateTextNode(
+  strings: CodeletStrings | null,
+  node: Text,
+  records: WeakMap<Text, TranslatedText>,
+  reversed: Map<string, string> | null
+): void {
+  if (!translatable(node)) return;
+  const current = node.data;
+  let record = records.get(node);
+  if (!record || current !== record.applied) {
+    record = { base: baseOf(current, strings, reversed), applied: current };
+  }
+  const next = applyTranslation(record.base, strings);
+  if (current !== next) node.data = next;
+  if (next === record.base) records.delete(node);
+  else records.set(node, { base: record.base, applied: next });
+}
+
+function translateAttributes(
+  strings: CodeletStrings | null,
+  element: Element,
+  records: WeakMap<Element, Map<string, TranslatedAttr>>,
+  reversed: Map<string, string> | null
+): void {
+  if (!translatable(element)) return;
+  let map = records.get(element);
+  for (const name of ["title", "aria-label", "placeholder"]) {
+    const current = element.getAttribute(name);
+    if (current === null || !current.trim()) continue;
+    let record = map?.get(name);
+    if (!record || current !== record.applied) {
+      record = { base: baseOf(current, strings, reversed), applied: current };
+    }
+    const next = applyTranslation(record.base, strings);
+    if (current !== next) element.setAttribute(name, next);
+    if (next === record.base) {
+      map?.delete(name);
+    } else {
+      if (!map) {
+        map = new Map();
+        records.set(element, map);
+      }
+      map.set(name, { base: record.base, applied: next });
+    }
+  }
+}
+
+function translateSubtree(
+  strings: CodeletStrings | null,
+  root: Node,
+  textRecords: WeakMap<Text, TranslatedText>,
+  attrRecords: WeakMap<Element, Map<string, TranslatedAttr>>,
+  reversed: Map<string, string> | null
+): void {
+  if (root.nodeType === Node.TEXT_NODE) {
+    translateTextNode(strings, root as Text, textRecords, reversed);
+    return;
+  }
+  if (!(root instanceof Element)) return;
+  translateAttributes(strings, root, attrRecords, reversed);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.nodeType === Node.TEXT_NODE) {
+      translateTextNode(strings, node as Text, textRecords, reversed);
+    } else {
+      translateAttributes(strings, node as Element, attrRecords, reversed);
+    }
+  }
+}
+
+export interface DomTranslator {
+  dispose: () => void;
+  /**
+   * Swaps the language without rebuilding the shell. Pass nothing for English:
+   * every translated node goes back to the text it held before.
+   */
+  setStrings: (strings: CodeletStrings | null) => void;
+}
+
+/**
+ * Rewrites the shell's chrome as it is drawn, and can swap language in place.
  *
  * A `MutationObserver` over the mounted host, because the shell re-renders
  * freely: a menu opened, a tab renamed, the line count ticking. Exact labels
@@ -317,23 +412,32 @@ function translateSubtree(strings: CodeletStrings, root: Node): void {
  * sentence — and a label already translated matches nothing, so a rewrite never
  * feeds itself.
  *
- * The observer also fires for every keystroke inside the editor it is watching
- * over, so the opaque check runs before anything else and the document's own
- * mutations cost one `closest()` and stop.
+ * Each rewritten node keeps the text it had before, so a language switch
+ * restores the original and applies the new language to the same DOM instead of
+ * remounting the workbench. The observer also fires for every keystroke inside
+ * the editor it is watching over, so the opaque check runs before anything else
+ * and the document's own mutations cost one `closest()` and stop.
  */
 export function createDomTranslator(
   host: HTMLElement,
-  strings: CodeletStrings
-): { dispose: () => void } {
+  initialStrings: CodeletStrings | null
+): DomTranslator {
+  let strings = initialStrings;
+  let reversed = strings ? reverseDictionary(strings) : null;
+  const textRecords = new WeakMap<Text, TranslatedText>();
+  const attrRecords = new WeakMap<Element, Map<string, TranslatedAttr>>();
+
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       if (!translatable(record.target)) continue;
       if (record.type === "characterData") {
-        translateTextNode(strings, record.target as Text);
+        translateTextNode(strings, record.target as Text, textRecords, reversed);
       } else if (record.type === "attributes") {
-        translateAttributes(strings, record.target as Element);
+        translateAttributes(strings, record.target as Element, attrRecords, reversed);
       } else {
-        record.addedNodes.forEach((node) => translateSubtree(strings, node));
+        record.addedNodes.forEach((node) =>
+          translateSubtree(strings, node, textRecords, attrRecords, reversed)
+        );
       }
     }
   });
@@ -345,6 +449,13 @@ export function createDomTranslator(
     attributeFilter: ["title", "aria-label", "placeholder"],
   });
 
-  translateSubtree(strings, host);
-  return { dispose: () => observer.disconnect() };
+  translateSubtree(strings, host, textRecords, attrRecords, reversed);
+  return {
+    dispose: () => observer.disconnect(),
+    setStrings: (next) => {
+      strings = next;
+      reversed = next ? reverseDictionary(next) : null;
+      translateSubtree(strings, host, textRecords, attrRecords, reversed);
+    },
+  };
 }

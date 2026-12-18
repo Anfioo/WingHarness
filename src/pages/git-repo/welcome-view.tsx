@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { open as pickDirectory } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
@@ -255,7 +255,7 @@ export function WelcomeView() {
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto">
-      <div className="animate-fade-in w-full px-6 py-10">
+      <div className="animate-fade-in w-full px-6 py-6">
         <header className="mb-6 flex items-center gap-3">
           <span className="bg-primary/10 text-primary flex size-12 shrink-0 items-center justify-center rounded-xl">
             <FolderGit2 className="size-6" />
@@ -268,7 +268,10 @@ export function WelcomeView() {
           </div>
         </header>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div
+          className="grid gap-3"
+          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 18rem), 1fr))" }}
+        >
           <section className="animate-slide-up border-border bg-card shadow-soft rounded-lg border p-4">
             <div className="mb-3 flex items-center gap-3">
               <span className="bg-primary/15 text-primary flex size-9 shrink-0 items-center justify-center rounded-md">
@@ -370,7 +373,7 @@ export function WelcomeView() {
           <div className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-3">
             <Clock className="text-muted-foreground size-4" />
             <h2 className="text-sm font-medium">{t("recent.title")}</h2>
-            <span className="text-faint text-xs">{visible.length}</span>
+            <span className="text-muted-foreground text-xs tabular-nums">{visible.length}</span>
             <div className="relative ml-auto w-52">
               <Search className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
               <Input
@@ -458,7 +461,7 @@ export function WelcomeView() {
                           )}
                           <span className="truncate text-sm">{repo.name}</span>
                           <span
-                            className="text-faint truncate font-mono text-[11px]"
+                            className="text-muted-foreground truncate font-mono text-xs"
                             title={repo.path}
                           >
                             {shortenHome(repo.path)}
@@ -467,7 +470,7 @@ export function WelcomeView() {
                       ))}
                     </ul>
                     {scanResult.truncated ? (
-                      <p className="text-faint mt-2 text-[11px]">{t("scan.truncated")}</p>
+                      <p className="text-muted-foreground mt-2 text-xs">{t("scan.truncated")}</p>
                     ) : null}
                   </div>
                 )
@@ -487,12 +490,6 @@ export function WelcomeView() {
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="secondary" size="sm" onClick={() => void browseForRepository()}>
-                  {t("recent.emptyOpen")}
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => setScanOpen(true)}>
-                  {t("recent.emptyScan")}
-                </Button>
                 <Button variant="secondary" size="sm" onClick={() => cloneUrlRef.current?.focus()}>
                   {t("recent.emptyClone")}
                 </Button>
@@ -566,44 +563,71 @@ function RecentRow({
   onCopyPath,
   onRemove,
 }: RecentRowProps) {
+  const missingId = useId();
   return (
-    <li className="group hover:bg-accent flex items-center gap-3 rounded-md px-2 py-1.5">
+    <li
+      className={cn(
+        "group focus-within:bg-accent flex items-center gap-3 rounded-md px-2 py-1.5",
+        !isMissing && "hover:bg-accent"
+      )}
+    >
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        disabled={isMissing}
+        aria-describedby={isMissing ? missingId : undefined}
+        className="focus-visible:outline-primary flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default"
       >
         <span
           className={cn(
             "flex size-8 shrink-0 items-center justify-center rounded-md",
-            isMissing ? "bg-muted text-faint" : "bg-primary/10 text-primary"
+            isMissing ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"
           )}
         >
           <FolderGit2 className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-medium">{repo.name}</span>
-            {isOpen ? (
+            <span
+              className={cn(
+                "truncate text-sm font-medium",
+                isMissing && "text-muted-foreground",
+                !isMissing &&
+                  "group-hover:text-accent-foreground group-focus-within:text-accent-foreground"
+              )}
+              title={repo.name}
+            >
+              {repo.name}
+            </span>
+            {isOpen && !isMissing ? (
               <Badge variant="secondary" className="shrink-0 px-1.5 text-[10px]">
                 {labels.alreadyOpen}
               </Badge>
             ) : null}
           </span>
-          <span className="text-faint block truncate font-mono text-[11px]" title={repo.path}>
+          <span
+            className={cn(
+              "text-muted-foreground block truncate font-mono text-xs",
+              !isMissing &&
+                "group-hover:text-accent-foreground group-focus-within:text-accent-foreground"
+            )}
+            title={repo.path}
+          >
             {shortenHome(repo.path)}
           </span>
         </span>
       </button>
 
-      <span className="text-faint shrink-0 text-xs">
+      <span className="shrink-0 text-xs">
         {isMissing ? (
-          <span className="text-destructive flex items-center gap-1">
-            <AlertTriangle className="size-3" />
+          <span id={missingId} className="text-foreground flex items-center gap-1 text-xs">
+            <AlertTriangle className="size-3 shrink-0 text-red-600 dark:text-red-400" />
             {labels.missing}
           </span>
         ) : (
-          timeAgo(repo.lastOpenedAt)
+          <span className="text-muted-foreground group-hover:text-accent-foreground group-focus-within:text-accent-foreground">
+            {timeAgo(repo.lastOpenedAt)}
+          </span>
         )}
       </span>
 
@@ -612,14 +636,14 @@ function RecentRow({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            className="shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
             aria-label={labels.menuAria}
           >
             <MoreHorizontal className="size-3.5" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel className="text-faint truncate font-mono text-[11px] font-normal">
+          <DropdownMenuLabel className="text-muted-foreground truncate font-mono text-xs font-normal">
             {shortenHome(repo.path)}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />

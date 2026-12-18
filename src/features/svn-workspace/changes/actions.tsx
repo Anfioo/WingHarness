@@ -1,12 +1,27 @@
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
-import { Check, Diff, GitMerge, MoreHorizontal, Plus, Undo2, UserRoundSearch } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Diff,
+  FolderOpen,
+  GitMerge,
+  Plus,
+  Trash2,
+  Undo2,
+  UserRoundSearch,
+} from "lucide-react";
 import { deleteUnversioned, revealWorkspaceFile, svnAdd, svnResolve, svnRevert } from "@/commands";
 import { writeClipboardText } from "@/lib/svn-core/clipboard";
 import type { SvnStatus } from "@/lib/svn-core/types";
 import { confirmDialog } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+} from "@/components/ui/context-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -297,40 +312,43 @@ export function RowActionButtons({ entry, actions }: { entry: SvnStatus; actions
   );
 }
 
-/** The full action set for a file, shared by the overflow menu and right-click. */
+/**
+ * The full action set for a file, rendered as Radix context-menu items so the
+ * row's right-click menu gets keyboard navigation and focus handling. The
+ * action runs after the menu closes, so a confirmation dialog opens with the
+ * tree — not a removed menu item — as its focus origin.
+ */
 export function ChangeActionItems({
   entry,
   actions,
-  onDone,
 }: {
   entry: SvnStatus;
   actions: ChangeActions;
-  onDone: () => void;
 }) {
   const { t } = useAppTranslation();
   const unversioned = isUnversioned(entry);
   const conflicted = isConflicted(entry);
 
-  const item = (label: string, icon: ReactNode, run: () => void, destructive = false) => (
-    <button
-      type="button"
-      className={
-        destructive
-          ? "text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs"
-          : "text-popover-foreground hover:bg-accent flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs"
-      }
-      onClick={() => {
-        onDone();
-        run();
+  const item = (label: string, icon: ReactNode, run: () => void) => (
+    <ContextMenuItem
+      onSelect={() => {
+        window.setTimeout(run, 0);
       }}
     >
-      <span className="text-muted-foreground">{icon}</span>
-      {label}
-    </button>
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+    </ContextMenuItem>
   );
 
   return (
-    <div className="w-56 p-1">
+    <>
+      <ContextMenuLabel
+        className="text-muted-foreground truncate font-mono text-xs font-normal"
+        title={entry.path}
+      >
+        {entry.path}
+      </ContextMenuLabel>
+      <ContextMenuSeparator />
       {item(t("svnWorkspace.changes.actions.diff"), <Diff className="size-3.5" />, () =>
         actions.diff(entry.path)
       )}
@@ -346,22 +364,7 @@ export function ChangeActionItems({
             actions.add(entry.path)
           )
         : null}
-      {unversioned
-        ? item(
-            t("svnWorkspace.changes.actions.delete"),
-            <MoreHorizontal className="size-3.5" />,
-            () => void actions.remove(entry.path),
-            true
-          )
-        : null}
-      {!unversioned && !conflicted
-        ? item(
-            t("svnWorkspace.changes.actions.revert"),
-            <Undo2 className="size-3.5" />,
-            () => void actions.revert(entry.path),
-            true
-          )
-        : null}
+      {conflicted ? <ContextMenuSeparator /> : null}
       {conflicted
         ? RESOLVE_STRATEGIES.map((strategy) =>
             item(
@@ -371,20 +374,36 @@ export function ChangeActionItems({
             )
           )
         : null}
-      <div className="bg-border my-1 h-px" />
-      {item(t("svnWorkspace.changes.actions.reveal"), <Diff className="size-3.5" />, () =>
+      {unversioned ? <ContextMenuSeparator /> : null}
+      {unversioned
+        ? item(
+            t("svnWorkspace.changes.actions.delete"),
+            <Trash2 className="size-3.5 text-red-600 dark:text-red-400" />,
+            () => void actions.remove(entry.path)
+          )
+        : null}
+      {!unversioned && !conflicted ? <ContextMenuSeparator /> : null}
+      {!unversioned && !conflicted
+        ? item(
+            t("svnWorkspace.changes.actions.revert"),
+            <Undo2 className="size-3.5 text-red-600 dark:text-red-400" />,
+            () => void actions.revert(entry.path)
+          )
+        : null}
+      <ContextMenuSeparator />
+      {item(t("svnWorkspace.changes.actions.reveal"), <FolderOpen className="size-3.5" />, () =>
         actions.reveal(entry.path)
       )}
       {item(
         t("svnWorkspace.changes.actions.copyPath"),
-        <Plus className="size-3.5" />,
+        <Copy className="size-3.5" />,
         () => void actions.copy(entry.path, false)
       )}
       {item(
         t("svnWorkspace.changes.actions.copyAbsolutePath"),
-        <Plus className="size-3.5" />,
+        <Copy className="size-3.5" />,
         () => void actions.copy(entry.path, true)
       )}
-    </div>
+    </>
   );
 }

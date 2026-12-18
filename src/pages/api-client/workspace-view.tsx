@@ -25,10 +25,11 @@ const RESPONSE_DEFAULT_SIZE = 32;
  */
 export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.welcome" });
+  const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
   const open = useApiClient((state) => state.openWorkspace);
   const tree = useApiClient((state) => state.tree);
   const openLoading = useApiClient((state) => state.openLoading);
-  const openError = useApiClient((state) => state.listError);
+  const openError = useApiClient((state) => state.openError);
 
   const layoutId = useMemo(() => `api-client-layout:${workspaceId}`, [workspaceId]);
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: layoutId });
@@ -47,10 +48,20 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
         <div>
           <p className="text-sm font-medium">{t("openFailed.title")}</p>
           <p className="text-muted-foreground mt-1 text-xs">{t("openFailed.description")}</p>
+          <p className="text-muted-foreground mt-1 text-[11px] break-words">{openError}</p>
         </div>
-        <Button variant="secondary" size="sm" onClick={() => void showApiHome()}>
-          {t("openFailed.home")}
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void open(workspaceId).catch(() => undefined)}
+          >
+            {tCommon("actions.retry")}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void showApiHome()}>
+            {t("openFailed.home")}
+          </Button>
+        </div>
       </div>
     );
   }

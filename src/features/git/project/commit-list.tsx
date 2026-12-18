@@ -8,7 +8,7 @@ import {
   type MouseEvent,
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { branchCreate, commitReword, tagCreate } from "@/commands";
 import { Button } from "@/components/ui/button";
@@ -378,6 +378,13 @@ export function CommitList({
         scrollTo(next.oid);
         return;
       }
+      if (event.key === "Home" || event.key === "End") {
+        const target = event.key === "Home" ? commits[0] : commits[commits.length - 1];
+        if (!target) return;
+        event.preventDefault();
+        scrollTo(target.oid);
+        return;
+      }
       if (event.key === "Enter") {
         event.preventDefault();
         scrollTo(commit.oid);
@@ -397,11 +404,20 @@ export function CommitList({
     [commits, dropCommits, scrollTo, selectedCommits, selectedOids]
   );
 
-  const closeMenu = useCallback(() => setMenu(null), []);
+  const closeMenu = useCallback(() => {
+    const oid = menu?.primary.oid;
+    setMenu(null);
+    if (!oid) return;
+    window.setTimeout(() => {
+      scrollRef.current?.querySelector<HTMLElement>(`[data-oid="${oid}"]`)?.focus();
+    }, 0);
+  }, [menu]);
   const closeInput = useCallback(() => setInput(null), []);
   const closeFold = useCallback(() => setFold(null), []);
   const closeReset = useCallback(() => setResetCommit(null), []);
   const closeRebase = useCallback(() => setRebase(null), []);
+
+  const activeOid = selectedOid ?? selectedOids[0] ?? commits[0]?.oid ?? null;
 
   const menuSelected = useMemo(() => {
     if (!menu) return [];
@@ -414,8 +430,10 @@ export function CommitList({
     <div className="flex h-full min-h-0 flex-col">
       <div
         ref={scrollRef}
+        role="grid"
         className="@container min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
         aria-label={t("gitRepo.commit.list.aria")}
+        aria-rowcount={commits.length}
       >
         {loading && commits.length === 0 ? (
           <div className="flex h-full items-center justify-center">
@@ -423,7 +441,10 @@ export function CommitList({
           </div>
         ) : error && commits.length === 0 ? (
           <div className="flex flex-col items-start gap-2 px-3 py-4">
-            <p className="text-destructive text-xs [overflow-wrap:anywhere]">{error}</p>
+            <p className="text-foreground flex items-start gap-1.5 text-xs [overflow-wrap:anywhere]">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+              <span className="min-w-0 break-words">{error}</span>
+            </p>
             <Button variant="ghost" size="sm" onClick={onRetry}>
               {t("gitRepo.diff.panel.retry")}
             </Button>
@@ -448,6 +469,8 @@ export function CommitList({
                     gutterWidth={gutterWidth}
                     laneWidth={laneWidth}
                     selected={selectedOids.includes(commit.oid)}
+                    active={activeOid === commit.oid}
+                    rowIndex={item.index + 1}
                     headBranch={headBranch}
                     onSelect={handleSelect}
                     onContextMenu={openMenu}
@@ -465,10 +488,13 @@ export function CommitList({
         )}
       </div>
       {error && commits.length > 0 && (
-        <p className="text-destructive border-border border-t px-3 py-1 text-[11px]">{error}</p>
+        <p className="text-foreground border-border flex items-start gap-1.5 border-t px-3 py-1 text-[11px] [overflow-wrap:anywhere]">
+          <AlertTriangle className="mt-0.5 size-3 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 break-words">{error}</span>
+        </p>
       )}
       {!hasMore && commits.length > 0 && !loading && (
-        <p className="text-faint border-border border-t px-3 py-1 text-[11px]">
+        <p className="text-muted-foreground border-border border-t px-3 py-1 text-[11px]">
           {t("projectGit.endOfHistory")}
         </p>
       )}

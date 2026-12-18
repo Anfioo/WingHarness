@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   ArchiveRestore,
   ChevronDown,
   ChevronUp,
@@ -608,7 +609,7 @@ export function CommitDetails({
             }}
           >
             <span className="flex w-4 shrink-0 justify-center">
-              <FileIcon className="text-faint size-3.5" />
+              <FileIcon className="text-muted-foreground size-3.5" />
             </span>
             <span className="min-w-0 flex-1 truncate">{basename(file)}</span>
           </button>
@@ -675,7 +676,7 @@ export function CommitDetails({
               />
             </div>
             <div className="border-border flex items-center justify-between gap-2 border-t px-2 py-1.5">
-              <span className="text-faint text-[11px]">
+              <span className="text-muted-foreground text-[11px]">
                 {t("gitRepo.inspector.commitDetails.saveHint", {
                   mod: isMac ? "⌘⏎" : "Ctrl+⏎",
                 })}
@@ -766,7 +767,7 @@ export function CommitDetails({
                     {commit.author.name}
                   </span>
                   <span
-                    className="text-faint truncate text-[11px]"
+                    className="text-muted-foreground truncate text-[11px]"
                     title={formatDate(commit.author.time)}
                   >
                     {timeAgo(commit.author.time)} · {formatDate(commit.author.time)}
@@ -790,7 +791,7 @@ export function CommitDetails({
               {(commit.parents.length > 0 || commit.refs.length > 0) && (
                 <div className="border-border mt-2 flex flex-wrap items-center gap-1.5 border-t pt-2">
                   {commit.parents.length > 0 && (
-                    <span className="text-faint text-[11px]">
+                    <span className="text-muted-foreground text-[11px]">
                       {commit.parents.length > 1
                         ? t("gitRepo.inspector.commitDetails.parents")
                         : t("gitRepo.inspector.commitDetails.parent")}
@@ -839,13 +840,13 @@ export function CommitDetails({
           tabIndex={0}
           aria-label={t("gitRepo.inspector.files.aria")}
           onKeyDown={onFilesKeyDown}
-          className="focus-visible:ring-primary/40 rounded-md p-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+          className="focus-visible:outline-foreground rounded-md p-2 focus-visible:outline-2 focus-visible:-outline-offset-2"
         >
           <p className="border-border text-muted-foreground mb-1 flex items-center justify-between gap-2 border-b px-2 pt-1 pb-2 text-xs font-semibold tracking-wide uppercase">
             <span className="shrink-0">
               {t("gitRepo.inspector.files.title")}
               {!loading && !error && (
-                <span className="text-faint ml-1">
+                <span className="text-muted-foreground ml-1">
                   {allMode && tree ? (
                     filtering ? (
                       <>
@@ -954,8 +955,11 @@ export function CommitDetails({
             </div>
           ) : error ? (
             <div className="flex items-center gap-2 px-2 py-1.5">
-              <span className="text-destructive min-w-0 flex-1 text-xs [overflow-wrap:anywhere]">
-                {t("gitRepo.inspector.files.loadFailed", { error })}
+              <span className="text-foreground flex min-w-0 flex-1 items-start gap-1.5 text-xs [overflow-wrap:anywhere]">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="min-w-0 break-words">
+                  {t("gitRepo.inspector.files.loadFailed", { error })}
+                </span>
               </span>
               <Button variant="ghost" size="sm" className="shrink-0" onClick={onRetry}>
                 {t("gitRepo.inspector.files.retry")}
@@ -964,8 +968,11 @@ export function CommitDetails({
           ) : allMode ? (
             treeError ? (
               <div className="flex items-center gap-2 px-2 py-1.5">
-                <span className="text-destructive min-w-0 flex-1 text-xs [overflow-wrap:anywhere]">
-                  {t("gitRepo.inspector.files.listFailed", { error: treeError })}
+                <span className="text-foreground flex min-w-0 flex-1 items-start gap-1.5 text-xs [overflow-wrap:anywhere]">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                  <span className="min-w-0 break-words">
+                    {t("gitRepo.inspector.files.listFailed", { error: treeError })}
+                  </span>
                 </span>
                 <Button
                   variant="ghost"
@@ -984,7 +991,7 @@ export function CommitDetails({
               </div>
             ) : shownEntries.length === 0 ? (
               filtering ? (
-                <p className="text-faint px-2 py-1.5 text-xs">
+                <p className="text-muted-foreground px-2 py-1.5 text-xs">
                   {t("gitRepo.inspector.files.noMatch")}
                 </p>
               ) : (
@@ -1005,7 +1012,9 @@ export function CommitDetails({
               />
             )
           ) : shownDiffs.length === 0 && filtering ? (
-            <p className="text-faint px-2 py-1.5 text-xs">{t("gitRepo.inspector.files.noMatch")}</p>
+            <p className="text-muted-foreground px-2 py-1.5 text-xs">
+              {t("gitRepo.inspector.files.noMatch")}
+            </p>
           ) : fileTree ? (
             <FileTree
               items={shownDiffs}

@@ -276,6 +276,9 @@
     "emptyTitle": "无需变基",
     "emptyDescription": "基点之上没有可编辑的提交。",
     "dragHint": "拖动可重排。为每个提交选择操作。",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "moved": "{{oid}} 已移到第 {{position}} / {{total}} 位",
     "actionLabel": "提交 {{oid}} 的操作",
     "action": {
       "pick": "保留",

@@ -43,7 +43,7 @@ function Checkbox({
     <CheckboxPrimitive.Root
       checked={checked}
       onCheckedChange={(value) => onCheckedChange(value === true)}
-      className="border-border focus-visible:ring-ring/50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors outline-none focus-visible:ring-[3px]"
+      className="border-border data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground focus-visible:outline-foreground flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <CheckboxPrimitive.Indicator>
         <Check className="size-3.5" />
@@ -170,7 +170,7 @@ export function CreateWorktreeDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closeDialog()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FolderTree className="text-primary size-4" />
@@ -202,7 +202,7 @@ export function CreateWorktreeDialog() {
                 placeholder={t("gitRepo.sidebar.worktree.branchPlaceholder")}
                 className="font-mono"
               />
-              <p className="text-muted-foreground/70 text-[11px] [overflow-wrap:anywhere]">
+              <p className="text-muted-foreground text-[11px] [overflow-wrap:anywhere]">
                 {t("gitRepo.sidebar.worktree.startsFrom", { base: baseLabel })}
               </p>
             </div>
@@ -230,14 +230,14 @@ export function CreateWorktreeDialog() {
                   {availableBranches.remotes.map((item) => (
                     <SelectItem key={item.name} value={item.name} className="font-mono">
                       {item.name}
-                      <span className="text-muted-foreground/70 ml-2 text-[10px]">
+                      <span className="text-muted-foreground ml-2 text-[10px]">
                         {t("gitRepo.sidebar.worktree.remoteTag")}
                       </span>
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-muted-foreground/70 text-[11px]">
+              <p className="text-muted-foreground text-[11px]">
                 {t("gitRepo.sidebar.worktree.heldHint")}
               </p>
             </div>
@@ -269,7 +269,7 @@ export function CreateWorktreeDialog() {
                 <FolderOpen />
               </Button>
             </div>
-            <p className="text-muted-foreground/70 text-[11px]">
+            <p className="text-muted-foreground text-[11px]">
               {t("gitRepo.sidebar.worktree.folderHint")}
             </p>
           </div>

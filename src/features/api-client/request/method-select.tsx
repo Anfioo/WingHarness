@@ -48,7 +48,7 @@ export function MethodSelect({ value, onChange, disabled, invalid }: MethodSelec
           disabled={disabled}
           aria-invalid={invalid || undefined}
           aria-label={t("label")}
-          className="h-9 w-28 shrink-0 justify-between gap-1 px-2"
+          className="h-9 w-24 shrink-0 justify-between gap-1 px-2 @[34rem]:w-28"
         >
           <MethodBadge method={value} />
           <ChevronDown className="size-3.5 opacity-60" />

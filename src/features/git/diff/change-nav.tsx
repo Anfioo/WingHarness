@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Hint, Kbd } from "@/features/git/diff/diff-ui";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useUi } from "@/features/git/ui-store";
 import { useShortcuts } from "./use-shortcuts";
 import { scrollToFraction, type ChangeBlock } from "./diff-minimap";
 
@@ -127,12 +128,45 @@ export function useChangeJump(
     api.current = { jump, step, anchor };
   });
 
+  const belongsHere = (event: KeyboardEvent) => {
+    const ui = useUi.getState();
+    if (ui.paletteOpen || ui.dialog || ui.conflictFile) return false;
+    const target = event.target as HTMLElement | null;
+    if (
+      target?.closest(
+        "input, textarea, select, [contenteditable='true'], .xterm, [role='menu'], [role='dialog'], [role='listbox'], [role='scrollbar']"
+      )
+    )
+      return false;
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || active === document.body) return true;
+    const section = scrollRef.current?.closest("section");
+    return section ? section.contains(active) : !!scrollRef.current?.contains(active);
+  };
+
   useShortcuts(
     useMemo(
       () => [
-        { combo: "p", handler: () => api.current.jump(-1), skipInInput: true },
-        { combo: "n", handler: () => api.current.jump(1), skipInInput: true },
+        {
+          combo: "p",
+          skipInInput: true,
+          handler: (event: KeyboardEvent) => {
+            if (!belongsHere(event)) return false;
+            api.current.jump(-1);
+            return true;
+          },
+        },
+        {
+          combo: "n",
+          skipInInput: true,
+          handler: (event: KeyboardEvent) => {
+            if (!belongsHere(event)) return false;
+            api.current.jump(1);
+            return true;
+          },
+        },
       ],
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       []
     )
   );
@@ -198,7 +232,7 @@ export function ChangeNavButtons({
         </Button>
       </Hint>
       {showCount && (
-        <span className="text-faint text-[10px]">
+        <span className="text-muted-foreground text-[10px]">
           {t("gitRepo.diff.nav.changeCount", { count: blocks.length })}
         </span>
       )}

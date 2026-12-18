@@ -29,11 +29,16 @@
     "title": "版本 r{{revision}}",
     "copyRevision": "复制版本号",
     "copyMessage": "复制提交信息",
+    "copyRevisionOf": "复制版本号 r{{revision}}",
+    "copyMessageOf": "复制 r{{revision}} 的提交信息",
     "changedPaths": "变更路径",
     "noChangedPaths": "该版本没有列出变更路径。",
     "openDiff": "查看差异",
     "openBlame": "逐行追溯",
-    "reveal": "在资源管理器中显示"
+    "reveal": "在资源管理器中显示",
+    "openDiffFailed": "无法打开差异窗口。",
+    "revealFailed": "无法在资源管理器中显示该路径。",
+    "retry": "重试"
   },
   "toast": {
     "revisionCopied": "版本号已复制",

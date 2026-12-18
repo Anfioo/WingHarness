@@ -48,8 +48,6 @@
     "searchPlaceholder": "Search repositories",
     "emptyTitle": "No repositories yet",
     "emptyDescription": "Open a folder that already has a .git directory, scan a folder full of them, or clone one from a URL. Everything you open shows up here.",
-    "emptyOpen": "Open repository",
-    "emptyScan": "Scan folder",
     "emptyClone": "Clone repository",
     "noMatch": "No repositories match “{{query}}”.",
     "open": "Open in new window",

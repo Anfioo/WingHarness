@@ -205,7 +205,8 @@
     "allOpenTabs": "All open tabs",
     "other": "Other",
     "openAnotherRepository": "Open another repository",
-    "openAnotherHint": "Open another repository ({{mod}}T)"
+    "openAnotherHint": "Open another repository ({{mod}}T)",
+    "stripAria": "Open repositories"
   },
   "repoGroup": {
     "addedTo": "Added {{name}} to {{group}}",

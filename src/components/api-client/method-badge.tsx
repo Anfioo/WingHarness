@@ -18,7 +18,7 @@ const METHOD_CLASSES: Record<string, string> = {
   OPTIONS: "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-400",
 };
 
-const FALLBACK_CLASSES = "border-border bg-muted text-muted-foreground";
+const FALLBACK_CLASSES = "border-border bg-secondary text-secondary-foreground";
 
 export interface MethodBadgeProps {
   /** The HTTP verb; matched case-insensitively (`"get"` renders as `GET`). */

@@ -159,7 +159,7 @@ function LineNo({ n }: { n: number | null }) {
     <span
       data-line-no
       style={{ width: "var(--gutter)" }}
-      className="text-faint shrink-0 pr-2 text-right font-mono text-[10px] leading-5 tabular-nums select-none"
+      className="text-muted-foreground shrink-0 pr-2 text-right font-mono text-[10px] leading-5 tabular-nums select-none"
     >
       {n ?? ""}
     </span>
@@ -673,6 +673,33 @@ export function ConflictResolver() {
     return value ? Number(value) : 0;
   };
 
+  const focusBlockAfterEdit = (index: number) => {
+    requestAnimationFrame(() => {
+      const root = overlayRef.current;
+      if (!root) return;
+      const direct = root.querySelector<HTMLElement>(`[data-output-block="${index}"]`);
+      if (direct) {
+        const control = direct.querySelector<HTMLElement>("[data-edit-block], button");
+        (control ?? direct).focus();
+        return;
+      }
+      const candidates = Array.from(root.querySelectorAll<HTMLElement>("[data-output-block]"));
+      if (candidates.length === 0) return;
+      let nearest = candidates[0];
+      let best = Number.POSITIVE_INFINITY;
+      for (const el of candidates) {
+        const value = Number(el.getAttribute("data-output-block") ?? -1);
+        const distance = value >= 0 ? Math.abs(value - index) : Number.POSITIVE_INFINITY;
+        if (distance < best) {
+          best = distance;
+          nearest = el;
+        }
+      }
+      const control = nearest.querySelector<HTMLElement>("[data-edit-block], button");
+      (control ?? nearest).focus();
+    });
+  };
+
   const startEdit = (index: number, caretLine = 0) => {
     if (!blocks) return;
     const block = blocks[index];
@@ -693,7 +720,7 @@ export function ConflictResolver() {
     scrollTopToBlock(index);
   };
 
-  const closeEditor = (revert: boolean) => {
+  const closeEditor = (revert: boolean, restoreFocus = false) => {
     const session = editSessionRef.current;
     if (!session) return;
     if (revert) {
@@ -706,6 +733,7 @@ export function ConflictResolver() {
     }
     editSessionRef.current = null;
     setEditingBlock(null);
+    if (restoreFocus) focusBlockAfterEdit(session.block);
   };
 
   const revertEdit = async (index: number) => {
@@ -881,6 +909,29 @@ export function ConflictResolver() {
       event.stopPropagation();
       return;
     }
+    if (event.key === "Tab") {
+      const root = overlayRef.current;
+      if (!root) return;
+      const focusables = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null && !el.closest("[aria-hidden='true']"));
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (event.shiftKey) {
+        if (!active || active === first || !root.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !root.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
     if (editable) return;
     if (event.key === "Escape") {
       event.preventDefault();
@@ -995,7 +1046,7 @@ export function ConflictResolver() {
                 : t("gitRepo.conflicts.takeBlockBAria")
             }
           />
-          <span className="text-muted-foreground/70 text-xs leading-5 italic">
+          <span className="text-muted-foreground text-xs leading-5 italic">
             {t("gitRepo.conflicts.emptySideNoLines")}
           </span>
         </div>
@@ -1005,8 +1056,6 @@ export function ConflictResolver() {
     const picked = isPicked(index, side, li);
     return (
       <div
-        role="button"
-        tabIndex={0}
         className={cn(
           "group/line flex cursor-pointer items-start gap-2 px-2 transition-colors",
           paneCls,
@@ -1032,19 +1081,19 @@ export function ConflictResolver() {
       <div className={cn("grid", topCols)}>
         <div className="border-l-info/30 border-border flex items-start gap-2 border-r border-l-2 px-2">
           <LineNo n={start.a + li} />
-          <pre className="text-muted-foreground/70 min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
+          <pre className="text-muted-foreground min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
             {text || " "}
           </pre>
         </div>
         <div className="border-l-success/30 flex items-start gap-2 border-l-2 px-2">
           <LineNo n={start.b + li} />
-          <pre className="text-muted-foreground/70 min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
+          <pre className="text-muted-foreground min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
             {text || " "}
           </pre>
         </div>
         {hasBase ? (
           <div className="border-l-border flex items-start gap-2 border-l-2 px-2">
-            <pre className="text-muted-foreground/50 min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
+            <pre className="text-muted-foreground min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
               {text || " "}
             </pre>
           </div>
@@ -1068,9 +1117,7 @@ export function ConflictResolver() {
           <span className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
             {t("gitRepo.conflicts.conflictN", { n: conflictIndices.indexOf(index) + 1 })}
           </span>
-          <span className="text-muted-foreground/70 text-[10px]">
-            {stateLabel(blockState(index))}
-          </span>
+          <span className="text-muted-foreground text-[10px]">{stateLabel(blockState(index))}</span>
           <span className="absolute top-0.5 right-1">
             <Button
               variant="ghost"
@@ -1095,7 +1142,7 @@ export function ConflictResolver() {
         {renderSideLine(row.block, "incoming", row.li)}
         {hasBase ? (
           <div className="border-l-border flex items-start gap-2 border-l-2 px-2">
-            <pre className="text-muted-foreground/50 min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
+            <pre className="text-muted-foreground min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
               {baseText || " "}
             </pre>
           </div>
@@ -1104,27 +1151,51 @@ export function ConflictResolver() {
     );
   };
 
-  const renderRevertAction = (index: number) => (
-    <span className="absolute top-0.5 right-2 z-10 flex items-center opacity-0 transition-opacity group-hover:opacity-100">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="border-border bg-card shadow-soft h-5 w-5 border"
-        aria-label={t("gitRepo.conflicts.discardHandEditAria")}
-        title={t("gitRepo.conflicts.discardHandEditHint")}
-        onMouseDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          event.stopPropagation();
-          void revertEdit(index);
-        }}
-      >
-        <RotateCcw className="size-3" />
-      </Button>
+  const renderEditButton = (index: number, caretLine = 0, visible = true) => (
+    <span className="flex w-6 shrink-0 items-center justify-center">
+      {visible ? (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          data-edit-block
+          aria-label={t("gitRepo.conflicts.editBlockAria", {
+            n: conflictIndices.indexOf(index) + 1,
+          })}
+          title={t("gitRepo.conflicts.editBlockAria", {
+            n: conflictIndices.indexOf(index) + 1,
+          })}
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            startEdit(index, caretLine);
+          }}
+        >
+          <Pencil className="size-3" />
+        </Button>
+      ) : null}
     </span>
+  );
+
+  const renderRevertAction = (index: number) => (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      className="border-border bg-card shadow-soft border"
+      aria-label={t("gitRepo.conflicts.discardHandEditAria")}
+      title={t("gitRepo.conflicts.discardHandEditHint")}
+      onMouseDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        void revertEdit(index);
+      }}
+    >
+      <RotateCcw className="size-3" />
+    </Button>
   );
 
   const renderDeletedRow = (index: number, side: Side | null) => (
     <div
+      data-output-block={index}
       className={cn(
         "group hover:ring-primary/40 relative flex cursor-text items-start gap-2 px-2 transition-shadow hover:ring-1 hover:ring-inset",
         side === "current" ? "bg-info/5" : side === "incoming" ? "bg-success/5" : "bg-primary/5"
@@ -1149,10 +1220,17 @@ export function ConflictResolver() {
           />
         </span>
       )}
-      <pre className="text-faint min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap italic">
+      <pre className="text-muted-foreground min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap italic">
         {t("gitRepo.conflicts.sectionDeleted")}
       </pre>
-      {side === null && renderRevertAction(index)}
+      <span className="flex w-14 shrink-0 items-center justify-end gap-0.5">
+        {renderEditButton(index)}
+        {side === null && (
+          <span className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            {renderRevertAction(index)}
+          </span>
+        )}
+      </span>
     </div>
   );
 
@@ -1195,11 +1273,11 @@ export function ConflictResolver() {
             if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
-              closeEditor(true);
+              closeEditor(true, true);
             } else if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
               event.preventDefault();
               event.stopPropagation();
-              closeEditor(false);
+              closeEditor(false, true);
             }
           }}
           spellCheck={false}
@@ -1217,6 +1295,7 @@ export function ConflictResolver() {
   const renderUnresolvedLine = (index: number, text: string, lineNo: number, first: boolean) => (
     <div
       data-line={lineNo - (outputStarts.get(index) ?? 1)}
+      data-output-block={first ? index : undefined}
       className="border-destructive bg-destructive/5 hover:bg-destructive/10 flex cursor-text items-start gap-2 border-l-2 px-2 transition-colors"
       title={t("gitRepo.conflicts.unresolvedHint")}
       onMouseDown={(event) => {
@@ -1226,14 +1305,15 @@ export function ConflictResolver() {
     >
       <LineNo n={lineNo} />
       <span className="w-3.5 shrink-0" />
-      <pre className="text-faint min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap italic">
+      <pre className="text-muted-foreground min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap italic">
         {text || " "}
       </pre>
       {first && (
-        <span className="text-destructive/80 shrink-0 pl-3 text-[10px] leading-5 font-medium whitespace-nowrap select-none">
+        <span className="text-foreground shrink-0 text-[10px] leading-5 font-medium whitespace-nowrap select-none">
           {t("gitRepo.conflicts.conflictUnresolved", { n: conflictIndices.indexOf(index) + 1 })}
         </span>
       )}
+      {renderEditButton(index, 0, first)}
     </div>
   );
 
@@ -1255,10 +1335,12 @@ export function ConflictResolver() {
         return renderUnresolvedLine(row.block, row.text, row.lineNo, row.first);
       case "deleted":
         return renderDeletedRow(row.block, row.side);
-      case "edited":
+      case "edited": {
+        const lineOffset = row.lineNo - (outputStarts.get(row.block) ?? 1);
         return (
           <div
-            data-line={row.lineNo - (outputStarts.get(row.block) ?? 1)}
+            data-line={lineOffset}
+            data-output-block={row.first ? row.block : undefined}
             className="group bg-primary/5 hover:ring-primary/40 relative flex cursor-text items-start gap-2 px-2 transition-shadow hover:ring-1 hover:ring-inset"
             onMouseDown={(event) => {
               event.preventDefault();
@@ -1272,13 +1354,23 @@ export function ConflictResolver() {
             <pre className="text-foreground min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
               {row.text || " "}
             </pre>
-            {row.first && renderRevertAction(row.block)}
+            <span className="flex w-14 shrink-0 items-center justify-end gap-0.5">
+              {renderEditButton(row.block, lineOffset, row.first)}
+              {row.first && (
+                <span className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                  {renderRevertAction(row.block)}
+                </span>
+              )}
+            </span>
           </div>
         );
-      case "pick":
+      }
+      case "pick": {
+        const lineOffset = row.lineNo - (outputStarts.get(row.block) ?? 1);
         return (
           <div
-            data-line={row.lineNo - (outputStarts.get(row.block) ?? 1)}
+            data-line={lineOffset}
+            data-output-block={row.first ? row.block : undefined}
             className={cn(
               "group hover:ring-primary/40 relative flex cursor-text items-start gap-2 px-2 transition-shadow hover:ring-1 hover:ring-inset",
               row.side === "current" ? "bg-info/5" : "bg-success/5"
@@ -1300,8 +1392,10 @@ export function ConflictResolver() {
             <pre className="text-foreground min-w-0 flex-1 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
               {row.text || " "}
             </pre>
+            {renderEditButton(row.block, lineOffset, row.first)}
           </div>
         );
+      }
     }
   };
 
@@ -1327,7 +1421,7 @@ export function ConflictResolver() {
       className="bg-background fixed inset-0 z-50 flex flex-col outline-none"
     >
       <header className="border-border bg-card flex h-14 shrink-0 items-center gap-3 border-b px-4">
-        <span className="bg-destructive/10 text-destructive flex size-8 shrink-0 items-center justify-center rounded-md">
+        <span className="bg-destructive/10 text-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
           <GitMerge className="size-4" />
         </span>
         <div className="flex min-w-0 flex-col">
@@ -1336,7 +1430,7 @@ export function ConflictResolver() {
           </span>
           <span className="flex min-w-0 items-baseline gap-1 text-sm">
             <span className="text-foreground truncate font-mono">{basename(file)}</span>
-            <span className="text-muted-foreground/70 truncate font-mono text-[10px]">
+            <span className="text-muted-foreground truncate font-mono text-[10px]">
               {dirname(file)}
             </span>
           </span>
@@ -1440,7 +1534,7 @@ export function ConflictResolver() {
                   >
                     {aLabel}
                   </span>
-                  <span className="text-muted-foreground/70 shrink-0 text-[10px]">
+                  <span className="text-muted-foreground shrink-0 text-[10px]">
                     {t("gitRepo.conflicts.sideLabel.current")}
                   </span>
                 </div>
@@ -1457,14 +1551,14 @@ export function ConflictResolver() {
                   >
                     {bLabel}
                   </span>
-                  <span className="text-muted-foreground/70 shrink-0 text-[10px]">
+                  <span className="text-muted-foreground shrink-0 text-[10px]">
                     {t("gitRepo.conflicts.sideLabel.incoming")}
                   </span>
                 </div>
                 {hasBase ? (
                   <div className="border-border flex items-center gap-2 border-l px-3 py-1.5">
                     <Badge variant="outline">base</Badge>
-                    <span className="text-muted-foreground/70 min-w-0 flex-1 truncate text-xs font-medium">
+                    <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs font-medium">
                       {t("gitRepo.conflicts.sideLabel.base")}
                     </span>
                   </div>
@@ -1558,7 +1652,7 @@ export function ConflictResolver() {
                     </Button>
                   </>
                 )}
-                <span className="text-muted-foreground/70 text-xs">{resultStatus()}</span>
+                <span className="text-muted-foreground text-xs">{resultStatus()}</span>
                 {manualText !== null && (
                   <>
                     <Badge variant="default">

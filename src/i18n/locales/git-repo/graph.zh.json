@@ -71,7 +71,8 @@
       "checkout": "双击可检出",
       "checkoutWorktree": "双击可切换到该工作树",
       "checkoutRemote": "双击可从它检出 {{label}}（本地分支落后时会快进）"
-    }
+    },
+    "hashCopyFailed": "无法复制提交哈希，请重试。"
   },
   "refMenu": {
     "copyName": "复制名称",

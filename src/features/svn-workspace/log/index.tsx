@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { DateRangePicker } from "@/components/date-picker";
 import { EmptyPane } from "@/components/svn-workspace/empty-pane";
+import { SvnErrorBar } from "@/components/svn-workspace/error-bar";
 import { useSvnWorkspaceStore } from "@/features/svn-workspace/store";
 import { useSvnSettings } from "@/features/svn-workspace/settings";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -76,6 +77,7 @@ export function LogPanel() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const listRef = useRef<HTMLDivElement>(null);
+  const detailReturnFocus = useRef<HTMLElement | null>(null);
   /** `cursors[i]` is page `i`'s start revision; page 0 is unbounded (`undefined`). */
   const cursorsRef = useRef<Array<number | undefined>>([undefined]);
   const requestGeneration = useRef(0);
@@ -229,8 +231,19 @@ export function LogPanel() {
   };
 
   const openDetail = (entry: SvnLogEntry) => {
+    const active = document.activeElement;
+    detailReturnFocus.current = active instanceof HTMLElement ? active : null;
     setSelected(entry);
     setDialogOpen(true);
+  };
+
+  const onDetailOpenChange = (open: boolean) => {
+    setDialogOpen(open);
+    if (!open) {
+      const target = detailReturnFocus.current;
+      detailReturnFocus.current = null;
+      if (target && document.contains(target)) requestAnimationFrame(() => target.focus());
+    }
   };
 
   const summary = t(
@@ -271,7 +284,7 @@ export function LogPanel() {
           </Select>
 
           <div className="relative min-w-0 flex-1 sm:max-w-xs">
-            <Search className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
             <Input
               value={filters.keyword}
               onChange={(event) => setFilters((prev) => ({ ...prev, keyword: event.target.value }))}
@@ -307,7 +320,7 @@ export function LogPanel() {
           </Button>
         </div>
 
-        <div className="text-faint flex items-center gap-2 text-xs">
+        <div className="text-muted-foreground flex items-center gap-2 text-xs">
           <History className="size-3.5" />
           <span aria-live="polite">{summary}</span>
           {hasActiveFilters ? (
@@ -321,84 +334,80 @@ export function LogPanel() {
         </div>
       </div>
 
-      {error ? (
-        <div className="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-1.5 border-b px-3 py-1 text-xs">
-          <span className="truncate" title={error}>
-            {t("svnWorkspace.log.error")} {error}
-          </span>
-        </div>
-      ) : null}
+      {error ? <SvnErrorBar message={error} prefix={t("svnWorkspace.log.error")} /> : null}
 
       <div className="relative flex min-h-0 flex-1 flex-col" aria-busy={loading}>
         {showBlockingLoader ? (
           <EmptyPane loading title={t("svnWorkspace.log.loading")} />
         ) : logs.length > 0 ? (
-          <div ref={listRef} className="min-h-0 flex-1 overflow-auto">
-            <div className="text-faint bg-muted/30 border-border sticky top-0 z-10 grid grid-cols-[80px_150px_160px_minmax(0,1fr)_56px] border-b px-2 py-1 text-[11px] font-medium tracking-wide uppercase">
+          <div ref={listRef} className="@container min-h-0 flex-1 overflow-auto">
+            <div className="text-muted-foreground bg-muted/30 border-border sticky top-0 z-10 grid grid-cols-[80px_150px_160px_minmax(0,1fr)_56px_56px] border-b px-2 py-1 text-[11px] font-medium tracking-wide uppercase @max-[560px]:grid-cols-[80px_0px_160px_minmax(0,1fr)_56px_56px]">
               <span>{t("svnWorkspace.log.revision")}</span>
-              <span>{t("svnWorkspace.log.author")}</span>
+              <span className="@max-[560px]:hidden">{t("svnWorkspace.log.author")}</span>
               <span>{t("svnWorkspace.log.date")}</span>
               <span>{t("svnWorkspace.log.message")}</span>
               <span className="text-right">{t("svnWorkspace.log.changedFiles")}</span>
+              <span aria-hidden />
             </div>
             <div>
               {logs.map((entry) => (
                 <div
                   key={entry.revision}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openDetail(entry)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      openDetail(entry);
-                    }
-                  }}
-                  className="hover:bg-muted/50 group border-border/50 grid cursor-pointer grid-cols-[80px_150px_160px_minmax(0,1fr)_56px] items-center border-b px-2 py-1 text-xs"
+                  className="group hover:bg-muted/50 focus-within:bg-muted/50 border-border/50 grid grid-cols-[80px_150px_160px_minmax(0,1fr)_56px_56px] items-center border-b px-2 py-1 text-xs @max-[560px]:grid-cols-[80px_0px_160px_minmax(0,1fr)_56px_56px]"
                 >
-                  <span className="font-mono font-medium">r{entry.revision}</span>
-                  <span className="text-muted-foreground min-w-0 truncate" title={entry.author}>
-                    {entry.author || "—"}
-                  </span>
-                  <span className="text-muted-foreground min-w-0 truncate">
-                    {formatLogDate(entry.date, language)}
-                  </span>
-                  <span className="flex min-w-0 items-center gap-1">
-                    <span className="min-w-0 flex-1 truncate" title={entry.message}>
+                  <button
+                    type="button"
+                    onClick={() => openDetail(entry)}
+                    className="focus-visible:outline-foreground col-span-4 grid grid-cols-[80px_150px_160px_minmax(0,1fr)] items-center rounded-sm text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] @max-[560px]:grid-cols-[80px_0px_160px_minmax(0,1fr)]"
+                  >
+                    <span className="font-mono font-medium tabular-nums">r{entry.revision}</span>
+                    <span
+                      className="text-muted-foreground min-w-0 truncate @max-[560px]:hidden"
+                      title={entry.author}
+                    >
+                      {entry.author || "—"}
+                    </span>
+                    <span className="text-muted-foreground min-w-0 truncate">
+                      {formatLogDate(entry.date, language)}
+                    </span>
+                    <span className="min-w-0 truncate" title={entry.message}>
                       {entry.message || "—"}
                     </span>
-                    <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={t("svnWorkspace.log.detail.copyRevision")}
-                        title={t("svnWorkspace.log.detail.copyRevision")}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void copy(
-                            String(entry.revision),
-                            "svnWorkspace.log.toast.revisionCopied"
-                          );
-                        }}
-                      >
-                        <Copy className="size-3" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={t("svnWorkspace.log.detail.copyMessage")}
-                        title={t("svnWorkspace.log.detail.copyMessage")}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void copy(entry.message, "svnWorkspace.log.toast.messageCopied");
-                        }}
-                      >
-                        <MessageSquare className="size-3" />
-                      </Button>
-                    </span>
-                  </span>
+                  </button>
                   <span className="text-muted-foreground text-right tabular-nums">
                     {entry.changedPaths?.length ?? 0}
+                  </span>
+                  <span className="flex shrink-0 items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={t("svnWorkspace.log.detail.copyRevisionOf", {
+                        revision: entry.revision,
+                      })}
+                      title={t("svnWorkspace.log.detail.copyRevisionOf", {
+                        revision: entry.revision,
+                      })}
+                      onClick={() =>
+                        void copy(String(entry.revision), "svnWorkspace.log.toast.revisionCopied")
+                      }
+                    >
+                      <Copy className="size-3" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={t("svnWorkspace.log.detail.copyMessageOf", {
+                        revision: entry.revision,
+                      })}
+                      title={t("svnWorkspace.log.detail.copyMessageOf", {
+                        revision: entry.revision,
+                      })}
+                      onClick={() =>
+                        void copy(entry.message, "svnWorkspace.log.toast.messageCopied")
+                      }
+                    >
+                      <MessageSquare className="size-3" />
+                    </Button>
                   </span>
                 </div>
               ))}
@@ -429,7 +438,7 @@ export function LogPanel() {
       </div>
 
       <div className="border-border flex shrink-0 items-center justify-between gap-3 border-t px-3 py-1.5">
-        <div className="text-faint flex shrink-0 items-center gap-2 text-xs">
+        <div className="text-muted-foreground flex shrink-0 items-center gap-2 text-xs">
           <span>{t("svnWorkspace.log.pageSize")}</span>
           <Select
             value={String(pageSize)}
@@ -463,7 +472,7 @@ export function LogPanel() {
             <ChevronLeft className="size-3.5" />
             {t("svnWorkspace.log.previousPage")}
           </Button>
-          <span className="text-faint text-xs">
+          <span className="text-muted-foreground text-xs tabular-nums">
             {t("svnWorkspace.log.pageNumber", { page: pageIndex + 1 })}
           </span>
           <Button
@@ -479,7 +488,7 @@ export function LogPanel() {
         </div>
       </div>
 
-      <LogDetailDialog entry={selected} open={dialogOpen} onOpenChange={setDialogOpen} />
+      <LogDetailDialog entry={selected} open={dialogOpen} onOpenChange={onDetailOpenChange} />
     </div>
   );
 }

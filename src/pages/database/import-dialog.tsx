@@ -245,8 +245,11 @@ export function ImportDialog({
           </div>
 
           {error && (
-            <div className="border-destructive/40 bg-destructive/5 text-destructive flex items-start gap-2 rounded-md border px-3 py-2 text-xs">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            <div
+              role="alert"
+              className="border-destructive/40 bg-destructive/5 text-foreground flex items-start gap-2 rounded-md border px-3 py-2 text-xs"
+            >
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{error}</span>
             </div>
           )}
@@ -273,7 +276,7 @@ export function ImportDialog({
                         key={index}
                         className={cn(
                           isHeader && "bg-muted/60 font-medium",
-                          ragged && "bg-destructive/5 text-destructive"
+                          ragged && "bg-destructive/5"
                         )}
                       >
                         {row.map((value, column) => (
@@ -290,6 +293,14 @@ export function ImportDialog({
                             )}
                           </td>
                         ))}
+                        {ragged && (
+                          <td className="text-foreground border-b px-2 py-1 text-[11px] whitespace-nowrap">
+                            {t("database.import.raggedRow", {
+                              count: row.length,
+                              expected: firstWidth,
+                            })}
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

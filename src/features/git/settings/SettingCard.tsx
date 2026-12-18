@@ -14,7 +14,7 @@ export function Field({
     <label className="flex min-w-0 flex-col gap-1.5">
       <span className="text-muted-foreground text-xs font-medium">
         {label}
-        {hint && <span className="text-muted-foreground/70 ml-1.5 font-normal">{hint}</span>}
+        {hint && <span className="text-muted-foreground ml-1.5 font-normal">{hint}</span>}
       </span>
       {children}
     </label>
@@ -39,7 +39,7 @@ export function SettingCard({
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-medium">{title}</h3>
-          {description && <p className="text-muted-foreground/70 mt-0.5 text-xs">{description}</p>}
+          {description && <p className="text-muted-foreground mt-0.5 text-xs">{description}</p>}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>
@@ -61,9 +61,7 @@ export function SettingRow({
     <label className="flex items-center justify-between gap-4 py-1">
       <span className="min-w-0 flex-1">
         <span className="block text-sm">{title}</span>
-        {description && (
-          <span className="text-muted-foreground/70 block text-xs">{description}</span>
-        )}
+        {description && <span className="text-muted-foreground block text-xs">{description}</span>}
       </span>
       {control}
     </label>

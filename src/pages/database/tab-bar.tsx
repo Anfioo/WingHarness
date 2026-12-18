@@ -6,6 +6,7 @@
 // which is also what persists `windows.json`. A second copy here could only
 // drift from the one on disk.
 
+import { useEffect, useRef, useState } from "react";
 import { FileCode, FilePlus2, FolderOpen, RotateCcw, Table2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,17 @@ export function TabBar({ onOpenQuery }: { onOpenQuery(): void }) {
   const reopenClosed = useDatabaseStore((state) => state.reopenClosed);
   const openQuery = useDatabaseStore((state) => state.openQuery);
 
+  const tabRefs = useRef(new Map<string, HTMLButtonElement>());
+  const newQueryRef = useRef<HTMLButtonElement>(null);
+  const [focusTarget, setFocusTarget] = useState<string | "new" | null>(null);
+
+  useEffect(() => {
+    if (focusTarget === null) return;
+    if (focusTarget === "new") newQueryRef.current?.focus();
+    else tabRefs.current.get(focusTarget)?.focus();
+    setFocusTarget(null);
+  }, [focusTarget, tabs]);
+
   const newQuery = () => {
     openQuery().catch((error: unknown) => toast.error(failureText(error)));
   };
@@ -49,10 +61,19 @@ export function TabBar({ onOpenQuery }: { onOpenQuery(): void }) {
     reopenClosed().catch((error: unknown) => toast.error(failureText(error)));
   };
 
+  /** Close a tab and leave focus on its neighbour, or on New query for the last tab. */
+  const closeTab = (key: string) => {
+    const index = tabs.findIndex((tab) => tabKey(tab) === key);
+    const neighbor = tabs[index + 1] ?? tabs[index - 1];
+    setFocusTarget(neighbor ? tabKey(neighbor) : "new");
+    close(key);
+  };
+
   // The store closes one tab at a time; the bulk menu items are that, repeated.
   // `tabs` is this render's snapshot, and its keys stay valid while the loop
   // runs, so closing through it visits every tab exactly once.
   const closeOthers = (keep: string) => {
+    setFocusTarget(keep);
     for (const tab of tabs) {
       const key = tabKey(tab);
       if (key !== keep) close(key);
@@ -60,6 +81,7 @@ export function TabBar({ onOpenQuery }: { onOpenQuery(): void }) {
   };
 
   const closeAll = () => {
+    setFocusTarget("new");
     for (const tab of tabs) close(tabKey(tab));
   };
 
@@ -71,13 +93,14 @@ export function TabBar({ onOpenQuery }: { onOpenQuery(): void }) {
           const current = key === active;
           const label = tabLabel(tab, t);
           const Icon = tabIcon(tab) === "file-code" ? FileCode : Table2;
+          const closeLabel = t("database.tab.closeNamed", { name: label });
 
           return (
             <ContextMenu key={key}>
               <ContextMenuTrigger asChild>
                 <div
                   className={cn(
-                    "flex shrink-0 items-center rounded-md text-xs",
+                    "relative flex shrink-0 items-center rounded-md text-xs",
                     current ? "bg-background shadow-sm" : "hover:bg-accent/60"
                   )}
                   onAuxClick={(event) => {
@@ -87,8 +110,12 @@ export function TabBar({ onOpenQuery }: { onOpenQuery(): void }) {
                   }}
                 >
                   <button
+                    ref={(element) => {
+                      if (element) tabRefs.current.set(key, element);
+                      else tabRefs.current.delete(key);
+                    }}
                     type="button"
-                    className="flex max-w-56 items-center gap-1.5 px-2 py-1 text-left"
+                    className="focus-visible:outline-foreground flex max-w-56 items-center gap-1.5 rounded-md px-2 py-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
                     title={label}
                     aria-current={current ? "true" : undefined}
                     onClick={() => select(key)}
@@ -101,20 +128,28 @@ export function TabBar({ onOpenQuery }: { onOpenQuery(): void }) {
                     />
                     <span className="truncate">{label}</span>
                   </button>
-                  <button
+                  <Button
                     type="button"
-                    className="hover:bg-accent mr-1 rounded-sm p-1"
-                    aria-label={t("database.tab.close")}
-                    title={t("database.tab.close")}
-                    onClick={() => close(key)}
+                    variant="ghost"
+                    size="icon-xs"
+                    className="focus-visible:outline-foreground mr-1 focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    aria-label={closeLabel}
+                    title={closeLabel}
+                    onClick={() => closeTab(key)}
                   >
-                    <X className="size-3" />
-                  </button>
+                    <X />
+                  </Button>
+                  {current && (
+                    <span
+                      aria-hidden="true"
+                      className="bg-primary absolute inset-x-1.5 bottom-0 h-0.5 rounded-full"
+                    />
+                  )}
                 </div>
               </ContextMenuTrigger>
 
               <ContextMenuContent>
-                <ContextMenuItem onSelect={() => close(key)}>
+                <ContextMenuItem onSelect={() => closeTab(key)}>
                   {t("database.tab.close")}
                 </ContextMenuItem>
                 <ContextMenuItem disabled={tabs.length < 2} onSelect={() => closeOthers(key)}>
@@ -133,6 +168,7 @@ export function TabBar({ onOpenQuery }: { onOpenQuery(): void }) {
 
       <div className="flex shrink-0 items-center gap-0.5 pl-1">
         <Button
+          ref={newQueryRef}
           variant="ghost"
           size="icon-xs"
           aria-label={t("database.workspace.newQuery")}

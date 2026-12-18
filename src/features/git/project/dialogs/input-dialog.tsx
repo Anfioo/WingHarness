@@ -76,7 +76,7 @@ function InputDialogBody({ request, onClose }: { request: InputDialogState; onCl
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{request.title}</DialogTitle>
           {request.description && <DialogDescription>{request.description}</DialogDescription>}
@@ -111,9 +111,7 @@ function InputDialogBody({ request, onClose }: { request: InputDialogState; onCl
               className="font-mono"
             />
           )}
-          {error && (
-            <p className="text-destructive text-[11px] [overflow-wrap:anywhere]">{error}</p>
-          )}
+          {error && <p className="text-foreground text-[11px] [overflow-wrap:anywhere]">{error}</p>}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={busy}>

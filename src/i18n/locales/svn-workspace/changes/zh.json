@@ -3,7 +3,6 @@
   "subtitle": "当前工作副本的本地变更",
   "loading": "正在加载变更…",
   "cached": "正在显示缓存状态，尚未完成重新扫描。",
-  "error": "无法读取工作副本状态。",
   "refresh": "刷新",
   "searchPlaceholder": "搜索文件…",
   "clearSearch": "清除搜索",

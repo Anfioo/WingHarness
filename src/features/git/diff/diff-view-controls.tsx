@@ -24,8 +24,8 @@ import { Hint } from "./diff-ui";
 
 function MenuNote({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-muted text-muted-foreground mx-1 mt-1 mb-0.5 flex items-start gap-2 rounded-md px-2 py-1.5 text-[11px] leading-snug">
-      <Info className="text-faint mt-px size-3.5 shrink-0" />
+    <div className="bg-muted text-foreground mx-1 mt-1 mb-0.5 flex items-start gap-2 rounded-md px-2 py-1.5 text-[11px] leading-snug">
+      <Info className="text-muted-foreground mt-px size-3.5 shrink-0" />
       <span>{children}</span>
     </div>
   );

@@ -1,12 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FolderGit2, Loader2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
 import { Workbench } from "codelet/workbench";
 import { remote } from "codelet/extensions/remote";
 import { extensions as extensionsView } from "codelet/extensions/extensions";
 import { search } from "codelet/extensions/search";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { clearActiveProject, setActiveProject } from "@/commands";
+import { confirmDialog, ConfirmHost } from "@/components/confirm";
 import { PreviewTab } from "@/components/file-preview/preview-tab";
+import { Button } from "@/components/ui/button";
 import { createProjectDbActivityExtension } from "@/features/database/project/activity-extension";
 import { ProjectResultsDock } from "@/features/database/project/results-dock";
 import { ProjectDatabaseSidebar } from "@/features/database/project/sidebar";
@@ -27,7 +29,14 @@ import { RevisionTreeTab } from "@/features/git/project/revision-tree-tab";
 import type { ProjectTabOpeners } from "@/features/git/project/tab-openers";
 import { basename } from "@/features/git/utils";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { codeletStrings, createDomTranslator, localizeExtensions } from "@/lib/editor/codelet-i18n";
+import i18n from "@/i18n";
+import {
+  codeletStrings,
+  createDomTranslator,
+  localizeExtensions,
+  type CodeletStrings,
+  type DomTranslator,
+} from "@/lib/editor/codelet-i18n";
 import { WorkbenchSurface } from "@/lib/editor/workbench-surface";
 import { useEditorTabs, type DiffTabTarget, type EditorTabSurface } from "@/lib/editor/editor-tabs";
 import {
@@ -44,10 +53,34 @@ import {
   type VcsKind,
 } from "@/lib/editor/vcs-decorations";
 import { createProjectTransport } from "@/lib/editor/project-transport";
+import { showProjectHome } from "@/lib/project-windows";
 import { EDITOR_SURFACE_CLASS } from "@/lib/editor/typography";
 
 /** Loaded on first preview, so marked, KaTeX and highlight.js stay off this page's first paint. */
 const MarkdownPreviewTab = lazy(() => import("@/lib/editor/markdown-preview-tab"));
+
+/**
+ * The shell's strings for a language, plus the labels this host contributes
+ * itself. The English literals codelet renders for the project-owned extensions
+ * are the dictionary's keys, so the DOM translator can swap them back and forth
+ * without rebuilding the workbench.
+ */
+function projectStrings(language: string, t: (key: string) => string): CodeletStrings | null {
+  const base = codeletStrings(language);
+  if (!base) return null;
+  const english = i18n.getFixedT("en");
+  const dictionary = { ...base.dictionary };
+  const add = (key: string) => {
+    const source = english(key);
+    const translated = t(key);
+    if (source && translated && source !== translated) dictionary[source] = translated;
+  };
+  add("projectGit.commitActivityTitle");
+  add("projectDb.activityTitle");
+  add("projectDb.sqlEditor");
+  add("filePreview.title");
+  return { ...base, dictionary };
+}
 
 /**
  * The content of a database tab. codelet only says which tab is in front, so
@@ -82,9 +115,19 @@ export default function ProjectWorkbench({ root }: { root: string }) {
   const workbenchRef = useRef<Workbench | null>(null);
   const vcsRef = useRef<VcsDecorationHandle | null>(null);
   const activityRef = useRef<GitActivityHandle | null>(null);
+  const domTranslatorRef = useRef<DomTranslator | null>(null);
   const { theme, prefs } = useEditorAppearance();
+  // Refs so a language change reaches the mounted shell without rebuilding it.
+  const tRef = useRef(t);
+  const languageRef = useRef(language);
+  const prefsRef = useRef(prefs);
+  tRef.current = t;
+  languageRef.current = language;
+  prefsRef.current = prefs;
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rebuildToken, setRebuildToken] = useState(0);
+  const [appliedExtensionsView, setAppliedExtensionsView] = useState(prefs.extensionsView);
   // The working copy the page is showing; the file tree's git colours come from it.
   const [repo, setRepo] = useState<string | null>(null);
   const { kinds, refresh } = useVcsStatus(repo);
@@ -139,20 +182,24 @@ export default function ProjectWorkbench({ root }: { root: string }) {
     };
   }, [root]);
 
-  // Mount the shell once, and again when the Extensions view is toggled or the
-  // language changes — both the extension set and the shell's wording are
-  // mount-time options, and only a rebuild can change either. The remote
-  // extension re-reads the tree on each mount, so no unsaved state is lost by
-  // the rebuild.
+  // Mount the shell once per root, and only rebuild when the reader explicitly
+  // chooses to apply the Extensions view setting or retries a failed mount.
+  // Language changes are applied through the DOM translator and the activity
+  // button labels instead, so they never clear open tabs or panel state.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
 
     let disposed = false;
-    let domTranslator: { dispose: () => void } | null = null;
+    let domTranslator: DomTranslator | null = null;
+    setReady(false);
+    setError(null);
+    const extensionsViewEnabled = prefsRef.current.extensionsView;
+    setAppliedExtensionsView(extensionsViewEnabled);
+    const strings = projectStrings(languageRef.current, tRef.current);
     const transport = createProjectTransport();
     const vcs = createVcsDecorationExtension({
-      label: (kind: VcsKind) => t(`projectGit.status.${kind}`),
+      label: (kind: VcsKind) => tRef.current(`projectGit.status.${kind}`),
     });
     // Painted on the first frame: the status the hook already holds is what the
     // tree would have asked for anyway.
@@ -160,56 +207,57 @@ export default function ProjectWorkbench({ root }: { root: string }) {
     vcsRef.current = vcs;
 
     const title = (surface: EditorTabSurface) => {
+      const current = tRef.current;
       const short = (rev: string) => (rev.length > 8 ? rev.slice(0, 8) : rev);
       if (surface.kind === "diff") {
         const target = surface.target;
         const name = basename(target.path);
         if (target.oid) return `${name} @ ${target.oid.slice(0, 7)}`;
-        return target.staged ? `${name} — ${t("gitRepo.diff.panel.staged")}` : name;
+        return target.staged ? `${name} — ${current("gitRepo.diff.panel.staged")}` : name;
       }
       if (surface.kind === "compare") {
         const name = surface.path ? `${basename(surface.path)}: ` : "";
-        const right = surface.right ? short(surface.right) : t("projectGit.workingTree");
+        const right = surface.right ? short(surface.right) : current("projectGit.workingTree");
         return `${name}${short(surface.left)} → ${right}`;
       }
       if (surface.kind === "revisionFile") {
         return `${basename(surface.path)} @ ${surface.oid.slice(0, 7)}`;
       }
       if (surface.kind === "revisionTree") {
-        return `${t("projectGit.revisionTree.title")} @ ${surface.oid.slice(0, 7)}`;
+        return `${current("projectGit.revisionTree.title")} @ ${surface.oid.slice(0, 7)}`;
       }
       if (surface.kind === "fileHistory") {
-        const name = t("projectGit.fileHistory.tabTitle", { name: basename(surface.path) });
+        const name = current("projectGit.fileHistory.tabTitle", { name: basename(surface.path) });
         return surface.fromOid ? `${name} @ ${surface.fromOid.slice(0, 7)}` : name;
       }
       if (surface.kind === "dbTab") {
         const tab = useProjectDb.getState().tabs.find((entry) => entry.id === surface.tabId);
-        return tab ? projectTabTitle(tab) : t("projectDb.activityTitle");
+        return tab ? projectTabTitle(tab) : current("projectDb.activityTitle");
       }
       return surface.name;
     };
     const activity = createGitActivityExtension({
       parent: host,
-      gitLabel: t("projectGit.activityTitle"),
-      commitLabel: t("projectGit.commitActivityTitle"),
+      gitLabel: () => tRef.current("projectGit.activityTitle"),
+      commitLabel: () => tRef.current("projectGit.commitActivityTitle"),
       title,
     });
     activityRef.current = activity;
 
     const dbActivity = createProjectDbActivityExtension({
       parent: host,
-      label: t("projectDb.activityTitle"),
+      label: tRef.current("projectDb.activityTitle"),
       title: (tab) => projectTabTitle(tab),
     });
     const sqlEditor = createSqlEditorExtension({
-      displayName: t("projectDb.sqlEditor"),
+      displayName: tRef.current("projectDb.sqlEditor"),
       adopt: dbActivity.adopt,
     });
 
     const extensions = [
       vcs.extension,
       search,
-      ...(prefs.extensionsView ? [extensionsView] : []),
+      ...(extensionsViewEnabled ? [extensionsView] : []),
       createMarkdownPreviewExtension(),
       remote({
         url: "tauri://project",
@@ -223,7 +271,7 @@ export default function ProjectWorkbench({ root }: { root: string }) {
       }),
       // Formats the text editor can only render as gibberish are claimed here, and their
       // tabs become a preview drawn by the host instead — see `preview-extension`.
-      createPreviewExtension({ displayName: t("filePreview.title") }),
+      createPreviewExtension({ displayName: tRef.current("filePreview.title") }),
       // Any `.sql` file is claimed by the database's own editor, which carries
       // the data-source picker, Run and the results dock.
       sqlEditor,
@@ -233,10 +281,6 @@ export default function ProjectWorkbench({ root }: { root: string }) {
       // After Git: the database button sits below Commit in the activity bar.
       dbActivity.extension,
     ];
-    // Nothing to translate in English, and then the extensions go in as they
-    // came — which is what keeps the untranslated page free of copies.
-    const strings = codeletStrings(language);
-
     try {
       const workbench = new Workbench({
         parent: host,
@@ -256,16 +300,19 @@ export default function ProjectWorkbench({ root }: { root: string }) {
       workbenchRef.current = workbench;
       // Started after the shell is up: what the extensions did not contribute —
       // menus, placeholders, the status bar — is rewritten in place, and stays
-      // rewritten for as long as the shell stands.
-      domTranslator = strings ? createDomTranslator(host, strings) : null;
+      // rewritten for as long as the shell stands. Always created, even in
+      // English, so a later language change can apply without a remount.
+      domTranslator = createDomTranslator(host, strings);
+      domTranslatorRef.current = domTranslator;
       setReady(true);
     } catch (err) {
       console.error("project mount:", err);
-      if (!disposed) setError(t("projectPage.openFailed"));
+      if (!disposed) setError(tRef.current("projectPage.openFailed"));
     }
 
     return () => {
       disposed = true;
+      if (domTranslatorRef.current === domTranslator) domTranslatorRef.current = null;
       domTranslator?.dispose();
       workbenchRef.current?.destroy();
       workbenchRef.current = null;
@@ -281,8 +328,22 @@ export default function ProjectWorkbench({ root }: { root: string }) {
     };
     // `theme` is applied by the effect below, so it is deliberately not a
     // dependency — it would remount the shell on every light/dark flip.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- remount only on the extension set
-  }, [prefs.extensionsView, language, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- remount only on root/rebuild
+  }, [root, rebuildToken]);
+
+  // Language is a live preference: swap the shell's wording in place and let the
+  // tree's decoration tooltips follow, keeping tabs, cursor and panels intact.
+  useEffect(() => {
+    domTranslatorRef.current?.setStrings(projectStrings(language, tRef.current));
+    activityRef.current?.refresh();
+    vcsRef.current?.invalidate();
+  }, [language]);
+
+  // Entering the workbench after a successful mount or retry puts focus inside it.
+  useEffect(() => {
+    if (!ready) return;
+    hostRef.current?.focus({ preventScroll: true });
+  }, [ready]);
 
   // Every fetch of the status lands here; the workbench keeps its own decoration
   // cache, so this is what tells it the colours moved.
@@ -318,13 +379,42 @@ export default function ProjectWorkbench({ root }: { root: string }) {
     [openDiff]
   );
 
+  const extensionsChanged = prefs.extensionsView !== appliedExtensionsView;
+
+  const retryMount = useCallback(() => {
+    setReady(false);
+    setError(null);
+    setRebuildToken((token) => token + 1);
+  }, []);
+
+  const reopenProject = useCallback(async () => {
+    // Rebuilding drops every tab, so ask first when something is unsaved.
+    const dirty = hostRef.current?.querySelector(".cl-dot[data-dirty]") ?? null;
+    if (dirty) {
+      const confirmed = await confirmDialog({
+        title: t("projectPage.reopenTitle"),
+        description: t("projectPage.reopenDescription"),
+        confirmLabel: t("projectPage.reopen"),
+        destructive: true,
+      });
+      if (!confirmed) return;
+    }
+    setReady(false);
+    setError(null);
+    setRebuildToken((token) => token + 1);
+  }, [t]);
+
   return (
     <section className="border-border relative flex h-full min-h-[60vh] flex-1 flex-col overflow-hidden rounded-xl border">
       <Group orientation="vertical" className="min-h-0 flex-1">
         <Panel id="workbench" defaultSize="66" minSize="25" className="relative overflow-hidden">
           {/* Mounted always so the ref is set before the workbench builds.
               `editor-surface` is what the typography override attaches to. */}
-          <div ref={hostRef} className={`h-full ${EDITOR_SURFACE_CLASS}`} />
+          <div
+            ref={hostRef}
+            tabIndex={-1}
+            className={`h-full outline-none ${EDITOR_SURFACE_CLASS}`}
+          />
           {/* Diffs and previews are workbench tabs; their frames are blank
               and these are drawn exactly over the active one. */}
           <WorkbenchSurface selector="main.cl-editor iframe" active={surface !== null}>
@@ -395,21 +485,51 @@ export default function ProjectWorkbench({ root }: { root: string }) {
         )}
       </Group>
 
+      {ready && extensionsChanged ? (
+        <div
+          role="status"
+          className="border-border bg-card text-foreground shadow-soft absolute top-2 right-2 z-30 flex max-w-md items-center gap-2 rounded-md border px-3 py-2 text-xs"
+        >
+          <span className="min-w-0">{t("projectPage.extensionsChanged")}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            onClick={() => void reopenProject()}
+          >
+            {t("projectPage.reopen")}
+          </Button>
+        </div>
+      ) : null}
+
       {!ready && (
-        <div className="bg-background absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 text-sm">
+        <div className="bg-background absolute inset-0 z-20 flex items-center justify-center p-4">
           {error ? (
-            <>
-              <FolderGit2 className="text-muted-foreground size-6" />
-              <p className="text-destructive max-w-md text-center">{error}</p>
-            </>
+            <div
+              role="alert"
+              className="flex max-w-md flex-col items-center gap-3 px-4 text-center"
+            >
+              <AlertTriangle className="size-6 shrink-0" aria-hidden />
+              <p className="text-foreground text-sm">{error}</p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button size="sm" onClick={retryMount}>
+                  {t("shell.retry")}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => void showProjectHome()}>
+                  <ArrowLeft className="size-3.5" />
+                  {t("projectWindow.back")}
+                </Button>
+              </div>
+            </div>
           ) : (
-            <>
-              <Loader2 className="text-muted-foreground size-4 animate-spin" />
+            <div role="status" className="flex items-center gap-2 text-sm">
+              <Loader2 className="text-muted-foreground size-4 animate-spin" aria-hidden />
               <span className="text-muted-foreground">{t("projectPage.loading")}</span>
-            </>
+            </div>
           )}
         </div>
       )}
+      <ConfirmHost />
     </section>
   );
 }

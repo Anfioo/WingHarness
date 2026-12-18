@@ -311,7 +311,7 @@ export function DataView(props: DataViewProps): ReactNode {
             aria-live="polite"
             className={cn(
               "min-w-14 px-1 text-center text-xs tabular-nums",
-              (invalid || (count === 0 && !!search.query)) && "text-destructive"
+              (invalid || (count === 0 && !!search.query)) && "text-foreground"
             )}
           >
             {invalid

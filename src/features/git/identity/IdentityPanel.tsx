@@ -146,7 +146,7 @@ function SshCard() {
         <Field label={t("gitRepo.remote.identity.ssh.privateKey")}>
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <KeyRound className="text-muted-foreground/70 absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+              <KeyRound className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
               <Input
                 className="pl-8"
                 value={settings.sshKeyPath}
@@ -506,7 +506,7 @@ function ProfilesCard() {
                 </div>
                 {sortedAccounts.length > 0 && (
                   <div className="flex flex-col gap-1 pl-10">
-                    <span className="text-muted-foreground/70 text-[11px]">
+                    <span className="text-muted-foreground text-[11px]">
                       {t("gitRepo.remote.identity.profiles.linkedHint")}
                     </span>
                     <div className="divide-border border-border divide-y rounded-md border">

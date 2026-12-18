@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
@@ -15,10 +15,20 @@ import type { Auth, AuthKind } from "@/lib/api-core/types";
 /** The auth kinds in picker order. */
 const AUTH_KINDS: readonly AuthKind[] = ["none", "bearer", "basic", "apiKey"];
 
-function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
+function Field({
+  id,
+  label,
+  children,
+}: {
+  id: string;
+  label: string;
+  children: ReactNode;
+}): ReactNode {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-xs" htmlFor={id}>
+        {label}
+      </Label>
       {children}
     </div>
   );
@@ -37,6 +47,7 @@ export interface AuthEditorProps {
 export function AuthEditor({ auth, onChange }: AuthEditorProps) {
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.request.auth" });
   const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
+  const baseId = useId();
 
   const set = (patch: Partial<Auth>) => onChange({ ...auth, ...patch });
   const kindLabel = (kind: AuthKind) =>
@@ -68,8 +79,9 @@ export function AuthEditor({ auth, onChange }: AuthEditorProps) {
       </div>
 
       {auth.kind === "bearer" ? (
-        <Field label={t("token")}>
+        <Field id={`${baseId}-token`} label={t("token")}>
           <Input
+            id={`${baseId}-token`}
             type="password"
             value={auth.token}
             spellCheck={false}
@@ -83,8 +95,9 @@ export function AuthEditor({ auth, onChange }: AuthEditorProps) {
 
       {auth.kind === "basic" ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t("username")}>
+          <Field id={`${baseId}-username`} label={t("username")}>
             <Input
+              id={`${baseId}-username`}
               value={auth.username}
               spellCheck={false}
               autoComplete="off"
@@ -93,8 +106,9 @@ export function AuthEditor({ auth, onChange }: AuthEditorProps) {
               onChange={(event) => set({ username: event.target.value })}
             />
           </Field>
-          <Field label={t("password")}>
+          <Field id={`${baseId}-password`} label={t("password")}>
             <Input
+              id={`${baseId}-password`}
               type="password"
               value={auth.password}
               autoComplete="off"
@@ -109,8 +123,9 @@ export function AuthEditor({ auth, onChange }: AuthEditorProps) {
       {auth.kind === "apiKey" ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t("apiKeyName")}>
+            <Field id={`${baseId}-apiKeyName`} label={t("apiKeyName")}>
               <Input
+                id={`${baseId}-apiKeyName`}
                 value={auth.apiKeyName}
                 spellCheck={false}
                 autoComplete="off"
@@ -119,8 +134,9 @@ export function AuthEditor({ auth, onChange }: AuthEditorProps) {
                 onChange={(event) => set({ apiKeyName: event.target.value })}
               />
             </Field>
-            <Field label={t("apiKeyValue")}>
+            <Field id={`${baseId}-apiKeyValue`} label={t("apiKeyValue")}>
               <Input
+                id={`${baseId}-apiKeyValue`}
                 type="password"
                 value={auth.apiKeyValue}
                 autoComplete="off"

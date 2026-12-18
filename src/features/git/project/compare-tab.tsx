@@ -124,7 +124,7 @@ export function CompareTab({
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-border bg-card flex h-10 shrink-0 items-center gap-2 overflow-hidden border-b px-3 whitespace-nowrap">
         <span className="min-w-0 flex-1 truncate font-mono text-xs">{title}</span>
-        <span className="text-faint text-[11px]">
+        <span className="text-muted-foreground text-[11px]">
           {t("gitRepo.inspector.files.changedCount", { count: files.length })}
         </span>
         {error && (
@@ -141,7 +141,7 @@ export function CompareTab({
               <Loader2 className="text-muted-foreground size-4 animate-spin" />
             </div>
           ) : error ? (
-            <p className="text-destructive px-2 py-3 text-[11px] [overflow-wrap:anywhere]">
+            <p className="text-foreground px-2 py-3 text-[11px] [overflow-wrap:anywhere]">
               {t("gitRepo.diff.panel.loadError", { message: error })}
             </p>
           ) : files.length === 0 ? (
@@ -173,7 +173,7 @@ export function CompareTab({
                         {meta.mark}
                       </ChangeMark>
                       {dir && (
-                        <span dir="rtl" className="text-faint min-w-0 truncate">
+                        <span dir="rtl" className="text-muted-foreground min-w-0 truncate">
                           <bdi>{dir}/</bdi>
                         </span>
                       )}
@@ -193,7 +193,7 @@ export function CompareTab({
             </div>
           ) : diffError ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 px-6">
-              <p className="text-destructive max-w-md text-center text-sm [overflow-wrap:anywhere]">
+              <p className="text-foreground max-w-md text-center text-sm [overflow-wrap:anywhere]">
                 {t("gitRepo.diff.panel.loadError", { message: diffError })}
               </p>
               <Button variant="ghost" size="sm" onClick={() => setRevision((value) => value + 1)}>

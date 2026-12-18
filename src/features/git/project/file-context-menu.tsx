@@ -53,6 +53,8 @@ export interface FileMenuRow {
 export interface FileMenuTarget {
   point: MenuPoint;
   row: FileMenuRow;
+  /** The row control to focus when the menu closes. */
+  origin?: HTMLElement | null;
 }
 
 /** The file's full Windows path inside the working copy. */
@@ -108,6 +110,7 @@ export function FileContextMenu({
           title={target.row.path}
           items={items}
           onClose={onClose}
+          returnFocus={target.origin}
         />
       )}
       <InputDialog request={input} onClose={() => setInput(null)} />

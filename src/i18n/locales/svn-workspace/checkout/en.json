@@ -11,7 +11,8 @@
     "placeholder": "Select or type a target directory",
     "browse": "Browse",
     "dialogTitle": "Select target directory",
-    "required": "Enter a target directory."
+    "required": "Enter a target directory.",
+    "probeFailed": "Could not check whether the target directory exists; nothing was checked out."
   },
   "revision": {
     "label": "Revision",

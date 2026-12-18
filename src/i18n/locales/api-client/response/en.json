@@ -6,6 +6,8 @@
   },
   "sending": {
     "title": "Sending request…",
+    "originTitle": "Sending {{method}} · {{name}}…",
+    "cancelTarget": "Cancel {{method}} · {{name}}",
     "description": "Waiting for the server to respond."
   },
   "cancelled": {
@@ -15,6 +17,12 @@
   "error": {
     "title": "Request failed",
     "description": "The request could not be completed."
+  },
+  "origin": {
+    "from": "Response from {{method}} · {{name}}",
+    "environment": "Environment: {{name}}",
+    "returnTo": "Return to {{name}}",
+    "sendCurrent": "Send current request"
   },
   "status": {
     "label": "Status code",
@@ -29,6 +37,7 @@
   },
   "copy": {
     "body": "Copy body",
+    "bodyTruncated": "Copy received body (truncated)",
     "failed": "Could not copy to clipboard"
   },
   "body": {

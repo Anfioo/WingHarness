@@ -85,8 +85,8 @@ export function StatusBar({ className }: { className?: string }) {
             </span>
           )}
           {conflicts.length > 0 ? (
-            <span className="text-destructive flex items-center gap-1">
-              <AlertTriangle className="size-3.5" />
+            <span className="text-foreground flex items-center gap-1">
+              <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
               {t("gitRepo.shell.statusBar.conflicts", { count: conflicts.length })}
             </span>
           ) : null}
@@ -97,13 +97,13 @@ export function StatusBar({ className }: { className?: string }) {
 
       <div className="ml-auto flex items-center gap-3">
         {fetchFailures.length > 0 ? (
-          <span className="text-destructive flex items-center gap-1">
-            <AlertTriangle className="size-3.5" />
+          <span className="text-foreground flex items-center gap-1">
+            <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
             {t("gitRepo.shell.statusBar.fetchFailed", { remotes: fetchFailures.join(", ") })}
           </span>
         ) : null}
         {lastFetchAt && fetchFailures.length === 0 ? (
-          <span className="text-muted-foreground/70 truncate">
+          <span className="text-muted-foreground truncate">
             {t("gitRepo.shell.statusBar.fetched", { when: timeAgo(lastFetchAt / 1000) })}
           </span>
         ) : null}

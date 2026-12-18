@@ -731,7 +731,9 @@ function ModifyTableDialog({
             {t("database.tree.loading")}
           </>
         ) : (
-          <span className="text-destructive">{state.message}</span>
+          <span role="alert" className="text-foreground">
+            {state.message}
+          </span>
         )}
       </div>
       <div className="flex justify-end">

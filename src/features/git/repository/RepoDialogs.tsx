@@ -41,7 +41,7 @@ function Checkbox({
     <CheckboxPrimitive.Root
       checked={checked}
       onCheckedChange={(value) => onCheckedChange(value === true)}
-      className="border-border focus-visible:ring-ring/50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors outline-none focus-visible:ring-[3px]"
+      className="border-border data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground focus-visible:outline-foreground flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <CheckboxPrimitive.Indicator>
         <Check className="size-3.5" />
@@ -235,7 +235,7 @@ export function RepoDialogs() {
   return (
     <>
       <Dialog open={dialog === "createBranch"} onOpenChange={(next) => !next && closeDialog()}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("gitRepo.sidebar.dialogs.createBranch.title")}</DialogTitle>
             <DialogDescription>
@@ -276,7 +276,7 @@ export function RepoDialogs() {
       </Dialog>
 
       <Dialog open={dialog === "createTag"} onOpenChange={(next) => !next && closeDialog()}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("gitRepo.sidebar.dialogs.createTag.title")}</DialogTitle>
             <DialogDescription>
@@ -322,7 +322,7 @@ export function RepoDialogs() {
       </Dialog>
 
       <Dialog open={dialog === "createStash"} onOpenChange={(next) => !next && closeDialog()}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {stashPaths.length > 0
@@ -344,7 +344,7 @@ export function RepoDialogs() {
               {stashPaths.map((file) => (
                 <li key={file} className="flex items-baseline gap-2 font-mono text-xs">
                   <span className="truncate">{basename(file)}</span>
-                  <span className="text-muted-foreground/70 truncate">{dirname(file)}</span>
+                  <span className="text-muted-foreground truncate">{dirname(file)}</span>
                 </li>
               ))}
             </ul>
@@ -376,7 +376,7 @@ export function RepoDialogs() {
       </Dialog>
 
       <Dialog open={dialog === "rename"} onOpenChange={(next) => !next && closeDialog()}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("gitRepo.sidebar.dialogs.rename.title")}</DialogTitle>
             <DialogDescription>
@@ -406,7 +406,7 @@ export function RepoDialogs() {
 
       <Dialog open={dialog === "cherryPick"} onOpenChange={(next) => !next && closeDialog()}>
         <DialogContent
-          className="max-w-md"
+          className="sm:max-w-md"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             cherryPickRef.current?.focus();
@@ -427,7 +427,7 @@ export function RepoDialogs() {
           <ul className="border-border bg-muted/50 flex max-h-40 flex-col gap-1 overflow-y-auto rounded-md border p-2">
             {pickOids.map((oid) => (
               <li key={oid} className="flex items-baseline gap-2 font-mono text-xs">
-                <span className="text-muted-foreground/70 shrink-0">{oid.slice(0, 8)}</span>
+                <span className="text-muted-foreground shrink-0">{oid.slice(0, 8)}</span>
                 <span className="truncate">{pickSummaries[oid] ?? ""}</span>
               </li>
             ))}
@@ -437,7 +437,7 @@ export function RepoDialogs() {
               <Checkbox checked={recordOrigin} onCheckedChange={setRecordOrigin} />
               {t("gitRepo.sidebar.dialogs.cherryPick.recordOrigin")}
             </label>
-            <p className="text-muted-foreground/70 text-[11px]">
+            <p className="text-muted-foreground text-[11px]">
               {t("gitRepo.sidebar.dialogs.cherryPick.recordOriginHint")}
             </p>
           </div>

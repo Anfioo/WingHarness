@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import {
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -300,8 +301,16 @@ function TabResultView(props: {
       </div>
 
       {failure ? (
-        <div className="border-destructive/40 bg-destructive/5 text-destructive m-3 rounded-md border px-3 py-2 text-xs break-words whitespace-pre-wrap">
-          {code ? t(`database.error.${code}`, { defaultValue: failure.message }) : failure.message}
+        <div
+          role="alert"
+          className="border-destructive/40 bg-destructive/5 text-foreground m-3 flex items-start gap-2 rounded-md border px-3 py-2 text-xs"
+        >
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">
+            {code
+              ? t(`database.error.${code}`, { defaultValue: failure.message })
+              : failure.message}
+          </span>
         </div>
       ) : !result ? (
         <p className="text-muted-foreground p-3 text-xs">{t("database.console.resultsEmpty")}</p>

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { GitCommitHorizontal, GripVertical, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronUp, GitCommitHorizontal, GripVertical, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -78,6 +78,8 @@ function RebaseTodoBody({
   const [executing, setExecuting] = useState(false);
   const [draggingOid, setDraggingOid] = useState<string | null>(null);
   const [dropOid, setDropOid] = useState<string | null>(null);
+  const [announce, setAnnounce] = useState("");
+  const focusMoveRef = useRef<{ oid: string; dir: "up" | "down" } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -146,6 +148,37 @@ function RebaseTodoBody({
     });
   };
 
+  const moveBy = (oid: string, direction: -1 | 1) => {
+    const index = rows.findIndex((row) => row.commit.oid === oid);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= rows.length) return;
+    const next = [...rows];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    setRows(next);
+    setAnnounce(
+      t("gitRepo.sidebar.rebase.moved", {
+        oid: moved.commit.shortOid.slice(0, 7),
+        position: target + 1,
+        total: rows.length,
+      })
+    );
+    focusMoveRef.current = { oid, dir: direction === -1 ? "up" : "down" };
+  };
+
+  useEffect(() => {
+    const pending = focusMoveRef.current;
+    if (!pending) return;
+    focusMoveRef.current = null;
+    requestAnimationFrame(() => {
+      const row = document.querySelector(`[data-rebase-oid="${CSS.escape(pending.oid)}"]`);
+      if (!row) return;
+      const direction = row.querySelector<HTMLButtonElement>(`[data-move-dir="${pending.dir}"]`);
+      if (direction && !direction.disabled) direction.focus();
+      else row.querySelector<HTMLButtonElement>("[data-move-dir]:not([disabled])")?.focus();
+    });
+  }, [rows]);
+
   const firstKept = rows.find((row) => row.action !== "drop");
   const invalidCombine = firstKept?.action === "squash" || firstKept?.action === "fixup";
 
@@ -177,7 +210,10 @@ function RebaseTodoBody({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !executing && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
+        <span role="status" aria-live="polite" className="sr-only">
+          {announce}
+        </span>
         <DialogHeader>
           <DialogTitle>{t("gitRepo.sidebar.rebase.title")}</DialogTitle>
           <DialogDescription>
@@ -196,17 +232,18 @@ function RebaseTodoBody({
           >
             {rows.length === 0 ? (
               <div className="border-border flex min-h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-8 text-center">
-                <GitCommitHorizontal className="text-muted-foreground/70 size-6" />
+                <GitCommitHorizontal className="text-muted-foreground size-6" />
                 <p className="text-sm font-medium">{t("gitRepo.sidebar.rebase.emptyTitle")}</p>
-                <p className="text-muted-foreground/70 text-xs">
+                <p className="text-muted-foreground text-xs">
                   {t("gitRepo.sidebar.rebase.emptyDescription")}
                 </p>
               </div>
             ) : (
-              rows.map((row) => (
+              rows.map((row, rowIndex) => (
                 <div
                   key={row.commit.oid}
                   role="listitem"
+                  data-rebase-oid={row.commit.oid}
                   draggable
                   onDragStart={(event) => {
                     event.dataTransfer.setData("text/angkorgit-rebase-row", row.commit.oid);
@@ -237,13 +274,37 @@ function RebaseTodoBody({
                 >
                   <div className="flex items-center gap-2">
                     <Hint label={t("gitRepo.sidebar.rebase.dragHint")}>
-                      <span className="text-muted-foreground/70 shrink-0 cursor-grab">
+                      <span className="text-muted-foreground shrink-0 cursor-grab">
                         <GripVertical className="size-3.5" />
                       </span>
                     </Hint>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      data-move-dir="up"
+                      disabled={rowIndex === 0}
+                      aria-label={`${t("gitRepo.sidebar.rebase.moveUp")} ${row.commit.shortOid.slice(0, 7)}`}
+                      title={t("gitRepo.sidebar.rebase.moveUp")}
+                      onClick={() => moveBy(row.commit.oid, -1)}
+                    >
+                      <ChevronUp className="size-3" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      data-move-dir="down"
+                      disabled={rowIndex === rows.length - 1}
+                      aria-label={`${t("gitRepo.sidebar.rebase.moveDown")} ${row.commit.shortOid.slice(0, 7)}`}
+                      title={t("gitRepo.sidebar.rebase.moveDown")}
+                      onClick={() => moveBy(row.commit.oid, 1)}
+                    >
+                      <ChevronDown className="size-3" />
+                    </Button>
                     <Badge className="shrink-0 font-mono">{row.commit.shortOid.slice(0, 7)}</Badge>
                     <span className="min-w-0 flex-1 truncate text-sm">{row.commit.summary}</span>
-                    <span className="text-muted-foreground/70 shrink-0 text-xs">
+                    <span className="text-muted-foreground shrink-0 text-xs">
                       {row.commit.author.name}
                     </span>
                     <Select
@@ -290,7 +351,7 @@ function RebaseTodoBody({
               ))
             )}
             {invalidCombine && (
-              <p className="text-destructive mt-2 text-xs">
+              <p className="text-foreground mt-2 text-xs">
                 {t("gitRepo.sidebar.rebase.invalidCombine")}
               </p>
             )}

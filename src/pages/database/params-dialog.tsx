@@ -57,40 +57,45 @@ export function ParamsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("database.params.title")}</DialogTitle>
           <DialogDescription>{t("database.params.description")}</DialogDescription>
         </DialogHeader>
 
-        <form className="flex flex-col gap-3" onSubmit={submit}>
-          {unique.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t("database.params.empty")}</p>
-          ) : (
-            unique.map((name, index) => (
-              <div key={name} className="grid grid-cols-[minmax(0,10rem)_1fr] items-center gap-3">
-                <Label
-                  htmlFor={`database-param-${index}`}
-                  className="truncate font-mono text-xs"
-                  title={name}
+        <form className="@container flex min-h-0 flex-col gap-3" onSubmit={submit}>
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1">
+            {unique.length === 0 ? (
+              <p className="text-muted-foreground text-sm">{t("database.params.empty")}</p>
+            ) : (
+              unique.map((name, index) => (
+                <div
+                  key={name}
+                  className="grid grid-cols-1 gap-1.5 @[26rem]:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] @[26rem]:items-center @[26rem]:gap-3"
                 >
-                  {name}
-                </Label>
-                <Input
-                  id={`database-param-${index}`}
-                  autoFocus={index === 0}
-                  value={values[name] ?? ""}
-                  placeholder={t("database.params.value")}
-                  spellCheck={false}
-                  onChange={(event) =>
-                    setValues((current) => ({ ...current, [name]: event.target.value }))
-                  }
-                />
-              </div>
-            ))
-          )}
+                  <Label
+                    htmlFor={`database-param-${index}`}
+                    className="min-w-0 font-mono text-xs break-all"
+                    title={name}
+                  >
+                    {name}
+                  </Label>
+                  <Input
+                    id={`database-param-${index}`}
+                    autoFocus={index === 0}
+                    value={values[name] ?? ""}
+                    placeholder={t("database.params.value")}
+                    spellCheck={false}
+                    onChange={(event) =>
+                      setValues((current) => ({ ...current, [name]: event.target.value }))
+                    }
+                  />
+                </div>
+              ))
+            )}
+          </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("database.params.cancel")}
             </Button>

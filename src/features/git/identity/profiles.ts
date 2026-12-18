@@ -28,16 +28,21 @@ export async function applyProfileToRepo(
   if (repoState.repo?.path === repoPath) repoState.setProfileId(profile.id);
 }
 
-export async function ensureRepoProfile(repoPath: string): Promise<IdentityProfile | null> {
+export interface EnsureRepoProfileResult {
+  profile: IdentityProfile | null;
+  cancelled: boolean;
+}
+
+export async function ensureRepoProfile(repoPath: string): Promise<EnsureRepoProfileResult> {
   const { profiles } = useIdentity.getState();
-  if (profiles.length === 0) return null;
+  if (profiles.length === 0) return { profile: null, cancelled: false };
   const repoState = useRepo.getState();
   const assignedId =
     (repoState.repo?.path === repoPath ? repoState.profileId : null) ??
     ((await configGet("git.profile", repoPath)) as string | null);
   if (assignedId) {
     const assigned = profiles.find((profile) => profile.id === assignedId);
-    if (assigned) return assigned;
+    if (assigned) return { profile: assigned, cancelled: false };
   }
   if (profiles.length === 1) {
     const [repoEmail, globalEmail] = await Promise.all([
@@ -46,9 +51,10 @@ export async function ensureRepoProfile(repoPath: string): Promise<IdentityProfi
     ]);
     const manualIdentity = repoEmail !== null && repoEmail !== globalEmail;
     await applyProfileToRepo(repoPath, profiles[0], { preserveIdentity: manualIdentity });
-    return profiles[0];
+    return { profile: profiles[0], cancelled: false };
   }
   const chosen = await pickProfile(basename(repoPath));
-  if (chosen) await applyProfileToRepo(repoPath, chosen);
-  return chosen;
+  if (!chosen) return { profile: null, cancelled: true };
+  await applyProfileToRepo(repoPath, chosen);
+  return { profile: chosen, cancelled: false };
 }

@@ -85,7 +85,7 @@ function TreeLevel<T>({
             />
             <Folder className="size-3 shrink-0" />
             <span className="min-w-0 flex-1 truncate text-left font-medium">{child.name}</span>
-            <span className="text-faint text-[10px]">{child.count}</span>
+            <span className="text-muted-foreground text-[10px]">{child.count}</span>
           </button>
           {!collapsed.has(child.path) && (
             <TreeLevel
@@ -161,12 +161,21 @@ export function treeIndent(depth: number): number {
   return 8 + depth * 14 + 14;
 }
 
+function collectVisible<T>(folder: TreeFolder<T>, collapsed: Set<string>, out: T[]): void {
+  for (const child of folder.folders) {
+    if (collapsed.has(child.path)) continue;
+    collectVisible(child, collapsed, out);
+  }
+  for (const file of folder.files) out.push(file);
+}
+
 export function FileTree<T>({
   items,
   pathOf,
   renderFile,
   fold,
   onFoldState,
+  onVisibleChange,
   defaultCollapsed,
 }: {
   items: T[];
@@ -174,6 +183,7 @@ export function FileTree<T>({
   renderFile: (item: T, depth: number) => React.ReactNode;
   fold?: FileTreeFold;
   onFoldState?: (state: FileTreeFoldState) => void;
+  onVisibleChange?: (visible: T[]) => void;
   defaultCollapsed?: (folderPath: string) => boolean;
 }) {
   const root = useMemo(() => buildFileTree(items, pathOf), [items, pathOf]);
@@ -188,10 +198,21 @@ export function FileTree<T>({
   }, [fold, paths]);
 
   const report = useRef(onFoldState);
+  const reportVisible = useRef(onVisibleChange);
+  const visible = useMemo(() => {
+    const out: T[] = [];
+    collectVisible(root, collapsed, out);
+    return out;
+  }, [root, collapsed]);
 
   useEffect(() => {
     report.current = onFoldState;
-  }, [onFoldState]);
+    reportVisible.current = onVisibleChange;
+  }, [onFoldState, onVisibleChange]);
+
+  useEffect(() => {
+    reportVisible.current?.(visible);
+  }, [visible]);
 
   useEffect(() => {
     report.current?.({

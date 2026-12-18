@@ -1,10 +1,15 @@
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowDownToLine, Ban, Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, Ban, Loader2, RotateCcw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { EmptyPane } from "@/components/api-client/empty-pane";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useApiClient } from "@/features/api-client/store";
+import {
+  findRequestInTree,
+  isSendOriginCurrent,
+  pickEnvironment,
+  useApiClient,
+} from "@/features/api-client/store";
 import { BodyView, RawView, bodyClipboardText } from "./body-view";
 import { CopyButton } from "./copy-button";
 import { HeadersView } from "./headers-view";
@@ -12,35 +17,106 @@ import { StatusLine } from "./status-line";
 
 /**
  * The response viewer: the right column of the workspace. It reads the store's
- * `sendState` and renders the matching slice — an idle/sending/cancelled/error
- * notice, or, once a response arrives, the status line plus the
- * Body/Headers/Raw tabs. Sending and cancelling are owned by the request pane;
- * this pane only displays their outcome (and offers a retry when a request
- * failed or was cancelled).
+ * `sendState` and its `sendOrigin` provenance and renders the matching slice —
+ * an idle/sending/cancelled/error notice, or, once a response arrives, the
+ * status line plus the Body/Headers/Raw tabs. Retry is only offered while the
+ * origin still matches the visible draft and environment; otherwise the origin
+ * is named and the user can return to it or send the current draft explicitly.
  */
 export function ResponsePane(): ReactNode {
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.response" });
   const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
   const sendState = useApiClient((state) => state.sendState);
+  const sendOrigin = useApiClient((state) => state.sendOrigin);
+  const draft = useApiClient((state) => state.draft);
+  const tree = useApiClient((state) => state.tree);
+  const activeEnvironmentId = useApiClient((state) => state.activeEnvironmentId);
+  const draftVersions = useApiClient((state) => state.draftVersions);
+  const environmentVersion = useApiClient((state) => state.environmentVersion);
   const send = useApiClient((state) => state.send);
+  const cancel = useApiClient((state) => state.cancel);
+  const selectRequest = useApiClient((state) => state.selectRequest);
 
   const [tab, setTab] = useState("body");
 
   const { status, response, errorMessage } = sendState;
+  const activeEnvironment = pickEnvironment(tree, activeEnvironmentId);
+  const originCurrent = isSendOriginCurrent(
+    sendOrigin,
+    draft,
+    draftVersions,
+    activeEnvironment,
+    environmentVersion
+  );
+  const originMethod = sendOrigin ? sendOrigin.method.trim().toUpperCase() || "—" : "";
+  const originName = sendOrigin?.requestName ?? "";
+  const originExists =
+    sendOrigin !== null && tree !== null && findRequestInTree(tree, sendOrigin.requestId) !== null;
+  const showReturn = sendOrigin !== null && originExists && draft?.id !== sendOrigin.requestId;
 
-  const retry = (
+  const retry = originCurrent ? (
     <Button type="button" variant="secondary" size="sm" onClick={() => void send()}>
       <RotateCcw />
       {tCommon("actions.retry")}
     </Button>
-  );
+  ) : null;
+
+  const originNotice =
+    sendOrigin && !originCurrent ? (
+      <div className="border-border bg-muted/40 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1.5 text-[11px]">
+        <span
+          className="text-foreground min-w-0 flex-1 break-words"
+          title={
+            sendOrigin.environmentName
+              ? t("origin.environment", { name: sendOrigin.environmentName })
+              : undefined
+          }
+        >
+          {t("origin.from", { method: originMethod, name: originName })}
+        </span>
+        {showReturn ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => selectRequest(sendOrigin.requestId)}
+          >
+            {t("origin.returnTo", { name: sendOrigin.requestName })}
+          </Button>
+        ) : null}
+        {draft ? (
+          <Button type="button" variant="secondary" size="xs" onClick={() => void send()}>
+            {t("origin.sendCurrent")}
+          </Button>
+        ) : null}
+      </div>
+    ) : null;
 
   if (status === "sending") {
+    const cancelLabel = sendOrigin
+      ? t("sending.cancelTarget", { method: originMethod, name: originName })
+      : tCommon("actions.cancel");
     return (
       <EmptyPane
         icon={<Loader2 className="size-5 animate-spin" />}
-        title={t("sending.title")}
+        title={
+          sendOrigin
+            ? t("sending.originTitle", { method: originMethod, name: originName })
+            : t("sending.title")
+        }
         description={t("sending.description")}
+        action={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            title={cancelLabel}
+            onClick={() => void cancel()}
+          >
+            <X />
+            <span className="max-w-40 truncate">{cancelLabel}</span>
+          </Button>
+        }
         className="flex-1"
       />
     );
@@ -48,32 +124,38 @@ export function ResponsePane(): ReactNode {
 
   if (status === "cancelled") {
     return (
-      <EmptyPane
-        icon={<Ban className="size-5" />}
-        title={t("cancelled.title")}
-        description={t("cancelled.description")}
-        action={retry}
-        className="flex-1"
-      />
+      <div className="flex h-full min-h-0 flex-col">
+        {originNotice}
+        <EmptyPane
+          icon={<Ban className="size-5" />}
+          title={t("cancelled.title")}
+          description={t("cancelled.description")}
+          action={retry}
+          className="flex-1"
+        />
+      </div>
     );
   }
 
   if (status === "error") {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-        <span
-          aria-hidden
-          className="bg-destructive/10 text-destructive flex size-10 shrink-0 items-center justify-center rounded-full"
-        >
-          <AlertTriangle className="size-5" />
-        </span>
-        <div className="max-w-xs">
-          <p className="text-sm font-medium">{t("error.title")}</p>
-          <p className="text-muted-foreground mt-1 text-xs break-words">
-            {errorMessage ?? t("error.description")}
-          </p>
+      <div className="flex h-full min-h-0 flex-col">
+        {originNotice}
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+          <span
+            aria-hidden
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400"
+          >
+            <AlertTriangle className="size-5" />
+          </span>
+          <div className="max-w-xs">
+            <p className="text-sm font-medium">{t("error.title")}</p>
+            <p className="text-muted-foreground mt-1 text-xs break-words">
+              {errorMessage ?? t("error.description")}
+            </p>
+          </div>
+          {retry}
         </div>
-        {retry}
       </div>
     );
   }
@@ -91,17 +173,24 @@ export function ResponsePane(): ReactNode {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {originNotice}
       <StatusLine response={response} />
 
       <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
         <div className="flex shrink-0 items-center justify-between gap-2 px-3 pt-2">
-          <TabsList className="h-8">
-            <TabsTrigger value="body">{t("tabs.body")}</TabsTrigger>
-            <TabsTrigger value="headers">{t("tabs.headers")}</TabsTrigger>
-            <TabsTrigger value="raw">{t("tabs.raw")}</TabsTrigger>
-          </TabsList>
+          <div className="min-w-0 overflow-x-auto p-0.5">
+            <TabsList className="h-8 w-max">
+              <TabsTrigger value="body">{t("tabs.body")}</TabsTrigger>
+              <TabsTrigger value="headers">{t("tabs.headers")}</TabsTrigger>
+              <TabsTrigger value="raw">{t("tabs.raw")}</TabsTrigger>
+            </TabsList>
+          </div>
           {tab === "headers" ? null : (
-            <CopyButton text={bodyClipboardText(response)} label={t("copy.body")} />
+            <CopyButton
+              text={bodyClipboardText(response)}
+              label={response.truncated ? t("copy.bodyTruncated") : t("copy.body")}
+              className="text-muted-foreground shrink-0"
+            />
           )}
         </div>
 

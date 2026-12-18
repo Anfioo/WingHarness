@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   Archive,
   ArchiveRestore,
   ArrowDownToLine,
@@ -57,8 +58,10 @@ import { useShortcuts } from "@/features/git/diff/use-shortcuts";
 import {
   AUTHOR_COL_WIDTH,
   CommitRow,
+  DATE_COL_WIDTH,
   GUTTER_GAP,
   GraphTailDefs,
+  HASH_COL_WIDTH,
   REF_COL_WIDTH,
   ROW_HEIGHT,
   gutterWidthFor,
@@ -134,7 +137,10 @@ export function CommitGraph() {
   const graphTail = useUi((s) => s.graphTail);
   const setGraphTail = useUi((s) => s.setGraphTail);
   const setGraphColumn = useUi((s) => s.setGraphColumn);
+  const sectionRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [availableWidth, setAvailableWidth] = useState(0);
+  const [activeRowOid, setActiveRowOid] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [refMenu, setRefMenu] = useState<RefMenuState | null>(null);
   const [refMenuFf, setRefMenuFf] = useState<boolean | null>(null);
@@ -166,9 +172,44 @@ export function CommitGraph() {
   }, [path, refMenuSource]);
 
   const graphFocusSeq = useUi((s) => s.graphFocusSeq);
+
+  const activeOid = useMemo(() => {
+    if (activeRowOid && commits.some((commit) => commit.oid === activeRowOid)) return activeRowOid;
+    if (selectedOid && commits.some((commit) => commit.oid === selectedOid)) return selectedOid;
+    return commits[0]?.oid ?? null;
+  }, [activeRowOid, commits, selectedOid]);
+  const activeOidRef = useRef(activeOid);
+  activeOidRef.current = activeOid;
+
+  const focusRow = useCallback((oid: string | null) => {
+    const root = scrollRef.current;
+    if (!root) return;
+    const tryFocus = (targetOid: string | null) => {
+      if (!targetOid) return false;
+      const row = root.querySelector<HTMLElement>(`[data-graph-row="${targetOid}"]`);
+      if (!row) return false;
+      row.focus();
+      return true;
+    };
+    if (tryFocus(oid)) return;
+    requestAnimationFrame(() => {
+      if (!tryFocus(oid) && oid !== activeOidRef.current) tryFocus(activeOidRef.current);
+    });
+  }, []);
+
   useEffect(() => {
-    if (graphFocusSeq > 0) scrollRef.current?.focus();
-  }, [graphFocusSeq]);
+    if (graphFocusSeq > 0) focusRow(activeOidRef.current);
+  }, [graphFocusSeq, focusRow]);
+
+  useLayoutEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const measure = () => setAvailableWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const worktreeBranches = useMemo(() => {
     const map = new Map<string, string>();
@@ -227,9 +268,65 @@ export function CommitGraph() {
   const gutterWidth = gutterWidthFor(maxLane, laneWidth);
   const filtersActive = Boolean(filters.branch);
 
+  const { visibleColumns, refsWidth, minWidth } = useMemo(() => {
+    const columns = { ...graphColumns };
+    if (availableWidth <= 0) {
+      return { visibleColumns: columns, refsWidth: REF_COL_WIDTH, minWidth: 0 };
+    }
+    const PAD = 20;
+    const GAP = 8;
+    const MESSAGE_MIN = 150;
+    const needed = (cols: typeof columns, refs: number) => {
+      let width = PAD + gutterWidth + GUTTER_GAP;
+      const cells =
+        1 +
+        (cols.refs ? 1 : 0) +
+        (cols.message ? 1 : 0) +
+        (cols.author ? 1 : 0) +
+        (cols.hash ? 1 : 0) +
+        (cols.date ? 1 : 0);
+      if (cols.refs) width += refs;
+      if (cols.message) width += MESSAGE_MIN;
+      if (cols.author) width += AUTHOR_COL_WIDTH;
+      if (cols.hash) width += HASH_COL_WIDTH;
+      if (cols.date) width += DATE_COL_WIDTH;
+      return width + Math.max(0, cells - 1) * GAP;
+    };
+    for (const key of ["author", "date", "hash"] as const) {
+      if (!columns[key]) continue;
+      if (needed(columns, REF_COL_WIDTH) <= availableWidth) break;
+      columns[key] = false;
+    }
+    let width = REF_COL_WIDTH;
+    if (columns.refs) {
+      const withoutRefs = needed({ ...columns, refs: false }, 0);
+      const budget = availableWidth - withoutRefs - GAP;
+      width = Math.max(72, Math.min(REF_COL_WIDTH, budget));
+    }
+    return { visibleColumns: columns, refsWidth: width, minWidth: needed(columns, width) };
+  }, [graphColumns, availableWidth, gutterWidth]);
+
+  const graphScopeActive = useCallback((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing) return false;
+    const ui = useUi.getState();
+    if (ui.paletteOpen || ui.dialog || ui.conflictFile || ui.centerEditor) return false;
+    const target = event.target as HTMLElement | null;
+    if (
+      target?.closest(
+        "input, textarea, select, [contenteditable='true'], .xterm, [role='menu'], [role='dialog'], [role='listbox'], [role='scrollbar']"
+      )
+    )
+      return false;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body) {
+      return !!sectionRef.current?.contains(active);
+    }
+    return true;
+  }, []);
+
   const moveSelection = useCallback(
     (step: number) => {
-      if (commits.length === 0) return;
+      if (commits.length === 0) return false;
       const ui = useUi.getState();
       if (
         ui.centerDiff ||
@@ -239,39 +336,66 @@ export function CommitGraph() {
         ui.dialog ||
         ui.conflictFile
       )
-        return;
+        return false;
       const currentIndex = selectedOid
         ? commits.findIndex((commit) => commit.oid === selectedOid)
-        : -1;
+        : activeOid
+          ? commits.findIndex((commit) => commit.oid === activeOid)
+          : -1;
       let nextIndex: number;
       if (step === Number.POSITIVE_INFINITY) nextIndex = commits.length - 1;
       else if (step === Number.NEGATIVE_INFINITY) nextIndex = 0;
       else nextIndex = Math.min(Math.max(currentIndex + step, 0), commits.length - 1);
-      if (nextIndex === currentIndex) return;
+      if (nextIndex === currentIndex) return false;
       const target = commits[nextIndex];
-      if (!target) return;
+      if (!target) return false;
+      setActiveRowOid(target.oid);
       select(target.oid);
       virtualizer.scrollToIndex(nextIndex, { align: "auto" });
+      requestAnimationFrame(() => focusRow(target.oid));
+      return true;
     },
-    [commits, selectedOid, select, virtualizer]
+    [commits, selectedOid, activeOid, select, virtualizer, focusRow]
   );
 
   const keyNav = useMemo(
     () => [
-      { combo: "arrowdown", handler: () => moveSelection(1) },
-      { combo: "arrowup", handler: () => moveSelection(-1) },
-      { combo: "home", handler: () => moveSelection(Number.NEGATIVE_INFINITY) },
-      { combo: "end", handler: () => moveSelection(Number.POSITIVE_INFINITY) },
+      {
+        combo: "arrowdown",
+        handler: (event: KeyboardEvent) => graphScopeActive(event) && moveSelection(1),
+      },
+      {
+        combo: "arrowup",
+        handler: (event: KeyboardEvent) => graphScopeActive(event) && moveSelection(-1),
+      },
+      {
+        combo: "home",
+        handler: (event: KeyboardEvent) =>
+          graphScopeActive(event) && moveSelection(Number.NEGATIVE_INFINITY),
+      },
+      {
+        combo: "end",
+        handler: (event: KeyboardEvent) =>
+          graphScopeActive(event) && moveSelection(Number.POSITIVE_INFINITY),
+      },
       {
         combo: "arrowright",
-        handler: () => useUi.getState().focusInspector(),
+        handler: (event: KeyboardEvent) => {
+          if (!graphScopeActive(event)) return false;
+          useUi.getState().focusInspector();
+          return true;
+        },
       },
       {
         combo: "mod+f",
-        handler: () => searchInputRef.current?.select(),
+        handler: (event: KeyboardEvent) => {
+          if (!graphScopeActive(event)) return false;
+          searchInputRef.current?.select();
+          return true;
+        },
       },
     ],
-    [moveSelection]
+    [moveSelection, graphScopeActive]
   );
 
   useShortcuts(keyNav);
@@ -322,7 +446,8 @@ export function CommitGraph() {
     "origin";
 
   const pushBranch = async (branch: string) => {
-    await ensureRepoProfile(path);
+    const profile = await ensureRepoProfile(path);
+    if (profile.cancelled) return;
     await act(t("gitRepo.graph.actions.push", { name: branch }), () =>
       remotePush(path, pushRemoteFor(branch), branch, false, false, true)
     );
@@ -342,9 +467,19 @@ export function CommitGraph() {
   };
 
   const onRowSelect = (oid: string, event: React.MouseEvent) => {
+    setActiveRowOid(oid);
     if (event.shiftKey) rangeSelect(oid);
     else if (event.metaKey || event.ctrlKey) toggleSelect(oid);
     else select(oid);
+  };
+
+  const onRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, commit: CommitInfo) => {
+    if (!(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) return;
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const stashRef = commit.refs.find((ref) => ref.kind === "stash");
+    if (stashRef) setRefMenu({ x: rect.left + 24, y: rect.bottom, ref: stashRef, commit });
+    else setMenu({ x: rect.left + 24, y: rect.bottom, commit });
   };
 
   const multiSelection = useMemo(() => {
@@ -473,13 +608,14 @@ export function CommitGraph() {
 
   return (
     <section
+      ref={sectionRef}
       className="bg-background relative flex h-full flex-col"
       aria-label={t("gitRepo.graph.list.historyAria")}
     >
       <GraphTailDefs />
       <div className="border-border bg-card flex shrink-0 items-center gap-2 border-b px-3 py-2">
         <div className="relative w-64">
-          <Search className="text-faint absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+          <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
           <Input
             ref={searchInputRef}
             value={searchDraft}
@@ -491,9 +627,12 @@ export function CommitGraph() {
         </div>
         {find &&
           (find.loading && find.matches.length === 0 ? (
-            <Loader2 className="text-faint size-3.5 animate-spin" />
+            <Loader2 className="text-muted-foreground size-3.5 animate-spin" />
           ) : find.matches.length === 0 ? (
-            <span className="text-danger text-xs">{t("gitRepo.graph.toolbar.noMatches")}</span>
+            <span className="text-foreground flex items-center gap-1 text-xs">
+              <AlertTriangle className="size-3 shrink-0 text-red-600 dark:text-red-400" />
+              {t("gitRepo.graph.toolbar.noMatches")}
+            </span>
           ) : (
             <span
               className="border-border bg-muted/60 flex items-center gap-0.5 rounded-md border px-1"
@@ -545,7 +684,7 @@ export function CommitGraph() {
             </span>
           ))}
         <div className="relative w-44">
-          <User className="text-faint absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+          <User className="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
           <Input
             value={authorDraft}
             onChange={(e) => setAuthorDraft(e.target.value)}
@@ -566,7 +705,7 @@ export function CommitGraph() {
             </button>
           </span>
         )}
-        <div className="text-faint ml-auto flex items-center gap-2 text-xs">
+        <div className="text-muted-foreground ml-auto flex items-center gap-2 text-xs tabular-nums">
           {loading && <Loader2 className="size-3.5 animate-spin" />}
           <span>
             {hasMore
@@ -617,148 +756,183 @@ export function CommitGraph() {
         </div>
       </div>
 
-      <div
-        className={cn(
-          "border-border bg-card text-faint flex h-6 shrink-0 items-center gap-2 border-b pr-4 text-[10px] font-semibold tracking-wide uppercase select-none",
-          graphColumns.refs ? "pl-1" : "pl-4"
-        )}
-        aria-hidden
-      >
-        {graphColumns.refs && (
-          <span className="-mr-2 shrink-0 truncate" style={{ width: REF_COL_WIDTH }}>
-            {t("gitRepo.graph.header.refs")}
-          </span>
-        )}
-        <span className="shrink-0 truncate" style={{ width: gutterWidth, marginRight: GUTTER_GAP }}>
-          {t("gitRepo.graph.header.graph")}
-        </span>
-        {graphColumns.message && (
-          <span className="min-w-0 flex-1 truncate">{t("gitRepo.graph.header.message")}</span>
-        )}
-        {graphColumns.author && (
-          <span className="shrink-0 truncate" style={{ width: AUTHOR_COL_WIDTH }}>
-            {t("gitRepo.graph.header.author")}
-          </span>
-        )}
-        {graphColumns.hash && (
-          <span className={cn("w-14 shrink-0", graphColumns.message ? "text-right" : "text-left")}>
-            {t("gitRepo.graph.header.hash")}
-          </span>
-        )}
-        {graphColumns.date && (
-          <span
-            className={cn("w-[4.5rem] shrink-0", graphColumns.message ? "text-right" : "text-left")}
+      <div className="flex min-h-0 flex-1 flex-col overflow-x-auto">
+        <div
+          className="flex min-h-0 flex-1 flex-col"
+          style={minWidth > 0 ? { minWidth } : undefined}
+        >
+          <div
+            className={cn(
+              "border-border bg-card text-muted-foreground flex h-6 shrink-0 items-center gap-2 border-b pr-4 text-[10px] font-semibold tracking-wide uppercase select-none",
+              visibleColumns.refs ? "pl-1" : "pl-4"
+            )}
+            aria-hidden
           >
-            {t("gitRepo.graph.header.date")}
-          </span>
-        )}
-        {!graphColumns.message && <span className="min-w-0 flex-1" />}
-      </div>
-      <div
-        ref={scrollRef}
-        tabIndex={-1}
-        className="min-h-0 flex-1 overflow-y-auto outline-none"
-        role="table"
-        aria-label={t("gitRepo.graph.list.tableAria")}
-      >
-        <WipRow gutterWidth={gutterWidth} showRefs={graphColumns.refs} />
-        {rows.length === 0 && !loading ? (
-          error ? (
-            <div className="text-danger flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-sm">
-              <span className="[overflow-wrap:anywhere]">
-                {t("gitRepo.graph.list.loadFailed", { error })}
+            {visibleColumns.refs && (
+              <span className="-mr-2 shrink-0 truncate" style={{ width: refsWidth }}>
+                {t("gitRepo.graph.header.refs")}
               </span>
-              <Button variant="ghost" size="sm" onClick={() => void reload(path)}>
-                {t("gitRepo.graph.list.retry")}
-              </Button>
-            </div>
-          ) : (
-            <PaneEmpty
-              icon={filtersActive ? <Filter /> : <GitCommitHorizontal />}
-              title={
-                filtersActive
-                  ? t("gitRepo.graph.list.noMatchingCommits")
-                  : t("gitRepo.graph.list.noCommitsYet")
-              }
-              hint={
-                filtersActive
-                  ? t("gitRepo.graph.list.noMatchingCommitsHint")
-                  : t("gitRepo.graph.list.noCommitsYetHint")
-              }
+            )}
+            <span
+              className="shrink-0 truncate"
+              style={{ width: gutterWidth, marginRight: GUTTER_GAP }}
             >
-              {filtersActive ? (
-                <Button variant="ghost" size="sm" onClick={() => setFilters(path, { branch: "" })}>
-                  {t("gitRepo.graph.list.clearFilters")}
-                </Button>
-              ) : null}
-            </PaneEmpty>
-          )
-        ) : (
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-            {items.map((item) => {
-              const row = rows[item.index];
-              const commit = commits[item.index];
-              if (!row || !commit) return null;
-              return (
-                <div
-                  key={commit.oid}
-                  className={cn(
-                    locatedOid === commit.oid
-                      ? "animate-locate bg-primary/10 rounded-md shadow-[inset_3px_0_0_hsl(var(--primary))]"
-                      : matchOids.has(commit.oid) &&
-                          "shadow-[inset_2px_0_0_hsl(var(--primary)/0.45)]"
-                  )}
-                  data-search-match={
-                    matchOids.has(commit.oid)
-                      ? locatedOid === commit.oid
-                        ? "active"
-                        : "true"
-                      : undefined
-                  }
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: item.size,
-                    transform: `translateY(${item.start}px)`,
-                  }}
-                >
-                  <CommitRow
-                    commit={commit}
-                    row={row}
-                    gutterWidth={gutterWidth}
-                    selected={selectedOid === commit.oid || selectedOids.includes(commit.oid)}
-                    laneWidth={laneWidth}
-                    columns={graphColumns}
-                    showTail={graphTail}
-                    headBranch={headBranch}
-                    worktrees={worktreeBranches}
-                    resettableBranches={localBranchNames}
-                    onSelect={onRowSelect}
-                    onContextMenu={onContextMenu}
-                    onCheckoutRef={checkoutRef}
-                    onRefMenu={onRefMenu}
-                    onResetToRemote={resetToRemote}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {error && rows.length > 0 && !loading && (
-          <div className="text-danger flex items-center justify-center gap-2 px-3 py-2 text-xs">
-            <span className="[overflow-wrap:anywhere]">
-              {t("gitRepo.graph.list.loadMoreFailed", { error })}
+              {t("gitRepo.graph.header.graph")}
             </span>
-            <button
-              className="shrink-0 underline underline-offset-2"
-              onClick={() => void reload(path)}
-            >
-              {t("gitRepo.graph.list.retry")}
-            </button>
+            {visibleColumns.message && (
+              <span className="min-w-0 flex-1 truncate">{t("gitRepo.graph.header.message")}</span>
+            )}
+            {visibleColumns.author && (
+              <span className="shrink-0 truncate" style={{ width: AUTHOR_COL_WIDTH }}>
+                {t("gitRepo.graph.header.author")}
+              </span>
+            )}
+            {visibleColumns.hash && (
+              <span
+                className={cn("shrink-0", visibleColumns.message ? "text-right" : "text-left")}
+                style={{ width: HASH_COL_WIDTH }}
+              >
+                {t("gitRepo.graph.header.hash")}
+              </span>
+            )}
+            {visibleColumns.date && (
+              <span
+                className={cn("shrink-0", visibleColumns.message ? "text-right" : "text-left")}
+                style={{ width: DATE_COL_WIDTH }}
+              >
+                {t("gitRepo.graph.header.date")}
+              </span>
+            )}
+            {!visibleColumns.message && <span className="min-w-0 flex-1" />}
           </div>
-        )}
+          <div
+            ref={scrollRef}
+            tabIndex={-1}
+            className="min-h-0 flex-1 overflow-y-auto outline-none"
+          >
+            <WipRow
+              gutterWidth={gutterWidth}
+              showRefs={visibleColumns.refs}
+              refsWidth={refsWidth}
+            />
+            {rows.length === 0 && !loading ? (
+              error ? (
+                <div className="text-foreground flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-sm">
+                  <span className="flex items-start gap-1.5">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+                    <span className="min-w-0 [overflow-wrap:anywhere] break-words">
+                      {t("gitRepo.graph.list.loadFailed", { error })}
+                    </span>
+                  </span>
+                  <Button variant="ghost" size="sm" onClick={() => void reload(path)}>
+                    {t("gitRepo.graph.list.retry")}
+                  </Button>
+                </div>
+              ) : (
+                <PaneEmpty
+                  icon={filtersActive ? <Filter /> : <GitCommitHorizontal />}
+                  title={
+                    filtersActive
+                      ? t("gitRepo.graph.list.noMatchingCommits")
+                      : t("gitRepo.graph.list.noCommitsYet")
+                  }
+                  hint={
+                    filtersActive
+                      ? t("gitRepo.graph.list.noMatchingCommitsHint")
+                      : t("gitRepo.graph.list.noCommitsYetHint")
+                  }
+                >
+                  {filtersActive ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setFilters(path, { branch: "" })}
+                    >
+                      {t("gitRepo.graph.list.clearFilters")}
+                    </Button>
+                  ) : null}
+                </PaneEmpty>
+              )
+            ) : (
+              <div
+                role="grid"
+                aria-label={t("gitRepo.graph.list.tableAria")}
+                aria-rowcount={commits.length}
+                style={{ height: virtualizer.getTotalSize(), position: "relative" }}
+              >
+                {items.map((item) => {
+                  const row = rows[item.index];
+                  const commit = commits[item.index];
+                  if (!row || !commit) return null;
+                  return (
+                    <div
+                      key={commit.oid}
+                      role="presentation"
+                      className={cn(
+                        locatedOid === commit.oid
+                          ? "animate-locate bg-primary/10 outline-primary/60 rounded-md shadow-[inset_3px_0_0_var(--primary)] outline outline-1 -outline-offset-1"
+                          : matchOids.has(commit.oid) &&
+                              "shadow-[inset_2px_0_0_color-mix(in_oklab,var(--primary)_60%,transparent)]"
+                      )}
+                      data-search-match={
+                        matchOids.has(commit.oid)
+                          ? locatedOid === commit.oid
+                            ? "active"
+                            : "true"
+                          : undefined
+                      }
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        height: item.size,
+                        transform: `translateY(${item.start}px)`,
+                      }}
+                    >
+                      <CommitRow
+                        commit={commit}
+                        row={row}
+                        gutterWidth={gutterWidth}
+                        selected={selectedOid === commit.oid || selectedOids.includes(commit.oid)}
+                        active={activeOid === commit.oid}
+                        refsWidth={refsWidth}
+                        rowIndex={item.index + 1}
+                        onFocus={setActiveRowOid}
+                        onRowKeyDown={onRowKeyDown}
+                        laneWidth={laneWidth}
+                        columns={visibleColumns}
+                        showTail={graphTail}
+                        headBranch={headBranch}
+                        worktrees={worktreeBranches}
+                        resettableBranches={localBranchNames}
+                        onSelect={onRowSelect}
+                        onContextMenu={onContextMenu}
+                        onCheckoutRef={checkoutRef}
+                        onRefMenu={onRefMenu}
+                        onResetToRemote={resetToRemote}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {error && rows.length > 0 && !loading && (
+              <div className="text-foreground flex items-center justify-center gap-2 px-3 py-2 text-xs">
+                <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="min-w-0 [overflow-wrap:anywhere] break-words">
+                  {t("gitRepo.graph.list.loadMoreFailed", { error })}
+                </span>
+                <button
+                  className="shrink-0 underline underline-offset-2"
+                  onClick={() => void reload(path)}
+                >
+                  {t("gitRepo.graph.list.retry")}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {refMenu && (
@@ -766,7 +940,14 @@ export function CommitGraph() {
           <DropdownMenuTrigger asChild>
             <span style={{ position: "fixed", left: refMenu.x, top: refMenu.y }} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" side="bottom">
+          <DropdownMenuContent
+            align="start"
+            side="bottom"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              focusRow(refMenu.commit.oid);
+            }}
+          >
             <DropdownMenuLabel
               className={cn(
                 "max-w-64 truncate",
@@ -910,7 +1091,14 @@ export function CommitGraph() {
           <DropdownMenuTrigger asChild>
             <span style={{ position: "fixed", left: menu.x, top: menu.y }} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" side="bottom">
+          <DropdownMenuContent
+            align="start"
+            side="bottom"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              focusRow(menu.commit.oid);
+            }}
+          >
             <DropdownMenuLabel className="font-mono">{menu.commit.shortOid}</DropdownMenuLabel>
             <DropdownMenuItem
               onClick={() =>

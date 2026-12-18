@@ -12,9 +12,11 @@
   "emptyHint": "该文件没有可显示的行。",
   "copyPath": "复制路径",
   "reveal": "在资源管理器中显示",
-  "copyRevision": "复制版本号",
+  "copyRevisionOf": "复制版本号 r{{revision}}",
   "copyAuthor": "复制作者",
   "openDiff": "查看该版本的差异",
+  "viewFullLine": "查看完整行",
+  "fullLineTitle": "第 {{line}} 行 · r{{revision}}",
   "toast": {
     "pathCopied": "路径已复制",
     "revisionCopied": "版本号已复制",

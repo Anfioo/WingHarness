@@ -117,7 +117,7 @@ function Hint({
 
 function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="border-border bg-muted text-muted-foreground rounded border px-1 font-mono text-[10px] leading-4">
+    <kbd className="border-border bg-muted text-foreground rounded border px-1 font-mono text-[10px] leading-4">
       {children}
     </kbd>
   );
@@ -159,7 +159,7 @@ function Checkbox({
         onCheckedChange?.(!checked);
       }}
       className={cn(
-        "border-input focus-visible:ring-ring/50 inline-flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "border-input focus-visible:outline-foreground inline-flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
         checked
           ? "border-primary bg-primary text-primary-foreground"
           : "hover:border-primary/60 bg-transparent",
@@ -218,6 +218,7 @@ const FileRow = memo(function FileRow({
   file,
   staged,
   selected,
+  active,
   onClick,
   onPrimary,
   onDiscard,
@@ -228,6 +229,7 @@ const FileRow = memo(function FileRow({
   file: FileStatus;
   staged: boolean;
   selected: boolean;
+  active?: boolean;
   onClick: (file: FileStatus, staged: boolean, event: ReactMouseEvent) => void;
   onPrimary: (file: FileStatus, staged: boolean) => void;
   onDiscard?: (file: FileStatus) => void;
@@ -241,10 +243,13 @@ const FileRow = memo(function FileRow({
   const row = (
     <div
       data-selected-file-row={selected || undefined}
+      data-active-file-row={active || undefined}
+      data-file-path={file.path}
       title={treeMode ? file.path : undefined}
       className={cn(
         "group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors",
-        selected ? "bg-primary/10" : "hover:bg-muted"
+        selected ? "bg-primary/10" : "hover:bg-muted",
+        active && "ring-primary/60 ring-1 ring-inset"
       )}
       style={indent !== undefined ? { paddingLeft: indent } : undefined}
       onClick={(event) => onClick(file, staged, event)}
@@ -276,7 +281,7 @@ const FileRow = memo(function FileRow({
             onDiscard(file);
           }}
         >
-          <Trash2 className="text-destructive size-3" />
+          <Trash2 className="size-3 text-red-600 dark:text-red-400" />
         </Button>
       )}
     </div>
@@ -404,6 +409,11 @@ export function WorkingCopyPanel() {
     staged: boolean;
   } | null>(null);
   const [multi, setMulti] = useState<{ staged: boolean; paths: string[] } | null>(null);
+  const [allVisibleEntries, setAllVisibleEntries] = useState<AllFilesEntry<FileStatus>[] | null>(
+    null
+  );
+  const [unstagedVisible, setUnstagedVisible] = useState<FileStatus[] | null>(null);
+  const [stagedVisible, setStagedVisible] = useState<FileStatus[] | null>(null);
   const [fileQuery, setFileQuery] = useState("");
   const [indexPaths, setIndexPaths] = useState<string[] | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
@@ -758,7 +768,8 @@ export function WorkingCopyPanel() {
     [requestDiscard]
   );
 
-  const cleanTree = status !== null && files.length === 0 && conflicts.length === 0 && !filtering;
+  const cleanTree =
+    status !== null && files.length === 0 && conflicts.length === 0 && !filtering && !allMode;
 
   const commit = async () => {
     if (!summary.trim() && !amend) return;
@@ -832,22 +843,57 @@ export function WorkingCopyPanel() {
 
   const fileRowHeight = useCallback(() => FILE_ROW_HEIGHT, []);
 
-  const visibleOrder = useMemo(
-    () =>
-      allMode
-        ? shownEntries.flatMap((entry) =>
-            entry.change ? [{ file: entry.change, staged: !entry.change.unstaged }] : []
-          )
-        : [
-            ...unstagedFiles.map((file) => ({ file, staged: false })),
-            ...stagedFiles.map((file) => ({ file, staged: true })),
-          ],
-    [allMode, shownEntries, unstagedFiles, stagedFiles]
-  );
+  type NavEntry = { path: string; file: FileStatus | null; staged: boolean };
+
+  const visibleOrder = useMemo<NavEntry[]>(() => {
+    if (allMode) {
+      const present = new Set(shownEntries.map(entryPath));
+      const base = (allVisibleEntries ?? shownEntries).filter((entry) => present.has(entry.path));
+      return base.map((entry) =>
+        entry.change
+          ? { path: entry.path, file: entry.change, staged: !entry.change.unstaged }
+          : { path: entry.path, file: null, staged: false }
+      );
+    }
+    if (!fileTree) {
+      return [
+        ...unstagedFiles.map((file) => ({ path: file.path, file, staged: false })),
+        ...stagedFiles.map((file) => ({ path: file.path, file, staged: true })),
+      ];
+    }
+    const unstagedSet = new Set(unstagedFiles.map((file) => file.path));
+    const stagedSet = new Set(stagedFiles.map((file) => file.path));
+    const unstagedList = (unstagedVisible ?? unstagedFiles).filter((file) =>
+      unstagedSet.has(file.path)
+    );
+    const stagedList = (stagedVisible ?? stagedFiles).filter((file) => stagedSet.has(file.path));
+    return [
+      ...unstagedList.map((file) => ({ path: file.path, file, staged: false })),
+      ...stagedList.map((file) => ({ path: file.path, file, staged: true })),
+    ];
+  }, [
+    allMode,
+    allVisibleEntries,
+    shownEntries,
+    unstagedFiles,
+    stagedFiles,
+    fileTree,
+    unstagedVisible,
+    stagedVisible,
+  ]);
+
+  const activeEntryKey = selectedFile
+    ? `${selectedFile.staged ? "s" : "u"}:${selectedFile.path}`
+    : centerDiff?.unchanged && centerDiff.oid === undefined
+      ? `u:${centerDiff.path}`
+      : null;
+  const entryKey = (entry: NavEntry) => `${entry.staged ? "s" : "u"}:${entry.path}`;
 
   const onRowClick = useCallback(
     (file: FileStatus, staged: boolean, event: ReactMouseEvent) => {
-      const side = visibleOrder.filter((e) => e.staged === staged).map((e) => e.file.path);
+      const side = visibleOrder
+        .filter((e) => e.staged === staged && e.file)
+        .map((e) => e.file!.path);
       if (event.shiftKey) {
         const anchor = useUi.getState().selectedFile;
         const from = anchor && anchor.staged === staged ? side.indexOf(anchor.path) : -1;
@@ -890,23 +936,43 @@ export function WorkingCopyPanel() {
       ? multi
       : null;
 
+  const openNavEntry = (entry: NavEntry) => {
+    if (entry.file) {
+      if (conflictedPaths.has(entry.file.path) && !entry.staged) openConflict(entry.file.path);
+      else showDiff(entry.file, entry.staged);
+      return;
+    }
+    setMulti(null);
+    selectFile(null);
+    openCenterDiff({ path: entry.path, staged: false, unchanged: true });
+  };
+
+  const highlightEntry = (index: number) => {
+    requestAnimationFrame(() => {
+      const row = listScrollRef.current?.querySelector<HTMLElement>("[data-active-file-row]");
+      if (row) {
+        row.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      const scroller = listScrollRef.current;
+      if (!scroller) return;
+      const targetTop = Math.max(0, index * FILE_ROW_HEIGHT - scroller.clientHeight / 2);
+      scroller.scrollTop = targetTop;
+    });
+  };
+
   const moveFileSelection = (direction: 1 | -1) => {
     if (visibleOrder.length === 0) return;
-    const current = useUi.getState().selectedFile;
-    const index = current
-      ? visibleOrder.findIndex((e) => e.file.path === current.path && e.staged === current.staged)
+    const index = activeEntryKey
+      ? visibleOrder.findIndex((entry) => entryKey(entry) === activeEntryKey)
       : -1;
     const nextIndex =
       index < 0 ? (direction === 1 ? 0 : visibleOrder.length - 1) : index + direction;
     const next = visibleOrder[nextIndex];
     if (!next) return;
     setMulti(null);
-    showDiff(next.file, next.staged);
-    requestAnimationFrame(() => {
-      listScrollRef.current
-        ?.querySelector("[data-selected-file-row]")
-        ?.scrollIntoView({ block: "nearest" });
-    });
+    openNavEntry(next);
+    highlightEntry(nextIndex);
   };
 
   useEffect(() => {
@@ -914,11 +980,28 @@ export function WorkingCopyPanel() {
     focusRequests.inspectorConsumed = inspectorFocusSeq;
     listScrollRef.current?.focus();
     if (!useUi.getState().selectedFile && visibleOrder[0]) {
-      showDiff(visibleOrder[0].file, visibleOrder[0].staged);
+      const first = visibleOrder[0];
+      if (first.file) {
+        showDiff(first.file, first.staged);
+      } else {
+        selectFile(null);
+        openCenterDiff({ path: first.path, staged: false, unchanged: true });
+      }
     }
-  }, [inspectorFocusSeq, visibleOrder, showDiff]);
+  }, [inspectorFocusSeq, visibleOrder, showDiff, selectFile, openCenterDiff]);
 
   const onListKeyDown = (e: ReactKeyboardEvent) => {
+    if (e.defaultPrevented) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      target !== e.currentTarget &&
+      target.closest(
+        "button, a[href], input, textarea, select, [contenteditable='true'], [role='checkbox'], [role='menuitem']"
+      )
+    ) {
+      return;
+    }
     if (e.key === "ArrowLeft") {
       e.preventDefault();
       e.stopPropagation();
@@ -927,14 +1010,14 @@ export function WorkingCopyPanel() {
       return;
     }
     if (e.key === "ArrowRight") {
-      const current = useUi.getState().selectedFile;
-      const entry = current
-        ? visibleOrder.find((x) => x.file.path === current.path && x.staged === current.staged)
-        : visibleOrder[0];
+      const index = activeEntryKey
+        ? visibleOrder.findIndex((entry) => entryKey(entry) === activeEntryKey)
+        : -1;
+      const entry = index >= 0 ? visibleOrder[index] : visibleOrder[0];
       if (!entry) return;
       e.preventDefault();
       e.stopPropagation();
-      showDiff(entry.file, entry.staged);
+      openNavEntry(entry);
       return;
     }
     if (e.key === "Escape" && multi) {
@@ -956,17 +1039,16 @@ export function WorkingCopyPanel() {
       return;
     }
     if (e.key !== "Enter" && e.key !== " ") return;
-    const current = useUi.getState().selectedFile;
-    if (!current) return;
-    const entry = visibleOrder.find(
-      (x) => x.file.path === current.path && x.staged === current.staged
-    );
+    const currentIndex = activeEntryKey
+      ? visibleOrder.findIndex((entry) => entryKey(entry) === activeEntryKey)
+      : -1;
+    const entry = currentIndex >= 0 ? visibleOrder[currentIndex] : visibleOrder[0];
     if (!entry) return;
     e.preventDefault();
+    e.stopPropagation();
     if (e.key === "Enter") {
-      if (conflictedPaths.has(entry.file.path) && !entry.staged) openConflict(entry.file.path);
-      else showDiff(entry.file, entry.staged);
-    } else {
+      openNavEntry(entry);
+    } else if (entry.file) {
       toggleStage(entry.file, entry.staged);
     }
   };
@@ -974,35 +1056,43 @@ export function WorkingCopyPanel() {
   const treeIndent = (depth?: number) =>
     fileTree && depth !== undefined ? sharedTreeIndent(depth) : undefined;
 
-  const renderUnstaged = (file: FileStatus, depth?: number) => (
-    <FileRow
-      key={`u-${file.path}`}
-      file={file}
-      staged={false}
-      treeMode={fileTree}
-      indent={treeIndent(depth)}
-      selected={(selectedFile?.path === file.path && !selectedFile.staged) || inMulti(file, false)}
-      onClick={onRowClick}
-      onPrimary={toggleStage}
-      onContextMenu={openFileMenu}
-      onDiscard={requestDiscard}
-    />
-  );
+  const renderUnstaged = (file: FileStatus, depth?: number) => {
+    const active = selectedFile?.path === file.path && !selectedFile.staged;
+    return (
+      <FileRow
+        key={`u-${file.path}`}
+        file={file}
+        staged={false}
+        treeMode={fileTree}
+        indent={treeIndent(depth)}
+        selected={active || inMulti(file, false)}
+        active={active}
+        onClick={onRowClick}
+        onPrimary={toggleStage}
+        onContextMenu={openFileMenu}
+        onDiscard={requestDiscard}
+      />
+    );
+  };
 
-  const renderStaged = (file: FileStatus, depth?: number) => (
-    <FileRow
-      key={`s-${file.path}`}
-      file={file}
-      staged
-      treeMode={fileTree}
-      indent={treeIndent(depth)}
-      selected={(selectedFile?.path === file.path && selectedFile.staged) || inMulti(file, true)}
-      onClick={onRowClick}
-      onPrimary={toggleStage}
-      onContextMenu={openFileMenu}
-      onDiscard={requestDiscardStaged}
-    />
-  );
+  const renderStaged = (file: FileStatus, depth?: number) => {
+    const active = selectedFile?.path === file.path && selectedFile.staged;
+    return (
+      <FileRow
+        key={`s-${file.path}`}
+        file={file}
+        staged
+        treeMode={fileTree}
+        indent={treeIndent(depth)}
+        selected={active || inMulti(file, true)}
+        active={active}
+        onClick={onRowClick}
+        onPrimary={toggleStage}
+        onContextMenu={openFileMenu}
+        onDiscard={requestDiscardStaged}
+      />
+    );
+  };
 
   const renderPlain = (file: string, depth?: number) => {
     const active =
@@ -1013,10 +1103,13 @@ export function WorkingCopyPanel() {
         role="button"
         tabIndex={-1}
         data-unchanged-file
+        data-active-file-row={active || undefined}
         title={file}
         className={cn(
           "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors",
-          active ? "bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted"
+          active
+            ? "bg-primary/10 text-foreground ring-primary/60 ring-1 ring-inset"
+            : "text-muted-foreground hover:bg-muted"
         )}
         style={treeIndent(depth) !== undefined ? { paddingLeft: treeIndent(depth) } : undefined}
         onClick={() => {
@@ -1027,7 +1120,7 @@ export function WorkingCopyPanel() {
       >
         {changedFiles.length > 0 && <span className="size-4 shrink-0" />}
         <span className="flex w-4 shrink-0 justify-center">
-          <FileIcon className="text-faint size-3.5" />
+          <FileIcon className="text-muted-foreground size-3.5" />
         </span>
         <span className="min-w-0 flex-1 truncate">{basename(file)}</span>
       </div>
@@ -1043,14 +1136,14 @@ export function WorkingCopyPanel() {
 
   const countLabel = (shown: number, total: number) =>
     filtering ? (
-      <span className="text-faint">
+      <span className="text-muted-foreground">
         {shown}{" "}
         <span className="font-normal tracking-normal normal-case">
           {t("gitRepo.commit.list.of", { total })}
         </span>
       </span>
     ) : (
-      <span className="text-faint">{total}</span>
+      <span className="text-muted-foreground">{total}</span>
     );
 
   const commitLabel = amend
@@ -1097,7 +1190,7 @@ export function WorkingCopyPanel() {
         tabIndex={0}
         aria-label={t("gitRepo.commit.list.aria")}
         onKeyDown={onListKeyDown}
-        className="focus-visible:ring-primary/40 relative min-h-0 flex-1 overflow-y-auto p-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+        className="focus-visible:outline-foreground relative min-h-0 flex-1 overflow-y-auto p-2 focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
         {status === null ? (
           <div className="flex h-full items-center justify-center">
@@ -1130,20 +1223,23 @@ export function WorkingCopyPanel() {
                 {conflicts.length > 0 && (
                   <div className="border-destructive/40 bg-destructive/5 mb-2 rounded-lg border p-2">
                     <div className="mb-1 flex items-center justify-between px-1">
-                      <span className="text-destructive flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
-                        <AlertTriangle className="size-3.5" /> {t("gitRepo.commit.conflicts.title")}{" "}
-                        <span className="text-faint font-normal">{conflicts.length}</span>
+                      <span className="text-foreground flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase">
+                        <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />{" "}
+                        {t("gitRepo.commit.conflicts.title")}{" "}
+                        <span className="text-muted-foreground font-normal tabular-nums">
+                          {conflicts.length}
+                        </span>
                       </span>
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-destructive hover:text-destructive"
+                        className="text-foreground hover:text-foreground"
                         onClick={() => openConflict(conflicts[0])}
                       >
                         {t("gitRepo.commit.conflicts.resolve")}
                       </Button>
                     </div>
-                    <p className="text-faint mb-1 px-2 text-[11px]">
+                    <p className="text-muted-foreground mb-1 px-2 text-[11px]">
                       {t("gitRepo.commit.conflicts.hint", {
                         operation:
                           repo?.state === "merge"
@@ -1167,7 +1263,7 @@ export function WorkingCopyPanel() {
                           {basename(file)}
                         </span>
                         <DirName path={file} className="text-[11px]" />
-                        <span className="text-destructive shrink-0 text-[11px] opacity-0 transition-opacity group-hover:opacity-100">
+                        <span className="text-foreground shrink-0 text-[11px] opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 group-focus-visible:opacity-100">
                           {t("gitRepo.commit.conflicts.resolve")}
                         </span>
                       </button>
@@ -1182,7 +1278,7 @@ export function WorkingCopyPanel() {
                         {filtering ? (
                           countLabel(shownEntries.length, allEntries.length)
                         ) : (
-                          <span className="text-faint">
+                          <span className="text-muted-foreground">
                             {t("gitRepo.commit.all.counts", {
                               total: allEntries.length,
                               changed: changedFiles.length,
@@ -1196,8 +1292,11 @@ export function WorkingCopyPanel() {
                       />
                     </div>
                     {indexError !== null ? (
-                      <p className="text-destructive px-2 pb-2 text-xs [overflow-wrap:anywhere]">
-                        {t("gitRepo.commit.all.error", { message: indexError })}
+                      <p className="text-foreground flex items-start gap-1.5 px-2 pb-2 text-xs [overflow-wrap:anywhere]">
+                        <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                        <span className="min-w-0 break-words">
+                          {t("gitRepo.commit.all.error", { message: indexError })}
+                        </span>
                       </p>
                     ) : indexPaths === null ? (
                       <>
@@ -1206,7 +1305,7 @@ export function WorkingCopyPanel() {
                         ))}
                       </>
                     ) : shownEntries.length === 0 ? (
-                      <p className="text-faint px-2 pb-2 text-xs">
+                      <p className="text-muted-foreground px-2 pb-2 text-xs">
                         {filtering ? t("gitRepo.commit.filter.none") : t("gitRepo.commit.all.none")}
                       </p>
                     ) : (
@@ -1216,6 +1315,7 @@ export function WorkingCopyPanel() {
                         renderFile={renderEntry}
                         fold={allFold}
                         onFoldState={setAllFoldState}
+                        onVisibleChange={setAllVisibleEntries}
                         defaultCollapsed={(folder) => !changedFolders.has(folder)}
                       />
                     )}
@@ -1253,7 +1353,7 @@ export function WorkingCopyPanel() {
                                 variant="ghost"
                                 size="icon-sm"
                                 aria-label={t("gitRepo.commit.changes.discardAll")}
-                                className="text-muted-foreground hover:text-destructive"
+                                className="text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
                                 onClick={() => {
                                   void confirmDialog({
                                     title: t("gitRepo.commit.changes.discardAllTitle", {
@@ -1277,7 +1377,7 @@ export function WorkingCopyPanel() {
                       </div>
                     </div>
                     {allUnstaged.length === 0 ? (
-                      <p className="text-faint px-2 pb-2 text-xs">
+                      <p className="text-muted-foreground px-2 pb-2 text-xs">
                         {filtering && allUnstaged.length > 0
                           ? t("gitRepo.commit.filter.noneUnstaged")
                           : t("gitRepo.commit.changes.empty")}
@@ -1289,6 +1389,7 @@ export function WorkingCopyPanel() {
                         renderFile={renderUnstaged}
                         fold={unstagedFold}
                         onFoldState={setUnstagedFoldState}
+                        onVisibleChange={setUnstagedVisible}
                       />
                     ) : (
                       <VirtualFileList
@@ -1332,7 +1433,7 @@ export function WorkingCopyPanel() {
                                 variant="ghost"
                                 size="icon-sm"
                                 aria-label={t("gitRepo.commit.staged.discardAll")}
-                                className="text-muted-foreground hover:text-destructive"
+                                className="text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
                                 onClick={() => {
                                   void confirmDialog({
                                     title: t("gitRepo.commit.staged.discardAllTitle", {
@@ -1357,7 +1458,7 @@ export function WorkingCopyPanel() {
                     </div>
                     {allStaged.length === 0 ? (
                       filtering && allStaged.length > 0 ? (
-                        <p className="text-faint px-2 pb-2 text-xs">
+                        <p className="text-muted-foreground px-2 pb-2 text-xs">
                           {t("gitRepo.commit.filter.noneStaged")}
                         </p>
                       ) : (
@@ -1374,6 +1475,7 @@ export function WorkingCopyPanel() {
                         renderFile={renderStaged}
                         fold={stagedFold}
                         onFoldState={setStagedFoldState}
+                        onVisibleChange={setStagedVisible}
                       />
                     ) : (
                       <VirtualFileList
@@ -1593,7 +1695,7 @@ export function WorkingCopyPanel() {
                 <span
                   className={cn(
                     "pointer-events-none absolute right-9 font-mono text-[10px] tabular-nums",
-                    summary.length > 72 ? "text-destructive" : "text-faint"
+                    summary.length > 72 ? "text-foreground font-medium" : "text-muted-foreground"
                   )}
                   title={t("gitRepo.commit.commit.summaryLengthTitle")}
                 >
@@ -1641,7 +1743,7 @@ export function WorkingCopyPanel() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="text-destructive hover:text-destructive"
+                    className="text-red-600 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400"
                     onClick={abortMerge}
                   >
                     {t("gitRepo.commit.commit.abortLabel")}

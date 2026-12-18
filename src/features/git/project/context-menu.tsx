@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,20 +39,48 @@ export function ProjectContextMenu({
   title,
   items,
   onClose,
+  returnFocus,
 }: {
   point: MenuPoint | null;
   title?: ReactNode;
   items: Array<ProjectMenuItem | null | false>;
   onClose: () => void;
+  /** The row or trigger to focus when the menu closes; defaults to the focused element. */
+  returnFocus?: HTMLElement | null;
 }) {
   const busy = useGitActions((state) => state.busy);
+  const originRef = useRef<HTMLElement | null>(null);
+  const lastPointRef = useRef<MenuPoint | null>(null);
+  const moved =
+    point !== null &&
+    (lastPointRef.current === null ||
+      lastPointRef.current.x !== point.x ||
+      lastPointRef.current.y !== point.y);
+  // Capture before the menu takes focus, so closing can restore the row.
+  if (moved) {
+    originRef.current =
+      returnFocus ??
+      (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  }
+  lastPointRef.current = point;
   if (!point) return null;
   return (
     <DropdownMenu open onOpenChange={(open) => !open && onClose()}>
       <DropdownMenuTrigger asChild>
         <span style={{ position: "fixed", left: point.x, top: point.y }} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="bottom" className="max-w-72 min-w-56">
+      <DropdownMenuContent
+        align="start"
+        side="bottom"
+        className="max-w-72 min-w-56"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const origin = returnFocus ?? originRef.current;
+          if (origin?.isConnected && origin !== document.body) {
+            origin.focus({ preventScroll: true });
+          }
+        }}
+      >
         {title && (
           <DropdownMenuLabel className="truncate font-mono text-xs">{title}</DropdownMenuLabel>
         )}

@@ -29,11 +29,16 @@
     "title": "Revision r{{revision}}",
     "copyRevision": "Copy revision",
     "copyMessage": "Copy message",
+    "copyRevisionOf": "Copy revision r{{revision}}",
+    "copyMessageOf": "Copy the r{{revision}} commit message",
     "changedPaths": "Changed paths",
     "noChangedPaths": "This revision lists no changed paths.",
     "openDiff": "View diff",
     "openBlame": "Blame",
-    "reveal": "Reveal in File Explorer"
+    "reveal": "Reveal in File Explorer",
+    "openDiffFailed": "Could not open the diff window.",
+    "revealFailed": "Could not reveal the path in File Explorer.",
+    "retry": "Retry"
   },
   "toast": {
     "revisionCopied": "Revision copied",

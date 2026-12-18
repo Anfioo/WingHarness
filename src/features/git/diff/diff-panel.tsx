@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -182,10 +183,10 @@ function DiffPanelBody({ target }: { target: CenterDiffTarget }) {
   const siblings = isWorkingCopy ? workingSiblings : commitFiles;
   const fileIndex = siblings.indexOf(target.path);
 
-  const goFile = (direction: 1 | -1) => {
-    if (fileIndex < 0) return;
+  const goFile = (direction: 1 | -1): boolean => {
+    if (fileIndex < 0) return false;
     const next = siblings[fileIndex + direction];
-    if (!next) return;
+    if (!next) return false;
     if (target.oid) {
       openCenterDiff({
         path: next,
@@ -197,6 +198,7 @@ function DiffPanelBody({ target }: { target: CenterDiffTarget }) {
       useUi.getState().selectFile({ path: next, staged });
       openCenterDiff({ path: next, staged });
     }
+    return true;
   };
   const goFileRef = useRef(goFile);
   goFileRef.current = goFile;
@@ -212,23 +214,38 @@ function DiffPanelBody({ target }: { target: CenterDiffTarget }) {
   useShortcuts(
     useMemo(
       () => [
-        { combo: "[", handler: () => goFileRef.current(-1), skipInInput: true },
-        { combo: "]", handler: () => goFileRef.current(1), skipInInput: true },
+        {
+          combo: "[",
+          skipInInput: true,
+          handler: (event: KeyboardEvent) => {
+            if (!arrowKeysBelongHere(event)) return false;
+            return goFileRef.current(-1);
+          },
+        },
+        {
+          combo: "]",
+          skipInInput: true,
+          handler: (event: KeyboardEvent) => {
+            if (!arrowKeysBelongHere(event)) return false;
+            return goFileRef.current(1);
+          },
+        },
         {
           combo: "arrowright",
           skipInInput: true,
           handler: (event: KeyboardEvent) => {
-            if (!arrowKeysBelongHere(event)) return;
-            stepChangeRef.current(1);
+            if (!arrowKeysBelongHere(event)) return false;
+            return stepChangeRef.current(1);
           },
         },
         {
           combo: "arrowleft",
           skipInInput: true,
           handler: (event: KeyboardEvent) => {
-            if (!arrowKeysBelongHere(event)) return;
+            if (!arrowKeysBelongHere(event)) return false;
             useUi.getState().closeCenterDiff();
             useUi.getState().focusGraph();
+            return true;
           },
         },
       ],
@@ -467,7 +484,9 @@ function DiffPanelBody({ target }: { target: CenterDiffTarget }) {
                 <ChevronLeft className="size-4" />
               </Button>
             </Hint>
-            <span className={cn("text-faint text-[10px] tabular-nums", compact && "sr-only")}>
+            <span
+              className={cn("text-muted-foreground text-[10px] tabular-nums", compact && "sr-only")}
+            >
               {t("gitRepo.diff.panel.filePosition", {
                 current: fileIndex + 1,
                 total: siblings.length,
@@ -534,15 +553,22 @@ function DiffPanelBody({ target }: { target: CenterDiffTarget }) {
       <div className="relative flex min-h-0 flex-1">
         {findBar}
         {selectAllOverlay}
-        <div ref={scrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <div
+          ref={scrollRef}
+          tabIndex={0}
+          className="focus-visible:outline-foreground min-h-0 min-w-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2"
+        >
           {loading ? (
             <div className="flex h-full items-center justify-center">
               <Loader2 className="size-5 animate-spin" />
             </div>
           ) : loadError ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 px-6">
-              <p className="text-destructive max-w-md text-center text-sm [overflow-wrap:anywhere]">
-                {t("gitRepo.diff.panel.loadError", { message: loadError })}
+              <p className="text-foreground flex max-w-md items-start gap-2 text-center text-sm [overflow-wrap:anywhere]">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="min-w-0 break-words">
+                  {t("gitRepo.diff.panel.loadError", { message: loadError })}
+                </span>
               </p>
               <Button variant="ghost" size="sm" onClick={() => setReloadToken((v) => v + 1)}>
                 {t("gitRepo.diff.panel.retry")}
@@ -708,8 +734,10 @@ function DiffPanelBody({ target }: { target: CenterDiffTarget }) {
               {lineMenu.selection && (
                 <DropdownMenuItem
                   onClick={() => {
-                    void navigator.clipboard.writeText(lineMenu.selection);
-                    toast.success(t("gitRepo.diff.panel.copied"));
+                    void navigator.clipboard
+                      .writeText(lineMenu.selection)
+                      .then(() => toast.success(t("gitRepo.diff.panel.copied")))
+                      .catch(() => toast.error(t("gitRepo.diff.copy.failed")));
                   }}
                 >
                   <Copy /> {t("gitRepo.diff.panel.copy")}
@@ -717,8 +745,10 @@ function DiffPanelBody({ target }: { target: CenterDiffTarget }) {
               )}
               <DropdownMenuItem
                 onClick={() => {
-                  void navigator.clipboard.writeText(lineMenu.info.line.content);
-                  toast.success(t("gitRepo.diff.panel.lineCopied"));
+                  void navigator.clipboard
+                    .writeText(lineMenu.info.line.content)
+                    .then(() => toast.success(t("gitRepo.diff.panel.lineCopied")))
+                    .catch(() => toast.error(t("gitRepo.diff.copy.failed")));
                 }}
               >
                 <Copy /> {t("gitRepo.diff.panel.copyLine")}

@@ -6,6 +6,8 @@
   },
   "sending": {
     "title": "正在发送请求…",
+    "originTitle": "正在发送 {{method}} · {{name}}…",
+    "cancelTarget": "取消 {{method}} · {{name}}",
     "description": "正在等待服务器响应。"
   },
   "cancelled": {
@@ -15,6 +17,12 @@
   "error": {
     "title": "请求失败",
     "description": "请求未能完成。"
+  },
+  "origin": {
+    "from": "来自 {{method}} · {{name}} 的响应",
+    "environment": "环境：{{name}}",
+    "returnTo": "返回 {{name}}",
+    "sendCurrent": "发送当前请求"
   },
   "status": {
     "label": "状态码",
@@ -29,6 +37,7 @@
   },
   "copy": {
     "body": "复制正文",
+    "bodyTruncated": "复制已接收的正文（已截断）",
     "failed": "复制到剪贴板失败"
   },
   "body": {

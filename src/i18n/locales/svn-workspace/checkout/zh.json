@@ -11,7 +11,8 @@
     "placeholder": "选择或输入目标目录",
     "browse": "浏览",
     "dialogTitle": "选择目标目录",
-    "required": "请输入目标目录。"
+    "required": "请输入目标目录。",
+    "probeFailed": "无法检查目标目录是否存在，未执行检出。"
   },
   "revision": {
     "label": "修订号",

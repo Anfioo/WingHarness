@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { toast } from "sonner";
-import { Copy, GitCommitHorizontal, Loader2, UserRoundSearch } from "lucide-react";
+import { AlertTriangle, Copy, GitCommitHorizontal, Loader2, UserRoundSearch } from "lucide-react";
 import type { BlameHunk, FileBlame } from "@/lib/git-core";
 import {
   DropdownMenu,
@@ -88,8 +88,12 @@ export function BlameView({
 
   if (error) {
     return (
-      <div className="text-destructive flex-1 p-6 text-sm" data-blame-pane>
-        {error}
+      <div
+        className="text-foreground flex flex-1 items-start gap-2 p-6 text-sm [overflow-wrap:anywhere]"
+        data-blame-pane
+      >
+        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+        <span className="min-w-0 break-words">{error}</span>
       </div>
     );
   }
@@ -158,12 +162,16 @@ export function BlameView({
                     >
                       {hunk.authorName}
                     </span>
-                    <span className="text-faint w-14 shrink-0 truncate">{timeAgo(hunk.time)}</span>
-                    <span className="text-faint w-14 shrink-0 truncate">{hunk.shortOid}</span>
+                    <span className="text-muted-foreground w-14 shrink-0 truncate text-xs tabular-nums">
+                      {timeAgo(hunk.time)}
+                    </span>
+                    <span className="text-muted-foreground w-14 shrink-0 truncate font-mono text-xs">
+                      {hunk.shortOid}
+                    </span>
                   </button>
                 )}
               </div>
-              <span className="text-faint w-12 shrink-0 pr-2 text-right tabular-nums select-none">
+              <span className="text-muted-foreground w-12 shrink-0 pr-2 text-right tabular-nums select-none">
                 {item.index + 1}
               </span>
               <span

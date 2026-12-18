@@ -26,16 +26,36 @@ export function diffText(diff: FileDiff, side: DiffSide): string {
   return out.join("\n");
 }
 
-function copySide(diff: FileDiff, side: DiffSide): number {
+async function copySide(diff: FileDiff, side: DiffSide): Promise<void> {
   const text = diffText(diff, side);
-  void navigator.clipboard.writeText(text);
-  return text.length === 0 ? 0 : text.split("\n").length;
+  await navigator.clipboard.writeText(text);
 }
 
 const isEditableTarget = (): boolean => {
   const el = document.activeElement as HTMLElement | null;
-  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+  return (
+    !!el &&
+    (el.tagName === "INPUT" ||
+      el.tagName === "TEXTAREA" ||
+      el.tagName === "SELECT" ||
+      el.isContentEditable)
+  );
 };
+
+function diffScopeActive(scrollRef: React.RefObject<HTMLElement | null>): boolean {
+  const ui = useUi.getState();
+  if (ui.paletteOpen || ui.dialog || ui.conflictFile) return false;
+  const active = document.activeElement as HTMLElement | null;
+  if (
+    active?.closest(".xterm, [role='dialog'], [role='menu'], [role='listbox'], [role='scrollbar']")
+  ) {
+    return false;
+  }
+  if (!active || active === document.body) return true;
+  if (isEditableTarget()) return false;
+  const section = scrollRef.current?.closest("section");
+  return section ? section.contains(active) : false;
+}
 
 export function useDiffSelectAll(
   diff: FileDiff | null,
@@ -57,21 +77,33 @@ export function useDiffSelectAll(
   useEffect(() => {
     if (!diff) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "a" && !isEditableTarget()) {
+        if (!diffScopeActive(scrollRef)) return;
         e.preventDefault();
         window.getSelection()?.removeAllRanges();
         setSelectedSide(activeSide);
-      } else if (mod && e.key.toLowerCase() === "c" && selectedSide && !isEditableTarget()) {
+      } else if (mod && e.key.toLowerCase() === "c" && selectedSide) {
+        if (!diffScopeActive(scrollRef) || isEditableTarget()) return;
         e.preventDefault();
-        const lines = copySide(diff, selectedSide);
-        toast.success(
-          t("gitRepo.diff.copy.copied", {
-            count: lines,
-            side: t(`gitRepo.diff.copy.side.${selectedSide}`),
+        const side = selectedSide;
+        void copySide(diff, side)
+          .then(() => {
+            const text = diffText(diff, side);
+            const lines = text.length === 0 ? 0 : text.split("\n").length;
+            toast.success(
+              t("gitRepo.diff.copy.copied", {
+                count: lines,
+                side: t(`gitRepo.diff.copy.side.${side}`),
+              })
+            );
           })
-        );
+          .catch(() => {
+            toast.error(t("gitRepo.diff.copy.failed"));
+          });
       } else if (e.key === "Escape" && selectedSide) {
+        if (!diffScopeActive(scrollRef)) return;
         e.stopPropagation();
         setSelectedSide(null);
       }
@@ -116,7 +148,7 @@ export function useDiffSelectAll(
       window.removeEventListener("keydown", onKey, { capture: true });
       window.removeEventListener("mousedown", onMouseDown);
     };
-  }, [diff, activeSide, selectedSide, t]);
+  }, [diff, activeSide, selectedSide, t, scrollRef]);
 
   useEffect(() => {
     const root = scrollRef.current;

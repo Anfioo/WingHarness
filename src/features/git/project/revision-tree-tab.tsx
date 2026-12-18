@@ -65,7 +65,7 @@ export function RevisionTreeTab({
         <Badge variant="secondary" className="font-mono">
           {oid.slice(0, 8)}
         </Badge>
-        <span className="text-faint text-[11px]">
+        <span className="text-muted-foreground text-[11px]">
           {t("projectGit.revisionTree.fileCount", { count: files.length })}
         </span>
         {error && (
@@ -81,7 +81,7 @@ export function RevisionTreeTab({
             <Loader2 className="text-muted-foreground size-5 animate-spin" />
           </div>
         ) : error ? (
-          <p className="text-destructive px-3 py-4 text-sm [overflow-wrap:anywhere]">
+          <p className="text-foreground px-3 py-4 text-sm [overflow-wrap:anywhere]">
             {t("gitRepo.diff.panel.loadError", { message: error })}
           </p>
         ) : files.length === 0 ? (
@@ -102,7 +102,7 @@ export function RevisionTreeTab({
                   >
                     <FileText className="text-muted-foreground size-3.5 shrink-0" />
                     {dir && (
-                      <span dir="rtl" className="text-faint min-w-0 truncate">
+                      <span dir="rtl" className="text-muted-foreground min-w-0 truncate">
                         <bdi>{dir}/</bdi>
                       </span>
                     )}

@@ -282,7 +282,9 @@ function OpenQueryDialogView({
         </DialogHeader>
         <div className="max-h-72 overflow-auto">
           {error ? (
-            <p className="text-destructive text-xs">{error}</p>
+            <p role="alert" className="text-foreground text-xs">
+              {error}
+            </p>
           ) : files === null ? (
             <p className="text-muted-foreground flex items-center gap-2 text-xs">
               <Loader2 className="animate-spin" />
