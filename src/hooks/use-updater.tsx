@@ -24,8 +24,17 @@ const AVAILABLE_UPDATE_STORAGE_KEY = "wingharness-updater-available-update";
 const SKIPPED_VERSION_STORAGE_KEY = "wingharness-updater-skipped-version";
 const DOWNLOAD_ACTIVE_STORAGE_KEY = "wingharness-updater-download-active";
 const DOWNLOAD_PROGRESS_STORAGE_KEY = "wingharness-updater-download-progress";
+const INSTALL_FAILURE_STORAGE_KEY = "wingharness-updater-install-failure";
 
 export const UPDATE_WINDOW_LABEL = "update";
+
+export type UpdateInstallPhase = "download" | "install" | "restart";
+
+export interface UpdateInstallFailure {
+  version: string;
+  phase: UpdateInstallPhase;
+  message: string;
+}
 
 function readStoredProgress(): UpdateProgress | null {
   const value = localStorage.getItem(DOWNLOAD_PROGRESS_STORAGE_KEY);
@@ -35,6 +44,27 @@ function readStoredProgress(): UpdateProgress | null {
     return JSON.parse(value) as UpdateProgress;
   } catch {
     localStorage.removeItem(DOWNLOAD_PROGRESS_STORAGE_KEY);
+    return null;
+  }
+}
+
+function readStoredInstallFailure(): UpdateInstallFailure | null {
+  const value = localStorage.getItem(INSTALL_FAILURE_STORAGE_KEY);
+  if (!value) return null;
+
+  try {
+    const parsed = JSON.parse(value) as Partial<UpdateInstallFailure>;
+    if (
+      typeof parsed.version !== "string" ||
+      typeof parsed.message !== "string" ||
+      (parsed.phase !== "download" && parsed.phase !== "install" && parsed.phase !== "restart")
+    ) {
+      localStorage.removeItem(INSTALL_FAILURE_STORAGE_KEY);
+      return null;
+    }
+    return parsed as UpdateInstallFailure;
+  } catch {
+    localStorage.removeItem(INSTALL_FAILURE_STORAGE_KEY);
     return null;
   }
 }
@@ -101,6 +131,9 @@ interface UpdaterContextValue {
   downloading: boolean;
   cancelling: boolean;
   progress: UpdateProgress | null;
+  installFailure: UpdateInstallFailure | null;
+  clearInstallFailure: () => void;
+  retryRestart: () => Promise<void>;
   checkUpdate: (options?: CheckUpdateOptions) => Promise<UpdateCheckResult>;
   installUpdate: () => Promise<UpdateInstallResult | null>;
   cancelDownload: () => Promise<boolean>;
@@ -125,12 +158,19 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
   );
   const [cancelling, setCancelling] = useState(false);
   const [progress, setProgress] = useState<UpdateProgress | null>(readStoredProgress);
+  const [installFailure, setInstallFailure] = useState<UpdateInstallFailure | null>(
+    readStoredInstallFailure
+  );
   const pendingCheck = useRef<Promise<UpdateCheckResult> | null>(null);
   // Download progress arrives as chunk lengths; the cumulative total and the
   // speed are derived here so the window can show more than a percentage.
   const downloadedRef = useRef(0);
   const speedSampleRef = useRef<{ at: number; bytes: number } | null>(null);
   const speedRef = useRef(0);
+  const installPhaseRef = useRef<"download" | "install">("download");
+  const setInstallPhase = useCallback((phase: "download" | "install") => {
+    installPhaseRef.current = phase;
+  }, []);
   // Capturing skippedVersion in the check callback would rebuild it on every
   // skip; reading through the ref keeps one stable callback instead.
   const skippedVersionRef = useRef(skippedVersion);
@@ -149,6 +189,8 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
         setDownloading(event.newValue === "true");
       } else if (event.key === DOWNLOAD_PROGRESS_STORAGE_KEY) {
         setProgress(readStoredProgress());
+      } else if (event.key === INSTALL_FAILURE_STORAGE_KEY) {
+        setInstallFailure(readStoredInstallFailure());
       }
     };
 
@@ -192,6 +234,22 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const storeInstallFailure = useCallback((failure: UpdateInstallFailure | null) => {
+    setInstallFailure(failure);
+    if (failure) {
+      localStorage.setItem(INSTALL_FAILURE_STORAGE_KEY, JSON.stringify(failure));
+    } else {
+      localStorage.removeItem(INSTALL_FAILURE_STORAGE_KEY);
+    }
+  }, []);
+
+  // A failure belongs to one version; a newly found version clears it.
+  useEffect(() => {
+    if (availableVersion && installFailure && installFailure.version !== availableVersion) {
+      storeInstallFailure(null);
+    }
+  }, [availableVersion, installFailure, storeInstallFailure]);
+
   useEffect(() => {
     void isUpdateDownloadActive()
       .then(storeDownloading)
@@ -234,6 +292,7 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
           } else if (result.status === "up-to-date") {
             storeUpdateInfo(null);
             storeAvailableVersion(null);
+            storeInstallFailure(null);
           }
           storeProgress(null);
         })
@@ -245,71 +304,100 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
 
       return request;
     },
-    [storeAvailableVersion, storeUpdateInfo, storeProgress]
+    [storeAvailableVersion, storeInstallFailure, storeUpdateInfo, storeProgress]
   );
 
-  const handleProgress = useCallback((event: UpdateProgress) => {
-    const now = performance.now();
-    if (event.event === "Started") {
-      downloadedRef.current = 0;
-      speedRef.current = 0;
-      speedSampleRef.current = { at: now, bytes: 0 };
-    } else if (event.event === "Progress") {
-      downloadedRef.current += event.data?.chunkLength ?? 0;
-      const last = speedSampleRef.current;
-      if (last && now - last.at >= 250) {
-        const instant = ((downloadedRef.current - last.bytes) * 1000) / (now - last.at);
-        speedRef.current = speedRef.current > 0 ? speedRef.current * 0.6 + instant * 0.4 : instant;
-        speedSampleRef.current = { at: now, bytes: downloadedRef.current };
-      }
-    }
-
-    setProgress((current) => {
-      let next: UpdateProgress;
+  const handleProgress = useCallback(
+    (event: UpdateProgress) => {
+      const now = performance.now();
       if (event.event === "Started") {
-        next = { ...event, data: { ...event.data, downloaded: 0, speed: 0 } };
+        setInstallPhase("download");
+        downloadedRef.current = 0;
+        speedRef.current = 0;
+        speedSampleRef.current = { at: now, bytes: 0 };
       } else if (event.event === "Progress") {
-        next = {
-          ...event,
-          data: {
-            ...event.data,
-            contentLength: current?.data?.contentLength,
-            downloaded: downloadedRef.current,
-            speed: speedRef.current,
-          },
-        };
+        setInstallPhase("download");
+        downloadedRef.current += event.data?.chunkLength ?? 0;
+        const last = speedSampleRef.current;
+        if (last && now - last.at >= 250) {
+          const instant = ((downloadedRef.current - last.bytes) * 1000) / (now - last.at);
+          speedRef.current =
+            speedRef.current > 0 ? speedRef.current * 0.6 + instant * 0.4 : instant;
+          speedSampleRef.current = { at: now, bytes: downloadedRef.current };
+        }
       } else {
-        next = {
-          ...event,
-          data: {
-            contentLength: current?.data?.contentLength,
-            downloaded: current?.data?.downloaded,
-            speed: current?.data?.speed,
-          },
-        };
+        setInstallPhase("install");
       }
 
-      localStorage.setItem(DOWNLOAD_PROGRESS_STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
-  }, []);
+      setProgress((current) => {
+        let next: UpdateProgress;
+        if (event.event === "Started") {
+          next = { ...event, data: { ...event.data, downloaded: 0, speed: 0 } };
+        } else if (event.event === "Progress") {
+          next = {
+            ...event,
+            data: {
+              ...event.data,
+              contentLength: current?.data?.contentLength,
+              downloaded: downloadedRef.current,
+              speed: speedRef.current,
+            },
+          };
+        } else {
+          next = {
+            ...event,
+            data: {
+              contentLength: current?.data?.contentLength,
+              downloaded: current?.data?.downloaded,
+              speed: current?.data?.speed,
+            },
+          };
+        }
+
+        localStorage.setItem(DOWNLOAD_PROGRESS_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    },
+    [setInstallPhase]
+  );
 
   const installUpdate = useCallback(async () => {
     if (!update || downloading) {
       return null;
     }
 
+    storeInstallFailure(null);
     storeDownloading(true);
     storeProgress(null);
     downloadedRef.current = 0;
     speedRef.current = 0;
     speedSampleRef.current = null;
+    setInstallPhase("download");
     try {
-      const result = await downloadAndInstallUpdate(handleProgress);
+      let result: UpdateInstallResult;
+      try {
+        result = await downloadAndInstallUpdate(handleProgress);
+      } catch (error) {
+        storeInstallFailure({
+          version: update.version,
+          phase: installPhaseRef.current === "install" ? "install" : "download",
+          message: updateErrorMessage(error),
+        });
+        throw error;
+      }
       if (result === "installed") {
         storeUpdateInfo(null);
         storeAvailableVersion(null);
-        await relaunch();
+        try {
+          await relaunch();
+        } catch (error) {
+          storeInstallFailure({
+            version: update.version,
+            phase: "restart",
+            message: updateErrorMessage(error),
+          });
+          throw error;
+        }
       } else if (result === "up-to-date") {
         storeUpdateInfo(null);
         storeAvailableVersion(null);
@@ -325,11 +413,33 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
     downloading,
     handleProgress,
     storeAvailableVersion,
+    storeInstallFailure,
     storeUpdateInfo,
     storeDownloading,
     storeProgress,
     update,
+    setInstallPhase,
   ]);
+
+  const clearInstallFailure = useCallback(() => {
+    storeInstallFailure(null);
+  }, [storeInstallFailure]);
+
+  const retryRestart = useCallback(async () => {
+    const version = installFailure?.version ?? update?.version ?? availableVersion;
+    try {
+      await relaunch();
+    } catch (error) {
+      if (version) {
+        storeInstallFailure({
+          version,
+          phase: "restart",
+          message: updateErrorMessage(error),
+        });
+      }
+      throw error;
+    }
+  }, [availableVersion, installFailure, storeInstallFailure, update]);
 
   const cancelDownload = useCallback(async () => {
     if (!downloading || cancelling) {
@@ -366,6 +476,9 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
       downloading,
       cancelling,
       progress,
+      installFailure,
+      clearInstallFailure,
+      retryRestart,
       checkUpdate,
       installUpdate,
       cancelDownload,
@@ -381,6 +494,9 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
       downloading,
       cancelling,
       progress,
+      installFailure,
+      clearInstallFailure,
+      retryRestart,
       checkUpdate,
       installUpdate,
       cancelDownload,

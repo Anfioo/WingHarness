@@ -14,6 +14,7 @@ export default {
     installed: "已安装",
     missing: "未安装",
     checking: "检查中…",
+    unknown: "状态未知",
   },
   version: "版本 {{version}}",
   action: {
@@ -30,6 +31,7 @@ export default {
   dialog: {
     urlTitle: "从 URL 安装",
     urlDescription: "URL 需返回 .7z 或 .zip 压缩包，且根目录中包含 {{binary}}。",
+    urlLabel: "压缩包地址",
     urlPlaceholder: "https://example.com/runtime.7z",
     install: "下载并安装",
     cancel: "取消",
@@ -37,8 +39,9 @@ export default {
   progress: {
     download: "下载中…",
     extract: "解压中…",
-    write: "写入文件 {{done}}/{{total}}…",
+    write: "正在写入文件…",
     bytes: "{{received}} / {{total}}",
+    bytesUnknown: "已接收 {{received}}",
   },
   messages: {
     installed: "{{name}}已安装。",

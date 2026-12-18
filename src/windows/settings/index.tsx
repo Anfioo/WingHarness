@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { cn } from "@/lib/utils.ts";
 import { TitleBar } from "@/components/title-bar.tsx";
@@ -92,15 +92,23 @@ function isSettingSection(value: string | null): value is SettingSection {
   return value !== null && (SECTION_IDS as readonly string[]).includes(value);
 }
 
+/** The dev-only partition exists only in a development build. */
+function isVisibleSection(value: string | null): value is SettingSection {
+  return isSettingSection(value) && (DEV_BUILD || value !== "codegDev");
+}
+
 /** The section named by `?section=`, so a deep link lands on the right pane. */
 function initialSection(): SettingSection {
   const section = new URLSearchParams(window.location.search).get("section");
-  return isSettingSection(section) ? section : "appearance";
+  return isVisibleSection(section) ? section : "appearance";
 }
 
 export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState<SettingSection>(initialSection);
   const { t } = useAppTranslation();
+  const navRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const focusOnSwitch = useRef(false);
 
   // An already-open settings window is told to switch via this event rather
   // than reloading with a new URL.
@@ -108,7 +116,9 @@ export default function SettingsPage() {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void listen<SettingsSectionPayload>(SETTINGS_SECTION_EVENT, (event) => {
-      if (isSettingSection(event.payload.section)) setActiveSection(event.payload.section);
+      if (!isVisibleSection(event.payload.section)) return;
+      focusOnSwitch.current = true;
+      setActiveSection(event.payload.section);
     }).then((stop) => {
       if (disposed) stop();
       else unlisten = stop;
@@ -118,6 +128,25 @@ export default function SettingsPage() {
       unlisten?.();
     };
   }, []);
+
+  // A section switch resets only the content pane's own scroll and keeps the
+  // active entry visible in the navigation column. A switch from outside also
+  // moves focus to the content so the new heading is announced, while a click
+  // leaves focus on the button that was pressed.
+  useEffect(() => {
+    const pane = scrollRef.current;
+    if (pane) {
+      pane.scrollTop = 0;
+      pane.scrollLeft = 0;
+    }
+    navRef.current
+      ?.querySelector<HTMLElement>('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest" });
+    if (focusOnSwitch.current) {
+      focusOnSwitch.current = false;
+      pane?.focus({ preventScroll: true });
+    }
+  }, [activeSection]);
 
   const menuItems = [
     {
@@ -177,7 +206,7 @@ export default function SettingsPage() {
     },
     {
       id: "ccs" as SettingSection,
-      label: "应用配置",
+      label: t("cc-switch.settings.title"),
       icon: CcSwitchLogo,
     },
     {
@@ -223,30 +252,37 @@ export default function SettingsPage() {
       titleBar={<TitleBar title={t("settings.title")} showPin showMaximize={false} />}
       contentClassName="flex flex-1 overflow-hidden"
     >
-      <aside className="border-border flex w-[calc(10rem+5px)] flex-col border-r p-4">
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+      <aside className="border-border flex w-[calc(10rem+5px)] shrink-0 flex-col border-r p-4">
+        <nav ref={navRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto">
           {menuItems.map((item) => {
             const Icon = item.icon;
+            const active = activeSection === item.id;
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => setActiveSection(item.id)}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-                  activeSection === item.id
+                  "focus-visible:outline-foreground flex w-full items-start gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                  active
                     ? "bg-accent text-accent-foreground font-medium"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
                 )}
               >
-                <Icon className="h-4 w-4" />
-                {item.label}
+                <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                <span className="min-w-0 break-words">{item.label}</span>
               </button>
             );
           })}
         </nav>
       </aside>
 
-      <div className="min-w-0 flex-1 overflow-auto">
+      <div
+        ref={scrollRef}
+        tabIndex={-1}
+        className="@container min-w-0 flex-1 overflow-auto outline-none"
+      >
         <div className="p-4">
           {activeSection === "appearance" && <AppearanceSection />}
 
@@ -282,7 +318,7 @@ export default function SettingsPage() {
 
           {activeSection === "codeg" && <CodegSection mode="installed" />}
 
-          {activeSection === "codegDev" && <CodegSection mode="dev" />}
+          {activeSection === "codegDev" && DEV_BUILD && <CodegSection mode="dev" />}
         </div>
       </div>
     </WindowFrame>

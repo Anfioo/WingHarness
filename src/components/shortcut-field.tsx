@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Keyboard, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -52,6 +53,11 @@ type ShortcutFieldProps = {
   presetsOnly?: boolean;
   placeholder?: string;
   className?: string;
+  /** Forwarded to the trigger button so a visible label can name it. */
+  id?: string;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
 };
 
 /**
@@ -69,6 +75,10 @@ export function ShortcutField({
   presetsOnly = false,
   placeholder,
   className,
+  id,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
 }: ShortcutFieldProps) {
   const { t } = useAppTranslation();
   const [open, setOpen] = useState(false);
@@ -171,6 +181,7 @@ export function ShortcutField({
     const handler = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         setRecording(false);
         return;
       }
@@ -201,6 +212,7 @@ export function ShortcutField({
 
   const apply = () => {
     if (!canApply) return;
+    setRecording(false);
     onChange(draftSpec);
     setOpen(false);
   };
@@ -208,13 +220,17 @@ export function ShortcutField({
   const parts = display();
 
   return (
-    <div className={cn("flex items-center gap-1", className)}>
+    <div className={cn("flex min-w-0 items-center gap-1", className)}>
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <button
             type="button"
+            id={id}
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
+            aria-describedby={ariaDescribedBy}
             className={cn(
-              "border-input bg-background hover:bg-accent flex h-9 min-w-40 items-center justify-center gap-1 rounded-md border px-2 text-sm select-none",
+              "border-input bg-background hover:bg-accent flex min-h-9 min-w-0 basis-40 flex-wrap items-center justify-center gap-1 rounded-md border px-2 py-1 text-sm select-none",
               "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
             )}
           >
@@ -227,7 +243,7 @@ export function ShortcutField({
                 ) : (
                   <kbd
                     key={index}
-                    className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[11px] font-medium"
+                    className="bg-muted text-foreground rounded px-1.5 py-0.5 text-[11px] font-medium"
                   >
                     {part.label}
                   </kbd>
@@ -240,7 +256,10 @@ export function ShortcutField({
             )}
           </button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-80 space-y-3 p-3">
+        <PopoverContent
+          align="end"
+          className="max-h-(--radix-popover-content-available-height) w-80 max-w-(--radix-popover-content-available-width) space-y-3 overflow-y-auto p-3"
+        >
           {presets.length > 0 && (
             <div className="space-y-1.5">
               <p className="text-muted-foreground text-xs font-medium">
@@ -254,6 +273,7 @@ export function ShortcutField({
                   return (
                     <button
                       key={id}
+                      aria-pressed={selected}
                       type="button"
                       onClick={() => setDraft({ kind: "preset", id })}
                       className={cn(
@@ -286,6 +306,7 @@ export function ShortcutField({
                       key={modifier}
                       type="button"
                       disabled={disabled}
+                      aria-pressed={active}
                       onClick={() => toggleModifier(modifier)}
                       className={cn(
                         "border-border hover:bg-accent rounded-md border px-2 py-1 text-xs transition-colors disabled:opacity-40",
@@ -297,7 +318,7 @@ export function ShortcutField({
                   );
                 })}
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Select
                   value={draft.kind === "custom" ? draft.key : DEFAULT_KEY}
                   onValueChange={setKey}
@@ -305,7 +326,7 @@ export function ShortcutField({
                   <SelectTrigger
                     size="sm"
                     aria-label={t("shortcutField.customTitle")}
-                    className="bg-background text-foreground h-8 flex-1"
+                    className="bg-background text-foreground h-8 min-w-0 flex-1 basis-28"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -340,7 +361,7 @@ export function ShortcutField({
               {recording && (
                 <p className="text-muted-foreground text-xs">{t("shortcutField.recordHint")}</p>
               )}
-              <div className="bg-muted/50 flex items-center gap-1 rounded-md px-2 py-1.5 text-xs">
+              <div className="bg-muted/50 flex flex-wrap items-center gap-1 rounded-md px-2 py-1.5 text-xs">
                 <span className="text-muted-foreground">{t("shortcutField.preview")}</span>
                 {draftSpec ? (
                   draft.kind === "preset" ? (
@@ -366,7 +387,7 @@ export function ShortcutField({
 
           <div
             className={cn(
-              "flex items-center gap-2 pt-0.5",
+              "flex flex-wrap items-center gap-2 pt-0.5",
               presetsOnly ? "justify-end" : "justify-between"
             )}
           >
@@ -374,6 +395,7 @@ export function ShortcutField({
               <button
                 type="button"
                 onClick={() => {
+                  setRecording(false);
                   onChange("");
                   setOpen(false);
                 }}
@@ -394,14 +416,16 @@ export function ShortcutField({
         </PopoverContent>
       </Popover>
       {value && !presetsOnly && (
-        <button
+        <Button
+          variant="ghost"
+          size="icon-xs"
           type="button"
           onClick={() => onChange("")}
           aria-label={t("shortcutField.clear")}
-          className="text-muted-foreground hover:text-foreground flex-shrink-0"
+          className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <X className="size-3" />
-        </button>
+        </Button>
       )}
     </div>
   );

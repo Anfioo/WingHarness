@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
@@ -20,10 +20,10 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog.tsx";
 import { Separator } from "@/components/ui/separator.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { TitleBar } from "@/components/title-bar.tsx";
 import { WindowFrame } from "@/components/window-frame.tsx";
 import { useAppTranslation } from "@/hooks/use-app-translation.ts";
@@ -199,24 +199,17 @@ export default function AboutPage() {
           <img src={logo} alt={t("about.appName")} className="size-16 rounded-2xl shadow-sm" />
           <div className="space-y-2">
             <h2 className="text-xl font-semibold tracking-tight">{t("about.appName")}</h2>
-            <div className="flex items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <Badge variant="secondary" className="font-mono">
                 {appVersion ? `v${appVersion}` : "—"}
               </Badge>
               {availableVersion && (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Badge variant="destructive" className="gap-1">
-                        <CircleArrowUp />
-                        {t("updater.updateAvailable")}
-                      </Badge>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {t("updater.versionAvailable", { version: availableVersion })}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
+                <Badge variant="outline" className="max-w-full min-w-0 gap-1 whitespace-normal">
+                  <CircleArrowUp />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {t("updater.versionAvailable", { version: availableVersion })}
+                  </span>
+                </Badge>
               )}
             </div>
           </div>
@@ -274,7 +267,7 @@ export default function AboutPage() {
                   className="w-full"
                   onClick={() => void openUrl(href)}
                 >
-                  <Icon />
+                  <Icon data-icon="inline-start" />
                   {label}
                 </Button>
               ))}
@@ -284,103 +277,144 @@ export default function AboutPage() {
 
         <div className="flex flex-col gap-2">
           <Button variant="outline" className="w-full" onClick={() => void openUrl(REPO_URL)}>
-            <Github />
+            <Github data-icon="inline-start" />
             {t("about.viewRepo")}
           </Button>
-          <Button variant="outline" className="w-full" onClick={() => setLicensesOpen(true)}>
-            <Scale />
-            {t("about.thirdParty")}
-          </Button>
+          <Dialog open={licensesOpen} onOpenChange={setLicensesOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="w-full">
+                <Scale data-icon="inline-start" />
+                {t("about.thirdParty")}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[calc(100dvh-2rem)] min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-y-auto sm:max-w-[460px]">
+              <DialogHeader className="min-w-0">
+                <DialogTitle className="min-w-0 pr-6 break-words">
+                  {t("about.licensesTitle")}
+                </DialogTitle>
+                <DialogDescription className="flex flex-wrap items-center gap-2">
+                  {t("about.licensesDescription")}
+                  <Badge variant="secondary" className="font-mono">
+                    AGPL-3.0-only
+                  </Badge>
+                </DialogDescription>
+              </DialogHeader>
+
+              <Tabs defaultValue="sources" className="flex min-h-0 min-w-0 flex-col">
+                <TabsList className="h-auto min-h-9 w-full shrink-0 flex-wrap">
+                  <TabsTrigger
+                    value="sources"
+                    className="min-w-0 flex-1 py-1 leading-tight whitespace-normal"
+                  >
+                    {t("about.licenseSources")}
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="notices"
+                    className="min-w-0 flex-1 py-1 leading-tight whitespace-normal"
+                  >
+                    {t("about.licenseNotices")}
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="moinLicense"
+                    className="min-w-0 flex-1 py-1 leading-tight whitespace-normal"
+                  >
+                    {t("about.licenseMoin")}
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent
+                  value="sources"
+                  className="focus-visible:outline-foreground mt-2 min-h-0 min-w-0 flex-1 overflow-y-auto pr-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                >
+                  <ul className="divide-border/60 border-border/60 divide-y rounded-lg border">
+                    {UPSTREAMS.map((project) => (
+                      <li key={project.name} className="flex items-start gap-2 px-2 py-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="min-w-0 text-sm font-medium break-words">
+                              {project.name}
+                            </span>
+                            <Badge
+                              variant="secondary"
+                              className="shrink-0 px-1.5 font-mono text-[10px] whitespace-normal"
+                            >
+                              {project.license}
+                            </Badge>
+                          </div>
+                          <p className="text-muted-foreground mt-0.5 min-w-0 font-mono text-xs [overflow-wrap:anywhere] break-words">
+                            {project.module.split(", ").map((segment, index) => (
+                              <Fragment key={`${segment}-${index}`}>
+                                {index > 0 && (
+                                  <>
+                                    {", "}
+                                    <wbr />
+                                  </>
+                                )}
+                                {segment}
+                              </Fragment>
+                            ))}
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="focus-visible:outline-foreground size-7 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+                          aria-label={t("about.licenseOpen", { name: project.name })}
+                          onClick={() => void openUrl(project.url)}
+                        >
+                          <ExternalLink />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-muted-foreground mt-3 text-xs">{t("about.licenseBundled")}</p>
+                </TabsContent>
+
+                <TabsContent
+                  value="notices"
+                  className="focus-visible:outline-foreground mt-2 min-h-0 min-w-0 flex-1 overflow-y-auto pr-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                >
+                  <pre className="bg-muted/40 border-border/60 min-w-0 rounded-lg border p-3 font-mono text-[11px] leading-relaxed [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
+                    {language.startsWith("zh") ? noticesZh : noticesEn}
+                  </pre>
+                </TabsContent>
+
+                <TabsContent
+                  value="moinLicense"
+                  className="focus-visible:outline-foreground mt-2 min-h-0 min-w-0 flex-1 overflow-y-auto pr-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                >
+                  <pre className="bg-muted/40 border-border/60 min-w-0 rounded-lg border p-3 font-mono text-[11px] leading-relaxed [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
+                    {moinLicenseText}
+                  </pre>
+                </TabsContent>
+              </Tabs>
+            </DialogContent>
+          </Dialog>
           <Button onClick={checkUpdate} className="w-full" variant="outline" disabled={checking}>
-            <RefreshCw className={checking || downloading ? "animate-spin" : undefined} />
+            <RefreshCw
+              data-icon="inline-start"
+              className={checking || downloading ? "animate-spin" : undefined}
+            />
             {checking
-              ? checkingEndpoint
-                ? t("updater.checkingEndpoint", { endpoint: checkingEndpoint })
-                : t("updater.checking")
+              ? t("updater.checking")
               : downloading
-                ? t("updater.updating")
+                ? t("updater.viewDownloadProgress")
                 : t("updater.checkForUpdates")}
           </Button>
+          {checking && checkingEndpoint && (
+            <p
+              role="status"
+              className="text-muted-foreground text-center text-xs [overflow-wrap:anywhere] break-words"
+            >
+              {t("updater.checkingEndpoint", { endpoint: checkingEndpoint })}
+            </p>
+          )}
           {showNoUpdate && (
-            <p className="text-muted-foreground text-center text-sm">{t("updater.upToDate")}</p>
+            <p role="status" className="text-muted-foreground text-center text-sm break-words">
+              {t("updater.upToDate")}
+            </p>
           )}
         </div>
-
-        <Dialog open={licensesOpen} onOpenChange={setLicensesOpen}>
-          <DialogContent className="sm:max-w-[460px]">
-            <DialogHeader>
-              <DialogTitle>{t("about.licensesTitle")}</DialogTitle>
-              <DialogDescription className="flex flex-wrap items-center gap-2">
-                {t("about.licensesDescription")}
-                <Badge variant="secondary" className="font-mono">
-                  AGPL-3.0-only
-                </Badge>
-              </DialogDescription>
-            </DialogHeader>
-
-            <Tabs defaultValue="sources" className="flex min-h-0 flex-col">
-              <TabsList className="w-full">
-                <TabsTrigger value="sources" className="flex-1">
-                  {t("about.licenseSources")}
-                </TabsTrigger>
-                <TabsTrigger value="notices" className="flex-1">
-                  {t("about.licenseNotices")}
-                </TabsTrigger>
-                <TabsTrigger value="moinLicense" className="flex-1">
-                  {t("about.licenseMoin")}
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="sources" className="mt-2">
-                <ul className="max-h-[340px] space-y-2 overflow-y-auto pr-1">
-                  {UPSTREAMS.map((project) => (
-                    <li
-                      key={project.name}
-                      className="border-border/60 flex items-start gap-2 rounded-lg border p-2.5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium">{project.name}</span>
-                          <Badge
-                            variant="secondary"
-                            className="shrink-0 px-1.5 font-mono text-[10px]"
-                          >
-                            {project.license}
-                          </Badge>
-                        </div>
-                        <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11px]">
-                          {project.module}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-7 shrink-0"
-                        aria-label={t("about.licenseOpen", { name: project.name })}
-                        onClick={() => void openUrl(project.url)}
-                      >
-                        <ExternalLink />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-muted-foreground mt-3 text-xs">{t("about.licenseBundled")}</p>
-              </TabsContent>
-
-              <TabsContent value="notices" className="mt-2">
-                <pre className="bg-muted/40 border-border/60 max-h-[360px] overflow-auto rounded-lg border p-3 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap">
-                  {language.startsWith("zh") ? noticesZh : noticesEn}
-                </pre>
-              </TabsContent>
-
-              <TabsContent value="moinLicense" className="mt-2">
-                <pre className="bg-muted/40 border-border/60 max-h-[360px] overflow-auto rounded-lg border p-3 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap">
-                  {moinLicenseText}
-                </pre>
-              </TabsContent>
-            </Tabs>
-          </DialogContent>
-        </Dialog>
       </div>
     </WindowFrame>
   );

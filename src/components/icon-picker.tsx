@@ -1,5 +1,5 @@
 import { createElement, useMemo, useState } from "react";
-import { ChevronDown, FolderOpen, RefreshCw, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, FolderOpen, RefreshCw, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { sidebarIconsOpenDir } from "@/commands";
 import { Button } from "@/components/ui/button";
@@ -104,7 +104,7 @@ export function IconPicker({
   };
 
   const renderGrid = (options: IconOption[], selected: string | null) => (
-    <div className="grid grid-cols-8 gap-1">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(2rem,1fr))] justify-items-center gap-1 p-1">
       {options.map((option) => {
         const Icon = option.icon;
         const isSelected = option.name === selected;
@@ -117,7 +117,7 @@ export function IconPicker({
             aria-pressed={isSelected}
             onClick={() => pick(option.name)}
             className={cn(
-              "hover:bg-accent hover:text-accent-foreground flex size-8 items-center justify-center rounded-md",
+              "hover:bg-accent hover:text-accent-foreground focus-visible:outline-foreground flex size-8 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2",
               isSelected && "bg-accent text-accent-foreground ring-ring ring-2"
             )}
           >
@@ -144,7 +144,7 @@ export function IconPicker({
             className: "size-4 shrink-0",
             style: color ? { color } : undefined,
           })}
-          <span className="truncate">
+          <span className="truncate" title={value ? labelOf(value) : undefined}>
             {value ? labelOf(value) : t("sidebarManager.iconDefault")}
           </span>
           <ChevronDown className="ms-auto size-4 shrink-0 opacity-60" />
@@ -153,7 +153,7 @@ export function IconPicker({
 
       <PopoverContent
         align="start"
-        className="w-80 p-2"
+        className="max-h-(--radix-popover-content-available-height) w-80 max-w-(--radix-popover-content-available-width) overflow-y-auto p-2"
         // The picker opens inside a dialog, whose scroll lock cancels wheel
         // events over portalled content it does not own. Keeping the event in
         // this panel lets the icon grid scroll.
@@ -162,11 +162,12 @@ export function IconPicker({
         <Input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          aria-label={t("sidebarManager.iconSearch")}
           placeholder={t("sidebarManager.iconSearch")}
           className="mb-2 h-8"
         />
 
-        <div className="max-h-72 space-y-3 overflow-y-auto pe-1">
+        <div className="max-h-72 scroll-py-1 space-y-3 overflow-y-auto pe-1 pb-1">
           {builtin.length > 0 && (
             <section className="space-y-1">
               <p className="text-muted-foreground px-1 text-xs">
@@ -212,7 +213,7 @@ export function IconPicker({
             )}
 
             {dir && (
-              <p className="text-muted-foreground/70 truncate px-1 text-[11px]" title={dir}>
+              <p className="text-muted-foreground truncate px-1 text-[11px]" title={dir}>
                 {dir}
               </p>
             )}
@@ -221,7 +222,7 @@ export function IconPicker({
           {colorable ? (
             <section className="space-y-1.5">
               <p className="text-muted-foreground px-1 text-xs">{t("sidebarManager.iconColor")}</p>
-              <div className="flex flex-wrap items-center gap-1 px-1">
+              <div className="flex flex-wrap items-center gap-1 p-1">
                 {ICON_COLORS.map((swatch) => (
                   <button
                     key={swatch}
@@ -230,16 +231,21 @@ export function IconPicker({
                     aria-label={swatch}
                     aria-pressed={color?.toLowerCase() === swatch}
                     onClick={() => onColorChange(swatch)}
-                    className={cn(
-                      "size-5 rounded-full border border-black/10 transition-transform hover:scale-110",
-                      color?.toLowerCase() === swatch && "ring-ring ring-2 ring-offset-1"
-                    )}
+                    className="border-foreground/20 focus-visible:outline-foreground grid size-6 place-items-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-transform motion-safe:hover:scale-110"
                     style={{ backgroundColor: swatch }}
-                  />
+                  >
+                    {color?.toLowerCase() === swatch && (
+                      <Check
+                        aria-hidden="true"
+                        className="bg-popover text-popover-foreground size-3.5 rounded-full"
+                        strokeWidth={3}
+                      />
+                    )}
+                  </button>
                 ))}
 
                 <label
-                  className="relative size-5 cursor-pointer overflow-hidden rounded-full border border-black/10"
+                  className="border-foreground/20 focus-within:outline-foreground relative size-6 cursor-pointer overflow-hidden rounded-full border focus-within:outline-2 focus-within:outline-offset-2"
                   title={t("sidebarManager.iconColor")}
                   style={{
                     background: "conic-gradient(#ef4444,#eab308,#22c55e,#3b82f6,#a855f7,#ef4444)",
@@ -258,6 +264,7 @@ export function IconPicker({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
+                  className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
                   title={t("sidebarManager.iconColorDefault")}
                   aria-label={t("sidebarManager.iconColorDefault")}
                   onClick={() => onColorChange(null)}

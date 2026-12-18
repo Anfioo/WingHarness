@@ -27,8 +27,12 @@
   "theme": {
     "toggle": "Toggle theme"
   },
+  "confirmDialog": {
+    "cancel": "Cancel",
+    "confirm": "Confirm"
+  },
   "language": {
-    "toggle": "Switch language",
+    "toggle": "Switch to {{target}}",
     "en": "English",
     "zh": "中文"
   },
@@ -65,7 +69,8 @@
       "loading": "Reading installed apps…",
       "empty": "No apps to launch yet",
       "emptyHint": "Scoop writes a Start Menu shortcut for each app that has one; install one and it appears here.",
-      "edit": "Edit Tray Menu…"
+      "edit": "Edit Tray Menu…",
+      "hidden": "All apps are hidden. Use Edit Tray Menu to show them."
     },
     "clashPanel": {
       "core": "Core",
@@ -99,7 +104,19 @@
     "taskManager": {
       "background": "Background monitoring",
       "toggleFailed": "Could not change background monitoring."
-    }
+    },
+    "retry": "Retry",
+    "dismiss": "Dismiss message",
+    "details": "Error details",
+    "stale": "Refresh failed. Showing previous data.",
+    "readFailed": "Could not load data.",
+    "unknown": "Unknown",
+    "actionFailed": "Action failed.",
+    "expandFailed": "Could not open {{name}}.",
+    "fileFailed": "Could not open the file.",
+    "launchFailed": "Could not launch {{name}}.",
+    "previewFailed": "Could not change Space Preview.",
+    "openGroup": "Open group {{name}}"
   },
   "updater": {
     "checkForUpdates": "Check for Updates",
@@ -124,7 +141,16 @@
     "source": "Source: {{source}}",
     "skipVersion": "Skip This Version",
     "retry": "Retry",
-    "installNow": "Install Now"
+    "installNow": "Install Now",
+    "viewDownloadProgress": "View download progress",
+    "received": "Received {{downloaded}}",
+    "installRestartNotice": "The app will restart after installation. Save your work first.",
+    "closeHidesDownload": "Closing this window only hides it. The download continues.",
+    "downloadFailed": "Failed to download the update.",
+    "restartFailed": "The update was installed, but the app could not restart. Restart it manually to finish.",
+    "restartApp": "Restart App",
+    "copyError": "Copy error",
+    "errorCopied": "Copied"
   },
   "config": {
     "saved": "Configuration saved.",
@@ -134,7 +160,9 @@
   },
   "output": {
     "exitCode": "exit code {{code}}",
-    "clear": "Clear output"
+    "clear": "Clear output",
+    "stderr": "Standard error",
+    "latest": "Jump to latest"
   },
   "projectHome": {
     "header": {
@@ -154,9 +182,13 @@
       "title": "Recent projects",
       "searchPlaceholder": "Search",
       "searchLabel": "Search recent projects",
+      "loading": "Loading recent projects…",
+      "loadFailedTitle": "Could not load recent projects",
+      "loadFailedDescription": "Check that the data directory is readable and try again.",
+      "loadFailedReason": "Could not load recent projects: {{reason}}",
+      "retry": "Retry",
       "emptyTitle": "No projects yet",
       "emptyDescription": "Open a folder to get its file tree, an editor, a database panel and version control.",
-      "emptyOpen": "Open project",
       "noMatch": "No project matches \"{{query}}\".",
       "alreadyOpen": "Open",
       "missing": "Missing",
@@ -174,6 +206,9 @@
     }
   },
   "projectPicker": {
+    "loading": "Loading projects…",
+    "loadFailed": "Could not load projects.",
+    "retry": "Retry",
     "empty": "No project opened yet.",
     "label": "Project",
     "placeholder": "Choose a project",
@@ -244,7 +279,8 @@
       "groups": {
         "monospace": "Monospace",
         "other": "Other"
-      }
+      },
+      "family": "Font family"
     },
     "terminal": {
       "title": "Terminal",
@@ -256,7 +292,8 @@
       "autoWrapHint": "Long lines wrap inside the terminal, so there is less horizontal scrolling.",
       "highlightCurrentLine": "Highlight the current line",
       "highlightCurrentLineHint": "Marks the line the cursor is on.",
-      "reset": "Reset to defaults"
+      "reset": "Reset to defaults",
+      "fontHint": "The preview shows the glyphs a terminal needs to tell apart."
     },
     "shortcut": {
       "title": "Shortcuts",
@@ -271,7 +308,8 @@
       "previewKeyDesc": "Opens the preview window on the file selected in Explorer, the desktop or Everything.",
       "previewKeyMissing": "Not loaded",
       "previewSaveFailed": "The preview shortcut could not be saved."
-    }
+    },
+    "retry": "Retry"
   },
   "shortcutField": {
     "placeholder": "Click to set",
@@ -311,49 +349,6 @@
     "presets": {
       "space": "Space",
       "doubleCtrl": "Double Ctrl",
-      "winSpace": "Win + Space",
-      "ctrlW": "Ctrl + W"
-    }
-  },
-  "shortcutField": {
-    "placeholder": "Click to set",
-    "presetsTitle": "Presets",
-    "customTitle": "Custom",
-    "record": "Press keys",
-    "recording": "Listening…",
-    "recordHint": "Press a modifier and a key, or pick them below.",
-    "preview": "Result",
-    "apply": "Apply",
-    "clear": "Clear",
-    "incomplete": "Pick a modifier and a key",
-    "keys": {
-      "space": "Space",
-      "enter": "Enter",
-      "tab": "Tab",
-      "escape": "Esc",
-      "backspace": "Backspace",
-      "delete": "Delete",
-      "insert": "Insert",
-      "up": "Up",
-      "down": "Down",
-      "left": "Left",
-      "right": "Right",
-      "home": "Home",
-      "end": "End",
-      "pageUp": "PageUp",
-      "pageDown": "PageDown"
-    },
-    "groups": {
-      "letters": "Letters",
-      "digits": "Digits",
-      "function": "Function keys",
-      "navigation": "Editing keys",
-      "symbols": "Symbols"
-    },
-    "presets": {
-      "space": "Space",
-      "doubleCtrl": "Double Ctrl",
-      "altSpace": "Alt + Space",
       "winSpace": "Win + Space",
       "ctrlW": "Ctrl + W"
     }
@@ -479,7 +474,11 @@
     "stoppedLine": "--- stopped by the user ---",
     "stopFailed": "Could not stop \"{{name}}\": {{message}}",
     "openLog": "Open run log",
-    "stopScript": "Stop script: {{script}}"
+    "stopScript": "Stop script: {{script}}",
+    "loading": "Loading plugins…",
+    "stale": "Showing the last loaded list; refreshing failed.",
+    "nameLabel": "Plugin app name",
+    "nameHint": "Must start with {{prefix}}."
   },
   "pluginPanel": {
     "loading": "Loading plugins…",
@@ -507,13 +506,56 @@
     "addressPlaceholder": "Address on the plugin's own site",
     "browserFailed": "Could not open {{name}}'s page: {{message}}",
     "openWindow": "Open in a separate window",
-    "inWindow": "Open in a separate window"
+    "inWindow": "Open in a separate window",
+    "openWindowFailed": "Could not open the separate window: {{message}}",
+    "openWindowNamed": "Open {{name}} in a separate window",
+    "switchToWindow": "Switch to the separate window",
+    "inWindowBody": "{{name}} is open in its own window.",
+    "pageOpening": "Opening the plugin page…",
+    "address": "Plugin page address",
+    "allInSidebar": "Every plugin page is placed in the sidebar.",
+    "allInSidebarHint": "Open it from the sidebar, or manage sidebar items in Settings → Appearance.",
+    "notInstalled": "That plugin is not installed.",
+    "pluginDisabled": "This plugin is disabled. Enable it in Settings → Plugins.",
+    "noPage": "This plugin does not provide a page to show."
   },
   "pluginFocus": {
     "missing": "That plugin does not exist or has no page to show."
   },
   "pluginWindow": {
-    "title": "Plugin"
+    "title": "Plugin",
+    "loadFailed": "Could not load this plugin."
+  },
+  "shell": {
+    "pin": "Pin on top",
+    "unpin": "Unpin",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "minimize": "Minimize",
+    "close": "Close",
+    "toggle": "Toggle sidebar",
+    "expand": "Expand {{name}}",
+    "collapse": "Collapse {{name}}",
+    "contains": "Contains the current page",
+    "default": "Default: {{name}}",
+    "guest": "Guest mode",
+    "loading": "Loading page…",
+    "failed": "Could not open this page.",
+    "back": "Go back",
+    "retry": "Retry",
+    "reading": "Loading sidebar…",
+    "stale": "Could not refresh. Showing the previous layout.",
+    "renderFailed": "Could not display the sidebar editor.",
+    "saving": "Saving…",
+    "saveFailed": "Could not save. Try again.",
+    "syncFailed": "Saved. Other windows may still show the previous layout.",
+    "action": "{{action}}: {{name}}",
+    "invalid": "Parent menus cannot be nested.",
+    "position": "{{name}}, position {{n}}",
+    "outside": "Remove from sidebar: {{name}}",
+    "dragKeys": "Press Space to pick up, arrows to move, Space to drop or Esc to cancel.",
+    "cancelled": "Move cancelled.",
+    "dropped": "Dropped."
   },
   "sidebarManager": {
     "title": "Sidebar",
@@ -575,7 +617,18 @@
     "openFile": "Open file",
     "missing": "File not on disk yet — the plugin generates it on first start.",
     "missingExternal": "File not on disk yet — start the plugin once and it will write it.",
-    "noFields": "This file declares nothing to edit."
+    "noFields": "This file declares nothing to edit.",
+    "numberInvalid": "Enter a valid number.",
+    "numberBetween": "Enter a number from {{min}} to {{max}}.",
+    "numberMin": "Enter a number no less than {{min}}.",
+    "numberMax": "Enter a number no greater than {{max}}.",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "unsaved": "Unsaved changes",
+    "notSaved": "Not saved",
+    "saveFailed": "Could not save this file: {{message}}",
+    "openFileFailed": "Could not open the file: {{message}}",
+    "loadFailed": "Could not load this plugin's settings."
   },
   "mcphub": {
     "groupAgent": "Agent",
@@ -666,7 +719,10 @@
       "fieldEnabled": "Enabled",
       "cancel": "Cancel",
       "submitAdd": "Add",
-      "submitUpdate": "Save"
+      "submitUpdate": "Save",
+      "editNamed": "Edit server {{name}}",
+      "removeNamed": "Delete server {{name}}",
+      "togglePurpose": "Enable or disable this server"
     },
     "tools": {
       "searchPlaceholder": "Filter by tool name…",
@@ -675,7 +731,11 @@
       "loadFailed": "Could not load the tool list.",
       "toggleFailed": "Could not toggle the tool.",
       "enabled": "Enabled",
-      "disabled": "Disabled"
+      "disabled": "Disabled",
+      "noMatch": "No tools match \"{{query}}\".",
+      "clearFilter": "Clear filter",
+      "togglePurpose": "Enable or disable this tool on {{server}}",
+      "description": "Description"
     },
     "logs": {
       "refresh": "Refresh",
@@ -686,7 +746,11 @@
       "limit": "Limit",
       "levelInfo": "info",
       "levelWarn": "warn",
-      "levelError": "error"
+      "levelError": "error",
+      "refreshing": "Refreshing…",
+      "limitRange": "Enter a number from 10 to 500.",
+      "filterServer": "Filter by server",
+      "filterLevel": "Filter by level"
     },
     "tokens": {
       "add": "Create token",
@@ -713,7 +777,12 @@
       "copied": "Token copied to clipboard.",
       "copyFailed": "Copy failed — select and copy manually.",
       "done": "Done",
-      "allServers": "All"
+      "allServers": "All",
+      "createFailed": "Could not create the token.",
+      "nameRequired": "Enter a token name.",
+      "revokeNamed": "Revoke token {{name}}",
+      "scopeUnavailable": "The server list could not be loaded. Retry before creating a token.",
+      "dialogDesc": "Choose which servers this token can use. Leave all unchecked to allow every server."
     },
     "metrics": {
       "totalRequests": "Total Requests",
@@ -729,7 +798,8 @@
       "stopped": "stopped",
       "loadFailed": "Could not load metrics.",
       "empty": "No metrics yet.",
-      "noServers": "No servers yet — no per-server metrics."
+      "noServers": "No servers yet — no per-server metrics.",
+      "justNow": "just now"
     },
     "settings": {
       "mode": "Mode",
@@ -743,8 +813,14 @@
       "save": "Save",
       "saved": "Settings saved.",
       "saveFailed": "Could not save settings.",
-      "loadFailed": "Could not load settings."
-    }
+      "loadFailed": "Could not load settings.",
+      "reload": "Reload settings",
+      "modeConflict": "Mode was changed elsewhere while this draft was edited. Reload settings before saving."
+    },
+    "retry": "Retry",
+    "staleHint": "Showing the last loaded data.",
+    "regenerating": "Rebuilding…",
+    "endpointLoadFailed": "Could not load the SSE endpoint info."
   },
   "claudeChat": {
     "modelDefault": "Default model",
@@ -820,7 +896,17 @@
     "agentDone": "Done",
     "agentFailed": "Failed",
     "agentStopped": "Stopped",
-    "agentMessages": "{{count}} messages"
+    "agentMessages": "{{count}} messages",
+    "askAbandon": "Abandon answer",
+    "errorHint": "Check the CLI log or send the message again.",
+    "generating": "Claude is responding…",
+    "generationDone": "Claude finished responding.",
+    "generationFailed": "Claude could not finish responding.",
+    "historyOpenFailed": "Could not open this session.",
+    "historyRetry": "Retry",
+    "jumpToLatest": "Jump to latest",
+    "messageLabel": "Message",
+    "modelChoose": "Choose model"
   },
   "claudeHistory": {
     "projectsTitle": "Projects",
@@ -861,12 +947,19 @@
     "nameLabel": "Name",
     "cancel": "Cancel",
     "copyDone": "Session created",
-    "copyDoneBody": "Copied from {{title}}.",
     "copySuffix": "(copy)",
     "branchSuffix": "(branch)",
     "forksHere": "Branched from here:",
     "origin_clone": "dup",
-    "origin_fork": "branch"
+    "origin_fork": "branch",
+    "cloneDoneBody": "Created \"{{title}}\" as a copy of the whole conversation.",
+    "copiesCount": "Copies ({{count}})",
+    "creating": "Creating…",
+    "forkDoneBody": "Created \"{{title}}\" branching from this reply.",
+    "moreActions": "More actions",
+    "retry": "Retry",
+    "sessionLoadFailed": "Could not open \"{{title}}\".",
+    "sessionsLoadFailed": "Could not load the sessions in this project."
   },
   "claudeWorkflow": {
     "title": "Claude workflow",
@@ -894,13 +987,28 @@
     "inSessions": "In {{count}} sessions",
     "continuedBy": "Continued by",
     "branchedHere": "Branched from here",
-    "andMore": "{{count}} more not shown"
+    "andMore": "{{count}} more not shown",
+    "canvasHint": "Drag the empty board or use the arrow keys to pan; scroll or use the zoom controls to change scale; Enter selects a turn.",
+    "canvasHintShort": "Drag or arrow keys to pan · Scroll to zoom",
+    "canvasLabel": "Conversation graph",
+    "openFamilies": "Open conversation list",
+    "openSession": "Open conversation",
+    "retry": "Retry",
+    "zoomControls": "Canvas zoom",
+    "zoomLevel": "{{percent}}% zoom"
   },
   "notes": {
     "title": "Notes",
     "description": "A local Markdown workspace: file tree, tabbed editor and draggable panels.",
     "loading": "Loading notes…",
-    "loadFailed": "Could not load notes. Check that the data directory is readable."
+    "loadFailed": "Could not load notes. Check that the data directory is readable.",
+    "previewLoading": "Loading preview…",
+    "welcomeSaveFailed": "Your first note is open in the workspace, but it could not be saved to disk. Check that the data directory is writable, then retry.",
+    "retry": "Retry",
+    "retrying": "Retrying…",
+    "saveFailed": "Could not save notes: {{message}}",
+    "syncRecovered": "All notes are saved.",
+    "welcomeContent": "# Welcome to Notes\n\nThis is a local Markdown workspace. The file tree is on the left and tabs are on the right; drag a panel edge to resize it.\n\n- [ ] Create a note with “New File” at the top of the file tree\n- [ ] Rename or delete a note by right-clicking it\n- [ ] Open the command palette with `Ctrl + Shift + P`\n- [ ] Save the current note with `Ctrl + S`; edits also sync automatically to the `notes` folder in the data directory\n\nNotes are plain `.md` files.\n"
   },
   "editor": {
     "title": "Editor",
@@ -925,13 +1033,18 @@
   },
   "projectPage": {
     "loading": "Opening the project…",
-    "openFailed": "Could not open the project."
+    "openFailed": "Could not open the project.",
+    "extensionsChanged": "The Extensions view setting changed. Reopen the project to apply it.",
+    "reopen": "Reopen project",
+    "reopenTitle": "Reopen the project?",
+    "reopenDescription": "All open tabs will close and unsaved changes will be lost."
   },
   "projectGit": {
     "activityTitle": "Git",
     "commitActivityTitle": "Commit",
     "logTab": "Log",
     "logTabBranch": "Log: {{branch}}",
+    "tabListAria": "Git panel tabs",
     "allBranches": "All branches",
     "groupByPrefix": "Fold branches by prefix",
     "viewOptions": "View options",
@@ -939,6 +1052,7 @@
     "showFilePath": "Show file path",
     "consoleTab": "Console",
     "workingTreeTab": "Working tree",
+    "consoleFailed": "failed",
     "workingTree": "Working tree",
     "refresh": "Refresh",
     "closePanel": "Hide the Git window",
@@ -952,6 +1066,7 @@
     "fileOpFailed": "File operation failed: {{message}}",
     "commitNoChanges": "Select at least one file to commit.",
     "commitConflicts": "Resolve the merge conflicts first.",
+    "mergeConflicts": "Merge conflicts detected. Resolve them in the changes view.",
     "commitPartialWhole": "Partial staging is not available yet — {{path}} was staged as a whole file.",
     "commitHistory": "Commit message history",
     "commitHistoryEmpty": "No recent messages",
@@ -1226,6 +1341,8 @@
     "treeLoading": "Reading the project…",
     "treeEmpty": "The project directory is empty.",
     "treeFailed": "Could not read the project.",
+    "treeRetry": "Retry",
+    "backToTree": "Back to files",
     "empty": "Pick a file on the left to preview it.",
     "reload": "Reload",
     "close": "Close preview",
@@ -1269,7 +1386,10 @@
       "global": "App-wide",
       "project": "Project",
       "connected": "Connected",
-      "disconnected": "Not connected"
+      "disconnected": "Not connected",
+      "staleTitle": "Showing the last loaded data sources",
+      "staleDetail": "Refreshing failed: {{error}}",
+      "countFiltered": "{{matched}} of {{total}} data sources"
     },
     "empty": {
       "title": "No data sources yet",
@@ -1332,7 +1452,8 @@
       "closeOthers": "Close other tabs",
       "closeAll": "Close all tabs",
       "reopen": "Reopen closed tab",
-      "untitled": "Untitled query"
+      "untitled": "Untitled query",
+      "closeNamed": "Close {{name}}"
     },
     "workspace": {
       "empty": "No tab is open.",
@@ -1437,7 +1558,11 @@
       "editDialogTitle": "Edit cell",
       "editDialogHint": "Leave empty to write SQL NULL.",
       "save": "Save",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "sortAscending": "Ascending",
+      "sortDescending": "Descending",
+      "sortOrder": "Sort order {{position}} of {{count}}",
+      "modified": "Modified"
     },
     "table": {
       "readOnly": "This table is read only.",
@@ -1481,7 +1606,8 @@
       "preview": "Preview",
       "rows": "{{count}} rows",
       "confirm": "Import",
-      "importing": "Importing…"
+      "importing": "Importing…",
+      "raggedRow": "{{count}} columns (expected {{expected}})"
     },
     "history": {
       "title": "Query history",
@@ -1713,14 +1839,42 @@
       "edit": "Edit",
       "duplicate": "Duplicate",
       "delete": "Delete",
-      "forgetHostKey": "Forget host key"
+      "forgetHostKey": "Forget host key",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "more": "More actions for {{name}}",
+      "refresh": "Refresh",
+      "retry": "Retry"
+    },
+    "credential": {
+      "passphraseTitle": "Private key passphrase required",
+      "passwordTitle": "Password required",
+      "description": "Enter the {{kind}} for {{endpoint}}.",
+      "descriptionNoHost": "Enter the missing credential to continue.",
+      "hide": "Hide",
+      "show": "Show",
+      "retry": "Save and connect"
+    },
+    "search": {
+      "placeholder": "Search by name, host or username",
+      "clear": "Clear search"
+    },
+    "loading": "Loading servers…",
+    "delete": {
+      "title": "Delete server?",
+      "description": "Deleting {{name}} also removes its saved password or passphrase and its trusted host key. This cannot be undone."
     },
     "form": {
+      "editTitle": "Edit server",
+      "createTitle": "Add server",
       "name": "Name",
+      "namePlaceholder": "Production web",
       "host": "Host",
       "port": "Port",
       "username": "Username",
       "authKind": "Authentication",
+      "authPassword": "Password",
+      "authKey": "Private key",
       "password": "Password",
       "privateKey": "Private key",
       "passphrase": "Passphrase",
@@ -1730,8 +1884,10 @@
       "secretKeepHint": "Leave blank to keep the saved private key.",
       "privateKeyPlaceholder": "-----BEGIN OPENSSH PRIVATE KEY-----",
       "privateKeyWillClear": "The saved private key is removed when you save.",
+      "browse": "Browse",
       "clearSecret": "Clear",
       "secretCleared": "The stored secret was removed.",
+      "duplicateName": "{{name}} (copy)",
       "showSecret": "Show secret",
       "hideSecret": "Hide secret",
       "save": "Save",
@@ -1746,13 +1902,21 @@
       }
     },
     "list": {
-      "vaultBadge": "In vault"
+      "vaultBadge": "In vault",
+      "count": "{{count}} servers",
+      "neverConnected": "Never connected",
+      "noResults": "No servers match your search."
     },
     "hostKey": {
       "title": "Confirm host key",
       "fingerprint": "SHA256 fingerprint",
       "trust": "Trust and connect",
       "mismatch": "The host key does not match the trusted record. If the change is expected, forget the saved key first, then connect again.",
+      "unknownHint": "This host is not trusted yet. Compare the fingerprint before continuing.",
+      "trustedFingerprint": "Trusted fingerprint",
+      "copy": "Copy fingerprint",
+      "forgotten": "Saved host key removed.",
+      "copied": "Fingerprint copied.",
       "forgetHint": "Forgetting the saved key lets the next connection ask for confirmation again."
     },
     "window": {
@@ -1766,8 +1930,18 @@
         "sftp": "XFTP",
         "metrics": "Monitor"
       },
+      "shell": "Shell",
+      "newShell": "New shell",
+      "closeShell": "Close Shell {{number}}",
+      "disconnect": "Disconnect",
       "reconnect": "Reconnect",
-      "disconnected": "Disconnected"
+      "disconnected": "Disconnected",
+      "closeTab": "Close {{name}}",
+      "closeTabAction": "Close tab",
+      "loading": "Loading server…",
+      "reload": "Reload",
+      "profileLoadFailed": "Could not load this server.",
+      "profileMissing": "This server no longer exists."
     },
     "connection": {
       "idle": "Not connected",
@@ -1818,12 +1992,41 @@
         "show": "Show hidden files",
         "hide": "Hide hidden files"
       },
+      "gridLocal": "Local files",
+      "gridRemote": "Remote files",
+      "actionsForSelection": "Actions for {{count}} selected",
+      "deleteTitle": "Delete {{side}} items?",
+      "deleteDescription": "Delete {{count}} item(s) from {{path}}? Folders are removed recursively.",
+      "invalidName": "Enter a valid name without path separators.",
+      "emptyFolder": "This folder is empty.",
+      "tooMany": "This folder has more than {{limit}} entries.",
+      "tooManyHint": "Type a more specific path in the path bar to open a subfolder.",
+      "itemCount": "{{count}} items",
+      "selectedCount": "{{count}} selected",
+      "folderName": "Folder name",
+      "create": "Create",
+      "go": "Go",
+      "editPath": "Edit path",
+      "pathPlaceholder": "Enter an absolute path and press Enter",
+      "up": "Parent folder",
+      "retry": "Retry",
+      "remoteNotReady": "The remote folder is not ready yet.",
+      "localNotReady": "The local folder is not ready yet.",
+      "previewUnsupported": "This file type cannot be previewed here.",
+      "column": {
+        "name": "Name",
+        "size": "Size",
+        "modified": "Modified",
+        "permissions": "Permissions"
+      },
       "conflict": {
         "title": "File already exists",
+        "description": "These items already exist in the target folder.",
         "overwrite": "Overwrite",
         "skip": "Skip",
         "rename": "Keep both",
-        "applyAll": "Apply to all"
+        "applyAll": "Apply to all",
+        "continue": "Continue"
       }
     },
     "transfer": {
@@ -1833,14 +2036,33 @@
       "done": "Done",
       "failed": "Failed",
       "cancelled": "Cancelled",
-      "clearFinished": "Clear finished"
+      "clearFinished": "Clear finished",
+      "title": "Transfers",
+      "summary": "{{active}} active · {{finished}} finished",
+      "empty": "No transfers yet.",
+      "pause": "Pause",
+      "resume": "Resume",
+      "cancel": "Cancel"
+    },
+    "reload": {
+      "done": "Server list refreshed."
+    },
+    "toast": {
+      "duplicated": "Created {{name}}.",
+      "duplicateFailed": "Could not duplicate the server: {{error}}",
+      "deleted": "Deleted {{name}}.",
+      "deleteFailed": "Could not delete the server: {{error}}",
+      "reorderFailed": "Could not save the new order: {{error}}"
     },
     "error": {
+      "loadFailed": "Could not load the server list.",
+      "openFailed": "Could not open the server window: {{error}}",
       "hostKeyUnknown": "This host is not trusted yet. Confirm its fingerprint to continue.",
       "hostKeyMismatch": "The host key changed. Forget the saved key before connecting again.",
       "authFailed": "The server rejected the credentials.",
       "connectTimeout": "The connection timed out.",
-      "fileTooLarge": "The file is too large for this operation."
+      "fileTooLarge": "The file is too large for this operation.",
+      "notImplemented": "This feature is not implemented yet."
     }
   },
   "frp": {
@@ -1927,8 +2149,10 @@
         "moveUp": "Move up",
         "moveDown": "Move down",
         "duplicate": "Duplicate",
-        "details": "Details"
+        "details": "Details",
+        "more": "More actions for {{name}}"
       },
+      "resetFilters": "Reset filters",
       "col": {
         "name": "Name",
         "address": "Address",
@@ -2084,6 +2308,7 @@
         "count": "{{count}} tunnels",
         "noResults": "No tunnels match your filters."
       },
+      "resetFilters": "Reset filters",
       "delete": {
         "title": "Delete tunnel",
         "description": "This removes the tunnel from the server configuration. It cannot be undone."
@@ -2150,6 +2375,13 @@
       "pause": "Pause",
       "resume": "Resume",
       "clear": "Clear",
+      "clearTitle": "Clear logs?",
+      "clearScopeAll": "This clears the in-memory log buffer for every server, including lines hidden by the current server filter, level, search or pause.",
+      "clearScopeServer": "This clears the in-memory log buffer for {{name}}, including lines hidden by the current level, search or pause.",
+      "clearConfirmAll": "Clear all logs",
+      "clearConfirmServer": "Clear logs for {{name}}",
+      "resetFilters": "Reset filters",
+      "detailLabel": "Selected log line",
       "openDir": "Open log folder",
       "openDirFailed": "Could not open the log folder.",
       "empty": "No log lines yet.",
@@ -2205,6 +2437,7 @@
       "discovered": "Found on this machine",
       "chooseFile": "Choose file",
       "noFile": "No file selected",
+      "fileLabel": "Runtime file",
       "scanHint": "Scans PATH and common install folders. Deep scan also walks your user folder.",
       "noneFound": "No frpc binary was found.",
       "unknownVersion": "Unknown version",
@@ -2254,11 +2487,66 @@
       "show": "Show in the tray",
       "launch": "Launch {{name}}",
       "drag": "Drag to reorder",
-      "dragDisabled": "Clear the search to reorder"
+      "dragDisabled": "Clear the search to reorder",
+      "pinNamed": "Pin {{name}} to the top",
+      "unpinNamed": "Unpin {{name}}",
+      "hideNamed": "Hide {{name}} from the tray",
+      "showNamed": "Show {{name}} in the tray"
     },
     "preview": {
       "title": "Second-level menu",
-      "description": "What the tray's Apps row opens."
+      "description": "What the tray's Apps row opens.",
+      "allHidden": "All apps are hidden. Show one in the list to bring it back to the tray."
     }
+  },
+  "localTerminal": {
+    "tabLabel": "Terminal {{number}}",
+    "closeTab": "Close terminal {{number}}",
+    "newTab": "New terminal tab",
+    "newTabAction": "New terminal",
+    "retry": "Retry",
+    "starting": "Starting terminal…",
+    "startFailed": "Could not start the terminal.",
+    "exited": "Process exited.",
+    "exitedWithCode": "Process exited with code {{code}}.",
+    "status": {
+      "starting": "Starting",
+      "failed": "Failed",
+      "exited": "Exited"
+    },
+    "empty": {
+      "title": "No terminal tabs open",
+      "action": "New terminal"
+    }
+  },
+  "datePicker": {
+    "single": "Select date",
+    "range": "Select date range"
+  },
+  "privateRegistry": {
+    "title": "Private registry is not available yet",
+    "intro": "This page is a placeholder. The two sections below are standalone examples of the Rust backend; they do not manage sources, credentials, or package indexes.",
+    "greetTitle": "Demo: greet",
+    "greetDescription": "Calls the Rust greet command with the name below.",
+    "nameLabel": "Name",
+    "namePlaceholder": "For example, WingHarness",
+    "nameRequired": "Enter a name first.",
+    "send": "Send to Rust backend",
+    "sending": "Sending…",
+    "clear": "Clear",
+    "resultTitle": "Rust reply",
+    "greetFailed": "Could not reach the Rust backend. Try again.",
+    "retry": "Try again",
+    "progressTitle": "Demo: backend progress",
+    "progressDescription": "Streams progress from the Rust backend over a channel and shows it as a bar.",
+    "progressStart": "Start progress demo",
+    "progressRunning": "Running…",
+    "progressAgain": "Run again",
+    "progressIdle": "Not started yet",
+    "progressStarting": "Starting…",
+    "progressDone": "Finished",
+    "progressFailedStatus": "Failed",
+    "progressFailedDetail": "Could not run the progress demo. Start it again to retry.",
+    "progressValue": "{{percent}}% complete"
   }
 }

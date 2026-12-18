@@ -5,7 +5,7 @@
 // its own switch. Mounted only while the flyout is open, so its poll stops with
 // the flyout.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ChevronRight,
@@ -35,6 +35,9 @@ import {
 import { isActiveProcessState } from "@/components/frp/state-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { formatEndpoint, frpErrorOutput, frpFailureKey } from "@/lib/frp/format";
+import { Button } from "@/components/ui/button";
+import { Feedback } from "./feedback";
+import { useDrillFocus } from "./use-drill-focus";
 import { cn } from "@/lib/utils";
 
 /** While open, the process states are re-read at this interval. */
@@ -58,20 +61,25 @@ export function FrpPanel({ onMouseEnter, onMouseLeave, onChanged }: FrpPanelProp
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const drill = useDrillFocus(path === null ? 0 : 1);
+  const [failure, setFailure] = useState<string | null>(null);
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const id = ++request.current;
     try {
       const [view, tunnelList, connectionList] = await Promise.all([
         frpProfilesList(),
         frpTunnelsList(),
         frpConnectionsList(),
       ]);
+      if (id !== request.current) return;
+      setFailure(null);
       setProfiles(view.profiles);
       setTunnels(tunnelList);
       setConnections(connectionList);
       setLoaded(true);
-    } catch {
-      // Keep the last known lists: a failed poll is not worth replacing the
-      // actions with an error the user cannot do anything about.
+    } catch (cause) {
+      if (id === request.current) setFailure(isFrpError(cause) ? cause.message : String(cause));
     }
   }, []);
 
@@ -192,7 +200,7 @@ export function FrpPanel({ onMouseEnter, onMouseLeave, onChanged }: FrpPanelProp
       </p>
     );
 
-    if (!loaded) return hint(t("tray.frpPanel.loading"));
+    if (!loaded) return failure ? null : hint(t("tray.frpPanel.loading"));
     if (current) {
       if (currentTunnels.length === 0) return hint(t("tray.frpPanel.noTunnels"));
       return currentTunnels.map((tunnel) => (
@@ -214,7 +222,10 @@ export function FrpPanel({ onMouseEnter, onMouseLeave, onChanged }: FrpPanelProp
         busy={busy === `profile:${profile.id}`}
         restarting={busy === `restart:${profile.id}`}
         disabled={busy !== null}
-        onOpen={() => setPath(profile.id)}
+        onOpen={() => {
+          drill.target.current = "";
+          setPath(profile.id);
+        }}
         onRestart={() => restartProfile(profile)}
         onToggle={() => toggleProfile(profile)}
       />
@@ -229,7 +240,9 @@ export function FrpPanel({ onMouseEnter, onMouseLeave, onChanged }: FrpPanelProp
     >
       <header className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
         <RadioTower className="text-muted-foreground size-4" />
-        <span className="text-sm font-medium">{t("tray.frp")}</span>
+        <span id="tray-frp-title" className="text-sm font-medium">
+          {t("tray.frp")}
+        </span>
         {busy?.startsWith("batch:") ? (
           <Loader2 className="text-muted-foreground ml-auto size-3 animate-spin" />
         ) : (
@@ -241,7 +254,8 @@ export function FrpPanel({ onMouseEnter, onMouseLeave, onChanged }: FrpPanelProp
           />
         )}
         <span className="text-muted-foreground text-[11px]">
-          {t("tray.frpPanel.runningCount", { running: runningCount, total: profiles.length })}
+          {loaded &&
+            t("tray.frpPanel.runningCount", { running: runningCount, total: profiles.length })}
         </span>
       </header>
 
@@ -262,17 +276,22 @@ export function FrpPanel({ onMouseEnter, onMouseLeave, onChanged }: FrpPanelProp
         />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div ref={drill.list} tabIndex={-1} className="flex min-h-0 flex-1 flex-col">
         <div className="flex h-8 shrink-0 items-center gap-1 border-b px-2">
           {current && (
-            <button
-              type="button"
+            <Button
+              data-back
+              variant="ghost"
+              size="icon-xs"
               title={t("tray.frpPanel.back")}
-              className="hover:bg-accent rounded-sm p-0.5"
-              onClick={() => setPath(null)}
+              aria-label={t("tray.frpPanel.back")}
+              onClick={() => {
+                drill.target.current = current.id;
+                setPath(null);
+              }}
             >
               <ArrowLeft className="size-3.5" />
-            </button>
+            </Button>
           )}
           <span className="min-w-0 flex-1 truncate text-xs font-medium">
             {current?.name ?? t("tray.frpPanel.profiles")}
@@ -289,13 +308,15 @@ export function FrpPanel({ onMouseEnter, onMouseLeave, onChanged }: FrpPanelProp
         <div className="min-h-0 flex-1 overflow-y-auto p-1">{list}</div>
       </div>
 
+      {failure && (
+        <Feedback
+          message={t(loaded ? "tray.stale" : "tray.readFailed")}
+          detail={failure}
+          retry={load}
+        />
+      )}
       {error && (
-        <p
-          className="text-destructive shrink-0 truncate border-t px-3 py-1.5 text-[11px]"
-          title={error}
-        >
-          {error}
-        </p>
+        <Feedback message={t("tray.actionFailed")} detail={error} dismiss={() => setError(null)} />
       )}
     </section>
   );
@@ -344,6 +365,7 @@ function ProfileRow({
     <div className="flex h-8 items-center gap-1 rounded-sm pr-1">
       <button
         type="button"
+        data-drill={profile.id}
         onClick={onOpen}
         title={endpoint}
         className="hover:bg-accent hover:text-accent-foreground flex h-8 min-w-0 flex-1 items-center gap-2 rounded-sm px-2 text-left"
@@ -352,26 +374,27 @@ function ProfileRow({
         <span className="min-w-0 flex-1 truncate text-sm">{profile.name}</span>
         <ChevronRight className="text-muted-foreground size-3.5 shrink-0" />
       </button>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-xs"
         disabled={disabled}
         title={t("tray.frpPanel.restart")}
+        aria-label={`${t("tray.frpPanel.restart")} ${profile.name}`}
         onClick={onRestart}
-        className="hover:bg-accent shrink-0 rounded-sm p-1 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {restarting ? (
           <Loader2 className="size-3.5 animate-spin" />
         ) : (
           <RefreshCw className="size-3.5" />
         )}
-      </button>
+      </Button>
       {busy ? (
         <Loader2 className="size-3.5 shrink-0 animate-spin" />
       ) : (
         <SwitchButton
           checked={active}
           disabled={disabled}
-          label={active ? t("tray.frpPanel.stop") : t("tray.frpPanel.start")}
+          label={`${active ? t("tray.frpPanel.stop") : t("tray.frpPanel.start")} ${profile.name}`}
           onToggle={onToggle}
         />
       )}

@@ -16,7 +16,10 @@ import { cleanFontFamily, monoFontStack } from "@/lib/fonts/stack";
 /** Radix selects cannot carry an empty value, so "no choice" gets a sentinel. */
 const DEFAULT_VALUE = "__default__";
 
-export type FontFamilySelectProps = {
+export type FontFamilySelectProps = Pick<
+  React.ComponentProps<typeof SelectTrigger>,
+  "id" | "aria-label" | "aria-labelledby" | "aria-describedby"
+> & {
   /** Family name; an empty string means the caller's own default. */
   value: string;
   onChange: (family: string) => void;
@@ -48,6 +51,7 @@ export function FontFamilySelect({
   preview,
   className,
   disabled,
+  ...triggerProps
 }: FontFamilySelectProps) {
   const { t } = useAppTranslation();
   const { fonts, loading } = useInstalledFonts();
@@ -78,7 +82,11 @@ export function FontFamilySelect({
         onValueChange={(next) => onChange(next === DEFAULT_VALUE ? "" : next)}
         disabled={disabled || loading}
       >
-        <SelectTrigger className="w-full">
+        <SelectTrigger
+          aria-label={t("settings.fonts.family")}
+          {...triggerProps}
+          className="w-full min-w-0"
+        >
           <SelectValue placeholder={t("settings.fonts.loading")} />
         </SelectTrigger>
         <SelectContent>

@@ -44,7 +44,7 @@ export function CompactSelect({
         size="sm"
         aria-label={ariaLabel}
         title={title ?? ariaLabel}
-        className={cn("bg-background text-foreground h-7 text-xs", className)}
+        className={cn("bg-background text-foreground py-0 text-xs data-[size=sm]:h-7", className)}
       >
         <SelectValue />
       </SelectTrigger>

@@ -6,7 +6,7 @@
 // a toast translated from the error code, instead of by every child component.
 
 import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { autostartErrorKey } from "@/commands";
 import {
@@ -65,8 +65,9 @@ export function AutostartSection() {
         {header}
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm"
+          className="border-border flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm"
         >
+          <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
           <span className="min-w-0 flex-1">{t("autostart.loadFailed")}</span>
           <Button type="button" variant="outline" size="sm" onClick={controller.reload}>
             <RefreshCw />
@@ -120,10 +121,14 @@ export function AutostartSection() {
           if (!open) setRestartOpen(false);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("autostart.app.restartTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("autostart.app.restartDescription")}</AlertDialogDescription>
+            <AlertDialogTitle className="break-words">
+              {t("autostart.app.restartTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {t("autostart.app.restartDescription")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("autostart.app.restartCancel")}</AlertDialogCancel>

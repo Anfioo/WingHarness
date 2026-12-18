@@ -2,6 +2,7 @@ import * as React from "react";
 import { CalendarIcon } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -46,18 +47,25 @@ const RANGE_CLASS_NAMES = {
   rangePreviewTipEnd: "bg-foreground/10! text-foreground! rounded-e-full!",
 };
 
+type DateTriggerProps = Pick<
+  React.ComponentProps<typeof Button>,
+  "id" | "aria-label" | "aria-labelledby" | "aria-describedby"
+> & { placeholder?: string; className?: string };
+
 export function DatePicker({
   value,
   onChange,
-  placeholder = "选择日期",
+  placeholder,
   className,
-}: {
+  ...triggerProps
+}: DateTriggerProps & {
   value: string;
   onChange: (v: string) => void;
-  placeholder?: string;
-  className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const { t } = useAppTranslation();
+  const valueId = React.useId();
+  const hint = placeholder ?? t("datePicker.single");
   const selected = parseISODate(value);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -66,13 +74,24 @@ export function DatePicker({
           type="button"
           variant="outline"
           className={cn(
-            "h-8 w-36 justify-start text-left font-normal",
+            "h-8 w-36 min-w-0 justify-start text-left font-normal",
             !value && "text-muted-foreground",
             className
           )}
+          {...triggerProps}
+          aria-labelledby={
+            triggerProps["aria-labelledby"]
+              ? `${triggerProps["aria-labelledby"]} ${valueId}`
+              : undefined
+          }
+          aria-label={
+            value
+              ? `${triggerProps["aria-label"] ?? hint}: ${value}`
+              : (triggerProps["aria-label"] ?? hint)
+          }
         >
           <CalendarIcon className="size-4" />
-          {value || placeholder}
+          <span id={valueId} className="truncate" title={value || hint}></span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
@@ -94,18 +113,20 @@ export function DateRangePicker({
   from,
   to,
   onChange,
-  placeholder = "选择日期范围",
+  placeholder,
   className,
-}: {
+  ...triggerProps
+}: DateTriggerProps & {
   from: string;
   to: string;
   onChange: (v: { from: string; to: string }) => void;
-  placeholder?: string;
-  className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
   const [hovered, setHovered] = React.useState<Date | undefined>(undefined);
 
+  const { t } = useAppTranslation();
+  const valueId = React.useId();
+  const hint = placeholder ?? t("datePicker.range");
   const fromDate = React.useMemo(() => parseISODate(from), [from]);
   const toDate = React.useMemo(() => parseISODate(to), [to]);
 
@@ -160,13 +181,24 @@ export function DateRangePicker({
           type="button"
           variant="outline"
           className={cn(
-            "h-8 w-56 justify-start text-left font-normal",
+            "h-8 w-56 min-w-0 justify-start text-left font-normal",
             !label && "text-muted-foreground",
             className
           )}
+          {...triggerProps}
+          aria-labelledby={
+            triggerProps["aria-labelledby"]
+              ? `${triggerProps["aria-labelledby"]} ${valueId}`
+              : undefined
+          }
+          aria-label={
+            label
+              ? `${triggerProps["aria-label"] ?? hint}: ${label}`
+              : (triggerProps["aria-label"] ?? hint)
+          }
         >
           <CalendarIcon className="size-4" />
-          {label || placeholder}
+          <span id={valueId} className="truncate" title={label || hint}></span>
         </Button>
       </PopoverTrigger>
       <PopoverContent

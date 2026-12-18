@@ -264,10 +264,10 @@ const routeTable: AppRoute[] = [
     path: "/private-registry",
     title: "私有源仓库",
     navLabel: "私有源仓库",
-    description: "管理组织内部源、认证信息和环境包索引。",
+    description: "私有源仓库尚未开放，本页仅有两个 Rust 后端能力示例，不管理仓库、认证或包索引。",
     icon: Building2,
-    scope: "界面已做 / 逻辑待实现",
-    items: ["仓库地址", "认证配置", "包索引同步"],
+    scope: "尚未开放 / 后端示例",
+    items: ["尚未开放", "问候示例", "进度示例"],
   },
   {
     id: "localTerminal",
@@ -311,10 +311,10 @@ const routeTable: AppRoute[] = [
     title: "插件面板",
     navLabel: "插件",
     description:
-      "把插件自己打开的页面直接嵌进应用，每个声明的 ui 地址对应一个页签。打开页面时会自动启动尚未运行的插件，无需切到浏览器。",
+      "把插件自己打开的页面直接嵌进应用，每个声明的 ui 地址对应一个页签。已运行时直接显示；未运行时点「启动」启动，打开页签不会自行拉起进程。放到侧栏的插件不在此页重复显示。",
     icon: Package,
     scope: "插件页面 / 应用内嵌",
-    items: ["插件页签", "打开时自动启动", "刷新与停止"],
+    items: ["插件页签", "手动启动与停止", "刷新与独立窗口"],
   },
   {
     id: "mcpHub",

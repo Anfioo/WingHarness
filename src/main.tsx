@@ -1,3 +1,7 @@
+import { useAppTranslation } from "@/hooks/use-app-translation";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AlertTriangle } from "lucide-react";
 import React, { lazy, Suspense, useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
@@ -25,49 +29,61 @@ if (import.meta.env.DEV) {
 // Each window opens exactly one page, so the routes are dynamic imports: Vite
 // splits them into their own chunks and a window only loads the page it shows
 // instead of every page in the app.
+function pageEntry(load: () => Promise<{ default: React.ComponentType }>) {
+  let Component = lazy(load);
+  return {
+    get Component() {
+      return Component;
+    },
+    retry() {
+      Component = lazy(load);
+      return Component;
+    },
+  };
+}
 const pageMap = {
-  "/": lazy(() => import("./pages/project/index")),
+  "/": pageEntry(() => import("./pages/project/index")),
   "/project-window": lazy(() => import("./pages/project/window")),
-  "/git-repo": lazy(() => import("./pages/git-repo/index")),
+  "/git-repo": pageEntry(() => import("./pages/git-repo/index")),
   "/git-repo-window": lazy(() => import("./pages/git-repo/window")),
-  "/svn-workspace": lazy(() => import("./pages/svn-workspace/index")),
+  "/svn-workspace": pageEntry(() => import("./pages/svn-workspace/index")),
   "/svn-workspace-window": lazy(() => import("./pages/svn-workspace/window")),
   "/svn-workspace-diff": lazy(() => import("./pages/svn-workspace/diff-window")),
-  "/api-client": lazy(() => import("./pages/api-client/index")),
+  "/api-client": pageEntry(() => import("./pages/api-client/index")),
   "/api-client-window": lazy(() => import("./pages/api-client/window")),
-  "/systools": lazy(() => import("./pages/systools/index")),
+  "/systools": pageEntry(() => import("./pages/systools/index")),
   "/vault-window": lazy(() => import("./pages/vault/window")),
   "/backup-window": lazy(() => import("./pages/backup/window")),
   "/systools-window": lazy(() => import("./pages/systools/window")),
-  "/servers": lazy(() => import("./pages/servers/index")),
-  "/archive": lazy(() => import("./pages/archive/index")),
-  "/browser": lazy(() => import("./pages/browser/index")),
-  "/mise": lazy(() => import("./pages/mise/index")),
-  "/task-manager": lazy(() => import("./pages/task-manager/index")),
-  "/one-mail": lazy(() => import("./pages/one-mail/index")),
-  "/database": lazy(() => import("./pages/database/index")),
+  "/servers": pageEntry(() => import("./pages/servers/index")),
+  "/archive": pageEntry(() => import("./pages/archive/index")),
+  "/browser": pageEntry(() => import("./pages/browser/index")),
+  "/mise": pageEntry(() => import("./pages/mise/index")),
+  "/task-manager": pageEntry(() => import("./pages/task-manager/index")),
+  "/one-mail": pageEntry(() => import("./pages/one-mail/index")),
+  "/database": pageEntry(() => import("./pages/database/index")),
   "/database-window": lazy(() => import("./pages/database/window")),
-  "/frp": lazy(() => import("./pages/frp/index")),
-  "/md-editor": lazy(() => import("./pages/md-editor/index")),
+  "/frp": pageEntry(() => import("./pages/frp/index")),
+  "/md-editor": pageEntry(() => import("./pages/md-editor/index")),
   "/server-window": lazy(() => import("./pages/server-window/index")),
-  "/private-registry": lazy(() => import("./pages/private-registry/index")),
-  "/local-terminal": lazy(() => import("./pages/local-terminal/index")),
-  "/scoop": lazy(() => import("./pages/scoop/index")),
-  "/clash": lazy(() => import("./pages/clash/index")),
-  "/plugins": lazy(() => import("./pages/plugins/index")),
-  "/plugin-focus": lazy(() => import("./pages/plugin-focus/index")),
-  "/mcp-hub": lazy(() => import("./pages/mcp-hub/index")),
-  "/ai-config": lazy(() => import("./pages/ai-config/index")),
-  "/claude-chat": lazy(() => import("./pages/claude-chat/index")),
-  "/claude-history": lazy(() => import("./pages/claude-history/index")),
-  "/claude-workflow": lazy(() => import("./pages/claude-workflow/index")),
-  "/notes": lazy(() => import("./pages/notes/index")),
-  "/moin": lazy(() => import("./pages/moin/index")),
-  "/codeg": lazy(() => import("./pages/codeg/index")),
-  "/codeg-dev": lazy(() => import("./pages/codeg/dev")),
-  "/file-preview": lazy(() => import("./pages/file-preview/index")),
+  "/private-registry": pageEntry(() => import("./pages/private-registry/index")),
+  "/local-terminal": pageEntry(() => import("./pages/local-terminal/index")),
+  "/scoop": pageEntry(() => import("./pages/scoop/index")),
+  "/clash": pageEntry(() => import("./pages/clash/index")),
+  "/plugins": pageEntry(() => import("./pages/plugins/index")),
+  "/plugin-focus": pageEntry(() => import("./pages/plugin-focus/index")),
+  "/mcp-hub": pageEntry(() => import("./pages/mcp-hub/index")),
+  "/ai-config": pageEntry(() => import("./pages/ai-config/index")),
+  "/claude-chat": pageEntry(() => import("./pages/claude-chat/index")),
+  "/claude-history": pageEntry(() => import("./pages/claude-history/index")),
+  "/claude-workflow": pageEntry(() => import("./pages/claude-workflow/index")),
+  "/notes": pageEntry(() => import("./pages/notes/index")),
+  "/moin": pageEntry(() => import("./pages/moin/index")),
+  "/codeg": pageEntry(() => import("./pages/codeg/index")),
+  "/codeg-dev": pageEntry(() => import("./pages/codeg/dev")),
+  "/file-preview": pageEntry(() => import("./pages/file-preview/index")),
   "/preview-window": lazy(() => import("./pages/preview-window/index")),
-  "/cc-switch": lazy(() => import("./pages/cc-switch/index")),
+  "/cc-switch": pageEntry(() => import("./pages/cc-switch/index")),
   "/about": lazy(() => import("./windows/about/index")),
   "/settings": lazy(() => import("./windows/settings/index")),
   "/plugin-config": lazy(() => import("./windows/plugin-config/index")),
@@ -106,13 +122,69 @@ const standalonePaths = new Set([
 /** A page the main window has opened and, with caching on, left mounted. */
 type OpenPage = { key: string; pathname: string };
 
-/** One page, loaded the first time it is shown. */
-function Page({ pathname }: { pathname: string }) {
-  const PageComponent = pageMap[pathname as keyof typeof pageMap] ?? pageMap["/"];
-
+function PageFailure({ retry }: { retry: () => void }) {
+  const { t } = useAppTranslation();
+  const { navigate } = useRouter();
   return (
-    <Suspense fallback={null}>
-      <PageComponent />
+    <div className="flex flex-col items-start gap-3">
+      <p role="alert" className="flex items-center gap-2 text-sm">
+        <AlertTriangle className="size-4" />
+        {t("shell.failed")}
+      </p>
+      <div className="flex gap-2">
+        <Button size="sm" onClick={retry}>
+          {t("shell.retry")}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => (window.history.length > 1 ? window.history.back() : navigate("/"))}
+        >
+          {t("shell.back")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+class PageBoundary extends React.Component<{ entry: ReturnType<typeof pageEntry> }> {
+  state = { failed: false, Page: this.props.entry.Component };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    const { Page, failed } = this.state;
+    if (failed)
+      return (
+        <PageFailure
+          retry={() => this.setState({ failed: false, Page: this.props.entry.retry() })}
+        />
+      );
+    return <Page />;
+  }
+}
+function PageLoading() {
+  const { t } = useAppTranslation();
+  return (
+    <div role="status" className="flex flex-col gap-2 text-sm">
+      {t("shell.loading")}
+      <Skeleton className="h-4 w-36" />
+    </div>
+  );
+}
+function Page({ pathname }: { pathname: string }) {
+  const entry = pageMap[pathname as keyof typeof pageMap] ?? pageMap["/"];
+  if (!("Component" in entry)) {
+    const Standalone = entry;
+    return (
+      <Suspense fallback={null}>
+        <Standalone />
+      </Suspense>
+    );
+  }
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <PageBoundary key={pathname} entry={entry} />
     </Suspense>
   );
 }

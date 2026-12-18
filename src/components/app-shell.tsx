@@ -1,3 +1,4 @@
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import { createContext, createElement, useContext, useEffect, useRef, type ReactNode } from "react";
 import { Package } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -53,6 +54,7 @@ export function AppShell({ children }: AppShellProps) {
 }
 
 function AppShellFrame({ children }: AppShellProps) {
+  const { t } = useAppTranslation();
   const { pathname, search } = useRouter();
   const { config } = useSidebarStore();
   const { plugins } = usePluginsStore();
@@ -104,7 +106,7 @@ function AppShellFrame({ children }: AppShellProps) {
   // With pages kept, one scroller is shared by all of them, so each page's own
   // offset is put back by hand; the key below would otherwise have to remount
   // the page to scroll it to the top.
-  const scrollRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const scrollOffsets = useRef(new Map<string, number>());
 
   useEffect(() => {
@@ -150,15 +152,19 @@ function AppShellFrame({ children }: AppShellProps) {
   }, []);
 
   return (
-    <WindowFrame titleBar={<MainTitleBar />} contentClassName="flex flex-1 overflow-hidden">
+    <WindowFrame
+      contentAs="div"
+      titleBar={<MainTitleBar />}
+      contentClassName="flex flex-1 overflow-hidden"
+    >
       <UpdaterAutoCheck />
       <VaultUnlockDialog />
       <VaultMigrationGate />
       <SidebarProvider className="min-h-0 flex-1">
         <AppSidebar activePath={currentRoute.path} />
-        <SidebarInset className="min-w-0 overflow-hidden">
+        <SidebarInset aria-labelledby="shell-title" className="min-w-0 overflow-hidden">
           <header className="border-border flex h-12 shrink-0 items-center gap-3 border-b px-4">
-            <SidebarTrigger />
+            <SidebarTrigger title={t("shell.toggle")} aria-label={t("shell.toggle")} />
             <div className="bg-muted flex size-7 items-center justify-center rounded-md">
               {createElement(PageIcon, {
                 className: "size-4",
@@ -167,8 +173,17 @@ function AppShellFrame({ children }: AppShellProps) {
             </div>
             <div className="flex min-w-0 items-center gap-1.5">
               <div className="min-w-0">
-                <h1 className="truncate text-sm font-semibold">{pageTitle}</h1>
-                <p className="text-muted-foreground truncate text-xs">{pageScope}</p>
+                <h1
+                  id="shell-title"
+                  aria-live="polite"
+                  title={pageTitle}
+                  className="truncate text-sm font-semibold"
+                >
+                  {pageTitle}
+                </h1>
+                <p title={pageScope} className="text-muted-foreground truncate text-xs">
+                  {pageScope}
+                </p>
               </div>
               <HelpTip title={pageTitle} side="bottom" align="start">
                 {pageNotes}
@@ -180,13 +195,13 @@ function AppShellFrame({ children }: AppShellProps) {
               itself survives navigation, so without this a new page would open
               at the previous page's scroll offset. Kept pages are not remounted,
               and restore their own offset above instead. */}
-          <main
+          <div
             key={keepPages ? undefined : pageKey}
             ref={scrollRef}
             className="flex min-h-0 flex-1 overflow-auto p-6"
           >
             {children}
-          </main>
+          </div>
         </SidebarInset>
       </SidebarProvider>
     </WindowFrame>

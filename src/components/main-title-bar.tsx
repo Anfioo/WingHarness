@@ -4,12 +4,13 @@ import { createWindow } from "@/lib/window";
 import { TitleBar } from "@/components/title-bar";
 import { MemoryMeter } from "@/components/memory-meter";
 import { LanguageToggle } from "@/components/toggle/language-toggle";
-import { useTranslation } from "react-i18next";
+import { useAppTranslation } from "@/hooks/use-app-translation";
+
 import { useUpdater } from "@/hooks/use-updater";
 
 export function MainTitleBar() {
   const { theme, setTheme } = useTheme();
-  const { t } = useTranslation();
+  const { t } = useAppTranslation();
   const { hasUpdate, availableVersion } = useUpdater();
 
   const handleToggleTheme = () => {
@@ -58,28 +59,30 @@ export function MainTitleBar() {
         <>
           <button
             onClick={handleOpenSettings}
-            className="title-bar-btn mr-1"
+            className="title-bar-btn text-muted-foreground! focus-visible:outline-foreground mr-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
             aria-label={t("settings.button")}
-            tabIndex={-1}
           >
             <Settings className="h-4 w-4" />
           </button>
 
           <button
             onClick={handleOpenAbout}
-            className="title-bar-btn relative mr-1"
-            aria-label={t("about.button")}
+            className="title-bar-btn text-muted-foreground! focus-visible:outline-foreground relative mr-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+            aria-label={
+              hasUpdate
+                ? `${t("about.button")} — ${t("updater.versionAvailable", { version: availableVersion })}`
+                : t("about.button")
+            }
             title={
               hasUpdate
                 ? t("updater.versionAvailable", { version: availableVersion })
                 : t("about.button")
             }
-            tabIndex={-1}
           >
             <Info className="h-4 w-4" />
             {hasUpdate && (
               <span
-                className="bg-destructive ring-background absolute top-1 right-1 size-1.5 rounded-full ring-2"
+                className="ring-background absolute top-1 right-1 size-1.5 rounded-full bg-red-600 ring-2 dark:bg-red-400"
                 aria-hidden="true"
               />
             )}
@@ -89,9 +92,8 @@ export function MainTitleBar() {
 
           <button
             onClick={handleToggleTheme}
-            className="title-bar-btn mr-0.5"
+            className="title-bar-btn text-muted-foreground! focus-visible:outline-foreground mr-0.5 focus-visible:outline-2 focus-visible:-outline-offset-2"
             aria-label={t("theme.toggle")}
-            tabIndex={-1}
           >
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>

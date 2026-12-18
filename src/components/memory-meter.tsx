@@ -1,3 +1,4 @@
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Eraser, Loader2, MemoryStick } from "lucide-react";
 import { toast } from "sonner";
@@ -66,25 +67,40 @@ export function MemoryMeter() {
   }, [t]);
 
   return (
-    <div className="flex items-center gap-1">
-      <MemoryStick className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+    <div className="flex shrink-0 items-center gap-1">
+      <MemoryStick
+        className="text-muted-foreground hidden size-3.5 shrink-0 md:block"
+        aria-hidden="true"
+      />
       <span
-        className="w-16 text-xs text-slate-400 tabular-nums"
+        className="text-foreground hidden w-16 text-xs whitespace-nowrap tabular-nums sm:block"
         title={t("memory.hint")}
         aria-label={t("memory.hint")}
       >
         {used === null ? "--" : formatMemory(used)}
       </span>
-      <button
-        onClick={() => void clean()}
-        disabled={busy || used === null}
-        className="hover:bg-accent hover:text-accent-foreground flex size-6 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-colors disabled:cursor-default disabled:opacity-50"
-        title={t("memory.clean")}
-        aria-label={t("memory.clean")}
-        tabIndex={-1}
-      >
-        {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Eraser className="size-3.5" />}
-      </button>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              onClick={() => void clean()}
+              disabled={busy || used === null}
+              className="hover:bg-accent hover:text-accent-foreground text-muted-foreground focus-visible:outline-foreground flex size-6 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-default disabled:opacity-50"
+              title={t("memory.clean")}
+              aria-label={t("memory.clean")}
+            >
+              {busy ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Eraser className="size-3.5" />
+              )}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {t("memory.clean")} · {used === null ? "--" : formatMemory(used)}
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     </div>
   );
 }

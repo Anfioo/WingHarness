@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Play, RotateCw, Square } from "lucide-react";
+import { Play, RotateCw, Square, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
   codegRestart,
@@ -134,12 +134,12 @@ export function CodegSection({ mode }: { mode: CodegMode }) {
 
       {/* Server: state, controls, and why when it failed. */}
       <section className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-0.5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-52 space-y-0.5">
             <h3 className="text-sm font-semibold">{t("codeg.settings.server")}</h3>
             <p className="text-muted-foreground text-xs">{t("codeg.settings.serverHint")}</p>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="ms-auto flex flex-wrap items-center justify-end gap-1">
             <Button
               variant="outline"
               size="sm"
@@ -177,10 +177,10 @@ export function CodegSection({ mode }: { mode: CodegMode }) {
               status.status === "ready"
                 ? "bg-emerald-500"
                 : status.status === "failed"
-                  ? "bg-destructive"
+                  ? "bg-red-600 dark:bg-red-400"
                   : status.status === "starting"
                     ? "bg-amber-500"
-                    : "bg-muted-foreground/40"
+                    : "bg-muted-foreground"
             )}
           />
           <span className="font-medium">
@@ -196,8 +196,12 @@ export function CodegSection({ mode }: { mode: CodegMode }) {
             <span className="text-muted-foreground font-mono text-xs">{status.url}</span>
           )}
           {message && (
-            <p className="text-destructive w-full font-mono text-[11px] whitespace-pre-wrap">
-              {message}
+            <p
+              role="alert"
+              className="text-foreground flex w-full items-start gap-1.5 font-mono text-xs whitespace-pre-wrap"
+            >
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{message}</span>
             </p>
           )}
         </div>
@@ -263,6 +267,7 @@ export function CodegSection({ mode }: { mode: CodegMode }) {
             }
             mode={mode}
             running={running}
+            context="settings"
             onBeforeInstall={async () => {
               await codegStop();
             }}
@@ -272,8 +277,8 @@ export function CodegSection({ mode }: { mode: CodegMode }) {
           />
         )}
 
-        <div className="flex gap-3">
-          <label className="block w-32 space-y-1">
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <label className="block w-full space-y-1 sm:w-32">
             <span className="text-xs font-medium">{t("codeg.settings.port")}</span>
             <Input
               inputMode="numeric"
@@ -287,7 +292,7 @@ export function CodegSection({ mode }: { mode: CodegMode }) {
               }}
             />
           </label>
-          <label className="block flex-1 space-y-1">
+          <label className="block min-w-0 flex-1 space-y-1">
             <span className="text-xs font-medium">{t("codeg.settings.dataDir")}</span>
             <Input
               className="font-mono text-xs"
@@ -311,16 +316,16 @@ export function CodegSection({ mode }: { mode: CodegMode }) {
           <h3 className="text-sm font-semibold">{t("codeg.settings.token")}</h3>
           <p className="text-muted-foreground text-xs">{t("codeg.settings.tokenHint")}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             readOnly
-            className="font-mono text-xs"
+            aria-label={t("codeg.settings.token")}
+            className="min-w-0 flex-1 basis-48 font-mono text-xs"
             value={server?.token ?? ""}
             onFocus={(event) => event.currentTarget.select()}
           />
           <Button
             variant="outline"
-            size="sm"
             disabled={!server?.token}
             onClick={() => {
               if (!server) return;
@@ -337,7 +342,11 @@ export function CodegSection({ mode }: { mode: CodegMode }) {
 
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">{t("codeg.settings.log")}</h3>
-        <pre className="bg-muted text-muted-foreground max-h-56 overflow-auto rounded-lg p-3 font-mono text-[11px] whitespace-pre-wrap">
+        <pre
+          tabIndex={0}
+          aria-label={t("codeg.settings.log")}
+          className="bg-muted text-foreground focus-visible:outline-foreground max-h-56 overflow-auto rounded-lg p-3 font-mono text-xs break-words whitespace-pre-wrap select-text focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
           {server && server.log.length > 0 ? server.log.join("\n") : t("codeg.settings.logEmpty")}
         </pre>
       </section>

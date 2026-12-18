@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { sidebarGet, sidebarSet, type SidebarConfig } from "@/commands";
 import { appRoutes } from "@/lib/app-routes";
@@ -17,7 +25,8 @@ import { buildDefaultConfig } from "@/lib/sidebar-config";
 export const SIDEBAR_CHANGED_EVENT = "sidebar-state-changed";
 
 interface SidebarStoreValue {
-  /** `null` until the first load settles. */
+  loading: boolean;
+  failed: boolean;
   config: SidebarConfig | null;
   /**
    * Replaces the layout and tells the other windows.
@@ -25,7 +34,7 @@ interface SidebarStoreValue {
    * The manager always sends the whole document, so a drag that moved one row
    * cannot leave two windows holding different halves of the change.
    */
-  save: (config: SidebarConfig) => Promise<void>;
+  save: (config: SidebarConfig) => Promise<boolean>;
   /** Re-reads the layout from disk. */
   refresh: () => Promise<void>;
 }
@@ -35,9 +44,16 @@ const SidebarContext = createContext<SidebarStoreValue | null>(null);
 export function SidebarProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<SidebarConfig | null>(null);
 
+  const generation = useRef(0);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
+    const request = ++generation.current;
+    setLoading(true);
     try {
       const stored = await sidebarGet();
+      if (request !== generation.current) return;
+      setFailed(false);
       if (stored) {
         setConfig(stored);
         return;
@@ -47,16 +63,29 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
       // pages in their groups. Plugins are placed from the manager.
       const initial = buildDefaultConfig(appRoutes);
       await sidebarSet(initial);
-      setConfig(initial);
+      if (request === generation.current) setConfig(initial);
     } catch (error) {
+      if (request !== generation.current) return;
+      setFailed(true);
       console.error("Failed to load the sidebar layout:", error);
+    } finally {
+      if (request === generation.current) setLoading(false);
     }
   }, []);
 
   const save = useCallback(async (next: SidebarConfig) => {
     await sidebarSet(next);
+    generation.current++;
+    setLoading(false);
+    setFailed(false);
     setConfig(next);
-    await emit(SIDEBAR_CHANGED_EVENT);
+    try {
+      await emit(SIDEBAR_CHANGED_EVENT);
+      return true;
+    } catch (error) {
+      console.error("Failed to notify other windows of sidebar changes:", error);
+      return false;
+    }
   }, []);
 
   useEffect(() => {
@@ -69,7 +98,7 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   return (
-    <SidebarContext.Provider value={{ config, save, refresh: load }}>
+    <SidebarContext.Provider value={{ config, loading, failed, save, refresh: load }}>
       {children}
     </SidebarContext.Provider>
   );

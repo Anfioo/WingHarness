@@ -82,22 +82,22 @@
 
 @keyframes locate {
   0% {
-    background-color: hsl(var(--primary) / 0.42);
+    background-color: color-mix(in oklch, var(--primary) 42%, transparent);
     box-shadow:
-      inset 3px 0 0 hsl(var(--primary)),
-      0 0 0 6px hsl(var(--primary) / 0.25);
+      inset 3px 0 0 var(--primary),
+      0 0 0 6px color-mix(in oklch, var(--primary) 25%, transparent);
   }
   60% {
-    background-color: hsl(var(--primary) / 0.16);
+    background-color: color-mix(in oklch, var(--primary) 16%, transparent);
     box-shadow:
-      inset 3px 0 0 hsl(var(--primary)),
-      0 0 0 2px hsl(var(--primary) / 0);
+      inset 3px 0 0 var(--primary),
+      0 0 0 2px color-mix(in oklch, var(--primary) 0%, transparent);
   }
   100% {
-    background-color: hsl(var(--primary) / 0.1);
+    background-color: color-mix(in oklch, var(--primary) 10%, transparent);
     box-shadow:
-      inset 3px 0 0 hsl(var(--primary)),
-      0 0 0 0 hsl(var(--primary) / 0);
+      inset 3px 0 0 var(--primary),
+      0 0 0 0 color-mix(in oklch, var(--primary) 0%, transparent);
   }
 }
 
@@ -501,8 +501,8 @@ button {
 
 .reduce-motion .animate-locate {
   animation: none !important;
-  background-color: hsl(var(--primary) / 0.1);
-  box-shadow: inset 3px 0 0 hsl(var(--primary));
+  background-color: color-mix(in oklch, var(--primary) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 
 .reduce-motion .logo-draw-loop g {

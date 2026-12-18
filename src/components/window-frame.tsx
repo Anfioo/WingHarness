@@ -10,6 +10,7 @@ type WindowFrameProps = {
   titleBar: ReactNode;
   children: ReactNode;
   className?: string;
+  contentAs?: "main" | "div";
   contentClassName?: string;
 };
 
@@ -34,7 +35,13 @@ const RESIZE_STRIPS: { direction: ResizeDirection; className: string }[] = [
   { direction: "SouthEast", className: "bottom-0 right-0 size-2.5 cursor-nwse-resize" },
 ];
 
-export function WindowFrame({ titleBar, children, className, contentClassName }: WindowFrameProps) {
+export function WindowFrame({
+  titleBar,
+  children,
+  className,
+  contentClassName,
+  contentAs: Content = "main",
+}: WindowFrameProps) {
   const isMaximized = useMaximized();
   const [isResizable, setIsResizable] = useState(false);
 
@@ -78,7 +85,7 @@ export function WindowFrame({ titleBar, children, className, contentClassName }:
         )}
       >
         {titleBar}
-        <main className={contentClassName}>{children}</main>
+        <Content className={contentClassName}>{children}</Content>
         {isResizable &&
           !isMaximized &&
           RESIZE_STRIPS.map(({ direction, className: stripClassName }) => (

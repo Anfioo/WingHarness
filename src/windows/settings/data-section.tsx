@@ -3,7 +3,17 @@ import { emit } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { toast } from "sonner";
-import { ArrowRight, Archive, Database, FolderOpen, RotateCcw, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Archive,
+  Check,
+  Database,
+  FolderOpen,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  TriangleAlert,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,26 +44,31 @@ export function DataSection() {
   const [view, setView] = useState<ConfigView | null>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const applyView = useCallback((next: ConfigView) => {
     setView(next);
     setInput(next.dataDirConfigured ?? next.dataDir);
   }, []);
 
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const next = await getConfig();
+      setLoadFailed(false);
+      applyView(next);
+    } catch (error: unknown) {
+      console.error("Failed to load the data directory settings:", error);
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [applyView]);
+
   useEffect(() => {
-    let alive = true;
-    getConfig()
-      .then((next) => {
-        if (alive) applyView(next);
-      })
-      .catch((error: unknown) => {
-        console.error("Failed to load the data directory settings:", error);
-        toast.error(t("data.loadFailed"));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [applyView, t]);
+    void load();
+  }, [load]);
 
   const save = async (target: string | null) => {
     setBusy(true);
@@ -98,7 +113,27 @@ export function DataSection() {
           <h2 className="mb-1 text-lg font-semibold">{t("data.title")}</h2>
           <p className="text-muted-foreground text-sm">{t("data.description")}</p>
         </div>
-        <Skeleton className="h-48 rounded-xl" />
+        {loadFailed ? (
+          <div
+            role="alert"
+            className="border-border flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm"
+          >
+            <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1">{t("data.loadFailed")}</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading}
+              onClick={() => void load()}
+            >
+              <RefreshCw aria-hidden="true" className="size-4" />
+              {t("settings.retry")}
+            </Button>
+          </div>
+        ) : (
+          <Skeleton className="h-48 rounded-xl" />
+        )}
       </div>
     );
   }
@@ -131,26 +166,40 @@ export function DataSection() {
         </div>
       )}
 
-      <div className="border-border flex items-center justify-between gap-3 rounded-xl border px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{t("data.modeLabel")}</p>
+      <div className="border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3">
+        <div className="min-w-0 flex-1 basis-52">
+          <p id="data-mode-label" className="text-sm font-medium">
+            {t("data.modeLabel")}
+          </p>
           <p className="text-muted-foreground mt-0.5 text-xs">{t("data.modeHint")}</p>
         </div>
-        <div className="flex shrink-0 gap-1">
+        <div
+          role="group"
+          aria-labelledby="data-mode-label"
+          className="ms-auto flex flex-wrap items-center gap-1"
+        >
           <Button
+            type="button"
             size="sm"
             variant={view.config.networked ? "outline" : "default"}
+            aria-pressed={!view.config.networked}
             disabled={busy}
+            className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
             onClick={() => void setNetworked(false)}
           >
+            {!view.config.networked && <Check aria-hidden="true" className="size-3.5" />}
             {t("data.modeStandalone")}
           </Button>
           <Button
+            type="button"
             size="sm"
             variant={view.config.networked ? "default" : "outline"}
+            aria-pressed={view.config.networked}
             disabled={busy}
+            className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
             onClick={() => void setNetworked(true)}
           >
+            {view.config.networked && <Check aria-hidden="true" className="size-3.5" />}
             {t("data.modeNetworked")}
           </Button>
         </div>
@@ -197,17 +246,17 @@ export function DataSection() {
           {t("data.dirLabel")}
         </label>
         <p className="text-muted-foreground text-xs">{t("data.dirHint")}</p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             id="data-dir"
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder={view.dataDirDefault}
             spellCheck={false}
-            className="font-mono text-xs"
+            className="min-w-0 flex-1 basis-48 font-mono text-xs"
           />
-          <Button variant="outline" size="sm" className="shrink-0" onClick={() => void pick()}>
-            <FolderOpen className="size-4" />
+          <Button variant="outline" className="shrink-0" onClick={() => void pick()}>
+            <FolderOpen aria-hidden="true" className="size-4" />
             {t("data.pick")}
           </Button>
         </div>

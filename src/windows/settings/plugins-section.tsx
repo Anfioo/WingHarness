@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   AlertTriangle,
   Boxes,
@@ -37,7 +37,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { OutputPanel, type OutputLine, type RunStatus } from "@/components/output-panel";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { createWindow } from "@/lib/window";
 import { encodeLabelId } from "@/lib/plugin-label";
 import { usePluginsUp } from "@/hooks/use-plugins-up";
@@ -67,6 +69,16 @@ export function PluginsSection() {
   const [pendingRemove, setPendingRemove] = useState<PluginView | null>(null);
   // The install dialog's app name. `null` while the dialog is closed.
   const [installApp, setInstallApp] = useState<string | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // A refresh failed after a list was already loaded; the old list stays on
+  // screen but is marked as stale until a retry succeeds.
+  const [stale, setStale] = useState(false);
+  const pluginsRef = useRef<PluginView[] | null>(null);
+  const installNameId = useId();
+  const installHintId = `${installNameId}-hint`;
+  const installErrorId = `${installNameId}-error`;
 
   const [lines, setLines] = useState<OutputLine[]>([]);
   const [status, setStatus] = useState<RunStatus>({ kind: "idle" });
@@ -81,14 +93,21 @@ export function PluginsSection() {
   const stopping = useRef(false);
 
   const reload = useCallback(async () => {
+    setLoading(true);
     try {
-      setPlugins(await pluginsList());
+      const next = await pluginsList();
+      pluginsRef.current = next;
+      setPlugins(next);
+      setLoadFailed(false);
+      setStale(false);
     } catch (error) {
       console.error("Failed to load plugins:", error);
-      toast.error(t("plugins.loadFailed"));
-      setPlugins([]);
+      if (pluginsRef.current === null) setLoadFailed(true);
+      else setStale(true);
+    } finally {
+      setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     void reload();
@@ -234,13 +253,14 @@ export function PluginsSection() {
     const app = (installApp ?? "").trim();
     if (!app) return;
 
-    // The backend refuses an unprefixed name too; this only turns that refusal
-    // into a sentence the dialog can say before closing itself.
+    // The backend refuses an unprefixed name too; this only keeps the error
+    // beside the field instead of closing the dialog and only toasting.
     if (!app.startsWith(PLUGIN_PREFIX)) {
-      toast.error(t("plugins.prefixRequired", { prefix: PLUGIN_PREFIX }));
+      setInstallError(t("plugins.prefixRequired", { prefix: PLUGIN_PREFIX }));
       return;
     }
 
+    setInstallError(null);
     setInstallApp(null);
 
     lifecycleStep(app, t("plugins.installed", { name: app }), (handle) =>
@@ -260,12 +280,14 @@ export function PluginsSection() {
   const toggleEnabled = useCallback(async (plugin: PluginView) => {
     try {
       await pluginsSetEnabled(plugin.id, !plugin.enabled);
-      setPlugins(
-        (current) =>
+      setPlugins((current) => {
+        const next =
           current?.map((item) =>
             item.id === plugin.id ? { ...item, enabled: !plugin.enabled } : item
-          ) ?? null
-      );
+          ) ?? null;
+        pluginsRef.current = next;
+        return next;
+      });
     } catch (error) {
       console.error("Failed to toggle plugin:", error);
       toast.error(String(error));
@@ -315,26 +337,29 @@ export function PluginsSection() {
         <p className="text-muted-foreground text-sm">{t("plugins.description")}</p>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={runEverything} disabled={panelRunning || enabledCount === 0}>
-          <PlayCircle className="size-4" />
+          <PlayCircle aria-hidden="true" className="size-4" />
           {t("plugins.runAll")}
         </Button>
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setInstallApp("")}
+          onClick={() => {
+            setInstallError(null);
+            setInstallApp("");
+          }}
           disabled={busyId !== null}
         >
-          <Plus className="size-4" />
+          <Plus aria-hidden="true" className="size-4" />
           {t("plugins.install")}
         </Button>
         <Button variant="outline" size="sm" onClick={() => void pluginsOpenDir()}>
-          <FolderOpen className="size-4" />
+          <FolderOpen aria-hidden="true" className="size-4" />
           {t("plugins.openDir")}
         </Button>
         {enabledCount > 0 && (
-          <span className="text-muted-foreground text-xs">
+          <span className="text-muted-foreground w-full text-xs sm:ms-auto sm:w-auto">
             {t("plugins.enabledCount", { n: enabledCount })}
           </span>
         )}
@@ -342,7 +367,54 @@ export function PluginsSection() {
 
       {busyId !== null && <p className="text-muted-foreground text-xs">{t("plugins.working")}</p>}
 
-      {installed.length === 0 && (
+      {loading && plugins === null && (
+        <p role="status" className="text-muted-foreground flex items-center gap-2 text-sm">
+          <RefreshCw aria-hidden="true" className="size-4 animate-spin" />
+          {t("plugins.loading")}
+        </p>
+      )}
+
+      {loadFailed && plugins === null && (
+        <div
+          role="alert"
+          className="border-border flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm"
+        >
+          <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">{t("plugins.loadFailed")}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            onClick={() => void reload()}
+          >
+            <RefreshCw aria-hidden="true" className={cn("size-4", loading && "animate-spin")} />
+            {t("settings.retry")}
+          </Button>
+        </div>
+      )}
+
+      {stale && plugins !== null && (
+        <div
+          role="status"
+          className="border-border flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm"
+        >
+          <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">{t("plugins.stale")}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            onClick={() => void reload()}
+          >
+            <RefreshCw aria-hidden="true" className={cn("size-4", loading && "animate-spin")} />
+            {t("settings.retry")}
+          </Button>
+        </div>
+      )}
+
+      {plugins !== null && installed.length === 0 && !stale && (
         <p className="text-muted-foreground text-sm">{t("plugins.empty")}</p>
       )}
 
@@ -381,36 +453,73 @@ export function PluginsSection() {
 
       <Dialog
         open={installApp !== null}
-        onOpenChange={(open) => !open && busyId === null && setInstallApp(null)}
+        onOpenChange={(open) => {
+          if (open || busyId !== null) return;
+          setInstallApp(null);
+          setInstallError(null);
+        }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{t("plugins.installTitle")}</DialogTitle>
+            <DialogTitle className="pe-8">{t("plugins.installTitle")}</DialogTitle>
             <DialogDescription>{t("plugins.installHint")}</DialogDescription>
           </DialogHeader>
 
-          <Input
-            autoFocus
-            value={installApp ?? ""}
-            placeholder={t("plugins.appNamePlaceholder")}
-            onChange={(event) => setInstallApp(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") install();
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              install();
             }}
-          />
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor={installNameId}>{t("plugins.nameLabel")}</Label>
+              <Input
+                id={installNameId}
+                autoFocus
+                value={installApp ?? ""}
+                placeholder={t("plugins.appNamePlaceholder")}
+                aria-invalid={installError ? true : undefined}
+                aria-describedby={
+                  installError ? `${installHintId} ${installErrorId}` : installHintId
+                }
+                onChange={(event) => {
+                  setInstallApp(event.target.value);
+                  if (installError) setInstallError(null);
+                }}
+              />
+              <p id={installHintId} className="text-muted-foreground text-xs">
+                {t("plugins.nameHint", { prefix: PLUGIN_PREFIX })}
+              </p>
+              {installError && (
+                <p
+                  id={installErrorId}
+                  role="alert"
+                  className="text-foreground flex items-start gap-1.5 text-xs"
+                >
+                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  <span className="min-w-0 break-words">{installError}</span>
+                </p>
+              )}
+            </div>
 
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setInstallApp(null)}
-              disabled={busyId !== null}
-            >
-              {t("plugins.cancel")}
-            </Button>
-            <Button onClick={install} disabled={busyId !== null || !(installApp ?? "").trim()}>
-              {t("plugins.install")}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setInstallApp(null);
+                  setInstallError(null);
+                }}
+                disabled={busyId !== null}
+              >
+                {t("plugins.cancel")}
+              </Button>
+              <Button type="submit" disabled={busyId !== null || !(installApp ?? "").trim()}>
+                {t("plugins.install")}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -418,18 +527,18 @@ export function PluginsSection() {
         open={pendingRemove !== null}
         onOpenChange={(open) => !open && setPendingRemove(null)}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{t("plugins.uninstallTitle")}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="pe-8">{t("plugins.uninstallTitle")}</DialogTitle>
+            <DialogDescription className="break-words">
               {t("plugins.uninstallConfirm", { name: pendingRemove?.name ?? "" })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingRemove(null)}>
+            <Button type="button" variant="outline" onClick={() => setPendingRemove(null)}>
               {t("plugins.cancel")}
             </Button>
-            <Button variant="destructive" onClick={confirmRemove}>
+            <Button type="button" variant="destructive" onClick={confirmRemove}>
               {t("plugins.uninstall")}
             </Button>
           </DialogFooter>
@@ -485,7 +594,9 @@ function PluginCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="truncate text-sm font-medium">{plugin.name}</span>
+            <span className="truncate text-sm font-medium" title={plugin.name}>
+              {plugin.name}
+            </span>
             {plugin.version && (
               <span className="bg-secondary text-secondary-foreground rounded-full px-2 py-0.5 text-xs">
                 {plugin.version}
@@ -497,33 +608,66 @@ function PluginCard({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={onOpenLog} title={t("plugins.openLog")}>
-            <FileText className="size-4" />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onOpenFolder} title={t("plugins.openFolder")}>
-            <FolderOpen className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onRemove}
-            disabled={busy}
-            title={t("plugins.uninstall")}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </div>
+        <TooltipProvider delayDuration={150}>
+          <div className="flex shrink-0 items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("plugins.openLog")}
+                  onClick={onOpenLog}
+                >
+                  <FileText aria-hidden="true" className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("plugins.openLog")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("plugins.openFolder")}
+                  onClick={onOpenFolder}
+                >
+                  <FolderOpen aria-hidden="true" className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("plugins.openFolder")}</TooltipContent>
+            </Tooltip>
+            <span aria-hidden="true" className="bg-border mx-0.5 h-4 w-px" />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("plugins.uninstall")}
+                  onClick={onRemove}
+                  disabled={busy}
+                >
+                  <Trash2 aria-hidden="true" className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("plugins.uninstall")}</TooltipContent>
+            </Tooltip>
+          </div>
+        </TooltipProvider>
       </div>
 
       {broken ? (
-        <p className="text-destructive mt-2 flex items-start gap-1.5 text-xs">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-          {t("plugins.broken", { message: plugin.error ?? "" })}
+        <p className="text-foreground mt-2 flex items-start gap-1.5 text-xs">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">
+            {t("plugins.broken", { message: plugin.error ?? "" })}
+          </span>
         </p>
       ) : (
         <>
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button
               variant={plugin.enabled ? "default" : "outline"}
               size="sm"

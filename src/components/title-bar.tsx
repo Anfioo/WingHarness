@@ -1,3 +1,4 @@
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useEffect, useState, ReactNode } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { Minus, Maximize2, Minimize2, Pin, X } from "lucide-react";
@@ -33,6 +34,7 @@ export function TitleBar({
   rightActions,
   onDoubleClick,
 }: TitleBarProps) {
+  const { t } = useAppTranslation();
   const isMaximized = useMaximized(showMaximize);
   const [isPinned, setIsPinned] = useState(false);
 
@@ -75,16 +77,25 @@ export function TitleBar({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") {
+      if (
+        event.key !== "Escape" ||
+        event.repeat ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        document.querySelector(
+          '[role="dialog"]:not([hidden]),[role="alertdialog"],[role="menu"],[role="listbox"],[data-sidebar-dragging]'
+        )
+      ) {
         return;
       }
 
       void handleClose();
     };
 
-    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [showClose, closeOnEscape]);
 
@@ -99,7 +110,7 @@ export function TitleBar({
   return (
     <div
       className={cn(
-        "bg-background/95 supports-backdrop-filter:bg-background/60 border-border/40 flex h-8 items-center justify-between border-b backdrop-blur select-none",
+        "bg-background border-border/40 flex h-8 shrink-0 items-center justify-between border-b select-none",
         showMaximize && isMaximized ? "" : "rounded-t-lg"
       )}
     >
@@ -107,14 +118,18 @@ export function TitleBar({
       <div
         data-tauri-drag-region
         onDoubleClick={handleDragRegionDoubleClick}
-        className="flex grow items-center gap-2 pl-2"
+        className="flex min-w-0 grow items-center gap-2 pl-2"
       >
-        {title && <span className="text-sm font-medium text-slate-400">{title}</span>}
+        {title && (
+          <span title={title} className="text-foreground truncate text-sm font-medium">
+            {title}
+          </span>
+        )}
         {leftActions}
       </div>
 
       {/* Right: Control buttons */}
-      <div className="flex items-center">
+      <div className="flex shrink-0 items-center">
         {rightActions}
 
         {rightActions && (showPin || showMinimize || showMaximize || showClose) && (
@@ -124,10 +139,10 @@ export function TitleBar({
         {showPin && (
           <button
             onClick={handleTogglePin}
-            className="title-bar-control"
-            aria-label={isPinned ? "Unpin" : "Pin on top"}
+            className="title-bar-control text-muted-foreground! focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2"
+            aria-label={t(isPinned ? "shell.unpin" : "shell.pin")}
+            title={t(isPinned ? "shell.unpin" : "shell.pin")}
             aria-pressed={isPinned}
-            tabIndex={-1}
           >
             {/* Pinned fills the icon in rather than tinting the button: the
                 control keeps its hover/background behaviour either way, so the
@@ -140,9 +155,9 @@ export function TitleBar({
         {showMinimize && (
           <button
             onClick={handleMinimize}
-            className="title-bar-control"
-            aria-label="Minimize"
-            tabIndex={-1}
+            className="title-bar-control text-muted-foreground! focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2"
+            aria-label={t("shell.minimize")}
+            title={t("shell.minimize")}
           >
             <Minus className="h-4 w-4" />
           </button>
@@ -151,9 +166,9 @@ export function TitleBar({
         {showMaximize && (
           <button
             onClick={handleToggleMaximize}
-            className="title-bar-control"
-            aria-label={isMaximized ? "Restore" : "Maximize"}
-            tabIndex={-1}
+            className="title-bar-control text-muted-foreground! focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2"
+            aria-label={t(isMaximized ? "shell.restore" : "shell.maximize")}
+            title={t(isMaximized ? "shell.restore" : "shell.maximize")}
           >
             {isMaximized ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
@@ -162,9 +177,9 @@ export function TitleBar({
         {showClose && (
           <button
             onClick={handleClose}
-            className="title-bar-control hover:bg-destructive hover:text-destructive-foreground"
-            aria-label="Close"
-            tabIndex={-1}
+            className="title-bar-control text-muted-foreground! focus-visible:outline-foreground hover:bg-destructive hover:text-destructive-foreground hover:focus-visible:outline-destructive-foreground focus-visible:outline-2 focus-visible:-outline-offset-2"
+            aria-label={t("shell.close")}
+            title={t("shell.close")}
           >
             <X className="h-4 w-4" />
           </button>

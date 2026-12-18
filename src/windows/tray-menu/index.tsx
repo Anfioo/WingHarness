@@ -1,9 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import {
   ArrowLeft,
+  Pin,
   Boxes,
   Check,
   ChevronDown,
@@ -70,6 +79,9 @@ import { createWindow, showWindow } from "@/lib/window";
 import { AppsPanel } from "./apps-panel";
 import { FrpPanel } from "./frp-panel";
 import { TaskManagerRow } from "./task-manager-row";
+import { Button } from "@/components/ui/button";
+import { Feedback } from "./feedback";
+import { useDrillFocus } from "./use-drill-focus";
 
 /** How long the pointer must rest on the Clash row before the flyout opens. */
 const OPEN_DELAY_MS = 140;
@@ -106,7 +118,7 @@ export default function TrayMenuPage() {
   const [core, setCore] = useState<ClashCoreStatus | null>(null);
   const [runtime, setRuntime] = useState<ClashRuntime | null>(null);
   const [sysProxy, setSysProxy] = useState<ClashSysProxyStatus | null>(null);
-  const [profiles, setProfiles] = useState<ClashProfile[]>([]);
+  const [profiles, setProfiles] = useState<ClashProfile[] | null>(null);
   const [proxies, setProxies] = useState<ClashProxiesView | null>(null);
   const [connections, setConnections] = useState<ClashConnectionsView | null>(null);
   const [samples, setSamples] = useState<TrafficPoint[]>([]);
@@ -122,37 +134,36 @@ export default function TrayMenuPage() {
   const baseline = useRef<{ at: number; up: number; down: number } | null>(null);
   /** The rates last shown; a raw one-second delta is too jumpy to draw. */
   const smoothed = useRef<{ up: number; down: number } | null>(null);
-
+  const drill = useDrillFocus(path.length);
+  const [notice, setNotice] = useState<{
+    message: string;
+    detail: string;
+    retry?: () => void;
+  } | null>(null);
+  const [failures, setFailures] = useState<Record<string, string>>({});
   const load = useCallback(async () => {
     const id = ++requestId.current;
-    const apply = <T,>(pending: Promise<T>, write: (next: T) => void) =>
-      pending.then((next) => {
-        if (id === requestId.current) write(next);
-      });
-
-    // Written as each answer lands: a controller call that is slow (or dead
-    // while the core stops) must not hold back the core's own status.
+    const apply = async <T,>(key: string, pending: Promise<T>, write: (value: T) => void) => {
+      try {
+        const value = await pending;
+        if (id !== requestId.current) return;
+        write(value);
+        setFailures((prev) => {
+          if (!(key in prev)) return prev;
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      } catch (cause) {
+        if (id === requestId.current) setFailures((prev) => ({ ...prev, [key]: String(cause) }));
+      }
+    };
     await Promise.all([
-      apply(
-        clashCoreStatus().catch(() => null),
-        setCore
-      ),
-      apply(
-        clashRuntime().catch(() => null),
-        setRuntime
-      ),
-      apply(
-        clashSysProxy().catch(() => null),
-        setSysProxy
-      ),
-      apply(
-        clashProfileList().catch(() => [] as ClashProfile[]),
-        setProfiles
-      ),
-      apply(
-        clashProxies().catch(() => null),
-        setProxies
-      ),
+      apply("core", clashCoreStatus(), setCore),
+      apply("runtime", clashRuntime(), setRuntime),
+      apply("sysProxy", clashSysProxy(), setSysProxy),
+      apply("profiles", clashProfileList(), setProfiles),
+      apply("proxies", clashProxies(), setProxies),
     ]);
   }, []);
 
@@ -160,13 +171,17 @@ export default function TrayMenuPage() {
 
   /** The apps behind the second-level menu; null until the first read lands. */
   const [apps, setApps] = useState<TrayAppsView | null>(null);
-
+  const [appsError, setAppsError] = useState<string | null>(null);
+  const appsRequest = useRef(0);
   const loadApps = useCallback(async () => {
+    const id = ++appsRequest.current;
     try {
-      setApps(await trayAppsList());
-    } catch {
-      // The flyout says it has nothing to show; the opened event retries.
-      setApps(null);
+      const view = await trayAppsList();
+      if (id !== appsRequest.current) return;
+      setApps(view);
+      setAppsError(null);
+    } catch (cause) {
+      if (id === appsRequest.current) setAppsError(String(cause));
     }
   }, []);
 
@@ -205,7 +220,16 @@ export default function TrayMenuPage() {
   // ── Flyout geometry ──────────────────────────────────────────────────────
 
   const [panel, setPanel] = useState<Panel | null>(null);
-  const expanded = panel !== null;
+  const triggers = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({});
+  const flyout = useRef<HTMLDivElement>(null);
+  const opening = useRef(0);
+  const focusPanel = useRef(false);
+  useLayoutEffect(() => {
+    if (panel && focusPanel.current) {
+      flyout.current?.focus();
+      focusPanel.current = false;
+    }
+  }, [panel]);
   /**
    * A pinned flyout survives the pointer leaving the window; a hovered one
    * collapses as soon as it does. Clicking a row pins its flyout, clicking it
@@ -242,20 +266,29 @@ export default function TrayMenuPage() {
   }, []);
 
   const open = useCallback(
-    async (which: Panel, pin: boolean) => {
+    async (which: Panel, pin: boolean, keyboard = false) => {
       cancelOpen();
       cancelClose();
+      const id = ++opening.current;
       try {
         const layout = await setTrayMenuExpanded(true);
+        if (id !== opening.current) return;
+        focusPanel.current = keyboard;
+        setPath([]);
         setSide(layout.side);
         setVertical(layout.vertical);
         setPanel(which);
         setPinned(pin);
       } catch (cause) {
-        setError(String(cause));
+        if (id === opening.current)
+          setNotice({
+            message: t("tray.expandFailed", { name: t(`tray.${which}`) }),
+            detail: String(cause),
+            retry: () => triggers.current[which]?.click(),
+          });
       }
     },
-    [cancelClose, cancelOpen]
+    [cancelClose, cancelOpen, t]
   );
 
   const close = useCallback(async () => {
@@ -265,6 +298,7 @@ export default function TrayMenuPage() {
     // frame, which Chromium reports as leave-then-enter on the row. Mute hover
     // there so the flyout does not reopen by itself.
     if (overRow.current !== null) hoverMutedUntil.current = Date.now() + HOVER_MUTE_MS;
+    opening.current++;
     setPanel(null);
     setPinned(false);
     setPath([]);
@@ -282,7 +316,7 @@ export default function TrayMenuPage() {
       if (Date.now() < hoverMutedUntil.current) return;
       openTimer.current = window.setTimeout(() => {
         openTimer.current = null;
-        void open(which, false);
+        if (!flyout.current?.contains(document.activeElement)) void open(which, false);
       }, OPEN_DELAY_MS);
     },
     [open, panel]
@@ -292,7 +326,7 @@ export default function TrayMenuPage() {
     if (panel === null || pinned || closeTimer.current !== null) return;
     closeTimer.current = window.setTimeout(() => {
       closeTimer.current = null;
-      void close();
+      if (!flyout.current?.contains(document.activeElement)) void close();
     }, CLOSE_DELAY_MS);
   }, [close, panel, pinned]);
 
@@ -306,10 +340,11 @@ export default function TrayMenuPage() {
     const unlisten = listen("tray-menu:opened", () => {
       cancelOpen();
       cancelClose();
+      opening.current++;
       setPanel(null);
       setPinned(false);
       setPath([]);
-      setBusy(null);
+
       setError(null);
       void load();
       void loadApps();
@@ -339,6 +374,18 @@ export default function TrayMenuPage() {
   }, [loadApps, panel]);
 
   const running = Boolean(core?.running);
+  const failed = [
+    [t("tray.clashPanel.core"), failures.core, core],
+    [t("tray.clashPanel.profiles"), failures.profiles, profiles],
+    [t("clash.runtime.sysProxy"), failures.sysProxy, sysProxy],
+    [t("clash.runtime.mode"), running && failures.runtime, runtime],
+    [
+      t("tray.clashPanel.proxies"),
+      running && runtime?.mode !== "direct" && failures.proxies,
+      proxies,
+    ],
+  ].filter(([, reason]) => reason);
+  const unknown = t("tray.unknown");
   /** How many apps the second-level menu lists: the pinned and the rest, minus
       the ones the user hid. */
   const visibleAppCount = apps
@@ -346,13 +393,17 @@ export default function TrayMenuPage() {
     : 0;
   /** The core is mid start/stop: the header reports that instead of a state. */
   const coreBusy = busy === "core";
-  const statusText = coreBusy
-    ? running
-      ? t("tray.clashPanel.stopping")
-      : t("tray.clashPanel.starting")
-    : running
-      ? t("tray.clashPanel.on")
-      : t("tray.clashPanel.off");
+  const statusText = !core
+    ? failures.core
+      ? unknown
+      : t("tray.clashPanel.loading")
+    : coreBusy
+      ? running
+        ? t("tray.clashPanel.stopping")
+        : t("tray.clashPanel.starting")
+      : running
+        ? t("tray.clashPanel.on")
+        : t("tray.clashPanel.off");
 
   // The counters are cumulative, so a speed is the difference between two
   // samples. Sampling stops with the flyout — nothing draws it while closed.
@@ -504,7 +555,10 @@ export default function TrayMenuPage() {
   // Hide first, then act: the other way round leaves the popup painted over
   // whatever the action just opened.
   const run = (action: () => void | Promise<void>) => {
-    void appWindow.hide().then(action);
+    void appWindow
+      .hide()
+      .then(action)
+      .catch((cause) => setNotice({ message: t("tray.actionFailed"), detail: String(cause) }));
   };
 
   const openSettings = () =>
@@ -524,31 +578,36 @@ export default function TrayMenuPage() {
       center: true,
     });
 
-  // The toggle stays open on click: the row itself is the feedback.
-  const togglePreview = useCallback(() => {
+  const togglePreview = async () => {
     if (!agent || busy !== null) return;
-    void runAction("preview", async () => {
+    setBusy("preview");
+    setNotice(null);
+    try {
       setAgent(await setAgentEnabled(!agent.enabled));
-    });
-  }, [agent, busy, runAction]);
-
-  // Hide the popup first, then ask for a file: the native dialog would
-  // otherwise paint over the menu.
-  const openFile = useCallback(() => {
-    void runAction("open-file", async () => {
+    } catch (cause) {
+      setNotice({ message: t("tray.previewFailed"), detail: String(cause) });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const runHidden = (message: string, action: () => Promise<void>) => {
+    setNotice(null);
+    void appWindow
+      .hide()
+      .then(action)
+      .catch((cause) =>
+        setNotice({ message, detail: String(cause), retry: () => runHidden(message, action) })
+      );
+  };
+  const openFile = () =>
+    runHidden(t("tray.fileFailed"), async () => {
       const picked = await openFileDialog({ multiple: false, title: t("tray.openFile") });
       if (typeof picked !== "string") return;
       await inspectFile(picked);
       await openPreview([picked]);
     });
-  }, [runAction, t]);
-
-  // Opening the shortcut is the whole launch: it already carries the target,
-  // its arguments and its working directory, so the app starts exactly as it
-  // would from the Start Menu.
-  const launchApp = (app: TrayApp) => {
-    run(() => openPath(app.path));
-  };
+  const launchApp = (app: TrayApp) =>
+    runHidden(t("tray.launchFailed", { name: app.displayName }), () => openPath(app.path));
 
   // The curation is the Scoop page's tray tab: this only has to bring the main
   // window forward and tell it where to go. The window is hidden rather than
@@ -556,7 +615,7 @@ export default function TrayMenuPage() {
   // event covers the case where the URL is already `/scoop?tab=tray` — a
   // navigation to the current URL is deliberately a no-op.
   const editApps = () => {
-    void appWindow.hide().then(async () => {
+    run(async () => {
       await showWindow("main");
       await emitTo("main", "app:navigate", "/scoop?tab=tray");
       await emitTo("main", SCOOP_TAB_EVENT, "tray");
@@ -569,6 +628,19 @@ export default function TrayMenuPage() {
    * pinned row again closes it.
    */
   const flyoutRow = (which: Panel) => ({
+    trigger: (node: HTMLButtonElement | null) => {
+      triggers.current[which] = node;
+    },
+    expanded: panel === which,
+    pinned: panel === which && pinned,
+    controls: `tray-${which}`,
+    enter: () => {
+      if (panel === which) {
+        cancelClose();
+        setPinned(true);
+        flyout.current?.focus();
+      } else void open(which, true, true);
+    },
     onMouseEnter: () => {
       overRow.current = which;
       // Coming back from the card keeps it open.
@@ -583,9 +655,12 @@ export default function TrayMenuPage() {
       // flyout goes.
       scheduleClose();
     },
-    onSelect: () => {
-      if (panel !== which) void open(which, true);
-      else if (!pinned) setPinned(true);
+    onSelect: (keyboard: boolean) => {
+      if (panel !== which) void open(which, true, keyboard);
+      else if (keyboard) {
+        setPinned(true);
+        flyout.current?.focus();
+      } else if (!pinned) setPinned(true);
       else void close();
     },
   });
@@ -595,13 +670,31 @@ export default function TrayMenuPage() {
   // the whole menu.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (expanded) void close();
-      else void appWindow.hide();
+      if (event.defaultPrevented || event.isComposing) return;
+      if (
+        event.key !== "Escape" &&
+        !(
+          flyout.current?.contains(document.activeElement) &&
+          event.key === (side === "left" ? "ArrowRight" : "ArrowLeft")
+        )
+      )
+        return;
+      event.preventDefault();
+      if (event.repeat) return;
+      const back = flyout.current?.querySelector<HTMLButtonElement>("[data-back]");
+      if (back) back.click();
+      else if (panel) {
+        triggers.current[panel]?.focus();
+        void close();
+      } else {
+        opening.current++;
+        cancelOpen();
+        void appWindow.hide();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [appWindow, close, expanded]);
+  }, [appWindow, close, panel, side, cancelOpen]);
 
   // ── Flyout ───────────────────────────────────────────────────────────────
 
@@ -612,10 +705,13 @@ export default function TrayMenuPage() {
       </p>
     );
 
+    if (!core) return hint(statusText);
     if (!running) return hint(t("clash.proxy.offline"));
     if (runtime?.mode === "direct") return hint(t("clash.proxy.directMode"));
     if (!proxies) {
-      return hint(runtime ? t("tray.clashPanel.proxiesFailed") : t("tray.clashPanel.loading"));
+      return hint(
+        failures.proxies ? t("tray.clashPanel.proxiesFailed") : t("tray.clashPanel.loading")
+      );
     }
 
     if (currentGroup) {
@@ -629,7 +725,10 @@ export default function TrayMenuPage() {
           busy={busy === `proxy:${currentGroup.name}`}
           nested={groupNames.has(member.name)}
           onSelect={() => void selectProxy(currentGroup, member)}
-          onDrill={() => setPath((prev) => [...prev, member.name])}
+          onDrill={() => {
+            drill.target.current = "";
+            setPath((prev) => [...prev, member.name]);
+          }}
         />
       ));
     }
@@ -637,7 +736,14 @@ export default function TrayMenuPage() {
     const groups = groupsForMode(proxies, runtime?.mode ?? "rule");
     if (groups.length === 0) return hint(t("clash.proxy.empty"));
     return groups.map((group) => (
-      <GroupRow key={group.name} group={group} onOpen={() => setPath([group.name])} />
+      <GroupRow
+        key={group.name}
+        group={group}
+        onOpen={() => {
+          drill.target.current = "";
+          setPath([group.name]);
+        }}
+      />
     ));
   })();
 
@@ -651,7 +757,9 @@ export default function TrayMenuPage() {
     >
       <header className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
         <Zap className="text-muted-foreground size-4" />
-        <span className="text-sm font-medium">{t("tray.clash")}</span>
+        <span id="tray-clash-title" className="text-sm font-medium">
+          {t("tray.clash")}
+        </span>
         {coreBusy ? (
           <Loader2 className="text-muted-foreground ml-auto size-3 animate-spin" />
         ) : (
@@ -670,10 +778,10 @@ export default function TrayMenuPage() {
           icon={Power}
           label={t("tray.clashPanel.core")}
           checked={running}
-          disabled={busy !== null}
+          disabled={busy !== null || !core || !!failures.core}
           trailing={
             core && !core.binary.found ? (
-              <span className="text-destructive truncate text-[10px]">
+              <span className="text-popover-foreground truncate text-[10px]">
                 {t("clash.core.missing")}
               </span>
             ) : busy === "core" ? (
@@ -686,14 +794,16 @@ export default function TrayMenuPage() {
           icon={ShieldCheck}
           label={t("clash.runtime.sysProxy")}
           checked={Boolean(sysProxy?.desired)}
-          disabled={busy !== null || !sysProxy?.supported}
+          disabled={busy !== null || !!failures.sysProxy || !sysProxy?.supported}
           trailing={
             sysProxy?.enabled && sysProxy.server ? (
-              <span className="text-muted-foreground/70 truncate font-mono text-[10px]">
+              <span className="text-popover-foreground truncate font-mono text-[10px]">
                 {sysProxy.server}
               </span>
-            ) : !sysProxy?.supported ? (
-              <span className="text-muted-foreground/70 truncate text-[10px]">
+            ) : !sysProxy ? (
+              <span>{unknown}</span>
+            ) : !sysProxy.supported ? (
+              <span className="text-popover-foreground truncate text-[10px]">
                 {t("clash.runtime.unsupported")}
               </span>
             ) : null
@@ -702,12 +812,18 @@ export default function TrayMenuPage() {
         />
 
         <div className="flex h-8 items-center gap-2 px-2">
-          <span className="shrink-0 text-sm">{t("clash.runtime.mode")}</span>
-          {runtime ? (
+          <span id="tray-mode" className="shrink-0 text-sm">
+            {t("clash.runtime.mode")}
+          </span>
+          {runtime && running ? (
             <ModeSwitch value={runtime.mode} disabled={busy !== null} onChange={changeMode} />
           ) : (
-            <span className="text-muted-foreground/70 truncate text-[11px]">
-              {t("clash.runtime.modeOffline")}
+            <span className="text-popover-foreground truncate text-[11px]">
+              {core && !running
+                ? t("clash.runtime.modeOffline")
+                : failures.runtime
+                  ? unknown
+                  : t("tray.clashPanel.loading")}
             </span>
           )}
         </div>
@@ -715,8 +831,12 @@ export default function TrayMenuPage() {
         <div className="flex items-center gap-2 px-2 py-1">
           <span className="shrink-0 text-sm">{t("tray.clashPanel.profiles")}</span>
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-            {profiles.length === 0 ? (
-              <span className="text-muted-foreground/70 truncate text-[11px]">
+            {!profiles ? (
+              <span className="text-xs">
+                {failures.profiles ? unknown : t("tray.clashPanel.loading")}
+              </span>
+            ) : profiles.length === 0 ? (
+              <span className="text-popover-foreground truncate text-[11px]">
                 {t("tray.clashPanel.noProfiles")}
               </span>
             ) : (
@@ -737,9 +857,9 @@ export default function TrayMenuPage() {
       {running && (
         <div className="shrink-0 border-b px-2 py-1.5">
           <div className="flex items-baseline gap-2 font-mono text-[11px] tabular-nums">
-            <span className="text-emerald-500">↑ {formatBytes(speeds.up)}/s</span>
-            <span className="text-sky-500">↓ {formatBytes(speeds.down)}/s</span>
-            <span className="text-muted-foreground/60 ml-auto truncate">
+            <span className="text-popover-foreground">↑ {formatBytes(speeds.up)}/s</span>
+            <span className="text-popover-foreground">↓ {formatBytes(speeds.down)}/s</span>
+            <span className="text-popover-foreground ml-auto truncate">
               {t("clash.home.downloaded")} {formatBytes(connections?.downloadTotal ?? 0)}
             </span>
           </div>
@@ -747,17 +867,22 @@ export default function TrayMenuPage() {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div ref={drill.list} tabIndex={-1} className="flex min-h-0 flex-1 flex-col">
         <div className="flex h-8 shrink-0 items-center gap-1 border-b px-2">
           {currentGroup && (
-            <button
-              type="button"
+            <Button
+              data-back
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("tray.clashPanel.back")}
               title={t("tray.clashPanel.back")}
-              className="hover:bg-accent rounded-sm p-0.5"
-              onClick={() => setPath((prev) => prev.slice(0, -1))}
+              onClick={() => {
+                drill.target.current = currentGroup.name;
+                setPath((prev) => prev.slice(0, -1));
+              }}
             >
               <ArrowLeft className="size-3.5" />
-            </button>
+            </Button>
           )}
           <span className="min-w-0 flex-1 truncate text-xs font-medium">
             {currentGroup?.name ?? t("tray.clashPanel.proxies")}
@@ -773,13 +898,21 @@ export default function TrayMenuPage() {
         <div className="min-h-0 flex-1 overflow-y-auto p-1">{proxyList}</div>
       </div>
 
-      {error && (
-        <p
-          className="text-destructive shrink-0 truncate border-t px-3 py-1.5 text-[11px]"
-          title={error}
-        >
-          {error}
-        </p>
+      {(error || failed.length > 0) && (
+        <Feedback
+          message={
+            error
+              ? t("tray.actionFailed")
+              : failed.some(([, , value]) => value)
+                ? t("tray.stale")
+                : t("tray.readFailed")
+          }
+          detail={[error, ...failed.map(([label, reason]) => `${label}: ${reason}`)]
+            .filter(Boolean)
+            .join("\n")}
+          retry={failed.length ? load : undefined}
+          dismiss={error ? () => setError(null) : undefined}
+        />
       )}
     </section>
   );
@@ -791,6 +924,8 @@ export default function TrayMenuPage() {
   const appsPanel = (
     <AppsPanel
       view={apps}
+      error={appsError}
+      retry={loadApps}
       onMouseEnter={cancelClose}
       onMouseLeave={scheduleClose}
       onLaunch={launchApp}
@@ -798,7 +933,7 @@ export default function TrayMenuPage() {
     />
   );
 
-  const activePanel =
+  const content =
     panel === "clash"
       ? clashPanel
       : panel === "frp"
@@ -806,7 +941,19 @@ export default function TrayMenuPage() {
         : panel === "apps"
           ? appsPanel
           : null;
-
+  const activePanel = panel && (
+    <div
+      id={`tray-${panel}`}
+      ref={flyout}
+      role="region"
+      aria-labelledby={`tray-${panel}-title`}
+      tabIndex={-1}
+      onFocus={cancelClose}
+      className="shrink-0 rounded-md"
+    >
+      {content}
+    </div>
+  );
   return (
     <ThemeProvider defaultTheme="system" storageKey="tauri-ui-theme">
       {/* Toasts paint inside this popup, which is only as wide as the menu, so
@@ -817,10 +964,14 @@ export default function TrayMenuPage() {
         // this page, so the card *is* the menu — a right-click here must not
         // paint WebView2's own.
         onContextMenu={(event) => event.preventDefault()}
-        className="h-full w-full"
+        className="[&_:focus-visible]:outline-foreground h-full w-full [&_:focus-visible]:outline-2 [&_:focus-visible]:-outline-offset-2"
       >
         <div
-          className={cn("flex h-full w-full", vertical === "up" ? "items-end" : "items-start")}
+          className={cn(
+            "flex h-full w-full",
+            panel && side === "left" && "flex-row-reverse",
+            vertical === "up" ? "items-end" : "items-start"
+          )}
           // The window is a rectangle but the cards are not: the empty corner
           // above or below the menu is still part of the window and would
           // swallow clicks, so a click on it closes the menu instead.
@@ -828,11 +979,23 @@ export default function TrayMenuPage() {
             if (event.target === event.currentTarget) void appWindow.hide();
           }}
         >
-          {panel !== null && side === "left" && activePanel}
-
-          {/* 8px padding + nine 32px rows + the 9px divider, matching
+          {/* 6px padding + 2px border + nine 32px rows + the 9px divider, matching
               `menu_height` in tray_popup.rs. */}
-          <div className="bg-popover text-popover-foreground border-border flex h-[305px] w-[220px] shrink-0 flex-col rounded-md border p-1 select-none">
+          <div className="bg-popover text-popover-foreground border-border flex h-[305px] w-[220px] shrink-0 flex-col overflow-y-auto rounded-md border px-[4px] py-[3px] select-none [&>button]:h-[32px]">
+            {notice && (
+              <Feedback
+                {...notice}
+                dismiss={() => setNotice(null)}
+                retry={
+                  notice.retry
+                    ? () => {
+                        setNotice(null);
+                        notice.retry?.();
+                      }
+                    : undefined
+                }
+              />
+            )}
             <MenuItem
               icon={SquareArrowOutUpRight}
               label={t("tray.show")}
@@ -851,7 +1014,7 @@ export default function TrayMenuPage() {
               disabled={busy !== null || agent === null}
               trailing={
                 agent ? (
-                  <span className="text-muted-foreground/70 truncate text-[10px]">
+                  <span className="text-popover-foreground truncate text-[10px]">
                     {agent.enabled ? t("tray.previewOn") : t("tray.previewOff")}
                   </span>
                 ) : null
@@ -859,7 +1022,7 @@ export default function TrayMenuPage() {
               onToggle={togglePreview}
             />
 
-            <MenuItem icon={FolderOpen} label={t("tray.openFile")} onSelect={() => run(openFile)} />
+            <MenuItem icon={FolderOpen} label={t("tray.openFile")} onSelect={openFile} />
 
             <MenuItem
               icon={Boxes}
@@ -879,7 +1042,7 @@ export default function TrayMenuPage() {
             <MenuItem
               icon={Zap}
               label={t("tray.clash")}
-              meta={core ? statusText : undefined}
+              meta={failures.core ? unknown : core ? statusText : undefined}
               trailing={
                 <ChevronDown
                   className={cn(
@@ -916,12 +1079,12 @@ export default function TrayMenuPage() {
             <TaskManagerRow />
 
             {/* my-1 + h-px — the 9px the Rust-side height arithmetic accounts for. */}
-            <div className="bg-border my-1 h-px" />
+            <div className="bg-border my-[4px] h-px shrink-0" />
 
             <MenuItem icon={LogOut} label={t("tray.quit")} onSelect={() => run(() => quitApp())} />
           </div>
 
-          {panel !== null && side === "right" && activePanel}
+          {activePanel}
         </div>
       </div>
     </ThemeProvider>
@@ -936,6 +1099,11 @@ function MenuItem({
   icon: Icon,
   label,
   meta,
+  trigger,
+  expanded,
+  pinned,
+  controls,
+  enter,
   trailing,
   onSelect,
   onMouseEnter,
@@ -944,23 +1112,42 @@ function MenuItem({
   icon: LucideIcon;
   label: string;
   meta?: string;
+  trigger?: (node: HTMLButtonElement | null) => void;
+  expanded?: boolean;
+  pinned?: boolean;
+  controls?: string;
+  enter?: () => void;
   trailing?: ReactNode;
-  onSelect: () => void;
+  onSelect: (keyboard: boolean) => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
   return (
     <button
       type="button"
-      onClick={onSelect}
+      ref={trigger}
+      aria-expanded={expanded}
+      aria-controls={expanded ? controls : undefined}
+      onKeyDown={(event) => {
+        if (enter && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+          event.preventDefault();
+          enter();
+        }
+      }}
+      onClick={(event) => onSelect(event.detail === 0)}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className="hover:bg-accent hover:text-accent-foreground flex h-8 shrink-0 items-center gap-2 rounded-sm px-2 text-sm"
+      className="aria-expanded:bg-accent aria-expanded:text-accent-foreground hover:bg-accent hover:text-accent-foreground flex h-8 shrink-0 items-center gap-2 rounded-sm px-2 text-sm"
     >
       <Icon className="text-muted-foreground size-4 shrink-0" />
-      <span className="truncate">{label}</span>
+      <span title={label} className="min-w-0 flex-1 truncate text-left">
+        {label}
+      </span>
+      {pinned && <Pin className="size-3 shrink-0" />}
       {meta && (
-        <span className="text-muted-foreground/70 ml-auto shrink-0 text-[11px]">{meta}</span>
+        <span title={meta} className="max-w-[45%] truncate text-[11px] tabular-nums">
+          {meta}
+        </span>
       )}
       {trailing}
     </button>
@@ -993,7 +1180,9 @@ function ToggleRow({
       className="hover:bg-accent hover:text-accent-foreground flex h-8 shrink-0 items-center gap-2 rounded-sm px-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
     >
       <Icon className="text-muted-foreground size-4 shrink-0" />
-      <span className="shrink-0">{label}</span>
+      <span title={label} className="min-w-0 flex-1 truncate">
+        {label}
+      </span>
       {trailing}
       <span
         className={cn(
@@ -1023,18 +1212,23 @@ function ModeSwitch({
 }) {
   const { t } = useAppTranslation();
   return (
-    <div className="bg-muted flex shrink-0 items-center gap-0.5 rounded-md p-0.5">
+    <div
+      role="group"
+      aria-labelledby="tray-mode"
+      className="bg-muted flex shrink-0 items-center gap-0.5 rounded-md p-0.5"
+    >
       {["rule", "global", "direct"].map((mode) => (
         <button
           key={mode}
+          aria-pressed={value === mode}
           type="button"
           disabled={disabled}
           onClick={() => onChange(mode)}
           className={cn(
             "rounded px-2 py-0.5 text-[11px] transition-colors disabled:cursor-not-allowed",
             value === mode
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
+              ? "bg-background text-foreground font-medium underline underline-offset-2 shadow-sm"
+              : "text-foreground hover:bg-accent hover:text-accent-foreground"
           )}
         >
           {t(`clash.runtime.modes.${mode}`)}
@@ -1058,6 +1252,7 @@ function ProfileChip({
   return (
     <button
       type="button"
+      aria-current={profile.active}
       disabled={disabled || profile.active}
       onClick={onSelect}
       title={profile.name}
@@ -1084,6 +1279,7 @@ function GroupRow({ group, onOpen }: { group: ClashProxyGroup; onOpen: () => voi
   return (
     <button
       type="button"
+      data-drill={group.name}
       onClick={onOpen}
       className="hover:bg-accent hover:text-accent-foreground flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-sm"
     >
@@ -1164,6 +1360,7 @@ function MemberRow({
     <div className={cn("flex h-8 w-full items-center rounded-sm", active && "bg-primary/10")}>
       <button
         type="button"
+        aria-current={active}
         disabled={!selectable || busy}
         onClick={onSelect}
         title={
@@ -1186,14 +1383,17 @@ function MemberRow({
         </span>
       </button>
       {nested && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          data-drill={member.name}
           onClick={onDrill}
-          title={member.name}
-          className="hover:bg-accent mr-1 shrink-0 rounded-sm p-1"
+          title={t("tray.openGroup", { name: member.name })}
+          aria-label={t("tray.openGroup", { name: member.name })}
+          className="mr-1"
         >
           <ChevronRight className="size-3.5" />
-        </button>
+        </Button>
       )}
     </div>
   );

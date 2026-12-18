@@ -15,6 +15,7 @@ export default {
     installed: "Installed",
     missing: "Not installed",
     checking: "Checking…",
+    unknown: "Status unknown",
   },
   version: "Version {{version}}",
   action: {
@@ -31,6 +32,7 @@ export default {
   dialog: {
     urlTitle: "Install from URL",
     urlDescription: "The URL must return a .7z or .zip archive whose root contains {{binary}}.",
+    urlLabel: "Archive URL",
     urlPlaceholder: "https://example.com/runtime.7z",
     install: "Download and install",
     cancel: "Cancel",
@@ -38,8 +40,9 @@ export default {
   progress: {
     download: "Downloading…",
     extract: "Extracting…",
-    write: "Writing files {{done}}/{{total}}…",
+    write: "Writing files…",
     bytes: "{{received}} / {{total}}",
+    bytesUnknown: "{{received}} received",
   },
   messages: {
     installed: "The {{name}} is installed.",
