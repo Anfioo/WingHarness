@@ -3,7 +3,7 @@
 // See `src-tauri/one-mail-core/UPSTREAM.md` for the porting record.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, RotateCw } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronUp, RotateCw } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { MessageBodyLoad, MessageSummary } from "@/commands";
 import { Button } from "@/components/ui/button";
@@ -147,8 +147,9 @@ export default function MessageBody({
           </div>
         </div>
         {bodyError && !loading && (
-          <p role="alert" className="text-destructive mt-2 text-xs">
-            {t("oneMail.thread.bodyError")}
+          <p role="alert" className="text-foreground mt-2 flex items-start gap-1.5 text-xs">
+            <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{t("oneMail.thread.bodyError")}</span>
           </p>
         )}
       </div>

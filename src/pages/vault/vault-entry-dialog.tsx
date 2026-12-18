@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorNote } from "@/components/vault/error-note";
 import { vaultErrorKey } from "@/components/vault/vault-error";
 
 type VaultEntryDialogProps = {
@@ -74,10 +75,10 @@ export function VaultEntryDialog({ entry, value, open, onSave, onClose }: VaultE
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !busy && close()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent showCloseButton={false} className="flex max-h-[85vh] flex-col overflow-y-auto">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("vault.entry.edit")}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-words">
             {entry
               ? `${t(`vault.module.${entry.module}`)} · ${entry.ownerId} · ${entry.field}`
               : ""}
@@ -88,39 +89,40 @@ export function VaultEntryDialog({ entry, value, open, onSave, onClose }: VaultE
             event.preventDefault();
             void submit();
           }}
-          className="space-y-4"
+          className="flex min-h-0 flex-1 flex-col gap-4"
         >
-          <div className="space-y-2">
-            <Label htmlFor="vault-entry-label">{t("vault.entry.name")}</Label>
-            <Input
-              id="vault-entry-label"
-              value={label}
-              onChange={(event) => setLabel(event.target.value)}
-              aria-invalid={error ? true : undefined}
-            />
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+            <div className="space-y-2">
+              <Label htmlFor="vault-entry-label">{t("vault.entry.name")}</Label>
+              <Input
+                id="vault-entry-label"
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="vault-entry-username">{t("vault.entry.username")}</Label>
+              <Input
+                id="vault-entry-username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="vault-entry-value">
+                {entry ? t(`vault.kind.${entry.kind}`) : t("vault.kind.password")}
+              </Label>
+              <Input
+                id="vault-entry-value"
+                type="password"
+                autoComplete="off"
+                value={secret}
+                onChange={(event) => setSecret(event.target.value)}
+              />
+            </div>
+            {error && <ErrorNote alert>{t(error)}</ErrorNote>}
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="vault-entry-username">{t("vault.entry.username")}</Label>
-            <Input
-              id="vault-entry-username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="vault-entry-value">
-              {entry ? t(`vault.kind.${entry.kind}`) : t("vault.kind.password")}
-            </Label>
-            <Input
-              id="vault-entry-value"
-              type="password"
-              autoComplete="off"
-              value={secret}
-              onChange={(event) => setSecret(event.target.value)}
-            />
-          </div>
-          {error && <p className="text-destructive text-sm">{t(error)}</p>}
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button type="button" variant="outline" onClick={close} disabled={busy}>
               {t("vault.entry.cancel")}
             </Button>

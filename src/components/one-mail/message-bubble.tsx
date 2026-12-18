@@ -158,7 +158,7 @@ export default function MessageBubble({
             <div
               tabIndex={0}
               aria-label={`${t("oneMail.thread.messageActions")}: ${message.subject || sender}`}
-              className="max-w-full min-w-0 outline-none"
+              className="focus-visible:outline-foreground max-w-full min-w-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <MessageBody
                 message={message}

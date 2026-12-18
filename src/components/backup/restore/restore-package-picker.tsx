@@ -42,10 +42,7 @@ export function RestorePackagePicker({
           <FileArchive className="text-muted-foreground size-4" />
           <h2 className="text-sm font-semibold">{t("backup.restore.scheduled")}</h2>
         </div>
-        <p
-          className="text-muted-foreground font-mono text-xs break-all"
-          title={packagePath ?? pendingPath}
-        >
+        <p className="text-muted-foreground font-mono text-xs break-all select-text">
           {packagePath ?? pendingPath}
         </p>
         <p className="text-sm">{t("backup.restore.restartRequired")}</p>
@@ -61,7 +58,7 @@ export function RestorePackagePicker({
             disabled={busy}
             onClick={onCancelScheduled}
           >
-            {t("backup.restore.cancelRestore")}
+            {t("backup.restore.cancelScheduled")}
           </Button>
         </div>
       </section>
@@ -85,8 +82,8 @@ export function RestorePackagePicker({
           <div className="flex min-w-0 items-center gap-2">
             <FileArchive className="text-muted-foreground size-4 shrink-0" />
             <div className="min-w-0">
-              <div className="truncate text-sm font-medium">{fileName(packagePath)}</div>
-              <div className="text-muted-foreground truncate font-mono text-xs" title={packagePath}>
+              <div className="text-sm font-medium break-words">{fileName(packagePath)}</div>
+              <div className="text-muted-foreground font-mono text-xs break-all select-text">
                 {packagePath}
               </div>
             </div>

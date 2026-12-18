@@ -43,7 +43,7 @@ function Chip({
       aria-pressed={pressed ?? active}
       onClick={onClick}
       className={cn(
-        "focus-visible:ring-ring h-6 rounded-full border px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "focus-visible:outline-foreground h-6 rounded-full border px-2.5 text-[11px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
         active
           ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
           : "border-border/70 bg-background/50 text-muted-foreground hover:bg-muted hover:text-foreground"

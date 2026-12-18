@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { AlertTriangle } from "lucide-react";
 import type { BackupWarning, PlanItem } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -123,16 +124,23 @@ export function ItemList({
         <div className="space-y-1">
           <h3 className="text-muted-foreground text-xs font-medium">{t("backup.plan.warning")}</h3>
           {planWarnings.map((detail, index) => (
-            <p key={index} className="text-xs text-amber-600 dark:text-amber-400">
-              {detail}
+            <p key={index} className="text-foreground flex items-start gap-1.5 text-xs">
+              <AlertTriangle
+                className="text-muted-foreground mt-0.5 size-3.5 shrink-0"
+                aria-hidden
+              />
+              <span className="min-w-0 break-words">{detail}</span>
             </p>
           ))}
         </div>
       )}
 
       {scoopWarning && (
-        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
-          {t("backup.warning.scoopPersistReplacesPlugins")}
+        <p className="border-border bg-muted/40 text-foreground flex items-start gap-2 rounded-md border p-3 text-xs">
+          <AlertTriangle className="text-muted-foreground mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 break-words">
+            {t("backup.warning.scoopPersistReplacesPlugins")}
+          </span>
         </p>
       )}
     </div>

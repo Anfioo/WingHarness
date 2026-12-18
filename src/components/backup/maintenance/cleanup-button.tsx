@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { ChevronDown, Trash2, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { AlertTriangle, ChevronDown, Trash2, X } from "lucide-react";
 import type { CleanupWhat } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useBackupCleanup } from "@/hooks/use-backup-cleanup";
+import { useDialogReturnFocus } from "@/lib/dialog-return-focus";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ErrorNote } from "../error-note";
 
 /** The i18n label under `backup.cleanup.` for each class of leftovers. */
 const LABEL_KEYS: Record<CleanupWhat, string> = {
@@ -43,8 +45,16 @@ export function BackupCleanupButton() {
   const { t } = useAppTranslation();
   const cleanup = useBackupCleanup();
   const [pending, setPending] = useState<CleanupWhat | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogFocus = useDialogReturnFocus();
 
   const label = (what: CleanupWhat) => t(`backup.cleanup.${LABEL_KEYS[what]}`);
+  const actionLabel = (what: CleanupWhat) => t(`backup.cleanup.${LABEL_KEYS[what]}Action`);
+
+  const open = (what: CleanupWhat) => {
+    dialogFocus.remember(triggerRef.current);
+    setPending(what);
+  };
 
   const confirm = () => {
     const what = pending;
@@ -55,18 +65,23 @@ export function BackupCleanupButton() {
   return (
     <div className="border-border flex shrink-0 flex-col gap-2 border-t px-6 py-3">
       {(cleanup.result || cleanup.error) && (
-        <div className="bg-muted/40 flex items-start justify-between gap-2 rounded-md border p-3 text-sm">
+        <div className="bg-muted/40 mx-auto flex w-full max-w-3xl items-start justify-between gap-2 rounded-md p-3 text-sm">
           <div className="min-w-0 flex-1 space-y-1">
             {cleanup.error ? (
-              <p className="text-destructive">{t(cleanup.error)}</p>
+              <ErrorNote alert>{t(cleanup.error)}</ErrorNote>
             ) : cleanup.result && cleanup.result.failed.length > 0 ? (
               <details>
-                <summary className="text-destructive cursor-pointer font-medium">
-                  {t("backup.cleanup.failed")}
+                <summary className="text-foreground focus-visible:outline-foreground cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                    {t("backup.cleanup.failedCount", { count: cleanup.result.failed.length })}
+                  </span>
                 </summary>
-                <ul className="text-muted-foreground mt-1 space-y-1 text-xs break-all">
+                <ul className="text-muted-foreground mt-1 max-h-[25vh] space-y-1 overflow-y-auto pr-2 text-xs [overflow-wrap:anywhere]">
                   {cleanup.result.failed.map((path) => (
-                    <li key={path}>{path}</li>
+                    <li key={path} className="font-mono select-text">
+                      {path}
+                    </li>
                   ))}
                 </ul>
               </details>
@@ -78,6 +93,7 @@ export function BackupCleanupButton() {
             type="button"
             variant="ghost"
             size="icon-xs"
+            className="shrink-0"
             aria-label={t("backup.common.dismiss")}
             onClick={cleanup.dismiss}
           >
@@ -86,25 +102,29 @@ export function BackupCleanupButton() {
         </div>
       )}
 
-      <div className="flex justify-end">
+      <div className="mx-auto flex w-full max-w-3xl justify-end">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" size="sm" disabled={cleanup.disabled}>
+            <Button
+              ref={triggerRef}
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={cleanup.disabled}
+            >
               <Trash2 />
               {t("backup.cleanup.title")}
               <ChevronDown className="opacity-60" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-48">
-            <DropdownMenuItem onSelect={() => setPending("pre-restore")}>
+            <DropdownMenuItem onSelect={() => open("pre-restore")}>
               {label("pre-restore")}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setPending("tmp")}>{label("tmp")}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setPending("history")}>
-              {label("history")}
-            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => open("tmp")}>{label("tmp")}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => open("history")}>{label("history")}</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={() => setPending("all")}>
+            <DropdownMenuItem variant="destructive" onSelect={() => open("all")}>
               {label("all")}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -112,23 +132,28 @@ export function BackupCleanupButton() {
       </div>
 
       <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
+        <AlertDialogContent
+          className="flex max-h-[85vh] flex-col"
+          onCloseAutoFocus={dialogFocus.restore(() => triggerRef.current)}
+        >
+          <AlertDialogHeader className="shrink-0">
             <AlertDialogTitle>
               {pending ? label(pending) : t("backup.cleanup.title")}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("backup.cleanup.confirm")}
-              {pending === "pre-restore" && ` ${t("backup.cleanup.preRestoreHint")}`}
-            </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogDescription className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+            <span className="block">{t("backup.cleanup.confirm")}</span>
+            {pending === "pre-restore" && (
+              <span className="block">{t("backup.cleanup.preRestoreHint")}</span>
+            )}
+          </AlertDialogDescription>
+          <AlertDialogFooter className="shrink-0">
             <AlertDialogCancel>{t("backup.common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className={buttonVariants({ variant: "destructive" })}
               onClick={confirm}
             >
-              {t("backup.common.confirm")}
+              {pending ? actionLabel(pending) : t("backup.common.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

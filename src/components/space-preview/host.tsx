@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowLeft, ExternalLink, Pencil, RotateCw, Save, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ExternalLink,
+  MoreHorizontal,
+  Pencil,
+  RotateCw,
+  Save,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   getPreviewPreferences,
@@ -16,6 +25,7 @@ import { languageOf } from "@/lib/git-core/highlight";
 import { cn } from "@/lib/utils";
 import { CodeEditor } from "@/components/code-editor";
 import { CompactSelect } from "@/components/compact-select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { PreviewFile } from "@/lib/space-preview/bridge";
 import { readFullBytes } from "@/lib/space-preview/bridge";
 import { applyPreviewLimits } from "@/lib/space-preview/limits";
@@ -49,6 +59,9 @@ export interface PreviewHostProps {
    * also uses it to confirm before hiding.
    */
   onDirtyChange?: (dirty: boolean) => void;
+  onSavingChange?: (saving: boolean) => void;
+  /** A leading navigation button for the header, such as returning to the file tree. */
+  leadingAction?: { label: string; onClick: () => void };
   onClose?: () => void;
   onEdited?: (next: PreviewTarget) => void;
   className?: string;
@@ -90,11 +103,20 @@ function detectedEncoding(label: string): TextEncoding {
   return "utf-8";
 }
 
+// Keep the extension visible when a long name is truncated.
+function splitName(name: string): { base: string; extension: string } {
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0 || dot === name.length - 1) return { base: name, extension: "" };
+  return { base: name.slice(0, dot), extension: name.slice(dot) };
+}
+
 export function PreviewHost({
   mode,
   target,
   text: textMode = false,
   onDirtyChange,
+  onSavingChange,
+  leadingAction,
   onClose,
   onEdited,
   className,
@@ -120,9 +142,12 @@ export function PreviewHost({
   const [text, setText] = useState("");
   const [original, setOriginal] = useState("");
   const [saving, setSaving] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [narrow, setNarrow] = useState(false);
   const [encoding, setEncoding] = useState<TextEncoding>("utf-8");
   const [detected, setDetected] = useState<TextEncoding>("utf-8");
   const [etag, setEtag] = useState<string | undefined>(target?.etag);
+  const hostRef = useRef<HTMLDivElement>(null);
   const lastSaved = useRef<PreviewPreferences | null>(null);
   const sourceBytes = useRef<Uint8Array | null>(null);
   const reading = useRef<AbortController | null>(null);
@@ -134,6 +159,18 @@ export function PreviewHost({
   useEffect(() => {
     latestTarget.current = target;
   });
+
+  // The embedded host can be much narrower than the window; size the header by
+  // the host's own width instead of the viewport.
+  useEffect(() => {
+    const element = hostRef.current;
+    if (!element) return;
+    const update = (width: number) => setNarrow(width > 0 && width < 620);
+    update(element.clientWidth);
+    const observer = new ResizeObserver(([entry]) => update(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -255,12 +292,17 @@ export function PreviewHost({
   const kind = current ? detectKind(current.name) : "binary";
   const dirty = editing && text !== original;
   const dirtyHandler = useRef(onDirtyChange);
+  const savingHandler = useRef(onSavingChange);
   useEffect(() => {
     dirtyHandler.current = onDirtyChange;
+    savingHandler.current = onSavingChange;
   });
   useEffect(() => {
     dirtyHandler.current?.(dirty);
   }, [dirty]);
+  useEffect(() => {
+    savingHandler.current?.(saving);
+  }, [saving]);
   // Editing loads the whole file into the editor, so it stops at the size the
   // text viewer already treats as large.
   const canEdit =
@@ -271,6 +313,13 @@ export function PreviewHost({
     !loading &&
     current.size <= preferences.textPreviewThresholdKb * 1024;
   const gestureActive = editing || READABLE.includes(kind);
+  const displayName =
+    current?.name ??
+    (loading
+      ? t("spacePreview.host.loading", { defaultValue: "Loading…" })
+      : t("spacePreview.host.noFile", { defaultValue: "No file selected" }));
+  const nameParts = splitName(displayName);
+  const moreLabel = t("spacePreview.host.moreActions", { defaultValue: "More actions" });
 
   const leaveEdit = useCallback(() => {
     if (
@@ -408,67 +457,79 @@ export function PreviewHost({
       <TextAppearanceProvider active={gestureActive}>
         <PreviewLoadingProvider>
           <PreviewMenuTarget.Provider value={menuTarget}>
-            <div className={cn("sp-preview flex h-full min-h-0 w-full flex-col", className)}>
-              <header className="border-border bg-card flex h-12 shrink-0 items-center gap-2 border-b px-3">
-                {stack.length > 0 && (
-                  <button
-                    type="button"
-                    aria-label={t("spacePreview.host.back", {
-                      defaultValue: "Back to the parent file",
-                    })}
-                    title={t("spacePreview.host.back", { defaultValue: "Back to the parent file" })}
-                    className="hover:bg-accent rounded-md p-1.5"
-                    onClick={() => {
-                      if (leaveEdit()) setStack((value) => value.slice(0, -1));
-                    }}
-                  >
-                    <ArrowLeft className="size-4" />
-                  </button>
-                )}
-                {current && <FileIcon name={current.name} path={current.path} size={22} />}
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium" title={current?.path}>
-                    {current?.name ??
-                      (loading
-                        ? t("spacePreview.host.loading", { defaultValue: "Loading…" })
-                        : t("spacePreview.host.noFile", { defaultValue: "No file selected" }))}
-                  </p>
-                  {current && (
-                    <p className="text-muted-foreground text-xs">
-                      {current.directory
-                        ? t("spacePreview.viewer.typeFolder", { defaultValue: "Folder" })
-                        : t("spacePreview.host.fileMeta", {
-                            defaultValue: "{{size}} · {{type}}",
-                            size: formatSize(current.size),
-                            type: kind.toUpperCase(),
-                          })}
-                    </p>
-                  )}
-                </div>
+            <div
+              ref={hostRef}
+              className={cn("sp-preview flex h-full min-h-0 w-full flex-col", className)}
+            >
+              <header className="sp-preview-header border-border bg-card flex shrink-0 flex-col border-b">
                 <div
-                  ref={setMenuTarget}
-                  className="flex min-w-0 flex-1 items-center justify-end gap-2"
-                />
-                <div className="flex shrink-0 items-center gap-1">
-                  {editing ? (
-                    <>
-                      <button
-                        type="button"
-                        className="hover:bg-accent flex items-center gap-1 rounded-md px-2 py-1.5 text-sm disabled:opacity-50"
-                        disabled={saving || !dirty}
-                        onClick={() => void save()}
+                  className={cn(
+                    "sp-preview-header-main flex min-w-0 items-center gap-2 px-3",
+                    narrow ? "flex-wrap gap-y-1.5 py-1.5" : "min-h-12"
+                  )}
+                >
+                  {leadingAction && (
+                    <button
+                      type="button"
+                      title={leadingAction.label}
+                      className="hover:bg-accent flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-sm"
+                      onClick={leadingAction.onClick}
+                    >
+                      <ChevronLeft className="size-4" />
+                      <span className="max-w-36 truncate">{leadingAction.label}</span>
+                    </button>
+                  )}
+                  {stack.length > 0 && (
+                    <button
+                      type="button"
+                      aria-label={t("spacePreview.host.back", {
+                        defaultValue: "Back to the parent file",
+                      })}
+                      title={t("spacePreview.host.back", {
+                        defaultValue: "Back to the parent file",
+                      })}
+                      className="hover:bg-accent shrink-0 rounded-md p-1.5"
+                      onClick={() => {
+                        if (leaveEdit()) setStack((value) => value.slice(0, -1));
+                      }}
+                    >
+                      <ArrowLeft className="size-4" />
+                    </button>
+                  )}
+                  {current && <FileIcon name={current.name} path={current.path} size={22} />}
+                  <div className={cn("sp-preview-title flex min-w-0 flex-col", narrow && "flex-1")}>
+                    <p className="flex min-w-0 text-sm font-medium" title={current?.path}>
+                      <span className="min-w-0 truncate">{nameParts.base}</span>
+                      {nameParts.extension && (
+                        <span className="shrink-0">{nameParts.extension}</span>
+                      )}
+                    </p>
+                    {current && (
+                      <p
+                        className={cn(
+                          "sp-preview-meta text-muted-foreground truncate text-xs",
+                          narrow && "hidden"
+                        )}
                       >
-                        <Save className="size-4" />
-                        {t("spacePreview.host.save", { defaultValue: "Save" })}
-                      </button>
-                      <button
-                        type="button"
-                        className="hover:bg-accent flex items-center gap-1 rounded-md px-2 py-1.5 text-sm"
-                        onClick={() => leaveEdit()}
-                      >
-                        <X className="size-4" />
-                        {t("spacePreview.host.cancelEdit", { defaultValue: "Cancel" })}
-                      </button>
+                        {current.directory
+                          ? t("spacePreview.viewer.typeFolder", { defaultValue: "Folder" })
+                          : t("spacePreview.host.fileMeta", {
+                              defaultValue: "{{size}} · {{type}}",
+                              size: formatSize(current.size),
+                              type: kind.toUpperCase(),
+                            })}
+                      </p>
+                    )}
+                  </div>
+                  <div
+                    className={cn(
+                      "sp-preview-header-slot flex min-w-0 items-center gap-2",
+                      narrow
+                        ? "order-last w-full basis-full flex-wrap justify-start"
+                        : "flex-1 justify-end"
+                    )}
+                  >
+                    {editing && (
                       <CompactSelect
                         ariaLabel={t("spacePreview.viewer.textEncoding", {
                           defaultValue: "Text encoding",
@@ -484,57 +545,158 @@ export function PreviewHost({
                           label: t(item.key, { defaultValue: item.fallback }),
                         }))}
                       />
-                    </>
-                  ) : (
-                    <>
-                      {canEdit && (
-                        <button
-                          type="button"
-                          aria-label={t("spacePreview.host.edit", { defaultValue: "Edit" })}
-                          title={t("spacePreview.host.edit", { defaultValue: "Edit" })}
-                          className="hover:bg-accent rounded-md p-1.5"
-                          onClick={() => void startEdit()}
-                        >
-                          <Pencil className="size-4" />
-                        </button>
+                    )}
+                    <div
+                      ref={setMenuTarget}
+                      className={cn(
+                        "sp-preview-menu-target flex min-w-0 flex-1 flex-wrap items-center gap-2",
+                        narrow ? "justify-start" : "justify-end"
                       )}
-                      <button
-                        type="button"
-                        aria-label={t("spacePreview.host.reload", { defaultValue: "Reload" })}
-                        title={t("spacePreview.host.reload", { defaultValue: "Reload" })}
-                        className="hover:bg-accent rounded-md p-1.5"
-                        onClick={reloadFile}
-                      >
-                        <RotateCw className="size-4" />
-                      </button>
-                      {mode === "embedded" && current?.path && (
+                    />
+                  </div>
+                  <div className="sp-preview-header-actions flex shrink-0 items-center gap-1">
+                    {editing ? (
+                      <>
                         <button
                           type="button"
-                          aria-label={t("spacePreview.host.openInWindow", {
-                            defaultValue: "Open in a window",
-                          })}
-                          title={t("spacePreview.host.openInWindow", {
-                            defaultValue: "Open in a window",
-                          })}
-                          className="hover:bg-accent rounded-md p-1.5"
-                          onClick={openInWindow}
+                          className="hover:bg-accent flex items-center gap-1 rounded-md px-2 py-1.5 text-sm disabled:opacity-50"
+                          disabled={saving || !dirty}
+                          onClick={() => void save()}
                         >
-                          <ExternalLink className="size-4" />
+                          <Save className="size-4" />
+                          {t("spacePreview.host.save", { defaultValue: "Save" })}
                         </button>
-                      )}
-                      {mode === "window" && onClose && (
                         <button
                           type="button"
-                          aria-label={t("spacePreview.host.close", { defaultValue: "Close" })}
-                          title={t("spacePreview.host.close", { defaultValue: "Close" })}
-                          className="hover:bg-accent rounded-md p-1.5"
-                          onClick={close}
+                          className="hover:bg-accent flex items-center gap-1 rounded-md px-2 py-1.5 text-sm"
+                          onClick={() => leaveEdit()}
                         >
                           <X className="size-4" />
+                          {t("spacePreview.host.cancelEdit", { defaultValue: "Cancel" })}
                         </button>
-                      )}
-                    </>
-                  )}
+                      </>
+                    ) : (
+                      <>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            aria-label={t("spacePreview.host.edit", { defaultValue: "Edit" })}
+                            title={t("spacePreview.host.edit", { defaultValue: "Edit" })}
+                            className="hover:bg-accent rounded-md p-1.5"
+                            onClick={() => void startEdit()}
+                          >
+                            <Pencil className="size-4" />
+                          </button>
+                        )}
+                        <div
+                          className={cn(
+                            "sp-preview-actions-wide flex items-center gap-1",
+                            narrow && "hidden"
+                          )}
+                        >
+                          <button
+                            type="button"
+                            aria-label={t("spacePreview.host.reload", { defaultValue: "Reload" })}
+                            title={t("spacePreview.host.reload", { defaultValue: "Reload" })}
+                            className="hover:bg-accent rounded-md p-1.5"
+                            onClick={reloadFile}
+                          >
+                            <RotateCw className="size-4" />
+                          </button>
+                          {mode === "embedded" && current?.path && (
+                            <button
+                              type="button"
+                              aria-label={t("spacePreview.host.openInWindow", {
+                                defaultValue: "Open in a window",
+                              })}
+                              title={t("spacePreview.host.openInWindow", {
+                                defaultValue: "Open in a window",
+                              })}
+                              className="hover:bg-accent rounded-md p-1.5"
+                              onClick={openInWindow}
+                            >
+                              <ExternalLink className="size-4" />
+                            </button>
+                          )}
+                          {mode === "window" && onClose && (
+                            <button
+                              type="button"
+                              aria-label={t("spacePreview.host.close", { defaultValue: "Close" })}
+                              title={t("spacePreview.host.close", { defaultValue: "Close" })}
+                              className="hover:bg-accent rounded-md p-1.5"
+                              onClick={close}
+                            >
+                              <X className="size-4" />
+                            </button>
+                          )}
+                        </div>
+                        <div
+                          className={cn(
+                            "sp-preview-actions-more flex items-center",
+                            !narrow && "hidden"
+                          )}
+                        >
+                          <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+                            <PopoverTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={moreLabel}
+                                title={moreLabel}
+                                className="hover:bg-accent rounded-md p-1.5"
+                              >
+                                <MoreHorizontal className="size-4" />
+                              </button>
+                            </PopoverTrigger>
+                            <PopoverContent
+                              align="end"
+                              collisionPadding={8}
+                              className="bg-popover text-popover-foreground max-h-[var(--radix-popover-content-available-height)] w-48 overflow-y-auto p-1"
+                            >
+                              <button
+                                type="button"
+                                className="hover:bg-accent focus-visible:outline-foreground flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2"
+                                onClick={() => {
+                                  setMoreOpen(false);
+                                  reloadFile();
+                                }}
+                              >
+                                <RotateCw className="size-4 shrink-0" />
+                                {t("spacePreview.host.reload", { defaultValue: "Reload" })}
+                              </button>
+                              {mode === "embedded" && current?.path && (
+                                <button
+                                  type="button"
+                                  className="hover:bg-accent focus-visible:outline-foreground flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2"
+                                  onClick={() => {
+                                    setMoreOpen(false);
+                                    openInWindow();
+                                  }}
+                                >
+                                  <ExternalLink className="size-4 shrink-0" />
+                                  {t("spacePreview.host.openInWindow", {
+                                    defaultValue: "Open in a window",
+                                  })}
+                                </button>
+                              )}
+                              {mode === "window" && onClose && (
+                                <button
+                                  type="button"
+                                  className="hover:bg-accent focus-visible:outline-foreground flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2"
+                                  onClick={() => {
+                                    setMoreOpen(false);
+                                    close();
+                                  }}
+                                >
+                                  <X className="size-4 shrink-0" />
+                                  {t("spacePreview.host.close", { defaultValue: "Close" })}
+                                </button>
+                              )}
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
               </header>
               <div className="relative flex min-h-0 flex-1 flex-col">

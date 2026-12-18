@@ -3,7 +3,7 @@
 // See `src-tauri/one-mail-core/UPSTREAM.md` for the porting record.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Loader2, Mail, Plus, SlidersHorizontal, X } from "lucide-react";
+import { AlertCircle, ArrowUp, Loader2, Mail, Plus, SlidersHorizontal, X } from "lucide-react";
 import {
   oneMailComposeReplyDraft,
   oneMailComposeSend,
@@ -355,11 +355,18 @@ export default function ReplyComposer({
         {(error || notice) && (
           <div className="mt-2 text-xs break-words">
             {error && (
-              <p role="alert" className="text-destructive">
-                {error}
-                <button className="ml-2 underline" onClick={onOpenOutbox}>
-                  {t("oneMail.reply.viewOutbox")}
-                </button>
+              <p role="alert" className="text-foreground flex items-start gap-1.5">
+                <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">
+                  {error}
+                  <button
+                    type="button"
+                    className="focus-visible:outline-foreground ml-2 underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    onClick={onOpenOutbox}
+                  >
+                    {t("oneMail.reply.viewOutbox")}
+                  </button>
+                </span>
               </p>
             )}
             {notice && (
@@ -511,8 +518,9 @@ function ReplyOptionsDialog({
             </div>
           )}
           {edited.invalid && (
-            <p role="alert" className="text-destructive text-xs">
-              {t("oneMail.compose.invalidAddress")}
+            <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+              <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{t("oneMail.compose.invalidAddress")}</span>
             </p>
           )}
         </div>

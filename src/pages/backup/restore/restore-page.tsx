@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Loader2, RotateCw, X } from "lucide-react";
+import { AlertTriangle, Check, Loader2, RotateCw, X } from "lucide-react";
 import { backupErrorKey, type BackupError } from "@/commands";
 import {
   AlertDialog,
@@ -20,6 +20,7 @@ import { RestoreReport } from "@/components/backup/restore/restore-report";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useBackupRestore, type RestorePhase } from "@/hooks/use-backup-restore";
 import { cn } from "@/lib/utils";
+import { focusActiveHeading, useDialogReturnFocus } from "@/lib/dialog-return-focus";
 
 type RestoreDialog = "schedule" | "apply" | "cancelRestore" | null;
 
@@ -46,10 +47,11 @@ function RestoreError({ error, onDismiss }: { error: BackupError; onDismiss: () 
 
   return (
     <div
+      id="backup-restore-error"
       role="alert"
-      className="border-destructive/40 bg-destructive/5 text-destructive flex items-start gap-2 rounded-lg border p-3 text-sm"
+      className="border-destructive/40 bg-destructive/5 text-foreground flex items-start gap-2 rounded-lg border p-3 text-sm"
     >
-      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1 space-y-0.5">
         <p>{t(backupErrorKey(error.code))}</p>
         {/* The detail can repeat technical paths; a bad password has none worth showing. */}
@@ -81,28 +83,30 @@ function RestoreSteps({ active }: { active: number }) {
   ];
 
   return (
-    <ol className="flex flex-wrap items-center gap-1.5 text-xs">
+    <ol
+      className="flex flex-wrap items-center gap-1.5 text-xs"
+      aria-label={t("backup.restore.title")}
+    >
       {labels.map((label, index) => {
         const state = index < active ? "done" : index === active ? "current" : "todo";
         return (
           <li
             key={label}
+            aria-current={state === "current" ? "step" : undefined}
             className={cn(
-              "flex items-center gap-1.5 rounded-full border px-2.5 py-1",
-              state === "current" && "border-primary bg-primary/10 text-primary",
+              "flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 whitespace-normal",
+              state === "current" && "border-primary bg-primary/10 text-foreground font-medium",
               state === "done" && "text-muted-foreground",
-              state === "todo" && "text-muted-foreground/60"
+              state === "todo" && "text-muted-foreground"
             )}
           >
-            <span
-              className={cn(
-                "flex size-4 items-center justify-center rounded-full border text-[10px]",
-                state === "current" && "border-primary"
-              )}
-            >
-              {index + 1}
-            </span>
+            {state === "done" ? (
+              <Check className="size-3.5 shrink-0" aria-hidden />
+            ) : (
+              <span className="text-[10px] tabular-nums">{index + 1}</span>
+            )}
             {label}
+            {state === "done" && <span className="sr-only">{t("backup.steps.completed")}</span>}
           </li>
         );
       })}
@@ -123,6 +127,12 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
   const { t } = useAppTranslation();
   const restore = useBackupRestore(restoreMode);
   const [dialog, setDialog] = useState<RestoreDialog>(null);
+  const dialogFocus = useDialogReturnFocus();
+
+  const openDialog = (next: RestoreDialog) => {
+    dialogFocus.remember();
+    setDialog(next);
+  };
 
   if (restore.loading) {
     return (
@@ -137,11 +147,20 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
     <RestoreError error={restore.error} onDismiss={restore.dismissError} />
   ) : null;
 
+  const selectedTitles = restore.preflight
+    ? restore.preflight.items
+        .filter((item) => item.required || restore.selectedIds.includes(item.id))
+        .map((item) => t(`backup.item.${item.id}.title`, { defaultValue: item.id }))
+        .join(", ")
+    : "";
+
   const dialogContent =
     dialog === "schedule"
       ? {
           title: t("backup.restore.schedule"),
           description: t("backup.restore.scheduled"),
+          actionLabel: t("backup.restore.scheduleAction"),
+          cancelLabel: t("backup.common.cancel"),
           action: () => void restore.schedule(),
           destructive: false,
         }
@@ -149,13 +168,17 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
         ? {
             title: t("backup.apply.confirm"),
             description: t("backup.apply.replaceNote"),
+            actionLabel: t("backup.apply.action"),
+            cancelLabel: t("backup.common.cancel"),
             action: () => void restore.apply(),
-            destructive: false,
+            destructive: true,
           }
         : dialog === "cancelRestore"
           ? {
               title: t("backup.restore.cancelRestore"),
               description: t("backup.restore.confirmCancel"),
+              actionLabel: t("backup.restore.cancelRestoreAction"),
+              cancelLabel: t("backup.common.back"),
               action: () => void restore.cancelRestore(),
               destructive: true,
             }
@@ -170,7 +193,7 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
         busy={restore.busy}
         pendingPath={restore.status?.pendingPath ?? null}
         onPick={() => void restore.pickPackage()}
-        onSchedule={() => setDialog("schedule")}
+        onSchedule={() => openDialog("schedule")}
         onCancelScheduled={() => void restore.cancelScheduled()}
         onRestart={restore.restart}
       />
@@ -187,10 +210,7 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
         <div className="space-y-2">
           <h2 className="text-base font-semibold">{t("backup.restore.title")}</h2>
           {restore.packagePath && (
-            <p
-              className="text-muted-foreground truncate font-mono text-xs"
-              title={restore.packagePath}
-            >
+            <p className="text-muted-foreground font-mono text-xs break-all select-text">
               {restore.packagePath}
             </p>
           )}
@@ -215,6 +235,10 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
             onChange={restore.setPassword}
             onSubmit={() => void restore.verifyPassword()}
             busy={restore.busy}
+            invalid={restore.error?.code === "wrong-password"}
+            describedBy={
+              restore.error?.code === "wrong-password" ? "backup-restore-error" : undefined
+            }
           />
         )}
 
@@ -223,7 +247,7 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
             preflight={restore.preflight}
             selectedIds={restore.selectedIds}
             onToggle={restore.toggleSelected}
-            onConfirm={() => setDialog("apply")}
+            onConfirm={() => openDialog("apply")}
             busy={restore.busy}
           />
         )}
@@ -247,7 +271,7 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
             size="sm"
             className="text-muted-foreground"
             disabled={restore.busy}
-            onClick={() => setDialog("cancelRestore")}
+            onClick={() => openDialog("cancelRestore")}
           >
             {t("backup.restore.cancelRestore")}
           </Button>
@@ -268,20 +292,43 @@ export function BackupRestorePage({ restoreMode = false }: { restoreMode?: boole
         }}
       >
         {dialogContent && (
-          <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
-            <AlertDialogHeader>
+          <AlertDialogContent
+            className="flex max-h-[85vh] flex-col"
+            onCloseAutoFocus={dialogFocus.restore(() => focusActiveHeading())}
+          >
+            <AlertDialogHeader className="shrink-0">
               <AlertDialogTitle>{dialogContent.title}</AlertDialogTitle>
-              <AlertDialogDescription>{dialogContent.description}</AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("backup.common.cancel")}</AlertDialogCancel>
+            <AlertDialogDescription className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+              <span className="block">{dialogContent.description}</span>
+              {dialog === "schedule" && (
+                <span className="block">{t("backup.apply.replaceNote")}</span>
+              )}
+              {dialog === "schedule" && restore.packagePath && (
+                <span className="block font-mono text-xs break-all select-text">
+                  {t("backup.common.archivePath", { path: restore.packagePath })}
+                </span>
+              )}
+              {dialog === "apply" && restore.packagePath && (
+                <span className="block font-mono text-xs break-all select-text">
+                  {t("backup.common.archivePath", { path: restore.packagePath })}
+                </span>
+              )}
+              {dialog === "apply" && selectedTitles && (
+                <span className="block">
+                  {t("backup.restore.selectedSummary", { items: selectedTitles })}
+                </span>
+              )}
+            </AlertDialogDescription>
+            <AlertDialogFooter className="shrink-0">
+              <AlertDialogCancel>{dialogContent.cancelLabel}</AlertDialogCancel>
               <AlertDialogAction
                 className={
                   dialogContent.destructive ? buttonVariants({ variant: "destructive" }) : undefined
                 }
                 onClick={dialogContent.action}
               >
-                {t("backup.common.confirm")}
+                {dialogContent.actionLabel}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

@@ -3,7 +3,7 @@
 // See `src-tauri/one-mail-core/UPSTREAM.md` for the porting record.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Copy, MessageCircle, Users } from "lucide-react";
+import { AlertCircle, ChevronDown, Copy, MessageCircle, Users } from "lucide-react";
 import { toast } from "sonner";
 import type { MessageSummary } from "@/commands";
 import { Badge } from "@/components/ui/badge";
@@ -111,7 +111,7 @@ export default function ConversationPane() {
           type="button"
           onClick={copyParticipants}
           title={participantEmails}
-          className="focus-visible:ring-ring/50 min-w-0 flex-1 truncate rounded text-left text-sm leading-5 font-semibold focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:outline-foreground min-w-0 flex-1 truncate rounded text-left text-sm leading-5 font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {thread ? participantEmails : t("oneMail.common.loading")}
         </button>
@@ -156,10 +156,13 @@ export default function ConversationPane() {
           {threadError && (
             <div
               role="alert"
-              className="border-destructive/40 bg-destructive/5 text-destructive mb-3 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs"
+              className="text-foreground mb-3 flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-xs"
             >
-              <span>{threadError}</span>
-              <Button variant="outline" size="sm" onClick={reloadThread}>
+              <span className="flex min-w-0 items-start gap-1.5">
+                <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">{threadError}</span>
+              </span>
+              <Button variant="outline" size="sm" className="shrink-0" onClick={reloadThread}>
                 {t("oneMail.common.retry")}
               </Button>
             </div>
@@ -283,12 +286,15 @@ export default function ConversationPane() {
                 key={participant.email}
                 className="bg-muted/40 flex items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-sm"
               >
-                <span className="min-w-0 truncate">
+                <span
+                  className="min-w-0 truncate"
+                  title={participant.name?.trim() || participant.email}
+                >
                   {participant.name?.trim() || participant.email}
                 </span>
                 <button
                   type="button"
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 shrink-0 rounded text-xs focus-visible:ring-2 focus-visible:outline-none"
+                  className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground shrink-0 rounded text-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
                   onClick={() => {
                     void navigator.clipboard
                       .writeText(participant.email)

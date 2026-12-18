@@ -26,20 +26,28 @@ export function VaultEntryList({
 
   return (
     <div className="flex flex-col gap-5">
+      <p id="vault-list-action-hint" className="text-muted-foreground text-xs">
+        {t("vault.list.actionHint")}
+      </p>
       {MODULE_ORDER.map((module) => {
         const group = entries.filter((entry) => entry.module === module);
         if (group.length === 0) return null;
+        const headingId = `vault-group-${module}`;
         return (
           <section key={module} className="space-y-2">
-            <h2 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+            <h2
+              id={headingId}
+              className="text-muted-foreground text-xs font-medium tracking-wide uppercase"
+            >
               {t(`vault.module.${module}`)}
             </h2>
-            <div className="flex flex-col gap-2">
+            <div className="divide-border divide-y overflow-hidden rounded-md border">
               {group.map((entry) => (
                 <VaultEntryRow
                   key={entry.id}
                   entry={entry}
                   highlighted={entry.id === highlightId}
+                  groupHeadingId={headingId}
                   onReveal={onReveal}
                   onSave={onSave}
                   onRemove={onRemove}

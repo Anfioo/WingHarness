@@ -2,6 +2,7 @@
 // (https://github.com/zhihui-hu/one-mail), AGPL-3.0-only.
 // See `src-tauri/one-mail-core/UPSTREAM.md` for the porting record.
 
+import { AlertCircle } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { AppShell } from "@/components/app-shell";
 import AccountDialog from "@/components/one-mail/account-dialog";
@@ -35,9 +36,10 @@ export default function OneMailPage() {
           {page.error && (
             <div
               role="alert"
-              className="border-destructive/40 bg-destructive/5 text-destructive shrink-0 border-b px-3 py-1.5 text-xs"
+              className="text-foreground flex shrink-0 items-start gap-1.5 border-b px-3 py-1.5 text-xs"
             >
-              {page.error}
+              <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{page.error}</span>
             </div>
           )}
 

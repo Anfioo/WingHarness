@@ -2721,3 +2721,41 @@
 .sp-preview .text-preview .foldable-code .fold-summary {
   color: hsl(var(--muted-foreground));
 }
+/* Host header: viewer toolbars portaled into the header share the header's
+ * axis and stop drawing a second divider or inner horizontal padding. */
+.sp-preview .sp-preview-menu-target > .content-toolbar,
+.sp-preview .sp-preview-menu-target > .reading-tools,
+.sp-preview .sp-preview-menu-target > .floating-tools,
+.sp-preview .sp-preview-menu-target > .slide-controls {
+  height: auto;
+  min-height: 28px;
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.sp-preview .sp-preview-menu-target > .content-toolbar {
+  justify-content: flex-start;
+}
+.sp-preview .sp-preview-menu-target .preview-menu-option {
+  padding: 0 2px;
+}
+.sp-preview .sp-preview-menu-target {
+  font-variant-numeric: tabular-nums;
+}
+.sp-preview .sp-preview-meta {
+  font-variant-numeric: tabular-nums;
+}
+.sp-preview .database-table-select {
+  flex-shrink: 0;
+}
+.sp-preview .database-grid th.numeric,
+.sp-preview .database-grid td.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sp-preview .database-grid td:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: -2px;
+}

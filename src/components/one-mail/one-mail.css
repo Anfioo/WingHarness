@@ -37,6 +37,37 @@
   background: var(--mail-selected);
 }
 
+.conversation-row.is-selected::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 2px;
+  border-radius: 9999px;
+  background: var(--primary);
+}
+
+/* The copy button keeps its slot; on a fine pointer only its visibility
+   changes so the time column never moves. */
+.conversation-row-copy {
+  pointer-events: auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .conversation-row-copy {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+  }
+
+  .conversation-row:hover .conversation-row-copy,
+  .conversation-row:focus-within .conversation-row-copy {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 .conversation-avatar {
   background: var(--mail-avatar);
   color: var(--mail-avatar-foreground);
@@ -179,4 +210,62 @@
   color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Activity log: narrow rows stack the account above the action so the whole
+   reason stays readable; wider rows keep the three-column scan layout. */
+.mail-activity-log {
+  container-type: inline-size;
+}
+
+.mail-activity-row {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  column-gap: 0.25rem;
+  align-items: start;
+  padding: 0.125rem 0;
+}
+
+.mail-activity-row > time {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.mail-activity-account {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.mail-activity-account > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mail-activity-action {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@container (min-width: 22rem) {
+  .mail-activity-row {
+    grid-template-columns: 4rem minmax(0, 6rem) minmax(0, 1fr);
+  }
+
+  .mail-activity-account > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mail-activity-action {
+    grid-column: 3;
+    grid-row: 1;
+  }
 }

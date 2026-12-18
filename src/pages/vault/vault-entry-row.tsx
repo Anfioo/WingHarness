@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Copy, Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { VaultEntryView, VaultSetInput } from "@/commands";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,6 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ErrorNote } from "@/components/vault/error-note";
 import { vaultErrorKey } from "@/components/vault/vault-error";
 import { cn } from "@/lib/utils";
 import { copySecret } from "./secret-clipboard";
@@ -24,6 +25,8 @@ type VaultEntryRowProps = {
   entry: VaultEntryView;
   /** Highlighted briefly when a module form asked for this entry. */
   highlighted?: boolean;
+  /** The heading id of this entry's module group, for the located target. */
+  groupHeadingId?: string;
   onReveal: (id: string) => Promise<string>;
   onSave: (input: VaultSetInput) => Promise<void>;
   onRemove: (id: string) => Promise<void>;
@@ -40,6 +43,7 @@ type VaultEntryRowProps = {
 export function VaultEntryRow({
   entry,
   highlighted = false,
+  groupHeadingId,
   onReveal,
   onSave,
   onRemove,
@@ -49,6 +53,9 @@ export function VaultEntryRow({
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const labelId = useId();
 
   const shown = value !== null;
 
@@ -106,30 +113,38 @@ export function VaultEntryRow({
 
   const remove = async () => {
     setRemoving(true);
+    setDeleteError(null);
     try {
       await onRemove(entry.id);
       setValue(null);
       setConfirming(false);
     } catch (failure) {
-      toast.error(t(vaultErrorKey(failure)));
+      setDeleteError(vaultErrorKey(failure));
     } finally {
       setRemoving(false);
     }
   };
 
   const time = new Date(entry.updatedAt).toLocaleString();
+  const labelledBy = highlighted ? [groupHeadingId, labelId].filter(Boolean).join(" ") : undefined;
 
   return (
     <div
       data-vault-entry={entry.id}
+      role={highlighted ? "group" : undefined}
+      tabIndex={highlighted ? -1 : undefined}
+      aria-labelledby={labelledBy}
       className={cn(
-        "flex items-start gap-3 rounded-md border px-3 py-2 transition-shadow",
-        highlighted && "ring-primary ring-offset-background ring-2 ring-offset-2"
+        "flex items-start gap-3 px-3 py-2 transition-colors outline-none",
+        "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2",
+        highlighted && "bg-primary/5 shadow-[inset_3px_0_0_var(--primary)]"
       )}
     >
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="max-w-full min-w-0 truncate text-sm font-medium">{entry.label}</span>
+          <span id={labelId} className="min-w-0 text-sm font-medium break-words">
+            {entry.label}
+          </span>
           <Badge variant="outline" className="shrink-0">
             {t(`vault.field.${entry.kind}`)}
           </Badge>
@@ -140,7 +155,9 @@ export function VaultEntryRow({
           </span>
           <span className="max-w-full font-mono break-all">{entry.field}</span>
           {entry.username && <span className="max-w-full min-w-0 break-all">{entry.username}</span>}
-          <span className="max-w-full break-all">{t("vault.list.updatedAt", { time })}</span>
+          <span className="max-w-full break-all tabular-nums">
+            {t("vault.list.updatedAt", { time })}
+          </span>
         </div>
         <p className="font-mono text-sm break-all whitespace-pre-wrap">
           {shown ? value : entry.maskedValue}
@@ -183,19 +200,25 @@ export function VaultEntryRow({
           aria-label={t("vault.entry.edit")}
           title={t("vault.entry.edit")}
           disabled={!shown}
+          aria-describedby={!shown ? "vault-list-action-hint" : undefined}
           onClick={() => setEditing(true)}
         >
           <Pencil />
         </Button>
         <Button
+          ref={deleteButtonRef}
           variant="ghost"
           size="icon-sm"
           aria-label={t("vault.entry.delete")}
           title={t("vault.entry.delete")}
           disabled={!shown}
-          onClick={() => setConfirming(true)}
+          aria-describedby={!shown ? "vault-list-action-hint" : undefined}
+          onClick={() => {
+            setDeleteError(null);
+            setConfirming(true);
+          }}
         >
-          <Trash2 className="text-destructive" />
+          <Trash2 />
         </Button>
       </div>
 
@@ -207,22 +230,49 @@ export function VaultEntryRow({
         onClose={() => setEditing(false)}
       />
 
-      <AlertDialog open={confirming} onOpenChange={(next) => !removing && setConfirming(next)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
+      <AlertDialog
+        open={confirming}
+        onOpenChange={(next) => {
+          if (removing) return;
+          setConfirming(next);
+          if (!next) setDeleteError(null);
+        }}
+      >
+        <AlertDialogContent
+          className="flex max-h-[85vh] flex-col"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (deleteButtonRef.current?.isConnected) {
+              deleteButtonRef.current.focus();
+              return;
+            }
+            document.getElementById("vault-search")?.focus();
+          }}
+        >
+          <AlertDialogHeader className="shrink-0">
             <AlertDialogTitle>{t("vault.entry.delete")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("vault.entry.deleteConfirm")}</AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+            <AlertDialogDescription>{t("vault.entry.deleteConfirm")}</AlertDialogDescription>
+            <div className="border-border bg-muted/40 min-w-0 space-y-0.5 rounded-md border px-3 py-2 text-sm">
+              <p className="min-w-0 font-medium break-words">{entry.label}</p>
+              <p className="text-muted-foreground text-xs">
+                {t(`vault.module.${entry.module}`)} · {t(`vault.field.${entry.kind}`)}
+              </p>
+            </div>
+            {deleteError && <ErrorNote alert>{t(deleteError)}</ErrorNote>}
+          </div>
+          <AlertDialogFooter className="shrink-0">
             <AlertDialogCancel disabled={removing}>{t("vault.entry.cancel")}</AlertDialogCancel>
             <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
               disabled={removing}
               onClick={(event) => {
                 event.preventDefault();
                 void remove();
               }}
             >
-              {t("vault.entry.delete")}
+              {removing ? t("vault.entry.deleting") : t("vault.entry.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

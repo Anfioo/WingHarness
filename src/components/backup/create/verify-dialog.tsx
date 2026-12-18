@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   backupErrorKey,
   backupVerify,
@@ -19,10 +19,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatBytes, formatDateTime } from "../format";
+import { ErrorNote } from "../error-note";
 
 type VerifyDialogProps = {
   entry: BackupHistoryEntry | null;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /** The archive summary returned once the header — or manifest — was read. */
@@ -64,42 +66,62 @@ function Summary({ result, language }: { result: BackupVerifyResult; language: s
  * Verify one archive from the history: read the header, and when a password is
  * given, decrypt the manifest and show what it holds.
  */
-export function VerifyDialog({ entry, onOpenChange }: VerifyDialogProps) {
+export function VerifyDialog({ entry, onOpenChange, onCloseAutoFocus }: VerifyDialogProps) {
   const { t, language } = useAppTranslation();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<BackupVerifyResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
 
   useEffect(() => {
+    // A new entry (or closing) invalidates any request still in flight.
+    requestId.current += 1;
     setPassword("");
     setResult(null);
     setError(null);
+    setBusy(false);
   }, [entry]);
 
   const run = async () => {
     if (!entry || busy) return;
+    const id = ++requestId.current;
     setBusy(true);
     setError(null);
     try {
-      setResult(await backupVerify({ path: entry.path, password: password ? password : null }));
+      const next = await backupVerify({
+        path: entry.path,
+        password: password ? password : null,
+      });
+      if (requestId.current !== id) return;
+      setResult(next);
     } catch (failure) {
+      if (requestId.current !== id) return;
       setResult(null);
       setError(isBackupError(failure) ? backupErrorKey(failure.code) : "backup.error.internal");
     } finally {
-      setBusy(false);
+      if (requestId.current === id) setBusy(false);
     }
   };
 
   return (
-    <Dialog open={entry !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
+    <Dialog
+      open={entry !== null}
+      onOpenChange={(next) => {
+        // A verification in flight owns the dialog until it settles.
+        if (!next && busy) return;
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent className="flex max-h-[85vh] flex-col" onCloseAutoFocus={onCloseAutoFocus}>
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("backup.verify.title")}</DialogTitle>
-          <DialogDescription className="break-all">{entry?.path}</DialogDescription>
+          <DialogDescription className="font-mono text-xs break-all select-text">
+            {entry?.path}
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
           <div className="space-y-1.5">
             <Label htmlFor="backup-verify-password">{t("backup.password.label")}</Label>
             <Input
@@ -108,6 +130,8 @@ export function VerifyDialog({ entry, onOpenChange }: VerifyDialogProps) {
               autoComplete="off"
               value={password}
               disabled={busy}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "backup-verify-error" : undefined}
               onChange={(event) => setPassword(event.target.value)}
             />
             <p className="text-muted-foreground text-xs">{t("backup.verify.headerOnly")}</p>
@@ -119,10 +143,14 @@ export function VerifyDialog({ entry, onOpenChange }: VerifyDialogProps) {
               {t("backup.verify.ok")}
             </p>
           )}
-          {error && <p className="text-destructive text-sm">{t(error)}</p>}
+          {error && (
+            <ErrorNote id="backup-verify-error" alert>
+              {t(error)}
+            </ErrorNote>
+          )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <Button
             type="button"
             variant="outline"

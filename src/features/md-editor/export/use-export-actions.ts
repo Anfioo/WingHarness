@@ -1,6 +1,6 @@
 // Shared export actions for the toolbar menu and the context menus.
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { save as saveFile } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
 import { isMdEditorError } from "@/commands";
@@ -16,6 +16,30 @@ import { exportPdf } from "./pdf";
 export type ExportKind = "html" | "image" | "pdf";
 
 type Translate = ReturnType<typeof useAppTranslation>["t"];
+
+/** Tab ids with an export in flight, shared by the toolbar menu and both context menus. */
+let exportingIds: ReadonlySet<string> = new Set();
+const exportListeners = new Set<() => void>();
+
+function subscribeExporting(listener: () => void): () => void {
+  exportListeners.add(listener);
+  return () => {
+    exportListeners.delete(listener);
+  };
+}
+
+function getExportingIds(): ReadonlySet<string> {
+  return exportingIds;
+}
+
+function setExportBusy(id: string, busy: boolean): void {
+  if (busy === exportingIds.has(id)) return;
+  const next = new Set(exportingIds);
+  if (busy) next.add(id);
+  else next.delete(id);
+  exportingIds = next;
+  for (const listener of exportListeners) listener();
+}
 
 const FILES: Record<ExportKind, { label: string; extension: string }> = {
   html: { label: "HTML", extension: "html" },
@@ -133,13 +157,15 @@ export function useExportActions(): {
   const tabs = useMdEditorStore((state) => state.tabs);
   const activeId = useMdEditorStore((state) => state.activeId);
   const settings = useMdEditorStore((state) => state.settings);
-  const [busy, setBusy] = useState(false);
+  const exporting = useSyncExternalStore(subscribeExporting, getExportingIds, getExportingIds);
 
   const tab = tabs.find((item) => item.id === activeId) ?? null;
+  const busy = tab !== null && exporting.has(tab.id);
 
   const runExport = (kind: ExportKind) => {
-    if (!tab || busy) return;
-    void performExport(kind, tab, settings, t, setBusy);
+    if (!tab || getExportingIds().has(tab.id)) return;
+    const id = tab.id;
+    void performExport(kind, tab, settings, t, (value) => setExportBusy(id, value));
   };
 
   return { busy, canExport: tab !== null, runExport };

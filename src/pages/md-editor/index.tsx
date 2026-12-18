@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { EditorView } from "@codemirror/view";
-import { FileText } from "lucide-react";
+import { FileText, Info, RefreshCw, TriangleAlert } from "lucide-react";
 import {
   Group,
   Separator,
@@ -22,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EditorContextMenu, PreviewContextMenu } from "@/features/md-editor/context-menu";
 import { CmHost } from "@/features/md-editor/editor/cm-host";
 import type { MdFileCommand } from "@/features/md-editor/editor/keymap";
@@ -43,6 +44,7 @@ import { interfaceFontStack } from "@/lib/fonts/stack";
 import { cn } from "@/lib/utils";
 import { StatusBar } from "./status-bar";
 import { TabBar } from "./tab-bar";
+import { RecentEntryContent } from "./recent-entry";
 import {
   confirmDiscardAll,
   getTabScrollTop,
@@ -106,6 +108,9 @@ function ViewSwitcher(props: {
 function EmptyState() {
   const { t } = useAppTranslation();
   const recent = useMdEditorStore((state) => state.recent);
+  const recentFailed = useMdEditorStore((state) => state.recentFailed);
+  const recentLoading = useMdEditorStore((state) => state.recentLoading);
+  const refreshRecent = useMdEditorStore((state) => state.refreshRecent);
   const newUntitled = useMdEditorStore((state) => state.newUntitled);
   const openPicker = useMdEditorStore((state) => state.openPicker);
   const openFile = useMdEditorStore((state) => state.openFile);
@@ -129,12 +134,33 @@ function EmptyState() {
           {t("mdEditor.empty.new")}
         </Button>
       </div>
-      {recent.length > 0 && (
-        <div className="mt-4 w-full max-w-sm text-left">
-          <p className="text-muted-foreground mb-1 px-2 text-xs">{t("mdEditor.empty.recent")}</p>
+      <div className="mt-4 w-full max-w-sm text-left">
+        <p className="text-muted-foreground mb-1 px-2 text-xs">{t("mdEditor.empty.recent")}</p>
+        {recentFailed ? (
+          <div role="alert" className="text-foreground flex items-start gap-2 px-2 py-1.5 text-xs">
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              {t("mdEditor.empty.recentFailed")}
+            </span>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={recentLoading}
+              onClick={() => void refreshRecent()}
+            >
+              <RefreshCw className={recentLoading ? "animate-spin" : undefined} />
+              {t("mdEditor.empty.retry")}
+            </Button>
+          </div>
+        ) : recent.length === 0 ? (
+          <p className="text-muted-foreground px-2 py-1 text-xs">
+            {t("mdEditor.empty.recentEmpty")}
+          </p>
+        ) : (
           <ul className="space-y-0.5">
             {recent.slice(0, 5).map((entry) => (
-              <li key={entry.path}>
+              <li key={entry.path} className="flex items-center gap-1">
                 <button
                   type="button"
                   disabled={entry.missing}
@@ -142,15 +168,33 @@ function EmptyState() {
                     entry.missing ? t("mdEditor.error.notFound", { path: entry.path }) : entry.path
                   }
                   onClick={() => void openFile(entry.path)}
-                  className="hover:bg-accent/50 w-full truncate rounded-sm px-2 py-1 text-xs disabled:opacity-50"
+                  className="hover:bg-accent/50 focus-visible:outline-foreground min-w-0 flex-1 rounded-sm px-2 py-1 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:opacity-50"
                 >
-                  {entry.name}
+                  <RecentEntryContent entry={entry} />
                 </button>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={t("mdEditor.recent.showPath", { name: entry.name })}
+                      title={t("mdEditor.recent.showPath", { name: entry.name })}
+                      className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-foreground flex size-6 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    >
+                      <Info className="size-3.5" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] p-3">
+                    <p className="text-muted-foreground mb-1 text-[11px]">{entry.name}</p>
+                    <p className="text-foreground font-mono text-xs break-all select-text">
+                      {entry.path}
+                    </p>
+                  </PopoverContent>
+                </Popover>
               </li>
             ))}
           </ul>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
@@ -165,7 +209,7 @@ function PromptDialog(props: { prompt: MdPromptRequest; onAnswer(choice: MdPromp
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onAnswer(unsaved ? "cancel" : "discard");
+        if (!open) onAnswer("cancel");
       }}
     >
       <DialogContent>
@@ -173,7 +217,7 @@ function PromptDialog(props: { prompt: MdPromptRequest; onAnswer(choice: MdPromp
           <DialogTitle>
             {unsaved ? t("mdEditor.tab.unsavedTitle") : t("mdEditor.error.conflictExternalChange")}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-all">
             {t(
               unsaved
                 ? "mdEditor.dialog.unsavedDescription"
@@ -184,10 +228,10 @@ function PromptDialog(props: { prompt: MdPromptRequest; onAnswer(choice: MdPromp
             )}
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter>
+        <DialogFooter className="sm:flex-wrap">
           {unsaved ? (
             <>
-              <Button variant="outline" onClick={() => onAnswer("cancel")}>
+              <Button variant="outline" autoFocus onClick={() => onAnswer("cancel")}>
                 {t("mdEditor.dialog.cancel")}
               </Button>
               <Button variant="destructive" onClick={() => onAnswer("discard")}>
@@ -197,12 +241,10 @@ function PromptDialog(props: { prompt: MdPromptRequest; onAnswer(choice: MdPromp
             </>
           ) : (
             <>
-              <Button variant="outline" onClick={() => onAnswer("discard")}>
-                {t("mdEditor.dialog.discard")}
+              <Button variant="outline" autoFocus onClick={() => onAnswer("cancel")}>
+                {t("mdEditor.dialog.cancel")}
               </Button>
-              <Button variant="outline" onClick={() => onAnswer("saveAs")}>
-                {t("mdEditor.dialog.saveAs")}
-              </Button>
+              <Button onClick={() => onAnswer("saveAs")}>{t("mdEditor.dialog.saveAs")}</Button>
               <Button variant="destructive" onClick={() => onAnswer("overwrite")}>
                 {t("mdEditor.dialog.overwrite")}
               </Button>
@@ -518,7 +560,7 @@ export default function MdEditorPage() {
           activeId={activeId}
           recent={recent}
           onSelect={(id) => useMdEditorStore.getState().setActive(id)}
-          onClose={(id) => void closeTab(id)}
+          onClose={(id) => closeTab(id)}
           onNew={() => useMdEditorStore.getState().newUntitled()}
           onOpen={() => void useMdEditorStore.getState().openPicker()}
           onOpenRecent={(path) => void openFile(path)}

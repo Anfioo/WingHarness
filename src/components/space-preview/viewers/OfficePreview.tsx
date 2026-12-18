@@ -24,6 +24,7 @@ export default function OfficePreview({ result }: { result: WorkerResult }) {
   );
   const [start, setStart] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
+  const sheetTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const previousLayout = useRef({ sheet, offsets: rowOffsets });
   const scrollPosition = useRef(0);
   useLayoutEffect(() => {
@@ -57,6 +58,26 @@ export default function OfficePreview({ result }: { result: WorkerResult }) {
     const first = Math.min(start, Math.max(0, sheet.rows.length - 1));
     const end = Math.min(sheet.rows.length, first + 60);
     const merges = visibleWorkbookMerges(sheet.merges ?? [], first, end, rowOffsets);
+    const selectSheet = (index: number) => {
+      setSelected(index);
+      setStart(0);
+      scrollPosition.current = 0;
+      if (scroller.current) scroller.current.scrollTop = 0;
+    };
+    const onSheetKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const count = result.sheets?.length ?? 0;
+      if (count === 0) return;
+      let next: number;
+      if (event.key === 'ArrowRight') next = (selected + 1) % count;
+      else if (event.key === 'ArrowLeft') next = (selected - 1 + count) % count;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = count - 1;
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+      selectSheet(next);
+      sheetTabRefs.current[next]?.focus();
+    };
     return (
       <div className="workbook-preview">
         <TextAppearanceControls />
@@ -209,19 +230,20 @@ export default function OfficePreview({ result }: { result: WorkerResult }) {
           className="sheet-tabs"
           role="tablist"
           aria-label={t('spacePreview.viewer.worksheets', { defaultValue: 'Worksheets' })}
+          onKeyDown={onSheetKeyDown}
         >
           {result.sheets.map((s, i) => (
             <button
               key={i}
+              type="button"
+              ref={(element) => {
+                sheetTabRefs.current[i] = element;
+              }}
               role="tab"
               aria-selected={i === selected}
+              tabIndex={i === selected ? 0 : -1}
               className={i === selected ? 'selected' : ''}
-              onClick={() => {
-                setSelected(i);
-                setStart(0);
-                scrollPosition.current = 0;
-                if (scroller.current) scroller.current.scrollTop = 0;
-              }}
+              onClick={() => selectSheet(i)}
             >
               {s.name}
             </button>

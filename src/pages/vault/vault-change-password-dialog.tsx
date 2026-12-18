@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorNote } from "@/components/vault/error-note";
 import { vaultErrorKey } from "@/components/vault/vault-error";
 
 /** The minimum the vault accepts; the backend rejects anything shorter too. */
@@ -58,6 +59,7 @@ export function VaultChangePasswordDialog({
   const tooShort = next.length > 0 && next.length < MIN_PASSWORD_LENGTH;
   const mismatch = confirm.length > 0 && confirm !== next;
   const ready = current.length > 0 && next.length >= MIN_PASSWORD_LENGTH && confirm === next;
+  const wrongPassword = error === "vault.error.wrongPassword";
 
   const submit = async () => {
     setBusy(true);
@@ -79,8 +81,8 @@ export function VaultChangePasswordDialog({
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && !busy && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent showCloseButton={false} className="flex max-h-[85vh] flex-col overflow-y-auto">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("vault.changePassword.title")}</DialogTitle>
           <DialogDescription>{t("vault.setup.warning")}</DialogDescription>
         </DialogHeader>
@@ -89,57 +91,74 @@ export function VaultChangePasswordDialog({
             event.preventDefault();
             void submit();
           }}
-          className="space-y-4"
+          className="flex min-h-0 flex-1 flex-col gap-4"
         >
-          <div className="space-y-2">
-            <Label htmlFor="vault-change-old">{t("vault.changePassword.old")}</Label>
-            <Input
-              id="vault-change-old"
-              autoFocus
-              type="password"
-              autoComplete="current-password"
-              value={current}
-              onChange={(event) => setCurrent(event.target.value)}
-              aria-invalid={error ? true : undefined}
-            />
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+            <div className="space-y-2">
+              <Label htmlFor="vault-change-old">{t("vault.changePassword.old")}</Label>
+              <Input
+                id="vault-change-old"
+                autoFocus
+                type="password"
+                autoComplete="current-password"
+                value={current}
+                onChange={(event) => setCurrent(event.target.value)}
+                aria-invalid={wrongPassword || undefined}
+                aria-describedby={wrongPassword ? "vault-change-old-error" : undefined}
+              />
+              {wrongPassword && (
+                <ErrorNote id="vault-change-old-error" alert>
+                  {t(error)}
+                </ErrorNote>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="vault-change-new">{t("vault.changePassword.new")}</Label>
+              <Input
+                id="vault-change-new"
+                type="password"
+                autoComplete="new-password"
+                value={next}
+                onChange={(event) => setNext(event.target.value)}
+                aria-invalid={tooShort || undefined}
+                aria-describedby={tooShort ? "vault-change-new-error" : undefined}
+              />
+              {tooShort && (
+                <ErrorNote id="vault-change-new-error">
+                  {t("vault.error.invalidPassword")}
+                </ErrorNote>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="vault-change-confirm">{t("vault.changePassword.confirm")}</Label>
+              <Input
+                id="vault-change-confirm"
+                type="password"
+                autoComplete="new-password"
+                value={confirm}
+                onChange={(event) => setConfirm(event.target.value)}
+                aria-invalid={mismatch || undefined}
+                aria-describedby={mismatch ? "vault-change-confirm-error" : undefined}
+              />
+              {mismatch && (
+                <ErrorNote id="vault-change-confirm-error">{t("vault.error.mismatch")}</ErrorNote>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="accent-primary mt-0.5 size-4 shrink-0"
+                  checked={remember}
+                  onChange={(event) => setRemember(event.target.checked)}
+                />
+                <span>{t("vault.changePassword.remember")}</span>
+              </label>
+              <p className="text-muted-foreground pl-6 text-xs">{t("vault.setup.rememberHint")}</p>
+            </div>
+            {error && !wrongPassword && <ErrorNote alert>{t(error)}</ErrorNote>}
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="vault-change-new">{t("vault.changePassword.new")}</Label>
-            <Input
-              id="vault-change-new"
-              type="password"
-              autoComplete="new-password"
-              value={next}
-              onChange={(event) => setNext(event.target.value)}
-              aria-invalid={tooShort || error ? true : undefined}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="vault-change-confirm">{t("vault.changePassword.confirm")}</Label>
-            <Input
-              id="vault-change-confirm"
-              type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-              aria-invalid={mismatch ? true : undefined}
-            />
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="accent-primary size-4"
-              checked={remember}
-              onChange={(event) => setRemember(event.target.checked)}
-            />
-            {t("vault.changePassword.remember")}
-          </label>
-          {tooShort && (
-            <p className="text-destructive text-sm">{t("vault.error.invalidPassword")}</p>
-          )}
-          {mismatch && <p className="text-destructive text-sm">{t("vault.error.mismatch")}</p>}
-          {error && <p className="text-destructive text-sm">{t(error)}</p>}
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               {t("vault.entry.cancel")}
             </Button>

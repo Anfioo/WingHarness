@@ -10,12 +10,12 @@ const vault = {
   },
   action: {
     lock: "Lock",
-    forgetDevice: "Forget this device",
+    forgetDevice: "Forget this device and lock",
   },
   locked: {
     title: "Unlock the vault",
     description:
-      "Enter the vault password to see the saved credentials. This window stays unlocked until you close it.",
+      "Enter the vault password to see the saved credentials. Manual locking, automatic locking or closing this window ends this viewing session.",
     password: "Vault password",
     unlock: "Unlock",
   },
@@ -26,6 +26,8 @@ const vault = {
     password: "Password (at least 12 characters)",
     confirm: "Confirm password",
     remember: "Remember this device",
+    rememberHint:
+      'Stores a device key so this computer can unlock the vault again. Use "Forget this device and lock" to remove it.',
     warning:
       "If you forget the password, the vault cannot be recovered. Every saved credential has to be entered again.",
     submit: "Create vault",
@@ -36,6 +38,16 @@ const vault = {
     password: "Password",
     submit: "Unlock",
     cancel: "Cancel",
+    checkingTitle: "Checking the vault",
+    checkingDescription: "Confirming whether the vault has been set up.",
+    checking: "Checking the vault status…",
+    checkFailed: "Could not check the vault status.",
+    checkFailedHint: "Retry the check, or cancel and start the action again later.",
+    retry: "Try again",
+    setupTitle: "Set up the vault first",
+    setupDescription: "Open the vault window to create it, then start this action again.",
+    goToSetup: "Go to vault setup",
+    submitting: "Unlocking…",
   },
   list: {
     empty: "Nothing is stored in the vault yet.",
@@ -43,6 +55,9 @@ const vault = {
     updatedAt: "Updated {{time}}",
     owner: "Owner",
     noMatch: "No credentials match the search.",
+    actionHint: "Reveal a credential to edit or delete it.",
+    clearSearch: "Clear search",
+    locateMissing: "The requested credential is not in this vault.",
   },
   module: {
     servers: "Servers",
@@ -78,11 +93,15 @@ const vault = {
     deleteConfirm: "Delete this credential? The module that owns it will treat it as unset.",
     save: "Save",
     cancel: "Cancel",
+    deleting: "Deleting…",
   },
   autoLock: {
     label: "Lock automatically",
     minutes: "{{count}} minutes",
     never: "Never",
+    loading: "Reading setting…",
+    unavailable: "Auto-lock setting is unavailable.",
+    saveFailed: "Could not save the auto-lock setting.",
   },
   changePassword: {
     title: "Change vault password",
@@ -102,9 +121,14 @@ const vault = {
     running: "Migrating…",
     done: "Migration finished.",
     failed: "The migration could not finish. Nothing was deleted; try again.",
-    module: "{{module}}: {{found}} found, {{migrated}} migrated, {{skipped}} skipped",
+    moduleCounts: "{{found}} found · {{migrated}} migrated · {{skipped}} skipped",
     retry: "Try again",
     close: "Close",
+  },
+  import: {
+    summary: "Imported {{imported}} of {{total}}.",
+    details:
+      "Already in vault: {{present}} · Duplicate in file: {{duplicate}} · Invalid URL: {{invalidUrl}} · Invalid row: {{invalidRow}}",
   },
   error: {
     retry: "Retry",

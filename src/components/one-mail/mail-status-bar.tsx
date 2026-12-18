@@ -80,7 +80,7 @@ export default function MailStatusBar() {
         <span
           className={cn(
             "flex items-center gap-1.5 whitespace-nowrap",
-            failed && "text-destructive",
+            failed && "text-foreground font-medium",
             running && "text-sky-600 dark:text-sky-300"
           )}
           title={page.syncStatus?.lastError ?? undefined}
@@ -115,7 +115,9 @@ export default function MailStatusBar() {
               aria-label={`${t("oneMail.status.activity")}: ${latestText}`}
             >
               <ScrollText className="size-3.5 shrink-0" aria-hidden />
-              <span className="min-w-0 truncate">{latestText}</span>
+              <span className="min-w-0 truncate" title={latestText}>
+                {latestText}
+              </span>
             </Button>
           </PopoverTrigger>
           <PopoverContent
@@ -140,29 +142,33 @@ export default function MailStatusBar() {
             <div
               role="log"
               aria-live="off"
-              className="bg-muted/50 max-h-[min(15rem,40vh)] overflow-y-auto px-3 py-2 font-mono text-[11px] leading-4"
+              className="mail-activity-log bg-muted/50 max-h-[min(15rem,40vh)] overflow-y-auto px-3 py-2 font-mono text-[11px] leading-4"
             >
               {page.activityLog.length === 0 ? (
                 <div className="text-muted-foreground">{t("oneMail.status.activityEmpty")}</div>
               ) : (
                 page.activityLog.slice(-40).map((entry) => (
-                  <div
-                    key={entry.key}
-                    className={cn(
-                      "grid min-w-0 grid-cols-[4rem_minmax(0,6rem)_minmax(0,1fr)] items-center gap-x-1 whitespace-nowrap",
-                      entry.tone === "success" && "text-emerald-700 dark:text-emerald-300",
-                      entry.tone === "danger" && "text-destructive",
-                      entry.tone === "warning" && "text-amber-700 dark:text-amber-300"
-                    )}
-                  >
+                  <div key={entry.key} className="mail-activity-row text-foreground select-text">
                     <time
                       dateTime={new Date(entry.at).toISOString()}
-                      className="shrink-0 tabular-nums"
+                      className="shrink-0 whitespace-nowrap tabular-nums"
                     >
                       {formatTime(new Date(entry.at).toISOString(), language)}
                     </time>
-                    <span className="min-w-0 truncate">{entry.account}</span>
-                    <span className="min-w-0 truncate">{t(entry.actionKey, entry.params)}</span>
+                    <span className="mail-activity-account">
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "mt-1 size-1.5 shrink-0 rounded-full",
+                          entry.tone === "success" && "bg-emerald-500",
+                          entry.tone === "danger" && "bg-destructive",
+                          entry.tone === "warning" && "bg-amber-500",
+                          entry.tone === "info" && "bg-sky-500"
+                        )}
+                      />
+                      <span>{entry.account}</span>
+                    </span>
+                    <span className="mail-activity-action">{t(entry.actionKey, entry.params)}</span>
                   </div>
                 ))
               )}

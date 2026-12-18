@@ -14,7 +14,7 @@ import { useExportActions } from "./use-export-actions";
 export function ExportMenu(): React.JSX.Element {
   const { t } = useAppTranslation();
   const { busy, canExport, runExport } = useExportActions();
-  const disabled = !canExport || busy;
+  const itemsDisabled = !canExport || busy;
 
   return (
     <DropdownMenu>
@@ -23,24 +23,27 @@ export function ExportMenu(): React.JSX.Element {
           type="button"
           variant="ghost"
           size="sm"
-          disabled={disabled}
+          disabled={!canExport}
+          aria-busy={busy || undefined}
           className="text-muted-foreground hover:text-foreground h-7 gap-1 px-2"
         >
           <Download className="size-3.5" />
-          <span className="text-xs">{t("mdEditor.export.title")}</span>
+          <span className="text-xs">
+            {busy ? t("mdEditor.export.exporting") : t("mdEditor.export.title")}
+          </span>
           <ChevronDown className="size-3 opacity-60" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-44">
-        <DropdownMenuItem onSelect={() => runExport("html")}>
+        <DropdownMenuItem disabled={itemsDisabled} onSelect={() => runExport("html")}>
           <FileCode2 className="size-4" />
           <span>{t("mdEditor.export.html")}</span>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => runExport("image")}>
+        <DropdownMenuItem disabled={itemsDisabled} onSelect={() => runExport("image")}>
           <ImageIcon className="size-4" />
           <span>{t("mdEditor.export.image")}</span>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => runExport("pdf")}>
+        <DropdownMenuItem disabled={itemsDisabled} onSelect={() => runExport("pdf")}>
           <Printer className="size-4" />
           <span>{t("mdEditor.export.pdf")}</span>
         </DropdownMenuItem>

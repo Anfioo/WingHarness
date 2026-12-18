@@ -71,7 +71,8 @@ function execClipboard(command: "copy" | "cut"): void {
  */
 export function EditorContextMenu(props: { children: React.ReactNode }): React.JSX.Element {
   const { t } = useAppTranslation();
-  const { canExport, runExport } = useExportActions();
+  const { busy: exportBusy, canExport, runExport } = useExportActions();
+  const exportDisabled = !canExport || exportBusy;
   const [hasView, setHasView] = useState(false);
   const [readOnly, setReadOnly] = useState(true);
   const [hasSelection, setHasSelection] = useState(false);
@@ -224,19 +225,19 @@ export function EditorContextMenu(props: { children: React.ReactNode }): React.J
         </ContextMenuSub>
 
         <ContextMenuSub>
-          <ContextMenuSubTrigger disabled={!canExport}>
+          <ContextMenuSubTrigger disabled={exportDisabled}>
             {t("mdEditor.export.title")}
           </ContextMenuSubTrigger>
           <ContextMenuSubContent className="min-w-48">
-            <ContextMenuItem disabled={!canExport} onSelect={() => runExport("html")}>
+            <ContextMenuItem disabled={exportDisabled} onSelect={() => runExport("html")}>
               <FileCode2 className="size-4" />
               <span>{t("mdEditor.export.html")}</span>
             </ContextMenuItem>
-            <ContextMenuItem disabled={!canExport} onSelect={() => runExport("image")}>
+            <ContextMenuItem disabled={exportDisabled} onSelect={() => runExport("image")}>
               <ImageIcon className="size-4" />
               <span>{t("mdEditor.export.image")}</span>
             </ContextMenuItem>
-            <ContextMenuItem disabled={!canExport} onSelect={() => runExport("pdf")}>
+            <ContextMenuItem disabled={exportDisabled} onSelect={() => runExport("pdf")}>
               <Printer className="size-4" />
               <span>{t("mdEditor.export.pdf")}</span>
             </ContextMenuItem>
@@ -266,7 +267,8 @@ async function writeClipboard(text: string): Promise<void> {
 /** The preview's right-click menu: clipboard only, nothing that edits the document. */
 export function PreviewContextMenu(props: { children: React.ReactNode }): React.JSX.Element {
   const { t } = useAppTranslation();
-  const { canExport, runExport } = useExportActions();
+  const { busy: exportBusy, canExport, runExport } = useExportActions();
+  const exportDisabled = !canExport || exportBusy;
   const rootRef = useRef<HTMLElement | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
 
@@ -337,19 +339,19 @@ export function PreviewContextMenu(props: { children: React.ReactNode }): React.
         <ContextMenuSeparator />
 
         <ContextMenuSub>
-          <ContextMenuSubTrigger disabled={!canExport}>
+          <ContextMenuSubTrigger disabled={exportDisabled}>
             {t("mdEditor.export.title")}
           </ContextMenuSubTrigger>
           <ContextMenuSubContent className="min-w-48">
-            <ContextMenuItem disabled={!canExport} onSelect={() => runExport("html")}>
+            <ContextMenuItem disabled={exportDisabled} onSelect={() => runExport("html")}>
               <FileCode2 className="size-4" />
               <span>{t("mdEditor.export.html")}</span>
             </ContextMenuItem>
-            <ContextMenuItem disabled={!canExport} onSelect={() => runExport("image")}>
+            <ContextMenuItem disabled={exportDisabled} onSelect={() => runExport("image")}>
               <ImageIcon className="size-4" />
               <span>{t("mdEditor.export.image")}</span>
             </ContextMenuItem>
-            <ContextMenuItem disabled={!canExport} onSelect={() => runExport("pdf")}>
+            <ContextMenuItem disabled={exportDisabled} onSelect={() => runExport("pdf")}>
               <Printer className="size-4" />
               <span>{t("mdEditor.export.pdf")}</span>
             </ContextMenuItem>

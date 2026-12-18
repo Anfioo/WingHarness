@@ -65,7 +65,7 @@ export const DEFAULT_SETTINGS: MdEditorSettings = {
 };
 
 export type MdUnsavedChoice = "save" | "discard" | "cancel";
-export type MdConflictChoice = "overwrite" | "discard" | "saveAs";
+export type MdConflictChoice = "overwrite" | "cancel" | "saveAs";
 export type MdPromptChoice = MdUnsavedChoice | MdConflictChoice;
 
 export type MdPromptRequest =
@@ -76,6 +76,8 @@ export interface MdEditorState extends MdEditorStore {
   settings: MdEditorSettings;
   settingsLoaded: boolean;
   recent: MdRecentEntry[];
+  recentLoading: boolean;
+  recentFailed: boolean;
   /** Ids of tabs whose write is in flight, for the status bar. */
   savingIds: Record<string, boolean>;
   /** The confirmation the page should render, if any. */
@@ -330,6 +332,8 @@ export const useMdEditorStore = create<MdEditorState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
   settingsLoaded: false,
   recent: [],
+  recentLoading: false,
+  recentFailed: false,
   savingIds: {},
   prompt: null,
 
@@ -371,11 +375,13 @@ export const useMdEditorStore = create<MdEditorState>((set, get) => ({
   },
 
   async refreshRecent(): Promise<void> {
+    set({ recentLoading: true });
     try {
       const list = await mdEditorRecentList();
-      set({ recent: list.entries });
+      set({ recent: list.entries, recentFailed: false, recentLoading: false });
     } catch (error) {
       console.warn("markdown editor: failed to load recent files", error);
+      set({ recentFailed: true, recentLoading: false });
     }
   },
 
@@ -479,6 +485,7 @@ export const useMdEditorStore = create<MdEditorState>((set, get) => ({
     }
 
     const choice = await askConflict(tab.name);
+    if (choice === "cancel") return;
     if (choice === "overwrite") {
       try {
         await writeTab(id, null);
@@ -647,7 +654,7 @@ export const useMdEditorStore = create<MdEditorState>((set, get) => ({
       else current.resolve("cancel");
     } else if (current?.kind === "conflict") {
       if (choice === "overwrite" || choice === "saveAs") current.resolve(choice);
-      else current.resolve("discard");
+      else current.resolve("cancel");
     }
     useMdEditorStore.setState({ prompt: promptQueue[0] ?? null });
   },

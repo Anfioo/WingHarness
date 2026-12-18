@@ -5,6 +5,7 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorNote } from "@/components/vault/error-note";
 import { vaultErrorKey } from "@/components/vault/vault-error";
 
 type VaultLockedViewProps = {
@@ -63,8 +64,13 @@ export function VaultLockedView({ onUnlocked }: VaultLockedViewProps) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "vault-unlock-error" : undefined}
           />
-          {error && <p className="text-destructive text-sm">{t(error)}</p>}
+          {error && (
+            <ErrorNote id="vault-unlock-error" alert>
+              {t(error)}
+            </ErrorNote>
+          )}
         </div>
         <Button type="submit" disabled={busy || !password}>
           {t("vault.locked.unlock")}

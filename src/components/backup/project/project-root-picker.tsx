@@ -81,9 +81,7 @@ export function ProjectRootPicker({
         </Button>
       </div>
       {value && (
-        <p className="text-muted-foreground truncate text-xs" title={value}>
-          {value}
-        </p>
+        <p className="text-muted-foreground font-mono text-xs break-all select-text">{value}</p>
       )}
     </div>
   );

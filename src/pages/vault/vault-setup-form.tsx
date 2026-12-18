@@ -4,6 +4,7 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorNote } from "@/components/vault/error-note";
 import { vaultErrorKey } from "@/components/vault/vault-error";
 
 /** The minimum the vault accepts; the backend rejects anything shorter too. */
@@ -67,8 +68,14 @@ export function VaultSetupForm({ onCreated }: VaultSetupFormProps) {
             autoComplete="new-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            aria-invalid={tooShort || error ? true : undefined}
+            aria-invalid={tooShort || undefined}
+            aria-describedby={tooShort ? "vault-setup-password-error" : undefined}
           />
+          {tooShort && (
+            <ErrorNote id="vault-setup-password-error">
+              {t("vault.error.invalidPassword")}
+            </ErrorNote>
+          )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="vault-setup-confirm">{t("vault.setup.confirm")}</Label>
@@ -78,22 +85,27 @@ export function VaultSetupForm({ onCreated }: VaultSetupFormProps) {
             autoComplete="new-password"
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
-            aria-invalid={mismatch ? true : undefined}
+            aria-invalid={mismatch || undefined}
+            aria-describedby={mismatch ? "vault-setup-confirm-error" : undefined}
           />
+          {mismatch && (
+            <ErrorNote id="vault-setup-confirm-error">{t("vault.error.mismatch")}</ErrorNote>
+          )}
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="accent-primary size-4"
-            checked={remember}
-            onChange={(event) => setRemember(event.target.checked)}
-          />
-          {t("vault.setup.remember")}
-        </label>
+        <div className="space-y-1.5">
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="accent-primary mt-0.5 size-4 shrink-0"
+              checked={remember}
+              onChange={(event) => setRemember(event.target.checked)}
+            />
+            <span>{t("vault.setup.remember")}</span>
+          </label>
+          <p className="text-muted-foreground pl-6 text-xs">{t("vault.setup.rememberHint")}</p>
+        </div>
         <p className="text-muted-foreground text-xs">{t("vault.setup.warning")}</p>
-        {tooShort && <p className="text-destructive text-sm">{t("vault.error.invalidPassword")}</p>}
-        {mismatch && <p className="text-destructive text-sm">{t("vault.error.mismatch")}</p>}
-        {error && <p className="text-destructive text-sm">{t(error)}</p>}
+        {error && <ErrorNote alert>{t(error)}</ErrorNote>}
         <Button type="submit" disabled={busy || !ready}>
           {t("vault.setup.submit")}
         </Button>

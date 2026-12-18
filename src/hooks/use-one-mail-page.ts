@@ -145,6 +145,8 @@ export type OneMailPageState = {
     pickAttachments: () => Promise<PickedAttachment[]>;
   };
   outbox: OutboxItem[];
+  outboxLoading: boolean;
+  outboxError: string | null;
   outboxOpen: boolean;
   setOutboxOpen: (open: boolean) => void;
   reloadOutbox: () => Promise<void>;
@@ -286,6 +288,8 @@ export function useOneMailPage(): OneMailPageState {
   const [composerDraft, setComposerDraft] = useState<Draft | null>(null);
   const [composerMode, setComposerMode] = useState<ComposeKind>("new");
   const [outbox, setOutbox] = useState<OutboxItem[]>(cachedOutbox);
+  const [outboxLoading, setOutboxLoading] = useState(cachedOutbox.length === 0);
+  const [outboxError, setOutboxError] = useState<string | null>(null);
   const [outboxOpen, setOutboxOpen] = useState(false);
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountSummary | null>(null);
@@ -297,6 +301,7 @@ export function useOneMailPage(): OneMailPageState {
   const accountsRef = useRef<AccountSummary[]>([]);
   const pageActiveRef = useRef(pageActive);
   const conversationRequest = useRef(0);
+  const outboxRequest = useRef(0);
   const requestedBodies = useRef<Set<number>>(new Set());
   const threadRequest = useRef<{ accountId: number; conversationKey: string } | null>(null);
   const threadRequestId = useRef(0);
@@ -363,12 +368,19 @@ export function useOneMailPage(): OneMailPageState {
   }, [describeError]);
 
   const reloadOutbox = useCallback(async () => {
+    const request = ++outboxRequest.current;
+    setOutboxLoading(true);
     try {
       const next = await oneMailOutboxList();
+      if (request !== outboxRequest.current) return;
       cachedOutbox = next;
       setOutbox(next);
+      setOutboxError(null);
     } catch (failure) {
-      setError(describeError(failure));
+      if (request !== outboxRequest.current) return;
+      setOutboxError(describeError(failure));
+    } finally {
+      if (request === outboxRequest.current) setOutboxLoading(false);
     }
   }, [describeError]);
 
@@ -996,6 +1008,8 @@ export function useOneMailPage(): OneMailPageState {
       pickAttachments: pickComposerAttachments,
     },
     outbox,
+    outboxLoading,
+    outboxError,
     outboxOpen,
     setOutboxOpen,
     reloadOutbox,

@@ -8,13 +8,23 @@ export default {
     open: "打开文件",
     new: "新建文档",
     recent: "最近打开",
+    recentEmpty: "暂无最近打开的文件",
+    recentFailed: "无法加载最近打开的文件。",
+    retry: "重试",
   },
   tab: {
     untitled: "未命名",
     close: "关闭",
+    closeNamed: "关闭 {{name}}",
+    listLabel: "打开的文档",
+    unsavedSuffix: "（未保存）",
     closeOthers: "关闭其他",
     closeAll: "全部关闭",
     unsavedTitle: "未保存的改动",
+  },
+  recent: {
+    missing: "缺失",
+    showPath: "查看 {{name}} 的完整路径",
   },
   dialog: {
     save: "保存",
@@ -23,7 +33,8 @@ export default {
     saveAs: "另存为",
     overwrite: "覆盖",
     unsavedDescription: "“{{name}}” 有未保存的改动。",
-    conflictDescription: "“{{name}}” 在打开后被其他程序修改过。",
+    conflictDescription:
+      "“{{name}}” 在打开后被其他程序修改过。本地修改仍保留在编辑器中，可以将其另存为新文件，或覆盖磁盘上的文件。",
   },
   view: {
     read: "阅读",
@@ -84,6 +95,7 @@ export default {
     words: "{{count}} 字",
     encoding: "编码",
     eol: "换行符",
+    details: "文档详情",
     saved: "已保存",
     unsaved: "有未保存的改动",
     saving: "保存中…",

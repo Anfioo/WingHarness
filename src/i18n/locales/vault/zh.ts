@@ -9,11 +9,12 @@ const vault = {
   },
   action: {
     lock: "锁定",
-    forgetDevice: "忘记本机密钥",
+    forgetDevice: "忘记此设备并锁定",
   },
   locked: {
     title: "解锁保险库",
-    description: "输入保险库密码以查看已保存的凭据。本窗口会保持解锁，直到关闭。",
+    description:
+      "输入保险库密码以查看已保存的凭据。手动锁定、触发自动锁定或关闭窗口后，本次查看结束。",
     password: "保险库密码",
     unlock: "解锁",
   },
@@ -23,6 +24,8 @@ const vault = {
     password: "密码（至少 12 个字符）",
     confirm: "确认密码",
     remember: "在此设备记住",
+    rememberHint:
+      "在此设备保存派生密钥，以便下次无需输入密码即可解锁。使用「忘记此设备并锁定」可移除。",
     warning: "忘记密码后保险库无法恢复，所有已保存的凭据都需要重新输入。",
     submit: "创建保险库",
   },
@@ -32,6 +35,16 @@ const vault = {
     password: "密码",
     submit: "解锁",
     cancel: "取消",
+    checkingTitle: "正在检查保险库",
+    checkingDescription: "正在确认保险库是否已创建。",
+    checking: "正在确认保险库状态…",
+    checkFailed: "无法读取保险库状态。",
+    checkFailedHint: "请重试检查，或取消后稍后重新发起操作。",
+    retry: "重试",
+    setupTitle: "请先创建保险库",
+    setupDescription: "请在保险库窗口中创建保险库，然后重新发起此操作。",
+    goToSetup: "前往保险库设置",
+    submitting: "正在解锁…",
   },
   list: {
     empty: "保险库中还没有凭据。",
@@ -39,6 +52,9 @@ const vault = {
     updatedAt: "更新于 {{time}}",
     owner: "所有者",
     noMatch: "没有符合搜索条件的凭据。",
+    actionHint: "显示凭据后才能编辑或删除。",
+    clearSearch: "清除搜索",
+    locateMissing: "要查找的凭据不在保险库中。",
   },
   module: {
     servers: "服务器",
@@ -74,11 +90,15 @@ const vault = {
     deleteConfirm: "删除这条凭据？对应的模块会把它当作未设置。",
     save: "保存",
     cancel: "取消",
+    deleting: "正在删除…",
   },
   autoLock: {
     label: "自动锁定",
     minutes: "{{count}} 分钟",
     never: "从不",
+    loading: "正在读取设置…",
+    unavailable: "无法读取自动锁定设置。",
+    saveFailed: "无法保存自动锁定设置。",
   },
   changePassword: {
     title: "修改保险库密码",
@@ -97,9 +117,14 @@ const vault = {
     running: "正在迁移…",
     done: "迁移完成。",
     failed: "迁移未能完成。没有删除任何内容，请重试。",
-    module: "{{module}}：发现 {{found}}，已迁移 {{migrated}}，跳过 {{skipped}}",
+    moduleCounts: "发现 {{found}} · 已迁移 {{migrated}} · 已跳过 {{skipped}}",
     retry: "重试",
     close: "关闭",
+  },
+  import: {
+    summary: "共 {{total}} 条，已导入 {{imported}} 条。",
+    details:
+      "保险库已存在 {{present}} 条 · 文件内重复 {{duplicate}} 条 · 无效网址 {{invalidUrl}} 条 · 无效行 {{invalidRow}} 条",
   },
   error: {
     retry: "重试",

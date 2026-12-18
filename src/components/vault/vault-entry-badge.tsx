@@ -42,7 +42,7 @@ function VaultEntryLink({ entryId, className }: { entryId?: string; className?: 
   return (
     <button
       type="button"
-      className="focus-visible:ring-ring rounded-md outline-none focus-visible:ring-2"
+      className="focus-visible:outline-foreground rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
       title={t("vault.badge.openHint")}
       aria-label={t("vault.badge.openHint")}
       onClick={() => void openVaultWindow(entryId)}

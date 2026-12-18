@@ -5,6 +5,7 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorNote } from "../error-note";
 
 type PasswordFieldsProps = {
   password: string;
@@ -40,8 +41,12 @@ export function PasswordFields({
           value={password}
           disabled={disabled}
           aria-invalid={tooShort || undefined}
+          aria-describedby={tooShort ? "backup-password-error" : undefined}
           onChange={(event) => onPasswordChange(event.target.value)}
         />
+        {tooShort && (
+          <ErrorNote id="backup-password-error">{t("backup.password.tooShort")}</ErrorNote>
+        )}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="backup-password-confirm">{t("backup.password.confirm")}</Label>
@@ -53,6 +58,7 @@ export function PasswordFields({
             value={confirm}
             disabled={disabled}
             aria-invalid={mismatch || undefined}
+            aria-describedby={mismatch ? "backup-password-confirm-error" : undefined}
             onChange={(event) => onConfirmChange(event.target.value)}
           />
           <Button
@@ -60,15 +66,17 @@ export function PasswordFields({
             variant="outline"
             size="icon"
             disabled={disabled}
+            aria-label={visible ? t("backup.password.hide") : t("backup.password.show")}
             title={visible ? t("backup.password.hide") : t("backup.password.show")}
             onClick={() => setVisible((current) => !current)}
           >
             {visible ? <EyeOff /> : <Eye />}
           </Button>
         </div>
+        {mismatch && (
+          <ErrorNote id="backup-password-confirm-error">{t("backup.password.mismatch")}</ErrorNote>
+        )}
       </div>
-      {tooShort && <p className="text-destructive text-sm">{t("backup.password.tooShort")}</p>}
-      {mismatch && <p className="text-destructive text-sm">{t("backup.password.mismatch")}</p>}
     </div>
   );
 }
