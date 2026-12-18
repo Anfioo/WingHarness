@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Loader2, Play, Square } from "lucide-react";
+import { Loader2, Play, Square, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
   clashCoreStart,
@@ -25,6 +25,7 @@ import { LogsTab } from "./logs";
 import { ProxiesTab } from "./proxies";
 import { RulesTab } from "./rules";
 import { SettingsTab } from "./settings";
+import { StaleNote, errorText, type CoreStatus } from "./shared";
 import { SubscriptionsTab } from "./subscriptions";
 import { TestTab } from "./test";
 
@@ -45,17 +46,28 @@ export default function ClashPage() {
   const { t } = useAppTranslation();
 
   const [summary, setSummary] = useState<ClashSummary | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryUpdatedAt, setSummaryUpdatedAt] = useState<number | null>(null);
   const [tab, setTab] = useState<TopTab>("home");
   const [busy, setBusy] = useState(false);
   const [runtime, setRuntime] = useState<ClashRuntime | null>(null);
   const [sysProxy, setSysProxy] = useState<ClashSysProxyStatus | null>(null);
+  const [sysProxyError, setSysProxyError] = useState<string | null>(null);
   const [proxyBusy, setProxyBusy] = useState(false);
 
   const refresh = useCallback(async () => {
+    setSummaryLoading(true);
     try {
-      setSummary(await clashSummary());
+      const next = await clashSummary();
+      setSummary(next);
+      setSummaryError(null);
+      setSummaryUpdatedAt(Date.now());
     } catch (error) {
       console.error("Failed to load Clash summary:", error);
+      setSummaryError(errorText(error));
+    } finally {
+      setSummaryLoading(false);
     }
   }, []);
 
@@ -72,8 +84,12 @@ export default function ClashPage() {
     }
     try {
       setSysProxy(await clashSysProxy());
+      setSysProxyError(null);
     } catch (error) {
       console.error("Failed to read the system proxy:", error);
+      // Keep the last reading visible, but flag it so it is not mistaken for
+      // the current state.
+      setSysProxyError(errorText(error));
     }
   }, []);
 
@@ -109,7 +125,7 @@ export default function ClashPage() {
       await refresh();
       await refreshRuntime();
     } catch (error) {
-      toast.error(String(error));
+      toast.error(errorText(error));
     } finally {
       setBusy(false);
     }
@@ -120,7 +136,7 @@ export default function ClashPage() {
       try {
         await clashSetMode(mode);
       } catch (error) {
-        toast.error(String(error));
+        toast.error(errorText(error));
       }
       await refreshRuntime();
     },
@@ -133,7 +149,7 @@ export default function ClashPage() {
       try {
         await clashSysProxySet(enabled);
       } catch (error) {
-        toast.error(String(error));
+        toast.error(errorText(error));
       } finally {
         setProxyBusy(false);
         await refreshRuntime();
@@ -143,14 +159,25 @@ export default function ClashPage() {
   );
 
   const core = summary?.core;
-  const running = Boolean(core?.running);
+  // Unknown until the first summary answers; tabs must not report "stopped".
+  const running: boolean | null = summary ? Boolean(core?.running) : null;
+  const coreStatus: CoreStatus = summary
+    ? core?.running
+      ? "running"
+      : "stopped"
+    : summaryLoading
+      ? "loading"
+      : "unknown";
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col">
       {/* The window's own title bar already names this page, so the page spends
           its first row on what changes: where you are and whether the core is up. */}
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
-        <nav className="bg-muted/70 flex flex-wrap items-center gap-0.5 rounded-lg p-0.5">
+        <nav
+          aria-label={t("clash.topTabs.label")}
+          className="bg-muted/70 flex max-w-full flex-wrap items-center gap-0.5 rounded-lg p-0.5"
+        >
           {(
             [
               { value: "home", label: t("clash.topTabs.home") },
@@ -163,29 +190,70 @@ export default function ClashPage() {
               { value: "test", label: t("clash.topTabs.test") },
               { value: "runtime", label: t("clash.topTabs.runtime") },
             ] as { value: TopTab; label: string }[]
-          ).map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => setTab(option.value)}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-sm transition-colors",
-                tab === option.value
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {option.label}
-            </button>
-          ))}
+          ).map((option) => {
+            const active = tab === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={() => setTab(option.value)}
+                className={cn(
+                  "focus-visible:outline-foreground relative rounded-md px-3 py-1.5 text-sm transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
+                  active
+                    ? "bg-background text-foreground font-medium shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {option.label}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="bg-primary absolute inset-x-2 -bottom-0.5 h-0.5 rounded-full"
+                  />
+                )}
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          {!summary && summaryLoading && (
+            <span role="status" className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+              {t("clash.core.checking")}
+            </span>
+          )}
+          {!summary && !summaryLoading && summaryError && (
+            <span className="flex min-w-0 items-center gap-1.5 text-xs">
+              <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="max-w-40 truncate" title={summaryError}>
+                {t("clash.core.unknown")}
+              </span>
+              <Button size="xs" variant="outline" onClick={() => void refresh()}>
+                {t("clash.actions.retry")}
+              </Button>
+            </span>
+          )}
+          {summary && summaryError && (
+            <>
+              <StaleNote updatedAt={summaryUpdatedAt} error={summaryError} />
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={summaryLoading}
+                onClick={() => void refresh()}
+              >
+                {t("clash.actions.retry")}
+              </Button>
+            </>
+          )}
           {core && !core.binary.found && (
             <button
               type="button"
               onClick={() => setTab("runtime")}
               title={t("clash.topTabs.runtime")}
+              className="focus-visible:outline-foreground rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <Badge variant="destructive">{t("clash.core.missing")}</Badge>
             </button>
@@ -196,16 +264,19 @@ export default function ClashPage() {
               title={running && core.pid ? `pid ${core.pid}` : undefined}
             >
               <span
+                aria-hidden="true"
                 className={cn(
                   "size-1.5 rounded-full",
-                  running ? "bg-emerald-500" : "bg-muted-foreground/40"
+                  running ? "bg-emerald-500" : "bg-muted-foreground"
                 )}
               />
               <span className={running ? "text-foreground" : "text-muted-foreground"}>
                 {running ? t("clash.core.running") : t("clash.core.stopped")}
               </span>
               {running && core.pid ? (
-                <span className="text-muted-foreground/70 font-mono text-[11px]">{core.pid}</span>
+                <span className="text-muted-foreground font-mono text-[11px] tabular-nums">
+                  {core.pid}
+                </span>
               ) : null}
             </span>
           )}
@@ -220,15 +291,16 @@ export default function ClashPage() {
           <Button
             size="sm"
             variant={running ? "outline" : "default"}
-            disabled={busy || !core}
+            disabled={busy || !core || running === null}
+            aria-busy={busy}
             onClick={toggleCore}
           >
             {busy ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
             ) : running ? (
-              <Square className="size-3.5" />
+              <Square aria-hidden="true" className="size-3.5" />
             ) : (
-              <Play className="size-3.5" />
+              <Play aria-hidden="true" className="size-3.5" />
             )}
             {running ? t("clash.actions.stop") : t("clash.actions.start")}
           </Button>
@@ -241,9 +313,10 @@ export default function ClashPage() {
 
       {tab === "home" && (
         <HomeTab
-          running={running}
+          coreStatus={coreStatus}
           mode={runtime?.mode ?? null}
           sysProxy={sysProxy}
+          sysProxyError={sysProxyError}
           proxyBusy={proxyBusy}
           coreVersion={core?.binary.version ?? null}
           mixedPort={runtime?.mixedPort ?? null}
@@ -260,6 +333,7 @@ export default function ClashPage() {
         <SubscriptionsTab
           activeProfile={summary?.activeProfile ?? null}
           profiles={summary?.profiles ?? []}
+          profilesKnown={summary !== null}
           refresh={refresh}
         />
       )}

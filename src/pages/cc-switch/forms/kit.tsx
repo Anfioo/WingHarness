@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { AlertCircle, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -10,7 +12,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { AppFormProps } from "./types";
 
@@ -27,6 +28,7 @@ interface TextFieldProps {
   onChange: (value: string) => void;
   placeholder?: string;
   hint?: string;
+  error?: string;
   type?: "text" | "password" | "url";
 }
 
@@ -38,20 +40,39 @@ export function TextField({
   onChange,
   placeholder,
   hint,
+  error,
   type = "text",
 }: TextFieldProps) {
+  const autoId = useId();
+  const inputId = id ?? autoId;
+  const hintId = hint ? `${inputId}-hint` : undefined;
+  const errorId = error ? `${inputId}-error` : undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
+
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <div className="min-w-0 space-y-1.5">
+      <Label htmlFor={inputId}>{label}</Label>
       <Input
-        id={id}
+        id={inputId}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         autoComplete={type === "password" ? "off" : undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
       />
-      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+      {error && (
+        <p id={errorId} className="text-foreground flex items-start gap-1.5 text-xs">
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{error}</span>
+        </p>
+      )}
+      {hint && (
+        <p id={hintId} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -59,7 +80,13 @@ export function TextField({
 /// Provider display name.
 export function NameField(props: Omit<TextFieldProps, "label" | "type">) {
   const { t } = useAppTranslation();
-  return <TextField {...props} label={t("cc-switch.form.name")} />;
+  return (
+    <TextField
+      {...props}
+      label={t("cc-switch.form.name")}
+      hint={props.hint ?? t("cc-switch.form.nameRequiredHint")}
+    />
+  );
 }
 
 /// Provider notes.
@@ -100,11 +127,15 @@ export function SelectField({
   hint,
   placeholder,
 }: SelectFieldProps) {
+  const autoId = useId();
+  const triggerId = id ?? autoId;
+  const hintId = hint ? `${triggerId}-hint` : undefined;
+
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <div className="min-w-0 space-y-1.5">
+      <Label htmlFor={triggerId}>{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id}>
+        <SelectTrigger id={triggerId} className="w-full min-w-0" aria-describedby={hintId}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
@@ -115,7 +146,11 @@ export function SelectField({
           ))}
         </SelectContent>
       </Select>
-      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+      {hint && (
+        <p id={hintId} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -123,6 +158,7 @@ export function SelectField({
 interface RawJsonEditorProps {
   value: Record<string, unknown>;
   onChange: (value: Record<string, unknown>) => void;
+  onValidityChange?: (valid: boolean) => void;
   label?: string;
   hint?: string;
   /// Extra controls rendered above the textarea.
@@ -131,42 +167,107 @@ interface RawJsonEditorProps {
 
 /// Raw JSON editor over a `settings_config` object.
 ///
-/// Keeps local text so typing does not re-format under the cursor; only external
-/// object changes replace the text.
-export function RawJsonEditor({ value, onChange, label, hint, children }: RawJsonEditorProps) {
+/// Keeps local text so typing does not re-format under the cursor; external
+/// object changes replace the text only while the draft is valid, so other
+/// fields never silently overwrite an invalid draft.
+export function RawJsonEditor({
+  value,
+  onChange,
+  onValidityChange,
+  label,
+  hint,
+  children,
+}: RawJsonEditorProps) {
   const { t } = useAppTranslation();
+  const autoId = useId();
+  const textareaId = `${autoId}-raw-json`;
+  const hintId = hint ? `${textareaId}-hint` : undefined;
+  const errorId = `${textareaId}-error`;
   const [text, setText] = useState(() => JSON.stringify(value, null, 2));
   const lastRef = useRef(value);
+  const [draft, setDraft] = useState<"valid" | "syntax" | "shape">("valid");
+  const [blurred, setBlurred] = useState(false);
 
   useEffect(() => {
+    onValidityChange?.(draft === "valid");
+  }, [draft, onValidityChange]);
+
+  useEffect(() => {
+    if (draft !== "valid") return;
     if (lastRef.current !== value) {
       lastRef.current = value;
       setText(JSON.stringify(value, null, 2));
     }
-  }, [value]);
+  }, [value, draft]);
+
+  const handleChange = (next: string) => {
+    setText(next);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(next);
+    } catch {
+      setDraft("syntax");
+      return;
+    }
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const object = parsed as Record<string, unknown>;
+      lastRef.current = object;
+      setDraft("valid");
+      onChange(object);
+    } else {
+      setDraft("shape");
+    }
+  };
+
+  const restore = () => {
+    lastRef.current = value;
+    setText(JSON.stringify(value, null, 2));
+    setDraft("valid");
+    setBlurred(false);
+  };
+
+  const errorMessage =
+    draft === "syntax"
+      ? t("cc-switch.form.rawJsonSyntaxError")
+      : draft === "shape"
+        ? t("cc-switch.form.rawJsonObjectError")
+        : null;
+  const showError = blurred && errorMessage;
 
   return (
     <div className="space-y-1.5">
-      <Label>{label ?? t("cc-switch.form.rawConfig")}</Label>
-      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Label htmlFor={textareaId}>{label ?? t("cc-switch.form.rawConfig")}</Label>
+        {draft !== "valid" && (
+          <Button type="button" variant="outline" size="xs" onClick={restore}>
+            <RotateCcw className="size-3" aria-hidden="true" />
+            {t("cc-switch.form.rawJsonRestore")}
+          </Button>
+        )}
+      </div>
+      {hint && (
+        <p id={hintId} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      )}
       {children}
       <Textarea
-        className={cn("min-h-56 font-mono text-xs")}
+        id={textareaId}
+        className="min-h-56 font-mono text-xs"
         value={text}
-        onChange={(e) => {
-          const next = e.target.value;
-          setText(next);
-          try {
-            const parsed = JSON.parse(next);
-            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-              lastRef.current = parsed;
-              onChange(parsed as Record<string, unknown>);
-            }
-          } catch {
-            // Ignore invalid JSON while the user is typing.
-          }
-        }}
+        aria-invalid={draft !== "valid" ? true : undefined}
+        aria-describedby={
+          [showError ? errorId : null, hintId].filter(Boolean).join(" ") || undefined
+        }
+        onBlur={() => setBlurred(true)}
+        onChange={(e) => handleChange(e.target.value)}
       />
+      {showError && (
+        <p id={errorId} role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{errorMessage}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -190,6 +291,9 @@ export function RawTextEditor({
   children,
 }: RawTextEditorProps) {
   const { t } = useAppTranslation();
+  const autoId = useId();
+  const textareaId = `${autoId}-raw-text`;
+  const hintId = hint ? `${textareaId}-hint` : undefined;
   const [text, setText] = useState(value);
   const lastRef = useRef(value);
 
@@ -202,13 +306,19 @@ export function RawTextEditor({
 
   return (
     <div className="space-y-1.5">
-      <Label>{label ?? t("cc-switch.form.rawConfig")}</Label>
-      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+      <Label htmlFor={textareaId}>{label ?? t("cc-switch.form.rawConfig")}</Label>
+      {hint && (
+        <p id={hintId} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      )}
       {children}
       <Textarea
-        className={cn("min-h-56 font-mono text-xs")}
+        id={textareaId}
+        className="min-h-56 font-mono text-xs"
         value={text}
         placeholder={placeholder}
+        aria-describedby={hintId}
         onChange={(e) => {
           const next = e.target.value;
           setText(next);
@@ -227,7 +337,7 @@ export function PlaceholderForm(props: AppFormProps) {
   const { t } = useAppTranslation();
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={props.onNameChange}
@@ -244,7 +354,11 @@ export function PlaceholderForm(props: AppFormProps) {
         onChange={props.onWebsiteUrlChange}
         placeholder={t("cc-switch.form.websitePlaceholder")}
       />
-      <RawJsonEditor value={props.config} onChange={props.onConfigChange} />
+      <RawJsonEditor
+        value={props.config}
+        onChange={props.onConfigChange}
+        onValidityChange={props.onConfigValidityChange}
+      />
     </div>
   );
 }

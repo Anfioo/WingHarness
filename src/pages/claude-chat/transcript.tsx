@@ -7,7 +7,7 @@
  * output appear nested under its parent.
  */
 
-import { Bot, Loader2, User } from "lucide-react";
+import { Bot, Loader2, TriangleAlert, User } from "lucide-react";
 import type { TranscriptItem } from "@/lib/use-claude/types";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
@@ -84,9 +84,9 @@ function UserBubble({ item }: { item: Extract<TranscriptItem, { kind: "user" }> 
     // the rail finds the row to scroll to.
     <div className="flex flex-row-reverse gap-3" data-anchor-id={item.id}>
       <div className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-full">
-        <User className="size-4" />
+        <User className="size-4" aria-hidden />
       </div>
-      <div className="bg-primary text-primary-foreground max-w-[80%] rounded-xl px-3 py-2 text-sm leading-6 whitespace-pre-wrap">
+      <div className="bg-primary text-primary-foreground max-w-[80%] rounded-xl px-3 py-2 text-sm leading-6 break-words whitespace-pre-wrap">
         {item.text}
       </div>
     </div>
@@ -100,18 +100,23 @@ function AssistantBubble({ item }: { item: Extract<TranscriptItem, { kind: "assi
   return (
     <div className="flex gap-3">
       <div className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-full">
-        <Bot className="size-4" />
+        <Bot className="size-4" aria-hidden />
       </div>
       <div
         className={cn(
-          "bg-muted text-foreground max-w-[80%] rounded-xl px-3 py-2 text-sm leading-6 whitespace-pre-wrap",
-          item.isError && "bg-destructive/10 text-destructive"
+          "bg-muted text-foreground max-w-[80%] min-w-0 rounded-xl px-3 py-2 text-sm leading-6 break-words whitespace-pre-wrap",
+          item.isError && "bg-destructive/10 text-foreground"
         )}
       >
         {waiting ? (
           <span className="text-muted-foreground inline-flex items-center gap-2">
-            <Loader2 className="size-3.5 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
             {t("claudeChat.thinking")}
+          </span>
+        ) : item.isError ? (
+          <span className="flex items-start gap-2">
+            <TriangleAlert className="mt-1 size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{item.text}</span>
           </span>
         ) : (
           item.text

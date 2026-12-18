@@ -21,6 +21,14 @@ interface PluginsStoreValue {
   plugins: PluginView[];
   /** False until the first load settles; the UI shows a skeleton until then. */
   loaded: boolean;
+  /** True while a read is in flight, including a retry after a failure. */
+  loading: boolean;
+  /**
+   * Set when the last read failed. A previously loaded list stays on screen as
+   * a marked snapshot; an empty list alongside this error means nothing has
+   * loaded successfully yet — not that no plugin is installed.
+   */
+  error: string | null;
   /** Re-reads the plugin list from disk. */
   refresh: () => Promise<void>;
   /**
@@ -37,15 +45,21 @@ const PluginsContext = createContext<PluginsStoreValue | null>(null);
 export function PluginsProvider({ children }: { children: ReactNode }) {
   const [plugins, setPlugins] = useState<PluginView[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    setLoading(true);
     try {
-      setPlugins(await pluginsList());
-    } catch (error) {
-      console.error("Failed to load plugins:", error);
-      setPlugins([]);
+      const next = await pluginsList();
+      setPlugins(next);
+      setError(null);
+    } catch (caught) {
+      console.error("Failed to load plugins:", caught);
+      setError(String(caught));
     } finally {
       setLoaded(true);
+      setLoading(false);
     }
   }, []);
 
@@ -66,7 +80,7 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   return (
-    <PluginsContext.Provider value={{ plugins, loaded, refresh, refreshAll }}>
+    <PluginsContext.Provider value={{ plugins, loaded, loading, error, refresh, refreshAll }}>
       {children}
     </PluginsContext.Provider>
   );

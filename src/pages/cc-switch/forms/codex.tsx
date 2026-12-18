@@ -93,16 +93,22 @@ export function CodexForm(props: AppFormProps) {
   const {
     models,
     loading: modelsLoading,
+    error: modelsError,
+    empty: modelsEmpty,
     fetch: fetchModels,
-  } = useModelFetch("codex", () => ({
-    id: "temp",
-    name: props.name || "temp",
-    settingsConfig: config,
-  }));
+  } = useModelFetch(
+    "codex",
+    () => ({
+      id: "temp",
+      name: props.name || "temp",
+      settingsConfig: config,
+    }),
+    `${baseUrl}|${apiKey}|${wireApi}`
+  );
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={props.onNameChange}
@@ -121,103 +127,111 @@ export function CodexForm(props: AppFormProps) {
         placeholder={t("cc-switch.form.websitePlaceholder")}
       />
 
-      <SecretField
-        value={apiKey}
-        onChange={setApiKey}
-        placeholder="•••••••"
-        hint={t("cc-switch.form.codexApiKeyHint")}
-      />
+      {props.configSlot ?? (
+        <>
+          <SecretField
+            value={apiKey}
+            onChange={setApiKey}
+            placeholder="•••••••"
+            hint={t("cc-switch.form.codexApiKeyHint")}
+          />
 
-      <TextField
-        label={t("cc-switch.form.apiRequestUrl")}
-        value={baseUrl}
-        onChange={setBaseUrl}
-        placeholder="https://.../v1"
-        hint={t("cc-switch.form.apiRequestUrlHint")}
-      />
+          <TextField
+            label={t("cc-switch.form.apiRequestUrl")}
+            value={baseUrl}
+            onChange={setBaseUrl}
+            placeholder="https://.../v1"
+            hint={t("cc-switch.form.apiRequestUrlHint")}
+          />
 
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium">{t("cc-switch.form.defaultModel")}</p>
-        <ModelField
-          value={model}
-          onChange={setModel}
-          placeholder="gpt-5"
-          models={models}
-          loading={modelsLoading}
-          onFetch={fetchModels}
-        />
-        <p className="text-muted-foreground text-xs">{t("cc-switch.form.defaultModelHint")}</p>
-      </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">{t("cc-switch.form.defaultModel")}</p>
+            <ModelField
+              value={model}
+              onChange={setModel}
+              placeholder="gpt-5"
+              label={t("cc-switch.form.defaultModel")}
+              models={models}
+              loading={modelsLoading}
+              error={modelsError}
+              empty={modelsEmpty}
+              onFetch={fetchModels}
+            />
+            <p className="text-muted-foreground text-xs">{t("cc-switch.form.defaultModelHint")}</p>
+          </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <SelectField
-          label={t("cc-switch.form.wireApi", { defaultValue: "Wire API" })}
-          value={wireApi}
-          onChange={setWireApi}
-          options={optionsWith(WIRE_API_VALUES, wireApi).map((value) => ({
-            value,
-            label: value,
-          }))}
-          hint={t("cc-switch.form.wireApiHint", {
-            defaultValue: "Protocol Codex uses when talking to this endpoint.",
-          })}
-        />
-        <SelectField
-          label={t("cc-switch.form.reasoningEffort", { defaultValue: "Reasoning effort" })}
-          value={reasoningEffort || UNSET}
-          onChange={(value) => setReasoningEffort("model_reasoning_effort", value)}
-          options={[
-            {
-              value: UNSET,
-              label: t("cc-switch.form.defaultOption", { defaultValue: "Default" }),
-            },
-            ...optionsWith(REASONING_EFFORT_VALUES, reasoningEffort).map((value) => ({
-              value,
-              label: value,
-            })),
-          ]}
-          hint={t("cc-switch.form.reasoningEffortHint", {
-            defaultValue: "Leave on Default to use Codex's built-in effort.",
-          })}
-        />
-        <SelectField
-          label={t("cc-switch.form.planModeReasoningEffort", {
-            defaultValue: "Plan mode reasoning effort",
-          })}
-          value={planReasoningEffort || UNSET}
-          onChange={(value) => setReasoningEffort("plan_mode_reasoning_effort", value)}
-          options={[
-            {
-              value: UNSET,
-              label: t("cc-switch.form.defaultOption", { defaultValue: "Default" }),
-            },
-            ...optionsWith(REASONING_EFFORT_VALUES, planReasoningEffort).map((value) => ({
-              value,
-              label: value,
-            })),
-          ]}
-          hint={t("cc-switch.form.planModeReasoningEffortHint", {
-            defaultValue: "Applied while Codex plans; Default follows the model.",
-          })}
-        />
-      </div>
+          <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
+            <SelectField
+              label={t("cc-switch.form.wireApi", { defaultValue: "Wire API" })}
+              value={wireApi}
+              onChange={setWireApi}
+              options={optionsWith(WIRE_API_VALUES, wireApi).map((value) => ({
+                value,
+                label: value,
+              }))}
+              hint={t("cc-switch.form.wireApiHint", {
+                defaultValue: "Protocol Codex uses when talking to this endpoint.",
+              })}
+            />
+            <SelectField
+              label={t("cc-switch.form.reasoningEffort", { defaultValue: "Reasoning effort" })}
+              value={reasoningEffort || UNSET}
+              onChange={(value) => setReasoningEffort("model_reasoning_effort", value)}
+              options={[
+                {
+                  value: UNSET,
+                  label: t("cc-switch.form.defaultOption", { defaultValue: "Default" }),
+                },
+                ...optionsWith(REASONING_EFFORT_VALUES, reasoningEffort).map((value) => ({
+                  value,
+                  label: value,
+                })),
+              ]}
+              hint={t("cc-switch.form.reasoningEffortHint", {
+                defaultValue: "Leave on Default to use Codex's built-in effort.",
+              })}
+            />
+            <SelectField
+              label={t("cc-switch.form.planModeReasoningEffort", {
+                defaultValue: "Plan mode reasoning effort",
+              })}
+              value={planReasoningEffort || UNSET}
+              onChange={(value) => setReasoningEffort("plan_mode_reasoning_effort", value)}
+              options={[
+                {
+                  value: UNSET,
+                  label: t("cc-switch.form.defaultOption", { defaultValue: "Default" }),
+                },
+                ...optionsWith(REASONING_EFFORT_VALUES, planReasoningEffort).map((value) => ({
+                  value,
+                  label: value,
+                })),
+              ]}
+              hint={t("cc-switch.form.planModeReasoningEffortHint", {
+                defaultValue: "Applied while Codex plans; Default follows the model.",
+              })}
+            />
+          </div>
 
-      <RawTextEditor
-        value={configText}
-        onChange={setConfigText}
-        label={t("cc-switch.form.configToml")}
-        hint={t("cc-switch.form.configTomlHint")}
-        placeholder={
-          'model_provider = "custom"\nmodel = "gpt-5"\n\n[model_providers.custom]\nbase_url = "https://..."\nwire_api = "responses"'
-        }
-      />
+          <RawTextEditor
+            value={configText}
+            onChange={setConfigText}
+            label={t("cc-switch.form.configToml")}
+            hint={t("cc-switch.form.configTomlHint")}
+            placeholder={
+              'model_provider = "custom"\nmodel = "gpt-5"\n\n[model_providers.custom]\nbase_url = "https://..."\nwire_api = "responses"'
+            }
+          />
 
-      <RawJsonEditor
-        value={auth}
-        onChange={setAuthObject}
-        label={t("cc-switch.form.authJson")}
-        hint={t("cc-switch.form.authJsonHint")}
-      />
+          <RawJsonEditor
+            value={auth}
+            onChange={setAuthObject}
+            onValidityChange={props.onConfigValidityChange}
+            label={t("cc-switch.form.authJson")}
+            hint={t("cc-switch.form.authJsonHint")}
+          />
+        </>
+      )}
     </div>
   );
 }

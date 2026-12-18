@@ -9,6 +9,7 @@
 
 import {
   AlertTriangle,
+  ArrowLeft,
   Download,
   FileText,
   PackageOpen,
@@ -51,6 +52,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 
@@ -127,6 +129,8 @@ export function AssetWorkspace({
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
+  const [detailOpen, setDetailOpen] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const [detail, setDetail] = useState<AssetDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -189,6 +193,27 @@ export function AssetWorkspace({
       );
   }, [allAssets, kindFilter, search]);
 
+  const visibleSelected = useMemo(() => {
+    if (selectedKey === null) return null;
+    return visible.find((asset) => assetKey(asset.kind, asset.id) === selectedKey) ?? null;
+  }, [selectedKey, visible]);
+
+  const clearFilters = () => {
+    setSearch("");
+    setKindFilter("all");
+  };
+
+  const backToList = () => {
+    const key = selectedKey;
+    setDetailOpen(false);
+    window.requestAnimationFrame(() => {
+      const row = Array.from(
+        listRef.current?.querySelectorAll<HTMLElement>("[data-asset-key]") ?? []
+      ).find((element) => element.dataset.assetKey === key);
+      row?.focus();
+    });
+  };
+
   const selectedKind = selected?.kind ?? null;
   const selectedId = selected?.id ?? null;
   const selectedVersion = selected?.version ?? null;
@@ -246,7 +271,9 @@ export function AssetWorkspace({
 
   /** Jumps to the install tab with the selected asset prechecked. */
   const installSelected = () => {
-    source.onInstall(selected !== null && selected.state === "ready" ? [selected] : []);
+    source.onInstall(
+      visibleSelected !== null && visibleSelected.state === "ready" ? [visibleSelected] : []
+    );
   };
 
   const openUninstall = () => {
@@ -256,8 +283,8 @@ export function AssetWorkspace({
   };
 
   const openPreview = (relativePath: string) => {
-    if (selected === null) return;
-    const repoPath = assetRepoPath(selected.kind, selected.id, relativePath);
+    if (visibleSelected === null) return;
+    const repoPath = assetRepoPath(visibleSelected.kind, visibleSelected.id, relativePath);
     setPreview({ repoPath, title: baseName(repoPath) });
   };
 
@@ -389,38 +416,72 @@ export function AssetWorkspace({
       );
     }
 
-    const publishDisabled = selected.state === "deleted";
+    if (visibleSelected === null) {
+      return (
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="border-border flex shrink-0 items-center border-b px-3 py-2 lg:hidden">
+            <Button variant="ghost" size="sm" onClick={backToList}>
+              <ArrowLeft />
+              {t("agent-sync.common.backToList")}
+            </Button>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+            <Search className="text-muted-foreground/60 size-8" />
+            <p className="text-muted-foreground text-sm">
+              {t("agent-sync.assets.selectFilteredHint")}
+            </p>
+            {supportedDirty && (
+              <p className="text-muted-foreground text-xs">
+                {t("agent-sync.assets.hiddenDraftNote")}
+              </p>
+            )}
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              {t("agent-sync.assets.clearFilters")}
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
+    const item = visibleSelected;
+    const publishDisabled = item.state === "deleted";
 
     return (
       <>
         <header className="border-border shrink-0 space-y-2 border-b px-4 py-3">
+          <div className="flex items-center lg:hidden">
+            <Button variant="ghost" size="sm" onClick={backToList}>
+              <ArrowLeft />
+              {t("agent-sync.common.backToList")}
+            </Button>
+          </div>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <KindBadge kind={selected.kind} />
-                <h2 className="min-w-0 truncate text-base font-semibold">
-                  {selected.name || selected.id}
+                <KindBadge kind={item.kind} />
+                <h2 className="min-w-0 text-base font-semibold break-words">
+                  {item.name || item.id}
                 </h2>
-                <StateBadge state={selected.state} />
+                <StateBadge state={item.state} />
               </div>
-              <p className="text-muted-foreground truncate font-mono text-xs">
-                {selected.id} · v{selected.version}
+              <p className="text-muted-foreground font-mono text-xs break-all">
+                {item.id} · v{item.version}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {selected.state === "pending" ? (
+              {item.state === "pending" ? (
                 <>
-                  <Button variant="outline" size="sm" onClick={() => onPublish(selected)}>
+                  <Button variant="outline" size="sm" onClick={() => onPublish(item)}>
                     <RefreshCw />
                     {t("agent-sync.common.retry")}
                   </Button>
-                  <Button variant="destructive" size="sm" onClick={() => onAbort(selected)}>
+                  <Button variant="destructive" size="sm" onClick={() => onAbort(item)}>
                     {t("agent-sync.assets.abort")}
                   </Button>
                 </>
               ) : (
-                <Button size="sm" onClick={() => onPublish(selected)} disabled={publishDisabled}>
+                <Button size="sm" onClick={() => onPublish(item)} disabled={publishDisabled}>
                   <Send />
                   {t("agent-sync.publish.title")}
                 </Button>
@@ -428,8 +489,8 @@ export function AssetWorkspace({
             </div>
           </div>
 
-          {selected.description && (
-            <p className="text-muted-foreground line-clamp-2 text-sm">{selected.description}</p>
+          {item.description && (
+            <p className="text-muted-foreground line-clamp-2 text-sm">{item.description}</p>
           )}
         </header>
 
@@ -437,9 +498,11 @@ export function AssetWorkspace({
           {detailLoading && detail === null ? (
             renderDetailSkeleton()
           ) : detailError !== null ? (
-            <div className="text-destructive flex flex-wrap items-center gap-2 text-xs">
-              <AlertTriangle className="size-4" />
-              <span>{t(agentSyncErrorKey(detailError))}</span>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+              <span className="text-foreground min-w-0 flex-1 break-words">
+                {t(agentSyncErrorKey(detailError))}
+              </span>
               <Button
                 variant="outline"
                 size="xs"
@@ -461,7 +524,7 @@ export function AssetWorkspace({
                   </div>
                   <div className="min-w-0 space-y-0.5">
                     <dt className="text-muted-foreground">{t("agent-sync.assets.entry")}</dt>
-                    <dd className="truncate font-mono">
+                    <dd className="truncate font-mono" title={detail.meta.entry ?? undefined}>
                       {detail.meta.entry ?? t("agent-sync.repo.none")}
                     </dd>
                   </div>
@@ -491,16 +554,29 @@ export function AssetWorkspace({
                     <ul className="mt-1 space-y-0.5">
                       {detail.files.map((file) => (
                         <li key={file.relativePath}>
-                          <button
-                            type="button"
-                            title={t("agent-sync.assets.previewHint")}
-                            aria-label={t("agent-sync.assets.previewHint")}
-                            onClick={() => openPreview(file.relativePath)}
-                            className="hover:bg-accent/40 group flex w-full items-center gap-1 rounded px-1 py-0.5 text-left transition-colors"
-                          >
-                            <PathText path={file.relativePath} maxLength={72} />
-                            <FileText className="text-muted-foreground ml-auto size-3 opacity-0 transition-opacity group-hover:opacity-100" />
-                          </button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                title={t("agent-sync.assets.previewHint")}
+                                aria-label={t("agent-sync.assets.previewFile", {
+                                  path: file.relativePath,
+                                })}
+                                onClick={() => openPreview(file.relativePath)}
+                                className="hover:bg-accent/40 group focus-visible:outline-foreground flex w-full items-center gap-1 rounded px-1 py-0.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                              >
+                                <PathText
+                                  path={file.relativePath}
+                                  maxLength={72}
+                                  showTooltip={false}
+                                />
+                                <FileText className="text-muted-foreground ml-auto size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" className="max-w-md font-mono break-all">
+                              {file.relativePath}
+                            </TooltipContent>
+                          </Tooltip>
                         </li>
                       ))}
                     </ul>
@@ -559,8 +635,9 @@ export function AssetWorkspace({
                       : t("agent-sync.assets.saveSupportedAgents")}
                   </Button>
                   {supportedError !== null && (
-                    <span className="text-destructive text-xs">
-                      {t(agentSyncErrorKey(supportedError))}
+                    <span className="text-foreground inline-flex items-center gap-1 text-xs">
+                      <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                      <span className="break-words">{t(agentSyncErrorKey(supportedError))}</span>
                     </span>
                   )}
                 </div>
@@ -611,8 +688,13 @@ export function AssetWorkspace({
           <p className="text-muted-foreground max-w-md text-sm">{t("agent-sync.assets.empty")}</p>
         </section>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:grid-rows-1">
-          <section className="bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
+        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+          <section
+            className={cn(
+              "bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border",
+              detailOpen && "max-lg:hidden"
+            )}
+          >
             <header className="flex shrink-0 items-center justify-between gap-2 px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold">{t("agent-sync.assets.title")}</h2>
@@ -635,6 +717,7 @@ export function AssetWorkspace({
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder={t("agent-sync.assets.search")}
+                  aria-label={t("agent-sync.assets.search")}
                   className="h-8 pl-8 text-xs"
                 />
               </div>
@@ -659,7 +742,7 @@ export function AssetWorkspace({
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
               {assets.loading && assets.data === null ? (
                 <div className="space-y-2 p-3">
                   {[0, 1, 2, 3, 4].map((row) => (
@@ -673,9 +756,11 @@ export function AssetWorkspace({
                   ))}
                 </div>
               ) : assets.error !== null ? (
-                <div className="text-destructive flex flex-wrap items-center gap-2 p-3 text-xs">
-                  <AlertTriangle className="size-4" />
-                  <span className="min-w-0 flex-1">{t(agentSyncErrorKey(assets.error))}</span>
+                <div className="flex flex-wrap items-center gap-2 p-3 text-xs">
+                  <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+                  <span className="text-foreground min-w-0 flex-1 break-words">
+                    {t(agentSyncErrorKey(assets.error))}
+                  </span>
                   <Button variant="outline" size="xs" onClick={assets.refresh}>
                     {t("agent-sync.common.retry")}
                   </Button>
@@ -685,9 +770,14 @@ export function AssetWorkspace({
                   <p className="text-muted-foreground text-sm">{t("agent-sync.assets.empty")}</p>
                 </div>
               ) : visible.length === 0 ? (
-                <p className="text-muted-foreground p-6 text-center text-sm">
-                  {t("agent-sync.assets.noResults")}
-                </p>
+                <div className="flex flex-col items-center gap-3 p-6 text-center">
+                  <p className="text-muted-foreground text-sm">
+                    {t("agent-sync.assets.noResults")}
+                  </p>
+                  <Button variant="outline" size="sm" onClick={clearFilters}>
+                    {t("agent-sync.assets.clearFilters")}
+                  </Button>
+                </div>
               ) : (
                 visible.map((asset) => {
                   const key = assetKey(asset.kind, asset.id);
@@ -697,10 +787,15 @@ export function AssetWorkspace({
                     <button
                       key={key}
                       type="button"
+                      data-asset-key={key}
                       aria-pressed={isSelected}
-                      onClick={() => setSelectedKey(key)}
+                      title={asset.name || asset.id}
+                      onClick={() => {
+                        setSelectedKey(key);
+                        setDetailOpen(true);
+                      }}
                       className={cn(
-                        "border-border flex w-full items-center gap-2.5 border-b border-l-2 px-3 py-2 text-left transition-colors last:border-b-0",
+                        "border-border focus-visible:outline-foreground flex w-full items-center gap-2.5 border-b border-l-2 px-3 py-2 text-left transition-colors last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2",
                         isSelected
                           ? "border-l-primary bg-accent/50"
                           : "hover:bg-accent/30 border-l-transparent"
@@ -725,7 +820,12 @@ export function AssetWorkspace({
             </div>
           </section>
 
-          <section className="bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
+          <section
+            className={cn(
+              "bg-card shadow-soft min-h-0 flex-col overflow-hidden rounded-lg border lg:flex",
+              detailOpen ? "flex" : "hidden"
+            )}
+          >
             {renderInspector()}
           </section>
         </div>

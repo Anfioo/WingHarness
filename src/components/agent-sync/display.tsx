@@ -5,8 +5,8 @@
 // keeps one colour and one shape across the asset workspace, the install
 // dialog, the decision tab and the installed list.
 
-import { Bot, Check, Copy, Plug, Sparkles, type LucideIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { AlertTriangle, Bot, Check, Copy, Plug, Sparkles, type LucideIcon } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import antigravityDarkIcon from "@/assets/agent-sync/antigravity-dark.svg";
 import antigravityIcon from "@/assets/agent-sync/antigravity.svg";
@@ -41,15 +41,15 @@ const TONE_DOT: Record<Tone, string> = {
   emerald: "bg-emerald-500",
   amber: "bg-amber-500",
   sky: "bg-sky-500",
-  destructive: "bg-destructive",
-  muted: "bg-muted-foreground/60",
+  destructive: "bg-red-600 dark:bg-red-400",
+  muted: "bg-muted-foreground",
 };
 
 const TONE_BADGE: Record<Tone, string> = {
   emerald: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   amber: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
   sky: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400",
-  destructive: "border-destructive/30 bg-destructive/10 text-destructive",
+  destructive: "border-destructive/30 bg-destructive/10 text-foreground",
   muted: "border-border bg-muted/40 text-muted-foreground",
 };
 
@@ -147,16 +147,26 @@ export function FilterChip({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors",
+        "focus-visible:outline-ring inline-flex min-h-6 items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
         active
-          ? "border-primary/40 bg-primary/10 text-foreground"
+          ? "border-primary/50 bg-primary/10 text-foreground shadow-[inset_0_-2px_0_0_var(--primary)]"
           : "border-border text-muted-foreground hover:bg-accent/40"
       )}
     >
+      <span
+        aria-hidden
+        className={cn(
+          "size-1.5 shrink-0 rounded-full border",
+          active ? "border-primary bg-primary" : "border-muted-foreground/50"
+        )}
+      />
       {children}
-      {typeof count === "number" && <span className="tabular-nums opacity-70">{count}</span>}
+      {typeof count === "number" && (
+        <span className="text-muted-foreground tabular-nums">{count}</span>
+      )}
     </button>
   );
 }
@@ -406,55 +416,125 @@ export type PathTextProps = {
   /** Characters kept before the middle ellipsis. */
   maxLength?: number;
   copyable?: boolean;
+  /** Omit the inner tooltip when an outer row button is the tooltip trigger. */
+  showTooltip?: boolean;
   className?: string;
 };
 
+function SplitPath({ short }: { short: string }) {
+  const ellipsis = short.indexOf("…");
+  if (ellipsis >= 0) {
+    const prefix = short.slice(0, ellipsis + 1);
+    const tail = short.slice(ellipsis + 1);
+    return (
+      <span className="flex min-w-0 items-center font-mono text-xs">
+        <span className="min-w-0 truncate">{prefix}</span>
+        <span className="shrink-0">{tail}</span>
+      </span>
+    );
+  }
+  const slash = Math.max(short.lastIndexOf("/"), short.lastIndexOf("\\"));
+  if (slash >= 0 && slash < short.length - 1) {
+    return (
+      <span className="flex min-w-0 items-center font-mono text-xs">
+        <span className="min-w-0 truncate">{short.slice(0, slash + 1)}</span>
+        <span className="shrink-0">{short.slice(slash + 1)}</span>
+      </span>
+    );
+  }
+  return <span className="min-w-0 truncate font-mono text-xs">{short}</span>;
+}
+
 /**
- * A path on one line: middle ellipsis, the full value in a tooltip and an
- * optional copy button. Never `break-all` a path into a paragraph.
+ * A path on one line: middle ellipsis with the leaf kept intact, the full
+ * value in a tooltip and an optional copy button. Never `break-all` a path
+ * into a paragraph.
  */
-export function PathText({ path, maxLength = 72, copyable = false, className }: PathTextProps) {
+export function PathText({
+  path,
+  maxLength = 72,
+  copyable = false,
+  showTooltip = true,
+  className,
+}: PathTextProps) {
   const { t } = useAppTranslation();
+  const fullPathId = useId();
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const short = shortenMiddle(path, maxLength);
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(path);
+      setCopyFailed(false);
       setCopied(true);
       toast.success(t("agent-sync.common.pathCopied"));
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Clipboard access can be refused; the tooltip still carries the path.
+      setCopyFailed(true);
+      toast.error(t("agent-sync.common.copyFailed"));
     }
   };
 
+  const copyLabel = t("agent-sync.common.copy");
+
   return (
-    <span className={cn("inline-flex max-w-full min-w-0 items-center gap-1", className)}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            aria-label={path}
-            className="text-muted-foreground min-w-0 cursor-default truncate font-mono text-xs"
-          >
-            {short}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="top" className="max-w-md font-mono break-all">
-          {path}
-        </TooltipContent>
-      </Tooltip>
+    <span className={cn("inline-flex max-w-full min-w-0 flex-wrap items-center gap-1", className)}>
+      {showTooltip ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              aria-label={path}
+              className="text-muted-foreground max-w-full min-w-0 cursor-default"
+            >
+              <SplitPath short={short} />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="max-w-md font-mono break-all">
+            {path}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        <span aria-hidden className="text-muted-foreground max-w-full min-w-0">
+          <SplitPath short={short} />
+        </span>
+      )}
       {copyable && (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="text-muted-foreground shrink-0"
-          aria-label={t("agent-sync.common.copy")}
-          title={t("agent-sync.common.copy")}
-          onClick={() => void copy()}
+        <>
+          <span id={fullPathId} className="sr-only">
+            {path}
+          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="text-muted-foreground shrink-0"
+                aria-label={copyLabel}
+                aria-describedby={fullPathId}
+                title={copyLabel}
+                onClick={() => void copy()}
+              >
+                {copied ? <Check /> : <Copy />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-md font-mono break-all">
+              {path}
+            </TooltipContent>
+          </Tooltip>
+        </>
+      )}
+      {copyFailed && (
+        <span
+          role="alert"
+          className="border-destructive/40 bg-destructive/5 text-foreground flex w-full min-w-0 flex-wrap items-center gap-1.5 rounded-md border px-1.5 py-1 text-[11px]"
         >
-          {copied ? <Check /> : <Copy />}
-        </Button>
+          <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 flex-1 font-mono break-all select-all">{path}</span>
+          <Button size="xs" variant="outline" onClick={() => void copy()}>
+            {t("agent-sync.common.retry")}
+          </Button>
+        </span>
       )}
     </span>
   );

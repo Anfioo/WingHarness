@@ -3,9 +3,10 @@
  *
  * Two shapes arrive on the same channel: `AskUserQuestion` (a set of questions
  * with options) and a tool-permission prompt (a tool about to run). Both need an
- * answer before the turn can continue, so this is a blocking overlay rather than
- * a dismissible dialog — it is a plain element with no escape hatch, and the
- * parent keys it by `requestId` so each prompt gets a fresh one.
+ * answer before the turn can continue, so this is a modal Dialog with no close
+ * button: Escape or the explicit abandon/deny action refuses the request rather
+ * than agreeing to it. The parent keys it by `requestId` so each prompt gets a
+ * fresh one.
  *
  * A countdown resolves the prompt if the user does not: questions fall back to
  * the model's "(Recommended)" option (or the first), a permission request is
@@ -15,6 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, HelpCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { ControlQuestion, ControlRequest, ControlResponse } from "@/lib/use-claude/types";
 import { cn } from "@/lib/utils";
@@ -71,7 +73,11 @@ export function AskDialog({
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [applySuggestions, setApplySuggestions] = useState(false);
   const [remaining, setRemaining] = useState(TIMEOUT_SECONDS);
+  const [announcement, setAnnouncement] = useState("");
   const answeredRef = useRef(false);
+  const firstQuestionRef = useRef<HTMLParagraphElement>(null);
+  const denyRef = useRef<HTMLButtonElement>(null);
+  const lastThresholdRef = useRef<number | null>(null);
 
   // The countdown must read the latest selections without restarting, and
   // `answer` must stay stable or the interval would be re-armed on every render.
@@ -81,12 +87,17 @@ export function AskDialog({
     latestRef.current = { request, answers, onRespond };
   });
 
-  // Answering happens exactly once — the countdown and the buttons race for it.
+  // Answering happens exactly once — the countdown, Escape and the buttons race
+  // for it.
   const answer = useCallback((response: ControlResponse) => {
     if (answeredRef.current) return;
     answeredRef.current = true;
     latestRef.current.onRespond(response);
   }, []);
+
+  const deny = useCallback(() => {
+    answer({ behavior: "deny", message: NO_ANSWER });
+  }, [answer]);
 
   useEffect(() => {
     const deadline = Date.now() + TIMEOUT_SECONDS * 1000;
@@ -111,6 +122,18 @@ export function AskDialog({
     return () => window.clearInterval(id);
   }, [answer]);
 
+  // Only the key thresholds are announced, not every tick of the countdown.
+  useEffect(() => {
+    if (remaining !== 30 && remaining !== 10) return;
+    if (lastThresholdRef.current === remaining) return;
+    lastThresholdRef.current = remaining;
+    setAnnouncement(
+      isQuestion
+        ? t("claudeChat.askCountdown", { seconds: remaining })
+        : t("claudeChat.askPermissionCountdown", { seconds: remaining })
+    );
+  }, [remaining, isQuestion, t]);
+
   const submitAnswers = useCallback(() => {
     answer({
       behavior: "allow",
@@ -130,41 +153,68 @@ export function AskDialog({
     });
 
   return (
-    <div className="bg-background/60 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="border-border bg-card text-card-foreground w-full max-w-2xl overflow-hidden rounded-xl border shadow-lg"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        // Escape or any Radix dismissal refuses the request; it never agrees.
+        if (!open) deny();
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[min(90vh,44rem)] w-[calc(100%-2rem)] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          // Start on the question itself, or on the safe refusal choice.
+          (isQuestion ? firstQuestionRef.current : denyRef.current)?.focus();
+        }}
       >
-        <header className="border-border flex items-start gap-3 border-b p-4">
-          <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
-            {isQuestion ? <HelpCircle className="size-4" /> : <AlertTriangle className="size-4" />}
+        <header className="border-border flex shrink-0 items-start gap-3 border-b p-4">
+          <span className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+            {isQuestion ? (
+              <HelpCircle className="size-4" aria-hidden />
+            ) : (
+              <AlertTriangle className="size-4" aria-hidden />
+            )}
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-semibold">
+            <DialogTitle className="text-sm leading-5 font-semibold">
               {isQuestion ? t("claudeChat.askTitle") : t("claudeChat.askPermissionTitle")}
-            </h2>
-            <p className="text-muted-foreground text-xs">
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground text-xs leading-5 tabular-nums">
               {isQuestion
                 ? t("claudeChat.askCountdown", { seconds: remaining })
                 : t("claudeChat.askPermissionCountdown", { seconds: remaining })}
-            </p>
+            </DialogDescription>
+            <span role="status" aria-live="polite" className="sr-only">
+              {announcement}
+            </span>
           </div>
         </header>
 
-        <div className="max-h-[60vh] overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 overflow-auto p-4">
           {isQuestion ? (
             <div className="flex flex-col gap-4">
-              {request.questions.map((question) => {
+              {request.questions.map((question, questionIndex) => {
                 const value = answers[question.question];
                 return (
-                  <div key={question.question} className="flex flex-col gap-2">
+                  <fieldset
+                    key={question.question}
+                    className="flex min-w-0 flex-col gap-2 border-0 p-0"
+                  >
+                    <legend className="sr-only">{question.question}</legend>
                     {question.header && (
                       <span className="text-muted-foreground text-[0.7rem] font-medium tracking-wide uppercase">
                         {question.header}
                       </span>
                     )}
-                    <p className="text-sm font-medium">{question.question}</p>
+                    <p
+                      ref={questionIndex === 0 ? firstQuestionRef : undefined}
+                      tabIndex={questionIndex === 0 ? -1 : undefined}
+                      className="text-foreground focus-visible:outline-foreground rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      {question.question}
+                    </p>
                     {question.multiSelect && (
                       <p className="text-muted-foreground text-xs">
                         {t("claudeChat.askMultiHint")}
@@ -179,13 +229,13 @@ export function AskDialog({
                           <label
                             key={option.label}
                             className={cn(
-                              "border-border hover:bg-muted/50 flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5",
+                              "border-border hover:bg-accent text-foreground flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5",
                               checked && "border-primary bg-primary/5"
                             )}
                           >
                             <input
                               type={question.multiSelect ? "checkbox" : "radio"}
-                              name={question.question}
+                              name={`${request.requestId}-${questionIndex}`}
                               className="accent-primary mt-0.5"
                               checked={checked}
                               onChange={() =>
@@ -211,7 +261,7 @@ export function AskDialog({
                         );
                       })}
                     </div>
-                  </div>
+                  </fieldset>
                 );
               })}
             </div>
@@ -221,11 +271,11 @@ export function AskDialog({
                 {t("claudeChat.askPermissionBody", { tool: request.toolName })}
               </p>
               <p className="text-muted-foreground text-xs">{t("claudeChat.askPermissionHint")}</p>
-              <pre className="bg-muted max-h-56 overflow-auto rounded-lg p-2.5 font-mono text-xs whitespace-pre-wrap">
+              <pre className="bg-muted text-foreground max-h-56 overflow-auto rounded-lg p-2.5 font-mono text-xs whitespace-pre-wrap">
                 {JSON.stringify(request.input, null, 2)}
               </pre>
               {suggestions && (
-                <label className="border-border hover:bg-muted/50 mt-1 flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5">
+                <label className="border-border hover:bg-accent text-foreground mt-1 flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5">
                   <input
                     type="checkbox"
                     className="accent-primary mt-0.5"
@@ -246,20 +296,22 @@ export function AskDialog({
           )}
         </div>
 
-        <footer className="border-border flex justify-end gap-2 border-t p-4">
+        <footer className="border-border flex shrink-0 flex-wrap justify-end gap-2 border-t p-4">
           {isQuestion ? (
-            <Button size="sm" onClick={submitAnswers}>
-              <Check className="size-4" />
-              {t("claudeChat.askContinue")}
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={deny}>
+                <X className="size-4" aria-hidden />
+                {t("claudeChat.askAbandon")}
+              </Button>
+              <Button size="sm" onClick={submitAnswers}>
+                <Check className="size-4" aria-hidden />
+                {t("claudeChat.askContinue")}
+              </Button>
+            </>
           ) : (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => answer({ behavior: "deny", message: NO_ANSWER })}
-              >
-                <X className="size-4" />
+              <Button ref={denyRef} variant="outline" size="sm" onClick={deny}>
+                <X className="size-4" aria-hidden />
                 {t("claudeChat.askDeny")}
               </Button>
               <Button
@@ -274,13 +326,13 @@ export function AskDialog({
                   })
                 }
               >
-                <Check className="size-4" />
+                <Check className="size-4" aria-hidden />
                 {t("claudeChat.askAllow")}
               </Button>
             </>
           )}
         </footer>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

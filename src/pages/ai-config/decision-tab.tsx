@@ -6,8 +6,17 @@
 // Layout matches the asset workspace: candidates on the left, the selected
 // candidate's sources and file-level changes on the right.
 
-import { AlertTriangle, Ban, FileText, Import, RefreshCw, ScanSearch, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Ban,
+  FileText,
+  Import,
+  RefreshCw,
+  ScanSearch,
+  Search,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
@@ -51,6 +60,7 @@ import {
 import { CandidateFilePreviewDialog } from "@/components/agent-sync/file-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -59,6 +69,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useAgentSyncPage } from "./context";
 import { cn } from "@/lib/utils";
@@ -129,6 +140,8 @@ export function DecisionTab() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [decisionFilter, setDecisionFilter] = useState<DecisionFilter>("all");
+  const [detailOpen, setDetailOpen] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
   const [scanning, setScanning] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
@@ -252,6 +265,27 @@ export function DecisionTab() {
     if (selectedKey === null) return null;
     return assets.find((asset) => assetKey(asset) === selectedKey) ?? null;
   }, [assets, selectedKey]);
+
+  const visibleSelected = useMemo(() => {
+    if (selectedKey === null) return null;
+    return visible.find((asset) => assetKey(asset) === selectedKey) ?? null;
+  }, [selectedKey, visible]);
+
+  const clearFilters = () => {
+    setSearch("");
+    setDecisionFilter("all");
+  };
+
+  const backToList = () => {
+    const key = selectedKey;
+    setDetailOpen(false);
+    window.requestAnimationFrame(() => {
+      const row = Array.from(
+        listRef.current?.querySelectorAll<HTMLElement>("[data-candidate-key]") ?? []
+      ).find((element) => element.dataset.candidateKey === key);
+      row?.focus();
+    });
+  };
 
   // Keep a selection in a list that just changed: prefer an actionable
   // candidate, then the first row, and drop a selection that no longer exists.
@@ -383,10 +417,15 @@ export function DecisionTab() {
       <button
         key={key}
         type="button"
+        data-candidate-key={key}
         aria-pressed={isSelected}
-        onClick={() => setSelectedKey(key)}
+        title={assetLabel(asset)}
+        onClick={() => {
+          setSelectedKey(key);
+          setDetailOpen(true);
+        }}
         className={cn(
-          "border-border flex w-full items-center gap-2.5 border-b border-l-2 px-3 py-2 text-left transition-colors last:border-b-0",
+          "border-border focus-visible:outline-foreground flex w-full items-center gap-2.5 border-b border-l-2 px-3 py-2 text-left transition-colors last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2",
           isSelected ? "border-l-primary bg-accent/50" : "hover:bg-accent/30 border-l-transparent"
         )}
       >
@@ -418,6 +457,28 @@ export function DecisionTab() {
       );
     }
 
+    if (visibleSelected === null) {
+      return (
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="border-border flex shrink-0 items-center border-b px-3 py-2 lg:hidden">
+            <Button variant="ghost" size="sm" onClick={backToList}>
+              <ArrowLeft />
+              {t("agent-sync.common.backToList")}
+            </Button>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+            <Search className="text-muted-foreground/60 size-8" />
+            <p className="text-muted-foreground text-sm">
+              {t("agent-sync.decision.selectFilteredHint")}
+            </p>
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              {t("agent-sync.decision.clearFilters")}
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
     const key = assetKey(selected);
     const busy = busyKey === key;
     const canImport =
@@ -429,11 +490,19 @@ export function DecisionTab() {
     return (
       <>
         <header className="border-border shrink-0 space-y-2 border-b px-4 py-3">
+          <div className="flex items-center lg:hidden">
+            <Button variant="ghost" size="sm" onClick={backToList}>
+              <ArrowLeft />
+              {t("agent-sync.common.backToList")}
+            </Button>
+          </div>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <KindBadge kind={selected.kind} />
-                <h2 className="min-w-0 truncate text-base font-semibold">{assetLabel(selected)}</h2>
+                <h2 className="min-w-0 text-base font-semibold break-words">
+                  {assetLabel(selected)}
+                </h2>
                 <ScanStatusBadge status={selected.status} />
                 <DecisionBadge decision={selected.decision} />
               </div>
@@ -530,17 +599,24 @@ export function DecisionTab() {
               <ul className="border-border divide-border divide-y rounded-md border text-xs">
                 {selected.changes.map((change) => (
                   <li key={change.path}>
-                    <button
-                      type="button"
-                      title={t("agent-sync.decision.viewFile")}
-                      aria-label={t("agent-sync.decision.viewFile")}
-                      onClick={() => openPreview(selected, change.path)}
-                      className="group hover:bg-accent/40 flex w-full flex-wrap items-center gap-2 px-3 py-1.5 text-left transition-colors"
-                    >
-                      <ChangeBadge status={change.status} />
-                      <PathText path={change.path} maxLength={80} />
-                      <FileText className="text-muted-foreground ml-auto size-3 opacity-0 transition-opacity group-hover:opacity-100" />
-                    </button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          title={t("agent-sync.decision.viewFile")}
+                          aria-label={t("agent-sync.assets.previewFile", { path: change.path })}
+                          onClick={() => openPreview(selected, change.path)}
+                          className="group hover:bg-accent/40 focus-visible:outline-foreground flex w-full flex-wrap items-center gap-2 px-3 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
+                          <ChangeBadge status={change.status} />
+                          <PathText path={change.path} maxLength={80} showTooltip={false} />
+                          <FileText className="text-muted-foreground ml-auto size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="max-w-md font-mono break-all">
+                        {change.path}
+                      </TooltipContent>
+                    </Tooltip>
                   </li>
                 ))}
               </ul>
@@ -573,7 +649,7 @@ export function DecisionTab() {
                 {selected.conflicts.map((conflict, position) => (
                   <li
                     key={`${key}:${position}`}
-                    className="text-destructive px-3 py-1.5 break-words"
+                    className="text-foreground px-3 py-1.5 break-words"
                   >
                     {conflict}
                   </li>
@@ -595,16 +671,25 @@ export function DecisionTab() {
                 <ul className="mt-1 space-y-0.5">
                   {selected.files.map((file) => (
                     <li key={file.relativePath}>
-                      <button
-                        type="button"
-                        title={t("agent-sync.decision.viewFile")}
-                        aria-label={t("agent-sync.decision.viewFile")}
-                        onClick={() => openPreview(selected, file.relativePath)}
-                        className="group hover:bg-accent/40 flex w-full items-center gap-1 rounded px-1 py-0.5 text-left transition-colors"
-                      >
-                        <PathText path={file.relativePath} maxLength={72} />
-                        <FileText className="text-muted-foreground ml-auto size-3 opacity-0 transition-opacity group-hover:opacity-100" />
-                      </button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            title={t("agent-sync.decision.viewFile")}
+                            aria-label={t("agent-sync.assets.previewFile", {
+                              path: file.relativePath,
+                            })}
+                            onClick={() => openPreview(selected, file.relativePath)}
+                            className="group hover:bg-accent/40 focus-visible:outline-foreground flex w-full items-center gap-1 rounded px-1 py-0.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                          >
+                            <PathText path={file.relativePath} maxLength={72} showTooltip={false} />
+                            <FileText className="text-muted-foreground ml-auto size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent side="top" className="max-w-md font-mono break-all">
+                          {file.relativePath}
+                        </TooltipContent>
+                      </Tooltip>
                     </li>
                   ))}
                 </ul>
@@ -651,53 +736,76 @@ export function DecisionTab() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={scope}
-            onValueChange={(value) => {
-              setScope(value as "global" | "project");
-              setSelectedKey(null);
-            }}
-          >
-            <SelectTrigger className="h-8 w-32 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="global">{t("agent-sync.decision.scopeGlobal")}</SelectItem>
-              <SelectItem value="project">{t("agent-sync.decision.scopeProject")}</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Label htmlFor="agent-sync-decision-scope" className="text-muted-foreground text-xs">
+              {t("agent-sync.decision.scopeLabel")}
+            </Label>
+            <Select
+              value={scope}
+              onValueChange={(value) => {
+                setScope(value as "global" | "project");
+                setSelectedKey(null);
+              }}
+            >
+              <SelectTrigger
+                id="agent-sync-decision-scope"
+                size="sm"
+                className="w-32 max-w-40 min-w-0 text-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="global">{t("agent-sync.decision.scopeGlobal")}</SelectItem>
+                <SelectItem value="project">{t("agent-sync.decision.scopeProject")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           {isProject &&
             (projects.length === 0 ? (
               <span className="text-muted-foreground text-xs">
                 {t("agent-sync.decision.noProjects")}
               </span>
             ) : (
-              <Select
-                value={projectId}
-                onValueChange={(value) => {
-                  setProjectId(value);
-                  setSelectedKey(null);
-                }}
-              >
-                <SelectTrigger className="h-8 w-48 text-xs">
-                  <SelectValue placeholder={t("agent-sync.decision.selectProject")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {projects.map((project) => (
-                    <SelectItem key={project.id} value={project.id}>
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate">{project.name || project.id}</span>
-                        {project.root.trim() === "" && (
-                          <span className="text-muted-foreground text-[11px]">
-                            {t("agent-sync.install.unbound")}
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Label
+                  htmlFor="agent-sync-decision-project"
+                  className="text-muted-foreground text-xs"
+                >
+                  {t("agent-sync.decision.projectLabel")}
+                </Label>
+                <Select
+                  value={projectId}
+                  onValueChange={(value) => {
+                    setProjectId(value);
+                    setSelectedKey(null);
+                  }}
+                >
+                  <SelectTrigger
+                    id="agent-sync-decision-project"
+                    size="sm"
+                    className="w-48 max-w-56 min-w-0 text-xs"
+                  >
+                    <SelectValue placeholder={t("agent-sync.decision.selectProject")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map((project) => (
+                      <SelectItem key={project.id} value={project.id}>
+                        <span className="flex min-w-0 flex-wrap items-center gap-2">
+                          <span className="min-w-0 break-words whitespace-normal">
+                            {project.name || project.id}
                           </span>
-                        )}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                          {project.root.trim() === "" && (
+                            <span className="text-muted-foreground shrink-0 text-[11px]">
+                              {t("agent-sync.install.unbound")}
+                            </span>
+                          )}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             ))}
           {projectUnbound && (
             <span className="text-muted-foreground text-xs">
@@ -734,8 +842,8 @@ export function DecisionTab() {
       {indexError !== null && (
         <section className="border-destructive/40 bg-destructive/5 shrink-0 rounded-lg border px-3 py-2">
           <div className="flex flex-wrap items-center gap-2">
-            <AlertTriangle className="text-destructive size-4 shrink-0" />
-            <span className="text-destructive min-w-0 flex-1 text-sm">
+            <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+            <span className="text-foreground min-w-0 flex-1 text-sm break-words">
               {t(agentSyncErrorKey(indexError))}
             </span>
             <Button variant="outline" size="sm" onClick={refreshIndex} disabled={indexLoading}>
@@ -751,7 +859,7 @@ export function DecisionTab() {
       )}
 
       {indexLoading && index === null ? (
-        <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:grid-rows-1">
+        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
           <div className="bg-card flex flex-col gap-2 rounded-lg border p-3">
             <Skeleton className="h-8 w-full" />
             {[0, 1, 2, 3].map((row) => (
@@ -780,8 +888,13 @@ export function DecisionTab() {
           </Button>
         </section>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-rows-2 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] lg:grid-rows-1">
-          <section className="bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
+        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+          <section
+            className={cn(
+              "bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border",
+              detailOpen && "max-lg:hidden"
+            )}
+          >
             <header className="flex shrink-0 items-center justify-between gap-2 px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold">{t("agent-sync.decision.candidates")}</h2>
@@ -803,6 +916,7 @@ export function DecisionTab() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder={t("agent-sync.decision.search")}
+                  aria-label={t("agent-sync.decision.search")}
                   className="h-8 pl-8 text-xs"
                 />
               </div>
@@ -838,11 +952,16 @@ export function DecisionTab() {
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
               {visible.length === 0 ? (
-                <p className="text-muted-foreground p-6 text-center text-sm">
-                  {t("agent-sync.decision.noResults")}
-                </p>
+                <div className="flex flex-col items-center gap-3 p-6 text-center">
+                  <p className="text-muted-foreground text-sm">
+                    {t("agent-sync.decision.noResults")}
+                  </p>
+                  <Button variant="outline" size="sm" onClick={clearFilters}>
+                    {t("agent-sync.decision.clearFilters")}
+                  </Button>
+                </div>
               ) : (
                 <>
                   {pendingVisible.length > 0 && (
@@ -882,7 +1001,12 @@ export function DecisionTab() {
             </div>
           </section>
 
-          <section className="bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
+          <section
+            className={cn(
+              "bg-card shadow-soft min-h-0 flex-col overflow-hidden rounded-lg border lg:flex",
+              detailOpen ? "flex" : "hidden"
+            )}
+          >
             {renderInspector()}
           </section>
         </div>

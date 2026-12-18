@@ -11,6 +11,7 @@
 // trust record does not cover is confirmed here before the write runs.
 
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -26,7 +27,7 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
@@ -68,6 +69,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -385,7 +387,9 @@ function StoreFacts({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <span className="text-muted-foreground inline-flex min-w-0 items-center gap-1">
           <GitBranch className="size-3.5 shrink-0" />
-          <span className="max-w-40 truncate font-mono">{branch || "—"}</span>
+          <span className="max-w-40 truncate font-mono" title={branch || undefined}>
+            {branch || "—"}
+          </span>
         </span>
         <span className="text-muted-foreground inline-flex items-center gap-1">
           <GitCommitHorizontal className="size-3.5 shrink-0" />
@@ -403,11 +407,15 @@ function StoreFacts({
 
 /** The project dropdown; a project without a root is listed but not usable. */
 function ProjectPicker({
+  id,
+  label,
   value,
   onChange,
   projects,
   disabled,
 }: {
+  id: string;
+  label: string;
   value: string;
   onChange: (value: string) => void;
   projects: ProjectRecord[];
@@ -415,37 +423,44 @@ function ProjectPicker({
 }) {
   const { t } = useAppTranslation();
 
-  if (projects.length === 0) {
-    return <p className="text-muted-foreground text-xs">{t("agent-sync.install.noProjects")}</p>;
-  }
-
   return (
-    <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger className="h-8 w-full text-xs">
-        <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")} />
-      </SelectTrigger>
-      <SelectContent>
-        {projects.map((project) => {
-          const unbound = project.root.trim() === "";
-          return (
-            <SelectItem key={project.id} value={project.id} disabled={unbound}>
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate">{project.name || project.id}</span>
-                {unbound ? (
-                  <span className="text-muted-foreground text-[11px]">
-                    {t("agent-sync.install.unbound")}
+    <div className="min-w-0 space-y-1.5">
+      <Label htmlFor={id} className="text-muted-foreground text-xs">
+        {label}
+      </Label>
+      {projects.length === 0 ? (
+        <p className="text-muted-foreground text-xs">{t("agent-sync.install.noProjects")}</p>
+      ) : (
+        <Select value={value} onValueChange={onChange} disabled={disabled}>
+          <SelectTrigger id={id} size="sm" className="w-full min-w-0 text-xs">
+            <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")} />
+          </SelectTrigger>
+          <SelectContent>
+            {projects.map((project) => {
+              const unbound = project.root.trim() === "";
+              return (
+                <SelectItem key={project.id} value={project.id} disabled={unbound}>
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="min-w-0 break-words whitespace-normal">
+                      {project.name || project.id}
+                    </span>
+                    {unbound ? (
+                      <span className="text-muted-foreground shrink-0 text-[11px]">
+                        {t("agent-sync.install.unbound")}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground min-w-0 font-mono text-[11px] break-all">
+                        {project.root}
+                      </span>
+                    )}
                   </span>
-                ) : (
-                  <span className="text-muted-foreground max-w-56 truncate font-mono text-[11px]">
-                    {project.root}
-                  </span>
-                )}
-              </span>
-            </SelectItem>
-          );
-        })}
-      </SelectContent>
-    </Select>
+                </SelectItem>
+              );
+            })}
+          </SelectContent>
+        </Select>
+      )}
+    </div>
   );
 }
 
@@ -465,6 +480,8 @@ export function InstallTab() {
   // The furthest step opened for the current source. Going back does not close
   // a later step; Next is what opens one.
   const [reached, setReached] = useState<Step>(1);
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const stepFocusReadyRef = useRef(false);
   const [agent, setAgent] = useState<string>(AGENT_IDS[0] ?? "claude-code");
   const [sourceScope, setSourceScope] = useState<InstallScope>("global");
   const [sourceProjectId, setSourceProjectId] = useState("");
@@ -968,6 +985,14 @@ export function InstallTab() {
     setReached((previous) => (next > previous ? next : previous));
   };
 
+  useEffect(() => {
+    if (!stepFocusReadyRef.current) {
+      stepFocusReadyRef.current = true;
+      return;
+    }
+    stepHeadingRef.current?.focus({ preventScroll: true });
+  }, [step]);
+
   // Forward jumps still need a ready source and target, and preflight still
   // needs a selection. The step currently open stays clickable.
   const stepReachable = (value: Step) => {
@@ -987,6 +1012,7 @@ export function InstallTab() {
             {index > 0 && <ChevronRight className="text-muted-foreground/60 size-3.5 shrink-0" />}
             <button
               type="button"
+              aria-current={value === step ? "step" : undefined}
               onClick={() => reachable && goToStep(value)}
               disabled={!reachable || installing}
               className={cn(
@@ -1085,6 +1111,12 @@ export function InstallTab() {
             onSelect={() => changeScope("project")}
           >
             <ProjectPicker
+              id={`agent-sync-install-${which}-project`}
+              label={t(
+                isSource
+                  ? "agent-sync.install.sourceProjectLabel"
+                  : "agent-sync.install.targetProjectLabel"
+              )}
               value={projectId}
               onChange={changeProject}
               projects={projects}
@@ -1119,13 +1151,21 @@ export function InstallTab() {
     <div className="space-y-3">
       <section className="bg-card shadow-soft flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
         <div className="min-w-0 flex-1 space-y-0.5">
-          <h3 className="text-sm font-semibold">{t("agent-sync.install.agent")}</h3>
+          <h3 className="text-sm font-semibold">
+            <Label htmlFor="agent-sync-install-agent" className="text-sm font-semibold">
+              {t("agent-sync.install.agent")}
+            </Label>
+          </h3>
           <p className="text-muted-foreground text-xs">{t("agent-sync.install.agentHint")}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <AgentChip agent={agent} />
           <Select value={agent} onValueChange={setAgent} disabled={installing}>
-            <SelectTrigger className="h-8 w-48 text-xs">
+            <SelectTrigger
+              id="agent-sync-install-agent"
+              size="sm"
+              className="w-48 max-w-full min-w-0 text-xs"
+            >
               <SelectValue placeholder={t("agent-sync.install.agentPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
@@ -1158,7 +1198,10 @@ export function InstallTab() {
     if (sourceError !== null) {
       return (
         <div className="space-y-2 p-3 text-sm">
-          <p className="text-destructive">{t(agentSyncErrorKey(sourceError))}</p>
+          <p className="text-foreground flex items-start gap-1.5 break-words">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+            <span className="min-w-0 flex-1">{t(agentSyncErrorKey(sourceError))}</span>
+          </p>
           {sourceScope === "project" && sourceError === "repo-not-initialized" && (
             <p className="text-muted-foreground text-xs">
               {t("agent-sync.install.projectStoreMissing")}
@@ -1182,7 +1225,10 @@ export function InstallTab() {
 
     if (availabilityError !== null) {
       return (
-        <p className="text-destructive p-3 text-sm">{t(agentSyncErrorKey(availabilityError))}</p>
+        <p className="text-foreground flex items-start gap-1.5 p-3 text-sm break-words">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 flex-1">{t(agentSyncErrorKey(availabilityError))}</span>
+        </p>
       );
     }
 
@@ -1261,16 +1307,19 @@ export function InstallTab() {
                         <KindIcon kind={asset.kind} className="size-7 rounded-md" />
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span className="truncate text-sm font-medium">
-                              {asset.name || asset.id}
-                            </span>
+                            <span
+                              className="truncate text-sm font-medium"
+                              title={asset.name || asset.id}
+                            ></span>
                             <span className="text-muted-foreground font-mono text-[11px]">
                               {asset.version}
                             </span>
                             {asset.state !== "ready" && <StateBadge state={asset.state} />}
                           </div>
                           <div className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-                            <span className="truncate font-mono">{asset.id}</span>
+                            <span className="truncate font-mono" title={asset.id}>
+                              {asset.id}
+                            </span>
                             {supportedLabel && (
                               <>
                                 <span aria-hidden>·</span>
@@ -1324,9 +1373,13 @@ export function InstallTab() {
     return (
       <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="max-w-48 truncate text-sm font-semibold">{sourceLabel}</span>
+          <span className="max-w-48 truncate text-sm font-semibold" title={sourceLabel}>
+            {sourceLabel}
+          </span>
           <ArrowRight className="text-muted-foreground size-4 shrink-0" />
-          <span className="max-w-48 truncate text-sm font-semibold">{targetLabel}</span>
+          <span className="max-w-48 truncate text-sm font-semibold" title={targetLabel}>
+            {targetLabel}
+          </span>
           {crossAction !== null && (
             <ToneBadge tone={crossAction === "fork" ? "sky" : "emerald"}>
               {crossAction === "fork"
@@ -1359,7 +1412,12 @@ export function InstallTab() {
     }
 
     if (availabilityError !== null) {
-      return <p className="text-destructive text-sm">{t(agentSyncErrorKey(availabilityError))}</p>;
+      return (
+        <p className="text-foreground flex items-start gap-1.5 text-sm break-words">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 flex-1">{t(agentSyncErrorKey(availabilityError))}</span>
+        </p>
+      );
     }
 
     if (!targetReady || !sourceReady) {
@@ -1368,9 +1426,12 @@ export function InstallTab() {
 
     if (planError !== null && planKey === planRequestKey && plan === null) {
       return (
-        <p className="text-destructive text-sm">
-          {t(agentSyncErrorKey(planError))}
-          {planErrorDetail && <span className="text-muted-foreground"> — {planErrorDetail}</span>}
+        <p className="text-foreground flex items-start gap-1.5 text-sm break-words">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 flex-1">
+            {t(agentSyncErrorKey(planError))}
+            {planErrorDetail && <span className="text-muted-foreground"> — {planErrorDetail}</span>}
+          </span>
         </p>
       );
     }
@@ -1494,7 +1555,8 @@ export function InstallTab() {
 
         {plan.blocked.length > 0 && (
           <section className="border-destructive/40 bg-destructive/5 space-y-1 rounded-lg border px-3 py-2 text-xs">
-            <h4 className="text-destructive font-medium">
+            <h4 className="text-foreground inline-flex items-center gap-1.5 font-medium">
+              <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
               {t("agent-sync.install.planBlocked")} ({plan.blocked.length})
             </h4>
             <ul className="space-y-0.5">
@@ -1570,7 +1632,9 @@ export function InstallTab() {
               className="flex flex-wrap items-center gap-2 px-3 py-2"
             >
               <KindIcon kind={entry.kind} className="size-6" />
-              <span className="min-w-0 flex-1 truncate font-medium">{entry.id}</span>
+              <span className="min-w-0 flex-1 truncate font-medium" title={entry.id}>
+                {entry.id}
+              </span>
               <span className="text-muted-foreground font-mono">{versionLabel(entry)}</span>
               <ToneBadge
                 tone={
@@ -1619,7 +1683,9 @@ export function InstallTab() {
                 className="flex flex-wrap items-center gap-2 px-3 py-2"
               >
                 <KindIcon kind={entry.assetType} className="size-6" />
-                <span className="min-w-0 flex-1 truncate font-medium">{entry.assetId}</span>
+                <span className="min-w-0 flex-1 truncate font-medium" title={entry.assetId}>
+                  {entry.assetId}
+                </span>
                 <span className="text-muted-foreground font-mono">{entry.version}</span>
                 <span className="text-muted-foreground tabular-nums">
                   {t("agent-sync.install.outcomeTargets", { count: entry.targets.length })}
@@ -1645,12 +1711,15 @@ export function InstallTab() {
         )}
 
         {outcome.blocked.length > 0 && (
-          <div className="text-destructive space-y-1">
-            <h4 className="text-xs font-medium">{t("agent-sync.install.blocked")}</h4>
+          <div className="space-y-1">
+            <h4 className="text-foreground inline-flex items-center gap-1.5 text-xs font-medium">
+              <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+              {t("agent-sync.install.blocked")}
+            </h4>
             <ul className="space-y-0.5 text-xs">
               {outcome.blocked.map((file) => (
                 <li key={file.path} className="flex flex-wrap items-baseline gap-1">
-                  <PathText path={file.path} maxLength={64} className="text-destructive" />
+                  <PathText path={file.path} maxLength={64} />
                   {file.reason && <span className="text-muted-foreground">— {file.reason}</span>}
                 </li>
               ))}
@@ -1711,7 +1780,9 @@ export function InstallTab() {
               className="flex flex-wrap items-center gap-2 px-3 py-2"
             >
               <KindIcon kind={asset.kind} className="size-6" />
-              <span className="min-w-0 flex-1 truncate font-medium">{asset.name || asset.id}</span>
+              <span className="min-w-0 flex-1 truncate font-medium" title={asset.name || asset.id}>
+                {asset.name || asset.id}
+              </span>
               <span className="text-muted-foreground font-mono">{asset.version}</span>
             </li>
           ))}
@@ -1766,6 +1837,12 @@ export function InstallTab() {
         )}
       </section>
 
+      {showSteps && (
+        <h3 ref={stepHeadingRef} tabIndex={-1} className="sr-only">
+          {t(STEP_KEYS[step])} — {t(STEP_DESCRIPTION_KEYS[step])}
+        </h3>
+      )}
+
       {showTrust || showOutcome ? (
         <section className="bg-card shadow-soft min-h-0 flex-1 space-y-4 overflow-y-auto rounded-lg border px-4 py-4">
           {showTrust ? renderTrust() : renderOutcome()}
@@ -1781,6 +1858,7 @@ export function InstallTab() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t("agent-sync.assets.search")}
+                aria-label={t("agent-sync.assets.search")}
                 className="h-8 pl-8 text-xs"
               />
             </div>
@@ -1803,7 +1881,10 @@ export function InstallTab() {
           <section className="bg-card shadow-soft min-h-0 flex-1 overflow-y-auto rounded-lg border px-4 py-3">
             {renderPlan()}
             {actionError !== null && (
-              <p className="text-destructive mt-3 text-xs">{t(agentSyncErrorKey(actionError))}</p>
+              <p className="text-foreground mt-3 flex items-start gap-1.5 text-xs break-words">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="min-w-0 flex-1">{t(agentSyncErrorKey(actionError))}</span>
+              </p>
             )}
           </section>
         </div>
@@ -1812,9 +1893,11 @@ export function InstallTab() {
       <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5">
         {showTrust ? (
           <>
-            <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
-              <ShieldCheck className="size-3.5 shrink-0" />
-              <span className="truncate">{t("agent-sync.install.trustHint")}</span>
+            <span className="text-muted-foreground min-w-0 text-xs tabular-nums">
+              {t("agent-sync.install.footerSelected", {
+                count: selectedAssets.length,
+                agent: agentLabel(agent),
+              })}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={() => setPendingTrust(null)} disabled={installing}>

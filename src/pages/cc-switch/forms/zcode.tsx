@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { FetchModelsButton } from "../fetch-models-button";
+import { FetchModelsButton, ModelFetchStatus } from "../fetch-models-button";
 import { useModelFetch } from "../use-model-fetch";
 import {
   ModelKeyField,
@@ -89,12 +89,18 @@ export function ZCodeForm(props: AppFormProps) {
   const {
     models: fetchedModels,
     loading: modelsLoading,
+    error: modelsError,
+    empty: modelsEmpty,
     fetch: fetchModels,
-  } = useModelFetch("zcode", () => ({
-    id: "temp",
-    name: props.name || "temp",
-    settingsConfig: config,
-  }));
+  } = useModelFetch(
+    "zcode",
+    () => ({
+      id: "temp",
+      name: props.name || "temp",
+      settingsConfig: config,
+    }),
+    `${str(options.baseURL)}|${str(options.apiKey)}|${kind}`
+  );
 
   // The provider name is written into the rule, so it follows the card name.
   const setName = (value: string) => {
@@ -150,7 +156,7 @@ export function ZCodeForm(props: AppFormProps) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={setName}
@@ -209,16 +215,29 @@ export function ZCodeForm(props: AppFormProps) {
             </Button>
           </div>
         </div>
+        <ModelFetchStatus
+          loading={modelsLoading}
+          error={modelsError}
+          empty={modelsEmpty}
+          onRetry={fetchModels}
+        />
         {Object.keys(models).length === 0 ? (
           <p className="text-muted-foreground text-xs">{t("cc-switch.form.modelsEmpty")}</p>
         ) : (
           <div className="space-y-2">
-            {Object.entries(models).map(([id, model]) => (
-              <div key={id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+            {Object.entries(models).map(([id, model], index) => (
+              <div
+                key={id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+              >
                 <ModelKeyField
                   value={id}
                   onRename={(value) => renameModel(id, value)}
                   placeholder={t("cc-switch.form.modelId")}
+                  label={t("cc-switch.form.rowField", {
+                    field: t("cc-switch.form.modelId"),
+                    index: index + 1,
+                  })}
                   models={fetchedModels}
                 />
                 <Input
@@ -235,14 +254,23 @@ export function ZCodeForm(props: AppFormProps) {
                     onConfigChange(withModels(config, next));
                   }}
                   placeholder={t("cc-switch.form.modelName")}
+                  aria-label={t("cc-switch.form.rowField", {
+                    field: t("cc-switch.form.modelName"),
+                    index: index + 1,
+                  })}
+                  className="col-span-2 @md:col-span-1"
                   autoComplete="off"
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
+                  className="col-start-2 row-start-1 @md:col-start-3 @md:row-start-1"
                   onClick={() => removeModel(id)}
-                  aria-label={t("cc-switch.form.removeModel")}
+                  aria-label={t("cc-switch.form.rowField", {
+                    field: t("cc-switch.form.removeModel"),
+                    index: index + 1,
+                  })}
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -256,6 +284,7 @@ export function ZCodeForm(props: AppFormProps) {
       <RawJsonEditor
         value={config}
         onChange={onConfigChange}
+        onValidityChange={props.onConfigValidityChange}
         hint={t(
           "cc-switch.form.zcodeRawHint",
           "The whole provider rule. Unknown fields and token limits are kept as written."

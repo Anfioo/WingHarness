@@ -6,7 +6,7 @@
 // store. This tab shows the store's status card and the same asset workspace
 // the global tab uses, over the project store's own branch and versions.
 
-import { FolderGit2, GitBranch, RefreshCw, Upload } from "lucide-react";
+import { AlertTriangle, FolderGit2, GitBranch, RefreshCw, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -40,7 +40,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -103,6 +103,7 @@ export function ProjectAssetsTab() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [abortTarget, setAbortTarget] = useState<AssetSummary | null>(null);
   const [aborting, setAborting] = useState(false);
+  const abortBusyRef = useRef(false);
 
   // Keep one project selected so the tab renders its store without an extra
   // click; a removed project falls back to the first one.
@@ -269,8 +270,9 @@ export function ProjectAssetsTab() {
 
   const handleAbort = async () => {
     const target = abortTarget;
-    if (target === null || projectId === "") return;
+    if (target === null || projectId === "" || abortBusyRef.current) return;
 
+    abortBusyRef.current = true;
     setAborting(true);
 
     try {
@@ -281,6 +283,7 @@ export function ProjectAssetsTab() {
     } catch (cause: unknown) {
       showError(cause);
     } finally {
+      abortBusyRef.current = false;
       setAborting(false);
     }
   };
@@ -407,18 +410,27 @@ export function ProjectAssetsTab() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {projects.length > 0 && (
-            <div className="flex items-center gap-2">
-              <Label className="text-muted-foreground text-xs">
+            <div className="flex min-w-0 items-center gap-2">
+              <Label
+                htmlFor="agent-sync-project-assets-project"
+                className="text-muted-foreground text-xs"
+              >
                 {t("agent-sync.projectAssets.project")}
               </Label>
               <Select value={projectId} onValueChange={setProjectId}>
-                <SelectTrigger className="h-8 w-56 text-xs">
+                <SelectTrigger
+                  id="agent-sync-project-assets-project"
+                  size="sm"
+                  className="w-56 max-w-full min-w-0 text-xs"
+                >
                   <SelectValue placeholder={t("agent-sync.projectAssets.selectProject")} />
                 </SelectTrigger>
                 <SelectContent>
                   {projects.map((project) => (
                     <SelectItem key={project.id} value={project.id}>
-                      {project.name || project.id}
+                      <span className="min-w-0 break-words whitespace-normal">
+                        {project.name || project.id}
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -430,9 +442,12 @@ export function ProjectAssetsTab() {
             size="sm"
             onClick={refresh}
             disabled={loading || projectId === ""}
+            aria-busy={loading}
           >
             <RefreshCw className={loading ? "animate-spin" : undefined} />
-            {t("agent-sync.common.refresh")}
+            {loading
+              ? t("agent-sync.projectAssets.refreshing")
+              : t("agent-sync.projectAssets.refresh")}
           </Button>
         </div>
       </section>
@@ -451,11 +466,14 @@ export function ProjectAssetsTab() {
       )}
 
       {error !== null && (
-        <section className="border-destructive/40 bg-destructive/5 shrink-0 rounded-lg border px-3 py-2">
-          <p className="text-destructive text-sm">{t(agentSyncErrorKey(error))}</p>
-          {errorDetail && (
-            <p className="text-muted-foreground mt-1 font-mono text-xs break-all">{errorDetail}</p>
-          )}
+        <section className="border-destructive/40 bg-destructive/5 flex shrink-0 items-start gap-2 rounded-lg border px-3 py-2">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-foreground text-sm break-words">{t(agentSyncErrorKey(error))}</p>
+            {errorDetail && (
+              <p className="text-muted-foreground font-mono text-xs break-all">{errorDetail}</p>
+            )}
+          </div>
         </section>
       )}
 
@@ -489,13 +507,46 @@ export function ProjectAssetsTab() {
             <AlertDialogDescription>
               {t("agent-sync.assets.abortConfirmDescription")}
             </AlertDialogDescription>
+            {abortTarget !== null && (
+              <dl className="border-border bg-muted/30 grid gap-1 rounded-md border px-3 py-2 text-left text-xs">
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted-foreground shrink-0">
+                    {t("agent-sync.assets.abortScope")}
+                  </dt>
+                  <dd className="text-foreground min-w-0 break-all">
+                    {t("agent-sync.assets.abortScopeProject", {
+                      name: projectName(projectId) || projectId,
+                    })}
+                  </dd>
+                </div>
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted-foreground shrink-0">
+                    {t("agent-sync.assets.abortAsset")}
+                  </dt>
+                  <dd className="text-foreground min-w-0 break-all">
+                    {abortTarget.name || abortTarget.id}
+                  </dd>
+                </div>
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted-foreground shrink-0">ID</dt>
+                  <dd className="text-foreground min-w-0 font-mono break-all">{abortTarget.id}</dd>
+                </div>
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted-foreground shrink-0">
+                    {t("agent-sync.assets.abortVersion")}
+                  </dt>
+                  <dd className="font-mono">{abortTarget.version}</dd>
+                </div>
+              </dl>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={aborting}>
+            <AlertDialogCancel disabled={aborting} autoFocus>
               {t("agent-sync.common.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={aborting}
+              className={buttonVariants({ variant: "destructive" })}
               onClick={(event) => {
                 event.preventDefault();
                 void handleAbort();

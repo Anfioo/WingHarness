@@ -3,7 +3,7 @@
 // every target recorded for it; the dialog applies the same safe-delete rules
 // as the install flow.
 
-import { Trash2 } from "lucide-react";
+import { AlertTriangle, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { agentSyncErrorKey, type InstallMapEntry, type InstalledTargetState } from "@/commands";
 import {
@@ -198,6 +198,8 @@ export function UninstallTab() {
     );
   };
 
+  const stale = status.data !== null && status.error !== null;
+
   return (
     <div className="space-y-3">
       <section className="bg-card shadow-soft flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
@@ -215,7 +217,7 @@ export function UninstallTab() {
             variant="destructive"
             size="sm"
             onClick={openDialog}
-            disabled={selectedEntries.length === 0}
+            disabled={selectedEntries.length === 0 || stale}
           >
             <Trash2 />
             {t("agent-sync.uninstallTab.uninstallSelected", {
@@ -225,41 +227,73 @@ export function UninstallTab() {
         </div>
       </section>
 
-      {status.error !== null && (
-        <p className="text-destructive text-xs">{t(agentSyncErrorKey(status.error))}</p>
-      )}
-
       {status.loading && status.data === null ? (
         <p className="text-muted-foreground text-sm">{t("agent-sync.loading")}</p>
-      ) : groups.length === 0 ? (
-        <section className="border-border bg-card shadow-soft flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-12 text-center">
-          <p className="text-muted-foreground text-sm">{t("agent-sync.uninstallTab.empty")}</p>
+      ) : status.error !== null && status.data === null ? (
+        <section className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="text-foreground min-w-0 flex-1 break-words">
+            {t(agentSyncErrorKey(status.error))}
+          </span>
+          <Button variant="outline" size="sm" onClick={status.refresh} disabled={status.loading}>
+            {t("agent-sync.common.retry")}
+          </Button>
         </section>
       ) : (
         <>
-          {groups.map((group) => (
-            <section
-              key={group.key}
-              className="bg-card shadow-soft overflow-hidden rounded-lg border"
-            >
-              <header className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-                <h3 className="text-sm font-semibold">{group.label}</h3>
-                <span className="text-muted-foreground text-xs tabular-nums">
-                  {group.entries.length}
+          {stale && status.error !== null && (
+            <div className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs">
+              <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+              <span className="text-foreground min-w-0 flex-1 break-words">
+                {t(agentSyncErrorKey(status.error))}
+                <span className="text-muted-foreground block">
+                  {t("agent-sync.common.staleData")}
                 </span>
-                {group.hint && <PathText path={group.hint} maxLength={64} className="ml-1" />}
-                {group.missing && (
-                  <span className="text-muted-foreground text-xs">
-                    {t("agent-sync.uninstallTab.unknownProject")}
-                  </span>
-                )}
-              </header>
-              <ul className="divide-border divide-y">{group.entries.map(renderEntry)}</ul>
-            </section>
-          ))}
-          <p className="text-muted-foreground px-1 text-xs">
-            {t("agent-sync.uninstallTab.allTargetsHint")}
-          </p>
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={status.refresh}
+                disabled={status.loading}
+              >
+                {t("agent-sync.common.retry")}
+              </Button>
+            </div>
+          )}
+          {status.data !== null &&
+            (groups.length === 0 ? (
+              <section className="border-border bg-card shadow-soft flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-12 text-center">
+                <p className="text-muted-foreground text-sm">
+                  {t("agent-sync.uninstallTab.empty")}
+                </p>
+              </section>
+            ) : (
+              <>
+                {groups.map((group) => (
+                  <section
+                    key={group.key}
+                    className="bg-card shadow-soft overflow-hidden rounded-lg border"
+                  >
+                    <header className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
+                      <h3 className="text-sm font-semibold">{group.label}</h3>
+                      <span className="text-muted-foreground text-xs tabular-nums">
+                        {group.entries.length}
+                      </span>
+                      {group.hint && <PathText path={group.hint} maxLength={64} className="ml-1" />}
+                      {group.missing && (
+                        <span className="text-muted-foreground text-xs">
+                          {t("agent-sync.uninstallTab.unknownProject")}
+                        </span>
+                      )}
+                    </header>
+                    <ul className="divide-border divide-y">{group.entries.map(renderEntry)}</ul>
+                  </section>
+                ))}
+                <p className="text-muted-foreground px-1 text-xs">
+                  {t("agent-sync.uninstallTab.allTargetsHint")}
+                </p>
+              </>
+            ))}
         </>
       )}
 

@@ -454,7 +454,7 @@ function RelatedChip({
       type="button"
       onClick={() => onFocus(relation.hash)}
       title={`${label} · ${target?.commit.shortHash ?? relation.hash.slice(0, 7)}`}
-      className="border-border/70 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground focus-visible:ring-ring/50 inline-flex max-w-[14rem] items-center gap-1 rounded-full border px-1.5 py-px text-[10px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      className="border-border/70 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground focus-visible:outline-foreground inline-flex max-w-[14rem] items-center gap-1 rounded-full border px-1.5 py-px text-[10px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <Icon aria-hidden className="size-2.5 shrink-0" />
       <span className="truncate">{label}</span>
@@ -496,7 +496,7 @@ function ChainNodeRow({
       onFocus={() => onHover(hash)}
       onBlur={() => onHover(null)}
       className={cn(
-        "focus-visible:ring-ring/50 bg-background/70 hover:bg-muted/70 flex w-full items-center gap-1.5 rounded-md border-l-2 px-1.5 py-1 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "bg-background/70 hover:bg-muted/70 focus-visible:outline-foreground flex w-full items-center gap-1.5 rounded-md border-l-2 px-1.5 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
         tone.border,
         selected && "ring-primary/40 bg-primary/10 ring-1",
         flash && "animate-locate"
@@ -517,7 +517,7 @@ function ChainNodeRow({
       {chain.warn && (
         <AlertTriangle
           aria-label={t("agent-sync.history.warnMissingSource")}
-          className="text-destructive ml-auto size-3 shrink-0"
+          className="ml-auto size-3 shrink-0 text-red-600 dark:text-red-400"
         />
       )}
     </button>
@@ -579,7 +579,9 @@ function PathCardView({
       ) : (
         <div className="text-muted-foreground flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium">
           <HistoryIcon className="size-3.5 shrink-0" />
-          <span className="truncate">{label}</span>
+          <span className="truncate" title={label}>
+            {label}
+          </span>
           <span className="ml-auto shrink-0 text-[10px] tabular-nums">{card.nodes.length}</span>
         </div>
       )}
@@ -640,7 +642,7 @@ function RootNode({
       onFocus={() => onHover(root.commit.hash)}
       onBlur={() => onHover(null)}
       className={cn(
-        "focus-visible:ring-ring/50 bg-muted/30 hover:bg-muted/50 mb-3 w-full rounded-lg border border-dashed px-2 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "bg-muted/30 hover:bg-muted/50 focus-visible:outline-foreground mb-3 w-full rounded-lg border border-dashed px-2 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
         isSelected && "ring-primary/40 bg-primary/10 ring-1",
         flash === root.commit.hash && "animate-locate"
       )}
@@ -1122,8 +1124,8 @@ function BoardSummary({
       {warnings > 0 && (
         <>
           <span aria-hidden>·</span>
-          <span className="text-destructive inline-flex items-center gap-1">
-            <AlertTriangle className="size-3" />
+          <span className="text-foreground inline-flex items-center gap-1">
+            <AlertTriangle className="size-3 shrink-0 text-red-600 dark:text-red-400" />
             {t("agent-sync.history.summaryWarnings", { count: warnings })}
           </span>
         </>
@@ -1173,7 +1175,7 @@ function BranchChip({
       <span className="text-muted-foreground tabular-nums">
         {t("agent-sync.history.chapterCommits", { count: column.commits })}
       </span>
-      <span className="text-muted-foreground/60 hidden tabular-nums sm:inline">
+      <span className="text-muted-foreground hidden tabular-nums sm:inline">
         {chapterRange(column.lineage, language)}
       </span>
     </button>
@@ -1200,6 +1202,16 @@ type BoardPanelProps = {
   onShowMetaChange: (value: boolean) => void;
   onClearFilters: () => void;
 };
+
+/** Smooth scrolling unless the user asked for less motion. */
+function historyScrollBehavior(): ScrollBehavior {
+  if (typeof window === "undefined") return "auto";
+  const reduced =
+    document.documentElement.classList.contains("reduce-motion") ||
+    (typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  return reduced ? "auto" : "smooth";
+}
 
 function BoardPanel({
   model,
@@ -1282,10 +1294,28 @@ function BoardPanel({
   useEffect(() => {
     if (flash === null) return;
     const element = document.querySelector<HTMLElement>(`[data-commit="${flash}"]`);
-    element?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+    if (element) {
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({
+        behavior: historyScrollBehavior(),
+        block: "center",
+        inline: "center",
+      });
+    }
     const timer = window.setTimeout(() => setFlash(null), 1600);
     return () => window.clearTimeout(timer);
   }, [flash]);
+
+  const closeDetail = () => {
+    const hash = selected;
+    setSelected(null);
+    setPickedPath(null);
+    if (hash !== null) {
+      window.requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>(`[data-commit="${hash}"]`)?.focus();
+      });
+    }
+  };
 
   const focusCommit = (hash: string) => {
     const node = model.byHash.get(hash);
@@ -1540,10 +1570,7 @@ function BoardPanel({
           t={t}
           language={language}
           onFocus={focusCommit}
-          onClose={() => {
-            setSelected(null);
-            setPickedPath(null);
-          }}
+          onClose={closeDetail}
         />
       ) : (
         <BoardSummary
@@ -1735,8 +1762,11 @@ export function HistoryTab() {
                 {t("agent-sync.history.legendMerge")}
               </LegendItem>
               <LegendItem event="initStore">{t("agent-sync.history.legendInit")}</LegendItem>
-              <span className="text-destructive inline-flex items-center gap-1.5">
-                <AlertTriangle aria-hidden className="size-3" />
+              <span className="text-foreground inline-flex items-center gap-1.5">
+                <AlertTriangle
+                  aria-hidden
+                  className="size-3 shrink-0 text-red-600 dark:text-red-400"
+                />
                 {t("agent-sync.history.legendWarning")}
               </span>
             </div>
@@ -1761,9 +1791,9 @@ export function HistoryTab() {
       )}
 
       {showStatusError && (
-        <section className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm">
-          <AlertTriangle className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1 break-words">
+        <section className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="text-foreground min-w-0 flex-1 break-words">
             {t(agentSyncErrorKey(status.error ?? "unknown"))}
           </span>
           <Button variant="outline" size="sm" onClick={status.refresh} disabled={status.loading}>
@@ -1807,9 +1837,9 @@ export function HistoryTab() {
       )}
 
       {initialized && error !== null && !loading && (
-        <section className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm">
-          <AlertTriangle className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1 break-words">
+        <section className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="text-foreground min-w-0 flex-1 break-words">
             {t("agent-sync.history.loadFailed")} {t(agentSyncErrorKey(error))}
           </span>
           <Button variant="outline" size="sm" onClick={refresh} disabled={busy}>

@@ -24,14 +24,16 @@ export function CheckTab() {
         </div>
         <Button variant="outline" size="sm" onClick={status.refresh} disabled={status.loading}>
           <RefreshCw className={status.loading ? "animate-spin" : undefined} />
-          {status.loading ? t("agent-sync.refreshing") : t("agent-sync.refresh")}
+          {status.loading ? t("agent-sync.check.reloading") : t("agent-sync.check.reload")}
         </Button>
       </section>
 
       {status.error !== null && (
-        <div className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-          <AlertTriangle className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1 break-words">{t(agentSyncErrorKey(status.error))}</span>
+        <div className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="text-foreground min-w-0 flex-1 break-words">
+            {t(agentSyncErrorKey(status.error))}
+          </span>
           <Button variant="outline" size="sm" onClick={status.refresh} disabled={status.loading}>
             {t("agent-sync.common.retry")}
           </Button>

@@ -26,7 +26,6 @@ function SummaryTile({ label, count, tone }: { label: string; count: number; ton
       <div
         className={cn(
           "text-lg font-semibold tabular-nums",
-          tone === "destructive" && "text-destructive",
           tone === "amber" && "text-amber-700 dark:text-amber-400"
         )}
       >

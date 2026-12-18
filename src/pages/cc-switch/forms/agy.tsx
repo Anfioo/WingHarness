@@ -5,7 +5,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { FetchModelsButton } from "../fetch-models-button";
+import { FetchModelsButton, ModelFetchStatus } from "../fetch-models-button";
 import { useModelFetch } from "../use-model-fetch";
 import {
   ModelField,
@@ -95,12 +95,18 @@ export function AgyForm(props: AppFormProps) {
   const {
     models: fetchedModels,
     loading: modelsLoading,
+    error: modelsError,
+    empty: modelsEmpty,
     fetch: fetchModels,
-  } = useModelFetch("agy", () => ({
-    id: "temp",
-    name: props.name || "temp",
-    settingsConfig: config,
-  }));
+  } = useModelFetch(
+    "agy",
+    () => ({
+      id: "temp",
+      name: props.name || "temp",
+      settingsConfig: config,
+    }),
+    `${str(env.GOOGLE_GEMINI_BASE_URL)}|${str(env.GEMINI_API_KEY)}`
+  );
 
   const setEnv = (key: string, value: string) => onConfigChange(withEnv(config, key, value));
   const commitGateway = (next: Record<string, unknown>) =>
@@ -218,7 +224,7 @@ export function AgyForm(props: AppFormProps) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={props.onNameChange}
@@ -263,6 +269,7 @@ export function AgyForm(props: AppFormProps) {
           value={str(env.GEMINI_MODEL)}
           onChange={(value) => setEnv("GEMINI_MODEL", value)}
           placeholder="gemini-3.8-flash"
+          label={t("cc-switch.form.defaultModel")}
           models={fetchedModels}
           loading={modelsLoading}
         />
@@ -322,6 +329,12 @@ export function AgyForm(props: AppFormProps) {
                 </Button>
               </div>
             </div>
+            <ModelFetchStatus
+              loading={modelsLoading}
+              error={modelsError}
+              empty={modelsEmpty}
+              onRetry={fetchModels}
+            />
             {modelRows.length === 0 ? (
               <p className="text-muted-foreground text-xs">
                 {t("cc-switch.form.modelsEmpty", "No models yet.")}
@@ -329,13 +342,20 @@ export function AgyForm(props: AppFormProps) {
             ) : (
               <div className="space-y-2">
                 {modelRows.map((id, index) => (
-                  <div key={index} className="grid grid-cols-[1fr_auto] items-center gap-2">
+                  <div
+                    key={index}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
+                  >
                     <ModelIdField
                       value={id}
                       onChange={(value) =>
                         commitModelIds(modelRows.map((other, i) => (i === index ? value : other)))
                       }
                       placeholder="gemini-3.8-flash"
+                      label={t("cc-switch.form.rowField", {
+                        field: t("cc-switch.form.modelId", "Model ID"),
+                        index: index + 1,
+                      })}
                       models={fetchedModels}
                     />
                     <Button
@@ -343,7 +363,10 @@ export function AgyForm(props: AppFormProps) {
                       variant="ghost"
                       size="icon"
                       onClick={() => commitModelIds(modelRows.filter((_, i) => i !== index))}
-                      aria-label={t("cc-switch.form.removeModel", "Remove model")}
+                      aria-label={t("cc-switch.form.rowField", {
+                        field: t("cc-switch.form.removeModel", "Remove model"),
+                        index: index + 1,
+                      })}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -387,7 +410,10 @@ export function AgyForm(props: AppFormProps) {
             ) : (
               <div className="space-y-2">
                 {headers.map((header, index) => (
-                  <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                  <div
+                    key={index}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                  >
                     <Input
                       value={header.name}
                       onChange={(event) =>
@@ -398,6 +424,10 @@ export function AgyForm(props: AppFormProps) {
                         )
                       }
                       placeholder={t("cc-switch.form.headerName", "Header name")}
+                      aria-label={t("cc-switch.form.rowField", {
+                        field: t("cc-switch.form.headerName", "Header name"),
+                        index: index + 1,
+                      })}
                       autoComplete="off"
                     />
                     <Input
@@ -410,14 +440,23 @@ export function AgyForm(props: AppFormProps) {
                         )
                       }
                       placeholder={t("cc-switch.form.headerValue", "Header value")}
+                      aria-label={t("cc-switch.form.rowField", {
+                        field: t("cc-switch.form.headerValue", "Header value"),
+                        index: index + 1,
+                      })}
+                      className="col-span-2 @md:col-span-1"
                       autoComplete="off"
                     />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
+                      className="col-start-2 row-start-1 @md:col-start-3 @md:row-start-1"
                       onClick={() => commitHeaders(headers.filter((_, i) => i !== index))}
-                      aria-label={t("cc-switch.form.removeHeader", "Remove header")}
+                      aria-label={t("cc-switch.form.rowField", {
+                        field: t("cc-switch.form.removeHeader", "Remove header"),
+                        index: index + 1,
+                      })}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -443,6 +482,7 @@ export function AgyForm(props: AppFormProps) {
       <RawJsonEditor
         value={config}
         onChange={onConfigChange}
+        onValidityChange={props.onConfigValidityChange}
         hint={t(
           "cc-switch.form.agyRawHint",
           "The whole Antigravity provider row (env, gateway and any other fields). Unknown fields are kept as written."

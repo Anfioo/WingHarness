@@ -1,3 +1,4 @@
+import { AlertCircle } from "lucide-react";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useModelFetch } from "../use-model-fetch";
 import {
@@ -62,18 +63,24 @@ export function ClaudeDesktopForm(props: AppFormProps) {
   const {
     models: fetchedModels,
     loading: modelsLoading,
+    error: modelsError,
+    empty: modelsEmpty,
     fetch: fetchModels,
-  } = useModelFetch("claude-desktop", () => ({
-    id: "temp",
-    name: props.name || "temp",
-    settingsConfig: config,
-  }));
+  } = useModelFetch(
+    "claude-desktop",
+    () => ({
+      id: "temp",
+      name: props.name || "temp",
+      settingsConfig: config,
+    }),
+    `${str(env.ANTHROPIC_BASE_URL)}|${str(env.ANTHROPIC_AUTH_TOKEN)}`
+  );
 
   const setEnv = (key: string, value: string) => onConfigChange(withEnvKey(config, key, value));
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={props.onNameChange}
@@ -108,6 +115,9 @@ export function ClaudeDesktopForm(props: AppFormProps) {
           "cc-switch.form.claudeDesktopBaseUrlHint",
           "Required. Written to ANTHROPIC_BASE_URL in the Desktop profile."
         )}
+        error={
+          str(env.ANTHROPIC_BASE_URL).trim() === "" ? t("cc-switch.form.requiredField") : undefined
+        }
       />
 
       <SecretField
@@ -118,6 +128,11 @@ export function ClaudeDesktopForm(props: AppFormProps) {
           "cc-switch.form.claudeDesktopTokenHint",
           "Required. Written to ANTHROPIC_AUTH_TOKEN in the Desktop profile."
         )}
+        error={
+          str(env.ANTHROPIC_AUTH_TOKEN).trim() === ""
+            ? t("cc-switch.form.requiredField")
+            : undefined
+        }
       />
 
       <div className="space-y-1.5">
@@ -126,8 +141,13 @@ export function ClaudeDesktopForm(props: AppFormProps) {
           value={model}
           onChange={(value) => setEnv("ANTHROPIC_MODEL", value)}
           placeholder="claude-sonnet-4-5"
+          label={t("cc-switch.form.defaultModel")}
           models={fetchedModels}
           loading={modelsLoading}
+          error={modelsError}
+          empty={modelsEmpty}
+          invalid={modelInvalid}
+          describedBy={modelInvalid ? "ccs-claude-desktop-model-error" : undefined}
           onFetch={fetchModels}
         />
         <p className="text-muted-foreground text-xs">
@@ -137,11 +157,17 @@ export function ClaudeDesktopForm(props: AppFormProps) {
           )}
         </p>
         {modelInvalid && (
-          <p className="text-destructive text-xs">
-            {t(
-              "cc-switch.form.claudeDesktopModelInvalid",
-              "Claude Desktop only accepts claude-* or anthropic/claude-* model names."
-            )}
+          <p
+            id="ccs-claude-desktop-model-error"
+            className="text-foreground flex items-start gap-1.5 text-xs"
+          >
+            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">
+              {t(
+                "cc-switch.form.claudeDesktopModelInvalid",
+                "Claude Desktop only accepts claude-* or anthropic/claude-* model names."
+              )}
+            </span>
           </p>
         )}
       </div>
@@ -149,6 +175,7 @@ export function ClaudeDesktopForm(props: AppFormProps) {
       <RawJsonEditor
         value={config}
         onChange={onConfigChange}
+        onValidityChange={props.onConfigValidityChange}
         hint={t(
           "cc-switch.form.claudeDesktopRawHint",
           "The whole provider node. Only the env keys above are used by the direct profile."

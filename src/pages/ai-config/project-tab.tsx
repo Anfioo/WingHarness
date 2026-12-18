@@ -1,7 +1,7 @@
 // The project tab: the machine-local project registry used by project-scoped
 // installs. Adding and editing happen in a dialog; the list is the page.
 
-import { FolderGit2, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, FolderGit2, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -175,8 +175,28 @@ export function ProjectTab() {
     }
   };
 
+  const stale = status.data !== null && status.error !== null;
+
   const renderContent = () => {
     if (status.loading && status.data === null) {
+      return <p className="text-muted-foreground text-sm">{t("agent-sync.loading")}</p>;
+    }
+
+    if (status.data === null && status.error !== null) {
+      return (
+        <section className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="text-foreground min-w-0 flex-1 break-words">
+            {t(agentSyncErrorKey(status.error))}
+          </span>
+          <Button variant="outline" size="sm" onClick={status.refresh} disabled={status.loading}>
+            {t("agent-sync.common.retry")}
+          </Button>
+        </section>
+      );
+    }
+
+    if (status.data === null) {
       return <p className="text-muted-foreground text-sm">{t("agent-sync.loading")}</p>;
     }
 
@@ -260,11 +280,11 @@ export function ProjectTab() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-destructive hover:text-destructive"
+                    className="text-foreground hover:bg-destructive/10"
                     onClick={() => setRemoveTarget(project)}
-                    disabled={busy}
+                    disabled={busy || stale}
                   >
-                    <Trash2 />
+                    <Trash2 className="text-red-600 dark:text-red-400" />
                     {t("agent-sync.project.remove")}
                   </Button>
                 </div>
@@ -290,27 +310,39 @@ export function ProjectTab() {
       </section>
 
       {error !== null && (
-        <p className="text-destructive text-xs">
-          {t(agentSyncErrorKey(error))}
-          {errorDetail && <span className="text-muted-foreground"> — {errorDetail}</span>}
+        <p className="text-foreground flex items-start gap-1.5 text-xs">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 break-words">
+            {t(agentSyncErrorKey(error))}
+            {errorDetail && <span className="text-muted-foreground"> — {errorDetail}</span>}
+          </span>
         </p>
       )}
-      {status.error !== null && (
-        <p className="text-destructive text-xs">{t(agentSyncErrorKey(status.error))}</p>
+      {stale && status.error !== null && (
+        <div className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs">
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="text-foreground min-w-0 flex-1 break-words">
+            {t(agentSyncErrorKey(status.error))}
+            <span className="text-muted-foreground block">{t("agent-sync.common.staleData")}</span>
+          </span>
+          <Button variant="outline" size="sm" onClick={status.refresh} disabled={status.loading}>
+            {t("agent-sync.common.retry")}
+          </Button>
+        </div>
       )}
 
       {renderContent()}
 
       <Dialog open={dialogOpen} onOpenChange={(open) => !busy && setDialogOpen(open)}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-lg">
+          <DialogHeader className="shrink-0">
             <DialogTitle>
               {draft.editing ? t("agent-sync.project.editTitle") : t("agent-sync.project.addTitle")}
             </DialogTitle>
             <DialogDescription>{t("agent-sync.project.idHint")}</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
             <div className="space-y-1.5">
               <Label htmlFor="agent-sync-project-root">{t("agent-sync.project.root")}</Label>
               <Input
@@ -347,11 +379,14 @@ export function ProjectTab() {
             </div>
 
             {error !== null && (
-              <p className="text-destructive text-xs">{t(agentSyncErrorKey(error))}</p>
+              <p className="text-foreground flex items-start gap-1.5 text-xs">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="min-w-0 break-words">{t(agentSyncErrorKey(error))}</span>
+              </p>
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={busy}>
               {t("agent-sync.common.cancel")}
             </Button>
@@ -369,13 +404,13 @@ export function ProjectTab() {
           if (!open && !binding) setBindTarget(null);
         }}
       >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-lg">
+          <DialogHeader className="shrink-0">
             <DialogTitle>{t("agent-sync.project.bindTitle")}</DialogTitle>
             <DialogDescription>{t("agent-sync.project.bindHint")}</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-1.5">
+          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
             <Label htmlFor="agent-sync-project-bind-root">{t("agent-sync.project.root")}</Label>
             <Input
               id="agent-sync-project-bind-root"
@@ -396,7 +431,7 @@ export function ProjectTab() {
             </p>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button variant="outline" onClick={() => setBindTarget(null)} disabled={binding}>
               {t("agent-sync.common.cancel")}
             </Button>

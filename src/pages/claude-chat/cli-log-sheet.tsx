@@ -28,7 +28,7 @@ const BADGES: Record<CliLogDirection, { mark: string; className: string }> = {
   spawn: { mark: "$", className: "text-primary" },
   in: { mark: "→", className: "text-foreground" },
   out: { mark: "←", className: "text-muted-foreground" },
-  err: { mark: "!", className: "text-destructive" },
+  err: { mark: "!", className: "text-foreground" },
   sys: { mark: "·", className: "text-muted-foreground" },
 };
 
@@ -103,7 +103,7 @@ export function CliLogSheet({ logs, onClear }: { logs: CliLogEntry[]; onClear: (
                   >
                     {badge.mark}
                   </span>
-                  <span className="min-w-0 flex-1 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap">
+                  <span className="min-w-0 flex-1 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">
                     {entry.text}
                   </span>
                 </div>

@@ -63,7 +63,7 @@ export function NodeFlow({
                   )}
                 </span>
                 {node.timestamp && (
-                  <span className="text-muted-foreground font-mono text-[11px]">
+                  <span className="text-muted-foreground font-mono text-xs tabular-nums">
                     {formatHistoryTime(Date.parse(node.timestamp))}
                   </span>
                 )}
@@ -95,7 +95,7 @@ export function NodeFlow({
                 )}
               </div>
 
-              <p className="text-sm leading-6 whitespace-pre-wrap">{node.text}</p>
+              <p className="text-sm leading-6 break-words whitespace-pre-wrap">{node.text}</p>
 
               {forks.length > 0 && (
                 <div className="border-border mt-3 flex flex-wrap items-center gap-2 border-t pt-2">
@@ -108,10 +108,12 @@ export function NodeFlow({
                       type="button"
                       title={formatHistoryTime(branch.createdMs)}
                       onClick={() => onOpenBranch(branch)}
-                      className="border-border hover:bg-accent inline-flex max-w-64 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition-colors"
+                      className="border-border hover:bg-accent hover:text-accent-foreground focus-visible:outline-foreground inline-flex max-w-64 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
                     >
                       <GitFork className="size-3 shrink-0" />
-                      <span className="truncate">{branch.title}</span>
+                      <span className="truncate" title={branch.title}>
+                        {branch.title}
+                      </span>
                     </button>
                   ))}
                 </div>

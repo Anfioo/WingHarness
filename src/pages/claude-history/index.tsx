@@ -10,9 +10,18 @@
  * node view's "one node becomes two".
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
-import { Copy, Download, GitFork, History, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  Copy,
+  Download,
+  FolderOpen,
+  GitFork,
+  History,
+  MoreHorizontal,
+  RefreshCw,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   listClaudeProjects,
@@ -24,7 +33,6 @@ import {
   type ClaudeSessionBranch,
 } from "@/commands";
 import { AppShell } from "@/components/app-shell";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -32,12 +40,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useRouter } from "@/lib/router";
 import { toTranscriptItems } from "@/lib/use-claude/history-items";
 import { TranscriptPane } from "../claude-chat/transcript-pane";
+import { useElementWidth } from "../claude-chat/use-width";
 import { exportFileName, sessionMarkdown, type ExportMode } from "./markdown";
 import { HistoryNavigator, type HistorySelection } from "./navigator";
 import { NewSessionDialog, type CopyRequest } from "./new-session-dialog";
@@ -45,6 +62,9 @@ import { NodeFlow } from "./node-flow";
 import { toNodes, type ConversationNode } from "./nodes";
 
 type ViewMode = "nodes" | "full";
+
+/** Below this the project rail moves into a Sheet and the header wraps. */
+const NARROW_WIDTH = 860;
 
 /**
  * The session a link pointed at. The workflow canvas opens a conversation here
@@ -68,14 +88,29 @@ export default function ClaudeHistoryPage() {
   const [selection, setSelection] = useState<HistorySelection | null>(() =>
     selectionFromSearch(search)
   );
-  const [session, setSession] = useState<ClaudeLoadedSession | null>(null);
+  const [loaded, setLoaded] = useState<{
+    project: string;
+    sessionId: string;
+    data: ClaudeLoadedSession;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [view, setView] = useState<ViewMode>("nodes");
   // Bumped after a copy, so the rail and the viewer re-read what changed.
   const [token, setToken] = useState(0);
   const [copy, setCopy] = useState<CopyRequest | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [layoutRef, width] = useElementWidth<HTMLDivElement>();
+  const narrow = width > 0 && width < NARROW_WIDTH;
+  const copyReturnFocusRef = useRef<HTMLElement | null>(null);
+  const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const selectionRef = useRef<HistorySelection | null>(selection);
+
+  useEffect(() => {
+    selectionRef.current = selection;
+  }, [selection]);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,19 +133,25 @@ export default function ClaudeHistoryPage() {
 
   useEffect(() => {
     if (!selection) {
-      setSession(null);
+      setLoaded(null);
+      setError("");
+      setLoading(false);
       return;
     }
     let cancelled = false;
+    const requestProject = selection.project;
+    const requestSessionId = selection.sessionId;
     setLoading(true);
     setError("");
-    loadClaudeProjectSession(selection.project, selection.sessionId)
-      .then((loaded) => {
-        if (!cancelled) setSession(loaded);
+    loadClaudeProjectSession(requestProject, requestSessionId)
+      .then((data) => {
+        if (!cancelled) {
+          setLoaded({ project: requestProject, sessionId: requestSessionId, data });
+        }
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setSession(null);
+        setLoaded(null);
         setError(err instanceof Error ? err.message : String(err));
       })
       .finally(() => {
@@ -119,7 +160,20 @@ export default function ClaudeHistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [selection, token]);
+  }, [selection, token, loadAttempt]);
+
+  // Every action that reads the transcript is gated on this one derived value:
+  // it must be the exact project and session selected now, and not reloading.
+  const session =
+    selection &&
+    loaded &&
+    loaded.project === selection.project &&
+    loaded.sessionId === selection.sessionId &&
+    !loading
+      ? loaded.data
+      : null;
+  const sessionReady = session !== null;
+  const busyLoading = loading || (selection !== null && session === null && error === "");
 
   const nodes = useMemo(() => (session ? toNodes(session.records) : []), [session]);
   const items = useMemo(() => (session ? toTranscriptItems(session.records) : []), [session]);
@@ -144,7 +198,24 @@ export default function ClaudeHistoryPage() {
     [navigate]
   );
 
+  const openCopyDialog = useCallback((request: CopyRequest) => {
+    copyReturnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setCopy(request);
+  }, []);
+
+  const closeCopy = useCallback(() => {
+    setCopy(null);
+    const target = copyReturnFocusRef.current;
+    copyReturnFocusRef.current = null;
+    requestAnimationFrame(() => {
+      if (target?.isConnected) target.focus();
+      else moreTriggerRef.current?.focus();
+    });
+  }, []);
+
   const handleCreated = useCallback((created: ClaudeNewSession, title: string) => {
+    copyReturnFocusRef.current = null;
     setCopy(null);
     setToken((value) => value + 1);
     setSelection({ project: created.project, sessionId: created.sessionId, title });
@@ -156,21 +227,34 @@ export default function ClaudeHistoryPage() {
     async (mode: ExportMode) => {
       // A selection change keeps the previous session on screen until the new
       // one loads; exporting then would pair its title with the old records.
-      if (!session || !selection || session.sessionId !== selection.sessionId) return;
+      if (!session || !selection || busyLoading) return;
+      const requestProject = selection.project;
+      const requestSessionId = selection.sessionId;
+      const requestTitle = selection.title;
+      const records = session.records;
       const path = await save({
-        defaultPath: exportFileName(selection.title, selection.sessionId),
+        defaultPath: exportFileName(requestTitle, requestSessionId),
         filters: [{ name: "Markdown", extensions: ["md"] }],
       });
       if (!path) return;
+      // The selection may have changed while the system dialog was open.
+      const current = selectionRef.current;
+      if (
+        !current ||
+        current.project !== requestProject ||
+        current.sessionId !== requestSessionId
+      ) {
+        return;
+      }
       setExporting(true);
       try {
         await saveTextFile(
           path,
           sessionMarkdown({
-            title: selection.title,
-            project: selection.project,
-            sessionId: selection.sessionId,
-            records: session.records,
+            title: requestTitle,
+            project: requestProject,
+            sessionId: requestSessionId,
+            records,
             mode,
             t,
           })
@@ -182,110 +266,193 @@ export default function ClaudeHistoryPage() {
         setExporting(false);
       }
     },
-    [session, selection, t]
+    [session, selection, busyLoading, t]
   );
 
-  return (
+  const handleSelect = useCallback((next: HistorySelection) => {
+    setSelection(next);
+    setNavOpen(false);
+  }, []);
+
+  const navigator = (
+    <HistoryNavigator
+      projects={projects}
+      root={root}
+      loading={projects === null}
+      error={listError}
+      reloadToken={token}
+      selection={selection}
+      onSelect={narrow ? handleSelect : setSelection}
+    />
+  );
+
+  const projectsTrigger = narrow ? (
+    <SheetTrigger asChild>
+      <Button variant="outline" size="sm" className="shrink-0">
+        <FolderOpen className="size-4" aria-hidden />
+        {t("claudeHistory.projectsTitle")}
+      </Button>
+    </SheetTrigger>
+  ) : null;
+
+  const renderBody = (content: React.ReactNode) => {
+    if (!selection) return null;
+    if (error) {
+      return (
+        <div
+          role="alert"
+          className="flex min-h-0 flex-1 flex-col items-start gap-2 overflow-y-auto p-4"
+        >
+          <p className="text-foreground flex items-start gap-2 text-sm">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1 break-words">
+              {t("claudeHistory.sessionLoadFailed", { title: selection.title })}
+            </span>
+          </p>
+          <p className="text-foreground text-xs break-words">{error}</p>
+          <Button variant="outline" size="sm" onClick={() => setLoadAttempt((value) => value + 1)}>
+            <RefreshCw className="size-4" aria-hidden />
+            {t("claudeHistory.retry")}
+          </Button>
+        </div>
+      );
+    }
+    if (busyLoading || session === null) {
+      return (
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" aria-busy="true">
+          {[0, 1, 2].map((row) => (
+            <Skeleton key={row} className="h-20 w-full shrink-0 rounded-xl" />
+          ))}
+        </div>
+      );
+    }
+    if (session.records.length === 0) {
+      return (
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <p className="text-muted-foreground text-sm">{t("claudeHistory.sessionEmpty")}</p>
+        </div>
+      );
+    }
+    return content;
+  };
+
+  const page = (
     <AppShell>
       <section className="flex h-full w-full flex-col gap-4">
-        <div className="flex min-h-0 flex-1 gap-4">
-          <aside className="border-border bg-card flex w-72 shrink-0 flex-col overflow-hidden rounded-xl border shadow-sm">
-            <div className="border-border flex h-10 shrink-0 items-center gap-2 border-b px-3">
-              <History className="text-muted-foreground size-4" />
-              <span className="text-sm font-medium">{t("claudeHistory.projectsTitle")}</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ml-auto h-7 px-2"
-                title={t("claudeHistory.refresh")}
-                onClick={() => setToken((value) => value + 1)}
-              >
-                <RefreshCw className="size-3.5" />
-              </Button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-auto">
-              <HistoryNavigator
-                projects={projects}
-                root={root}
-                loading={projects === null}
-                error={listError}
-                reloadToken={token}
-                selection={selection}
-                onSelect={setSelection}
-              />
-            </div>
-          </aside>
+        <div ref={layoutRef} className="flex min-h-0 flex-1 gap-4">
+          {!narrow && (
+            <aside className="border-border bg-card flex w-72 shrink-0 flex-col overflow-hidden rounded-xl border shadow-sm">
+              <div className="border-border flex h-10 shrink-0 items-center gap-2 border-b px-3">
+                <History className="text-muted-foreground size-4" aria-hidden />
+                <span className="text-sm font-medium">{t("claudeHistory.projectsTitle")}</span>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ml-auto"
+                  title={t("claudeHistory.refresh")}
+                  aria-label={t("claudeHistory.refresh")}
+                  onClick={() => setToken((value) => value + 1)}
+                >
+                  <RefreshCw className="size-3.5" aria-hidden />
+                </Button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto">{navigator}</div>
+            </aside>
+          )}
 
           <section className="border-border bg-card flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border shadow-sm">
             {selection === null ? (
-              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center">
-                <History className="text-muted-foreground size-10" />
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+                <History className="text-muted-foreground size-10" aria-hidden />
                 <p className="text-muted-foreground text-sm">{t("claudeHistory.empty")}</p>
+                {projectsTrigger}
               </div>
             ) : (
-              <>
+              <Tabs
+                value={view}
+                onValueChange={(value) => setView(value as ViewMode)}
+                className="flex min-h-0 flex-1 flex-col gap-0"
+              >
                 <div className="border-border flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
-                  <span className="min-w-0 basis-full sm:basis-auto">
-                    <span className="block truncate text-sm font-medium">{selection.title}</span>
+                  {projectsTrigger}
+                  <div className="min-w-0 flex-1 basis-56">
                     <span
-                      className="text-muted-foreground block truncate font-mono text-[11px]"
-                      title={selection.project}
+                      tabIndex={0}
+                      title={selection.title}
+                      className="focus-visible:outline-foreground block truncate rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      {selection.title}
+                    </span>
+                    <span
+                      className="text-muted-foreground block truncate font-mono text-xs"
+                      title={selection.sessionId}
                     >
                       {selection.sessionId}
                     </span>
-                  </span>
+                  </div>
 
-                  {clones.map((branch) => (
-                    <button key={branch.sessionId} type="button" onClick={() => openBranch(branch)}>
-                      <Badge variant="secondary" className="gap-1 font-normal">
-                        <Copy className="size-3" />
-                        {branch.title}
-                      </Badge>
-                    </button>
-                  ))}
-
-                  <div className="ml-auto flex items-center gap-2">
-                    <Tabs value={view} onValueChange={(value) => setView(value as ViewMode)}>
-                      <TabsList>
-                        <TabsTrigger value="nodes">{t("claudeHistory.viewNodes")}</TabsTrigger>
-                        <TabsTrigger value="full">{t("claudeHistory.viewFull")}</TabsTrigger>
-                      </TabsList>
-                    </Tabs>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      title={t("claudeHistory.viewFamily")}
-                      onClick={() => openFamily(selection)}
-                    >
-                      <GitFork className="size-4" />
-                      {t("claudeHistory.viewFamily")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={session === null}
-                      onClick={() =>
-                        setCopy({
-                          kind: "clone",
-                          defaultTitle: `${selection.title} ${t("claudeHistory.copySuffix")}`,
-                        })
-                      }
-                    >
-                      <Copy className="size-4" />
-                      {t("claudeHistory.clone")}
-                    </Button>
+                  <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+                    <TabsList className="h-8">
+                      <TabsTrigger value="nodes">{t("claudeHistory.viewNodes")}</TabsTrigger>
+                      <TabsTrigger value="full">{t("claudeHistory.viewFull")}</TabsTrigger>
+                    </TabsList>
+                    {clones.length > 0 && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline" size="sm">
+                            <Copy className="size-4" aria-hidden />
+                            {t("claudeHistory.copiesCount", { count: clones.length })}
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="max-w-72">
+                          {clones.map((branch) => (
+                            <DropdownMenuItem
+                              key={branch.sessionId}
+                              title={branch.title}
+                              onSelect={() => openBranch(branch)}
+                            >
+                              <Copy className="size-3.5 shrink-0" aria-hidden />
+                              <span className="min-w-0 truncate">{branch.title}</span>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
+                          ref={moreTriggerRef}
                           variant="outline"
-                          size="sm"
-                          disabled={
-                            session === null ||
-                            session.sessionId !== selection.sessionId ||
-                            exporting
+                          size="icon-sm"
+                          aria-label={t("claudeHistory.moreActions")}
+                          title={t("claudeHistory.moreActions")}
+                        >
+                          <MoreHorizontal className="size-4" aria-hidden />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => openFamily(selection)}>
+                          <GitFork className="size-4" aria-hidden />
+                          {t("claudeHistory.viewFamily")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={!sessionReady}
+                          onSelect={() =>
+                            openCopyDialog({
+                              kind: "clone",
+                              defaultTitle: `${selection.title} ${t("claudeHistory.copySuffix")}`,
+                            })
                           }
                         >
-                          <Download className="size-4" />
+                          <Copy className="size-4" aria-hidden />
+                          {t("claudeHistory.clone")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" disabled={!sessionReady || exporting}>
+                          <Download className="size-4" aria-hidden />
                           {t("claudeHistory.export")}
                         </Button>
                       </DropdownMenuTrigger>
@@ -304,39 +471,28 @@ export default function ClaudeHistoryPage() {
                   </div>
                 </div>
 
-                {error ? (
-                  <p className="text-destructive p-4 text-sm">{error}</p>
-                ) : loading || session === null ? (
-                  <div className="flex flex-col gap-3 p-4">
-                    {[0, 1, 2].map((row) => (
-                      <Skeleton key={row} className="h-20 w-full rounded-xl" />
-                    ))}
-                  </div>
-                ) : session.records.length === 0 ? (
-                  <p className="text-muted-foreground p-4 text-sm">
-                    {t("claudeHistory.sessionEmpty")}
-                  </p>
-                ) : view === "nodes" ? (
-                  <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                    <NodeFlow
-                      nodes={nodes}
-                      branches={session.branches}
-                      onFork={(node: ConversationNode) =>
-                        setCopy({
-                          kind: "fork",
-                          forkUuid: node.uuid,
-                          defaultTitle: `${selection.title} ${t("claudeHistory.branchSuffix")}`,
-                        })
-                      }
-                      onOpenBranch={openBranch}
-                    />
-                  </div>
-                ) : (
-                  <div className="flex min-h-0 flex-1 flex-col p-4">
-                    <TranscriptPane items={items} />
-                  </div>
-                )}
-              </>
+                <TabsContent value="nodes" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  {renderBody(
+                    <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                      <NodeFlow
+                        nodes={nodes}
+                        branches={session?.branches ?? []}
+                        onFork={(node: ConversationNode) =>
+                          openCopyDialog({
+                            kind: "fork",
+                            forkUuid: node.uuid,
+                            defaultTitle: `${selection.title} ${t("claudeHistory.branchSuffix")}`,
+                          })
+                        }
+                        onOpenBranch={openBranch}
+                      />
+                    </div>
+                  )}
+                </TabsContent>
+                <TabsContent value="full" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  {renderBody(<TranscriptPane items={items} embedded live={false} />)}
+                </TabsContent>
+              </Tabs>
             )}
           </section>
         </div>
@@ -348,10 +504,27 @@ export default function ClaudeHistoryPage() {
           request={copy}
           project={selection.project}
           sessionId={selection.sessionId}
-          onClose={() => setCopy(null)}
+          onClose={closeCopy}
           onCreated={handleCreated}
         />
       )}
     </AppShell>
+  );
+
+  if (!narrow) return page;
+
+  return (
+    <Sheet open={navOpen} onOpenChange={setNavOpen}>
+      {page}
+      <SheetContent side="left" className="w-full gap-2 sm:max-w-sm">
+        <SheetHeader>
+          <SheetTitle>{t("claudeHistory.projectsTitle")}</SheetTitle>
+          <SheetDescription className="truncate font-mono text-xs" title={root}>
+            {root}
+          </SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-auto">{navigator}</div>
+      </SheetContent>
+    </Sheet>
   );
 }

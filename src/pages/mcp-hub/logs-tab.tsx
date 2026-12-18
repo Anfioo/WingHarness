@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { AlertTriangle, CircleAlert, Info, Loader2, RefreshCw } from "lucide-react";
 import {
   mcphubListServers,
   mcphubRecentLogs,
@@ -15,15 +14,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { cn } from "@/lib/utils";
-import { Badge } from "./ui-bits";
+import { Badge, InlineError } from "./ui-bits";
 
 const levelTone: Record<LogLevel, "gray" | "amber" | "red"> = {
   info: "gray",
   warn: "amber",
   error: "red",
+};
+
+const levelIcons: Record<LogLevel, ReactNode> = {
+  info: <Info className="size-3" aria-hidden />,
+  warn: <AlertTriangle className="size-3" aria-hidden />,
+  error: <CircleAlert className="size-3" aria-hidden />,
 };
 
 function formatTime(ts: number) {
@@ -34,40 +39,56 @@ function formatTime(ts: number) {
 
 export function LogsTab() {
   const { t } = useAppTranslation();
+  const limitId = useId();
+  const limitErrorId = `${limitId}-error`;
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const [servers, setServers] = useState<ServerView[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [serverFilter, setServerFilter] = useState<string>("all");
   const [levelFilter, setLevelFilter] = useState<string>("all");
-  const [limit, setLimit] = useState<number>(50);
+  const [limitDraft, setLimitDraft] = useState("50");
+  const [appliedLimit, setAppliedLimit] = useState(50);
+  const [limitError, setLimitError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    try {
-      const [logList, serverList] = await Promise.all([
-        mcphubRecentLogs({
-          server: serverFilter === "all" ? undefined : serverFilter,
-          level: levelFilter === "all" ? undefined : (levelFilter as LogLevel),
-          limit,
-        }),
-        mcphubListServers(),
-      ]);
-      setEntries(logList);
-      setServers(serverList);
-    } catch (error) {
-      console.error("mcphub recent logs:", error);
-      toast.error(t("mcphub.logs.loadFailed"));
-    } finally {
-      setLoading(false);
+    const key = `${serverFilter}|${levelFilter}|${appliedLimit}`;
+    const [logsResult, serversResult] = await Promise.allSettled([
+      mcphubRecentLogs({
+        server: serverFilter === "all" ? undefined : serverFilter,
+        level: levelFilter === "all" ? undefined : (levelFilter as LogLevel),
+        limit: appliedLimit,
+      }),
+      mcphubListServers(),
+    ]);
+    let failed = false;
+    if (logsResult.status === "fulfilled") {
+      setEntries(logsResult.value);
+      setLoadedKey(key);
+    } else {
+      console.error("mcphub recent logs:", logsResult.reason);
+      failed = true;
     }
-  }, [levelFilter, limit, serverFilter, t]);
+    if (serversResult.status === "fulfilled") {
+      setServers(serversResult.value);
+    } else {
+      console.error("mcphub list servers:", serversResult.reason);
+      failed = true;
+    }
+    setLoadError(failed);
+    setLoading(false);
+    setLoaded(true);
+  }, [serverFilter, levelFilter, appliedLimit]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  // Auto-scroll to bottom (newest at top per task, but scroll to show latest).
+  // Newest at top; reset the scroll position when a fresh page arrives.
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = 0;
@@ -82,11 +103,57 @@ export function LogsTab() {
     [t]
   );
 
+  const commitLimit = () => {
+    const trimmed = limitDraft.trim();
+    const value = Number(trimmed);
+    if (!trimmed || !Number.isFinite(value) || value < 10 || value > 500) {
+      setLimitError(t("mcphub.logs.limitRange"));
+      return;
+    }
+    const next = Math.round(value);
+    setLimitError(null);
+    setLimitDraft(String(next));
+    if (next !== appliedLimit) setAppliedLimit(next);
+  };
+
+  const currentKey = `${serverFilter}|${levelFilter}|${appliedLimit}`;
+  const hasCurrentEntries = loadedKey === currentKey;
+
+  const renderList = () => (
+    <div
+      ref={listRef}
+      className="bg-muted/40 min-h-0 flex-1 overflow-auto rounded-lg border px-3 py-2 font-mono text-xs leading-5 select-text"
+    >
+      {entries.map((entry, idx) => (
+        <div
+          key={idx}
+          className="flex flex-wrap items-start gap-x-2 gap-y-1 border-b py-1 last:border-b-0"
+        >
+          <span className="text-muted-foreground w-[19ch] shrink-0 tabular-nums">
+            {formatTime(entry.ts)}
+          </span>
+          <Badge tone={levelTone[entry.level]} className="min-w-14 justify-center">
+            {levelIcons[entry.level]}
+            {levelLabel[entry.level]}
+          </Badge>
+          {entry.server && (
+            <span className="text-foreground max-w-40 shrink-0 truncate font-medium">
+              [{entry.server}]
+            </span>
+          )}
+          <span className="text-foreground min-w-0 grow basis-64 break-words whitespace-pre-wrap">
+            {entry.message}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Select value={serverFilter} onValueChange={setServerFilter}>
-          <SelectTrigger size="sm" className="w-44">
+          <SelectTrigger size="sm" className="w-44" aria-label={t("mcphub.logs.filterServer")}>
             <SelectValue placeholder={t("mcphub.logs.filterAllServers")} />
           </SelectTrigger>
           <SelectContent>
@@ -100,7 +167,7 @@ export function LogsTab() {
         </Select>
 
         <Select value={levelFilter} onValueChange={setLevelFilter}>
-          <SelectTrigger size="sm" className="w-32">
+          <SelectTrigger size="sm" className="w-32" aria-label={t("mcphub.logs.filterLevel")}>
             <SelectValue placeholder={t("mcphub.logs.filterAllLevels")} />
           </SelectTrigger>
           <SelectContent>
@@ -111,20 +178,69 @@ export function LogsTab() {
           </SelectContent>
         </Select>
 
-        <label className="flex items-center gap-1.5 text-xs">
+        <label htmlFor={limitId} className="flex items-center gap-1.5 text-xs">
           <span className="text-muted-foreground">{t("mcphub.logs.limit")}:</span>
           <Input
+            id={limitId}
             type="number"
             min={10}
             max={500}
-            className="h-8 w-20"
-            value={limit}
-            onChange={(e) => setLimit(Math.max(10, Number(e.target.value) || 50))}
+            className="h-8 w-20 tabular-nums"
+            value={limitDraft}
+            aria-invalid={limitError ? true : undefined}
+            aria-describedby={limitError ? limitErrorId : undefined}
+            onChange={(e) => {
+              setLimitDraft(e.target.value);
+              if (limitError) setLimitError(null);
+            }}
+            onBlur={commitLimit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitLimit();
+              }
+            }}
           />
         </label>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void load()}
+          disabled={loading}
+          aria-busy={loading}
+          className="ml-auto"
+        >
+          {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+          {loading ? t("mcphub.logs.refreshing") : t("mcphub.logs.refresh")}
+        </Button>
       </div>
 
-      {loading ? (
+      <div className="min-h-5 text-xs" role={limitError ? "alert" : undefined}>
+        {limitError && (
+          <p id={limitErrorId} className="text-foreground flex items-center gap-1">
+            <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+            {limitError}
+          </p>
+        )}
+      </div>
+
+      {!loaded && loading ? (
+        <div className="flex h-32 items-center justify-center gap-2 text-sm">
+          <Loader2 className="size-4 animate-spin" />
+          {t("mcphub.loading")}
+        </div>
+      ) : loadError ? (
+        <>
+          <InlineError
+            message={t("mcphub.logs.loadFailed")}
+            detail={hasCurrentEntries && entries.length > 0 ? t("mcphub.staleHint") : undefined}
+            onRetry={() => void load()}
+            retrying={loading}
+          />
+          {hasCurrentEntries && entries.length > 0 && renderList()}
+        </>
+      ) : loading && !hasCurrentEntries ? (
         <div className="flex h-32 items-center justify-center gap-2 text-sm">
           <Loader2 className="size-4 animate-spin" />
           {t("mcphub.loading")}
@@ -134,27 +250,7 @@ export function LogsTab() {
           <p className="text-muted-foreground">{t("mcphub.logs.empty")}</p>
         </div>
       ) : (
-        <div
-          ref={listRef}
-          className="bg-muted/40 min-h-0 flex-1 overflow-auto rounded-lg border px-3 py-2 font-mono text-xs leading-5"
-        >
-          {entries.map((entry, idx) => (
-            <div
-              key={idx}
-              className={cn(
-                "flex gap-2 border-b py-1 last:border-b-0",
-                entry.level === "error" && "text-destructive"
-              )}
-            >
-              <span className="text-muted-foreground shrink-0">{formatTime(entry.ts)}</span>
-              <Badge tone={levelTone[entry.level]}>{levelLabel[entry.level]}</Badge>
-              {entry.server && (
-                <span className="shrink-0 text-sky-600 dark:text-sky-400">[{entry.server}]</span>
-              )}
-              <span className="break-all whitespace-pre-wrap">{entry.message}</span>
-            </div>
-          ))}
-        </div>
+        renderList()
       )}
     </div>
   );

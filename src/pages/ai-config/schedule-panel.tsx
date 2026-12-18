@@ -2,7 +2,7 @@
 // the last run. Only `intervalMinutes` is exposed — the engine runs its own
 // one-minute check loop while the app is running.
 
-import { CalendarClock, RefreshCw, Save } from "lucide-react";
+import { AlertTriangle, CalendarClock, RefreshCw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -140,11 +140,15 @@ export function SchedulePanel() {
       </div>
 
       {saveError !== null && (
-        <p className="text-destructive w-full text-xs">{t(agentSyncErrorKey(saveError))}</p>
+        <p className="text-foreground flex w-full items-start gap-1.5 text-xs break-words">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 flex-1">{t(agentSyncErrorKey(saveError))}</span>
+        </p>
       )}
       {!validInterval && (
-        <p className="text-destructive w-full text-xs">
-          {t("agent-sync.schedule.invalidInterval")}
+        <p className="text-foreground flex w-full items-start gap-1.5 text-xs break-words">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 flex-1">{t("agent-sync.schedule.invalidInterval")}</span>
         </p>
       )}
     </section>

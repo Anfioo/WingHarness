@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { FetchModelsButton } from "../fetch-models-button";
+import { FetchModelsButton, ModelFetchStatus } from "../fetch-models-button";
 import { useModelFetch } from "../use-model-fetch";
 import {
   ModelIdField,
@@ -95,12 +95,18 @@ export function QoderForm(props: AppFormProps) {
   const {
     models: fetchedModels,
     loading: modelsLoading,
+    error: modelsError,
+    empty: modelsEmpty,
     fetch: fetchModels,
-  } = useModelFetch("qoder", () => ({
-    id: "temp",
-    name: props.name || "temp",
-    settingsConfig: config,
-  }));
+  } = useModelFetch(
+    "qoder",
+    () => ({
+      id: "temp",
+      name: props.name || "temp",
+      settingsConfig: config,
+    }),
+    `${str(config.baseUrl)}|${str(config.apiKey)}|${str(config.protocol) || "openai"}|${str(config.authType) || (str(config.protocol) === "anthropic" ? "api-key" : "bearer")}`
+  );
   const protocol = str(config.protocol) || "openai";
   const authType = str(config.authType) || (protocol === "anthropic" ? "api-key" : "bearer");
 
@@ -140,7 +146,7 @@ export function QoderForm(props: AppFormProps) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={props.onNameChange}
@@ -166,7 +172,7 @@ export function QoderForm(props: AppFormProps) {
         )}
       </p>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <SelectField
           label={t("cc-switch.form.apiProtocol")}
           value={protocol}
@@ -210,31 +216,52 @@ export function QoderForm(props: AppFormProps) {
             </Button>
           </div>
         </div>
+        <ModelFetchStatus
+          loading={modelsLoading}
+          error={modelsError}
+          empty={modelsEmpty}
+          onRetry={fetchModels}
+        />
         {rows.length === 0 ? (
           <p className="text-muted-foreground text-xs">{t("cc-switch.form.modelsEmpty")}</p>
         ) : (
           <div className="space-y-2">
             {rows.map((row, index) => (
-              <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+              <div
+                key={index}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+              >
                 <ModelIdField
                   value={str(row.model)}
                   onChange={(value) => updateRow(index, "model", value)}
                   placeholder={t("cc-switch.form.modelId")}
+                  label={t("cc-switch.form.rowField", {
+                    field: t("cc-switch.form.modelId"),
+                    index: index + 1,
+                  })}
                   models={fetchedModels}
                 />
                 <Input
                   value={str(row.displayName)}
                   onChange={(event) => updateRow(index, "displayName", event.target.value)}
                   placeholder={t("cc-switch.form.modelName")}
-                  aria-label={t("cc-switch.form.modelName")}
+                  aria-label={t("cc-switch.form.rowField", {
+                    field: t("cc-switch.form.modelName"),
+                    index: index + 1,
+                  })}
+                  className="col-span-2 @md:col-span-1"
                   autoComplete="off"
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
+                  className="col-start-2 row-start-1 @md:col-start-3 @md:row-start-1"
                   onClick={() => removeRow(index)}
-                  aria-label={t("cc-switch.form.removeModel")}
+                  aria-label={t("cc-switch.form.rowField", {
+                    field: t("cc-switch.form.removeModel"),
+                    index: index + 1,
+                  })}
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -253,6 +280,7 @@ export function QoderForm(props: AppFormProps) {
       <RawJsonEditor
         value={config}
         onChange={onConfigChange}
+        onValidityChange={props.onConfigValidityChange}
         hint={t(
           "cc-switch.form.qoderRawHint",
           "The whole provider node. Unknown fields are kept as written."

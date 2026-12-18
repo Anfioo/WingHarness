@@ -40,7 +40,7 @@ export function CodeBuddyForm(props: AppFormProps) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={setName}
@@ -97,6 +97,7 @@ export function CodeBuddyForm(props: AppFormProps) {
       <RawJsonEditor
         value={config}
         onChange={onConfigChange}
+        onValidityChange={props.onConfigValidityChange}
         hint={t(
           "cc-switch.form.codebuddyRawHint",
           "The whole models.json entry. Unknown fields are kept as written."

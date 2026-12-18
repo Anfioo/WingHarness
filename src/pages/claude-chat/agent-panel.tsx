@@ -22,7 +22,7 @@ import {
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { TranscriptItem } from "@/lib/use-claude/types";
 import { cn } from "@/lib/utils";
-import { isSubagentTool, stringField, toolTitle } from "./format";
+import { isSubagentTool, scrollBehavior, stringField, toolTitle } from "./format";
 
 /**
  * Set on every rendered tool card in `transcript.tsx`. Deliberately not
@@ -64,7 +64,7 @@ const STATUS_LABELS: Record<AgentStatus, string> = {
 const STATUS_CLASSES: Record<AgentStatus, string> = {
   running: "text-primary animate-spin",
   done: "text-emerald-600 dark:text-emerald-400",
-  failed: "text-destructive",
+  failed: "text-foreground",
   stopped: "text-muted-foreground",
 };
 
@@ -102,9 +102,11 @@ function toEntries(items: TranscriptItem[]): AgentEntry[] {
 export function AgentPanel({
   items,
   containerRef,
+  onNavigate,
 }: {
   items: TranscriptItem[];
   containerRef: React.RefObject<HTMLDivElement | null>;
+  onNavigate?: () => void;
 }) {
   const { t } = useAppTranslation();
   const [open, setOpen] = useState(false);
@@ -123,6 +125,7 @@ export function AgentPanel({
       );
       if (!node) return;
 
+      onNavigate?.();
       // Land the card about a third down the viewport rather than at its very
       // top, the same way the user-message rail lands a question.
       const offset =
@@ -131,7 +134,7 @@ export function AgentPanel({
         container.scrollTop;
       container.scrollTo({
         top: Math.max(0, offset - container.clientHeight * 0.28),
-        behavior: "smooth",
+        behavior: scrollBehavior(),
       });
 
       // Only one flash is tracked at a time; a previous timer would otherwise
@@ -148,7 +151,7 @@ export function AgentPanel({
       }, HIGHLIGHT_MS);
       flashRef.current = { node, timer };
     },
-    [containerRef]
+    [containerRef, onNavigate]
   );
 
   if (entries.length === 0) return null;
@@ -162,11 +165,12 @@ export function AgentPanel({
           variant="outline"
           size="sm"
           title={t("claudeChat.agents")}
-          className="bg-card/90 absolute top-2 right-3 z-20 gap-1.5 shadow-sm"
+          aria-label={t("claudeChat.agents")}
+          className="bg-card absolute top-2 right-3 z-20 gap-1.5 shadow-sm"
         >
-          <Bot className="size-4" />
-          {running && <Loader2 className="text-primary size-3.5 animate-spin" />}
-          <span className="bg-primary/15 text-primary rounded-full px-1.5 font-mono text-[10px] leading-4 font-semibold">
+          <Bot className="size-4" aria-hidden />
+          {running && <Loader2 className="text-primary size-3.5 animate-spin" aria-hidden />}
+          <span className="bg-primary/15 text-primary rounded-full px-1.5 font-mono text-[10px] leading-4 font-semibold tabular-nums">
             {entries.length}
           </span>
         </Button>
@@ -190,14 +194,21 @@ export function AgentPanel({
                   type="button"
                   title={entry.title || undefined}
                   onClick={() => select(entry.id)}
-                  className="border-border hover:bg-accent flex w-full items-start gap-2 rounded-lg border p-2.5 text-left transition-colors"
+                  className="border-border hover:bg-accent hover:text-accent-foreground focus-visible:outline-foreground flex w-full items-start gap-2 rounded-lg border p-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
                 >
-                  <Icon className={cn("mt-0.5 size-4 shrink-0", STATUS_CLASSES[entry.status])} />
+                  <Icon
+                    className={cn("mt-0.5 size-4 shrink-0", STATUS_CLASSES[entry.status])}
+                    aria-hidden
+                  />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate font-mono text-xs font-medium">{title}</span>
-                    <span className="text-muted-foreground text-[11px]">
+                    <span className="truncate font-mono text-xs font-medium" title={title}>
+                      {title}
+                    </span>
+                    <span className="text-muted-foreground text-xs">
                       {t(`claudeChat.${STATUS_LABELS[entry.status]}`)} ·{" "}
-                      {t("claudeChat.agentMessages", { count: entry.childCount })}
+                      <span className="tabular-nums">
+                        {t("claudeChat.agentMessages", { count: entry.childCount })}
+                      </span>
                     </span>
                   </span>
                 </button>

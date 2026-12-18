@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { Download, FolderOpen, Loader2, RefreshCw } from "lucide-react";
+import { useCallback, useId, useState } from "react";
+import { Download, FolderOpen, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { openPath, type CodegInstall, type CodegMode, type CodegRelease } from "@/commands";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,6 @@ import {
   type CodegInstallProgress,
 } from "@/lib/codeg/install";
 import { formatBytes, formatSpeed } from "@/lib/moin/format";
-import { cn } from "@/lib/utils";
 
 export type CodegInstallPanelProps = {
   /** The archive as it stands on disk. */
@@ -21,6 +20,11 @@ export type CodegInstallPanelProps = {
   mode: CodegMode;
   /** Whether the server is up; an install has to stop it first. */
   running: boolean;
+  /**
+   * Where the panel is shown: the Codeg page installs and starts its own
+   * server, while the settings window only hands back to the page.
+   */
+  context?: "page" | "settings";
   /** Stops the server before an install replaces the folder it runs from. */
   onBeforeInstall?: () => Promise<void>;
   /** Called with the new state once an install finished. */
@@ -44,6 +48,7 @@ export function CodegInstallPanel({
   install,
   mode,
   running,
+  context = "settings",
   onBeforeInstall,
   onInstalled,
 }: CodegInstallPanelProps) {
@@ -52,17 +57,26 @@ export function CodegInstallPanel({
   const [release, setRelease] = useState<CodegRelease | null>(null);
   const [checking, setChecking] = useState(false);
   const [progress, setProgress] = useState<CodegInstallProgress | null>(null);
+  // Stopping a running server is its own step, not part of unpacking.
+  const [preparing, setPreparing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [failureKind, setFailureKind] = useState<"check" | "install" | null>(null);
+  const progressLabelId = useId();
 
-  const busy = progress !== null;
+  const busy = progress !== null || preparing;
 
   const check = useCallback(async () => {
     setChecking(true);
+    // A re-check withdraws the previous candidate and its conclusion before
+    // asking again; only the archive on disk stays on screen.
+    setRelease(null);
     setFailure(null);
+    setFailureKind(null);
     try {
       setRelease(await checkCodegRelease());
     } catch (error) {
       console.error("Failed to check the Codeg release:", error);
+      setFailureKind("check");
       setFailure(messageOf(error));
     } finally {
       setChecking(false);
@@ -70,12 +84,17 @@ export function CodegInstallPanel({
   }, []);
 
   const installRelease = async (target: CodegRelease) => {
-    if (busy) return;
+    if (busy || checking) return;
     setFailure(null);
+    setFailureKind(null);
     try {
       if (running) {
-        setProgress({ phase: "extract" });
-        await onBeforeInstall?.();
+        setPreparing(true);
+        try {
+          await onBeforeInstall?.();
+        } finally {
+          setPreparing(false);
+        }
       }
       setProgress({ phase: "download", received: 0, total: null, speed: 0 });
       const next = await installCodegServer(target, setProgress);
@@ -84,15 +103,36 @@ export function CodegInstallPanel({
       toast.success(t("codeg.settings.install.installedToast", { version: next.version ?? "" }));
     } catch (error) {
       console.error("Failed to install codeg-server:", error);
+      setFailureKind("install");
       setFailure(messageOf(error));
     } finally {
+      setPreparing(false);
       setProgress(null);
     }
   };
 
+  const phaseLabel = progress
+    ? progress.phase === "download"
+      ? t("codeg.settings.install.downloading")
+      : progress.phase === "extract"
+        ? t("codeg.settings.install.unpacking")
+        : t("codeg.settings.install.writing")
+    : null;
+
+  const percent = progress
+    ? progress.phase === "download"
+      ? progress.value !== undefined
+        ? progress.value * 100
+        : null
+      : progress.phase === "write"
+        ? progress.value * 100
+        : null
+    : null;
+
   // A manifest that names the installed version has nothing to offer; anything
   // else — a different version, or nothing installed at all — is one download.
-  const installable = release !== null && (!install.installed || release.updateAvailable);
+  const installable =
+    release !== null && !checking && (!install.installed || release.updateAvailable);
 
   return (
     <div className="space-y-3">
@@ -110,15 +150,15 @@ export function CodegInstallPanel({
         {install.tag && (
           <span className="text-muted-foreground font-mono text-[11px]">{install.tag}</span>
         )}
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ms-auto flex flex-wrap items-center gap-2">
           <Button
             size="xs"
             variant="outline"
             disabled={busy || checking}
             onClick={() => void check()}
           >
-            {checking ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-            {checking ? t("codeg.settings.install.checking") : t("codeg.settings.install.check")}
+            {checking ? <Loader2 aria-hidden="true" className="animate-spin" /> : <RefreshCw />}
+            {t("codeg.settings.install.check")}
           </Button>
           {install.installed && (
             <Button
@@ -134,16 +174,27 @@ export function CodegInstallPanel({
         </div>
       </div>
 
+      {checking && (
+        <p role="status" className="text-muted-foreground flex items-center gap-1.5 text-xs">
+          <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin" />
+          {t("codeg.settings.install.checking")}
+        </p>
+      )}
+
       {release && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted-foreground">
+          <span className="text-muted-foreground min-w-0 [overflow-wrap:anywhere]">
             {t("codeg.settings.install.latest", {
               version: release.version,
               endpoint: release.endpoint,
             })}
           </span>
           {installable ? (
-            <Button size="xs" disabled={busy} onClick={() => void installRelease(release)}>
+            <Button
+              size="xs"
+              disabled={busy || checking}
+              onClick={() => void installRelease(release)}
+            >
               <Download />
               {install.installed
                 ? t("codeg.settings.install.updateAction", { version: release.version })
@@ -157,68 +208,101 @@ export function CodegInstallPanel({
         </div>
       )}
 
-      {progress && (
-        <div className="space-y-1">
-          <div className="text-muted-foreground flex items-center justify-between text-xs">
-            <span className="flex items-center gap-1.5">
-              <Loader2 className="size-3.5 animate-spin" />
-              {progress.phase === "download"
-                ? t("codeg.settings.install.downloading")
-                : progress.phase === "extract"
-                  ? t("codeg.settings.install.unpacking")
-                  : t("codeg.settings.install.writing", {
-                      done: progress.done,
-                      total: progress.total,
-                    })}
+      {preparing && (
+        <p role="status" className="text-muted-foreground flex items-center gap-1.5 text-xs">
+          <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin" />
+          {t("codeg.settings.install.preparing")}
+        </p>
+      )}
+
+      {progress && phaseLabel && (
+        <div className="space-y-1.5">
+          <div className="text-muted-foreground flex items-center gap-2 text-xs">
+            <span id={progressLabelId} role="status" className="flex min-w-0 items-center gap-1.5">
+              <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin" />
+              {phaseLabel}
             </span>
-            {progress.phase === "download" && progress.value !== undefined && (
-              <span className="tabular-nums">{Math.round(progress.value * 100)}%</span>
+            {(percent !== null || progress.phase === "write") && (
+              <span className="ms-auto flex shrink-0 items-center gap-2 text-right tabular-nums">
+                {percent !== null && <span>{Math.round(percent)}%</span>}
+                {progress.phase === "write" && (
+                  <span>
+                    {progress.done}/{progress.total}
+                  </span>
+                )}
+              </span>
             )}
           </div>
-          <Progress
-            value={
-              progress.phase === "download"
-                ? (progress.value ?? 1) * 100
-                : progress.phase === "write"
-                  ? progress.value * 100
-                  : 100
-            }
-            className={cn(
-              progress.phase === "extract" ||
-                (progress.phase === "download" && progress.value === undefined)
-                ? "animate-pulse"
-                : undefined
-            )}
-          />
+          {percent !== null && (
+            <div
+              role="progressbar"
+              aria-labelledby={progressLabelId}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(percent)}
+            >
+              <Progress value={percent} aria-hidden="true" />
+            </div>
+          )}
           {progress.phase === "download" && (
-            <div className="text-muted-foreground flex items-center justify-between text-xs tabular-nums">
-              <span>
-                {t("codeg.settings.install.bytes", {
-                  received: formatBytes(progress.received),
-                  total: formatBytes(progress.total),
-                })}
+            <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs tabular-nums">
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {progress.total === null
+                  ? t("codeg.settings.install.bytesUnknown", {
+                      received: formatBytes(progress.received),
+                    })
+                  : t("codeg.settings.install.bytes", {
+                      received: formatBytes(progress.received),
+                      total: formatBytes(progress.total),
+                    })}
               </span>
-              {progress.speed > 0 && <span>{formatSpeed(progress.speed)}</span>}
+              {progress.speed > 0 && (
+                <span className="shrink-0 text-right">{formatSpeed(progress.speed)}</span>
+              )}
             </div>
           )}
         </div>
       )}
 
       {failure && (
-        <p className="text-destructive font-mono text-[11px] whitespace-pre-wrap">{failure}</p>
+        <div role="alert" className="w-full min-w-0 space-y-1.5">
+          <p className="flex items-center gap-1.5 text-xs font-medium">
+            <TriangleAlert
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-red-600 dark:text-red-400"
+            />
+            {failureKind === "check"
+              ? t("codeg.settings.install.checkFailedTitle")
+              : t("codeg.settings.install.installFailedTitle")}
+          </p>
+          <p
+            tabIndex={0}
+            className="bg-muted text-foreground focus-visible:outline-foreground max-h-40 overflow-auto rounded-md p-3 text-left font-mono text-xs [overflow-wrap:anywhere] whitespace-pre-wrap select-text focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            {failure}
+          </p>
+        </div>
       )}
 
-      <div className="space-y-1 text-[11px]">
+      <div className="space-y-1 text-xs">
         <p className="text-muted-foreground">{t("codeg.settings.install.staticDir")}</p>
-        <p className="truncate font-mono" title={install.staticDir}>
+        <p
+          tabIndex={0}
+          title={install.staticDir || undefined}
+          className="focus-visible:outline-foreground rounded-sm font-mono break-all select-text focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
           {install.staticDir || "—"}
         </p>
         <p className="text-muted-foreground">{t("codeg.settings.install.serverPath")}</p>
-        <p className="truncate font-mono" title={install.serverPath}>
+        <p
+          tabIndex={0}
+          title={install.serverPath || undefined}
+          className="focus-visible:outline-foreground rounded-sm font-mono break-all select-text focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
           {install.serverPath || "—"}
         </p>
         <p className="text-muted-foreground">{t("codeg.settings.install.hint")}</p>
-        {!install.installed && (
+        {context === "settings" && !install.installed && (
           <p className="text-muted-foreground">
             {mode === "installed"
               ? t("codeg.settings.install.missingHint")
