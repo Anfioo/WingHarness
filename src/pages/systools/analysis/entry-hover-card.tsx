@@ -12,13 +12,14 @@ type EntryHoverCardProps = {
   parentBytes: number | null;
   x: number;
   y: number;
+  id?: string;
 };
 
 const CARD_WIDTH = 288;
-const CARD_HEIGHT = 150;
+const CARD_HEIGHT = 190;
 
-/** Cursor tooltip with the entry's icon, size shares and full path. */
-export function EntryHoverCard({ entry, folderBytes, parentBytes, x, y }: EntryHoverCardProps) {
+/** Cursor or keyboard tooltip with the entry's icon, size shares and full path. */
+export function EntryHoverCard({ entry, folderBytes, parentBytes, x, y, id }: EntryHoverCardProps) {
   const { t, language } = useAppTranslation();
 
   const left = Math.max(8, Math.min(x + 16, window.innerWidth - CARD_WIDTH - 8));
@@ -29,6 +30,7 @@ export function EntryHoverCard({ entry, folderBytes, parentBytes, x, y }: EntryH
 
   return createPortal(
     <div
+      id={id}
       role="tooltip"
       className="bg-popover text-popover-foreground pointer-events-none fixed z-50 w-72 rounded-lg border p-3 shadow-lg"
       style={{ left, top }}
@@ -36,9 +38,7 @@ export function EntryHoverCard({ entry, folderBytes, parentBytes, x, y }: EntryH
       <div className="flex items-start gap-2.5">
         <AnalysisEntryIcon entry={entry} className="size-9" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium" title={entry.name}>
-            {entry.name}
-          </p>
+          <p className="text-sm font-medium break-words">{entry.name}</p>
           <p className="text-muted-foreground text-[11px]">
             {formatBytes(entry.bytes, language)}
             {" · "}

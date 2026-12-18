@@ -227,7 +227,7 @@ export function DuplicateEntryRow({
               <TooltipTrigger asChild>
                 <span
                   tabIndex={0}
-                  className="focus-visible:ring-ring/50 inline-flex rounded-sm focus-visible:ring-[3px]"
+                  className="focus-visible:outline-foreground inline-flex rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2"
                 >
                   <SelectionCheckbox
                     checked={selected}
@@ -275,7 +275,7 @@ export function DuplicateEntryRow({
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label={t("systools.duplicates.entry.reveal")}
+              aria-label={t("systools.duplicates.entry.revealPath", { path: entry.path })}
               onClick={(event) => {
                 event.stopPropagation();
                 onReveal();

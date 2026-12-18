@@ -46,9 +46,11 @@ export type ProcessActions = {
 export function ProcessContextMenuContent({
   process,
   actions,
+  onCloseAutoFocus,
 }: {
   process: ProcessRow;
   actions: ProcessActions;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { t } = useAppTranslation();
   const own = isOwnProcess(process, actions.selfNames);
@@ -57,7 +59,7 @@ export function ProcessContextMenuContent({
   const current = priorityOf(process.basePriority);
 
   return (
-    <ContextMenuContent className="w-56">
+    <ContextMenuContent className="w-56" onCloseAutoFocus={onCloseAutoFocus}>
       <ContextMenuItem
         variant="destructive"
         disabled={endDisabled}

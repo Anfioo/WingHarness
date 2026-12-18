@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -364,8 +364,9 @@ export function OptimizeTab() {
         {scanError && (
           <div
             role="alert"
-            className="border-destructive/40 bg-destructive/10 text-destructive mx-3 mt-2 flex items-center gap-2 rounded-md border px-3 py-2 text-xs"
+            className="border-destructive/40 bg-destructive/10 text-foreground mx-3 mt-2 flex items-center gap-2 rounded-md border px-3 py-2 text-xs"
           >
+            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">{scanError}</span>
             <Button variant="ghost" size="xs" onClick={() => void runScan()}>
               {t("systools.common.retry")}
@@ -471,6 +472,7 @@ export function OptimizeTab() {
 
       <PlanDialog
         open={planOpen}
+        mode={planMode}
         plan={plan}
         preparing={preparing}
         executing={executing}

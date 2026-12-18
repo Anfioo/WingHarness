@@ -80,7 +80,7 @@ export function DeleteResultDialog({ open, result, onOpenChange }: DeleteResultD
                 <span className="block truncate" title={failure.path}>
                   {failure.path}
                 </span>
-                <span className="text-destructive">{reasonLabel(failure.reason)}</span>
+                <span className="text-foreground">{reasonLabel(failure.reason)}</span>
               </p>
             ))}
           </div>

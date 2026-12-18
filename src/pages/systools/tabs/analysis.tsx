@@ -48,6 +48,7 @@ import {
 import { formatBytes, formatCount } from "@/lib/systools/format";
 import { BrowserToolbar } from "../analysis/browser-toolbar";
 import { CoverageStrip } from "../analysis/coverage-strip";
+import { DeletePreview, type DeletePreviewItem } from "../components/common/delete-preview";
 import { PermanentDeleteDialog } from "../components/common/permanent-delete-dialog";
 import { DeleteResultDialog } from "../analysis/delete-result-dialog";
 import { ExportDialog, type AnalysisExportOptions } from "../analysis/export-dialog";
@@ -91,6 +92,7 @@ export function AnalysisTab() {
   const [remainder, setRemainder] = useState<AnalysisRemainderSelection | null>(null);
   const [deleteTargets, setDeleteTargets] = useState<DirectoryEntryInfo[]>([]);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteResult, setDeleteResult] = useState<AnalysisDeleteBatchResult | null>(null);
 
   const scanTokenRef = useRef(0);
@@ -294,7 +296,10 @@ export function AnalysisTab() {
   // -------------------------------------------------------------------------
 
   const requestDelete = useCallback((entries: DirectoryEntryInfo[]) => {
-    if (entries.length > 0) setDeleteTargets(entries);
+    if (entries.length > 0) {
+      setDeleteError(null);
+      setDeleteTargets(entries);
+    }
   }, []);
 
   const confirmDelete = useCallback(async () => {
@@ -306,6 +311,7 @@ export function AnalysisTab() {
     // publish a scan rooted at the browsed folder before deleting from it.
     const drilled = Boolean(listing?.fromHierarchy);
     setDeleting(true);
+    setDeleteError(null);
 
     try {
       const authority = drilled ? await scanAnalysis(rescanPath, false, scanMode) : result;
@@ -330,7 +336,7 @@ export function AnalysisTab() {
       if (isAnalysisCancellation(error)) {
         toast.info(t("systools.analysis.errors.cancelled"));
       } else {
-        toast.error(t(analysisErrorKey(error)));
+        setDeleteError(t(analysisErrorKey(error)));
       }
     } finally {
       setDeleting(false);
@@ -443,7 +449,15 @@ export function AnalysisTab() {
   const busy = deleting || exporting;
   const showEmptyState = !result && !scanning;
 
-  const deletePreviewEntries = deleteTargets.slice(0, 4);
+  const deletePreviewItems = useMemo<DeletePreviewItem[]>(
+    () =>
+      deleteTargets.map((entry) => ({
+        key: entry.path,
+        path: entry.path,
+        detail: formatBytes(entry.bytes, language),
+      })),
+    [deleteTargets, language]
+  );
   const deleteBytes = deleteTargets.reduce((total, entry) => total + entry.bytes, 0);
   const protectedDeleteCount = deleteTargets.filter(isProtectedEntry).length;
 
@@ -480,7 +494,7 @@ export function AnalysisTab() {
       ) : null}
 
       {errorKey && result ? (
-        <div className="text-destructive flex min-w-0 items-center gap-2 border-b px-3 py-1 text-[11px]">
+        <div className="text-foreground flex min-w-0 items-center gap-2 border-b px-3 py-1 text-[11px]">
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="shrink-0">{t(errorKey)}</span>
           {errorDetail ? (
@@ -513,8 +527,8 @@ export function AnalysisTab() {
             </p>
           </div>
           {errorKey ? (
-            <p className="text-destructive flex items-center gap-1.5 text-xs">
-              <AlertTriangle className="size-3.5" aria-hidden="true" />
+            <p className="text-foreground flex items-center gap-1.5 text-xs">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
               {t(errorKey)}
             </p>
           ) : null}
@@ -570,7 +584,6 @@ export function AnalysisTab() {
                 treemapDepth={treemapDepth}
                 sunburstDepth={sunburstDepth}
                 parentBytes={parentBytes}
-                canGoUp={canGoUp}
                 selectedPath={selectedPath}
                 disabled={scanning || busy}
                 onViewModeChange={setViewMode}
@@ -578,7 +591,6 @@ export function AnalysisTab() {
                 onSunburstDepthChange={setSunburstDepth}
                 onSelect={selectEntry}
                 onNavigate={navigateTo}
-                onGoUp={goUp}
                 onShowRemainder={showRemainder}
                 onOpen={openEntry}
                 onReveal={revealEntry}
@@ -622,27 +634,8 @@ export function AnalysisTab() {
             value: formatBytes(deleteBytes, language),
           },
         ]}
-        preview={
-          <div className="max-h-28 overflow-y-auto rounded-md border px-3 py-1.5 text-[11px]">
-            {deletePreviewEntries.map((entry) => (
-              <p key={entry.path} className="flex items-baseline gap-2 py-0.5">
-                <span className="min-w-0 flex-1 truncate" title={entry.path}>
-                  {entry.name}
-                </span>
-                <span className="text-muted-foreground shrink-0 tabular-nums">
-                  {formatBytes(entry.bytes, language)}
-                </span>
-              </p>
-            ))}
-            {deleteTargets.length > deletePreviewEntries.length ? (
-              <p className="text-muted-foreground py-0.5">
-                {t("systools.analysis.delete.more", {
-                  count: deleteTargets.length - deletePreviewEntries.length,
-                })}
-              </p>
-            ) : null}
-          </div>
-        }
+        preview={<DeletePreview items={deletePreviewItems} />}
+        error={deleteError}
         extraNotice={
           protectedDeleteCount > 0 ? (
             <p className="text-muted-foreground flex items-start gap-2 text-xs">
@@ -661,7 +654,10 @@ export function AnalysisTab() {
         confirmLabel={t("systools.analysis.delete.confirm")}
         confirmDisabled={deleteTargets.length === 0}
         onOpenChange={(next) => {
-          if (!next && !deleting) setDeleteTargets([]);
+          if (!next && !deleting) {
+            setDeleteTargets([]);
+            setDeleteError(null);
+          }
         }}
         onConfirm={() => void confirmDelete()}
       />

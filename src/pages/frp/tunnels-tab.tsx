@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Loader2,
@@ -80,17 +80,31 @@ type TunnelDeleteDialogProps = {
 
 function TunnelDeleteDialog({ tunnel, busy, onOpenChange, onConfirm }: TunnelDeleteDialogProps) {
   const { t } = useAppTranslation();
+  const details = tunnel
+    ? [
+        tunnel.profileName || "—",
+        tunnel.type.toUpperCase(),
+        tunnel.localIp || tunnel.localPort
+          ? formatEndpoint(tunnel.localIp, tunnel.localPort)
+          : null,
+      ].filter((part): part is string => Boolean(part))
+    : [];
 
   return (
     <Dialog open={tunnel !== null} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("frp.tunnels.delete.title")}</DialogTitle>
           <DialogDescription>{t("frp.tunnels.delete.description")}</DialogDescription>
         </DialogHeader>
-        {tunnel && <p className="text-sm font-medium break-all">{tunnel.name}</p>}
-        <DialogFooter>
-          <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
+        {tunnel && (
+          <div className="min-h-0 overflow-y-auto">
+            <p className="text-sm font-medium break-all">{tunnel.name}</p>
+            <p className="text-muted-foreground mt-1 text-xs break-words">{details.join(" · ")}</p>
+          </div>
+        )}
+        <DialogFooter className="shrink-0">
+          <Button variant="ghost" autoFocus disabled={busy} onClick={() => onOpenChange(false)}>
             {t("frp.common.cancel")}
           </Button>
           <Button variant="destructive" disabled={busy} onClick={onConfirm}>
@@ -114,6 +128,12 @@ export function TunnelsTab({ workspace, onOpenServers }: TunnelsTabProps) {
 
   const [serverFilter, setServerFilter] = useState(ALL_SERVERS);
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const resetFilters = () => {
+    setServerFilter(ALL_SERVERS);
+    setQuery("");
+    searchRef.current?.focus();
+  };
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<TunnelView | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TunnelView | null>(null);
@@ -218,9 +238,11 @@ export function TunnelsTab({ workspace, onOpenServers }: TunnelsTabProps) {
         <div className="relative min-w-48 flex-1">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
           <Input
+            ref={searchRef}
             value={query}
             className="pl-8"
             placeholder={t("frp.tunnels.search.placeholder")}
+            aria-label={t("frp.tunnels.search.placeholder")}
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
@@ -267,9 +289,12 @@ export function TunnelsTab({ workspace, onOpenServers }: TunnelsTabProps) {
           </Button>
         </div>
       ) : filtered.length === 0 ? (
-        <p className="text-muted-foreground py-8 text-center text-sm">
-          {t("frp.tunnels.list.noResults")}
-        </p>
+        <div className="border-border text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-center text-sm">
+          <p>{t("frp.tunnels.list.noResults")}</p>
+          <Button size="sm" variant="ghost" onClick={resetFilters}>
+            {t("frp.tunnels.resetFilters")}
+          </Button>
+        </div>
       ) : (
         <>
           <p className="text-muted-foreground text-xs">
@@ -339,7 +364,11 @@ export function TunnelsTab({ workspace, onOpenServers }: TunnelsTabProps) {
                         </div>
                       </td>
                       <td className="px-3 py-2">
-                        <span className="block max-w-40 truncate">
+                        <span
+                          tabIndex={0}
+                          title={tunnel.profileName || profile?.name || "—"}
+                          className="focus-visible:outline-foreground block max-w-40 truncate focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
                           {tunnel.profileName || profile?.name || "—"}
                         </span>
                       </td>
@@ -378,7 +407,7 @@ export function TunnelsTab({ workspace, onOpenServers }: TunnelsTabProps) {
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={t("frp.common.edit")}
+                            aria-label={`${t("frp.common.edit")}: ${tunnel.name}`}
                             title={t("frp.common.edit")}
                             disabled={busy}
                             onClick={() => openEdit(tunnel)}
@@ -388,7 +417,7 @@ export function TunnelsTab({ workspace, onOpenServers }: TunnelsTabProps) {
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={t("frp.common.delete")}
+                            aria-label={`${t("frp.common.delete")}: ${tunnel.name}`}
                             title={t("frp.common.delete")}
                             disabled={busy}
                             onClick={() => setDeleteTarget(tunnel)}

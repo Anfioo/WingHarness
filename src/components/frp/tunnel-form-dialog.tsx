@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Eye, EyeOff, Loader2, Save } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AlertTriangle, Eye, EyeOff, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { frpTunnelCreate, frpTunnelUpdate } from "@/commands/services/frp";
 import {
@@ -173,9 +173,14 @@ export type TunnelFormDialogProps = {
   onSaved: (tunnel: Tunnel) => void;
 };
 
-function FieldError({ message }: { message?: string }) {
+function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
-  return <p className="text-destructive text-xs">{message}</p>;
+  return (
+    <p id={id} role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 break-words">{message}</span>
+    </p>
+  );
 }
 
 /**
@@ -217,6 +222,12 @@ export function TunnelFormDialog({
   const [serverName, setServerName] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!open || Object.keys(errors).length === 0) return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors, open]);
 
   // Reset only when the dialog opens: a workspace refresh while the dialog
   // stands must not wipe what the user is typing.
@@ -375,249 +386,277 @@ export function TunnelFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] flex-col gap-4 overflow-hidden sm:max-w-xl">
+        <DialogHeader className="shrink-0">
           <DialogTitle>
             {editing ? t("frp.tunnelForm.titleEdit") : t("frp.tunnelForm.titleCreate")}
           </DialogTitle>
         </DialogHeader>
 
-        <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="frp-tunnel-profile">{t("frp.tunnelForm.profile")}</Label>
-            <Select
-              value={profileId || undefined}
-              disabled={editing}
-              onValueChange={(value) => setProfileId(value)}
-            >
-              <SelectTrigger id="frp-tunnel-profile" className="w-full">
-                <SelectValue placeholder={t("frp.tunnelForm.profilePlaceholder")} />
-              </SelectTrigger>
-              <SelectContent>
-                {profiles.map((profile) => (
-                  <SelectItem key={profile.id} value={profile.id}>
-                    {profile.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FieldError message={errors.profile} />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="frp-tunnel-name">{t("frp.tunnelForm.name")}</Label>
-            <Input
-              id="frp-tunnel-name"
-              value={name}
-              aria-invalid={errors.name ? true : undefined}
-              onChange={(event) => setName(event.target.value)}
-              autoFocus
-            />
-            <FieldError message={errors.name} />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="frp-tunnel-type">{t("frp.tunnelForm.type")}</Label>
-            <Select
-              value={type}
-              disabled={editing}
-              onValueChange={(value) => {
-                setType(value as TunnelType);
-                setErrors({});
-              }}
-            >
-              <SelectTrigger id="frp-tunnel-type" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TUNNEL_TYPES.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {option.toUpperCase()}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="grid grid-cols-[1fr_7rem] gap-3">
+        <form
+          ref={formRef}
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden"
+          onSubmit={(event) => void submit(event)}
+        >
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="frp-tunnel-local-ip">{localIpLabel}</Label>
-              <Input
-                id="frp-tunnel-local-ip"
-                value={localIp}
-                spellCheck={false}
-                aria-invalid={errors.localIp ? true : undefined}
-                onChange={(event) => setLocalIp(event.target.value)}
-              />
-              <FieldError message={errors.localIp} />
+              <Label htmlFor="frp-tunnel-profile">{t("frp.tunnelForm.profile")}</Label>
+              <Select
+                value={profileId || undefined}
+                disabled={editing}
+                onValueChange={(value) => setProfileId(value)}
+              >
+                <SelectTrigger
+                  id="frp-tunnel-profile"
+                  aria-invalid={errors.profile ? true : undefined}
+                  aria-describedby={errors.profile ? "frp-tunnel-profile-error" : undefined}
+                  className="w-full"
+                >
+                  <SelectValue placeholder={t("frp.tunnelForm.profilePlaceholder")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {profiles.map((profile) => (
+                    <SelectItem key={profile.id} value={profile.id}>
+                      {profile.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldError id="frp-tunnel-profile-error" message={errors.profile} />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="frp-tunnel-local-port">{localPortLabel}</Label>
-              <Input
-                id="frp-tunnel-local-port"
-                value={localPort}
-                inputMode="numeric"
-                aria-invalid={errors.localPort ? true : undefined}
-                onChange={(event) => setLocalPort(event.target.value.replace(/[^0-9]/g, ""))}
-              />
-              <FieldError message={errors.localPort} />
-            </div>
-          </div>
 
-          {isPortType(type) && (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="frp-tunnel-remote-port">{t("frp.tunnelForm.remotePort")}</Label>
+              <Label htmlFor="frp-tunnel-name">{t("frp.tunnelForm.name")}</Label>
               <Input
-                id="frp-tunnel-remote-port"
-                value={remotePort}
-                inputMode="numeric"
-                aria-invalid={errors.remotePort ? true : undefined}
-                onChange={(event) => setRemotePort(event.target.value.replace(/[^0-9]/g, ""))}
+                id="frp-tunnel-name"
+                value={name}
+                aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? "frp-tunnel-name-error" : undefined}
+                onChange={(event) => setName(event.target.value)}
+                autoFocus
               />
-              <FieldError message={errors.remotePort} />
+              <FieldError id="frp-tunnel-name-error" message={errors.name} />
             </div>
-          )}
 
-          {isDomainType(type) && (
-            <>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="frp-tunnel-type">{t("frp.tunnelForm.type")}</Label>
+              <Select
+                value={type}
+                disabled={editing}
+                onValueChange={(value) => {
+                  setType(value as TunnelType);
+                  setErrors({});
+                }}
+              >
+                <SelectTrigger id="frp-tunnel-type" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TUNNEL_TYPES.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {option.toUpperCase()}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_7rem]">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="frp-tunnel-domains">{t("frp.tunnelForm.customDomains")}</Label>
-                <Textarea
-                  id="frp-tunnel-domains"
-                  rows={3}
-                  value={customDomains}
+                <Label htmlFor="frp-tunnel-local-ip">{localIpLabel}</Label>
+                <Input
+                  id="frp-tunnel-local-ip"
+                  value={localIp}
                   spellCheck={false}
-                  aria-invalid={errors.domains ? true : undefined}
-                  onChange={(event) => setCustomDomains(event.target.value)}
+                  aria-invalid={errors.localIp ? true : undefined}
+                  aria-describedby={errors.localIp ? "frp-tunnel-local-ip-error" : undefined}
+                  onChange={(event) => setLocalIp(event.target.value)}
                 />
-                <p className="text-muted-foreground text-xs">{t("frp.tunnelForm.listHint")}</p>
-                <FieldError message={errors.domains} />
+                <FieldError id="frp-tunnel-local-ip-error" message={errors.localIp} />
               </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="frp-tunnel-subdomain">{t("frp.tunnelForm.subdomain")}</Label>
-                  <Input
-                    id="frp-tunnel-subdomain"
-                    value={subdomain}
-                    spellCheck={false}
-                    onChange={(event) => setSubdomain(event.target.value)}
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="frp-tunnel-locations">{t("frp.tunnelForm.locations")}</Label>
-                  <Input
-                    id="frp-tunnel-locations"
-                    value={locations}
-                    spellCheck={false}
-                    onChange={(event) => setLocations(event.target.value)}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          {isSecretType(type) && (
-            <>
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="frp-tunnel-secret">{t("frp.tunnelForm.secretKey")}</Label>
-                  {keepsStoredSecret && <VaultEntryBadge entryId={secretEntry} interactive />}
-                </div>
-                <div className="relative">
-                  <Input
-                    id="frp-tunnel-secret"
-                    type={showSecret ? "text" : "password"}
-                    value={secretKey}
-                    autoComplete="new-password"
-                    className="pr-10"
-                    aria-invalid={errors.secretKey ? true : undefined}
-                    placeholder={keepsStoredSecret ? "••••••" : undefined}
-                    onChange={(event) => setSecretKey(event.target.value)}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="absolute top-1/2 right-1.5 -translate-y-1/2"
-                    aria-label={
-                      keepsStoredSecret && !secretKey
-                        ? t("vault.badge.openHint")
-                        : showSecret
-                          ? t("frp.tunnelForm.hideSecret")
-                          : t("frp.tunnelForm.showSecret")
-                    }
-                    title={
-                      keepsStoredSecret && !secretKey
-                        ? t("vault.badge.openHint")
-                        : showSecret
-                          ? t("frp.tunnelForm.hideSecret")
-                          : t("frp.tunnelForm.showSecret")
-                    }
-                    onClick={() => {
-                      if (keepsStoredSecret && !secretKey) {
-                        void openVaultWindow(secretEntry);
-                        return;
-                      }
-                      setShowSecret((current) => !current);
-                    }}
-                  >
-                    {showSecret ? <EyeOff /> : <Eye />}
-                  </Button>
-                </div>
-                <FieldError message={errors.secretKey} />
-                {keepsStoredSecret && (
-                  <p className="text-muted-foreground text-xs">
-                    {t("frp.tunnelForm.secretKeepHint", {
-                      defaultValue: "In vault; leave blank to keep the stored key.",
-                    })}
-                  </p>
-                )}
+                <Label htmlFor="frp-tunnel-local-port">{localPortLabel}</Label>
+                <Input
+                  id="frp-tunnel-local-port"
+                  value={localPort}
+                  inputMode="numeric"
+                  aria-invalid={errors.localPort ? true : undefined}
+                  aria-describedby={errors.localPort ? "frp-tunnel-local-port-error" : undefined}
+                  onChange={(event) => setLocalPort(event.target.value.replace(/[^0-9]/g, ""))}
+                />
+                <FieldError id="frp-tunnel-local-port-error" message={errors.localPort} />
               </div>
+            </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+            {isPortType(type) && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="frp-tunnel-remote-port">{t("frp.tunnelForm.remotePort")}</Label>
+                <Input
+                  id="frp-tunnel-remote-port"
+                  value={remotePort}
+                  inputMode="numeric"
+                  aria-invalid={errors.remotePort ? true : undefined}
+                  aria-describedby={errors.remotePort ? "frp-tunnel-remote-port-error" : undefined}
+                  onChange={(event) => setRemotePort(event.target.value.replace(/[^0-9]/g, ""))}
+                />
+                <FieldError id="frp-tunnel-remote-port-error" message={errors.remotePort} />
+              </div>
+            )}
+
+            {isDomainType(type) && (
+              <>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="frp-tunnel-role">{t("frp.tunnelForm.role")}</Label>
-                  <Select
-                    value={role}
-                    onValueChange={(value) => {
-                      setRole(value as SecretRole);
-                      setErrors({});
-                    }}
-                  >
-                    <SelectTrigger id="frp-tunnel-role" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="server">{t("frp.tunnelForm.serverRole")}</SelectItem>
-                      <SelectItem value="visitor">{t("frp.tunnelForm.visitorRole")}</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="frp-tunnel-domains">{t("frp.tunnelForm.customDomains")}</Label>
+                  <Textarea
+                    id="frp-tunnel-domains"
+                    rows={3}
+                    value={customDomains}
+                    spellCheck={false}
+                    aria-invalid={errors.domains ? true : undefined}
+                    aria-describedby={
+                      errors.domains
+                        ? "frp-tunnel-domains-hint frp-tunnel-domains-error"
+                        : "frp-tunnel-domains-hint"
+                    }
+                    onChange={(event) => setCustomDomains(event.target.value)}
+                  />
+                  <p id="frp-tunnel-domains-hint" className="text-muted-foreground text-xs">
+                    {t("frp.tunnelForm.listHint")}
+                  </p>
+                  <FieldError id="frp-tunnel-domains-error" message={errors.domains} />
                 </div>
 
-                {role === "visitor" && (
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="frp-tunnel-server-name">{t("frp.tunnelForm.serverName")}</Label>
+                    <Label htmlFor="frp-tunnel-subdomain">{t("frp.tunnelForm.subdomain")}</Label>
                     <Input
-                      id="frp-tunnel-server-name"
-                      value={serverName}
+                      id="frp-tunnel-subdomain"
+                      value={subdomain}
                       spellCheck={false}
-                      aria-invalid={errors.serverName ? true : undefined}
-                      onChange={(event) => setServerName(event.target.value)}
+                      onChange={(event) => setSubdomain(event.target.value)}
                     />
-                    <FieldError message={errors.serverName} />
                   </div>
-                )}
-              </div>
-            </>
-          )}
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="frp-tunnel-locations">{t("frp.tunnelForm.locations")}</Label>
+                    <Input
+                      id="frp-tunnel-locations"
+                      value={locations}
+                      spellCheck={false}
+                      onChange={(event) => setLocations(event.target.value)}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
 
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="frp-tunnel-enabled">{t("frp.tunnelForm.enabled")}</Label>
-            <Switch id="frp-tunnel-enabled" checked={enabled} onCheckedChange={setEnabled} />
+            {isSecretType(type) && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="frp-tunnel-secret">{t("frp.tunnelForm.secretKey")}</Label>
+                    {keepsStoredSecret && <VaultEntryBadge entryId={secretEntry} interactive />}
+                  </div>
+                  <div className="relative">
+                    <Input
+                      id="frp-tunnel-secret"
+                      type={showSecret ? "text" : "password"}
+                      value={secretKey}
+                      autoComplete="new-password"
+                      className="pr-10"
+                      aria-invalid={errors.secretKey ? true : undefined}
+                      aria-describedby={errors.secretKey ? "frp-tunnel-secret-error" : undefined}
+                      placeholder={keepsStoredSecret ? "••••••" : undefined}
+                      onChange={(event) => setSecretKey(event.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="absolute top-1/2 right-1.5 -translate-y-1/2"
+                      aria-label={
+                        keepsStoredSecret && !secretKey
+                          ? t("vault.badge.openHint")
+                          : showSecret
+                            ? t("frp.tunnelForm.hideSecret")
+                            : t("frp.tunnelForm.showSecret")
+                      }
+                      title={
+                        keepsStoredSecret && !secretKey
+                          ? t("vault.badge.openHint")
+                          : showSecret
+                            ? t("frp.tunnelForm.hideSecret")
+                            : t("frp.tunnelForm.showSecret")
+                      }
+                      onClick={() => {
+                        if (keepsStoredSecret && !secretKey) {
+                          void openVaultWindow(secretEntry);
+                          return;
+                        }
+                        setShowSecret((current) => !current);
+                      }}
+                    >
+                      {showSecret ? <EyeOff /> : <Eye />}
+                    </Button>
+                  </div>
+                  <FieldError id="frp-tunnel-secret-error" message={errors.secretKey} />
+                  {keepsStoredSecret && (
+                    <p className="text-muted-foreground text-xs">
+                      {t("frp.tunnelForm.secretKeepHint", {
+                        defaultValue: "In vault; leave blank to keep the stored key.",
+                      })}
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="frp-tunnel-role">{t("frp.tunnelForm.role")}</Label>
+                    <Select
+                      value={role}
+                      onValueChange={(value) => {
+                        setRole(value as SecretRole);
+                        setErrors({});
+                      }}
+                    >
+                      <SelectTrigger id="frp-tunnel-role" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="server">{t("frp.tunnelForm.serverRole")}</SelectItem>
+                        <SelectItem value="visitor">{t("frp.tunnelForm.visitorRole")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {role === "visitor" && (
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="frp-tunnel-server-name">
+                        {t("frp.tunnelForm.serverName")}
+                      </Label>
+                      <Input
+                        id="frp-tunnel-server-name"
+                        value={serverName}
+                        spellCheck={false}
+                        aria-invalid={errors.serverName ? true : undefined}
+                        aria-describedby={
+                          errors.serverName ? "frp-tunnel-server-name-error" : undefined
+                        }
+                        onChange={(event) => setServerName(event.target.value)}
+                      />
+                      <FieldError id="frp-tunnel-server-name-error" message={errors.serverName} />
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="frp-tunnel-enabled">{t("frp.tunnelForm.enabled")}</Label>
+              <Switch id="frp-tunnel-enabled" checked={enabled} onCheckedChange={setEnabled} />
+            </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button
               type="button"
               variant="ghost"

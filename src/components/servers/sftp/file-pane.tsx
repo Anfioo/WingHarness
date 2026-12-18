@@ -1,11 +1,20 @@
 // One pane of the dual-pane view: path bar, toolbar, table, context menu and
 // the small create/rename dialogs. All engine calls are delegated upward.
 
-import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  Check,
   Download,
   Eye,
   EyeOff,
@@ -15,6 +24,7 @@ import {
   FolderPlus,
   Link2,
   Loader2,
+  MoreHorizontal,
   RefreshCw,
   Trash2,
   Upload,
@@ -28,6 +38,13 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -87,7 +104,7 @@ function SortHeader({ label, sortKey, sort, align = "start", onSort }: SortHeade
     <button
       type="button"
       className={cn(
-        "flex min-w-0 items-center gap-1 text-left",
+        "focus-visible:outline-foreground flex min-w-0 items-center gap-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2",
         align === "end" && "justify-end",
         active ? "text-foreground" : "hover:text-foreground"
       )}
@@ -96,11 +113,21 @@ function SortHeader({ label, sortKey, sort, align = "start", onSort }: SortHeade
       <span className="truncate">{label}</span>
       {active &&
         (sort.direction === "asc" ? (
-          <ArrowUp className="size-3 shrink-0" />
+          <ArrowUp className="size-3 shrink-0" aria-hidden="true" />
         ) : (
-          <ArrowDown className="size-3 shrink-0" />
+          <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
         ))}
     </button>
+  );
+}
+
+function FieldError({ id, message }: { id: string; message: string | null }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+      <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 break-words">{message}</span>
+    </p>
   );
 }
 
@@ -154,13 +181,69 @@ export function FilePane({
   const [renameError, setRenameError] = useState<string | null>(null);
   const [renameBusy, setRenameBusy] = useState(false);
 
+  const [focusedPath, setFocusedPath] = useState<string | null>(null);
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const gridHadFocusRef = useRef(false);
+
   const acceptsDrop = dragSource !== null && dragSource !== side;
   const remote = side === "remote";
 
   const columns = useMemo(
-    () => (remote ? "minmax(0,1fr) 88px 148px 104px" : "minmax(0,1fr) 88px 148px"),
+    () =>
+      remote ? "16px minmax(10rem,1fr) 88px 148px 104px" : "16px minmax(10rem,1fr) 88px 148px",
     [remote]
   );
+  // Fixed columns + gaps + padding + the checkbox slot beside the 10rem name.
+  const gridMinWidth = remote ? "calc(10rem + 404px)" : "calc(10rem + 292px)";
+
+  const ariaSort = (key: SortKey): "ascending" | "descending" | "none" =>
+    pane.sort.key === key ? (pane.sort.direction === "asc" ? "ascending" : "descending") : "none";
+
+  const rovingPath = pane.entries.some((entry) => entry.path === focusedPath)
+    ? focusedPath
+    : pane.entries[0]?.path;
+
+  useEffect(() => {
+    setFocusedPath(null);
+  }, [pane.path]);
+
+  // Leaving the grid by opening an empty folder moves focus to the toolbar.
+  useEffect(() => {
+    if (pane.loading || pane.entries.length > 0 || !gridHadFocusRef.current) return;
+    gridHadFocusRef.current = false;
+    toolbarRef.current?.querySelector<HTMLElement>("button:not([disabled])")?.focus();
+  }, [pane.loading, pane.entries.length, pane.path]);
+
+  const focusRow = (path: string) => {
+    setFocusedPath(path);
+    rowRefs.current.get(path)?.focus();
+  };
+
+  const handleRowKeyDown = (
+    event: KeyboardEvent<HTMLDivElement>,
+    entry: SftpEntry,
+    index: number
+  ) => {
+    if (event.target !== event.currentTarget) return;
+    const entries = pane.entries;
+    const move = (target: SftpEntry | undefined) => {
+      if (!target) return;
+      event.preventDefault();
+      focusRow(target.path);
+    };
+    if (event.key === "ArrowDown") move(entries[Math.min(entries.length - 1, index + 1)]);
+    else if (event.key === "ArrowUp") move(entries[Math.max(0, index - 1)]);
+    else if (event.key === "Home") move(entries[0]);
+    else if (event.key === "End") move(entries[entries.length - 1]);
+    else if (event.key === " " || event.key === "Spacebar") {
+      event.preventDefault();
+      pane.selectRow(entry, { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey });
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      openEntry(entry);
+    }
+  };
 
   const dateFormatter = useMemo(
     () =>
@@ -298,7 +381,7 @@ export function FilePane({
     if (initError) {
       return (
         <PaneNotice>
-          <AlertCircle className="text-destructive size-5" />
+          <AlertCircle className="size-5 text-red-600 dark:text-red-400" />
           <p className="max-w-72 break-words">{initError}</p>
           <Button size="xs" variant="outline" onClick={onRetryInit}>
             {t("servers.sftp.retry", { defaultValue: "Retry" })}
@@ -337,7 +420,7 @@ export function FilePane({
     if (pane.error) {
       return (
         <PaneNotice>
-          <AlertCircle className="text-destructive size-5" />
+          <AlertCircle className="size-5 text-red-600 dark:text-red-400" />
           <p className="max-w-72 break-words">{pane.error}</p>
           <Button size="xs" variant="outline" onClick={onRefresh}>
             {t("servers.sftp.retry", { defaultValue: "Retry" })}
@@ -364,91 +447,138 @@ export function FilePane({
     }
 
     return (
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div
+        role="grid"
+        aria-label={
+          remote
+            ? t("servers.sftp.gridRemote", { defaultValue: "Remote files" })
+            : t("servers.sftp.gridLocal", { defaultValue: "Local files" })
+        }
+        aria-multiselectable="true"
+        className="min-h-0 flex-1 overflow-auto"
+      >
         <div
-          className="bg-muted/80 text-muted-foreground border-border sticky top-0 z-10 grid items-center gap-2 border-b px-2 py-1.5 text-xs font-medium"
-          style={{ gridTemplateColumns: columns }}
+          role="presentation"
+          className="flex min-w-0 flex-col"
+          style={{ minWidth: gridMinWidth }}
         >
-          <SortHeader
-            label={t("servers.sftp.column.name", { defaultValue: "Name" })}
-            sortKey="name"
-            sort={pane.sort}
-            onSort={pane.setSort}
-          />
-          <SortHeader
-            label={t("servers.sftp.column.size", { defaultValue: "Size" })}
-            sortKey="size"
-            sort={pane.sort}
-            align="end"
-            onSort={pane.setSort}
-          />
-          <SortHeader
-            label={t("servers.sftp.column.modified", { defaultValue: "Modified" })}
-            sortKey="modifiedAt"
-            sort={pane.sort}
-            onSort={pane.setSort}
-          />
-          {remote && (
-            <span className="truncate">
-              {t("servers.sftp.column.permissions", { defaultValue: "Permissions" })}
-            </span>
-          )}
-        </div>
-
-        {pane.entries.map((entry) => {
-          const selected = pane.selection.has(entry.path);
-          const rowDrop = dropTarget === entry.path && entry.kind === "dir";
-          return (
-            <div
-              key={entry.path}
-              data-sftp-entry
-              draggable
-              title={entry.path}
-              className={cn(
-                "border-border/60 grid h-7 cursor-default items-center gap-2 border-b px-2 text-xs last:border-b-0",
-                selected ? "bg-primary/10" : "hover:bg-accent/60",
-                rowDrop && "ring-primary/60 ring-1 ring-inset"
-              )}
-              style={{ gridTemplateColumns: columns }}
-              onClick={(event) =>
-                pane.selectRow(entry, {
-                  ctrl: event.ctrlKey || event.metaKey,
-                  shift: event.shiftKey,
-                })
-              }
-              onDoubleClick={() => openEntry(entry)}
-              onContextMenu={() => {
-                if (!pane.selection.has(entry.path)) pane.selectOnly(entry);
-                setMenuTarget(entry);
-              }}
-              onDragStart={(event) => handleRowDragStart(event, entry)}
-              onDragEnd={onDragEnd}
-              onDragOver={(event) => {
-                if (!acceptsDrop) return;
-                event.preventDefault();
-                event.stopPropagation();
-                event.dataTransfer.dropEffect = "copy";
-                setDropTarget(entry.kind === "dir" ? entry.path : pane.path);
-              }}
-            >
-              <div className="flex min-w-0 items-center gap-1.5">
-                {iconFor(entry)}
-                <span className="truncate">{entry.name}</span>
-              </div>
-              <span className="text-muted-foreground text-right tabular-nums">
-                {entry.kind === "dir" ? "—" : formatBytes(entry.size, language)}
-              </span>
-              <span className="text-muted-foreground truncate tabular-nums">
-                {formatTimestamp(entry.modifiedAt, dateFormatter)}
-              </span>
-              {remote && (
-                <span className="text-muted-foreground truncate font-mono">
-                  {formatPermissions(entry.permissions)}
-                </span>
-              )}
+          <div
+            role="row"
+            className="bg-muted text-foreground border-border sticky top-0 z-10 grid items-center gap-2 border-b px-2 py-1.5 text-xs font-medium"
+            style={{ gridTemplateColumns: columns }}
+          >
+            <span aria-hidden="true" />
+            <div role="columnheader" aria-sort={ariaSort("name")} className="min-w-0">
+              <SortHeader
+                label={t("servers.sftp.column.name", { defaultValue: "Name" })}
+                sortKey="name"
+                sort={pane.sort}
+                onSort={pane.setSort}
+              />
             </div>
-          );
-        })}
+            <div
+              role="columnheader"
+              aria-sort={ariaSort("size")}
+              className="flex min-w-0 justify-end"
+            >
+              <SortHeader
+                label={t("servers.sftp.column.size", { defaultValue: "Size" })}
+                sortKey="size"
+                sort={pane.sort}
+                align="end"
+                onSort={pane.setSort}
+              />
+            </div>
+            <div role="columnheader" aria-sort={ariaSort("modifiedAt")} className="min-w-0">
+              <SortHeader
+                label={t("servers.sftp.column.modified", { defaultValue: "Modified" })}
+                sortKey="modifiedAt"
+                sort={pane.sort}
+                onSort={pane.setSort}
+              />
+            </div>
+            {remote && (
+              <div role="columnheader" className="min-w-0 truncate">
+                {t("servers.sftp.column.permissions", { defaultValue: "Permissions" })}
+              </div>
+            )}
+          </div>
+
+          {pane.entries.map((entry, index) => {
+            const selected = pane.selection.has(entry.path);
+            const rowDrop = dropTarget === entry.path && entry.kind === "dir";
+            return (
+              <div
+                key={entry.path}
+                ref={(element) => {
+                  if (element) rowRefs.current.set(entry.path, element);
+                  else rowRefs.current.delete(entry.path);
+                }}
+                role="row"
+                aria-selected={selected}
+                tabIndex={entry.path === rovingPath ? 0 : -1}
+                data-sftp-entry
+                draggable
+                title={entry.path}
+                className={cn(
+                  "border-border/60 focus-visible:outline-foreground grid h-7 cursor-default items-center gap-2 border-b px-2 text-xs outline-none last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2",
+                  selected ? "bg-primary/10" : "hover:bg-accent/60",
+                  rowDrop && "ring-primary/60 ring-1 ring-inset"
+                )}
+                style={{ gridTemplateColumns: columns }}
+                onFocus={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  setFocusedPath(entry.path);
+                  gridHadFocusRef.current = true;
+                }}
+                onKeyDown={(event) => handleRowKeyDown(event, entry, index)}
+                onClick={(event) =>
+                  pane.selectRow(entry, {
+                    ctrl: event.ctrlKey || event.metaKey,
+                    shift: event.shiftKey,
+                  })
+                }
+                onDoubleClick={() => openEntry(entry)}
+                onContextMenu={() => {
+                  if (!pane.selection.has(entry.path)) pane.selectOnly(entry);
+                  setMenuTarget(entry);
+                }}
+                onDragStart={(event) => handleRowDragStart(event, entry)}
+                onDragEnd={onDragEnd}
+                onDragOver={(event) => {
+                  if (!acceptsDrop) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  event.dataTransfer.dropEffect = "copy";
+                  setDropTarget(entry.kind === "dir" ? entry.path : pane.path);
+                }}
+              >
+                <span
+                  role="gridcell"
+                  aria-hidden="true"
+                  className="flex size-4 shrink-0 items-center justify-center"
+                >
+                  {selected ? <Check className="text-primary size-3.5" /> : null}
+                </span>
+                <div role="gridcell" className="flex min-w-0 items-center gap-1.5">
+                  {iconFor(entry)}
+                  <span className="truncate">{entry.name}</span>
+                </div>
+                <span role="gridcell" className="text-muted-foreground text-right tabular-nums">
+                  {entry.kind === "dir" ? "—" : formatBytes(entry.size, language)}
+                </span>
+                <span role="gridcell" className="text-muted-foreground truncate tabular-nums">
+                  {formatTimestamp(entry.modifiedAt, dateFormatter)}
+                </span>
+                {remote && (
+                  <span role="gridcell" className="text-muted-foreground truncate font-mono">
+                    {formatPermissions(entry.permissions)}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   })();
@@ -464,13 +594,13 @@ export function FilePane({
       onDrop={handlePaneDrop}
     >
       <div className="flex items-center gap-1.5">
-        <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium tracking-wide uppercase">
+        <span className="bg-muted text-foreground shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium tracking-wide uppercase">
           {t(remote ? "servers.sftp.remote" : "servers.sftp.local")}
         </span>
         <PathBar side={side} path={pane.path} onNavigate={onNavigate} />
       </div>
 
-      <div className="flex items-center gap-0.5">
+      <div ref={toolbarRef} className="flex items-center gap-0.5">
         <Button
           type="button"
           size="icon-xs"
@@ -539,6 +669,65 @@ export function FilePane({
         >
           <Trash2 />
         </Button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              disabled={selectedEntries.length === 0}
+              title={t("servers.sftp.actionsForSelection", {
+                count: selectedEntries.length,
+                defaultValue: "Actions for {{count}} selected",
+              })}
+              aria-label={t("servers.sftp.actionsForSelection", {
+                count: selectedEntries.length,
+                defaultValue: "Actions for {{count}} selected",
+              })}
+            >
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuItem
+              disabled={selectedEntries.length === 0}
+              onSelect={() => {
+                const entry = selectedEntries[0];
+                if (entry) openEntry(entry);
+              }}
+            >
+              {t("servers.action.open")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={selectedEntries.length === 0}
+              onSelect={() => {
+                if (remote) onDownload(selectedEntries);
+                else onUpload(selectedEntries);
+              }}
+            >
+              {remote ? t("servers.sftp.download") : t("servers.sftp.upload")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={selectedEntries.length !== 1}
+              onSelect={() => {
+                const entry = selectedEntries[0];
+                if (entry) openRenameDialog(entry);
+              }}
+            >
+              {t("servers.sftp.rename")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={selectedEntries.length === 0}
+              variant="destructive"
+              onSelect={() => onDelete(selectedEntries)}
+            >
+              {t("servers.sftp.delete")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onRefresh}>{t("servers.sftp.refresh")}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         <span className="flex-1" />
 
@@ -633,9 +822,13 @@ export function FilePane({
             <DialogTitle>{t("servers.sftp.newFolder")}</DialogTitle>
           </DialogHeader>
           <Input
+            id="sftp-folder-name"
             autoFocus
             value={folderName}
             spellCheck={false}
+            aria-label={t("servers.sftp.newFolder")}
+            aria-invalid={folderError ? true : undefined}
+            aria-describedby={folderError ? "sftp-folder-name-error" : undefined}
             placeholder={t("servers.sftp.folderName", { defaultValue: "Folder name" })}
             onChange={(event) => setFolderName(event.target.value)}
             onKeyDown={(event) => {
@@ -645,11 +838,7 @@ export function FilePane({
               }
             }}
           />
-          {folderError && (
-            <p className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-2.5 py-1.5 text-xs break-words">
-              {folderError}
-            </p>
-          )}
+          <FieldError id="sftp-folder-name-error" message={folderError} />
           <DialogFooter>
             <Button variant="ghost" disabled={folderBusy} onClick={() => setFolderOpen(false)}>
               {t("servers.form.cancel")}
@@ -664,17 +853,28 @@ export function FilePane({
 
       <Dialog
         open={renameTarget !== null}
-        onOpenChange={(open) => !renameBusy && !open && setRenameTarget(null)}
+        onOpenChange={(open) => {
+          if (renameBusy || open) return;
+          const previousPath = renameTarget?.path;
+          setRenameTarget(null);
+          if (previousPath) {
+            setFocusedPath(previousPath);
+            requestAnimationFrame(() => rowRefs.current.get(previousPath)?.focus());
+          }
+        }}
       >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("servers.sftp.rename")}</DialogTitle>
           </DialogHeader>
           <Input
+            id="sftp-rename-name"
             autoFocus
             value={renameDraft}
             spellCheck={false}
             aria-label={t("servers.sftp.rename")}
+            aria-invalid={renameError ? true : undefined}
+            aria-describedby={renameError ? "sftp-rename-name-error" : undefined}
             onChange={(event) => setRenameDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
@@ -688,11 +888,7 @@ export function FilePane({
               {basename(renameTarget.path)}
             </p>
           )}
-          {renameError && (
-            <p className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-2.5 py-1.5 text-xs break-words">
-              {renameError}
-            </p>
-          )}
+          <FieldError id="sftp-rename-name-error" message={renameError} />
           <DialogFooter>
             <Button variant="ghost" disabled={renameBusy} onClick={() => setRenameTarget(null)}>
               {t("servers.form.cancel")}

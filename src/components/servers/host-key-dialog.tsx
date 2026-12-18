@@ -147,7 +147,7 @@ export function HostKeyDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {mismatch ? (
-              <ShieldAlert className="text-destructive size-4 shrink-0" />
+              <ShieldAlert className="size-4 shrink-0 text-red-600 dark:text-red-400" />
             ) : (
               <ShieldCheck className="text-primary size-4 shrink-0" />
             )}
@@ -199,7 +199,7 @@ export function HostKeyDialog({
           )}
 
           {error && (
-            <p className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-2.5 py-1.5 text-xs">
+            <p className="border-destructive/30 bg-destructive/5 text-foreground rounded-md border px-2.5 py-1.5 text-xs">
               {error}
             </p>
           )}

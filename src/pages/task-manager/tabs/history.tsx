@@ -6,7 +6,7 @@
 // out at that moment.
 
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { RefreshCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import type { HistoryProcess, ProcessRow } from "@/commands";
 import {
@@ -214,9 +214,11 @@ export function HistoryTab() {
 
         <Button
           variant="outline"
-          size="icon"
+          size="icon-sm"
           className="ml-auto"
           onClick={history.refresh}
+          disabled={history.loading}
+          aria-busy={history.loading || undefined}
           aria-label={t("taskManager.history.actions.refresh")}
         >
           <RefreshCw className={cn("size-4", history.loading && "animate-spin")} />
@@ -226,9 +228,10 @@ export function HistoryTab() {
       {history.error && hasPoints && (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm"
+          className="border-destructive/40 bg-destructive/5 text-foreground flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"
         >
-          {t("taskManager.history.empty.error")}
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 break-words">{t("taskManager.history.empty.error")}</span>
         </div>
       )}
 
@@ -256,7 +259,7 @@ export function HistoryTab() {
             )}
             {emptyKind === "error" && (
               <>
-                <AlertCircle className="text-destructive size-5" />
+                <TriangleAlert className="size-5" aria-hidden />
                 <p className="text-sm font-medium">{t("taskManager.history.empty.error")}</p>
                 <Button variant="outline" size="sm" onClick={history.refresh}>
                   {t("taskManager.history.actions.refresh")}
@@ -379,15 +382,39 @@ export function HistoryTab() {
               <header className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-sm font-semibold">{t("taskManager.history.process.title")}</h2>
                 <span className="text-muted-foreground text-xs tabular-nums">
-                  {history.moment
-                    ? time.moment(history.moment.system.ts)
-                    : history.momentLoading
-                      ? t("taskManager.history.chart.loading")
-                      : ""}
+                  {history.moment ? (
+                    <>
+                      {time.moment(history.moment.system.ts)}
+                      {history.momentLoading && (
+                        <span className="ml-2">{t("taskManager.history.process.updating")}</span>
+                      )}
+                    </>
+                  ) : history.momentLoading ? (
+                    t("taskManager.history.process.loading")
+                  ) : (
+                    ""
+                  )}
                 </span>
               </header>
+              {history.momentError && history.moment !== null && (
+                <div
+                  role="alert"
+                  className="border-destructive/40 bg-destructive/5 text-foreground flex flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 text-xs"
+                >
+                  <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+                  <span className="min-w-0 flex-1 break-words">
+                    {t("taskManager.history.process.loadFailed")}
+                  </span>
+                  <Button variant="outline" size="xs" onClick={history.retryMoment}>
+                    {t("taskManager.actions.refresh")}
+                  </Button>
+                </div>
+              )}
               <HistoryProcessTable
                 rows={history.moment?.processes ?? []}
+                loading={history.momentLoading && history.moment === null}
+                error={history.momentError && history.moment === null}
+                onRetry={history.retryMoment}
                 liveByPid={live.byPid}
                 liveByName={live.byName}
                 onActivate={activate}

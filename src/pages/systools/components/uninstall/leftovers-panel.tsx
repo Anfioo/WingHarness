@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ChevronDown, ChevronRight, Loader2, ScanSearch, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronRight,
+  Loader2,
+  ScanSearch,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Progress } from "@/components/ui/progress";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import {
   LEFTOVERS_PROGRESS_EVENT,
@@ -30,6 +28,9 @@ import {
 } from "@/lib/systools/applications";
 import { formatBytes } from "@/lib/systools/format";
 import { cn } from "@/lib/utils";
+import { DeletePreview, type DeletePreviewItem } from "../common/delete-preview";
+import { PermanentDeleteDialog } from "../common/permanent-delete-dialog";
+import { ProgressMeter } from "../common/progress-meter";
 import { SelectionCheckbox } from "../common/selection-checkbox";
 
 type LeftoverGroupKey = "files" | "settings" | "logs";
@@ -106,6 +107,16 @@ export function LeftoversPanel() {
   );
 
   const selectedBytes = selectedCandidates.reduce((total, candidate) => total + candidate.bytes, 0);
+  const deletePreviewItems = useMemo<DeletePreviewItem[]>(
+    () =>
+      selectedCandidates.map((candidate) => ({
+        key: candidate.candidateId,
+        path: candidate.path,
+        meta: t(`systools.uninstall.leftovers.sources.${candidate.source}`),
+        detail: formatBytes(candidate.bytes, language),
+      })),
+    [selectedCandidates, t, language]
+  );
 
   useEffect(() => {
     const unlisten = listen<ApplicationLeftoverScanProgress>(LEFTOVERS_PROGRESS_EVENT, (event) => {
@@ -339,13 +350,22 @@ export function LeftoversPanel() {
       </div>
 
       {scanning && (
-        <Progress
-          value={scanProgress?.percent ?? 0}
-          className={cn(
-            "h-0.5 rounded-none",
-            (scanProgress?.percent ?? 0) === 0 && "animate-pulse"
-          )}
-        />
+        <>
+          <p className="sr-only" role="status" aria-live="polite">
+            {scanStageLabel()}
+            {cancellingScan ? ` · ${t("systools.uninstall.leftovers.cancelling")}` : ""}
+          </p>
+          <ProgressMeter
+            label={t("systools.uninstall.leftovers.scanningLabel")}
+            percent={scanProgress ? Math.min(100, Math.max(0, scanProgress.percent)) : null}
+            valueText={
+              scanProgress
+                ? `${Math.min(100, Math.max(0, scanProgress.percent))}%`
+                : scanStageLabel()
+            }
+            className="h-0.5 rounded-none"
+          />
+        </>
       )}
 
       {expanded && (
@@ -353,9 +373,10 @@ export function LeftoversPanel() {
           {error && (
             <div
               role="alert"
-              className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-xs"
+              className="border-destructive/40 bg-destructive/10 text-foreground flex items-start gap-2 rounded-md border px-3 py-2 text-xs"
             >
-              {error}
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">{error}</span>
             </div>
           )}
 
@@ -390,7 +411,8 @@ export function LeftoversPanel() {
                   </span>
                 )}
                 {scan.accessLimited && (
-                  <span className="text-destructive">
+                  <span className="text-foreground inline-flex items-center gap-1">
+                    <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
                     {t("systools.uninstall.leftovers.accessLimited")}
                   </span>
                 )}
@@ -555,27 +577,23 @@ export function LeftoversPanel() {
         </div>
       )}
 
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("systools.uninstall.leftovers.confirmTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("systools.uninstall.leftovers.confirmDescription", {
-                count: selectedCandidates.length,
-                bytes: formatBytes(selectedBytes, language),
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setConfirmOpen(false)}>
-              {t("systools.uninstall.actions.cancel")}
-            </Button>
-            <Button variant="destructive" size="sm" onClick={() => void deleteSelected()}>
-              {t("systools.uninstall.leftovers.confirmAction")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PermanentDeleteDialog
+        open={confirmOpen}
+        busy={false}
+        title={t("systools.uninstall.leftovers.confirmTitle")}
+        description={t("systools.uninstall.leftovers.confirmDescription", {
+          count: selectedCandidates.length,
+          bytes: formatBytes(selectedBytes, language),
+        })}
+        preview={<DeletePreview items={deletePreviewItems} />}
+        warning={t("systools.uninstall.leftovers.confirmWarning")}
+        cancelLabel={t("systools.common.cancel")}
+        busyLabel={t("systools.uninstall.leftovers.deleting")}
+        confirmLabel={t("systools.uninstall.leftovers.confirmAction")}
+        confirmDisabled={selectedCandidates.length === 0}
+        onOpenChange={setConfirmOpen}
+        onConfirm={() => void deleteSelected()}
+      />
     </section>
   );
 }

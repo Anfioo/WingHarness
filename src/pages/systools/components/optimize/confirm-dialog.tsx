@@ -26,7 +26,7 @@ export function HighRiskDialog({ open, itemNames, onOpenChange, onConfirm }: Hig
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <div className="flex items-start gap-3">
-            <span className="bg-muted text-destructive flex size-9 shrink-0 items-center justify-center rounded-full">
+            <span className="bg-muted text-foreground flex size-9 shrink-0 items-center justify-center rounded-full">
               <AlertTriangle className="size-4" />
             </span>
             <div className="min-w-0 space-y-1">

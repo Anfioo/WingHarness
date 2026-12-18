@@ -1,10 +1,9 @@
 import { Loader2, ScanSearch, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { AnalysisProgress } from "@/lib/systools/storage";
 import { formatBytes, formatCount } from "@/lib/systools/format";
-import { cn } from "@/lib/utils";
+import { ProgressMeter } from "../components/common/progress-meter";
 
 const STAGE_KEYS: Readonly<Record<string, string>> = {
   analyzing: "systools.analysis.stage.analyzing",
@@ -37,10 +36,24 @@ export function ScanProgress({
   const cancelLabel = cancelling
     ? t("systools.analysis.toolbar.cancelling")
     : t("systools.analysis.toolbar.cancel");
+  const valueText = determinate
+    ? t("systools.analysis.progress.steps", {
+        completed: formatCount(completedSteps, language),
+        total: formatCount(totalSteps, language),
+      })
+    : t("systools.analysis.progress.indeterminate");
 
   if (variant === "strip") {
     return (
-      <div className="shrink-0 border-b px-3 py-1.5" data-slot="analysis-progress-strip">
+      <div
+        className="shrink-0 border-b px-3 py-1.5"
+        data-slot="analysis-progress-strip"
+        aria-busy="true"
+      >
+        <p className="sr-only" role="status" aria-live="polite">
+          {stage}
+          {cancelling ? ` · ${cancelLabel}` : ""}
+        </p>
         <div className="flex min-w-0 items-center gap-2 text-[11px]">
           <Loader2
             className="text-muted-foreground size-3.5 shrink-0 animate-spin"
@@ -73,9 +86,11 @@ export function ScanProgress({
             {cancelLabel}
           </Button>
         </div>
-        <Progress
-          value={determinate ? percent : 0}
-          className={cn("mt-1 h-1", !determinate && "animate-pulse")}
+        <ProgressMeter
+          label={stage}
+          percent={determinate ? percent : null}
+          valueText={valueText}
+          className="mt-1 h-1"
         />
       </div>
     );
@@ -85,8 +100,13 @@ export function ScanProgress({
     <div
       className="flex h-full items-center justify-center px-6 py-8"
       data-slot="analysis-progress"
+      aria-busy="true"
     >
       <div className="w-full max-w-md space-y-4">
+        <p className="sr-only" role="status" aria-live="polite">
+          {stage}
+          {cancelling ? ` · ${cancelLabel}` : ""}
+        </p>
         <div className="flex items-center gap-3">
           <div className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-full">
             <ScanSearch className="text-muted-foreground size-5" aria-hidden="true" />
@@ -114,17 +134,14 @@ export function ScanProgress({
         </div>
 
         <div className="space-y-1">
-          <Progress
-            value={determinate ? percent : 0}
-            className={cn("h-1.5", !determinate && "animate-pulse")}
+          <ProgressMeter
+            label={stage}
+            percent={determinate ? percent : null}
+            valueText={valueText}
+            className="h-1.5"
           />
           <p className="text-muted-foreground text-right text-[10px] tabular-nums">
-            {determinate
-              ? t("systools.analysis.progress.steps", {
-                  completed: formatCount(completedSteps, language),
-                  total: formatCount(totalSteps, language),
-                })
-              : t("systools.analysis.progress.indeterminate")}
+            {determinate ? valueText : t("systools.analysis.progress.indeterminate")}
           </p>
         </div>
 

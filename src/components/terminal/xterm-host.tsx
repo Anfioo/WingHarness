@@ -32,6 +32,12 @@ export type XtermHostProps = {
   scrollback?: number;
   /** Focus the terminal once it is open and visible. */
   autoFocus?: boolean;
+  /**
+   * When the terminal becomes visible again (tab switch), refocus it only if
+   * this is enabled. Callers that manage a keyboard-reachable tab strip keep
+   * focus on the tab and let the user enter the terminal explicitly.
+   */
+  focusOnActivate?: boolean;
   /** Hidden while false; a `display:none` container cannot be measured. */
   active?: boolean;
   /** Paint the current-line highlight band behind the cursor row. */
@@ -73,6 +79,7 @@ export function XtermHost({
   tabStopWidth = 8,
   scrollback = 5000,
   autoFocus = false,
+  focusOnActivate = true,
   active = true,
   highlightCurrentLine = false,
   className,
@@ -91,6 +98,7 @@ export function XtermHost({
   const onResizeRef = useRef(onResize);
   const exposeRef = useRef(expose);
   const autoFocusRef = useRef(autoFocus);
+  const focusOnActivateRef = useRef(focusOnActivate);
   useEffect(() => {
     onDataRef.current = onData;
   }, [onData]);
@@ -103,6 +111,9 @@ export function XtermHost({
   useEffect(() => {
     autoFocusRef.current = autoFocus;
   }, [autoFocus]);
+  useEffect(() => {
+    focusOnActivateRef.current = focusOnActivate;
+  }, [focusOnActivate]);
 
   // Mount: create the terminal once. Everything mutable is applied by the
   // effects below, so the empty dependency list is deliberate.
@@ -218,7 +229,7 @@ export function XtermHost({
     if (!active) return;
     const id = requestAnimationFrame(() => {
       fitRef.current?.fit();
-      if (autoFocusRef.current) termRef.current?.focus();
+      if (autoFocusRef.current && focusOnActivateRef.current) termRef.current?.focus();
     });
     return () => cancelAnimationFrame(id);
   }, [active]);

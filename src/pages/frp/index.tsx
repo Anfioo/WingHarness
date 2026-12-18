@@ -100,8 +100,8 @@ export default function FrpPage() {
       </nav>
 
       {workspace.error && (
-        <div className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-          <AlertTriangle className="size-4 shrink-0" />
+        <div className="border-destructive/40 bg-destructive/5 text-foreground flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
           <span className="min-w-0 flex-1 break-words">{workspace.error}</span>
           <Button
             variant="outline"

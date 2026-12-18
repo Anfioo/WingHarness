@@ -2,7 +2,7 @@
 // header and history charts above the ported detail sections, or a compact
 // hardware overview while nothing is selected. Its left edge resizes it.
 
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import type { ProcessRow } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useTaskManager } from "@/hooks/use-task-manager";
@@ -12,6 +12,7 @@ import { processLabel } from "@/lib/task-manager/process-identity";
 import { latestSample, samplePeak, type ProcessSample } from "@/lib/task-manager/process-history";
 import { Button } from "@/components/ui/button";
 import { formatBytes, formatPercent, formatRate } from "./format";
+import { cn } from "@/lib/utils";
 import type { ProcessActions } from "./process-context-menu";
 import { ProcessDetailsActions, ProcessDetailsBody } from "./process-detail";
 import { ProcessIcon } from "./process-icon";
@@ -157,7 +158,10 @@ export type ProcessDetailPanelProps = {
   actions: ProcessActions;
   samples: readonly (ProcessSample | null)[];
   width: number;
+  maxWidth?: number;
+  narrow?: boolean;
   onWidthChange: (width: number) => void;
+  onBack?: () => void;
   onClose: () => void;
 };
 
@@ -167,21 +171,39 @@ export function ProcessDetailPanel({
   actions,
   samples,
   width,
+  maxWidth,
+  narrow = false,
   onWidthChange,
+  onBack,
   onClose,
 }: ProcessDetailPanelProps) {
   const { t } = useAppTranslation();
 
   return (
-    <div className="relative flex min-h-0 shrink-0" style={{ width }}>
+    <div
+      className={cn("relative flex min-h-0", narrow ? "min-w-0 flex-1" : "shrink-0")}
+      style={narrow ? undefined : { width }}
+    >
       <aside
         role="region"
         aria-label={t("taskManager.details.title")}
-        className="border-border bg-card flex min-h-0 w-full flex-col overflow-hidden rounded-xl border"
+        className="border-border bg-card flex min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-xl border"
       >
         {process ? (
           <>
             <header className="flex items-start gap-3 border-b px-4 py-3">
+              {narrow && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 shrink-0"
+                  title={t("taskManager.details.back")}
+                  onClick={onBack ?? onClose}
+                >
+                  <ChevronLeft />
+                  {t("taskManager.details.back")}
+                </Button>
+              )}
               <ProcessIcon process={process} size={32} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold">{processLabel(process)}</div>
@@ -190,16 +212,18 @@ export function ProcessDetailPanel({
                   {process.company ? ` · ${process.company}` : ""}
                 </div>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-7 shrink-0"
-                title={t("taskManager.details.deselect")}
-                aria-label={t("taskManager.details.deselect")}
-                onClick={onClose}
-              >
-                <X className="size-4" />
-              </Button>
+              {!narrow && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 shrink-0"
+                  title={t("taskManager.details.deselect")}
+                  aria-label={t("taskManager.details.deselect")}
+                  onClick={onClose}
+                >
+                  <X className="size-4" />
+                </Button>
+              )}
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
@@ -210,14 +234,31 @@ export function ProcessDetailPanel({
             <ProcessDetailsActions process={process} actions={actions} />
           </>
         ) : (
-          <ProcessOverview />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex justify-end border-b px-2 py-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 shrink-0"
+                title={t("taskManager.details.deselect")}
+                aria-label={t("taskManager.details.deselect")}
+                onClick={onClose}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+            <ProcessOverview />
+          </div>
         )}
       </aside>
-      <ProcessSplitter
-        width={width}
-        onChange={onWidthChange}
-        label={t("taskManager.details.resize")}
-      />
+      {!narrow && (
+        <ProcessSplitter
+          width={width}
+          max={maxWidth}
+          onChange={onWidthChange}
+          label={t("taskManager.details.resize")}
+        />
+      )}
     </div>
   );
 }

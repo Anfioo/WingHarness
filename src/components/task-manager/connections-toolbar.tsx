@@ -1,12 +1,12 @@
 // The connections toolbar: the filter segments, the search box, the live
 // counts and a manual refresh.
 
-import { RefreshCw, Search, X } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { ConnectionFilter, ConnectionStats } from "@/hooks/use-task-manager-connections";
 import { cn } from "@/lib/utils";
+import { SearchField } from "./search-field";
 
 const FILTERS: ConnectionFilter[] = ["all", "listen", "established", "udp", "pinned"];
 
@@ -53,26 +53,14 @@ export function ConnectionsToolbar({
         ))}
       </div>
 
-      <div className="relative min-w-48 flex-1">
-        <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-        <Input
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-          placeholder={t("taskManager.connections.search.placeholder")}
-          aria-label={t("taskManager.connections.search.aria")}
-          className="pr-8 pl-8"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => onQueryChange("")}
-            aria-label={t("taskManager.connections.search.clear")}
-            className="text-muted-foreground absolute top-1/2 right-2 -translate-y-1/2"
-          >
-            <X className="size-4" />
-          </button>
-        )}
-      </div>
+      <SearchField
+        value={query}
+        onChange={onQueryChange}
+        placeholder={t("taskManager.connections.search.placeholder")}
+        ariaLabel={t("taskManager.connections.search.aria")}
+        clearLabel={t("taskManager.connections.search.clear")}
+        className="min-w-48"
+      />
 
       <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <span>{t("taskManager.connections.summary.listening", { count: stats.listening })}</span>
@@ -88,8 +76,10 @@ export function ConnectionsToolbar({
 
       <Button
         variant="outline"
-        size="icon"
+        size="icon-sm"
         onClick={onRefresh}
+        disabled={loading}
+        aria-busy={loading || undefined}
         aria-label={t("taskManager.actions.refresh")}
       >
         <RefreshCw className={cn("size-4", loading && "animate-spin")} />

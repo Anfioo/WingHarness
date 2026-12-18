@@ -106,7 +106,7 @@ export function SettingsPinnedPorts({
             {ports.map((port) => (
               <span
                 key={port}
-                className="bg-muted inline-flex h-7 items-center gap-1 rounded-md pr-1 pl-2 font-mono text-xs"
+                className="bg-muted inline-flex h-7 items-center gap-0.5 rounded-md pr-0.5 pl-2 font-mono text-xs"
               >
                 {port}
                 <button
@@ -116,7 +116,7 @@ export function SettingsPinnedPorts({
                     onChange(normalizePinnedPorts(ports.filter((value) => value !== port)))
                   }
                   aria-label={t("taskManager.connections.actions.unpin", { port })}
-                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive flex size-5 items-center justify-center rounded transition-colors disabled:opacity-50"
+                  className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-6 items-center justify-center rounded transition-colors disabled:opacity-50"
                 >
                   <X className="size-3" />
                 </button>

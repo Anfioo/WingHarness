@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { Server, X } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw, Server } from "lucide-react";
 import { serverConnectionClose, serverProfilesList } from "@/commands/services/servers";
 import type { ConnectionState, ServerProfile } from "@/commands/services/servers/types";
+import { SessionTabStrip } from "@/components/terminal/session-tab-strip";
 import { TitleBar } from "@/components/title-bar";
+import { Button } from "@/components/ui/button";
 import { VaultUnlockDialog } from "@/components/vault/vault-unlock-dialog";
 import { WindowFrame } from "@/components/window-frame";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -36,6 +38,8 @@ export default function ServerWindow() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [states, setStates] = useState<Record<string, ConnectionState>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadingProfiles, setLoadingProfiles] = useState(true);
+  const [profilesLoaded, setProfilesLoaded] = useState(false);
 
   const openIdsRef = useRef<string[]>([]);
   useEffect(() => {
@@ -46,12 +50,16 @@ export default function ServerWindow() {
   const closingRef = useRef(false);
 
   const loadProfiles = useCallback(async () => {
+    setLoadingProfiles(true);
     try {
       const view = await serverProfilesList();
       setProfiles(Object.fromEntries(view.profiles.map((profile) => [profile.id, profile])));
       setLoadError(null);
+      setProfilesLoaded(true);
     } catch (failure) {
       setLoadError(errorText(failure));
+    } finally {
+      setLoadingProfiles(false);
     }
   }, []);
 
@@ -156,42 +164,34 @@ export default function ServerWindow() {
     >
       <div className="flex min-h-0 flex-1 flex-col">
         {openIds.length > 0 && (
-          <div className="border-border bg-card flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b px-2">
-            {openIds.map((profileId) => {
+          <SessionTabStrip
+            items={openIds.map((profileId) => {
               const state = states[profileId] ?? "idle";
-              return (
-                <div
-                  key={profileId}
-                  className={cn(
-                    "group flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs",
-                    profileId === activeId
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-                  )}
-                  onClick={() => setActiveId(profileId)}
-                >
+              const name = profiles[profileId]?.name ?? profileId;
+              const stateText = t(`servers.connection.${state}`);
+              return {
+                id: profileId,
+                label: name,
+                description: stateText,
+                closeLabel: t("servers.window.closeTab", {
+                  name,
+                  defaultValue: "Close {{name}}",
+                }),
+                controlsId: `server-pane-${profileId}`,
+                leading: (
                   <span
                     className={cn("size-1.5 shrink-0 rounded-full", STATE_DOT[state])}
-                    title={t(`servers.connection.${state}`)}
+                    aria-hidden="true"
+                    title={stateText}
                   />
-                  <span className="max-w-40 truncate">
-                    {profiles[profileId]?.name ?? profileId}
-                  </span>
-                  <button
-                    type="button"
-                    className="hover:bg-foreground/10 rounded p-0.5 opacity-0 group-hover:opacity-100"
-                    aria-label={t("servers.window.closeTab", { defaultValue: "Close tab" })}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      closeProfile(profileId);
-                    }}
-                  >
-                    <X className="size-3" />
-                  </button>
-                </div>
-              );
+                ),
+              };
             })}
-          </div>
+            activeId={activeId}
+            onSelect={setActiveId}
+            onClose={closeProfile}
+            hideAdd
+          />
         )}
 
         {openIds.length === 0 ? (
@@ -207,6 +207,7 @@ export default function ServerWindow() {
               return (
                 <div
                   key={profileId}
+                  id={`server-pane-${profileId}`}
                   className={cn("absolute inset-0", profileId !== activeId && "hidden")}
                 >
                   {profile ? (
@@ -216,9 +217,48 @@ export default function ServerWindow() {
                       onStateChange={handleState}
                     />
                   ) : (
-                    <div className="text-muted-foreground flex h-full items-center justify-center text-xs">
-                      {loadError ??
-                        t("servers.window.loading", { defaultValue: "Loading server…" })}
+                    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+                      {loadError ? (
+                        <AlertTriangle className="size-6 shrink-0" />
+                      ) : loadingProfiles || !profilesLoaded ? (
+                        <Loader2 className="text-muted-foreground size-6 animate-spin" />
+                      ) : (
+                        <Server className="text-muted-foreground size-6" />
+                      )}
+                      <p className="text-foreground max-w-md text-sm font-medium break-words">
+                        {loadError
+                          ? t("servers.window.profileLoadFailed", {
+                              defaultValue: "Could not load this server.",
+                            })
+                          : loadingProfiles || !profilesLoaded
+                            ? t("servers.window.loading", { defaultValue: "Loading server…" })
+                            : t("servers.window.profileMissing", {
+                                defaultValue: "This server no longer exists.",
+                              })}
+                      </p>
+                      {loadError ? (
+                        <p className="text-muted-foreground max-w-md text-xs break-words">
+                          {loadError}
+                        </p>
+                      ) : null}
+                      {!loadingProfiles && (loadError || profilesLoaded) ? (
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={loadingProfiles}
+                            onClick={() => void loadProfiles()}
+                          >
+                            <RefreshCw className={loadingProfiles ? "animate-spin" : undefined} />
+                            {t("servers.window.reload", { defaultValue: "Reload" })}
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => closeProfile(profileId)}>
+                            {t("servers.window.closeTabAction", {
+                              defaultValue: "Close tab",
+                            })}
+                          </Button>
+                        </div>
+                      ) : null}
                     </div>
                   )}
                 </div>

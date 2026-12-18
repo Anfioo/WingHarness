@@ -32,7 +32,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useTaskManager } from "@/hooks/use-task-manager";
-import { procKey, processLabel } from "@/lib/task-manager/process-identity";
+import { applicationKey, procKey, processLabel } from "@/lib/task-manager/process-identity";
 import {
   pushProcessHistory,
   processSamples,
@@ -47,11 +47,17 @@ import {
   type ProcessView,
 } from "@/lib/task-manager/process-sections";
 import { ProcessDetailPanel } from "@/components/task-manager/process-detail-panel";
-import { ProcessTable } from "@/components/task-manager/process-table";
+import { ProcessTable, type ProcessTableHandle } from "@/components/task-manager/process-table";
 import { ProcessToolbar } from "@/components/task-manager/process-toolbar";
 import { ProcessVitals } from "@/components/task-manager/process-vitals";
-import { clampDetailWidth, DETAIL_WIDTH_DEFAULT } from "@/components/task-manager/process-splitter";
+import {
+  clampDetailWidth,
+  DETAIL_WIDTH_DEFAULT,
+  DETAIL_WIDTH_MAX,
+  DETAIL_WIDTH_MIN,
+} from "@/components/task-manager/process-splitter";
 import type { ProcessActions } from "@/components/task-manager/process-context-menu";
+import { cn } from "@/lib/utils";
 
 type PendingAction =
   | { kind: "kill"; process: ProcessRow }
@@ -59,6 +65,9 @@ type PendingAction =
   | { kind: "realtime"; process: ProcessRow };
 
 const SKELETON_ROWS = 10;
+/** The table keeps this much room beside the detail panel before replacing it. */
+const MIN_LIST_WIDTH = 560;
+const SIDE_BY_SIDE_MIN = MIN_LIST_WIDTH + DETAIL_WIDTH_MIN;
 
 function toggleInSet(current: ReadonlySet<string>, key: string): Set<string> {
   const next = new Set(current);
@@ -123,9 +132,15 @@ export function ProcessesTab() {
   const [detailWidth, setDetailWidth] = useState(DETAIL_WIDTH_DEFAULT);
   const [processHistory, setProcessHistory] = useState<ProcessHistory>(() => new Map());
   const [pending, setPending] = useState<PendingAction | null>(null);
+  const [showOverview, setShowOverview] = useState(false);
+  const [revealNotice, setRevealNotice] = useState<{ pid: number; query: string } | null>(null);
+  const [pendingRevealKey, setPendingRevealKey] = useState<string | null>(null);
   const [selfNames, setSelfNames] = useState<ReadonlySet<string>>(
     () => new Set(["wingharness", "wingharness.exe"])
   );
+  const tableRef = useRef<ProcessTableHandle>(null);
+  const splitRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
   // Kept in a ref so the row actions keep one identity across snapshots.
   const processesRef = useRef(processes);
   useLayoutEffect(() => {
@@ -138,6 +153,21 @@ export function ProcessesTab() {
   useLayoutEffect(() => {
     errorRef.current = page.error;
   }, [page.error]);
+
+  // Measure the table/detail area, so the panel can yield when space is tight.
+  useLayoutEffect(() => {
+    const element = splitRef.current;
+    if (!element) return;
+    const update = (width: number) => setContainerWidth(width);
+    const rect = element.getBoundingClientRect();
+    update(rect.width);
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) update(entry.contentRect.width);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   // This app's own executable, so its process is never ended from here.
   useEffect(() => {
@@ -152,16 +182,20 @@ export function ProcessesTab() {
     };
   }, []);
 
+  const showNetwork = snapshot?.processNetwork ?? false;
+  const effectiveSort: ProcessSort =
+    !showNetwork && sort.key === "net" ? DEFAULT_PROCESS_SORT : sort;
+
   const rows = useMemo(
     () =>
       buildProcessRows(processes, {
         view,
-        sort,
+        sort: effectiveSort,
         query: deferredQuery,
         expandedGroups,
         collapsedNodes,
       }),
-    [processes, view, sort, deferredQuery, expandedGroups, collapsedNodes]
+    [processes, view, effectiveSort, deferredQuery, expandedGroups, collapsedNodes]
   );
 
   const selectedProcess = useMemo(
@@ -169,6 +203,12 @@ export function ProcessesTab() {
       selectedKey ? (processes.find((process) => procKey(process) === selectedKey) ?? null) : null,
     [processes, selectedKey]
   );
+
+  // The network column can disappear when the service stops; never sort by a
+  // column that is no longer shown.
+  useEffect(() => {
+    if (!showNetwork && sort.key === "net") setSort(DEFAULT_PROCESS_SORT);
+  }, [showNetwork, sort.key]);
 
   // One point per frame for every running process; the panel charts the
   // selected one. A paused store stops delivering frames, so the window
@@ -186,19 +226,85 @@ export function ProcessesTab() {
 
   // Another tab (connections, history) asked for a PID. Wait for the first
   // frame, then select the newest instance of that PID. A PID that is gone
-  // only clears the request, never the current selection.
+  // clears any stale selection and says so instead of showing old details.
   const { revealPid, clearReveal } = page;
   useEffect(() => {
     if (revealPid === null || processes.length === 0) return;
     const matches = processes.filter((process) => process.pid === revealPid);
-    if (matches.length > 0) {
-      const newest = matches.reduce((best, candidate) =>
-        candidate.createTime > best.createTime ? candidate : best
-      );
-      setSelectedKey(procKey(newest));
+    if (matches.length === 0) {
+      setSelectedKey(null);
+      setPendingRevealKey(null);
+      toast.error(t("taskManager.process.revealExited", { pid: revealPid }));
+      clearReveal();
+      return;
     }
+    const newest = matches.reduce((best, candidate) =>
+      candidate.createTime > best.createTime ? candidate : best
+    );
+    const key = procKey(newest);
+
+    if (query !== "") {
+      setRevealNotice({ pid: revealPid, query });
+      setQuery("");
+    } else {
+      setRevealNotice(null);
+    }
+
+    if (view === "tree") {
+      const byPid = new Map<number, ProcessRow>();
+      for (const process of processes) {
+        if (!byPid.has(process.pid)) byPid.set(process.pid, process);
+      }
+      const ancestors: string[] = [];
+      const seen = new Set<string>();
+      let current: ProcessRow | null = newest;
+      while (current) {
+        const parent = byPid.get(current.ppid);
+        if (!parent || parent.pid === current.pid || parent.createTime > current.createTime) break;
+        const parentKey = procKey(parent);
+        if (seen.has(parentKey)) break;
+        seen.add(parentKey);
+        ancestors.push(parentKey);
+        current = parent;
+      }
+      if (ancestors.length > 0) {
+        setCollapsedNodes((currentKeys) => {
+          const next = new Set(currentKeys);
+          let changed = false;
+          for (const ancestor of ancestors) {
+            if (next.delete(ancestor)) changed = true;
+          }
+          return changed ? next : currentKeys;
+        });
+      }
+    } else if (view === "apps") {
+      const groupKey = applicationKey(newest);
+      setExpandedGroups((currentGroups) => {
+        if (currentGroups.has(groupKey)) return currentGroups;
+        const next = new Set(currentGroups);
+        next.add(groupKey);
+        return next;
+      });
+    }
+
+    setSelectedKey(key);
+    setPendingRevealKey(key);
     clearReveal();
-  }, [revealPid, processes, clearReveal]);
+  }, [revealPid, processes, clearReveal, query, view, t]);
+
+  const revealRowReady =
+    pendingRevealKey !== null &&
+    rows.some((row) => row.key === pendingRevealKey && row.kind === "process");
+
+  // Once the revealed row exists, move the grid focus and scroll to it once.
+  useEffect(() => {
+    if (!pendingRevealKey || !revealRowReady) return;
+    const frame = requestAnimationFrame(() => {
+      tableRef.current?.focusRow(pendingRevealKey);
+      setPendingRevealKey(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingRevealKey, revealRowReady, rows]);
 
   const runAction = useCallback(
     async (action: () => Promise<void>, success: string) => {
@@ -320,6 +426,27 @@ export function ProcessesTab() {
     setSelectedKey(row.key);
   }, []);
 
+  const handleQueryChange = useCallback((next: string) => {
+    setQuery(next);
+    setRevealNotice(null);
+  }, []);
+
+  const restoreFilter = () => {
+    if (!revealNotice) return;
+    setQuery(revealNotice.query);
+    setRevealNotice(null);
+  };
+
+  const closeDetail = useCallback(() => {
+    const closingKey = selectedKey;
+    if (selectedKey !== null) setSelectedKey(null);
+    else setShowOverview(false);
+    requestAnimationFrame(() => {
+      if (closingKey) tableRef.current?.focusRow(closingKey);
+      else tableRef.current?.focusActive();
+    });
+  }, [selectedKey]);
+
   const confirmPending = () => {
     const target = pending;
     setPending(null);
@@ -346,26 +473,56 @@ export function ProcessesTab() {
     );
   };
 
+  const sideBySide = containerWidth === 0 || containerWidth >= SIDE_BY_SIDE_MIN;
+  const maxDetailWidth = sideBySide
+    ? Math.min(DETAIL_WIDTH_MAX, Math.max(DETAIL_WIDTH_MIN, containerWidth - MIN_LIST_WIDTH))
+    : DETAIL_WIDTH_MIN;
+  const panelVisible = selectedProcess !== null || showOverview;
+  const effectiveDetailWidth = Math.min(detailWidth, maxDetailWidth);
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <ProcessVitals />
 
       <ProcessToolbar
+        active={page.activeTab === "processes"}
         query={query}
-        onQueryChange={setQuery}
+        onQueryChange={handleQueryChange}
         view={view}
         onViewChange={setView}
-        sort={sort}
+        sort={effectiveSort}
         onSortChange={setSort}
+        showNetwork={showNetwork}
         paused={paused}
         onTogglePaused={() => setPaused(!paused)}
-        onRefresh={() => void refresh()}
+        onRefresh={refresh}
+        overviewOpen={showOverview}
+        onToggleOverview={() => setShowOverview((current) => !current)}
         processCount={processes.length}
         serviceReady={serviceReady}
       />
 
-      <div className="flex min-h-0 flex-1 gap-2">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {revealNotice && (
+        <div
+          role="status"
+          className="border-border bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs"
+        >
+          <span className="min-w-0 break-words">
+            {t("taskManager.process.revealedNotice", { pid: revealNotice.pid })}
+          </span>
+          <Button variant="outline" size="xs" onClick={restoreFilter}>
+            {t("taskManager.process.restoreFilter")}
+          </Button>
+        </div>
+      )}
+
+      <div ref={splitRef} className="flex min-h-0 flex-1 gap-2">
+        <div
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col",
+            !sideBySide && panelVisible && "hidden"
+          )}
+        >
           {!snapshot && page.loading ? (
             <ProcessSkeleton />
           ) : !snapshot && page.error ? (
@@ -391,17 +548,18 @@ export function ProcessesTab() {
               title={t("taskManager.process.noMatch.title")}
               body={t("taskManager.process.noMatch.body", { query: deferredQuery.trim() })}
               action={
-                <Button variant="outline" size="sm" onClick={() => setQuery("")}>
+                <Button variant="outline" size="sm" onClick={() => handleQueryChange("")}>
                   {t("taskManager.process.search.clear")}
                 </Button>
               }
             />
           ) : (
             <ProcessTable
+              ref={tableRef}
               rows={rows}
               selectedKey={selectedKey}
-              showNetwork={snapshot?.processNetwork ?? false}
-              sort={sort}
+              showNetwork={showNetwork}
+              sort={effectiveSort}
               actions={actions}
               onSortChange={setSort}
               onSelect={selectRow}
@@ -410,33 +568,41 @@ export function ProcessesTab() {
           )}
         </div>
 
-        <ProcessDetailPanel
-          process={selectedProcess}
-          processNetwork={snapshot?.processNetwork ?? false}
-          actions={actions}
-          samples={selectedKey ? processSamples(processHistory, selectedKey) : []}
-          width={detailWidth}
-          onWidthChange={(width) => setDetailWidth(clampDetailWidth(width))}
-          onClose={() => setSelectedKey(null)}
-        />
+        {panelVisible && (
+          <ProcessDetailPanel
+            process={selectedProcess}
+            processNetwork={showNetwork}
+            actions={actions}
+            samples={selectedKey ? processSamples(processHistory, selectedKey) : []}
+            width={effectiveDetailWidth}
+            maxWidth={maxDetailWidth}
+            narrow={!sideBySide}
+            onWidthChange={(width) => setDetailWidth(clampDetailWidth(width, maxDetailWidth))}
+            onBack={closeDetail}
+            onClose={closeDetail}
+          />
+        )}
       </div>
 
       <AlertDialog
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) setPending(null);
+          if (!open) {
+            setPending(null);
+            requestAnimationFrame(() => tableRef.current?.focusActive());
+          }
         }}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
+        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
+          <AlertDialogHeader className="min-h-0 overflow-y-auto">
+            <AlertDialogTitle className="break-words">
               {pending?.kind === "killTree"
                 ? t("taskManager.confirm.treeTitle")
                 : pending?.kind === "realtime"
                   ? t("taskManager.confirm.priorityTitle")
                   : t("taskManager.confirm.killTitle")}
             </AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogDescription className="[overflow-wrap:anywhere] break-words">
               {pending?.kind === "killTree"
                 ? t("taskManager.confirm.treeBody", {
                     name: processLabel(pending.process),

@@ -272,15 +272,15 @@ export function OverviewTab({ workspace, onOpenRuntime, onOpenLogs }: OverviewTa
 
       {failedProfiles.length > 0 && (
         <section className="border-destructive/30 bg-destructive/5 flex flex-col gap-2 rounded-lg border p-3">
-          <h2 className="text-destructive flex items-center gap-1.5 text-sm font-medium">
-            <AlertTriangle className="size-4" />
+          <h2 className="text-foreground flex items-center gap-1.5 text-sm font-medium">
+            <AlertTriangle className="size-4 text-red-600 dark:text-red-400" />
             {t("frp.overview.failedHeading")}
           </h2>
           <ul className="flex flex-col gap-1" role="list">
             {failedProfiles.map((profile) => (
               <li key={profile.id} className="flex items-center gap-2 text-xs">
                 <span className="min-w-0 flex-1 truncate font-medium">{profile.name}</span>
-                <span className="text-destructive/80 line-clamp-1 min-w-0 flex-1 break-words">
+                <span className="text-foreground line-clamp-1 min-w-0 flex-1 break-words">
                   {snapshots[profile.id]?.lastError?.trim() || "—"}
                 </span>
                 <Button

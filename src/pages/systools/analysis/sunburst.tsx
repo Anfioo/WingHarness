@@ -20,12 +20,10 @@ type SunburstProps = {
   listing: AnalysisDirectoryListing;
   hierarchy: ReadonlyMap<string, AnalysisDirectoryNode>;
   depth: number;
-  canGoUp: boolean;
   selectedPath: string | null;
   disabled: boolean;
   onSelect: (entry: DirectoryEntryInfo) => void;
   onNavigate: (path: string) => void;
-  onGoUp: () => void;
   onShowRemainder: (selection: AnalysisRemainderSelection) => void;
   onOpen: (entry: DirectoryEntryInfo) => void;
   onReveal: (entry: DirectoryEntryInfo) => void;
@@ -47,17 +45,15 @@ function shortName(name: string, limit = 16): string {
   return name.length <= limit ? name : `${name.slice(0, Math.max(1, limit - 1))}…`;
 }
 
-/** Hand-written radial view; one ring per level, center click goes up. */
+/** Hand-written radial view; one ring per level, pointer shortcut to the folder list. */
 export function Sunburst({
   listing,
   hierarchy,
   depth,
-  canGoUp,
   selectedPath,
   disabled,
   onSelect,
   onNavigate,
-  onGoUp,
   onShowRemainder,
   onOpen,
   onReveal,
@@ -151,8 +147,8 @@ export function Sunburst({
                   d={sector.pathData}
                   fill={sector.color}
                   fillOpacity={selected ? 0.62 : isHovered ? 0.48 : 0.3}
-                  stroke="var(--background)"
-                  strokeWidth={0.8}
+                  stroke={selected ? "var(--foreground)" : "var(--background)"}
+                  strokeWidth={selected ? 1.5 : 0.8}
                   strokeDasharray={sector.remainder ? "4 3" : undefined}
                   className={interactive ? "cursor-pointer" : undefined}
                   onClick={() => activateSector(sector)}
@@ -182,13 +178,10 @@ export function Sunburst({
             );
           })}
 
-          <g
-            onClick={canGoUp && !disabled ? onGoUp : undefined}
-            className={canGoUp && !disabled ? "cursor-pointer" : undefined}
-            role={canGoUp ? "button" : undefined}
-            aria-label={canGoUp ? t("systools.analysis.back") : undefined}
-          >
-            <title>{canGoUp ? t("systools.analysis.back") : listing.path}</title>
+          <g>
+            <title>
+              {listing.name} · {formatBytes(listing.bytes, language)}
+            </title>
             <circle
               r={SUNBURST_INNER_RADIUS - 2}
               fill="var(--card)"

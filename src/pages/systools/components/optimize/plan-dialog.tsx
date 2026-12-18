@@ -17,8 +17,11 @@ import type {
   SystemSettingsChangeResult,
 } from "@/lib/systools/system-settings";
 
+export type OptimizePlanMode = "apply" | "recovery";
+
 type PlanDialogProps = {
   open: boolean;
+  mode: OptimizePlanMode;
   plan: SystemSettingsChangePlan | null;
   preparing: boolean;
   executing: boolean;
@@ -38,7 +41,10 @@ function targetLabelKey(target: SystemSettingTargetState): string {
 function Notice({ children }: { children: string }) {
   return (
     <div className="border-border bg-muted/40 flex items-start gap-2 rounded-md border px-3 py-2 text-xs">
-      <AlertTriangle className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
+      <AlertTriangle
+        className="text-muted-foreground mt-0.5 size-3.5 shrink-0"
+        aria-hidden="true"
+      />
       <span>{children}</span>
     </div>
   );
@@ -47,6 +53,7 @@ function Notice({ children }: { children: string }) {
 /** Prepared plan review, execution state, and per-setting results. */
 export function PlanDialog({
   open,
+  mode,
   plan,
   preparing,
   executing,
@@ -57,15 +64,48 @@ export function PlanDialog({
   onConfirm,
 }: PlanDialogProps) {
   const { t } = useAppTranslation();
+  const recovery = mode === "recovery";
+  const itemCount = plan?.items.length ?? 0;
 
   const failures = result ? result.items.filter((item) => item.status === "failed") : [];
   const planRequiresElevation = plan ? plan.items.some((item) => item.requiresElevation) : false;
-  const title = result ? t("systools.optimize.result.title") : t("systools.optimize.plan.title");
+
+  const title = result
+    ? t(recovery ? "systools.optimize.result.recoveryTitle" : "systools.optimize.result.title")
+    : executing
+      ? t(recovery ? "systools.optimize.plan.recovering" : "systools.optimize.plan.applying")
+      : recovery
+        ? plan
+          ? t("systools.optimize.plan.recoveryTitle", { count: itemCount })
+          : t("systools.optimize.rollback.title")
+        : t("systools.optimize.plan.title");
+
   const description = result
-    ? t("systools.optimize.result.changed", { count: result.changedCount })
-    : plan
-      ? t("systools.optimize.plan.description", { count: plan.items.length })
-      : t("systools.common.loading");
+    ? recovery
+      ? t("systools.optimize.result.recoveryDescription")
+      : t("systools.optimize.result.changed", { count: result.changedCount })
+    : executing
+      ? t(
+          recovery
+            ? "systools.optimize.plan.recoveringDescription"
+            : "systools.optimize.plan.applyingDescription"
+        )
+      : preparing
+        ? recovery
+          ? t("systools.optimize.plan.recoveryPreparingDescription")
+          : t("systools.common.loading")
+        : plan
+          ? recovery
+            ? t("systools.optimize.plan.recoveryDescription", { count: itemCount })
+            : t("systools.optimize.plan.description", { count: itemCount })
+          : t("systools.common.loading");
+
+  const busyLabel = t(
+    recovery ? "systools.optimize.plan.recovering" : "systools.optimize.plan.applying"
+  );
+  const confirmLabel = t(
+    recovery ? "systools.optimize.plan.recoveryConfirm" : "systools.optimize.plan.confirm"
+  );
 
   return (
     <Dialog
@@ -79,7 +119,7 @@ export function PlanDialog({
         showCloseButton={!preparing && !executing}
         className="flex max-h-[85vh] flex-col sm:max-w-xl"
       >
-        <DialogHeader>
+        <DialogHeader className="shrink-0">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
@@ -88,9 +128,10 @@ export function PlanDialog({
           {error && (
             <div
               role="alert"
-              className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-xs"
+              className="border-destructive/40 bg-destructive/10 text-foreground flex items-start gap-2 rounded-md border px-3 py-2 text-xs"
             >
-              {error}
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">{error}</span>
             </div>
           )}
 
@@ -106,16 +147,15 @@ export function PlanDialog({
           {!preparing && result && (
             <div className="space-y-3">
               <div className="bg-muted/40 grid grid-cols-2 gap-2 rounded-md p-3 text-xs">
-                <p className="font-medium tabular-nums">
-                  {t("systools.optimize.result.changed", { count: result.changedCount })}
+                <p className="text-foreground font-medium tabular-nums">
+                  {t(
+                    recovery
+                      ? "systools.optimize.result.restored"
+                      : "systools.optimize.result.changed",
+                    { count: result.changedCount }
+                  )}
                 </p>
-                <p
-                  className={
-                    result.failedCount > 0
-                      ? "text-destructive font-medium tabular-nums"
-                      : "font-medium tabular-nums"
-                  }
-                >
+                <p className="text-foreground font-medium tabular-nums">
                   {t("systools.optimize.result.failed", { count: result.failedCount })}
                 </p>
               </div>
@@ -135,10 +175,15 @@ export function PlanDialog({
                   {failures.map((item) => (
                     <li
                       key={item.settingId}
-                      className="flex items-center gap-2 px-3 py-1.5 text-xs"
+                      className="flex flex-wrap items-start gap-x-2 gap-y-1 px-3 py-1.5 text-xs"
                     >
-                      <XCircle className="text-destructive size-3.5 shrink-0" />
-                      <span className="min-w-0 flex-1 truncate">{settingName(item.settingId)}</span>
+                      <XCircle
+                        className="text-foreground mt-0.5 size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 basis-48 break-words">
+                        {settingName(item.settingId)}
+                      </span>
                       <span className="text-muted-foreground shrink-0 text-[11px]">
                         {item.failureReason
                           ? t(`systools.optimize.failureReasons.${item.failureReason}`)
@@ -170,28 +215,37 @@ export function PlanDialog({
               ) : (
                 <ul className="divide-y rounded-md border">
                   {plan.items.map((item) => (
-                    <li key={item.settingId} className="flex items-center gap-2 px-3 py-2">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-medium">
+                    <li
+                      key={item.settingId}
+                      className="flex flex-wrap items-start gap-x-2 gap-y-1 px-3 py-2"
+                    >
+                      <div className="min-w-0 flex-1 basis-48">
+                        <p className="text-foreground text-xs font-medium break-words">
                           {settingName(item.settingId)}
                         </p>
                         <p className="text-muted-foreground text-[11px]">
                           {t(`systools.optimize.categories.${item.category}`)}
                         </p>
                       </div>
-                      <Badge variant="outline" className="text-[10px]">
-                        {t(targetLabelKey(item.target))}
-                      </Badge>
-                      {item.requiresRestart && (
+                      <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1">
                         <Badge variant="outline" className="text-[10px]">
-                          {t("systools.optimize.badges.requiresRestart")}
+                          {t(
+                            recovery
+                              ? "systools.optimize.plan.recordedTarget"
+                              : targetLabelKey(item.target)
+                          )}
                         </Badge>
-                      )}
-                      {item.requiresElevation && (
-                        <Badge variant="outline" className="text-[10px]">
-                          {t("systools.optimize.badges.requiresElevation")}
-                        </Badge>
-                      )}
+                        {item.requiresRestart && (
+                          <Badge variant="outline" className="text-[10px]">
+                            {t("systools.optimize.badges.requiresRestart")}
+                          </Badge>
+                        )}
+                        {item.requiresElevation && (
+                          <Badge variant="outline" className="text-[10px]">
+                            {t("systools.optimize.badges.requiresElevation")}
+                          </Badge>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -205,7 +259,7 @@ export function PlanDialog({
                   <ul className="text-muted-foreground space-y-1 text-[11px]">
                     {plan.skippedItems.map((item) => (
                       <li key={item.settingId} className="flex items-start gap-2">
-                        <span className="min-w-0 flex-1 truncate">
+                        <span className="text-foreground min-w-0 flex-1 break-words">
                           {settingName(item.settingId)}
                         </span>
                         <span className="shrink-0 text-right">
@@ -220,14 +274,14 @@ export function PlanDialog({
           )}
 
           {executing && (
-            <div className="flex items-center gap-2 text-xs">
-              <Loader2 className="size-4 animate-spin" />
-              <span className="text-muted-foreground">{t("systools.common.loading")}</span>
+            <div className="flex items-center gap-2 text-xs" aria-busy="true">
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              <span className="text-muted-foreground">{busyLabel}</span>
             </div>
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           {result ? (
             <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
               {t("systools.optimize.detail.close")}
@@ -248,7 +302,7 @@ export function PlanDialog({
                 disabled={preparing || executing || !plan || plan.items.length === 0}
               >
                 {executing ? <Loader2 className="size-4 animate-spin" /> : null}
-                {executing ? t("systools.common.loading") : t("systools.optimize.plan.confirm")}
+                {executing ? busyLabel : confirmLabel}
               </Button>
             </>
           )}

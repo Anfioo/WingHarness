@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, FolderTree, RefreshCw, SquareTerminal, Unplug } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  FolderTree,
+  RefreshCw,
+  SquareTerminal,
+  Unplug,
+} from "lucide-react";
 import {
   serverErrorCode,
   type ConnectionState,
@@ -21,14 +28,14 @@ const STATE_DOT: Record<ConnectionState, string> = {
   idle: "bg-muted-foreground/50",
   connecting: "bg-amber-500 animate-pulse",
   ready: "bg-emerald-500",
-  failed: "bg-destructive",
+  failed: "bg-red-600 dark:bg-red-400",
 };
 
 const STATE_TEXT: Record<ConnectionState, string> = {
   idle: "text-muted-foreground",
   connecting: "text-amber-600 dark:text-amber-400",
   ready: "text-emerald-600 dark:text-emerald-400",
-  failed: "text-destructive",
+  failed: "text-red-600 dark:text-red-400",
 };
 
 export type ServerTabProps = {
@@ -102,24 +109,61 @@ export function ServerTab({ profile, active, onStateChange }: ServerTabProps) {
   };
 
   const errorCode = error === null ? null : serverErrorCode(error);
+  const endpoint = formatEndpoint(profile.host, profile.port, profile.username);
+  const portIndex = endpoint.lastIndexOf(":");
+  const endpointHead = portIndex > 0 ? endpoint.slice(0, portIndex) : endpoint;
+  const endpointPort = portIndex > 0 ? endpoint.slice(portIndex) : "";
+  const views: {
+    id: "terminal" | "sftp" | "metrics";
+    label: string;
+    icon: ReactNode;
+    open: () => void;
+  }[] = [
+    {
+      id: "terminal",
+      label: t("servers.window.tab.terminal"),
+      icon: <SquareTerminal className="size-3" />,
+      open: () => setView("terminal"),
+    },
+    {
+      id: "sftp",
+      label: t("servers.window.tab.sftp"),
+      icon: <FolderTree className="size-3" />,
+      open: openSftp,
+    },
+    {
+      id: "metrics",
+      label: t("servers.window.tab.metrics"),
+      icon: <Activity className="size-3" />,
+      open: openMetrics,
+    },
+  ];
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="border-border flex h-9 shrink-0 items-center gap-2 border-b px-3">
-        <span className="text-muted-foreground shrink-0 font-mono text-xs">
-          {formatEndpoint(profile.host, profile.port, profile.username)}
-        </span>
-        <span
-          className={cn(
-            "inline-flex shrink-0 items-center gap-1 text-[11px] font-medium",
-            STATE_TEXT[state]
-          )}
-        >
-          <span className={cn("size-1.5 rounded-full", STATE_DOT[state])} />
-          {t(`servers.connection.${state}`)}
-        </span>
+      <header className="border-border flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1.5">
+        <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+          <span
+            tabIndex={0}
+            title={endpoint}
+            aria-label={endpoint}
+            className="text-muted-foreground focus-visible:outline-foreground flex min-w-0 flex-1 items-baseline font-mono text-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <span className="min-w-0 truncate">{endpointHead}</span>
+            <span className="shrink-0">{endpointPort}</span>
+          </span>
+          <span
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1 text-xs font-medium",
+              STATE_TEXT[state]
+            )}
+          >
+            <span className={cn("size-1.5 rounded-full", STATE_DOT[state])} aria-hidden="true" />
+            {t(`servers.connection.${state}`)}
+          </span>
+        </div>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
           <Button
             variant="ghost"
             size="sm"
@@ -134,54 +178,33 @@ export function ServerTab({ profile, active, onStateChange }: ServerTabProps) {
             {t("servers.window.reconnect")}
           </Button>
 
-          <div className="bg-muted ml-1 flex items-center rounded-md p-0.5">
-            <button
-              type="button"
-              className={cn(
-                "flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors",
-                view === "terminal"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-              onClick={() => setView("terminal")}
-            >
-              <SquareTerminal className="size-3" />
-              {t("servers.window.tab.terminal")}
-            </button>
-            <button
-              type="button"
-              className={cn(
-                "flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors",
-                view === "sftp"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-              onClick={openSftp}
-            >
-              <FolderTree className="size-3" />
-              {t("servers.window.tab.sftp")}
-            </button>
-            <button
-              type="button"
-              className={cn(
-                "flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors",
-                view === "metrics"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-              onClick={openMetrics}
-            >
-              <Activity className="size-3" />
-              {t("servers.window.tab.metrics")}
-            </button>
+          <div className="bg-muted ml-1 flex items-center rounded-md p-0.5" role="group">
+            {views.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={view === item.id}
+                className={cn(
+                  "focus-visible:outline-foreground flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2",
+                  view === item.id
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+                onClick={item.open}
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            ))}
           </div>
         </div>
       </header>
 
       {error !== null && (
-        <div className="border-destructive/30 bg-destructive/5 text-destructive flex shrink-0 items-start gap-2 border-b px-3 py-1.5 text-xs">
+        <div className="border-border bg-card text-foreground flex shrink-0 items-start gap-2 border-b px-3 py-1.5 text-xs">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           {errorCode && <span className="shrink-0 font-mono">{errorCode}</span>}
-          <span className="min-w-0 flex-1 break-all">{describe(error)}</span>
+          <span className="min-w-0 flex-1 break-words">{describe(error)}</span>
         </div>
       )}
 

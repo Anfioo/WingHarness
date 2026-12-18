@@ -245,7 +245,10 @@ export function PerformanceDeviceList({
             <span className="truncate text-[13px] font-semibold" title={device.title}>
               {device.title}
             </span>
-            <span className="text-muted-foreground truncate text-[12px] tabular-nums">
+            <span
+              className="text-muted-foreground truncate text-[12px] tabular-nums"
+              title={device.subtitle}
+            >
               {device.subtitle}
             </span>
           </span>

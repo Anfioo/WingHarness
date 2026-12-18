@@ -28,11 +28,16 @@ export function PerformanceDetailHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-      <h2 className="shrink-0 text-[26px] font-semibold tracking-tight">{title}</h2>
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
+    <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+      <h2 className="max-w-full min-w-0 text-[26px] leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] break-words">
+        {title}
+      </h2>
+      <div className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-3">
         {model && (
-          <p className="text-muted-foreground min-w-0 truncate text-[15px]" title={model}>
+          <p
+            className="text-muted-foreground max-w-full min-w-0 text-[15px] [overflow-wrap:anywhere] break-words select-text"
+            title={model}
+          >
             {model}
           </p>
         )}
@@ -112,7 +117,9 @@ export function PerformanceSpec({ label, children }: { label: string; children: 
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-3">
       <dt className="text-muted-foreground shrink-0">{label}</dt>
-      <dd className="min-w-0 truncate text-right tabular-nums">{children}</dd>
+      <dd className="min-w-0 text-right [overflow-wrap:anywhere] tabular-nums select-text">
+        {children}
+      </dd>
     </div>
   );
 }

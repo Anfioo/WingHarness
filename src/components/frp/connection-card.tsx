@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import { Loader2, Play, RotateCw, Square } from "lucide-react";
+import { AlertTriangle, Loader2, Play, RotateCw, Square } from "lucide-react";
 import type { ConnectionSnapshot, FrpProfile } from "@/commands/services/frp/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,7 @@ export function ConnectionCard({
   const failed = state === "failed";
   const onlineTunnels = snapshot?.tunnelStates.filter((tunnel) => tunnel.state === "online").length;
   const lastError = snapshot?.lastError?.trim();
+  const endpoint = formatEndpoint(profile.serverAddr, profile.serverPort);
 
   const stopPropagation = (event: MouseEvent) => event.stopPropagation();
 
@@ -51,27 +52,30 @@ export function ConnectionCard({
       className="border-border bg-card hover:border-ring/40 hover:bg-accent/30 flex flex-col gap-2 rounded-lg border p-3 transition-colors"
       onClick={onOpen}
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <button
-          type="button"
-          className="text-foreground min-w-0 truncate text-sm font-medium hover:underline"
-          onClick={(event) => {
-            stopPropagation(event);
-            onOpen();
-          }}
-        >
-          {profile.name}
-        </button>
-        <StateBadge state={state} />
-        {needsRestart && (
-          <Badge
-            variant="outline"
-            className="border-amber-500/40 text-amber-700 dark:text-amber-400"
+      <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
+        <div className="flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-2 gap-y-1">
+          <button
+            type="button"
+            className="text-foreground focus-visible:outline-foreground line-clamp-2 max-w-full min-w-0 text-left text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2"
+            title={profile.name}
+            onClick={(event) => {
+              stopPropagation(event);
+              onOpen();
+            }}
           >
-            {t("frp.servers.badgeRestart")}
-          </Badge>
-        )}
-        <span className="ml-auto flex shrink-0 items-center gap-1" onClick={stopPropagation}>
+            {profile.name}
+          </button>
+          <StateBadge state={state} />
+          {needsRestart && (
+            <Badge
+              variant="outline"
+              className="border-amber-500/40 text-amber-700 dark:text-amber-400"
+            >
+              {t("frp.servers.badgeRestart")}
+            </Badge>
+          )}
+        </div>
+        <span className="flex shrink-0 flex-wrap items-center gap-1" onClick={stopPropagation}>
           {active ? (
             <>
               {needsRestart && (
@@ -106,10 +110,14 @@ export function ConnectionCard({
       </div>
 
       <div className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        <span className="truncate font-mono">
-          {formatEndpoint(profile.serverAddr, profile.serverPort)}
+        <span
+          tabIndex={0}
+          title={endpoint}
+          aria-label={endpoint}
+          className="text-muted-foreground focus-visible:outline-foreground max-w-full truncate font-mono focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {endpoint}
         </span>
-        <span className="text-muted-foreground/60">·</span>
         <span>
           {t("frp.overview.pid")}: <span className="tabular-nums">{snapshot?.pid ?? "—"}</span>
         </span>
@@ -129,7 +137,10 @@ export function ConnectionCard({
       </div>
 
       {lastError && (
-        <p className="text-destructive line-clamp-2 text-xs break-words">{lastError}</p>
+        <p className="text-foreground flex items-start gap-1.5 text-xs break-words">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{lastError}</span>
+        </p>
       )}
     </div>
   );

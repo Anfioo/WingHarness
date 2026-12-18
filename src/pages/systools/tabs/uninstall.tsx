@@ -13,10 +13,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Progress } from "@/components/ui/progress";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { cn } from "@/lib/utils";
 import {
   APPLICATION_ICON_BATCH_SIZE,
   UNINSTALL_EXECUTION_PROGRESS_EVENT,
@@ -49,6 +47,7 @@ import {
   type ApplicationUninstallScanResult,
 } from "@/lib/systools/applications";
 import { formatBytes } from "@/lib/systools/format";
+import { ProgressMeter } from "../components/common/progress-meter";
 import { ApplicationIcon } from "../components/uninstall/application-icon";
 import { ApplicationList } from "../components/uninstall/application-list";
 import { LeftoversPanel } from "../components/uninstall/leftovers-panel";
@@ -92,27 +91,41 @@ function ScanningView({
   cancelling: boolean;
 }) {
   const { t } = useAppTranslation();
-  const percent = progress?.percent ?? 0;
+  const knownPercent = progress ? Math.min(100, Math.max(0, progress.percent)) : null;
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" aria-busy="true">
+      <p className="sr-only" role="status" aria-live="polite">
+        {t("systools.uninstall.scanning.title")} · {stage}
+        {cancelling ? ` · ${t("systools.uninstall.scanning.cancelling")}` : ""}
+      </p>
       <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Loader2 className="size-4 animate-spin" />
+        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         <span className="text-sm font-medium">{t("systools.uninstall.scanning.title")}</span>
         <span className="text-muted-foreground truncate text-xs">{stage}</span>
-        <span className="text-muted-foreground ml-auto shrink-0 text-xs tabular-nums">
-          {percent}%
-        </span>
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={cancelling}>
+        {knownPercent !== null ? (
+          <span className="text-muted-foreground ml-auto shrink-0 text-xs tabular-nums">
+            {knownPercent}%
+          </span>
+        ) : null}
+        <Button
+          variant="ghost"
+          size="sm"
+          className={knownPercent === null ? "ml-auto" : undefined}
+          onClick={onCancel}
+          disabled={cancelling}
+        >
           {cancelling
             ? t("systools.uninstall.scanning.cancelling")
             : t("systools.uninstall.actions.cancel")}
         </Button>
       </div>
-      <Progress
-        value={percent}
-        className={cn("h-0.5 rounded-none", percent === 0 && "animate-pulse")}
+      <ProgressMeter
+        label={t("systools.uninstall.scanning.title")}
+        percent={knownPercent}
+        valueText={knownPercent !== null ? `${knownPercent}%` : stage}
+        className="h-0.5 rounded-none"
       />
-      <div className="space-y-2 p-3" aria-busy="true">
+      <div className="space-y-2 p-3">
         <p className="text-muted-foreground text-xs">
           {t("systools.uninstall.scanning.description")}
         </p>
@@ -530,8 +543,9 @@ export function UninstallTab() {
           </p>
         </div>
         {scanError && (
-          <p role="alert" className="text-destructive text-xs">
-            {scanError}
+          <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span>{scanError}</span>
           </p>
         )}
         <Button size="sm" onClick={() => void runScan()}>
@@ -568,15 +582,24 @@ export function UninstallTab() {
         />
 
         {scanRunning && (
-          <div className="bg-muted/40 mx-3 mt-2 overflow-hidden rounded-md text-xs">
+          <div
+            className="bg-muted/40 mx-3 mt-2 overflow-hidden rounded-md text-xs"
+            aria-busy="true"
+          >
+            <p className="sr-only" role="status" aria-live="polite">
+              {t("systools.uninstall.scanning.title")} · {scanStageLabel()}
+              {cancellingScan ? ` · ${t("systools.uninstall.scanning.cancelling")}` : ""}
+            </p>
             <div className="flex items-center gap-2 px-3 py-1.5">
-              <Loader2 className="size-3.5 shrink-0 animate-spin" />
+              <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">
                 {t("systools.uninstall.scanning.title")} · {scanStageLabel()}
               </span>
-              <span className="text-muted-foreground shrink-0 tabular-nums">
-                {scanProgress?.percent ?? 0}%
-              </span>
+              {scanProgress ? (
+                <span className="text-muted-foreground shrink-0 tabular-nums">
+                  {Math.min(100, Math.max(0, scanProgress.percent))}%
+                </span>
+              ) : null}
               <Button
                 variant="ghost"
                 size="xs"
@@ -588,15 +611,25 @@ export function UninstallTab() {
                   : t("systools.uninstall.actions.cancel")}
               </Button>
             </div>
-            <Progress value={scanProgress?.percent ?? 0} className="h-0.5 rounded-none" />
+            <ProgressMeter
+              label={t("systools.uninstall.scanning.title")}
+              percent={scanProgress ? Math.min(100, Math.max(0, scanProgress.percent)) : null}
+              valueText={
+                scanProgress
+                  ? `${Math.min(100, Math.max(0, scanProgress.percent))}%`
+                  : scanStageLabel()
+              }
+              className="h-0.5 rounded-none"
+            />
           </div>
         )}
 
         {scanError && (
           <div
             role="alert"
-            className="border-destructive/40 bg-destructive/10 text-destructive mx-3 mt-2 flex items-center gap-2 rounded-md border px-3 py-2 text-xs"
+            className="border-destructive/40 bg-destructive/10 text-foreground mx-3 mt-2 flex items-center gap-2 rounded-md border px-3 py-2 text-xs"
           >
+            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">{scanError}</span>
             <Button variant="ghost" size="xs" onClick={() => void runScan()}>
               {t("systools.common.retry")}
@@ -720,8 +753,8 @@ export function UninstallTab() {
                     className="size-10"
                   />
                   <div className="min-w-0">
-                    <SheetTitle className="truncate">{detailsCandidate.name}</SheetTitle>
-                    <SheetDescription className="truncate">
+                    <SheetTitle className="break-words">{detailsCandidate.name}</SheetTitle>
+                    <SheetDescription className="break-words">
                       {detailsCandidate.publisher ?? detailsCandidate.primaryIdentifier}
                       {detailsCandidate.version
                         ? ` · ${t("systools.uninstall.columns.version", {
@@ -793,8 +826,8 @@ export function UninstallTab() {
                 </section>
 
                 {detailsCandidate.uninstallDiagnostic && (
-                  <div className="border-destructive/40 bg-destructive/10 text-destructive flex items-start gap-2 rounded-md border px-3 py-2 text-xs">
-                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                  <div className="border-destructive/40 bg-destructive/10 text-foreground flex items-start gap-2 rounded-md border px-3 py-2 text-xs">
+                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                     <span>
                       {t(`systools.uninstall.diagnostics.${detailsCandidate.uninstallDiagnostic}`)}
                     </span>

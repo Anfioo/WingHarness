@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Eye, EyeOff, Loader2, Save, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AlertTriangle, Eye, EyeOff, Loader2, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { frpProfileCreate, frpProfileUpdate } from "@/commands/services/frp";
 import {
@@ -86,9 +86,14 @@ export type ServerFormDialogProps = {
   onSaved: (profile: FrpProfile) => void;
 };
 
-function FieldError({ message }: { message?: string }) {
+function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
-  return <p className="text-destructive text-xs">{message}</p>;
+  return (
+    <p id={id} role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 break-words">{message}</span>
+    </p>
+  );
 }
 
 /**
@@ -122,6 +127,12 @@ export function ServerFormDialog({
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!open || Object.keys(errors).length === 0) return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors, open]);
 
   // Reset only when the dialog opens: a workspace refresh while the dialog
   // stands must not wipe what the user is typing.
@@ -236,196 +247,213 @@ export function ServerFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] flex-col gap-4 overflow-hidden sm:max-w-xl">
+        <DialogHeader className="shrink-0">
           <DialogTitle>
             {editing ? t("frp.serverForm.titleEdit") : t("frp.serverForm.titleCreate")}
           </DialogTitle>
         </DialogHeader>
 
-        <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="frp-profile-name">{t("frp.serverForm.name")}</Label>
-            <Input
-              id="frp-profile-name"
-              value={name}
-              aria-invalid={errors.name ? true : undefined}
-              onChange={(event) => setName(event.target.value)}
-              autoFocus
-            />
-            <FieldError message={errors.name} />
-          </div>
-
-          <div className="grid grid-cols-[1fr_7rem] gap-3">
+        <form
+          ref={formRef}
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden"
+          onSubmit={(event) => void submit(event)}
+        >
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="frp-profile-addr">{t("frp.serverForm.serverAddr")}</Label>
+              <Label htmlFor="frp-profile-name">{t("frp.serverForm.name")}</Label>
               <Input
-                id="frp-profile-addr"
-                value={serverAddr}
-                aria-invalid={errors.serverAddr ? true : undefined}
-                onChange={(event) => setServerAddr(event.target.value)}
-                placeholder="frps.example.com"
-                spellCheck={false}
+                id="frp-profile-name"
+                value={name}
+                aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? "frp-profile-name-error" : undefined}
+                onChange={(event) => setName(event.target.value)}
+                autoFocus
               />
-              <FieldError message={errors.serverAddr} />
+              <FieldError id="frp-profile-name-error" message={errors.name} />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="frp-profile-port">{t("frp.serverForm.serverPort")}</Label>
-              <Input
-                id="frp-profile-port"
-                value={serverPort}
-                inputMode="numeric"
-                aria-invalid={errors.serverPort ? true : undefined}
-                onChange={(event) => setServerPort(event.target.value.replace(/[^0-9]/g, ""))}
-              />
-              <FieldError message={errors.serverPort} />
-            </div>
-          </div>
 
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Label htmlFor="frp-profile-token">{t("frp.serverForm.token")}</Label>
-                {hasToken && <VaultEntryBadge entryId={tokenEntry} interactive />}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_7rem]">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="frp-profile-addr">{t("frp.serverForm.serverAddr")}</Label>
+                <Input
+                  id="frp-profile-addr"
+                  value={serverAddr}
+                  aria-invalid={errors.serverAddr ? true : undefined}
+                  aria-describedby={errors.serverAddr ? "frp-profile-addr-error" : undefined}
+                  onChange={(event) => setServerAddr(event.target.value)}
+                  placeholder="frps.example.com"
+                  spellCheck={false}
+                />
+                <FieldError id="frp-profile-addr-error" message={errors.serverAddr} />
               </div>
-              {hasToken && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="frp-profile-port">{t("frp.serverForm.serverPort")}</Label>
+                <Input
+                  id="frp-profile-port"
+                  value={serverPort}
+                  inputMode="numeric"
+                  aria-invalid={errors.serverPort ? true : undefined}
+                  aria-describedby={errors.serverPort ? "frp-profile-port-error" : undefined}
+                  onChange={(event) => setServerPort(event.target.value.replace(/[^0-9]/g, ""))}
+                />
+                <FieldError id="frp-profile-port-error" message={errors.serverPort} />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="frp-profile-token">{t("frp.serverForm.token")}</Label>
+                  {hasToken && <VaultEntryBadge entryId={tokenEntry} interactive />}
+                </div>
+                {hasToken && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    disabled={busy}
+                    onClick={() => {
+                      setClearedToken(true);
+                      setToken("");
+                      setShowToken(false);
+                    }}
+                  >
+                    <Trash2 />
+                    {t("frp.serverForm.clearToken", { defaultValue: "Clear token" })}
+                  </Button>
+                )}
+              </div>
+              <div className="relative">
+                <Input
+                  id="frp-profile-token"
+                  type={showToken ? "text" : "password"}
+                  value={token}
+                  autoComplete="new-password"
+                  className="pr-10"
+                  aria-invalid={errors.token ? true : undefined}
+                  aria-describedby={errors.token ? "frp-profile-token-error" : undefined}
+                  placeholder={hasToken ? "••••••" : undefined}
+                  onChange={(event) => setToken(event.target.value)}
+                />
                 <Button
                   type="button"
                   variant="ghost"
-                  size="xs"
-                  disabled={busy}
+                  size="icon-xs"
+                  className="absolute top-1/2 right-1.5 -translate-y-1/2"
+                  aria-label={
+                    hasToken && !token.trim()
+                      ? t("vault.badge.openHint")
+                      : showToken
+                        ? t("frp.serverForm.hideToken")
+                        : t("frp.serverForm.showToken")
+                  }
+                  title={
+                    hasToken && !token.trim()
+                      ? t("vault.badge.openHint")
+                      : showToken
+                        ? t("frp.serverForm.hideToken")
+                        : t("frp.serverForm.showToken")
+                  }
                   onClick={() => {
-                    setClearedToken(true);
-                    setToken("");
-                    setShowToken(false);
+                    if (hasToken && !token.trim()) {
+                      void openVaultWindow(tokenEntry);
+                      return;
+                    }
+                    setShowToken((current) => !current);
                   }}
                 >
-                  <Trash2 />
-                  {t("frp.serverForm.clearToken", { defaultValue: "Clear token" })}
+                  {showToken ? <EyeOff /> : <Eye />}
                 </Button>
-              )}
+              </div>
+              {clearedToken && !token.trim() ? (
+                <p className="text-muted-foreground text-xs">
+                  {t("frp.serverForm.tokenWillClear", {
+                    defaultValue: "The saved token is removed when you save.",
+                  })}
+                </p>
+              ) : hasToken ? (
+                <p className="text-muted-foreground text-xs">
+                  {t("frp.serverForm.secretKeepHint", {
+                    defaultValue: "Leave blank to keep the stored token.",
+                  })}
+                </p>
+              ) : null}
+              <FieldError id="frp-profile-token-error" message={errors.token} />
             </div>
-            <div className="relative">
-              <Input
-                id="frp-profile-token"
-                type={showToken ? "text" : "password"}
-                value={token}
-                autoComplete="new-password"
-                className="pr-10"
-                aria-invalid={errors.token ? true : undefined}
-                placeholder={hasToken ? "••••••" : undefined}
-                onChange={(event) => setToken(event.target.value)}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="absolute top-1/2 right-1.5 -translate-y-1/2"
-                aria-label={
-                  hasToken && !token.trim()
-                    ? t("vault.badge.openHint")
-                    : showToken
-                      ? t("frp.serverForm.hideToken")
-                      : t("frp.serverForm.showToken")
-                }
-                title={
-                  hasToken && !token.trim()
-                    ? t("vault.badge.openHint")
-                    : showToken
-                      ? t("frp.serverForm.hideToken")
-                      : t("frp.serverForm.showToken")
-                }
-                onClick={() => {
-                  if (hasToken && !token.trim()) {
-                    void openVaultWindow(tokenEntry);
-                    return;
-                  }
-                  setShowToken((current) => !current);
-                }}
-              >
-                {showToken ? <EyeOff /> : <Eye />}
-              </Button>
-            </div>
-            {clearedToken && !token.trim() ? (
-              <p className="text-muted-foreground text-xs">
-                {t("frp.serverForm.tokenWillClear", {
-                  defaultValue: "The saved token is removed when you save.",
-                })}
-              </p>
-            ) : hasToken ? (
-              <p className="text-muted-foreground text-xs">
-                {t("frp.serverForm.secretKeepHint", {
-                  defaultValue: "Leave blank to keep the stored token.",
-                })}
-              </p>
-            ) : null}
-            <FieldError message={errors.token} />
-          </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="frp-profile-runtime-policy">{t("frp.serverForm.runtimePolicy")}</Label>
-            <Select
-              value={runtimePolicy}
-              onValueChange={(value) => changeRuntimePolicy(value as RuntimePolicy)}
-            >
-              <SelectTrigger id="frp-profile-runtime-policy" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="recommended">
-                  {t("frp.serverForm.runtimeRecommended")}
-                </SelectItem>
-                <SelectItem value="pinned">{t("frp.serverForm.runtimePinned")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {runtimePolicy === "pinned" && (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="frp-profile-runtime">{t("frp.serverForm.runtime")}</Label>
-              {runtimes.length === 0 ? (
-                <p className="text-muted-foreground text-xs">{t("frp.serverForm.runtimeEmpty")}</p>
-              ) : (
-                <Select value={runtimeId ?? ""} onValueChange={(value) => setRuntimeId(value)}>
-                  <SelectTrigger
-                    id="frp-profile-runtime"
-                    className={cn("w-full", errors.runtime && "border-destructive")}
-                  >
-                    <SelectValue placeholder={t("frp.serverForm.runtimePlaceholder")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {runtimes.map((runtime) => (
-                      <SelectItem key={runtime.id} value={runtime.id}>
-                        {formatVersion(runtime.version)} · {runtime.platform}/{runtime.architecture}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-              <FieldError message={errors.runtime} />
+              <Label htmlFor="frp-profile-runtime-policy">
+                {t("frp.serverForm.runtimePolicy")}
+              </Label>
+              <Select
+                value={runtimePolicy}
+                onValueChange={(value) => changeRuntimePolicy(value as RuntimePolicy)}
+              >
+                <SelectTrigger id="frp-profile-runtime-policy" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="recommended">
+                    {t("frp.serverForm.runtimeRecommended")}
+                  </SelectItem>
+                  <SelectItem value="pinned">{t("frp.serverForm.runtimePinned")}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-          )}
 
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="frp-profile-reconnect">{t("frp.serverForm.reconnect")}</Label>
-            <Switch
-              id="frp-profile-reconnect"
-              checked={reconnectEnabled}
-              onCheckedChange={setReconnectEnabled}
-            />
+            {runtimePolicy === "pinned" && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="frp-profile-runtime">{t("frp.serverForm.runtime")}</Label>
+                {runtimes.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">
+                    {t("frp.serverForm.runtimeEmpty")}
+                  </p>
+                ) : (
+                  <Select value={runtimeId ?? ""} onValueChange={(value) => setRuntimeId(value)}>
+                    <SelectTrigger
+                      id="frp-profile-runtime"
+                      aria-invalid={errors.runtime ? true : undefined}
+                      aria-describedby={errors.runtime ? "frp-profile-runtime-error" : undefined}
+                      className={cn("w-full", errors.runtime && "border-destructive")}
+                    >
+                      <SelectValue placeholder={t("frp.serverForm.runtimePlaceholder")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {runtimes.map((runtime) => (
+                        <SelectItem key={runtime.id} value={runtime.id}>
+                          {formatVersion(runtime.version)} · {runtime.platform}/
+                          {runtime.architecture}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <FieldError id="frp-profile-runtime-error" message={errors.runtime} />
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="frp-profile-reconnect">{t("frp.serverForm.reconnect")}</Label>
+              <Switch
+                id="frp-profile-reconnect"
+                checked={reconnectEnabled}
+                onCheckedChange={setReconnectEnabled}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="frp-profile-note">{t("frp.serverForm.note")}</Label>
+              <Textarea
+                id="frp-profile-note"
+                rows={3}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="frp-profile-note">{t("frp.serverForm.note")}</Label>
-            <Textarea
-              id="frp-profile-note"
-              rows={3}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </div>
-
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button
               type="button"
               variant="ghost"

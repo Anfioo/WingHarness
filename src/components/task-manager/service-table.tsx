@@ -48,10 +48,12 @@ export type ServiceTableProps = {
 
 function HeaderCell({
   column,
+  columnIndex,
   sort,
   onSortChange,
 }: {
   column: Column;
+  columnIndex: number;
   sort: ServiceSort;
   onSortChange: (sort: ServiceSort) => void;
 }) {
@@ -62,31 +64,31 @@ function HeaderCell({
     <button
       type="button"
       role="columnheader"
+      aria-colindex={columnIndex}
       aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"}
       onClick={() => onSortChange(active ? { key, desc: !sort.desc } : { key, desc: false })}
       className={cn(
-        "hover:text-foreground focus-visible:ring-ring/50 flex min-w-0 items-center gap-1 px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "hover:text-foreground focus-visible:outline-foreground flex min-w-0 items-center gap-1 px-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2",
         column.align === "right" && "justify-end"
       )}
     >
       <span className="truncate">{t(column.labelKey)}</span>
-      {active &&
-        (sort.desc ? (
-          <ArrowDown className="size-3 shrink-0" aria-hidden />
-        ) : (
-          <ArrowUp className="size-3 shrink-0" aria-hidden />
-        ))}
+      <span className="flex size-3 shrink-0 items-center justify-center" aria-hidden>
+        {active && (sort.desc ? <ArrowDown className="size-3" /> : <ArrowUp className="size-3" />)}
+      </span>
     </button>
   );
 }
 
 function ServiceRowView({
   service,
+  rowIndex,
   selected,
   actions,
   onSelect,
 }: {
   service: ServiceInfo;
+  rowIndex: number;
   selected: boolean;
   actions: ServiceActions;
   onSelect: (name: string) => void;
@@ -97,8 +99,10 @@ function ServiceRowView({
       <ContextMenuTrigger asChild>
         <div
           role="row"
+          aria-rowindex={rowIndex + 2}
           aria-selected={selected}
           tabIndex={0}
+          onContextMenu={() => onSelect(service.name)}
           onClick={() => onSelect(service.name)}
           onKeyDown={(event) => {
             if (event.key !== "Enter" && event.key !== " ") return;
@@ -107,17 +111,17 @@ function ServiceRowView({
           }}
           className={cn(
             "border-border/50 grid h-8 cursor-default items-center border-b text-xs transition-colors",
-            "focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-none",
+            "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2",
             SERVICE_GRID_COLUMNS,
             selected ? "bg-accent text-accent-foreground" : "hover:bg-muted/50"
           )}
         >
-          <div role="gridcell" className="min-w-0 px-2">
+          <div role="gridcell" aria-colindex={1} className="min-w-0 px-2">
             <span className="block truncate font-medium" title={service.displayName}>
               {service.displayName}
             </span>
           </div>
-          <div role="gridcell" className="min-w-0 px-2">
+          <div role="gridcell" aria-colindex={2} className="min-w-0 px-2">
             <span
               className="text-muted-foreground block truncate font-mono text-[11px]"
               title={service.name}
@@ -127,12 +131,13 @@ function ServiceRowView({
           </div>
           <div
             role="gridcell"
+            aria-colindex={3}
             className="text-muted-foreground px-2 text-right tabular-nums"
             title={service.pid > 0 ? t("taskManager.services.column.pid") : undefined}
           >
             {service.pid > 0 ? service.pid : ""}
           </div>
-          <div role="gridcell" className="min-w-0 px-2">
+          <div role="gridcell" aria-colindex={4} className="min-w-0 px-2">
             <span className="flex min-w-0 items-center gap-1.5">
               <span
                 className={cn("size-1.5 shrink-0 rounded-full", STATE_DOT[service.state])}
@@ -141,13 +146,13 @@ function ServiceRowView({
               <span className="truncate">{t(`taskManager.services.state.${service.state}`)}</span>
             </span>
           </div>
-          <div role="gridcell" className="min-w-0 px-2">
+          <div role="gridcell" aria-colindex={5} className="min-w-0 px-2">
             <span
               className={cn(
                 "block truncate",
                 service.startType === null && "text-muted-foreground",
                 service.startType === "manual" && "text-muted-foreground",
-                service.startType === "disabled" && "text-destructive"
+                service.startType === "disabled" && "text-red-600 dark:text-red-400"
               )}
             >
               {service.startType === null
@@ -155,7 +160,7 @@ function ServiceRowView({
                 : t(`taskManager.services.startType.${service.startType}`)}
             </span>
           </div>
-          <div role="gridcell" className="min-w-0 px-2">
+          <div role="gridcell" aria-colindex={6} className="min-w-0 px-2">
             <span
               className="text-muted-foreground block truncate"
               title={service.description ?? ""}
@@ -182,7 +187,7 @@ export function ServiceTable({
   return (
     <div
       role="grid"
-      aria-rowcount={rows.length}
+      aria-rowcount={rows.length + 1}
       aria-label={t("taskManager.services.title")}
       className="border-border bg-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border"
     >
@@ -190,24 +195,27 @@ export function ServiceTable({
         <div className="min-w-[900px]">
           <div
             role="row"
+            aria-rowindex={1}
             className={cn(
-              "text-muted-foreground bg-muted/40 sticky top-0 z-10 grid h-8 items-center border-b text-[11px] font-medium",
+              "text-foreground bg-muted sticky top-0 z-10 grid h-8 items-center border-b text-[11px] font-medium",
               SERVICE_GRID_COLUMNS
             )}
           >
-            {COLUMNS.map((column) => (
+            {COLUMNS.map((column, index) => (
               <HeaderCell
                 key={column.key}
                 column={column}
+                columnIndex={index + 1}
                 sort={sort}
                 onSortChange={onSortChange}
               />
             ))}
           </div>
-          {rows.map((service) => (
+          {rows.map((service, index) => (
             <ServiceRowView
               key={service.name}
               service={service}
+              rowIndex={index}
               selected={service.name === selectedName}
               actions={actions}
               onSelect={onSelect}

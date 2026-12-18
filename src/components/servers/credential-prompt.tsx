@@ -183,7 +183,7 @@ export function CredentialPromptDialog({
           </div>
 
           {error && (
-            <p className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-2.5 py-1.5 text-xs">
+            <p className="border-destructive/30 bg-destructive/5 text-foreground rounded-md border px-2.5 py-1.5 text-xs">
               {error}
             </p>
           )}

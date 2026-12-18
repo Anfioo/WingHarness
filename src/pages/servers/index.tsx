@@ -272,10 +272,12 @@ export default function ServersPage() {
           <h1 className="text-xl font-semibold">{t("servers.title")}</h1>
           <p className="text-muted-foreground text-sm">{t("servers.subtitle")}</p>
         </div>
-        <Button onClick={handleCreate}>
-          <Plus />
-          {t("servers.action.create")}
-        </Button>
+        {hasProfiles && (
+          <Button onClick={handleCreate}>
+            <Plus />
+            {t("servers.action.create")}
+          </Button>
+        )}
       </header>
 
       {hasProfiles && (
@@ -333,7 +335,7 @@ export default function ServersPage() {
         </div>
       ) : error && !view ? (
         <div className="border-destructive/40 bg-destructive/5 flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center">
-          <AlertTriangle className="text-destructive size-7" />
+          <AlertTriangle className="size-7 text-red-600 dark:text-red-400" />
           <p className="text-sm font-medium">
             {t("servers.error.loadFailed", { defaultValue: "Could not load the server list." })}
           </p>
@@ -379,8 +381,8 @@ export default function ServersPage() {
       )}
 
       {error && view && (
-        <div className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-xs">
-          <AlertTriangle className="size-3.5 shrink-0" />
+        <div className="border-destructive/40 bg-destructive/5 text-foreground flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-xs">
+          <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
           <span className="min-w-0 flex-1 break-words">{error}</span>
           <Button variant="ghost" size="xs" disabled={loading} onClick={() => void load()}>
             {t("servers.action.retry", { defaultValue: "Retry" })}
@@ -405,7 +407,7 @@ export default function ServersPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="text-destructive size-4 shrink-0" />
+              <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
               {t("servers.delete.title", { defaultValue: "Delete server?" })}
             </DialogTitle>
             <DialogDescription>

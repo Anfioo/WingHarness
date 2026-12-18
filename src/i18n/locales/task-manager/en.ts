@@ -16,6 +16,20 @@ const taskManager = {
     priority: "Priority",
     efficiencyOn: "Turn on efficiency mode",
     efficiencyOff: "Turn off efficiency mode",
+    resume: "Resume",
+  },
+  snapshot: {
+    refreshing: "Refreshing…",
+  },
+  paused: {
+    title: "Live sampling display is paused",
+    body: "Values stay frozen until you resume; sampling continues in the background.",
+  },
+  trace: {
+    now: "Now",
+    ago: "{{seconds}}s ago",
+    missing: "No reading",
+    value: "{{label}} {{value}}",
   },
   service: {
     label: "Privileged service",
@@ -170,6 +184,7 @@ const taskManager = {
       nameCopied: "Service name copied",
     },
     summary: "{{running}} of {{total}} running",
+    target: "Target: {{display}} ({{name}})",
     manageHint:
       "Starting, stopping or changing the startup type of some services needs the privileged service or administrator rights.",
     empty: {
@@ -216,7 +231,14 @@ const taskManager = {
       copyCommand: "Copy command",
     },
     summary: "{{enabled}} of {{total}} enabled",
+    stale: "Could not refresh startup items. Showing the last list.",
+    unconfirmedHint: "The change could not be confirmed. Refresh to check the current state.",
+    menu: {
+      more: "More actions for {{name}}",
+    },
     empty: {
+      loading: "Reading startup items…",
+      error: "Could not read startup items.",
       none: "No startup items were found.",
       noMatch: "No startup item matches the current search.",
       clear: "Clear search",
@@ -225,6 +247,7 @@ const taskManager = {
       enabled: 'Enabled "{{name}}".',
       disabled: 'Disabled "{{name}}".',
       failed: 'Could not change "{{name}}".',
+      commandCopied: "Command copied",
     },
   },
   connections: {
@@ -269,14 +292,19 @@ const taskManager = {
       notListening: "Not listening",
     },
     actions: {
-      pin: "Add to favorites",
-      unpin: "Remove from favorites",
+      pin: "Add local port {{port}} to favorites",
+      unpin: "Remove local port {{port}} from favorites",
       gotoProcess: "Go to process",
       killProcess: "End process",
       close: "Close connection",
       copyLocal: "Copy local endpoint",
       copyRemote: "Copy remote endpoint",
     },
+    menu: {
+      more: "More actions for {{name}}",
+      port: "*:{{port}}",
+    },
+    pinnedLabel: "In favorites",
     summary: {
       listening: "{{count}} listening",
       established: "{{count}} established",
@@ -294,6 +322,8 @@ const taskManager = {
       none: "No connections were found.",
       noMatch: "No connection matches the current filters.",
       pinned: "No ports are in Favorites yet. Add them under Settings > Task manager.",
+      pinnedHint: "You can also right-click a connection to add its local port to favorites.",
+      openSettings: "Open settings",
       clear: "Clear filters",
     },
     toast: {
@@ -340,6 +370,9 @@ const taskManager = {
         gpu: "GPU",
         net: "Network",
       },
+      loading: "Reading processes…",
+      updating: "Updating…",
+      loadFailed: "Could not read the processes at this moment.",
       empty: "No process data was recorded at this moment.",
       exited: "This process has already exited.",
     },
@@ -542,9 +575,12 @@ const taskManager = {
       descending: "Descending",
     },
     pause: "Pause",
-    resume: "Resume",
     count: "{{count}} processes",
     tableLabel: "Processes",
+    overview: "Hardware overview",
+    revealExited: "The process (PID {{pid}}) has already exited.",
+    revealedNotice: "Showing all processes to reveal PID {{pid}}.",
+    restoreFilter: "Restore filter",
     column: {
       name: "Name",
       pid: "PID",
@@ -656,6 +692,7 @@ const taskManager = {
     copyPath: "Copy path",
     resize: "Resize the details panel",
     deselect: "Close details",
+    back: "Back to list",
     product: "Product",
     version: "Version",
     description: "Description",

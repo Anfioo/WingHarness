@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { localShellKill, localShellResize, localShellStart, localShellWrite } from "@/commands";
 import { base64ToBytes } from "@/commands/services/servers";
@@ -8,23 +8,37 @@ import {
   type TerminalSize,
   type XtermHostHandle,
 } from "@/components/terminal/xterm-host";
+import { useAppTranslation } from "@/hooks/use-app-translation";
+import { errorText } from "@/lib/servers/format";
 import type { TerminalPrefs } from "./prefs";
 
 type OutputPayload = { sessionId: string; data: string };
 type ExitPayload = { sessionId: string; code: number | null };
 
+export type TerminalStatus = "starting" | "ready" | "failed" | "exited";
+
+export type TerminalStatusEvent = {
+  status: TerminalStatus;
+  detail: string | null;
+  exitCode?: number | null;
+};
+
 type Props = {
   sessionId: string; // stable per tab; used as React key
   active: boolean;
   prefs: TerminalPrefs;
-  onExit?: (sessionId: string, code: number | null) => void;
+  /** Bumped by the page to restart a failed shell in the same tab. */
+  attempt?: number;
+  onStatus?: (event: TerminalStatusEvent) => void;
 };
 
 /**
  * One local shell tab. The terminal surface lives in `xterm-host`; this keeps
- * the PTY lifecycle, the output/exit events and the auto-wrap preference.
+ * the PTY lifecycle, the output/exit events, the status report and the
+ * auto-wrap preference.
  */
-export function TerminalTab({ sessionId, active, prefs, onExit }: Props) {
+export function TerminalTab({ sessionId, active, prefs, attempt = 0, onStatus }: Props) {
+  const { t } = useAppTranslation();
   const handleRef = useRef<XtermHostHandle | null>(null);
   const ptyIdRef = useRef<string | null>(null);
   // Bumped on every (re)attach so a shell started by a superseded generation
@@ -32,11 +46,34 @@ export function TerminalTab({ sessionId, active, prefs, onExit }: Props) {
   const bootRef = useRef(0);
   const theme = useTerminalTheme();
 
-  const onExitRef = useRef(onExit);
+  const onStatusRef = useRef(onStatus);
+  const tRef = useRef(t);
   const autoWrapRef = useRef(prefs.autoWrap);
   useEffect(() => {
-    onExitRef.current = onExit;
-  }, [onExit]);
+    onStatusRef.current = onStatus;
+  }, [onStatus]);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
+  const startShell = useCallback(async (generation: number, cols: number, rows: number) => {
+    onStatusRef.current?.({ status: "starting", detail: null });
+    try {
+      const id = await localShellStart(cols, rows);
+      if (generation !== bootRef.current) {
+        void localShellKill(id);
+        return;
+      }
+      ptyIdRef.current = id;
+      onStatusRef.current?.({ status: "ready", detail: null });
+      // Apply auto-wrap on the shell side (DECAWM).
+      if (autoWrapRef.current) void localShellWrite(id, "\x1b[?7h");
+    } catch (failure) {
+      if (generation !== bootRef.current) return;
+      ptyIdRef.current = null;
+      onStatusRef.current?.({ status: "failed", detail: errorText(failure) });
+    }
+  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -53,10 +90,14 @@ export function TerminalTab({ sessionId, active, prefs, onExit }: Props) {
 
     void listen<ExitPayload>("local-shell-exit", (event) => {
       if (event.payload.sessionId !== ptyIdRef.current) return;
-      handleRef.current?.write(
-        `\r\n[进程已退出${event.payload.code === null ? "" : `，退出码 ${event.payload.code}`}]\r\n`
-      );
-      onExitRef.current?.(sessionId, event.payload.code);
+      ptyIdRef.current = null;
+      const code = event.payload.code;
+      const notice =
+        code === null
+          ? tRef.current("localTerminal.exited")
+          : tRef.current("localTerminal.exitedWithCode", { code });
+      handleRef.current?.write(`\r\n[${notice}]\r\n`);
+      onStatusRef.current?.({ status: "exited", detail: notice, exitCode: code });
     }).then((fn) => {
       if (disposed) fn();
       else unlistenExit = fn;
@@ -80,16 +121,19 @@ export function TerminalTab({ sessionId, active, prefs, onExit }: Props) {
     void localShellWrite(ptyIdRef.current, prefs.autoWrap ? "\x1b[?7h" : "\x1b[?7l");
   }, [prefs.autoWrap]);
 
-  const startShell = async (generation: number, cols: number, rows: number) => {
-    const id = await localShellStart(cols, rows);
-    if (generation !== bootRef.current) {
-      void localShellKill(id);
-      return;
+  // Retry restarts the shell in the same mounted terminal so scrollback and
+  // measurement survive.
+  useEffect(() => {
+    if (!attempt) return;
+    const handle = handleRef.current;
+    if (!handle) return;
+    const generation = (bootRef.current += 1);
+    if (ptyIdRef.current) {
+      void localShellKill(ptyIdRef.current);
+      ptyIdRef.current = null;
     }
-    ptyIdRef.current = id;
-    // Apply auto-wrap on the shell side (DECAWM).
-    if (autoWrapRef.current) void localShellWrite(id, "\x1b[?7h");
-  };
+    void startShell(generation, handle.term.cols, handle.term.rows);
+  }, [attempt, startShell]);
 
   const attach = (handle: XtermHostHandle | null) => {
     handleRef.current = handle;
@@ -119,6 +163,7 @@ export function TerminalTab({ sessionId, active, prefs, onExit }: Props) {
       highlightCurrentLine={prefs.highlightCurrentLine}
       active={active}
       autoFocus
+      focusOnActivate={false}
       expose={attach}
       onData={handleData}
       onResize={handleResize}

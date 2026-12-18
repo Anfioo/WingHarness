@@ -41,21 +41,23 @@ export function ApplicationList({
   }, [resetKey]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="text-muted-foreground grid h-8 shrink-0 grid-cols-[20px_32px_minmax(0,1fr)_auto] items-center gap-3 border-b px-2 text-xs">
+    <div className="@container flex min-h-0 flex-1 flex-col">
+      <div className="text-muted-foreground grid h-8 shrink-0 grid-cols-[20px_minmax(0,1fr)] items-center gap-3 border-b pr-5 pl-3 text-xs">
         <span />
-        <span />
-        <span>{t("systools.uninstall.columns.name")}</span>
-        <span className="flex items-center justify-end gap-3">
-          <span className="hidden w-24 text-right md:block">
-            {t("systools.uninstall.columns.installed")}
+        <span className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3">
+          <span />
+          <span>{t("systools.uninstall.columns.name")}</span>
+          <span className="flex items-center justify-end gap-3">
+            <span className="hidden w-24 text-right @min-[520px]:block">
+              {t("systools.uninstall.columns.installed")}
+            </span>
+            <span className="w-20 text-right">{t("systools.uninstall.columns.size")}</span>
+            <span className="w-24 text-center">{t("systools.uninstall.columns.status")}</span>
           </span>
-          <span className="w-20 text-right">{t("systools.uninstall.columns.size")}</span>
-          <span className="min-w-16 text-center">{t("systools.uninstall.columns.status")}</span>
         </span>
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto px-1">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-scroll px-1">
         <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((item) => {
             const candidate = applications[item.index];

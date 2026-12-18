@@ -64,7 +64,7 @@ export function LargeFileList({
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         className={cn(
-          "text-muted-foreground grid h-7 shrink-0 items-center gap-2 border-b px-3 text-[11px]",
+          "text-muted-foreground grid h-7 shrink-0 items-center gap-2 border-b pr-5 pl-3 text-[11px]",
           GRID_COLUMNS
         )}
       >
@@ -83,7 +83,7 @@ export function LargeFileList({
 
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-auto px-1"
+        className="min-h-0 flex-1 overflow-y-scroll px-1"
         aria-busy={disabled}
         data-slot="large-file-scroll"
       >
@@ -127,18 +127,23 @@ export function LargeFileList({
                       />
                       <button
                         type="button"
-                        className="min-w-0 flex-1 truncate text-left text-xs font-medium hover:underline"
+                        aria-pressed={selected}
+                        className="focus-visible:outline-foreground hover:bg-muted/70 aria-pressed:bg-muted/70 -mx-1 min-w-0 flex-1 truncate rounded-sm px-1 text-left text-xs font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 aria-pressed:font-semibold"
                         title={entry.path}
                         onClick={() => onToggle(entry.path, !selected)}
                       >
                         {entry.name}
                       </button>
-                      <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                      <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          aria-label={t("systools.largeFiles.list.reveal")}
-                          title={t("systools.largeFiles.list.reveal")}
+                          aria-label={t("systools.largeFiles.list.revealEntry", {
+                            name: entry.name,
+                          })}
+                          title={t("systools.largeFiles.list.revealEntry", {
+                            name: entry.name,
+                          })}
                           onClick={() => onReveal(entry)}
                           disabled={disabled}
                         >
@@ -147,9 +152,13 @@ export function LargeFileList({
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          className="text-destructive hover:text-destructive"
-                          aria-label={t("systools.largeFiles.list.delete")}
-                          title={t("systools.largeFiles.list.delete")}
+                          className="text-muted-foreground hover:text-foreground"
+                          aria-label={t("systools.largeFiles.list.deleteEntry", {
+                            name: entry.name,
+                          })}
+                          title={t("systools.largeFiles.list.deleteEntry", {
+                            name: entry.name,
+                          })}
                           onClick={() => onDelete(entry)}
                           disabled={disabled}
                         >
@@ -160,7 +169,10 @@ export function LargeFileList({
 
                     <button
                       type="button"
-                      className="text-muted-foreground hover:text-foreground min-w-0 truncate text-left text-[11px]"
+                      className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground -mx-1 min-w-0 truncate rounded-sm px-1 text-left text-[11px] outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+                      aria-label={t("systools.largeFiles.list.revealLocation", {
+                        path: entry.parentPath,
+                      })}
                       title={entry.parentPath}
                       onClick={() => onReveal(entry)}
                     >

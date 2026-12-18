@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { Loader2, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, Trash2 } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { toast } from "sonner";
 import { openPath } from "@/commands/services/git";
@@ -84,7 +84,7 @@ type ConflictRequest = {
   resolve: (decisions: Map<string, ConflictChoice> | null) => void;
 };
 
-type DeleteRequest = { side: Side; entries: SftpEntry[] };
+type DeleteRequest = { side: Side; entries: SftpEntry[]; path: string };
 
 type PreviewState = {
   open: boolean;
@@ -125,6 +125,7 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
   const [deleting, setDeleting] = useState(false);
   const [preview, setPreview] = useState<PreviewState>(CLOSED_PREVIEW);
   const previewTokenRef = useRef(0);
+  const cancelDeleteRef = useRef<HTMLButtonElement>(null);
 
   const localLoader = useCallback(
     (path: string) => serverLocalList(path, showHiddenRef.current.local),
@@ -638,11 +639,14 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
     [profileId, reloadRemotePane, remotePath]
   );
 
-  const requestDelete = useCallback((side: Side, entries: SftpEntry[]) => {
-    if (!entries.length) return;
-    setDeleteError(null);
-    setDeleteRequest({ side, entries });
-  }, []);
+  const requestDelete = useCallback(
+    (side: Side, entries: SftpEntry[]) => {
+      if (!entries.length) return;
+      setDeleteError(null);
+      setDeleteRequest({ side, entries, path: side === "local" ? localPath : remotePath });
+    },
+    [localPath, remotePath]
+  );
 
   const confirmDelete = useCallback(async () => {
     if (!deleteRequest || deleting) return;
@@ -670,7 +674,11 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
 
     if (failures.length > 0) {
       setDeleteError(failures.join("\n"));
-      setDeleteRequest({ side: deleteRequest.side, entries: remaining });
+      setDeleteRequest({
+        side: deleteRequest.side,
+        entries: remaining,
+        path: deleteRequest.path,
+      });
     } else {
       setDeleteRequest(null);
     }
@@ -763,25 +771,67 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
           }
         }}
       >
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>
-              {t("servers.sftp.deleteTitle", { defaultValue: "Delete items?" })}
+        <DialogContent
+          className="flex max-h-[90vh] flex-col gap-4 overflow-hidden sm:max-w-md"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            cancelDeleteRef.current?.focus();
+          }}
+        >
+          <DialogHeader className="shrink-0">
+            <DialogTitle className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">
+                {t("servers.sftp.deleteTitle", {
+                  side: t(
+                    deleteRequest?.side === "remote" ? "servers.sftp.remote" : "servers.sftp.local"
+                  ),
+                  defaultValue: "Delete {{side}} items?",
+                })}
+              </span>
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="break-words">
               {t("servers.sftp.deleteDescription", {
                 count: deleteRequest?.entries.length ?? 0,
-                defaultValue: "Delete {{count}} item(s)? Folders are removed recursively.",
+                path: deleteRequest?.path ?? "",
+                defaultValue:
+                  "Delete {{count}} item(s) from {{path}}? Folders are removed recursively.",
               })}
             </DialogDescription>
           </DialogHeader>
+          <div className="border-border min-h-0 overflow-y-auto rounded-md border">
+            {deleteRequest?.entries.map((entry) => (
+              <div
+                key={entry.path}
+                className="border-border/60 flex items-start gap-2 border-b px-2.5 py-1.5 text-xs last:border-b-0"
+              >
+                <span
+                  className={
+                    entry.kind === "dir"
+                      ? "text-primary shrink-0 font-mono"
+                      : "text-muted-foreground shrink-0 font-mono"
+                  }
+                >
+                  {entry.kind === "dir" ? "/" : "·"}
+                </span>
+                <span className="min-w-0 flex-1 break-all">{entry.name}</span>
+              </div>
+            ))}
+          </div>
           {deleteError && (
-            <p className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-2.5 py-1.5 text-xs break-words whitespace-pre-line">
-              {deleteError}
-            </p>
+            <div
+              className="border-border bg-card text-foreground max-h-32 shrink-0 overflow-y-auto rounded-md border px-2.5 py-1.5 text-xs"
+              role="alert"
+            >
+              <div className="flex items-start gap-1.5">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                <p className="min-w-0 flex-1 break-words whitespace-pre-line">{deleteError}</p>
+              </div>
+            </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button
+              ref={cancelDeleteRef}
               variant="ghost"
               disabled={deleting}
               onClick={() => {

@@ -1,6 +1,16 @@
 // Collapsible transfer queue shown under the two file panes.
 
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Pause, Play, X } from "lucide-react";
+import { useState } from "react";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  Pause,
+  Play,
+  X,
+} from "lucide-react";
 import type { TransferSnapshot, TransferState } from "@/commands/services/servers/types";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -38,6 +48,16 @@ export function TransferQueue({
   onClearFinished,
 }: TransferQueueProps) {
   const { t, language } = useAppTranslation();
+  const [expandedErrors, setExpandedErrors] = useState<ReadonlySet<string>>(new Set());
+
+  const toggleError = (transferId: string) => {
+    setExpandedErrors((previous) => {
+      const next = new Set(previous);
+      if (next.has(transferId)) next.delete(transferId);
+      else next.add(transferId);
+      return next;
+    });
+  };
 
   const active = tasks.filter((task) => ACTIVE_STATES.has(task.state)).length;
   const finished = tasks.filter((task) => FINISHED_STATES.has(task.state)).length;
@@ -144,9 +164,27 @@ export function TransferQueue({
                       </span>
                     </div>
                     {task.error && (
-                      <p className="text-destructive truncate" title={task.error}>
-                        {task.error}
-                      </p>
+                      <div className="text-foreground">
+                        <button
+                          type="button"
+                          className="focus-visible:outline-foreground flex w-full items-start gap-1 text-left text-xs focus-visible:outline-2 focus-visible:-outline-offset-2"
+                          aria-expanded={expandedErrors.has(task.transferId)}
+                          aria-controls={`transfer-error-${task.transferId}`}
+                          title={task.error}
+                          onClick={() => toggleError(task.transferId)}
+                        >
+                          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                          <span className="min-w-0 flex-1 truncate">{task.error}</span>
+                        </button>
+                        {expandedErrors.has(task.transferId) && (
+                          <p
+                            id={`transfer-error-${task.transferId}`}
+                            className="mt-1 max-h-24 overflow-y-auto pr-1 text-xs break-words whitespace-pre-wrap"
+                          >
+                            {task.error}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
 

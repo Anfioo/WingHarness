@@ -2,7 +2,7 @@
 // partition.
 
 import { useState } from "react";
-import { Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { Loader2, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import type { HistoryUsage } from "@/commands";
 import { formatBytes } from "@/components/task-manager/format";
 import {
@@ -64,8 +64,11 @@ export function SettingsHistory({
           {loading ? (
             <Skeleton className="h-4 w-40" />
           ) : failed || usage === null ? (
-            <span className="text-muted-foreground text-xs">
-              {t("taskManager.settings.history.loadFailed")}
+            <span className="text-foreground flex items-start gap-1.5 text-xs">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">
+                {t("taskManager.settings.history.loadFailed")}
+              </span>
             </span>
           ) : empty ? (
             <p className="text-muted-foreground text-xs">
@@ -105,17 +108,19 @@ export function SettingsHistory({
       </div>
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("taskManager.settings.history.clearTitle")}</AlertDialogTitle>
-            <AlertDialogDescription className="whitespace-pre-line">
+            <AlertDialogTitle className="break-words">
+              {t("taskManager.settings.history.clearTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="break-words whitespace-pre-line">
               {t("taskManager.settings.history.clearBody")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("taskManager.actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive hover:bg-destructive/90 text-white"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => void clear()}
             >
               {t("taskManager.settings.history.clearAction")}

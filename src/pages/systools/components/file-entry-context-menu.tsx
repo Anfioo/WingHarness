@@ -11,6 +11,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -104,6 +105,7 @@ export function FileEntryContextMenu({
           <FolderOpen className="size-4" />
           {t("systools.common.showInFileManager")}
         </ContextMenuItem>
+        <ContextMenuSeparator />
         <ContextMenuItem variant="destructive" disabled={deleteDisabled} onSelect={onDelete}>
           <Trash2 className="size-4" />
           {t("systools.common.deletePermanently")}

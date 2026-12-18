@@ -30,7 +30,6 @@ type VisualPaneProps = {
   sunburstDepth: number;
   /** Bytes of the displayed folder's parent; null at the scan root. */
   parentBytes: number | null;
-  canGoUp: boolean;
   selectedPath: string | null;
   disabled: boolean;
   onViewModeChange: (view: AnalysisViewId) => void;
@@ -38,7 +37,6 @@ type VisualPaneProps = {
   onSunburstDepthChange: (depth: number) => void;
   onSelect: (entry: DirectoryEntryInfo) => void;
   onNavigate: (path: string) => void;
-  onGoUp: () => void;
   onShowRemainder: (selection: AnalysisRemainderSelection) => void;
   onOpen: (entry: DirectoryEntryInfo) => void;
   onReveal: (entry: DirectoryEntryInfo) => void;
@@ -53,7 +51,6 @@ export function VisualPane({
   treemapDepth,
   sunburstDepth,
   parentBytes,
-  canGoUp,
   selectedPath,
   disabled,
   onViewModeChange,
@@ -61,7 +58,6 @@ export function VisualPane({
   onSunburstDepthChange,
   onSelect,
   onNavigate,
-  onGoUp,
   onShowRemainder,
   onOpen,
   onReveal,
@@ -155,12 +151,10 @@ export function VisualPane({
             listing={listing}
             hierarchy={hierarchy}
             depth={sunburstDepth}
-            canGoUp={canGoUp}
             selectedPath={selectedPath}
             disabled={disabled}
             onSelect={onSelect}
             onNavigate={onNavigate}
-            onGoUp={onGoUp}
             onShowRemainder={onShowRemainder}
             onOpen={onOpen}
             onReveal={onReveal}

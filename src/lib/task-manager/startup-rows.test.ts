@@ -83,6 +83,15 @@ describe("sortStartupItems", () => {
     ]);
   });
 
+  it("reverses the order when descending", () => {
+    const items = [item("item10"), item("Item2"), item("item1")];
+    expect(sortStartupItems(items, "name", true).map((entry) => entry.name)).toEqual([
+      "item10",
+      "Item2",
+      "item1",
+    ]);
+  });
+
   it("sorts publishers with the missing ones first and keeps their order", () => {
     const items = [
       item("b", { publisher: null }),
