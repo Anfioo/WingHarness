@@ -178,7 +178,7 @@ export function ServerTab({ profile, active, onStateChange }: ServerTabProps) {
             {t("servers.window.reconnect")}
           </Button>
 
-          <div className="bg-muted ml-1 flex items-center rounded-md p-0.5" role="group">
+          <div className="page-tabs bg-muted ml-1 flex items-center rounded-md p-0.5" role="group">
             {views.map((item) => (
               <button
                 key={item.id}

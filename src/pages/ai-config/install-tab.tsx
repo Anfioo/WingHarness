@@ -73,6 +73,7 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -422,6 +423,7 @@ function ProjectPicker({
   disabled: boolean;
 }) {
   const { t } = useAppTranslation();
+  const selected = projects.find((project) => project.id === value);
 
   return (
     <div className="min-w-0 space-y-1.5">
@@ -432,31 +434,40 @@ function ProjectPicker({
         <p className="text-muted-foreground text-xs">{t("agent-sync.install.noProjects")}</p>
       ) : (
         <Select value={value} onValueChange={onChange} disabled={disabled}>
-          <SelectTrigger id={id} size="sm" className="w-full min-w-0 text-xs">
-            <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")} />
+          <SelectTrigger
+            id={id}
+            size="sm"
+            className="w-full min-w-0 text-xs"
+            title={selected && `${selected.name || selected.id} · ${selected.root}`}
+          >
+            <SelectValue placeholder={t("agent-sync.install.projectPlaceholder")}>
+              {selected && <span className="truncate">{selected.name || selected.id}</span>}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {projects.map((project) => {
-              const unbound = project.root.trim() === "";
-              return (
-                <SelectItem key={project.id} value={project.id} disabled={unbound}>
-                  <span className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="min-w-0 break-words whitespace-normal">
-                      {project.name || project.id}
+            <SelectGroup>
+              {projects.map((project) => {
+                const unbound = project.root.trim() === "";
+                return (
+                  <SelectItem key={project.id} value={project.id} disabled={unbound}>
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="min-w-0 break-words whitespace-normal">
+                        {project.name || project.id}
+                      </span>
+                      {unbound ? (
+                        <span className="text-muted-foreground shrink-0 text-[11px]">
+                          {t("agent-sync.install.unbound")}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground min-w-0 font-mono text-[11px] break-all">
+                          {project.root}
+                        </span>
+                      )}
                     </span>
-                    {unbound ? (
-                      <span className="text-muted-foreground shrink-0 text-[11px]">
-                        {t("agent-sync.install.unbound")}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground min-w-0 font-mono text-[11px] break-all">
-                        {project.root}
-                      </span>
-                    )}
-                  </span>
-                </SelectItem>
-              );
-            })}
+                  </SelectItem>
+                );
+              })}
+            </SelectGroup>
           </SelectContent>
         </Select>
       )}
@@ -1816,8 +1827,8 @@ export function InstallTab() {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+    <div className="short:gap-2 flex h-full flex-col gap-3">
+      <section className="bg-card shadow-soft short:gap-y-1 short:py-2 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
         <div className="min-w-0 space-y-0.5">
           <h2 className="text-sm font-semibold">{t("agent-sync.install.title")}</h2>
           <p className="text-muted-foreground text-xs">
@@ -1844,13 +1855,13 @@ export function InstallTab() {
       )}
 
       {showTrust || showOutcome ? (
-        <section className="bg-card shadow-soft min-h-0 flex-1 space-y-4 overflow-y-auto rounded-lg border px-4 py-4">
+        <section className="bg-card shadow-soft min-h-40 flex-1 space-y-4 overflow-y-auto rounded-lg border px-4 py-4">
           {showTrust ? renderTrust() : renderOutcome()}
         </section>
       ) : step === 1 ? (
-        <section className="min-h-0 flex-1 overflow-y-auto">{renderStepOne()}</section>
+        <section className="min-h-40 flex-1 overflow-y-auto">{renderStepOne()}</section>
       ) : step === 2 ? (
-        <section className="bg-card shadow-soft flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
+        <section className="bg-card shadow-soft flex min-h-52 flex-1 flex-col overflow-hidden rounded-lg border">
           <header className="border-border flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2.5">
             <div className="relative min-w-0 flex-1">
               <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
@@ -1876,9 +1887,9 @@ export function InstallTab() {
           <div className="min-h-0 flex-1 overflow-y-auto">{renderAssetPicker()}</div>
         </section>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <div className="short:gap-2 flex flex-1 flex-col gap-3">
           {renderSummary()}
-          <section className="bg-card shadow-soft min-h-0 flex-1 overflow-y-auto rounded-lg border px-4 py-3">
+          <section className="bg-card shadow-soft min-h-36 flex-1 overflow-y-auto rounded-lg border px-4 py-3">
             {renderPlan()}
             {actionError !== null && (
               <p className="text-foreground mt-3 flex items-start gap-1.5 text-xs break-words">
@@ -1890,7 +1901,7 @@ export function InstallTab() {
         </div>
       )}
 
-      <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5">
+      <section className="bg-card shadow-soft short:py-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5">
         {showTrust ? (
           <>
             <span className="text-muted-foreground min-w-0 text-xs tabular-nums">

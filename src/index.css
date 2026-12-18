@@ -1,6 +1,11 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant short {
+  @media (height < 48rem) {
+    @slot;
+  }
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -302,6 +307,31 @@
     @apply text-foreground bg-transparent;
     /* A theme can loosen or tighten the whole app; the default is 0. */
     letter-spacing: var(--tracking-normal);
+  }
+}
+
+@layer components {
+  /* Mark navigation groups once. Form choices and nested controls stay unmarked. */
+  .page-tabs > button {
+    position: relative;
+
+    &:is(
+        [aria-selected="true"],
+        [aria-checked="true"],
+        [aria-pressed="true"],
+        [aria-current="page"],
+        [aria-current="true"]
+      )::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      inset-inline: 0.5rem;
+      bottom: 2px;
+      max-width: 4rem;
+      margin-inline: auto;
+      border-bottom: 2px solid var(--foreground);
+      border-radius: 9999px;
+    }
   }
 }
 

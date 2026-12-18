@@ -301,7 +301,7 @@ export default function AboutPage() {
               </DialogHeader>
 
               <Tabs defaultValue="sources" className="flex min-h-0 min-w-0 flex-col">
-                <TabsList className="h-auto min-h-9 w-full shrink-0 flex-wrap">
+                <TabsList className="page-tabs h-auto min-h-9 w-full shrink-0 flex-wrap">
                   <TabsTrigger
                     value="sources"
                     className="min-w-0 flex-1 py-1 leading-tight whitespace-normal"

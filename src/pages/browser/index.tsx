@@ -137,44 +137,32 @@ export default function BrowserPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="bg-muted/40 flex items-center gap-1 rounded-md p-1">
+            <div className="page-tabs bg-muted/40 flex items-center gap-1 rounded-md p-1">
               <button
                 type="button"
                 aria-pressed={view === "web"}
                 className={cn(
-                  "focus-visible:outline-foreground relative rounded px-3 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                  "focus-visible:outline-foreground rounded px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                   view === "web"
-                    ? "bg-background font-medium shadow-sm"
+                    ? "bg-background shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 )}
                 onClick={() => setView("web")}
               >
                 {t("browser.views.web")}
-                {view === "web" && (
-                  <span
-                    aria-hidden
-                    className="bg-foreground absolute inset-x-2 bottom-0.5 h-0.5 rounded-full"
-                  />
-                )}
               </button>
               <button
                 type="button"
                 aria-pressed={view === "apps"}
                 className={cn(
-                  "focus-visible:outline-foreground relative rounded px-3 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                  "focus-visible:outline-foreground rounded px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                   view === "apps"
-                    ? "bg-background font-medium shadow-sm"
+                    ? "bg-background shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 )}
                 onClick={() => setView("apps")}
               >
                 {t("browser.views.apps")}
-                {view === "apps" && (
-                  <span
-                    aria-hidden
-                    className="bg-foreground absolute inset-x-2 bottom-0.5 h-0.5 rounded-full"
-                  />
-                )}
               </button>
             </div>
 

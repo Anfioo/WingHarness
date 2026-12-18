@@ -179,7 +179,7 @@ export function ResponsePane(): ReactNode {
       <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
         <div className="flex shrink-0 items-center justify-between gap-2 px-3 pt-2">
           <div className="min-w-0 overflow-x-auto p-0.5">
-            <TabsList className="h-8 w-max">
+            <TabsList className="page-tabs h-8 w-max">
               <TabsTrigger value="body">{t("tabs.body")}</TabsTrigger>
               <TabsTrigger value="headers">{t("tabs.headers")}</TabsTrigger>
               <TabsTrigger value="raw">{t("tabs.raw")}</TabsTrigger>

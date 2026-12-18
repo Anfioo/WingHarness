@@ -63,13 +63,15 @@ function AiConfigContent() {
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex h-full min-h-0 w-full min-w-0 flex-col gap-4">
+      <div className="short:gap-2 flex h-full min-h-0 w-full min-w-0 flex-col gap-4">
         <header className="flex shrink-0 items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <h1 className="truncate text-xl font-semibold tracking-tight">
               {t("agent-sync.title")}
             </h1>
-            <p className="text-muted-foreground text-sm">{t("agent-sync.subtitle")}</p>
+            <p className="text-muted-foreground short:sr-only text-sm">
+              {t("agent-sync.subtitle")}
+            </p>
           </div>
           <Button
             variant="outline"
@@ -86,10 +88,16 @@ function AiConfigContent() {
         <Tabs
           value={tab}
           onValueChange={handleTabChange}
-          className="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
+          className="short:gap-2 flex min-h-0 min-w-0 flex-1 flex-col gap-3"
         >
-          <div ref={tabListRef} className="max-w-full min-w-0 shrink-0 overflow-x-auto p-0.5">
-            <TabsList className="shrink-0">
+          <div
+            ref={tabListRef}
+            className="@container max-w-full min-w-0 shrink-0 overflow-x-auto p-0.5"
+          >
+            <TabsList
+              aria-label={t("agent-sync.title")}
+              className="page-tabs shrink-0 @max-2xl:min-w-full @max-2xl:[&>button]:flex-auto @max-2xl:[&>button]:px-0.5 @max-[36rem]:[&>button]:text-xs"
+            >
               <TabsTrigger value="global">{t("agent-sync.tabs.global")}</TabsTrigger>
               <TabsTrigger value="install">{t("agent-sync.tabs.install")}</TabsTrigger>
               <TabsTrigger value="project">{t("agent-sync.tabs.project")}</TabsTrigger>
@@ -112,35 +120,38 @@ function AiConfigContent() {
             </TabsList>
           </div>
 
-          <TabsContent value="global" className="flex min-h-0 flex-1 flex-col">
+          <TabsContent value="global" className="relative min-h-0 flex-1 overflow-y-auto">
             <GlobalTab />
           </TabsContent>
 
-          <TabsContent value="install" className="flex min-h-0 flex-1 flex-col">
+          <TabsContent value="install" className="relative min-h-0 flex-1 overflow-y-auto">
             <InstallTab />
           </TabsContent>
 
-          <TabsContent value="project" className="min-h-0 flex-1 overflow-y-auto">
+          <TabsContent value="project" className="relative min-h-0 flex-1 overflow-y-auto">
             <ProjectTab />
           </TabsContent>
 
-          <TabsContent value="project-assets" className="flex min-h-0 flex-1 flex-col">
+          <TabsContent value="project-assets" className="relative min-h-0 flex-1 overflow-y-auto">
             <ProjectAssetsTab />
           </TabsContent>
 
-          <TabsContent value="decision" className="flex min-h-0 flex-1 flex-col">
+          <TabsContent value="decision" className="relative min-h-0 flex-1 overflow-y-auto">
             <DecisionTab />
           </TabsContent>
 
-          <TabsContent value="uninstall" className="min-h-0 flex-1 overflow-y-auto">
+          <TabsContent value="uninstall" className="relative min-h-0 flex-1 overflow-y-auto">
             <UninstallTab />
           </TabsContent>
 
-          <TabsContent value="check" className="min-h-0 flex-1 overflow-y-auto">
+          <TabsContent value="check" className="relative min-h-0 flex-1 overflow-y-auto">
             <CheckTab />
           </TabsContent>
 
-          <TabsContent value="history" className="flex min-h-0 flex-1 flex-col">
+          <TabsContent
+            value="history"
+            className="@container relative min-h-0 flex-1 overflow-y-auto"
+          >
             <HistoryTab />
           </TabsContent>
         </Tabs>

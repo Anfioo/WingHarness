@@ -91,7 +91,7 @@ export function BackupContent({ restoreMode }: { restoreMode: boolean }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-border flex shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-b px-4">
+      <div className="page-tabs border-border flex shrink-0 flex-wrap items-center gap-1 border-b px-4">
         {TABS.map((id) => (
           <button
             key={id}
@@ -101,11 +101,11 @@ export function BackupContent({ restoreMode }: { restoreMode: boolean }) {
             disabled={createBusy}
             onClick={() => setTab(id)}
             className={cn(
-              "border-b-2 border-transparent px-3 py-2 text-sm transition-colors",
-              "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2",
+              "px-3 py-2 text-sm font-medium transition-colors",
+              "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2",
               "disabled:cursor-not-allowed disabled:opacity-60",
               tab === id
-                ? "border-primary text-foreground font-medium"
+                ? "text-foreground"
                 : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
             )}
           >

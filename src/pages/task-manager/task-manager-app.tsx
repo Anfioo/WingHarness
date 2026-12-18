@@ -38,9 +38,9 @@ export function TaskManagerApp() {
   const showsLiveSnapshot = page.activeTab === "processes" || page.activeTab === "performance";
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-1.5">
-        <nav className="bg-muted/70 flex flex-wrap items-center gap-0.5 rounded-lg p-0.5">
+    <div className="short:gap-2 @container flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4">
+      <div className="short:gap-y-1.5 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b pb-1.5">
+        <nav className="page-tabs bg-muted/70 flex max-w-full flex-wrap items-center gap-0.5 rounded-lg p-0.5">
           {TABS.map((tab) => {
             const active = page.activeTab === tab;
             return (
@@ -52,9 +52,9 @@ export function TaskManagerApp() {
                 aria-controls={`task-manager-panel-${tab}`}
                 onClick={() => page.setActiveTab(tab)}
                 className={cn(
-                  "focus-visible:outline-foreground relative rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                  "focus-visible:outline-foreground rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 @max-xl:px-2 @max-xl:text-xs",
                   active
-                    ? "bg-background text-foreground after:bg-foreground shadow-sm after:absolute after:bottom-0.5 after:left-1/2 after:h-0.5 after:w-4 after:-translate-x-1/2 after:rounded-full"
+                    ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >

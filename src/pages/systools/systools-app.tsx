@@ -65,7 +65,7 @@ export function SystoolsApp({ initialTab = "uninstall", inWindow }: SystoolsAppP
       <div className="flex shrink-0 border-b px-3 py-1.5">
         <nav
           aria-label={t("systools.common.toolsNav")}
-          className="bg-muted/70 flex flex-wrap items-center gap-0.5 rounded-lg p-0.5"
+          className="page-tabs bg-muted/70 flex flex-wrap items-center gap-0.5 rounded-lg p-0.5"
         >
           {SYSTOOLS_TABS.map((tab) => {
             const active = activeTab === tab;
@@ -77,9 +77,9 @@ export function SystoolsApp({ initialTab = "uninstall", inWindow }: SystoolsAppP
                 aria-controls={`${PANEL_ID_PREFIX}${tab}`}
                 onClick={() => setActiveTab(tab)}
                 className={cn(
-                  "focus-visible:outline-foreground relative rounded-md px-3 py-1.5 text-sm transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
+                  "focus-visible:outline-foreground rounded-md px-3 py-1.5 text-sm transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
                   active
-                    ? "bg-background text-foreground after:bg-foreground shadow-sm after:absolute after:right-3 after:bottom-0.5 after:left-3 after:h-0.5 after:rounded-full"
+                    ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                 )}
               >

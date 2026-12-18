@@ -87,8 +87,8 @@ export function ScoopTrayPanel() {
       page.view.order.length === 0);
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col gap-3">
-      <div className="space-y-0.5">
+    <div className="short:gap-2 flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto">
+      <div className="flex shrink-0 flex-col gap-0.5">
         <p className="text-muted-foreground text-sm">{t("trayApps.subtitle")}</p>
         <p className="text-muted-foreground text-xs">
           {sortDisabled ? t("trayApps.action.dragDisabled") : t("trayApps.dragHint")}
@@ -125,7 +125,7 @@ export function ScoopTrayPanel() {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid min-h-[34rem] flex-1 grid-cols-1 grid-rows-[1fr_15rem] items-stretch gap-4 @4xl:min-h-72 @4xl:grid-cols-[minmax(0,1fr)_minmax(17rem,22.5rem)] @4xl:grid-rows-1">
         <section className="border-border flex min-h-0 flex-col overflow-hidden rounded-xl border">
           <div className="border-border flex flex-wrap items-center gap-2 border-b p-3">
             <div className="relative min-w-40 flex-1">

@@ -262,7 +262,7 @@ export function CodegApp({ mode }: { mode: CodegMode }) {
     <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-md border">
       <div className="bg-muted/40 flex h-10 shrink-0 items-center gap-1 border-b px-2">
         <TooltipProvider delayDuration={200}>
-          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          <div className="page-tabs flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
             {visited.map((path) => {
               const current = path === route;
               const label = routeLabel(path);
@@ -274,21 +274,15 @@ export function CodegApp({ mode }: { mode: CodegMode }) {
                       type="button"
                       aria-current={current ? "page" : undefined}
                       className={cn(
-                        "relative flex h-7 shrink-0 items-center gap-1.5 rounded px-2.5 text-xs transition-colors",
-                        "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2",
+                        "flex h-7 shrink-0 items-center rounded px-2.5 text-xs font-medium transition-colors",
+                        "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2",
                         current
-                          ? "bg-background text-foreground font-medium shadow-sm"
+                          ? "bg-background text-foreground shadow-sm"
                           : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
                       )}
                       onClick={() => setRoute(path)}
                     >
-                      {current && (
-                        <span
-                          aria-hidden="true"
-                          className="bg-foreground absolute inset-y-1 left-0 w-0.5 rounded-full"
-                        />
-                      )}
-                      <span className="max-w-48 truncate pl-1">{label}</span>
+                      <span className="max-w-48 truncate">{label}</span>
                     </button>
                   </TooltipTrigger>
                   <TooltipContent

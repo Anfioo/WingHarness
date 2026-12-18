@@ -115,7 +115,7 @@ export function TaskFilters({
           onValueChange={(value) => onStatusChange(value as StatusFilter)}
           aria-label={t("moin.common.filter")}
           orientation="horizontal"
-          className="bg-muted text-foreground flex h-9 w-fit max-w-full min-w-0 items-center gap-0 overflow-x-auto rounded-lg p-[3px]"
+          className="page-tabs bg-muted text-foreground flex min-h-9 w-fit max-w-full min-w-0 items-center overflow-x-auto rounded-lg p-[3px]"
         >
           {(["all", ...STATUS_BUCKETS] as StatusFilter[]).map((filter) => {
             const count =
@@ -126,10 +126,10 @@ export function TaskFilters({
               <RadioGroupPrimitive.Item
                 key={filter}
                 value={filter}
-                className="focus-visible:outline-foreground data-[state=checked]:bg-background data-[state=checked]:text-foreground inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:outline-2 focus-visible:-outline-offset-2 data-[state=checked]:shadow-sm"
+                className="focus-visible:outline-foreground data-[state=checked]:bg-background data-[state=checked]:text-foreground inline-flex min-h-7 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:outline-2 focus-visible:-outline-offset-2 data-[state=checked]:shadow-sm"
               >
                 {t(`moin.filter.${filter}`)}
-                <span className="text-foreground text-xs tabular-nums">{count}</span>
+                <span className="text-xs tabular-nums">{count}</span>
               </RadioGroupPrimitive.Item>
             );
           })}
@@ -199,14 +199,14 @@ export function TaskFilters({
 
         {beforeSearch}
 
-        <div className="relative min-w-0">
+        <div className="relative max-w-56 min-w-0 flex-[1_1_10rem]">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
           <Input
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder={t("moin.common.search")}
             aria-label={t("moin.common.search")}
-            className="h-8 w-full pl-7 text-sm sm:w-56"
+            className="h-8 w-full px-7 text-sm"
           />
           {search && (
             <button

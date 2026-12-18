@@ -5,7 +5,7 @@
 // dialog first.
 
 import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import type {
   MiseErrorCode,
@@ -138,6 +138,14 @@ export function ToolDetail({
   const { t, language } = useAppTranslation();
   const detailTitle = t("mise.tools.detailTitle");
   const unknown = t("mise.common.unknown");
+  const detailRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const detail = detailRef.current;
+    if (!detail) return;
+    detail.scrollTop = 0;
+    detail.scrollIntoView({ block: "nearest" });
+  }, [tool?.id]);
 
   if (loading && !tool) return <SkeletonCard title={detailTitle} onCancel={onCancel} />;
   if (error && !tool) return <ErrorCard title={detailTitle} error={error} onRetry={onRetry} />;
@@ -245,10 +253,10 @@ export function ToolDetail({
         : t("mise.tools.state.remoteReady");
 
   return (
-    <section className={CARD_CLASS}>
+    <section ref={detailRef} className={CARD_CLASS}>
       <header className="border-border border-b px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-semibold break-words">{tool.name || tool.id}</h2>
+        <div className="flex flex-wrap items-center gap-2 wrap-anywhere">
+          <h2 className="text-base font-semibold">{tool.name || tool.id}</h2>
           {tool.name !== tool.id && (
             <span className="text-muted-foreground font-mono text-xs">{tool.id}</span>
           )}

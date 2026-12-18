@@ -61,6 +61,7 @@ import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -987,6 +988,11 @@ function CommitFooter({
   const { commit, parsed } = node;
   const refs = commit.refs.map(parseDecoration).filter((info): info is RefInfo => info !== null);
   const sentence = eventSentence(parsed, t);
+  const footerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    footerRef.current?.scrollIntoView({ block: "nearest" });
+  }, [commit.hash]);
 
   const copy = async () => {
     try {
@@ -1000,7 +1006,7 @@ function CommitFooter({
   };
 
   return (
-    <div className="max-h-52 shrink-0 overflow-y-auto border-t px-3 py-2">
+    <div ref={footerRef} className="max-h-52 shrink-0 overflow-y-auto border-t px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
           {t("agent-sync.history.detailHash")}
@@ -1016,7 +1022,10 @@ function CommitFooter({
         >
           {copied ? <Check /> : <Copy />}
         </Button>
-        <span className="min-w-0 flex-1 truncate text-xs font-medium" title={commit.subject}>
+        <span
+          className="min-w-0 flex-[1_1_13rem] truncate text-xs font-medium"
+          title={commit.subject}
+        >
           {commit.subject || "—"}
         </span>
         <span className="text-muted-foreground text-[11px]">{commit.author || "—"}</span>
@@ -1152,7 +1161,7 @@ function BranchChip({
         name: column.lineage.name,
       })}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition-colors",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] transition-colors",
         hidden ? "text-muted-foreground border-dashed opacity-60" : "hover:bg-muted/60"
       )}
     >
@@ -1373,9 +1382,9 @@ function BoardPanel({
   const selectedRelations = selected === null ? [] : (model.relations.get(selected) ?? []);
 
   return (
-    <div className="bg-background flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
-      <div className="flex h-12 shrink-0 items-center gap-2 overflow-x-auto border-b px-3">
-        <div className="relative shrink-0">
+    <div className="bg-background flex flex-1 flex-col rounded-xl border">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1.5">
+        <div className="relative shrink-0 @max-3xl:w-full">
           <Search
             aria-hidden
             className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
@@ -1385,7 +1394,7 @@ function BoardPanel({
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder={t("agent-sync.history.searchPlaceholder")}
             aria-label={t("agent-sync.history.searchPlaceholder")}
-            className="h-8 w-60 pl-8 text-xs"
+            className="h-8 w-full px-8 text-xs @3xl:w-80"
           />
           {query !== "" && (
             <button
@@ -1399,7 +1408,7 @@ function BoardPanel({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <FilterChip active={kind === "all"} onClick={() => onKindChange("all")}>
             {t("agent-sync.history.filterAll")}
           </FilterChip>
@@ -1416,7 +1425,7 @@ function BoardPanel({
           ))}
         </div>
 
-        <Separator orientation="vertical" className="mx-1 h-5 shrink-0" />
+        <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-5" />
 
         <FilterChip active={showMeta} count={metaCount} onClick={() => onShowMetaChange(!showMeta)}>
           {t("agent-sync.history.metaToggle")}
@@ -1443,11 +1452,11 @@ function BoardPanel({
         </span>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2">
+      <div className="short:gap-y-1 short:py-1 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2">
         <span className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
           {t("agent-sync.history.branchesLabel")}
         </span>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="short:flex-nowrap short:overflow-x-auto flex min-w-0 flex-wrap items-center gap-1.5">
           {board.columns.map((column) => (
             <BranchChip
               key={column.lineage.key}
@@ -1459,7 +1468,7 @@ function BoardPanel({
             />
           ))}
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+        <div className="short:gap-1 ml-auto flex flex-wrap items-center gap-1.5">
           <Select
             value={pickedPath ?? PATH_ALL}
             onValueChange={(value) => setPickedPath(value === PATH_ALL ? null : value)}
@@ -1467,18 +1476,23 @@ function BoardPanel({
           >
             <SelectTrigger
               size="sm"
-              className="h-7 w-44 text-xs"
+              className="short:w-26 short:px-2 h-7 w-44 text-xs"
+              title={pickedPath ?? t("agent-sync.history.pathAll")}
               aria-label={t("agent-sync.history.pathLabel")}
             >
-              <SelectValue placeholder={t("agent-sync.history.pathAll")} />
+              <SelectValue placeholder={t("agent-sync.history.pathAll")}>
+                <span className="truncate">{pickedPath ?? t("agent-sync.history.pathAll")}</span>
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={PATH_ALL}>{t("agent-sync.history.pathAll")}</SelectItem>
-              {paths.map((path) => (
-                <SelectItem key={path} value={path}>
-                  {path}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                <SelectItem value={PATH_ALL}>{t("agent-sync.history.pathAll")}</SelectItem>
+                {paths.map((path) => (
+                  <SelectItem key={path} value={path}>
+                    {path}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
           <FilterChip active={showWires} onClick={() => setShowWires((value) => !value)}>
@@ -1501,7 +1515,8 @@ function BoardPanel({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      {/* A tall branch must scroll inside the board, not stretch the tab past its footer. */}
+      <div className="min-h-64 flex-1 overflow-auto [contain:size]">
         {view.total === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
             <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full">
@@ -1701,10 +1716,10 @@ export function HistoryTab() {
   const hasCommits = commits !== null && commits.length > 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
+    <div className="short:gap-2 flex h-full flex-col gap-3">
+      <header className="short:contents flex shrink-0 flex-col gap-1">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+          <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
             <HistoryIcon aria-hidden className="size-4" />
             {t("agent-sync.history.title")}
             {commits !== null && (
@@ -1713,6 +1728,12 @@ export function HistoryTab() {
               </span>
             )}
           </h2>
+          <Button variant="outline" size="sm" onClick={refresh} disabled={busy}>
+            <RefreshCw className={busy ? "animate-spin" : undefined} />
+            {loading ? t("agent-sync.loading") : t("agent-sync.refresh")}
+          </Button>
+        </div>
+        <div className="short:order-last flex shrink-0 flex-col gap-1">
           <p className="text-muted-foreground max-w-3xl text-xs">
             {t("agent-sync.history.description")}
           </p>
@@ -1767,11 +1788,6 @@ export function HistoryTab() {
             </div>
           )}
         </div>
-
-        <Button variant="outline" size="sm" onClick={refresh} disabled={busy}>
-          <RefreshCw className={busy ? "animate-spin" : undefined} />
-          {loading ? t("agent-sync.loading") : t("agent-sync.refresh")}
-        </Button>
       </header>
 
       {showStatusLoading && (
@@ -1855,7 +1871,7 @@ export function HistoryTab() {
       )}
 
       {initialized && error === null && hasCommits && (
-        <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <div className="flex flex-1 flex-col gap-2">
           {commits.length === 1 && (
             <p className="text-muted-foreground shrink-0 text-xs">
               {t("agent-sync.history.singleCommit")}

@@ -45,6 +45,7 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -307,10 +308,10 @@ export function ProjectAssetsTab() {
     }
 
     return (
-      <section className="bg-card shadow-soft flex shrink-0 flex-col gap-2 rounded-lg border px-4 py-3">
+      <section className="bg-card shadow-soft short:gap-1 short:py-1.5 flex shrink-0 flex-col gap-2 rounded-lg border px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <GitBranch className="text-muted-foreground size-4" />
-          <span className="font-mono text-sm">{storeStatus.branch}</span>
+          <span className="min-w-0 font-mono text-sm break-all">{storeStatus.branch}</span>
           <ToneBadge tone={storeStatus.clean ? "emerald" : "amber"}>
             {storeStatus.clean
               ? t("agent-sync.projectAssets.clean")
@@ -361,22 +362,9 @@ export function ProjectAssetsTab() {
   };
 
   const renderWorkspace = () => {
-    if (projects.length === 0) {
-      return (
-        <section className="border-border bg-card flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center">
-          <span className="bg-muted text-muted-foreground flex size-11 items-center justify-center rounded-full">
-            <FolderGit2 className="size-5" />
-          </span>
-          <p className="text-muted-foreground text-sm">
-            {t("agent-sync.projectAssets.noProjects")}
-          </p>
-        </section>
-      );
-    }
-
     if (projectId === "") {
       return (
-        <section className="border-border bg-card flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center">
+        <section className="border-border bg-card flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center">
           <p className="text-muted-foreground text-sm">
             {t("agent-sync.projectAssets.selectProject")}
           </p>
@@ -399,33 +387,71 @@ export function ProjectAssetsTab() {
     );
   };
 
+  if (status.data === null) {
+    if (status.loading || status.error === null) {
+      return (
+        <p role="status" className="text-muted-foreground text-sm">
+          {t("agent-sync.loading")}
+        </p>
+      );
+    }
+    return (
+      <section
+        role="alert"
+        className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+      >
+        <AlertTriangle className="text-destructive size-4 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1 wrap-anywhere">{t(agentSyncErrorKey(status.error))}</span>
+        <Button variant="outline" size="sm" onClick={status.refresh}>
+          {t("agent-sync.common.retry")}
+        </Button>
+      </section>
+    );
+  }
+
+  if (projects.length === 0) {
+    return (
+      <section className="border-border bg-card flex min-h-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center">
+        <span className="bg-muted text-muted-foreground flex size-11 items-center justify-center rounded-full">
+          <FolderGit2 className="size-5" />
+        </span>
+        <p className="text-muted-foreground text-sm">{t("agent-sync.projectAssets.noProjects")}</p>
+      </section>
+    );
+  }
+
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
-        <div className="min-w-0 space-y-0.5">
+    <div className="short:gap-2 flex h-full flex-col gap-3">
+      <section className="bg-card shadow-soft short:py-1.5 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+        <div className="short:hidden min-w-0 flex-[1_1_20rem]">
           <h2 className="text-sm font-semibold">{t("agent-sync.projectAssets.title")}</h2>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground mt-0.5 text-xs">
             {t("agent-sync.projectAssets.description")}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {projects.length > 0 && (
-            <div className="flex min-w-0 items-center gap-2">
-              <Label
-                htmlFor="agent-sync-project-assets-project"
-                className="text-muted-foreground text-xs"
+        <div className="flex min-w-0 flex-[1_1_24rem] flex-wrap items-center justify-end gap-2">
+          <div className="flex min-w-0 flex-[1_1_10rem] items-center gap-2">
+            <Label
+              htmlFor="agent-sync-project-assets-project"
+              className="text-muted-foreground text-xs"
+            >
+              {t("agent-sync.projectAssets.project")}
+            </Label>
+            <Select value={projectId} onValueChange={setProjectId}>
+              <SelectTrigger
+                id="agent-sync-project-assets-project"
+                title={selectedProject?.name || selectedProject?.id}
+                size="sm"
+                className="min-w-0 flex-1 text-xs"
               >
-                {t("agent-sync.projectAssets.project")}
-              </Label>
-              <Select value={projectId} onValueChange={setProjectId}>
-                <SelectTrigger
-                  id="agent-sync-project-assets-project"
-                  size="sm"
-                  className="w-56 max-w-full min-w-0 text-xs"
-                >
-                  <SelectValue placeholder={t("agent-sync.projectAssets.selectProject")} />
-                </SelectTrigger>
-                <SelectContent>
+                <SelectValue placeholder={t("agent-sync.projectAssets.selectProject")}>
+                  {selectedProject && (
+                    <span className="truncate">{selectedProject.name || selectedProject.id}</span>
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
                   {projects.map((project) => (
                     <SelectItem key={project.id} value={project.id}>
                       <span className="min-w-0 break-words whitespace-normal">
@@ -433,10 +459,10 @@ export function ProjectAssetsTab() {
                       </span>
                     </SelectItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
           <Button
             variant="outline"
             size="sm"
@@ -453,7 +479,7 @@ export function ProjectAssetsTab() {
       </section>
 
       {selectedProject !== null && (
-        <p className="text-muted-foreground shrink-0 px-1 text-xs">
+        <p className="text-muted-foreground shrink-0 px-1 text-xs wrap-anywhere">
           {selectedProject.name || selectedProject.id} ·{" "}
           {selectedProject.root.trim() === "" ? (
             <span className="text-amber-700 dark:text-amber-400">
@@ -480,9 +506,10 @@ export function ProjectAssetsTab() {
       {renderStoreStrip()}
       {renderWorkspace()}
 
-      <p className="text-muted-foreground shrink-0 px-1 text-xs">
-        {t("agent-sync.projectAssets.todoDelete")}
-      </p>
+      <div className="text-muted-foreground flex shrink-0 flex-col gap-1 px-1 text-xs">
+        <p className="short:block hidden">{t("agent-sync.projectAssets.description")}</p>
+        <p>{t("agent-sync.projectAssets.todoDelete")}</p>
+      </div>
 
       <PublishDialog
         asset={publishTarget}

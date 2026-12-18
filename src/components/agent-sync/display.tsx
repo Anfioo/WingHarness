@@ -5,8 +5,17 @@
 // keeps one colour and one shape across the asset workspace, the install
 // dialog, the decision tab and the installed list.
 
-import { AlertTriangle, Bot, Check, Copy, Plug, Sparkles, type LucideIcon } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Bot,
+  Check,
+  Copy,
+  Plug,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import antigravityDarkIcon from "@/assets/agent-sync/antigravity-dark.svg";
 import antigravityIcon from "@/assets/agent-sync/antigravity.svg";
@@ -122,6 +131,47 @@ const CHANGE_TONES: Record<ScanFileStatus, Tone> = {
   removed: "destructive",
   unchanged: "muted",
 };
+
+/** Keep the narrow layout's way back in reach, even with a long inspector heading. */
+export function WorkspaceInspector({
+  open,
+  onBack,
+  children,
+}: {
+  open: boolean;
+  onBack: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useAppTranslation();
+  const backRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open && backRef.current?.offsetHeight) {
+      bodyRef.current?.scrollTo(0, 0);
+      backRef.current.focus();
+    }
+  }, [open]);
+
+  return (
+    <section
+      className={cn(
+        "bg-card shadow-soft min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border lg:flex",
+        open ? "flex" : "hidden"
+      )}
+    >
+      <div className="shrink-0 border-b px-3 py-1 lg:hidden">
+        <Button ref={backRef} variant="ghost" size="sm" onClick={onBack}>
+          <ArrowLeft data-icon="inline-start" />
+          {t("agent-sync.common.backToList")}
+        </Button>
+      </div>
+      <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-y-auto">
+        {children}
+      </div>
+    </section>
+  );
+}
 
 /** A small uppercase section label used inside the inspectors. */
 export function SectionLabel({ children }: { children: ReactNode }) {
@@ -429,7 +479,7 @@ function SplitPath({ short }: { short: string }) {
     return (
       <span className="flex min-w-0 items-center font-mono text-xs">
         <span className="min-w-0 truncate">{prefix}</span>
-        <span className="shrink-0">{tail}</span>
+        <span className="max-w-full shrink-0 truncate">{tail}</span>
       </span>
     );
   }
@@ -438,7 +488,7 @@ function SplitPath({ short }: { short: string }) {
     return (
       <span className="flex min-w-0 items-center font-mono text-xs">
         <span className="min-w-0 truncate">{short.slice(0, slash + 1)}</span>
-        <span className="shrink-0">{short.slice(slash + 1)}</span>
+        <span className="max-w-full shrink-0 truncate">{short.slice(slash + 1)}</span>
       </span>
     );
   }
@@ -479,13 +529,21 @@ export function PathText({
   const copyLabel = t("agent-sync.common.copy");
 
   return (
-    <span className={cn("inline-flex max-w-full min-w-0 flex-wrap items-center gap-1", className)}>
+    <span
+      className={cn(
+        "relative inline-flex max-w-full min-w-0 flex-wrap items-center gap-1",
+        className
+      )}
+    >
       {showTooltip ? (
         <Tooltip>
           <TooltipTrigger asChild>
             <span
               aria-label={path}
-              className="text-muted-foreground max-w-full min-w-0 cursor-default"
+              className={cn(
+                "text-muted-foreground min-w-0 cursor-default",
+                copyable ? "max-w-[calc(100%-1.75rem)]" : "max-w-full"
+              )}
             >
               <SplitPath short={short} />
             </span>

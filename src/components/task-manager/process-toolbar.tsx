@@ -149,7 +149,7 @@ export function ProcessToolbar({
                 title={t(option.labelKey)}
                 onClick={() => onViewChange(option.view)}
                 className={cn(
-                  "focus-visible:outline-foreground flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                  "focus-visible:outline-foreground flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 @max-xl:px-1.5",
                   isActive
                     ? "bg-accent text-foreground"
                     : "text-muted-foreground hover:text-foreground"

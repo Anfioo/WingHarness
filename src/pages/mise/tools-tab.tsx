@@ -58,8 +58,8 @@ export default function ToolsTab() {
   };
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="short:gap-2 @container flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <p className="text-muted-foreground text-sm">{t("mise.tools.subtitle")}</p>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -99,7 +99,7 @@ export default function ToolsTab() {
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="grid min-h-[30rem] flex-1 grid-cols-1 grid-rows-[16rem_1fr] gap-3 @3xl:min-h-72 @3xl:grid-cols-[min(30%,18.75rem)_minmax(0,1fr)] @3xl:grid-rows-1">
         <ToolList
           tools={tools.tools}
           loading={tools.loading}

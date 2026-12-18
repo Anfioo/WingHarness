@@ -916,7 +916,7 @@
     "sessionsLoading": "正在加载会话…",
     "sessionsEmpty": "该项目下没有会话。",
     "refresh": "刷新",
-    "empty": "从左侧选一个会话开始查看。",
+    "empty": "从项目列表中选择会话开始查看。",
     "sessionEmpty": "该会话没有可展示的内容。",
     "viewNodes": "节点视图",
     "viewFull": "完整记录",

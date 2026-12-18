@@ -114,7 +114,7 @@ export function GlobalTab() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
+    <div className="short:gap-2 flex h-full flex-col gap-3">
       <RepoStrip />
 
       {initialized && (

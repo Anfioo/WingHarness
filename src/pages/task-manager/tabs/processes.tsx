@@ -481,7 +481,7 @@ export function ProcessesTab() {
   const effectiveDetailWidth = Math.min(detailWidth, maxDetailWidth);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
+    <div className="short:gap-2 flex h-full min-h-0 flex-col gap-3 overflow-y-auto">
       <ProcessVitals />
 
       <ProcessToolbar
@@ -516,7 +516,7 @@ export function ProcessesTab() {
         </div>
       )}
 
-      <div ref={splitRef} className="flex min-h-0 flex-1 gap-2">
+      <div ref={splitRef} className="flex min-h-40 flex-1 gap-2">
         <div
           className={cn(
             "flex min-h-0 min-w-0 flex-1 flex-col",
