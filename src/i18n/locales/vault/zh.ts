@@ -94,7 +94,8 @@ const vault = {
   },
   autoLock: {
     label: "自动锁定",
-    minutes: "{{count}} 分钟",
+    minutes_one: "{{count}} 分钟",
+    minutes_other: "{{count}} 分钟",
     never: "从不",
     loading: "正在读取设置…",
     unavailable: "无法读取自动锁定设置。",

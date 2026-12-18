@@ -178,9 +178,7 @@ export function VaultUnlockDialog() {
                 </div>
               ) : failed ? (
                 <ErrorNote alert>{t("vault.unlock.checkFailed")}</ErrorNote>
-              ) : (
-                <p className="text-sm">{t("vault.unlock.setupDescription")}</p>
-              )}
+              ) : null}
             </div>
             <DialogFooter className="shrink-0">
               <Button type="button" variant="outline" onClick={state.cancel}>

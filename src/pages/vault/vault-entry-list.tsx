@@ -9,6 +9,8 @@ type VaultEntryListProps = {
   entries: VaultEntryView[];
   /** The entry a module form asked this window to point at, if any. */
   highlightId: string | null;
+  /** The located row; it stays a programmatic focus target after the highlight fades. */
+  locatedId: string | null;
   onReveal: (id: string) => Promise<string>;
   onSave: (input: VaultSetInput) => Promise<void>;
   onRemove: (id: string) => Promise<void>;
@@ -18,6 +20,7 @@ type VaultEntryListProps = {
 export function VaultEntryList({
   entries,
   highlightId,
+  locatedId,
   onReveal,
   onSave,
   onRemove,
@@ -47,6 +50,7 @@ export function VaultEntryList({
                   key={entry.id}
                   entry={entry}
                   highlighted={entry.id === highlightId}
+                  located={entry.id === locatedId}
                   groupHeadingId={headingId}
                   onReveal={onReveal}
                   onSave={onSave}

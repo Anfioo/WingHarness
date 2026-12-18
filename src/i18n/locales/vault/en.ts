@@ -97,7 +97,8 @@ const vault = {
   },
   autoLock: {
     label: "Lock automatically",
-    minutes: "{{count}} minutes",
+    minutes_one: "{{count}} minute",
+    minutes_other: "{{count}} minutes",
     never: "Never",
     loading: "Reading setting…",
     unavailable: "Auto-lock setting is unavailable.",

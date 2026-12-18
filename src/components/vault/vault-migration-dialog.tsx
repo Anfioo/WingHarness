@@ -139,7 +139,6 @@ export function VaultMigrationDialog({
                 </Label>
                 <Input
                   id="vault-migration-password"
-                  autoFocus
                   type="password"
                   autoComplete={creating ? "new-password" : "current-password"}
                   value={password}

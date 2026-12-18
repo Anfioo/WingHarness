@@ -25,6 +25,7 @@ type VaultChangePasswordDialogProps = {
   remembered: boolean;
   onClose: () => void;
   onChanged: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
@@ -37,6 +38,7 @@ export function VaultChangePasswordDialog({
   remembered,
   onClose,
   onChanged,
+  onCloseAutoFocus,
 }: VaultChangePasswordDialogProps) {
   const { t } = useAppTranslation();
   const [current, setCurrent] = useState("");
@@ -81,7 +83,11 @@ export function VaultChangePasswordDialog({
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && !busy && onClose()}>
-      <DialogContent showCloseButton={false} className="flex max-h-[85vh] flex-col overflow-y-auto">
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[85vh] flex-col overflow-y-auto"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("vault.changePassword.title")}</DialogTitle>
           <DialogDescription>{t("vault.setup.warning")}</DialogDescription>
@@ -98,7 +104,6 @@ export function VaultChangePasswordDialog({
               <Label htmlFor="vault-change-old">{t("vault.changePassword.old")}</Label>
               <Input
                 id="vault-change-old"
-                autoFocus
                 type="password"
                 autoComplete="current-password"
                 value={current}

@@ -2708,18 +2708,18 @@
  * stays fixed and light for the document viewers, while the foldable code lines
  * use the app's tokens and the global highlight.js class map. */
 .sp-preview .text-preview .foldable-code {
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
+  background: var(--background);
+  color: var(--foreground);
 }
 .sp-preview .text-preview .foldable-code .line-number {
-  background: hsl(var(--muted));
-  color: hsl(var(--muted-foreground));
-  border-right: 1px solid hsl(var(--border));
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border-right: 1px solid var(--border);
   margin-right: 12px;
 }
 .sp-preview .text-preview .foldable-code .fold-gutter button,
 .sp-preview .text-preview .foldable-code .fold-summary {
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
 }
 /* Host header: viewer toolbars portaled into the header share the header's
  * axis and stop drawing a second divider or inner horizontal padding. */

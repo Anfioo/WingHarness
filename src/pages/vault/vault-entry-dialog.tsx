@@ -22,13 +22,21 @@ type VaultEntryDialogProps = {
   open: boolean;
   onSave: (patch: { label: string; username: string | null; value: string }) => Promise<void>;
   onClose: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
  * Edits what the change timer authorizes — label, username and the secret —
  * and leaves the identity fields (module, owner, field, kind) read-only.
  */
-export function VaultEntryDialog({ entry, value, open, onSave, onClose }: VaultEntryDialogProps) {
+export function VaultEntryDialog({
+  entry,
+  value,
+  open,
+  onSave,
+  onClose,
+  onCloseAutoFocus,
+}: VaultEntryDialogProps) {
   const { t } = useAppTranslation();
   const [label, setLabel] = useState("");
   const [username, setUsername] = useState("");
@@ -75,7 +83,11 @@ export function VaultEntryDialog({ entry, value, open, onSave, onClose }: VaultE
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !busy && close()}>
-      <DialogContent showCloseButton={false} className="flex max-h-[85vh] flex-col overflow-y-auto">
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[85vh] flex-col overflow-y-auto"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("vault.entry.edit")}</DialogTitle>
           <DialogDescription className="break-words">

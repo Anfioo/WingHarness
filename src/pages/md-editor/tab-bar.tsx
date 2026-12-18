@@ -142,7 +142,7 @@ export function TabBar(props: TabBarProps) {
                   }}
                   onClick={() => onSelect(tab.id)}
                   className={cn(
-                    "focus-visible:outline-foreground flex h-7 min-w-0 flex-1 cursor-default items-center gap-1.5 rounded-sm px-2 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
+                    "focus-visible:outline-foreground flex h-7 min-w-0 flex-1 cursor-default items-center gap-1.5 rounded-sm px-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
                     !active && "hover:bg-accent/50"
                   )}
                 >
@@ -160,7 +160,7 @@ export function TabBar(props: TabBarProps) {
                   title={closeLabel}
                   onClick={() => startClose(tab.id)}
                   className={cn(
-                    "hover:bg-foreground/10 focus-visible:outline-foreground flex size-6 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
+                    "hover:bg-foreground/10 focus-visible:outline-foreground flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
                     dirty
                       ? "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100"
                       : "opacity-60 group-hover:opacity-100 hover:opacity-100"
@@ -185,7 +185,7 @@ export function TabBar(props: TabBarProps) {
           aria-label={t("mdEditor.empty.new")}
           title={t("mdEditor.empty.new")}
           onClick={onNew}
-          className="text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:outline-foreground flex size-6 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+          className="text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:outline-foreground flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
         >
           <Plus className="size-3.5" />
         </button>
@@ -196,7 +196,7 @@ export function TabBar(props: TabBarProps) {
               type="button"
               aria-label={t("mdEditor.empty.open")}
               title={t("mdEditor.empty.open")}
-              className="text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:outline-foreground flex size-6 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+              className="text-muted-foreground hover:bg-accent/50 hover:text-foreground focus-visible:outline-foreground flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
             >
               <ChevronDown className="size-3.5" />
             </button>

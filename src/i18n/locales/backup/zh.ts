@@ -384,6 +384,8 @@ const backup = {
   history: {
     title: "最近的备份",
     empty: "还没有备份。",
+    loadFailed: "无法加载备份记录。",
+    retry: "重试",
     tier: "级别",
     verify: "校验",
     restore: "恢复",

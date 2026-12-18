@@ -21,6 +21,7 @@ type ImportCsvDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** Called after a successful import so the page reloads `vault_list`. */
   onImported: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
@@ -31,7 +32,12 @@ type ImportCsvDialogProps = {
  * echoed back — and a lock refusal refreshes the page and closes the dialog,
  * handing it back to `VaultLockedView`.
  */
-export function ImportCsvDialog({ open, onOpenChange, onImported }: ImportCsvDialogProps) {
+export function ImportCsvDialog({
+  open,
+  onOpenChange,
+  onImported,
+  onCloseAutoFocus,
+}: ImportCsvDialogProps) {
   const { t } = useAppTranslation();
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<CsvImportReport | null>(null);
@@ -73,7 +79,11 @@ export function ImportCsvDialog({ open, onOpenChange, onImported }: ImportCsvDia
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DialogContent showCloseButton={false} className="flex max-h-[85vh] flex-col overflow-y-auto">
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[85vh] flex-col overflow-y-auto"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("browser.credentials.importTitle")}</DialogTitle>
           <DialogDescription>{t("browser.credentials.importDescription")}</DialogDescription>

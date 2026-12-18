@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -21,7 +21,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EditorContextMenu, PreviewContextMenu } from "@/features/md-editor/context-menu";
 import { CmHost } from "@/features/md-editor/editor/cm-host";
@@ -168,7 +168,7 @@ function EmptyState() {
                     entry.missing ? t("mdEditor.error.notFound", { path: entry.path }) : entry.path
                   }
                   onClick={() => void openFile(entry.path)}
-                  className="hover:bg-accent/50 focus-visible:outline-foreground min-w-0 flex-1 rounded-sm px-2 py-1 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:opacity-50"
+                  className="hover:bg-accent/50 focus-visible:outline-foreground min-w-0 flex-1 rounded-sm px-2 py-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid disabled:opacity-50"
                 >
                   <RecentEntryContent entry={entry} />
                 </button>
@@ -178,7 +178,7 @@ function EmptyState() {
                       type="button"
                       aria-label={t("mdEditor.recent.showPath", { name: entry.name })}
                       title={t("mdEditor.recent.showPath", { name: entry.name })}
-                      className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-foreground flex size-6 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+                      className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-foreground flex size-6 shrink-0 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
                     >
                       <Info className="size-3.5" />
                     </button>
@@ -204,6 +204,12 @@ function PromptDialog(props: { prompt: MdPromptRequest; onAnswer(choice: MdPromp
 
   const { prompt, onAnswer } = props;
   const unsaved = prompt.kind === "unsaved";
+  // The dialog has no DialogTrigger, so Radix's own close restoration has no
+  // trigger to focus; remember what was focused when it opened instead.
+  const [returnFocus] = useState<HTMLElement | null>(() => {
+    const active = document.activeElement;
+    return active instanceof HTMLElement && active !== document.body ? active : null;
+  });
 
   return (
     <Dialog
@@ -212,7 +218,12 @@ function PromptDialog(props: { prompt: MdPromptRequest; onAnswer(choice: MdPromp
         if (!open) onAnswer("cancel");
       }}
     >
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (returnFocus?.isConnected) returnFocus.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {unsaved ? t("mdEditor.tab.unsavedTitle") : t("mdEditor.error.conflictExternalChange")}
@@ -231,7 +242,7 @@ function PromptDialog(props: { prompt: MdPromptRequest; onAnswer(choice: MdPromp
         <DialogFooter className="sm:flex-wrap">
           {unsaved ? (
             <>
-              <Button variant="outline" autoFocus onClick={() => onAnswer("cancel")}>
+              <Button variant="outline" onClick={() => onAnswer("cancel")}>
                 {t("mdEditor.dialog.cancel")}
               </Button>
               <Button variant="destructive" onClick={() => onAnswer("discard")}>
@@ -241,7 +252,7 @@ function PromptDialog(props: { prompt: MdPromptRequest; onAnswer(choice: MdPromp
             </>
           ) : (
             <>
-              <Button variant="outline" autoFocus onClick={() => onAnswer("cancel")}>
+              <Button variant="outline" onClick={() => onAnswer("cancel")}>
                 {t("mdEditor.dialog.cancel")}
               </Button>
               <Button onClick={() => onAnswer("saveAs")}>{t("mdEditor.dialog.saveAs")}</Button>

@@ -66,6 +66,7 @@ export interface BackupCreateState {
   progress: Progress | null;
   history: BackupHistoryEntry[];
   historyLoading: boolean;
+  historyError: boolean;
   error: string | null;
   setError: (value: string | null) => void;
   ready: boolean;
@@ -89,6 +90,7 @@ export function useBackupCreate(): BackupCreateState {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [history, setHistory] = useState<BackupHistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // The latest values for callbacks the event listeners hold onto.
@@ -100,8 +102,10 @@ export function useBackupCreate(): BackupCreateState {
   const refreshHistory = useCallback(async () => {
     try {
       setHistory(await backupHistory());
+      setHistoryError(false);
     } catch (failure) {
       console.error("Failed to load the backup history:", failure);
+      setHistoryError(true);
     } finally {
       setHistoryLoading(false);
     }
@@ -368,6 +372,7 @@ export function useBackupCreate(): BackupCreateState {
     progress,
     history,
     historyLoading,
+    historyError,
     error,
     setError,
     ready,

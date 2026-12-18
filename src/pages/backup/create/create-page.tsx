@@ -171,6 +171,7 @@ export function BackupCreatePage() {
       <HistoryList
         entries={create.history}
         loading={create.historyLoading}
+        error={create.historyError}
         disabled={create.busy}
         onVerify={(entry) => {
           verifyFocus.remember();
@@ -184,6 +185,7 @@ export function BackupCreatePage() {
           forgetFocus.remember();
           setForgetEntry(entry);
         }}
+        onRetry={() => void create.refreshHistory()}
       />
 
       <SecretConfirmDialog

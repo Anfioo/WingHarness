@@ -3,15 +3,18 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorNote } from "../error-note";
 import { fileName, formatBytes, formatDateTime } from "../format";
 
 type HistoryListProps = {
   entries: BackupHistoryEntry[];
   loading: boolean;
+  error: boolean;
   disabled: boolean;
   onVerify: (entry: BackupHistoryEntry) => void;
   onRestore: (entry: BackupHistoryEntry) => void;
   onForget: (entry: BackupHistoryEntry) => void;
+  onRetry: () => void;
 };
 
 /** The archive's own word for a finished create maps to the same badge. */
@@ -26,10 +29,12 @@ function statusKey(status: string): string {
 export function HistoryList({
   entries,
   loading,
+  error,
   disabled,
   onVerify,
   onRestore,
   onForget,
+  onRetry,
 }: HistoryListProps) {
   const { t, language } = useAppTranslation();
 
@@ -39,13 +44,26 @@ export function HistoryList({
         {t("backup.history.title")}
       </h2>
 
+      {error && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ErrorNote alert className="min-w-0 flex-1">
+            {t("backup.history.loadFailed")}
+          </ErrorNote>
+          <Button type="button" variant="outline" size="sm" disabled={loading} onClick={onRetry}>
+            {t("backup.history.retry")}
+          </Button>
+        </div>
+      )}
+
       {loading ? (
         <div className="space-y-2">
           <Skeleton className="h-14 w-full" />
           <Skeleton className="h-14 w-full" />
         </div>
       ) : entries.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("backup.history.empty")}</p>
+        error ? null : (
+          <p className="text-muted-foreground text-sm">{t("backup.history.empty")}</p>
+        )
       ) : (
         <div className="divide-border divide-y rounded-md border">
           {entries.map((entry) => (

@@ -25,6 +25,8 @@ type VaultEntryRowProps = {
   entry: VaultEntryView;
   /** Highlighted briefly when a module form asked for this entry. */
   highlighted?: boolean;
+  /** Located by a module form; remains a programmatic focus target afterwards. */
+  located?: boolean;
   /** The heading id of this entry's module group, for the located target. */
   groupHeadingId?: string;
   onReveal: (id: string) => Promise<string>;
@@ -43,6 +45,7 @@ type VaultEntryRowProps = {
 export function VaultEntryRow({
   entry,
   highlighted = false,
+  located = false,
   groupHeadingId,
   onReveal,
   onSave,
@@ -55,6 +58,7 @@ export function VaultEntryRow({
   const [removing, setRemoving] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
   const labelId = useId();
 
   const shown = value !== null;
@@ -126,17 +130,19 @@ export function VaultEntryRow({
   };
 
   const time = new Date(entry.updatedAt).toLocaleString();
-  const labelledBy = highlighted ? [groupHeadingId, labelId].filter(Boolean).join(" ") : undefined;
+  const targetable = highlighted || located;
+  const labelledBy = targetable ? [groupHeadingId, labelId].filter(Boolean).join(" ") : undefined;
 
   return (
     <div
       data-vault-entry={entry.id}
-      role={highlighted ? "group" : undefined}
-      tabIndex={highlighted ? -1 : undefined}
+      role={targetable ? "group" : undefined}
+      tabIndex={targetable ? -1 : undefined}
       aria-labelledby={labelledBy}
       className={cn(
-        "flex items-start gap-3 px-3 py-2 transition-colors outline-none",
-        "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2",
+        "flex items-start gap-3 px-3 py-2 transition-colors",
+        "focus:outline-foreground focus:outline-2 focus:-outline-offset-2 focus:outline-solid",
+        "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
         highlighted && "bg-primary/5 shadow-[inset_3px_0_0_var(--primary)]"
       )}
     >
@@ -195,6 +201,7 @@ export function VaultEntryRow({
           <Copy />
         </Button>
         <Button
+          ref={editButtonRef}
           variant="ghost"
           size="icon-sm"
           aria-label={t("vault.entry.edit")}
@@ -228,6 +235,10 @@ export function VaultEntryRow({
         value={value ?? ""}
         onSave={save}
         onClose={() => setEditing(false)}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (editButtonRef.current?.isConnected) editButtonRef.current.focus();
+        }}
       />
 
       <AlertDialog

@@ -15,7 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatBytes, formatDateTime } from "../format";
@@ -113,7 +113,11 @@ export function VerifyDialog({ entry, onOpenChange, onCloseAutoFocus }: VerifyDi
         onOpenChange(next);
       }}
     >
-      <DialogContent className="flex max-h-[85vh] flex-col" onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent
+        showCloseButton={!busy}
+        className="flex max-h-[85vh] flex-col"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("backup.verify.title")}</DialogTitle>
           <DialogDescription className="font-mono text-xs break-all select-text">

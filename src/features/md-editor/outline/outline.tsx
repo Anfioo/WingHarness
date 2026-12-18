@@ -56,7 +56,7 @@ export function OutlinePanel({
               aria-label={heading.text}
               aria-expanded={!isCollapsed}
               onClick={() => toggle(heading.id)}
-              className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground grid size-6 shrink-0 place-items-center rounded outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+              className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground grid size-6 shrink-0 place-items-center rounded focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
             >
               {isCollapsed ? (
                 <ChevronRight className="size-3.5" />
@@ -73,7 +73,7 @@ export function OutlinePanel({
             aria-current={active ? "location" : undefined}
             onClick={() => onJump(heading.line, heading.id)}
             className={cn(
-              "focus-visible:outline-foreground min-w-0 flex-1 truncate rounded px-1.5 py-1 text-left text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
+              "focus-visible:outline-foreground min-w-0 flex-1 truncate rounded px-1.5 py-1 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
               active
                 ? "bg-accent text-accent-foreground font-medium"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"

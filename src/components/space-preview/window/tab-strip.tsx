@@ -52,16 +52,28 @@ export function PreviewTabStrip({ tabs, activePath, onSelect, onClose }: Preview
   const selectByKeyboard = async (nextPath: string) => {
     if (busy.current) return;
     busy.current = true;
+    // Recorded before the async selection so a commit that lands while a discard
+    // confirmation is settling is not missed by the activePath effect above.
+    pendingFocus.current = nextPath;
     try {
       const accepted = await onSelect(nextPath);
-      if (!accepted) return;
-      pendingFocus.current = nextPath;
-      requestAnimationFrame(() => {
-        if (pendingFocus.current !== nextPath) return;
+      if (!accepted) {
+        if (pendingFocus.current === nextPath) pendingFocus.current = null;
+        return;
+      }
+      // The discard dialog restores focus to the old tab on its own frame;
+      // focus the newly active tab again after that (two frames if the first
+      // one lands before the commit).
+      const focusWhenActive = () => {
         const button = findTab(nextPath);
-        if (!button || button.getAttribute("aria-selected") !== "true") return;
-        pendingFocus.current = null;
+        if (!button || button.getAttribute("aria-selected") !== "true") return false;
+        if (pendingFocus.current === nextPath) pendingFocus.current = null;
         focusTab(nextPath);
+        return true;
+      };
+      requestAnimationFrame(() => {
+        if (focusWhenActive()) return;
+        requestAnimationFrame(focusWhenActive);
       });
     } finally {
       busy.current = false;

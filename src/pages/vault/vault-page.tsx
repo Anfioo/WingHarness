@@ -7,6 +7,7 @@ import { useVault } from "@/hooks/use-vault";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useRouter } from "@/lib/router";
 import { VAULT_FOCUS_EVENT } from "@/lib/vault-window";
+import { useDialogReturnFocus } from "@/lib/dialog-return-focus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,7 +52,12 @@ export function VaultPage() {
   const [importingCsv, setImportingCsv] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  // The row that was located keeps its programmatic focus target after the
+  // transient highlight fades, so keyboard focus is not dropped to the body.
+  const [locatedId, setLocatedId] = useState<string | null>(null);
   const [locateMissing, setLocateMissing] = useState(false);
+  const changeFocus = useDialogReturnFocus();
+  const importFocus = useDialogReturnFocus();
   const searchRef = useRef<HTMLInputElement>(null);
 
   const status = vault.status;
@@ -91,12 +97,14 @@ export function VaultPage() {
     if (!vault.entries.some((entry) => entry.id === focusId)) {
       setQuery("");
       setFocusId(null);
+      setLocatedId(null);
       setLocateMissing(true);
       return;
     }
     setQuery("");
     setLocateMissing(false);
     setHighlightId(focusId);
+    setLocatedId(focusId);
     setFocusId(null);
   }, [focusId, session, vault.loading, vault.error, vault.entries]);
 
@@ -147,6 +155,7 @@ export function VaultPage() {
       setChangingPassword(false);
       setImportingCsv(false);
       setLocateMissing(false);
+      setLocatedId(null);
     }
   }, [session]);
 
@@ -200,7 +209,10 @@ export function VaultPage() {
               variant="outline"
               size="sm"
               disabled={busy}
-              onClick={() => setImportingCsv(true)}
+              onClick={() => {
+                importFocus.remember();
+                setImportingCsv(true);
+              }}
             >
               <FileUp />
               {t("browser.credentials.import")}
@@ -217,7 +229,10 @@ export function VaultPage() {
               variant="outline"
               size="sm"
               disabled={busy}
-              onClick={() => setChangingPassword(true)}
+              onClick={() => {
+                changeFocus.remember();
+                setChangingPassword(true);
+              }}
             >
               <KeyRound />
               {t("vault.changePassword.title")}
@@ -275,6 +290,7 @@ export function VaultPage() {
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
+                setLocatedId(null);
                 if (locateMissing) setLocateMissing(false);
               }}
               placeholder={t("vault.list.search")}
@@ -300,6 +316,7 @@ export function VaultPage() {
                   size="sm"
                   onClick={() => {
                     setQuery("");
+                    setLocatedId(null);
                     searchRef.current?.focus();
                   }}
                 >
@@ -310,6 +327,7 @@ export function VaultPage() {
               <VaultEntryList
                 entries={matches}
                 highlightId={highlightId}
+                locatedId={locatedId}
                 onReveal={vault.reveal}
                 onSave={vault.setEntry}
                 onRemove={vault.removeEntry}
@@ -325,6 +343,7 @@ export function VaultPage() {
           remembered={status.remembered}
           onClose={() => setChangingPassword(false)}
           onChanged={() => void vault.refresh()}
+          onCloseAutoFocus={changeFocus.restore()}
         />
       )}
 
@@ -333,6 +352,7 @@ export function VaultPage() {
           open={importingCsv}
           onOpenChange={setImportingCsv}
           onImported={() => void vault.refresh()}
+          onCloseAutoFocus={importFocus.restore()}
         />
       )}
     </div>

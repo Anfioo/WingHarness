@@ -390,6 +390,8 @@ const backup = {
   history: {
     title: "Recent backups",
     empty: "No backups yet.",
+    loadFailed: "Could not load the backup history.",
+    retry: "Retry",
     tier: "Level",
     verify: "Verify",
     restore: "Restore",

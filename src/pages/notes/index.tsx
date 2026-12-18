@@ -169,28 +169,41 @@ export default function NotesPage() {
   };
 
   // Load once: a remount — from the Extensions toggle, or a language change —
-  // must not re-read disk over the buffers in memory. The sync subscription is
-  // owned by this effect alone, so retrying a failed init never stacks another.
+  // must not re-read disk over the buffers in memory.
   useEffect(() => {
     const fs = fsRef.current;
     if (!fs) return;
     aliveRef.current = true;
     void initialize();
-    const sync = startSync(fs);
-    syncRef.current = sync;
     return () => {
       aliveRef.current = false;
       initIdRef.current += 1;
       busyRef.current = false;
-      sync.dispose();
-      syncRef.current = null;
     };
   }, [initialize]);
 
-  // Focus the workbench once the notes are actually ready.
+  // Sync starts only once the workspace is ready: while the welcome note is
+  // still being written, a background reconcile would race that write and
+  // surface a second failure for the same draft. The subscription is owned by
+  // this effect alone, so retrying a failed init never stacks another.
+  useEffect(() => {
+    if (!ready) return;
+    const fs = fsRef.current;
+    if (!fs) return;
+    const sync = startSync(fs);
+    syncRef.current = sync;
+    return () => {
+      sync.dispose();
+      syncRef.current = null;
+    };
+  }, [ready]);
+
+  // Focus the workbench once the notes are actually ready, unless a modal
+  // (the first-run migration gate or the vault prompt) is holding focus.
   useEffect(() => {
     if (!ready || focusedOnceRef.current) return;
     focusedOnceRef.current = true;
+    if (document.querySelector('[role="dialog"]:not([hidden]), [role="alertdialog"]')) return;
     hostRef.current?.focus();
   }, [ready]);
 

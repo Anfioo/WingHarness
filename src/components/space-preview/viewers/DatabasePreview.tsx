@@ -11,7 +11,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from '@/components/overlays';
 import { TextAppearanceControls } from './TextAppearance';
 import type { PreviewFile } from '@/lib/space-preview/bridge';
 import { readBytes, readFullBytes } from '@/lib/space-preview/bridge';
