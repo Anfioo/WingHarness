@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useRepo } from "@/features/git/repository-store";
 import { basename, isMac } from "@/features/git/utils";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -166,7 +166,7 @@ export function RepoShortcutDialog() {
             onKeyDown={onKeyDown}
             className={cn(
               "bg-muted/50 flex h-16 items-center justify-center gap-1.5 rounded-md border border-dashed transition-colors outline-none",
-              "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2",
+              "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid",
               problem ? "border-destructive/60" : "border-border"
             )}
           >

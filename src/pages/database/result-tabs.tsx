@@ -173,7 +173,7 @@ export function ResultTabsView(props: ResultTabsViewProps): ReactNode {
           <button
             ref={outputRef}
             type="button"
-            className="focus-visible:outline-foreground rounded-md px-2 py-1 focus-visible:outline-2 focus-visible:-outline-offset-2"
+            className="focus-visible:outline-foreground rounded-md px-2 py-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
             aria-current={current === null ? "true" : undefined}
             onClick={() => onSelect("output")}
           >
@@ -203,7 +203,7 @@ export function ResultTabsView(props: ResultTabsViewProps): ReactNode {
                   else tabRefs.current.delete(tab.id);
                 }}
                 type="button"
-                className="focus-visible:outline-foreground max-w-56 truncate rounded-md px-2 py-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
+                className="focus-visible:outline-foreground max-w-56 truncate rounded-md px-2 py-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
                 title={tab.statement.text}
                 aria-current={selected ? "true" : undefined}
                 onClick={() => onSelect(tab.id)}
@@ -214,7 +214,7 @@ export function ResultTabsView(props: ResultTabsViewProps): ReactNode {
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="focus-visible:outline-foreground mr-1 focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                className="focus-visible:outline-foreground mr-1 focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
                 aria-label={closeLabel}
                 title={closeLabel}
                 onClick={() => closeResult(tab.id)}
@@ -273,7 +273,7 @@ function OutputList({ lines }: { lines: OutputLine[] }): ReactNode {
     <ul
       tabIndex={0}
       aria-label={t("database.result.output")}
-      className="divide-border focus-visible:outline-foreground h-full min-h-0 divide-y overflow-auto text-xs focus-visible:outline-2 focus-visible:-outline-offset-2"
+      className="divide-border focus-visible:outline-foreground h-full min-h-0 divide-y overflow-auto text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
     >
       {lines.map((line) => {
         const Icon = KIND_ICON[line.kind];

@@ -205,7 +205,7 @@ export function FileTree<T>({
               if (event.button === 0) event.currentTarget.focus();
             }}
             onKeyDown={(event) => onKeyDown(event, row)}
-            className="focus-visible:outline-foreground rounded outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+            className="focus-visible:outline-foreground rounded outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
           >
             {renderItem(item, metaFor(row))}
           </div>

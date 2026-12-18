@@ -13,7 +13,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/svn-workspace/status-badge";
 import { useSvnWorkspaceStore } from "@/features/svn-workspace/store";
@@ -269,7 +269,7 @@ export function StashCreateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-3 sm:max-w-4xl">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-3 sm:max-w-[min(56rem,calc(100%-2rem))]">
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("svnWorkspace.stash.createTitle")}</DialogTitle>
           <DialogDescription>{t("svnWorkspace.stash.selectHunksHint")}</DialogDescription>

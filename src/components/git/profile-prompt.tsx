@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useIdentity, type IdentityProfile } from "@/features/git/identity/store";
 
 interface ProfilePromptRequest {

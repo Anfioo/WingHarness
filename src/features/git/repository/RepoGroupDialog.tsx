@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import {
   groupRepos,
@@ -172,7 +172,7 @@ export function RepoGroupDialog() {
                     onClick={() => setColor(index)}
                     className={cn(
                       "flex size-7 items-center justify-center rounded-full transition-transform",
-                      "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2",
+                      "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid",
                       selected ? "scale-110" : "hover:scale-105"
                     )}
                     style={{ backgroundColor: repoGroupColor(index) }}

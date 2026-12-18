@@ -21,7 +21,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { revealWorkspaceFile } from "@/commands";
 import { useSvnWorkspaceStore } from "@/features/svn-workspace/store";
 import { useAppTranslation } from "@/hooks/use-app-translation";

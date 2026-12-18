@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { useApiClient } from "@/features/api-client/store";
 import { createEmptyEnvironment } from "@/lib/api-core/request-model";
@@ -93,7 +93,7 @@ export function EnvironmentDialog({
                     aria-pressed={isSelected}
                     onClick={() => setSelectedId(environment.id)}
                     className={cn(
-                      "focus-visible:outline-foreground flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
+                      "focus-visible:outline-foreground flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
                       isSelected
                         ? "bg-accent text-accent-foreground"
                         : "text-muted-foreground hover:bg-muted"

@@ -115,7 +115,7 @@ export function TabBar({ onOpenQuery }: { onOpenQuery(): void }) {
                       else tabRefs.current.delete(key);
                     }}
                     type="button"
-                    className="focus-visible:outline-foreground flex max-w-56 items-center gap-1.5 rounded-md px-2 py-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    className="focus-visible:outline-foreground flex max-w-56 items-center gap-1.5 rounded-md px-2 py-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
                     title={label}
                     aria-current={current ? "true" : undefined}
                     onClick={() => select(key)}
@@ -132,7 +132,7 @@ export function TabBar({ onOpenQuery }: { onOpenQuery(): void }) {
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    className="focus-visible:outline-foreground mr-1 focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    className="focus-visible:outline-foreground mr-1 focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
                     aria-label={closeLabel}
                     title={closeLabel}
                     onClick={() => closeTab(key)}

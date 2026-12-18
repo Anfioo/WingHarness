@@ -6,7 +6,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Button } from "@/components/ui/button";
 import { resetTo } from "@/commands";
 import { confirmDialog } from "@/components/confirm";

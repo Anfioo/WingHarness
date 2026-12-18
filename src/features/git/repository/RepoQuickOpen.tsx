@@ -94,7 +94,7 @@ export function RepoQuickOpen() {
         value={search}
         onValueChange={setSearch}
         placeholder={t("gitRepo.extras.quickOpen.placeholder")}
-        className="border-border placeholder:text-muted-foreground focus-visible:outline-foreground w-full border-b bg-transparent px-4 py-3 text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="border-border placeholder:text-muted-foreground focus-visible:outline-foreground w-full border-b bg-transparent px-4 py-3 text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       />
       <Command.List className="max-h-96 overflow-y-auto p-1.5">
         <Command.Empty className="text-muted-foreground px-3 py-6 text-center text-sm">

@@ -12,7 +12,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { EmptyPane } from "@/components/svn-workspace/empty-pane";
 import { SvnErrorBar } from "@/components/svn-workspace/error-bar";
 import { useSvnWorkspaceStore } from "@/features/svn-workspace/store";

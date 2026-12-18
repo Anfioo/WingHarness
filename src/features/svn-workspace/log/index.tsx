@@ -358,7 +358,7 @@ export function LogPanel() {
                   <button
                     type="button"
                     onClick={() => openDetail(entry)}
-                    className="focus-visible:outline-foreground col-span-4 grid grid-cols-[80px_150px_160px_minmax(0,1fr)] items-center rounded-sm text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] @max-[560px]:grid-cols-[80px_0px_160px_minmax(0,1fr)]"
+                    className="focus-visible:outline-foreground col-span-4 grid grid-cols-[80px_150px_160px_minmax(0,1fr)] items-center rounded-sm text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-solid @max-[560px]:grid-cols-[80px_0px_160px_minmax(0,1fr)]"
                   >
                     <span className="font-mono font-medium tabular-nums">r{entry.revision}</span>
                     <span

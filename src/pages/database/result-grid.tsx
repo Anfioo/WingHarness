@@ -20,7 +20,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
@@ -541,7 +541,7 @@ export function ResultGrid(props: ResultGridProps) {
       aria-activedescendant={
         activeCell && activeRowMounted ? cellId(activeCell.row, activeCell.col) : undefined
       }
-      className="group bg-background focus-visible:outline-foreground relative h-full overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2"
+      className="group bg-background focus-visible:outline-foreground relative h-full overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -571,7 +571,7 @@ export function ResultGrid(props: ResultGridProps) {
                 {onSort ? (
                   <button
                     type="button"
-                    className="hover:bg-accent focus-visible:outline-foreground flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-sm text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    className="hover:bg-accent focus-visible:outline-foreground flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-sm text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
                     title={title}
                     onClick={(event) => onSort(column.name, event.shiftKey)}
                   >
@@ -731,7 +731,7 @@ export function ResultGrid(props: ResultGridProps) {
                       hit && "ring-2 ring-amber-500 ring-inset",
                       state === "deleted" && "decoration-muted-foreground line-through",
                       active &&
-                        "group-focus-visible:outline-foreground group-focus-visible:outline-2 group-focus-visible:-outline-offset-2"
+                        "group-focus-visible:outline-foreground group-focus-visible:-outline-offset-2 group-focus-visible:outline-solid focus-visible:outline-2"
                     )}
                     onMouseDown={(event) => onCellMouseDown(event, row, col)}
                     onMouseEnter={() => {
@@ -1058,7 +1058,7 @@ function ColumnFilter(props: {
           aria-label={`${t("database.grid.filter")} ${column.name}`}
           title={t("database.grid.filter")}
           className={cn(
-            "text-muted-foreground hover:bg-accent focus-visible:outline-foreground mr-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2",
+            "text-muted-foreground hover:bg-accent focus-visible:outline-foreground mr-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
             active && "text-primary"
           )}
           onMouseDown={(event) => event.stopPropagation()}

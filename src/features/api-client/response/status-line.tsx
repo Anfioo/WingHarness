@@ -62,7 +62,7 @@ export function StatusLine({ response }: { response: HttpResponse }): ReactNode 
             tabIndex={0}
             title={response.finalUrl}
             aria-label={t("status.finalUrl")}
-            className="text-muted-foreground group focus-visible:outline-foreground order-last flex w-full min-w-0 items-center gap-1 rounded-sm text-xs focus-visible:outline-2 focus-visible:outline-offset-2 @[34rem]:order-none @[34rem]:w-auto @[34rem]:flex-1 @[34rem]:basis-0"
+            className="text-muted-foreground group focus-visible:outline-foreground order-last flex w-full min-w-0 items-center gap-1 rounded-sm text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid @[34rem]:order-none @[34rem]:w-auto @[34rem]:flex-1 @[34rem]:basis-0"
           >
             <Link2 className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate font-mono group-focus:break-all group-focus:whitespace-normal">

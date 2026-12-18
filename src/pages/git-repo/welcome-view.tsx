@@ -576,7 +576,7 @@ function RecentRow({
         onClick={onOpen}
         disabled={isMissing}
         aria-describedby={isMissing ? missingId : undefined}
-        className="focus-visible:outline-primary flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default"
+        className="focus-visible:outline-primary flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-default"
       >
         <span
           className={cn(

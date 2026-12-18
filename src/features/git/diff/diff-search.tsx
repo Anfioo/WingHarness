@@ -165,7 +165,7 @@ export function useDiffFind(diff: FileDiff | null, scrollRef: React.RefObject<HT
         placeholder={t("gitRepo.diff.search.placeholder")}
         autoFocus
         spellCheck={false}
-        className="text-foreground placeholder:text-faint focus-visible:outline-foreground w-44 bg-transparent text-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="text-foreground placeholder:text-faint focus-visible:outline-foreground w-44 bg-transparent text-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
       />
       <span className="text-muted-foreground shrink-0 px-1 text-[10px] whitespace-nowrap tabular-nums">
         {query

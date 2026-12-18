@@ -16,7 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useUi, type DialogContext, type ScanRepositoriesPreset } from "@/features/git/ui-store";
 import { useRepo } from "@/features/git/repository-store";
 import { dirname, shortenHome } from "@/features/git/utils";
@@ -59,7 +59,7 @@ function ScanCheckbox({
       disabled={disabled}
       onCheckedChange={() => onToggle()}
       aria-label={ariaLabel}
-      className="border-input bg-background data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground focus-visible:outline-foreground flex size-4 shrink-0 items-center justify-center rounded-[4px] border outline-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      className="border-input bg-background data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground focus-visible:outline-foreground flex size-4 shrink-0 items-center justify-center rounded-[4px] border outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-not-allowed disabled:opacity-50"
     >
       <CheckboxPrimitive.Indicator>
         <Check className="size-3" />

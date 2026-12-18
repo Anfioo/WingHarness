@@ -725,7 +725,7 @@ function RecentRow({
         type="button"
         onClick={onOpen}
         disabled={isMissing}
-        className="focus-visible:outline-foreground flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+        className="focus-visible:outline-foreground flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-not-allowed"
       >
         <span
           className={cn(

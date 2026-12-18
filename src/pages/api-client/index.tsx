@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ConfirmHost, confirmDialog } from "@/components/confirm";
+import { confirmDialog } from "@/components/confirm";
 import {
   Dialog,
   DialogContent,
@@ -25,7 +25,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -333,8 +333,6 @@ export default function ApiClientPage() {
         onOpenChange={setImportOpen}
         onCreated={openWorkspaceWindow}
       />
-
-      <ConfirmHost />
     </div>
   );
 }

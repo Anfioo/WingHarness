@@ -95,7 +95,7 @@ function RepoSwitcher() {
         <button
           type="button"
           aria-label={t("gitRepo.shell.toolbar.switchRepository")}
-          className="hover:bg-accent focus-visible:outline-foreground mx-1 flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="hover:bg-accent focus-visible:outline-foreground mx-1 flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
         >
           <FolderGit2 className="text-foreground size-4 shrink-0" />
           <span className="min-w-0">
@@ -237,7 +237,7 @@ function StateActions() {
         <button
           type="button"
           aria-label={t("gitRepo.shell.toolbar.stateActions", { state: label })}
-          className="border-destructive/40 bg-destructive/10 text-foreground hover:bg-destructive/20 focus-visible:outline-foreground flex items-center gap-1 rounded-md border px-2 py-1 font-mono text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="border-destructive/40 bg-destructive/10 text-foreground hover:bg-destructive/20 focus-visible:outline-foreground flex items-center gap-1 rounded-md border px-2 py-1 font-mono text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
         >
           {label}
           <ChevronDown className="size-3" />

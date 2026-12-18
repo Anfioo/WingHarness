@@ -213,7 +213,7 @@ export const LogRow = memo(function LogRow({
       className={cn(
         "relative flex cursor-pointer items-center gap-1.5 px-2 text-xs whitespace-nowrap select-none",
         "bg-background outline-none [--log-row-bg:var(--background)]",
-        "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2",
+        "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
         selected
           ? "bg-primary/10 [--log-row-bg:color-mix(in_oklab,var(--primary)_10%,var(--background))]"
           : "hover:bg-muted hover:[--log-row-bg:var(--muted)]"

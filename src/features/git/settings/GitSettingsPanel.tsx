@@ -31,7 +31,7 @@ import {
 } from "@/lib/git-core/ai";
 import { cn } from "@/lib/utils";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/overlays";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -920,7 +920,7 @@ export function GitSettingsPanel() {
                   onClick={() => setSection(item.id)}
                   className={cn(
                     "flex items-center gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors",
-                    "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2",
+                    "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid",
                     active
                       ? "bg-muted text-foreground font-medium"
                       : "text-muted-foreground hover:bg-muted/60"

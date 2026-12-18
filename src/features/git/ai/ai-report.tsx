@@ -64,7 +64,7 @@ function Inline({
                 className={cn(
                   "bg-muted text-foreground rounded px-1 py-px text-left font-mono text-[0.9em]",
                   "decoration-primary/50 underline decoration-dotted underline-offset-2 transition-colors",
-                  "hover:bg-primary/15 hover:text-primary focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+                  "hover:bg-primary/15 hover:text-primary focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
                 )}
               >
                 {segment.text}

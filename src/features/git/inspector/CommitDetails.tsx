@@ -840,7 +840,7 @@ export function CommitDetails({
           tabIndex={0}
           aria-label={t("gitRepo.inspector.files.aria")}
           onKeyDown={onFilesKeyDown}
-          className="focus-visible:outline-foreground rounded-md p-2 focus-visible:outline-2 focus-visible:-outline-offset-2"
+          className="focus-visible:outline-foreground rounded-md p-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
         >
           <p className="border-border text-muted-foreground mb-1 flex items-center justify-between gap-2 border-b px-2 pt-1 pb-2 text-xs font-semibold tracking-wide uppercase">
             <span className="shrink-0">

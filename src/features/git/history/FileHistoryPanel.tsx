@@ -445,7 +445,7 @@ export function FileHistoryPanel() {
                 ref={scrollRef}
                 data-history-diff-scroller
                 tabIndex={0}
-                className="focus-visible:outline-foreground min-h-0 min-w-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2"
+                className="focus-visible:outline-foreground min-h-0 min-w-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
               >
                 {diffLoading ? (
                   <div className="flex h-full items-center justify-center">

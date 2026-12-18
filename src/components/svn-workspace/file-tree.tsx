@@ -241,7 +241,7 @@ export const FileTree = forwardRef<FileTreeHandle, FileTreeProps>(function FileT
         const row = rows[index];
         if (row) onRowContextMenu(row, index, event);
       }}
-      className="focus-visible:outline-foreground relative flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+      className="focus-visible:outline-foreground relative flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-solid"
     >
       <div style={{ height: total, position: "relative" }}>
         {items.map((item) => {

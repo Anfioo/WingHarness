@@ -159,7 +159,7 @@ function Checkbox({
         onCheckedChange?.(!checked);
       }}
       className={cn(
-        "border-input focus-visible:outline-foreground inline-flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+        "border-input focus-visible:outline-foreground inline-flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid",
         checked
           ? "border-primary bg-primary text-primary-foreground"
           : "hover:border-primary/60 bg-transparent",
@@ -1190,7 +1190,7 @@ export function WorkingCopyPanel() {
         tabIndex={0}
         aria-label={t("gitRepo.commit.list.aria")}
         onKeyDown={onListKeyDown}
-        className="focus-visible:outline-foreground relative min-h-0 flex-1 overflow-y-auto p-2 focus-visible:outline-2 focus-visible:-outline-offset-2"
+        className="focus-visible:outline-foreground relative min-h-0 flex-1 overflow-y-auto p-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       >
         {status === null ? (
           <div className="flex h-full items-center justify-center">

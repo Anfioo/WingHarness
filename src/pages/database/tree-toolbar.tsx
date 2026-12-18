@@ -16,7 +16,7 @@ import {
 import { toast } from "sonner";
 import { dbQueries, type QueryFile } from "@/commands";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/overlays";
 import {
   DropdownMenu,
   DropdownMenuContent,

@@ -1202,7 +1202,9 @@ export function CommitGraph() {
               </DropdownMenuItem>
             )}
             {!menu.commit.isHead && (
-              <DropdownMenuItem onClick={() => openDialog("interactiveRebase", menu.commit.oid)}>
+              <DropdownMenuItem
+                onClick={() => openDialog("interactiveRebase", { baseOid: menu.commit.oid })}
+              >
                 <ListOrdered /> {t("gitRepo.graph.commitMenu.interactiveRebase")}
               </DropdownMenuItem>
             )}
