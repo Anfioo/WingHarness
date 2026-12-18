@@ -381,7 +381,7 @@ button {
 
 [data-separator="hover"]::after,
 [data-separator="active"]::after {
-  background-color: hsl(var(--primary) / 0.5);
+  background-color: color-mix(in oklch, var(--primary) 50%, transparent);
 }
 
 /*
@@ -410,15 +410,15 @@ button {
 .diff-caret {
   position: absolute;
   width: 1.5px;
-  background: hsl(var(--foreground));
+  background: var(--foreground);
   animation: caret-blink 1.1s steps(1) infinite;
   pointer-events: none;
   z-index: 10;
 }
 
 .diff-pane-selected {
-  background-color: hsl(var(--primary) / 0.1);
-  box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.45);
+  background-color: color-mix(in oklch, var(--primary) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 45%, transparent);
 }
 
 /* highlight.js class map, fed by the syntax tokens above. */
@@ -517,6 +517,17 @@ button {
 
 /* The contributed Git and Commit buttons, marked the way codelet marks its own. */
 .cl-activity-item[data-app-active] {
-  color: hsl(var(--foreground)) !important;
-  box-shadow: inset 2px 0 0 hsl(var(--primary));
+  color: var(--foreground) !important;
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+/*
+ * Tailwind's `outline-none` sets --tw-outline-style to none, so a later
+ * `focus-visible:outline-2` only sets the width and leaves the outline style
+ * invisible. Restore the solid style whenever an outline width is requested
+ * on focus, so the focus rings on buttons and title-bar controls actually show.
+ */
+.focus-visible\:outline-2:focus-visible,
+.focus-within\:outline-2:focus-within {
+  --tw-outline-style: solid;
 }

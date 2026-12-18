@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Button } from "@/components/ui/button";
 
 export interface ConfirmOptions {
@@ -28,13 +28,33 @@ interface ConfirmState {
 
 let confirmReturnFocus: HTMLElement | null = null;
 
+/**
+ * The control the confirmation should hand focus back to.
+ *
+ * When the confirmation is opened from a dropdown menu, the focused element is
+ * the menu item, which disappears with the menu; its trigger is the stable
+ * control to return to instead.
+ */
+function captureReturnFocus(): HTMLElement | null {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return null;
+  if (active === document.body || active === document.documentElement) return null;
+  const menu = active.closest('[role="menu"], [role="listbox"]');
+  if (menu) {
+    const trigger = menu.id
+      ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(menu.id)}"]`)
+      : null;
+    if (trigger) return trigger;
+  }
+  return active;
+}
+
 const useConfirmStore = create<ConfirmState>((set, get) => ({
   request: null,
   ask: (options) =>
     new Promise<boolean>((resolve) => {
       if (!get().request) {
-        const active = document.activeElement;
-        confirmReturnFocus = active instanceof HTMLElement ? active : null;
+        confirmReturnFocus = captureReturnFocus();
       }
       get().request?.resolve(false);
       set({ request: { ...options, resolve } });

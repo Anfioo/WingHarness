@@ -12,6 +12,7 @@ import { CONFIG_CHANGED_EVENT, getConfig } from "@/commands";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { SidebarFeedback } from "@/components/sidebar-feedback";
+import { Sheet, SheetContent, SheetTitle } from "@/components/overlays";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Sidebar,
@@ -32,7 +33,7 @@ import {
 } from "@/components/ui/sidebar";
 import logo from "@/assets/app-icons/wingharness-logo.svg";
 import { cn } from "@/lib/utils";
-import { appRoutes, getAppRouteByPath } from "@/lib/app-routes";
+import { appRoutes, localizeRoute } from "@/lib/app-routes";
 import { useRouter } from "@/lib/router";
 import { usePluginsStore } from "@/hooks/use-plugins-store";
 import { useCustomIcons } from "@/hooks/use-custom-icons";
@@ -48,6 +49,7 @@ import {
 
 type AppSidebarProps = {
   activePath: string;
+  fallbackLabel: string;
 };
 
 /** Only a plain left click is ours to intercept; leave modified clicks alone. */
@@ -62,9 +64,9 @@ function isPlainLeftClick(event: ReactMouseEvent<HTMLAnchorElement>) {
   );
 }
 
-export function AppSidebar({ activePath }: AppSidebarProps) {
+export function AppSidebar({ activePath, fallbackLabel }: AppSidebarProps) {
   const { t } = useAppTranslation();
-  const { isMobile, state } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
   const compact = !isMobile && state === "collapsed";
   const { search } = useRouter();
   const activePluginId = new URLSearchParams(search).get("id");
@@ -76,8 +78,17 @@ export function AppSidebar({ activePath }: AppSidebarProps) {
   // Routes resolve from the static table, plugins from the store, and bookmarks
   // from `links.json`, so an entry whose target is gone simply does not appear.
   const groups = useMemo(
-    () => (config ? resolveSidebar(config, appRoutes, plugins, customIcons, links) : []),
-    [config, plugins, customIcons, links]
+    () =>
+      config
+        ? resolveSidebar(
+            config,
+            appRoutes.map((route) => localizeRoute(route, t)),
+            plugins,
+            customIcons,
+            links
+          )
+        : [],
+    [config, plugins, customIcons, links, t]
   );
 
   const isLeafActive = (leaf: ResolvedLeaf) => {
@@ -94,7 +105,7 @@ export function AppSidebar({ activePath }: AppSidebarProps) {
       .flatMap((group) => group.items)
       .flatMap((item) => (item.kind === "parent" ? item.children : [item]))
       .find(isLeafActive) ?? null;
-  const activeLabel = activeLeaf?.label ?? getAppRouteByPath(activePath).navLabel;
+  const activeLabel = activeLeaf?.label ?? fallbackLabel;
 
   // Standalone is the default and hides the account; networked mode shows the
   // guest placeholder. The settings window saves the mode, so the footer is
@@ -119,12 +130,9 @@ export function AppSidebar({ activePath }: AppSidebarProps) {
     };
   }, []);
 
-  return (
-    <Sidebar
-      collapsible="icon"
-      className="top-8 h-[calc(100svh-2rem)] overflow-hidden rounded-bl-lg"
-    >
-      <SidebarHeader>
+  const contents = (
+    <>
+      <SidebarHeader className={isMobile ? "pr-10" : undefined}>
         <div
           title={activeLabel}
           className={cn("flex items-center gap-2", compact ? "size-8" : "h-12 p-2")}
@@ -168,6 +176,36 @@ export function AppSidebar({ activePath }: AppSidebarProps) {
           </div>
         </SidebarFooter>
       )}
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+        <SheetContent
+          side="left"
+          data-sidebar="sidebar"
+          data-slot="sidebar"
+          data-mobile="true"
+          aria-describedby={undefined}
+          className="bg-sidebar text-sidebar-foreground w-72 max-w-full gap-0 p-0"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            document.getElementById("shell-sidebar-toggle")?.focus({ preventScroll: true });
+          }}
+        >
+          <SheetTitle className="sr-only">{t("settings.appearance.sidebarManager")}</SheetTitle>
+          {contents}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+  return (
+    <Sidebar
+      collapsible="icon"
+      className="top-8 h-[calc(100svh-2rem)] overflow-hidden rounded-bl-lg"
+    >
+      {contents}
       <SidebarRail title={t("shell.toggle")} aria-label={t("shell.toggle")} />
     </Sidebar>
   );

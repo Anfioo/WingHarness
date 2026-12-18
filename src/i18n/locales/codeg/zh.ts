@@ -11,6 +11,8 @@ const codeg = {
     starting: "正在启动 Codeg 服务…",
     stopped: "Codeg 服务未运行",
     failed: "Codeg 服务启动失败",
+    devScope: "嵌入 Codeg / 开发模式",
+    devOnly: "此页面仅在开发构建中可用。",
     hintDev: "在「设置 → Codeg（开发）」里检查路径、端口与数据目录。",
     hintInstalled: "在「设置 → Codeg」里检查安装、端口与数据目录。",
     installTitle: "还没有安装 Codeg 服务",

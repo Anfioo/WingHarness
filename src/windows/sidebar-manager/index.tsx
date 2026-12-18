@@ -54,7 +54,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -66,7 +66,7 @@ import { useCustomIcons } from "@/hooks/use-custom-icons";
 import { usePluginsStore } from "@/hooks/use-plugins-store";
 import { useSidebarStore } from "@/hooks/use-sidebar-store";
 import { useBrowserLinks } from "@/hooks/use-browser-links";
-import { appRoutes, type AppRoute, type AppRouteIcon } from "@/lib/app-routes";
+import { appRoutes, localizeRoute, type AppRoute, type AppRouteIcon } from "@/lib/app-routes";
 import { resolveIcon } from "@/lib/icon-set";
 import {
   placedIds,
@@ -483,21 +483,22 @@ function ManagerBody({
   const { links } = useBrowserLinks();
   const { save } = useSidebarStore();
 
+  const routes = useMemo(() => appRoutes.map((route) => localizeRoute(route, t)), [t]);
   const catalog = useMemo<Catalog>(
     () => ({
-      routes: new Map(appRoutes.map((route) => [route.id, route])),
+      routes: new Map(routes.map((route) => [route.id, route])),
       plugins: new Map(packages.map((plugin) => [plugin.id, plugin])),
       links: new Map(links.map((link) => [link.id, link])),
       custom: customIcons,
     }),
-    [packages, customIcons, links]
+    [routes, packages, customIcons, links]
   );
 
   const placed = useMemo(() => placedIds(config), [config]);
   const placedLinks = useMemo(() => placedLinkIds(config), [config]);
   const unplacedRoutes = useMemo(
-    () => appRoutes.filter((route) => !placed.routes.has(route.id)),
-    [placed]
+    () => routes.filter((route) => !placed.routes.has(route.id)),
+    [routes, placed]
   );
   const tabPlugins = useMemo(
     () => packages.filter((plugin) => sidebarReady(plugin) && !placed.plugins.has(plugin.id)),
@@ -619,12 +620,10 @@ function ManagerBody({
 
     const items = boxItems(config, target.box) ?? [];
     const source = locate(config, activeId.slice(ITEM_SORT.length));
-    // A marker in the box the entry already sits in would duplicate the gap
-    // dnd-kit already holds open, so it is only drawn for a box it joins.
-    const insertAt =
-      source && source.box === target.box && source.index < target.index
-        ? Math.min(target.index + 1, items.length)
-        : Math.min(target.index, items.length);
+    // The landing index inside the target box: `moveItem` inserts at this
+    // position (or `arrayMove`s to it within the same box), so the status line
+    // and the marker both name where the entry actually ends up.
+    const insertAt = Math.min(target.index, items.length);
 
     const next: DropPreview = {
       box: target.box,

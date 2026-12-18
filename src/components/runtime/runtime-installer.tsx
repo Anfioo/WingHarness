@@ -27,7 +27,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+  DialogTrigger,
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -315,36 +316,35 @@ export function RuntimeInstaller({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={busy !== null} onClick={() => void installOfficial()}>
-          <Download aria-hidden="true" />
-          {installed ? t("runtime.action.reinstall") : t("runtime.action.official")}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy !== null}
-          onClick={() => {
-            setUrlError(null);
-            setUrlOpen(true);
-          }}
-        >
-          <Globe aria-hidden="true" />
-          {t("runtime.action.url")}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy !== null}
-          onClick={() => void installFromArchive()}
-        >
-          <Archive aria-hidden="true" />
-          {t("runtime.action.archive")}
-        </Button>
-        <span className="text-muted-foreground text-xs">{t("runtime.hint.archive")}</span>
-      </div>
-
       <Dialog open={urlOpen} onOpenChange={setUrlOpen}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" disabled={busy !== null} onClick={() => void installOfficial()}>
+            <Download aria-hidden="true" />
+            {installed ? t("runtime.action.reinstall") : t("runtime.action.official")}
+          </Button>
+          <DialogTrigger asChild>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy !== null}
+              onClick={() => setUrlError(null)}
+            >
+              <Globe aria-hidden="true" />
+              {t("runtime.action.url")}
+            </Button>
+          </DialogTrigger>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy !== null}
+            onClick={() => void installFromArchive()}
+          >
+            <Archive aria-hidden="true" />
+            {t("runtime.action.archive")}
+          </Button>
+          <span className="text-muted-foreground text-xs">{t("runtime.hint.archive")}</span>
+        </div>
+
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="pe-8">{t("runtime.dialog.urlTitle")}</DialogTitle>

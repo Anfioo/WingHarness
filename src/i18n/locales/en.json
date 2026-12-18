@@ -58,8 +58,8 @@
     "clash": "Clash",
     "frp": "FRP",
     "preview": "Space Preview",
-    "previewOn": "Space preview is on",
-    "previewOff": "Space preview is off",
+    "previewOn": "On",
+    "previewOff": "Off",
     "openFile": "Open File…",
     "quit": "Quit",
     "apps": "Apps",
@@ -112,6 +112,7 @@
     "readFailed": "Could not load data.",
     "unknown": "Unknown",
     "actionFailed": "Action failed.",
+    "hiddenFailure": "Tray action failed. Reopen the tray menu for details and retry options.",
     "expandFailed": "Could not open {{name}}.",
     "fileFailed": "Could not open the file.",
     "launchFailed": "Could not launch {{name}}.",
@@ -481,6 +482,9 @@
     "nameHint": "Must start with {{prefix}}."
   },
   "pluginPanel": {
+    "title": "Plugin panel",
+    "scope": "Embedded plugin pages",
+    "description": "Each plugin page opens in a tab. Select Start to run a stopped plugin. Plugins assigned to the sidebar appear there instead.",
     "loading": "Loading plugins…",
     "empty": "No plugin has a page to show yet.",
     "emptyHint": "Enable a plugin in Settings → Plugins and give it a ui address in its plugin.json, and its tab will appear here.",

@@ -231,7 +231,7 @@ export function ShortcutField({
             aria-describedby={ariaDescribedBy}
             className={cn(
               "border-input bg-background hover:bg-accent flex min-h-9 min-w-0 basis-40 flex-wrap items-center justify-center gap-1 rounded-md border px-2 py-1 text-sm select-none",
-              "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+              "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
             )}
           >
             {parts ? (

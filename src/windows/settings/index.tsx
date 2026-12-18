@@ -252,7 +252,7 @@ export default function SettingsPage() {
       titleBar={<TitleBar title={t("settings.title")} showPin showMaximize={false} />}
       contentClassName="flex flex-1 overflow-hidden"
     >
-      <aside className="border-border flex w-[calc(10rem+5px)] shrink-0 flex-col border-r p-4">
+      <aside className="border-border flex w-[calc(10rem+5px)] shrink-0 flex-col border-r px-2 py-4">
         <nav ref={navRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -264,7 +264,7 @@ export default function SettingsPage() {
                 onClick={() => setActiveSection(item.id)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "focus-visible:outline-foreground flex w-full items-start gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                  "focus-visible:outline-foreground flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2",
                   active
                     ? "bg-accent text-accent-foreground font-medium"
                     : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"

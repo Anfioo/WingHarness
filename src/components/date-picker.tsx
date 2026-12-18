@@ -91,7 +91,9 @@ export function DatePicker({
           }
         >
           <CalendarIcon className="size-4" />
-          <span id={valueId} className="truncate" title={value || hint}></span>
+          <span id={valueId} className="truncate" title={value || hint}>
+            {value || hint}
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
@@ -198,7 +200,9 @@ export function DateRangePicker({
           }
         >
           <CalendarIcon className="size-4" />
-          <span id={valueId} className="truncate" title={label || hint}></span>
+          <span id={valueId} className="truncate" title={label || hint}>
+            {label || hint}
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent

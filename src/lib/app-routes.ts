@@ -27,6 +27,7 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
+import type { TFunction } from "i18next";
 import type { ComponentType, CSSProperties } from "react";
 import { CcSwitchLogo } from "@/components/icons/cc-switch-logo";
 import { DEV_BUILD } from "@/lib/dev-flag";
@@ -465,10 +466,8 @@ const routeTable: AppRoute[] = [
  * The routes this build carries.
  *
  * A `devOnly` route needs a Codeg checkout on the machine, so a packaged build
- * drops it here rather than hiding it in the sidebar: the sidebar, the sidebar
- * manager and the by-path lookups then all read the same list, and a layout file
- * still naming the route resolves to nothing instead of to a page that cannot
- * work.
+ * drops it from both the sidebar and the manager. A saved layout that still
+ * names the route resolves to nothing instead of to a page that cannot work.
  */
 export const appRoutes = routeTable.filter((route) => !route.devOnly || DEV_BUILD);
 
@@ -481,6 +480,30 @@ export function getAppRoute(id: AppRouteId) {
   return appRoutes.find((route) => route.id === id) ?? appRoutes[0];
 }
 
+/** Headers identify even a disabled deep link; navigation still uses appRoutes. */
 export function getAppRouteByPath(pathname: string) {
-  return appRoutes.find((route) => route.path === pathname) ?? appRoutes[0];
+  return routeTable.find((route) => route.path === pathname) ?? appRoutes[0];
+}
+
+/** Localize built-in defaults before applying any user-defined sidebar labels. */
+export function localizeRoute(route: AppRoute, t: TFunction): AppRoute {
+  if (route.id === "plugins") {
+    return {
+      ...route,
+      navLabel: t("plugins.title"),
+      title: t("pluginPanel.title"),
+      scope: t("pluginPanel.scope"),
+      description: t("pluginPanel.description"),
+    };
+  }
+  if (route.id === "codegDev") {
+    return {
+      ...route,
+      navLabel: t("codeg.settings.devTitle"),
+      title: t("codeg.settings.devTitle"),
+      scope: t("codeg.page.devScope"),
+      description: t("codeg.settings.devDescription"),
+    };
+  }
+  return route;
 }

@@ -11,6 +11,8 @@ const codeg = {
     starting: "Starting the Codeg server…",
     stopped: "The Codeg server is not running",
     failed: "The Codeg server could not start",
+    devScope: "Embedded Codeg / Development",
+    devOnly: "This page is only available in development builds.",
     hintDev: "Check the paths, the port and the data directory under Settings → Codeg (dev).",
     hintInstalled: "Check the install, the port and the data directory under Settings → Codeg.",
     installTitle: "The Codeg server is not installed yet",

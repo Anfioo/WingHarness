@@ -74,6 +74,7 @@ import { groupsForMode, isSelectable, toneClass } from "@/pages/clash/nodes";
 import { formatBytes, niceCeiling, smoothRate } from "@/pages/clash/shared";
 import type { TrafficPoint } from "@/pages/clash/traffic-chart";
 import { SCOOP_TAB_EVENT } from "@/lib/scoop-tabs";
+import { notifyTrayFailure } from "@/lib/tray-feedback";
 import { cn } from "@/lib/utils";
 import { createWindow, showWindow } from "@/lib/window";
 import { AppsPanel } from "./apps-panel";
@@ -135,6 +136,7 @@ export default function TrayMenuPage() {
   /** The rates last shown; a raw one-second delta is too jumpy to draw. */
   const smoothed = useRef<{ up: number; down: number } | null>(null);
   const drill = useDrillFocus(path.length);
+  const pendingLaunch = useRef<symbol | null>(null);
   const [notice, setNotice] = useState<{
     message: string;
     detail: string;
@@ -338,6 +340,8 @@ export default function TrayMenuPage() {
     void loadFrp();
     void loadAgent();
     const unlisten = listen("tray-menu:opened", () => {
+      // A late launch result must not dismiss a newly opened menu.
+      pendingLaunch.current = null;
       cancelOpen();
       cancelClose();
       opening.current++;
@@ -552,13 +556,24 @@ export default function TrayMenuPage() {
 
   // ── Menu actions ─────────────────────────────────────────────────────────
 
+  const reportFailure = (message: string, cause: unknown, retry?: () => void) => {
+    setNotice({ message, detail: String(cause), retry });
+    // A native file picker can trigger blur-to-hide before the action settles.
+    void appWindow
+      .isVisible()
+      .then((visible) => {
+        if (!visible) notifyTrayFailure();
+      })
+      .catch((error: unknown) => console.error("Failed to relay a tray notice:", error));
+  };
+
   // Hide first, then act: the other way round leaves the popup painted over
   // whatever the action just opened.
   const run = (action: () => void | Promise<void>) => {
     void appWindow
       .hide()
       .then(action)
-      .catch((cause) => setNotice({ message: t("tray.actionFailed"), detail: String(cause) }));
+      .catch((cause) => reportFailure(t("tray.actionFailed"), cause));
   };
 
   const openSettings = () =>
@@ -585,29 +600,40 @@ export default function TrayMenuPage() {
     try {
       setAgent(await setAgentEnabled(!agent.enabled));
     } catch (cause) {
-      setNotice({ message: t("tray.previewFailed"), detail: String(cause) });
+      reportFailure(t("tray.previewFailed"), cause);
     } finally {
       setBusy(null);
     }
   };
-  const runHidden = (message: string, action: () => Promise<void>) => {
+  // Keep failures visible unless native blur already dismissed the menu.
+  // Never show or focus it again, and never retry a launch just because hiding failed.
+  const runLaunch = async (message: string, action: () => Promise<void>) => {
+    if (pendingLaunch.current) return;
+    const launch = Symbol();
+    pendingLaunch.current = launch;
     setNotice(null);
-    void appWindow
-      .hide()
-      .then(action)
-      .catch((cause) =>
-        setNotice({ message, detail: String(cause), retry: () => runHidden(message, action) })
-      );
+    try {
+      await action();
+    } catch (cause) {
+      if (pendingLaunch.current === launch) {
+        pendingLaunch.current = null;
+        reportFailure(message, cause, () => void runLaunch(message, action));
+      }
+      return;
+    }
+    if (pendingLaunch.current !== launch) return;
+    pendingLaunch.current = null;
+    void appWindow.hide().catch((cause) => reportFailure(t("tray.actionFailed"), cause));
   };
   const openFile = () =>
-    runHidden(t("tray.fileFailed"), async () => {
+    void runLaunch(t("tray.fileFailed"), async () => {
       const picked = await openFileDialog({ multiple: false, title: t("tray.openFile") });
       if (typeof picked !== "string") return;
       await inspectFile(picked);
       await openPreview([picked]);
     });
   const launchApp = (app: TrayApp) =>
-    runHidden(t("tray.launchFailed", { name: app.displayName }), () => openPath(app.path));
+    void runLaunch(t("tray.launchFailed", { name: app.displayName }), () => openPath(app.path));
 
   // The curation is the Scoop page's tray tab: this only has to bring the main
   // window forward and tell it where to go. The window is hidden rather than
@@ -1014,7 +1040,7 @@ export default function TrayMenuPage() {
               disabled={busy !== null || agent === null}
               trailing={
                 agent ? (
-                  <span className="text-popover-foreground truncate text-[10px]">
+                  <span className="text-popover-foreground min-w-0 shrink truncate text-[10px]">
                     {agent.enabled ? t("tray.previewOn") : t("tray.previewOff")}
                   </span>
                 ) : null

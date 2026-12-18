@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { emit } from "@tauri-apps/api/event";
 import { toast } from "sonner";
+import { TriangleAlert } from "lucide-react";
 import {
   mdEditorSettingsGet,
   mdEditorSettingsSet,
@@ -310,9 +311,13 @@ export function MdEditorSection() {
     return (
       <div className="space-y-4">
         <h2 className="text-lg font-semibold">{t("mdEditor.settings.title")}</h2>
-        <div className="flex items-center gap-3">
-          <span className="text-muted-foreground text-sm">{t("mdEditor.settings.loadFailed")}</span>
-          <Button size="sm" variant="outline" onClick={load}>
+        <div
+          role="alert"
+          className="border-border flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm"
+        >
+          <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">{t("mdEditor.settings.loadFailed")}</span>
+          <Button type="button" size="sm" variant="outline" onClick={load}>
             {t("mdEditor.settings.retry")}
           </Button>
         </div>

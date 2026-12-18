@@ -58,8 +58,8 @@
     "clash": "Clash",
     "frp": "FRP",
     "preview": "空格预览",
-    "previewOn": "空格预览已开启",
-    "previewOff": "空格预览已关闭",
+    "previewOn": "已开启",
+    "previewOff": "已关闭",
     "openFile": "打开文件…",
     "quit": "退出",
     "apps": "应用",
@@ -110,6 +110,7 @@
     "readFailed": "读取数据失败。",
     "unknown": "未知",
     "actionFailed": "操作失败。",
+    "hiddenFailure": "托盘操作失败，请重新打开托盘菜单查看详情或重试。",
     "expandFailed": "未能展开“{{name}}”。",
     "fileFailed": "无法打开文件。",
     "launchFailed": "未能启动“{{name}}”。",
@@ -479,6 +480,9 @@
     "nameHint": "必须以 {{prefix}} 开头。"
   },
   "pluginPanel": {
+    "title": "插件面板",
+    "scope": "插件页面 / 应用内嵌",
+    "description": "每个插件页面对应一个页签。插件未运行时，点击「启动」即可运行。已放到侧栏的插件只在侧栏中显示。",
     "loading": "正在读取插件…",
     "empty": "还没有可显示的插件页面。",
     "emptyHint": "到「设置 → 插件」里启用插件，并在它的 plugin.json 中写上 ui 地址，这里就会出现对应的页签。",
