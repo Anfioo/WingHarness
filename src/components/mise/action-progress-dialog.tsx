@@ -15,7 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Progress } from "@/components/ui/progress";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { MiseToolProgressStatus } from "@/hooks/use-mise-tools";

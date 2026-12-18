@@ -57,7 +57,7 @@ interface AccountGroup {
  * and a row carries the provider mark, its unread count, a hover refresh action
  * and the connection dot. A right-click offers refresh, edit and delete.
  */
-export default function AccountRail() {
+export default function AccountRail({ onSelected }: { onSelected: () => void }) {
   const page = useOneMailPageContext();
   const { t } = useAppTranslation();
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
@@ -80,6 +80,11 @@ export default function AccountRail() {
       return next;
     });
   }, [page.accounts, page.selectedAccountId]);
+
+  const selectAccount = (id: number | null) => {
+    if (id !== page.selectedAccountId) page.selectAccount(id);
+    onSelected();
+  };
 
   const toggleGroup = (key: string) => {
     setCollapsedGroups((current) => {
@@ -124,7 +129,7 @@ export default function AccountRail() {
                 <AllAccountsRow
                   unread={totalUnread}
                   selected={page.selectedAccountId === null}
-                  onSelect={() => page.selectAccount(null)}
+                  onSelect={() => selectAccount(null)}
                 />
               </section>
             )}
@@ -159,7 +164,7 @@ export default function AccountRail() {
                               account.status === "syncing" ||
                               (page.syncing && page.syncProgress?.accountId === account.accountId)
                             }
-                            onSelect={() => page.selectAccount(account.accountId)}
+                            onSelect={() => selectAccount(account.accountId)}
                             onRefresh={() => void syncAccount(account.accountId)}
                             onEdit={() => page.accountDialog.openEdit(account)}
                             onRemove={() => setRemoving(account)}

@@ -19,7 +19,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -419,7 +419,7 @@ export function AddDownloadDialog({
                           aria-label={t("moin.add.removeHeader", { index: index + 1 })}
                           disabled={submitting}
                           onClick={() => removeHeader(row.id)}
-                          className="col-start-3 row-start-1 self-start @min-[26rem]:justify-self-end"
+                          className="col-start-3 row-start-1 self-start @min-[26rem]:col-start-4 @min-[26rem]:justify-self-end"
                         >
                           <X />
                         </Button>

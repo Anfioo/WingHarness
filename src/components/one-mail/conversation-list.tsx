@@ -25,7 +25,7 @@ const SKELETON_ROWS = 6;
  * the hook for the next page. The hook ignores that call while a page is in
  * flight or when nothing is left.
  */
-export default function ConversationList() {
+export default function ConversationList({ onOpened }: { onOpened: () => void }) {
   const page = useOneMailPageContext();
   const { t } = useAppTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -146,7 +146,10 @@ export default function ConversationList() {
                   <ConversationRow
                     item={conversation}
                     selected={page.selectedConversationKey === conversation.conversationKey}
-                    onOpen={page.openConversation}
+                    onOpen={(item) => {
+                      page.openConversation(item);
+                      onOpened();
+                    }}
                   />
                 </div>
               );

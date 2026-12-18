@@ -1,4 +1,5 @@
 const oneMail = {
+  navigation: { accounts: "账号", back: "返回会话列表" },
   common: {
     loading: "加载中…",
     retry: "重试",

@@ -254,6 +254,14 @@ const scoop = {
       helper: "已安装辅助包「{{value}}」",
       helperHint: "辅助包用于解压清单里提到的压缩包与安装程序，用右侧按钮安装。",
     },
+    checkFail: {
+      git: "未检测到 Git",
+      mainBucket: "尚未克隆 main 桶",
+      developerMode: "未开启 Windows 开发人员模式",
+      longPaths: "未启用长路径",
+      ntfs: "Scoop 未位于 NTFS 分区（{{value}}）",
+      helper: "未安装辅助包「{{value}}」",
+    },
     fix: {
       install: "安装 {{package}}",
       bucket: "添加 {{name}}",

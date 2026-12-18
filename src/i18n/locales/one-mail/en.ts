@@ -1,4 +1,5 @@
 const oneMail = {
+  navigation: { accounts: "Accounts", back: "Back to conversations" },
   common: {
     loading: "Loading…",
     retry: "Retry",

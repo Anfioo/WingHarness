@@ -9,7 +9,7 @@ import type { MiseHealthLevel, MiseHistoryStatus } from "@/commands";
 import type { HistoryDialogProps } from "@/components/mise/props";
 import { StatusBadge } from "@/components/mise/status-badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/overlays";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { formatDuration, formatTimestamp, historyStatusKey } from "@/lib/mise/format";

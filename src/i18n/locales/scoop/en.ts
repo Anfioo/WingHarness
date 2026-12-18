@@ -267,6 +267,14 @@ const scoop = {
       helperHint:
         "Helper packages unpack the archives and installers manifests name. Install it with the button.",
     },
+    checkFail: {
+      git: "Git is not installed",
+      mainBucket: "The main bucket is not cloned",
+      developerMode: "Windows developer mode is off",
+      longPaths: "Long paths are disabled",
+      ntfs: "Scoop is not on an NTFS volume ({{value}})",
+      helper: "The helper '{{value}}' is not installed",
+    },
     fix: {
       install: "Install {{package}}",
       bucket: "Add {{name}}",

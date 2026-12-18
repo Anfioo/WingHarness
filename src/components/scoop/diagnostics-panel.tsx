@@ -139,7 +139,9 @@ export function ScoopDiagnosticsPanel({ page }: { page: ScoopPageController }) {
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">
-                    {t(`scoop.diagnostics.check.${item.id}`, { value: item.value ?? "" })}
+                    {t(`scoop.diagnostics.${item.ok ? "check" : "checkFail"}.${item.id}`, {
+                      value: item.value ?? "",
+                    })}
                   </p>
                   {!item.ok && (
                     <p className="text-muted-foreground mt-0.5 text-xs">

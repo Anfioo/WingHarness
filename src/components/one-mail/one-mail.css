@@ -21,6 +21,21 @@
   background: var(--mail-background);
 }
 
+/* Stack the mounted panels so virtual scroll offsets and inline replies survive navigation. */
+#one-mail-workspace[data-compact] {
+  position: relative;
+}
+
+#one-mail-workspace[data-compact] > [data-panel] {
+  position: absolute;
+  inset: 0;
+}
+
+#one-mail-workspace[data-compact] > [inert],
+#one-mail-workspace[data-compact] > [data-separator] {
+  visibility: hidden;
+}
+
 .one-mail-sidebar {
   background: var(--mail-sidebar);
 }

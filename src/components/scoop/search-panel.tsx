@@ -107,11 +107,6 @@ export function ScoopSearchPanel({ page }: { page: ScoopPageController }) {
       <section className="border-border rounded-xl border" aria-busy={waiting}>
         <header className="border-border flex items-center justify-between gap-2 border-b px-4 py-2">
           <h2 className="text-sm font-semibold">{t("scoop.search.localTitle")}</h2>
-          {(searching || waiting) && (
-            <span className="text-muted-foreground text-xs" role="status">
-              {t("scoop.search.searching")}
-            </span>
-          )}
         </header>
 
         {waiting ? (
