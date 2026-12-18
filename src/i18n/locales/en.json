@@ -918,7 +918,7 @@
     "sessionsLoading": "Loading sessions…",
     "sessionsEmpty": "No sessions in this project.",
     "refresh": "Refresh",
-    "empty": "Pick a session on the left to read it.",
+    "empty": "Choose a session from Projects to read it.",
     "sessionEmpty": "This session has nothing stored to show.",
     "viewNodes": "Nodes",
     "viewFull": "Full transcript",

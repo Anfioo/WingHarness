@@ -122,7 +122,7 @@ function PackageBody({ info }: { info: ScoopPackageInfo }) {
 
   return (
     <Tabs defaultValue="details" className="gap-3">
-      <TabsList>
+      <TabsList className="page-tabs">
         <TabsTrigger value="details">{t("scoop.detail.tabs.details")}</TabsTrigger>
         <TabsTrigger value="manifest">{t("scoop.detail.tabs.manifest")}</TabsTrigger>
       </TabsList>

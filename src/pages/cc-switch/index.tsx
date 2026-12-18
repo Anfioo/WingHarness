@@ -11,7 +11,7 @@ import { ProvidersTab } from "./providers-tab";
 export default function CcSwitchPage() {
   return (
     <AppShell>
-      <div className="flex w-full flex-col gap-4">
+      <div className="@container flex min-h-0 w-full min-w-0 flex-col">
         <ProvidersTab />
       </div>
     </AppShell>

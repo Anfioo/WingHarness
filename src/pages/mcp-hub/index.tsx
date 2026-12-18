@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -186,9 +187,9 @@ export default function McpHubPage() {
   return (
     <AppShell>
       <TooltipProvider delayDuration={300}>
-        <section className="flex h-full w-full flex-col gap-4">
+        <section className="short:gap-2 @container flex h-full w-full min-w-0 flex-col gap-4 overflow-y-auto">
           {/* Status card */}
-          <div className="border-border bg-card text-card-foreground rounded-xl border p-5 shadow-sm">
+          <div className="border-border bg-card text-card-foreground short:p-3 shrink-0 rounded-xl border p-5 shadow-sm">
             {status === null && (hasStatusError || hasEndpointError) ? (
               <InlineError
                 message={t("mcphub.loadFailed")}
@@ -205,7 +206,7 @@ export default function McpHubPage() {
                 <p className="text-muted-foreground">{t("mcphub.loadFailed")}</p>
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className="short:gap-2 flex flex-col gap-4">
                 {hasStatusError && (
                   <InlineError
                     message={t("mcphub.loadFailed")}
@@ -239,14 +240,14 @@ export default function McpHubPage() {
                     {status.running ? t("mcphub.running") : t("mcphub.stopped")}
                   </span>
 
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <span className="text-muted-foreground">{t("mcphub.sseUrl")}:</span>
-                    <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">
+                  <div className="flex min-w-0 items-center gap-1.5 text-xs">
+                    <span className="text-muted-foreground shrink-0">{t("mcphub.sseUrl")}:</span>
+                    <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs wrap-anywhere">
                       {endpoint?.sseUrl ?? "—"}
                     </code>
                   </div>
 
-                  <div className="ml-auto flex items-center gap-2">
+                  <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
                     <Select
                       value={status.mode}
                       onValueChange={(v) => void handleModeChange(v as McpHubMode)}
@@ -256,15 +257,17 @@ export default function McpHubPage() {
                     >
                       <SelectTrigger
                         size="sm"
-                        className="w-56"
+                        className="w-64 max-w-full"
                         aria-label={t("mcphub.mode")}
                         aria-busy={modeWriting === "top"}
                       >
                         <SelectValue placeholder={t("mcphub.mode")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="discover">{t("mcphub.modeDiscover")}</SelectItem>
-                        <SelectItem value="passthrough">{t("mcphub.modePassthrough")}</SelectItem>
+                        <SelectGroup>
+                          <SelectItem value="discover">{t("mcphub.modeDiscover")}</SelectItem>
+                          <SelectItem value="passthrough">{t("mcphub.modePassthrough")}</SelectItem>
+                        </SelectGroup>
                       </SelectContent>
                     </Select>
 
@@ -310,7 +313,7 @@ export default function McpHubPage() {
                   </div>
                 </div>
 
-                <div className="border-border grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-3 lg:grid-cols-5">
+                <div className="border-border short:gap-2 short:pt-2 grid grid-cols-2 gap-4 border-t pt-4 @sm:grid-cols-3 @2xl:grid-cols-5">
                   <StatCell
                     label={t("mcphub.statPort")}
                     value={status.port != null ? String(status.port) : "—"}
@@ -335,15 +338,15 @@ export default function McpHubPage() {
           <Tabs
             value={tab}
             onValueChange={(value) => setTab(value as TabId)}
-            className="border-border bg-card text-card-foreground flex min-h-0 flex-1 flex-col gap-0 rounded-xl border shadow-sm"
+            className="border-border bg-card text-card-foreground flex min-h-60 flex-1 flex-col gap-0 rounded-xl border shadow-sm"
           >
             <div className="border-border flex min-h-11 shrink-0 items-center border-b px-2">
-              <TabsList className="h-auto w-full min-w-0 flex-1 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-1">
+              <TabsList className="page-tabs h-auto w-full min-w-0 flex-1 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-1">
                 {tabs.map((tabDef) => (
                   <TabsTrigger
                     key={tabDef.id}
                     value={tabDef.id}
-                    className="text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-foreground after:bg-foreground data-[state=active]:text-foreground relative shrink-0 rounded-none px-3 py-1.5 after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:opacity-0 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:after:opacity-100"
+                    className="text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-foreground data-[state=active]:text-foreground shrink-0 rounded-none px-3 py-1.5 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 data-[state=active]:bg-transparent data-[state=active]:shadow-none"
                   >
                     {tabDef.label}
                   </TabsTrigger>

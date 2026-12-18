@@ -384,13 +384,13 @@ export function FilePreviewSection() {
       <Tabs value={tab} onValueChange={(value) => setTab(value as SettingsTab)}>
         <TabsList
           aria-label={t("settings.filePreview.title")}
-          className="border-border bg-muted/40 h-auto w-fit max-w-full flex-wrap justify-start gap-1 rounded-lg border p-1"
+          className="page-tabs border-border bg-muted/40 h-auto w-fit max-w-full flex-wrap justify-start gap-0.5 rounded-lg border p-1 @lg:gap-1"
         >
           {TABS.map((item) => (
             <TabsTrigger
               key={item.id}
               value={item.id}
-              className="focus-visible:outline-foreground px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="focus-visible:outline-foreground px-1.5 py-1.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 @lg:px-3 @lg:text-sm"
             >
               {t(item.key, { defaultValue: item.fallback })}
             </TabsTrigger>

@@ -79,12 +79,8 @@ export function ProviderCard({
           )}
         </div>
         {provider.category && (
-          <Badge
-            variant="outline"
-            className="max-w-[40%] shrink-0 truncate text-xs"
-            title={provider.category}
-          >
-            {provider.category}
+          <Badge variant="outline" className="max-w-[40%]" title={provider.category}>
+            <span className="truncate">{provider.category}</span>
           </Badge>
         )}
       </div>

@@ -272,7 +272,7 @@ export function RequestPane() {
 
           <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
             <div className="mx-2.5 mt-1.5 min-w-0 shrink-0 overflow-x-auto p-0.5">
-              <TabsList className="h-8 w-max">
+              <TabsList className="page-tabs h-8 w-max">
                 <TabsTrigger value="params">{tCommon("labels.params")}</TabsTrigger>
                 <TabsTrigger value="headers">{tCommon("labels.headers")}</TabsTrigger>
                 <TabsTrigger value="body">{tCommon("labels.body")}</TabsTrigger>

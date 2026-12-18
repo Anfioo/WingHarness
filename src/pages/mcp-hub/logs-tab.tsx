@@ -10,6 +10,7 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -116,13 +117,14 @@ export function LogsTab() {
     if (next !== appliedLimit) setAppliedLimit(next);
   };
 
+  const serverLabel = serverFilter === "all" ? t("mcphub.logs.filterAllServers") : serverFilter;
   const currentKey = `${serverFilter}|${levelFilter}|${appliedLimit}`;
   const hasCurrentEntries = loadedKey === currentKey;
 
   const renderList = () => (
     <div
       ref={listRef}
-      className="bg-muted/40 min-h-0 flex-1 overflow-auto rounded-lg border px-3 py-2 font-mono text-xs leading-5 select-text"
+      className="bg-muted/40 min-h-32 flex-1 overflow-auto rounded-lg border px-3 py-2 font-mono text-xs leading-5 select-text"
     >
       {entries.map((entry, idx) => (
         <div
@@ -150,31 +152,46 @@ export function LogsTab() {
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="short:gap-2 flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 @max-xl:gap-1.5">
         <Select value={serverFilter} onValueChange={setServerFilter}>
-          <SelectTrigger size="sm" className="w-44" aria-label={t("mcphub.logs.filterServer")}>
-            <SelectValue placeholder={t("mcphub.logs.filterAllServers")} />
+          <SelectTrigger
+            size="sm"
+            className="w-44 @max-xl:w-32"
+            aria-label={t("mcphub.logs.filterServer")}
+            title={serverLabel}
+          >
+            <SelectValue>
+              <span className="truncate">{serverLabel}</span>
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("mcphub.logs.filterAllServers")}</SelectItem>
-            {servers.map((s) => (
-              <SelectItem key={s.name} value={s.name}>
-                {s.name}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              <SelectItem value="all">{t("mcphub.logs.filterAllServers")}</SelectItem>
+              {servers.map((s) => (
+                <SelectItem key={s.name} value={s.name}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
 
         <Select value={levelFilter} onValueChange={setLevelFilter}>
-          <SelectTrigger size="sm" className="w-32" aria-label={t("mcphub.logs.filterLevel")}>
+          <SelectTrigger
+            size="sm"
+            className="w-32 @max-xl:w-28 @max-xl:px-2"
+            aria-label={t("mcphub.logs.filterLevel")}
+          >
             <SelectValue placeholder={t("mcphub.logs.filterAllLevels")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("mcphub.logs.filterAllLevels")}</SelectItem>
-            <SelectItem value="info">{levelLabel.info}</SelectItem>
-            <SelectItem value="warn">{levelLabel.warn}</SelectItem>
-            <SelectItem value="error">{levelLabel.error}</SelectItem>
+            <SelectGroup>
+              <SelectItem value="all">{t("mcphub.logs.filterAllLevels")}</SelectItem>
+              <SelectItem value="info">{levelLabel.info}</SelectItem>
+              <SelectItem value="warn">{levelLabel.warn}</SelectItem>
+              <SelectItem value="error">{levelLabel.error}</SelectItem>
+            </SelectGroup>
           </SelectContent>
         </Select>
 
@@ -185,7 +202,7 @@ export function LogsTab() {
             type="number"
             min={10}
             max={500}
-            className="h-8 w-20 tabular-nums"
+            className="h-8 w-20 tabular-nums @max-xl:w-16 @max-xl:px-2"
             value={limitDraft}
             aria-invalid={limitError ? true : undefined}
             aria-describedby={limitError ? limitErrorId : undefined}
@@ -216,14 +233,16 @@ export function LogsTab() {
         </Button>
       </div>
 
-      <div className="min-h-5 text-xs" role={limitError ? "alert" : undefined}>
-        {limitError && (
-          <p id={limitErrorId} className="text-foreground flex items-center gap-1">
-            <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
-            {limitError}
-          </p>
-        )}
-      </div>
+      {limitError && (
+        <p
+          role="alert"
+          id={limitErrorId}
+          className="text-foreground flex items-center gap-1 text-xs"
+        >
+          <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+          {limitError}
+        </p>
+      )}
 
       {!loaded && loading ? (
         <div className="flex h-32 items-center justify-center gap-2 text-sm">

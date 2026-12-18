@@ -197,15 +197,17 @@ export function AssetFilePreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-4xl">
-        <DialogHeader className="shrink-0 pr-8">
-          <DialogTitle className="break-all">{title ?? t("agent-sync.preview.title")}</DialogTitle>
-          <DialogDescription className="font-mono text-xs break-all" title={repoPath}>
+      <DialogContent className="short:gap-3 short:p-4 flex h-[85vh] w-[calc(100%-2rem)] flex-col overflow-hidden sm:max-w-4xl">
+        <DialogHeader className="max-h-[25vh] shrink-0 overflow-y-auto pr-8">
+          <DialogTitle className="leading-snug wrap-anywhere">
+            {title ?? t("agent-sync.preview.title")}
+          </DialogTitle>
+          <DialogDescription className="font-mono text-xs wrap-anywhere" title={repoPath}>
             {repoPath}
           </DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="content" className="flex min-h-0 flex-1 flex-col">
-          <TabsList className="max-w-full shrink-0 overflow-x-auto">
+          <TabsList className="page-tabs max-w-full shrink-0 overflow-x-auto">
             <TabsTrigger value="content">{t("agent-sync.preview.tabContent")}</TabsTrigger>
             <TabsTrigger value="diff">{t("agent-sync.preview.tabDiff")}</TabsTrigger>
           </TabsList>
@@ -338,15 +340,20 @@ export function CandidateFilePreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-4xl">
-        <DialogHeader className="shrink-0 pr-8">
-          <DialogTitle className="break-all">{title ?? t("agent-sync.preview.title")}</DialogTitle>
+      <DialogContent
+        aria-describedby={undefined}
+        className="short:gap-3 short:p-4 flex h-[85vh] w-[calc(100%-2rem)] flex-col overflow-hidden sm:max-w-4xl"
+      >
+        <DialogHeader className="max-h-[25vh] shrink-0 overflow-y-auto pr-8">
+          <DialogTitle className="leading-snug wrap-anywhere">
+            {title ?? t("agent-sync.preview.title")}
+          </DialogTitle>
         </DialogHeader>
         {loadDiff === undefined ? (
           body
         ) : (
           <Tabs defaultValue="content" className="flex min-h-0 flex-1 flex-col">
-            <TabsList className="max-w-full shrink-0 overflow-x-auto">
+            <TabsList className="page-tabs max-w-full shrink-0 overflow-x-auto">
               <TabsTrigger value="content">{t("agent-sync.preview.tabContent")}</TabsTrigger>
               <TabsTrigger value="diff">{t("agent-sync.preview.tabDiff")}</TabsTrigger>
             </TabsList>

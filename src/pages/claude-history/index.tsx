@@ -392,7 +392,7 @@ export default function ClaudeHistoryPage() {
                   </div>
 
                   <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-                    <TabsList className="h-8">
+                    <TabsList className="page-tabs h-8">
                       <TabsTrigger value="nodes">{t("claudeHistory.viewNodes")}</TabsTrigger>
                       <TabsTrigger value="full">{t("claudeHistory.viewFull")}</TabsTrigger>
                     </TabsList>

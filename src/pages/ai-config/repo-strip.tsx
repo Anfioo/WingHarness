@@ -238,7 +238,7 @@ export function RepoStrip() {
 
   return (
     <>
-      <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border px-4 py-3">
+      <section className="bg-card shadow-soft short:py-1.5 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
             <FolderGit2 className="size-4" />

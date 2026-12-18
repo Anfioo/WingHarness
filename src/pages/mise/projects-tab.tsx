@@ -26,7 +26,7 @@ export default function ProjectsTab() {
   const scanRootCount = coverage?.scanDirectories.length ?? 0;
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-muted-foreground text-sm">{t("mise.projects.subtitle")}</p>
         <div className="flex flex-wrap items-center gap-2">
@@ -83,7 +83,7 @@ export default function ProjectsTab() {
       ) : (
         <>
           <NoticeList notices={coverage.notices} />
-          <div className="grid min-h-0 gap-3 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+          <div className="grid shrink-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
             <ScanDirectoriesPanel
               coverage={coverage}
               busy={projects.busy}

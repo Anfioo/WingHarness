@@ -53,6 +53,7 @@ function Vital({
   sub,
   value,
   unit,
+  total,
   series,
   max,
   onOpen,
@@ -61,7 +62,8 @@ function Vital({
   title: string;
   sub?: string;
   value: string;
-  unit?: string;
+  unit: string;
+  total?: string;
   series: readonly SparkSeries[];
   max: number;
   onOpen: () => void;
@@ -71,33 +73,37 @@ function Vital({
   return (
     <button
       type="button"
-      title={t("taskManager.vitals.open", { device: label })}
+      title={[t("taskManager.vitals.open", { device: label }), sub].filter(Boolean).join(" · ")}
       onClick={onOpen}
-      style={{ containerType: "inline-size" }}
-      className="border-border hover:bg-muted/40 focus-visible:outline-foreground relative flex min-w-0 flex-col overflow-hidden border-l px-4 pt-2.5 text-left transition-colors first:border-l-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
+      className="border-border hover:bg-muted/40 focus-visible:outline-foreground short:pt-1.5 @container relative flex min-w-0 flex-col overflow-hidden border-l px-4 pt-2.5 text-left transition-colors first:border-l-0 focus-visible:outline-2 focus-visible:-outline-offset-2 @max-3xl:px-2"
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-1">
         <span className="text-muted-foreground shrink-0 text-xs">{title}</span>
         {sub ? (
-          <span className="text-muted-foreground min-w-0 truncate text-xs tabular-nums">{sub}</span>
+          <span
+            className="text-muted-foreground min-w-0 truncate text-xs tabular-nums @max-[7rem]:sr-only"
+            title={sub}
+          >
+            {sub}
+          </span>
         ) : null}
       </div>
-      {/* The unit ends in an ellipsis in a narrow card; the tooltip keeps the
-          whole reading. */}
+      {/* Narrow cards keep the unit beside the reading and the full capacity in the tooltip. */}
       <div
-        className="mt-0.5 flex min-w-0 items-baseline gap-1.5 whitespace-nowrap"
-        title={unit ? `${value} ${unit}` : value}
+        className="mt-0.5 flex min-w-0 items-baseline gap-1.5 whitespace-nowrap @max-[7rem]:gap-1"
+        title={total ? `${value} ${unit} / ${total}` : `${value} ${unit}`}
       >
-        <span className="shrink-0 text-[clamp(16px,33cqw,34px)] leading-none font-light tracking-tight tabular-nums">
+        <span className="shrink-0 text-[clamp(16px,33cqw,34px)] leading-none font-light tracking-tight tabular-nums @max-[7rem]:text-[clamp(16px,24cqw,24px)]">
           {value}
         </span>
         {unit ? (
           <span className="text-muted-foreground min-w-0 truncate text-[clamp(9px,15cqw,13px)]">
             {unit}
+            {total && <span className="@max-[9rem]:sr-only"> / {total}</span>}
           </span>
         ) : null}
       </div>
-      <div className="pointer-events-none absolute inset-x-1 top-[60px] bottom-1">
+      <div className="short:top-14 pointer-events-none absolute inset-x-1 top-[60px] bottom-1">
         <Sparkline series={series} max={max} />
       </div>
     </button>
@@ -127,7 +133,12 @@ export function ProcessVitals() {
   // Hold the band's height while the first frame is on its way, so the
   // toolbar and the table do not jump when it arrives.
   if (!snapshot) {
-    return <div aria-hidden className="border-border bg-card h-32 shrink-0 rounded-lg border" />;
+    return (
+      <div
+        aria-hidden
+        className="border-border bg-card short:h-24 h-32 shrink-0 rounded-lg border"
+      />
+    );
   }
 
   const { system, hardware } = snapshot;
@@ -161,7 +172,7 @@ export function ProcessVitals() {
     <section
       aria-label={t("taskManager.vitals.label")}
       className={cn(
-        "border-border bg-card grid h-32 shrink-0 overflow-hidden rounded-lg border",
+        "border-border bg-card short:h-24 grid h-32 shrink-0 overflow-hidden rounded-lg border",
         busiestGpu
           ? "grid-cols-[1.3fr_repeat(4,minmax(0,1fr))]"
           : "grid-cols-[1.3fr_repeat(3,minmax(0,1fr))]"
@@ -183,7 +194,8 @@ export function ProcessVitals() {
         label={t("taskManager.performance.memory.title")}
         sub={formatPercent(memPercent, 0)}
         value={memory.value}
-        unit={`${memory.unit} / ${formatGigabytes(system.memTotal)}`}
+        unit={memory.unit}
+        total={formatGigabytes(system.memTotal)}
         series={[{ points: historyValues(history, "mem"), color: CHART_COLORS.memory }]}
         max={system.memTotal > 0 ? system.memTotal : 1}
         onOpen={() => open("memory")}

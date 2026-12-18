@@ -219,7 +219,7 @@ export default function PluginsPage() {
               <div
                 role="group"
                 aria-label={t("plugins.title")}
-                className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+                className="page-tabs flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
               >
                 {plugins.map((plugin) => {
                   const isActive = plugin.id === active.id;
@@ -234,16 +234,16 @@ export default function PluginsPage() {
                       }}
                       type="button"
                       disabled={inWindow}
-                      aria-pressed={isActive}
+                      aria-pressed={isActive && !inWindow}
                       title={
                         inWindow ? `${plugin.name} — ${t("pluginPanel.inWindow")}` : plugin.name
                       }
                       className={cn(
-                        "focus-visible:outline-foreground relative flex h-7 shrink-0 items-center gap-1.5 rounded px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
+                        "focus-visible:outline-foreground flex h-7 shrink-0 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
                         inWindow
                           ? "border-border text-muted-foreground cursor-not-allowed border border-dashed"
                           : isActive
-                            ? "bg-background after:bg-foreground font-medium shadow-sm after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full"
+                            ? "bg-background shadow-sm"
                             : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
                       )}
                       onClick={() => select(plugin.id)}

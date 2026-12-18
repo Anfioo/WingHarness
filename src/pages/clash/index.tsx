@@ -170,13 +170,13 @@ export default function ClashPage() {
       : "unknown";
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 flex-col">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col">
       {/* The window's own title bar already names this page, so the page spends
           its first row on what changes: where you are and whether the core is up. */}
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
         <nav
           aria-label={t("clash.topTabs.label")}
-          className="bg-muted/70 flex max-w-full flex-wrap items-center gap-0.5 rounded-lg p-0.5"
+          className="page-tabs bg-muted/70 flex max-w-full flex-wrap items-center gap-0.5 rounded-lg p-0.5"
         >
           {(
             [
@@ -199,19 +199,13 @@ export default function ClashPage() {
                 aria-current={active ? "page" : undefined}
                 onClick={() => setTab(option.value)}
                 className={cn(
-                  "focus-visible:outline-foreground relative rounded-md px-3 py-1.5 text-sm transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
+                  "focus-visible:outline-foreground rounded-md px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2",
                   active
-                    ? "bg-background text-foreground font-medium shadow-sm"
+                    ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {option.label}
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="bg-primary absolute inset-x-2 -bottom-0.5 h-0.5 rounded-full"
-                  />
-                )}
               </button>
             );
           })}
@@ -345,7 +339,7 @@ export default function ClashPage() {
       {tab === "logs" && <LogsTab />}
       {/* Kept mounted: test results are local state and would otherwise be lost
           every time the user looks at another tab. */}
-      <div className={cn("flex min-h-0 flex-1", tab !== "test" && "hidden")}>
+      <div className={cn("flex min-h-0 min-w-0 flex-1", tab !== "test" && "hidden")}>
         <TestTab running={running} />
       </div>
       {tab === "runtime" && (

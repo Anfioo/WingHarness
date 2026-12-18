@@ -65,13 +65,13 @@ export default function MisePage() {
 
   return (
     <AppShell>
-      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
+      <div className="short:gap-2 flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4">
+        <header className="short:items-center short:gap-2 flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
             <h1 className="text-xl font-semibold">{t("mise.title")}</h1>
-            <p className="text-muted-foreground text-sm">{t("mise.subtitle")}</p>
+            <p className="text-muted-foreground short:sr-only text-sm">{t("mise.subtitle")}</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="short:gap-2 flex flex-wrap items-center gap-3">
             <span role="status">
               <StatusBadge level={badgeLevel} label={badgeLabel} />
             </span>
@@ -136,7 +136,7 @@ export default function MisePage() {
           </section>
         )}
 
-        <nav className="bg-muted/70 flex flex-wrap items-center gap-0.5 rounded-lg p-0.5">
+        <nav className="page-tabs bg-muted/70 flex flex-wrap items-center gap-0.5 rounded-lg p-0.5">
           {TABS.map((option) => (
             <button
               key={option.value}
@@ -144,7 +144,7 @@ export default function MisePage() {
               aria-pressed={page.tab === option.value}
               onClick={() => page.setTab(option.value)}
               className={cn(
-                "rounded-md px-3 py-1.5 text-sm transition-colors",
+                "focus-visible:outline-foreground rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                 page.tab === option.value
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"

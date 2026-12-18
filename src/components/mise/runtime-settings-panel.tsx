@@ -153,7 +153,7 @@ export function RuntimeSettingsPanel({ settings, onPreview, onSave }: RuntimeSet
           const value = displayValue(setting);
           return (
             <div key={setting.key} className="border-border bg-muted/30 rounded-lg border p-3">
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 wrap-anywhere">
                 <span className="text-sm font-medium">
                   {t(`mise.config.runtime.${camelCaseKey(setting.key)}`)}
                 </span>

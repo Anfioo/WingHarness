@@ -441,7 +441,7 @@ export function ProvidersTab() {
   }
 
   return (
-    <div className="@container flex w-full flex-col gap-4 @lg:flex-row @lg:items-start @lg:gap-6">
+    <div className="flex min-h-0 flex-1 gap-3 @2xl:gap-6">
       <AppRail
         apps={visibleApps}
         current={currentApp}
@@ -449,7 +449,7 @@ export function ProvidersTab() {
         disabled={actionsLocked}
       />
 
-      <div className="min-w-0 flex-1 space-y-4">
+      <div key={currentApp} className="min-w-0 flex-1 space-y-4 overflow-y-auto p-1">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="min-w-0 flex-1 basis-48">
             <h2 className="text-lg font-semibold">{headerTitle}</h2>
@@ -475,7 +475,7 @@ export function ProvidersTab() {
               }}
               disabled={!currentApp || loading || actionsLocked}
             >
-              <Upload className="size-4" aria-hidden="true" />
+              <Upload data-icon="inline-start" className="@max-[33rem]:hidden" aria-hidden="true" />
               {t("cc-switch.import.title")}
             </Button>
             <Button
@@ -484,7 +484,7 @@ export function ProvidersTab() {
               onClick={(event) => openAdd(event.currentTarget)}
               disabled={!currentApp || loading || actionsLocked}
             >
-              <Plus className="size-4" aria-hidden="true" />
+              <Plus data-icon="inline-start" className="@max-[33rem]:hidden" aria-hidden="true" />
               {t("cc-switch.provider.add")}
             </Button>
           </div>

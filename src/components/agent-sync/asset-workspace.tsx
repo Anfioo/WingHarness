@@ -9,7 +9,6 @@
 
 import {
   AlertTriangle,
-  ArrowLeft,
   Download,
   FileText,
   PackageOpen,
@@ -42,6 +41,7 @@ import {
   SectionLabel,
   StateBadge,
   ToneBadge,
+  WorkspaceInspector,
   baseName,
   formatTime,
   type Tone,
@@ -418,27 +418,19 @@ export function AssetWorkspace({
 
     if (visibleSelected === null) {
       return (
-        <div className="flex h-full min-h-0 flex-col">
-          <div className="border-border flex shrink-0 items-center border-b px-3 py-2 lg:hidden">
-            <Button variant="ghost" size="sm" onClick={backToList}>
-              <ArrowLeft />
-              {t("agent-sync.common.backToList")}
-            </Button>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-            <Search className="text-muted-foreground/60 size-8" />
-            <p className="text-muted-foreground text-sm">
-              {t("agent-sync.assets.selectFilteredHint")}
+        <div className="flex min-h-full flex-col items-center justify-center gap-3 p-8 text-center">
+          <Search className="text-muted-foreground/60 size-8" />
+          <p className="text-muted-foreground text-sm">
+            {t("agent-sync.assets.selectFilteredHint")}
+          </p>
+          {supportedDirty && (
+            <p className="text-muted-foreground text-xs">
+              {t("agent-sync.assets.hiddenDraftNote")}
             </p>
-            {supportedDirty && (
-              <p className="text-muted-foreground text-xs">
-                {t("agent-sync.assets.hiddenDraftNote")}
-              </p>
-            )}
-            <Button variant="outline" size="sm" onClick={clearFilters}>
-              {t("agent-sync.assets.clearFilters")}
-            </Button>
-          </div>
+          )}
+          <Button variant="outline" size="sm" onClick={clearFilters}>
+            {t("agent-sync.assets.clearFilters")}
+          </Button>
         </div>
       );
     }
@@ -448,18 +440,12 @@ export function AssetWorkspace({
 
     return (
       <>
-        <header className="border-border shrink-0 space-y-2 border-b px-4 py-3">
-          <div className="flex items-center lg:hidden">
-            <Button variant="ghost" size="sm" onClick={backToList}>
-              <ArrowLeft />
-              {t("agent-sync.common.backToList")}
-            </Button>
-          </div>
+        <header className="border-border short:py-2 flex flex-col gap-2 border-b px-4 py-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-1">
+              <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
                 <KindBadge kind={item.kind} />
-                <h2 className="min-w-0 text-base font-semibold break-words">
+                <h2 className="min-w-0 flex-[1_1_12rem] text-base font-semibold wrap-anywhere">
                   {item.name || item.id}
                 </h2>
                 <StateBadge state={item.state} />
@@ -494,7 +480,7 @@ export function AssetWorkspace({
           )}
         </header>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
+        <div className="short:gap-3 short:py-3 flex flex-col gap-5 p-4">
           {detailLoading && detail === null ? (
             renderDetailSkeleton()
           ) : detailError !== null ? (
@@ -681,21 +667,21 @@ export function AssetWorkspace({
   return (
     <>
       {noAssets ? (
-        <section className="border-border bg-card shadow-soft flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center">
+        <section className="border-border bg-card shadow-soft flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-12 text-center">
           <span className="bg-muted text-muted-foreground flex size-11 items-center justify-center rounded-full">
             <PackageOpen className="size-5" />
           </span>
           <p className="text-muted-foreground max-w-md text-sm">{t("agent-sync.assets.empty")}</p>
         </section>
       ) : (
-        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+        <div className="short:min-h-56 grid min-h-64 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
           <section
             className={cn(
               "bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border",
               detailOpen && "max-lg:hidden"
             )}
           >
-            <header className="flex shrink-0 items-center justify-between gap-2 px-3 py-2.5">
+            <header className="short:py-1 flex shrink-0 items-center justify-between gap-2 px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold">{t("agent-sync.assets.title")}</h2>
                 <span className="text-muted-foreground text-xs tabular-nums">{counts.all}</span>
@@ -710,8 +696,8 @@ export function AssetWorkspace({
               </Button>
             </header>
 
-            <div className="border-border shrink-0 space-y-2 border-t px-3 py-2">
-              <div className="relative">
+            <div className="border-border short:flex-row short:flex-wrap short:items-center short:py-1 flex shrink-0 flex-col gap-2 border-t px-3 py-2">
+              <div className="short:flex-[1_1_9rem] relative min-w-0">
                 <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
                 <Input
                   value={search}
@@ -795,7 +781,7 @@ export function AssetWorkspace({
                         setDetailOpen(true);
                       }}
                       className={cn(
-                        "border-border focus-visible:outline-foreground flex w-full items-center gap-2.5 border-b border-l-2 px-3 py-2 text-left transition-colors last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2",
+                        "border-border focus-visible:outline-foreground short:py-1.5 flex w-full items-center gap-2.5 border-b border-l-2 px-3 py-2 text-left transition-colors last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2",
                         isSelected
                           ? "border-l-primary bg-accent/50"
                           : "hover:bg-accent/30 border-l-transparent"
@@ -820,14 +806,9 @@ export function AssetWorkspace({
             </div>
           </section>
 
-          <section
-            className={cn(
-              "bg-card shadow-soft min-h-0 flex-col overflow-hidden rounded-lg border lg:flex",
-              detailOpen ? "flex" : "hidden"
-            )}
-          >
+          <WorkspaceInspector key={selectedKey} open={detailOpen} onBack={backToList}>
             {renderInspector()}
-          </section>
+          </WorkspaceInspector>
         </div>
       )}
 

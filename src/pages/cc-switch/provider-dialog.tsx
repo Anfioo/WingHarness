@@ -230,7 +230,7 @@ export function ProviderDialog({ app, editing, open, onOpenChange, onSaved }: Pr
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col gap-4 overflow-hidden sm:max-w-4xl">
+      <DialogContent className="short:gap-3 flex max-h-[85vh] flex-col gap-4 overflow-hidden sm:max-w-4xl">
         <DialogHeader className="shrink-0 pr-8">
           <DialogTitle>
             {editing
@@ -242,10 +242,13 @@ export function ProviderDialog({ app, editing, open, onOpenChange, onSaved }: Pr
           </DialogDescription>
         </DialogHeader>
 
-        <fieldset
-          disabled={saving || deltaFallback}
+        {/* A fieldset cannot scroll its overflow in the WebView; a plain div keeps
+            the form reachable while saving stays blocked through `inert`. */}
+        <div
+          inert={saving || deltaFallback}
           aria-busy={saving || undefined}
-          className="@container m-0 min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto border-0 p-0"
+          aria-disabled={saving || deltaFallback || undefined}
+          className="@container min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto"
         >
           {needsCodebuddyModelId && (
             <div className="min-w-0 space-y-1.5 sm:max-w-sm">
@@ -292,7 +295,7 @@ export function ProviderDialog({ app, editing, open, onOpenChange, onSaved }: Pr
             configSlot={configSlot}
             onConfigValidityChange={setConfigValid}
           />
-        </fieldset>
+        </div>
 
         {deltaFallback && (
           <div

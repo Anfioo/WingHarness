@@ -201,9 +201,9 @@ export function TestTab({ running }: { running: boolean | null }) {
   }, [deleteBusy, pendingDelete, sites, t]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-        <div className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+        <div className="text-muted-foreground min-w-0 flex-[1_1_14rem] text-xs">
           {running === false
             ? t("clash.tests.offline")
             : running === null
@@ -252,7 +252,7 @@ export function TestTab({ running }: { running: boolean | null }) {
         ) : sites.length === 0 ? (
           <Empty icon={Globe} text={t("clash.tests.empty")} />
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))] gap-2 p-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-2 p-3">
             {sites.map((site) => (
               <SiteCard
                 key={site.id}

@@ -6,16 +6,7 @@
 // Layout matches the asset workspace: candidates on the left, the selected
 // candidate's sources and file-level changes on the right.
 
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Ban,
-  FileText,
-  Import,
-  RefreshCw,
-  ScanSearch,
-  Search,
-} from "lucide-react";
+import { AlertTriangle, Ban, FileText, Import, RefreshCw, ScanSearch, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -53,6 +44,7 @@ import {
   ScanStatusBadge,
   SectionLabel,
   ToneBadge,
+  WorkspaceInspector,
   agentLabel,
   baseName,
   formatTime,
@@ -64,6 +56,7 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -194,14 +187,10 @@ export function DecisionTab() {
   const indexError = isProject ? projectError : scan.error;
   const indexErrorDetail = isProject ? projectErrorDetail : scan.errorDetail;
   const refreshIndex = isProject ? () => setProjectTicket((ticket) => ticket + 1) : scan.refresh;
-  const canScan =
-    !isProject ||
-    (projectId !== "" &&
-      (projects.find((project) => project.id === projectId)?.root.trim() ?? "") !== "");
-  const projectUnbound =
-    isProject &&
-    projectId !== "" &&
-    (projects.find((project) => project.id === projectId)?.root.trim() ?? "") === "";
+  const selectedProject = projects.find((project) => project.id === projectId);
+  const projectRoot = selectedProject?.root.trim() ?? "";
+  const canScan = !isProject || (projectId !== "" && projectRoot !== "");
+  const projectUnbound = isProject && projectId !== "" && projectRoot === "";
   const assets = useMemo(() => index?.assets ?? [], [index]);
 
   const counts = useMemo(() => {
@@ -425,7 +414,7 @@ export function DecisionTab() {
           setDetailOpen(true);
         }}
         className={cn(
-          "border-border focus-visible:outline-foreground flex w-full items-center gap-2.5 border-b border-l-2 px-3 py-2 text-left transition-colors last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2",
+          "border-border focus-visible:outline-foreground short:py-1.5 flex w-full items-center gap-2.5 border-b border-l-2 px-3 py-2 text-left transition-colors last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2",
           isSelected ? "border-l-primary bg-accent/50" : "hover:bg-accent/30 border-l-transparent"
         )}
       >
@@ -459,22 +448,14 @@ export function DecisionTab() {
 
     if (visibleSelected === null) {
       return (
-        <div className="flex h-full min-h-0 flex-col">
-          <div className="border-border flex shrink-0 items-center border-b px-3 py-2 lg:hidden">
-            <Button variant="ghost" size="sm" onClick={backToList}>
-              <ArrowLeft />
-              {t("agent-sync.common.backToList")}
-            </Button>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-            <Search className="text-muted-foreground/60 size-8" />
-            <p className="text-muted-foreground text-sm">
-              {t("agent-sync.decision.selectFilteredHint")}
-            </p>
-            <Button variant="outline" size="sm" onClick={clearFilters}>
-              {t("agent-sync.decision.clearFilters")}
-            </Button>
-          </div>
+        <div className="flex min-h-full flex-col items-center justify-center gap-3 p-8 text-center">
+          <Search className="text-muted-foreground/60 size-8" />
+          <p className="text-muted-foreground text-sm">
+            {t("agent-sync.decision.selectFilteredHint")}
+          </p>
+          <Button variant="outline" size="sm" onClick={clearFilters}>
+            {t("agent-sync.decision.clearFilters")}
+          </Button>
         </div>
       );
     }
@@ -489,13 +470,7 @@ export function DecisionTab() {
 
     return (
       <>
-        <header className="border-border shrink-0 space-y-2 border-b px-4 py-3">
-          <div className="flex items-center lg:hidden">
-            <Button variant="ghost" size="sm" onClick={backToList}>
-              <ArrowLeft />
-              {t("agent-sync.common.backToList")}
-            </Button>
-          </div>
+        <header className="border-border short:py-2 flex flex-col gap-2 border-b px-4 py-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -544,7 +519,7 @@ export function DecisionTab() {
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
+        <div className="short:gap-3 short:py-3 flex flex-col gap-5 p-4">
           <section className="space-y-2">
             <SectionLabel>{t("agent-sync.decision.sources")}</SectionLabel>
             {selected.sources.length === 0 ? (
@@ -702,7 +677,7 @@ export function DecisionTab() {
   };
 
   const renderEmpty = () => (
-    <section className="border-border bg-card shadow-soft flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-10 text-center">
+    <section className="border-border bg-card shadow-soft flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-10 text-center">
       <span className="bg-muted text-muted-foreground flex size-11 items-center justify-center rounded-full">
         <ScanSearch className="size-5" />
       </span>
@@ -718,16 +693,16 @@ export function DecisionTab() {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <section className="bg-card shadow-soft flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3">
+    <div className="short:gap-2 flex h-full flex-col gap-3">
+      <section className="bg-card shadow-soft short:gap-y-1 short:py-1.5 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3">
         <div className="min-w-0 space-y-0.5">
           <h2 className="text-sm font-semibold">{t("agent-sync.decision.title")}</h2>
           <p className="text-muted-foreground text-xs">
-            {index === null
-              ? t("agent-sync.decision.neverScanned")
-              : t("agent-sync.decision.lastScan", {
-                  time: formatTime(index.scannedAt, language),
-                })}
+            {index !== null
+              ? t("agent-sync.decision.lastScan", { time: formatTime(index.scannedAt, language) })
+              : indexLoading
+                ? t("agent-sync.loading")
+                : indexError === null && t("agent-sync.decision.neverScanned")}
             {index !== null && pendingCount > 0 && (
               <span className="ml-2">
                 {t("agent-sync.decision.pendingCount", { count: pendingCount })}
@@ -785,24 +760,33 @@ export function DecisionTab() {
                     id="agent-sync-decision-project"
                     size="sm"
                     className="w-48 max-w-56 min-w-0 text-xs"
+                    title={selectedProject?.name || selectedProject?.id}
                   >
-                    <SelectValue placeholder={t("agent-sync.decision.selectProject")} />
+                    <SelectValue placeholder={t("agent-sync.decision.selectProject")}>
+                      {selectedProject && (
+                        <span className="truncate">
+                          {selectedProject.name || selectedProject.id}
+                        </span>
+                      )}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {projects.map((project) => (
-                      <SelectItem key={project.id} value={project.id}>
-                        <span className="flex min-w-0 flex-wrap items-center gap-2">
-                          <span className="min-w-0 break-words whitespace-normal">
-                            {project.name || project.id}
-                          </span>
-                          {project.root.trim() === "" && (
-                            <span className="text-muted-foreground shrink-0 text-[11px]">
-                              {t("agent-sync.install.unbound")}
+                    <SelectGroup>
+                      {projects.map((project) => (
+                        <SelectItem key={project.id} value={project.id}>
+                          <span className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className="min-w-0 break-words whitespace-normal">
+                              {project.name || project.id}
                             </span>
-                          )}
-                        </span>
-                      </SelectItem>
-                    ))}
+                            {project.root.trim() === "" && (
+                              <span className="text-muted-foreground shrink-0 text-[11px]">
+                                {t("agent-sync.install.unbound")}
+                              </span>
+                            )}
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </div>
@@ -840,7 +824,10 @@ export function DecisionTab() {
       </section>
 
       {indexError !== null && (
-        <section className="border-destructive/40 bg-destructive/5 shrink-0 rounded-lg border px-3 py-2">
+        <section
+          role="alert"
+          className="border-destructive/40 bg-destructive/5 shrink-0 rounded-lg border px-3 py-2"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
             <span className="text-foreground min-w-0 flex-1 text-sm break-words">
@@ -859,7 +846,7 @@ export function DecisionTab() {
       )}
 
       {indexLoading && index === null ? (
-        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+        <div className="short:min-h-56 grid min-h-64 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
           <div className="bg-card flex flex-col gap-2 rounded-lg border p-3">
             <Skeleton className="h-8 w-full" />
             {[0, 1, 2, 3].map((row) => (
@@ -873,9 +860,9 @@ export function DecisionTab() {
           </div>
         </div>
       ) : index === null ? (
-        renderEmpty()
+        indexError === null && renderEmpty()
       ) : index.assets.length === 0 ? (
-        <section className="border-border bg-card shadow-soft flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-10 text-center">
+        <section className="border-border bg-card shadow-soft flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-10 text-center">
           <p className="text-muted-foreground text-sm">{t("agent-sync.scan.empty")}</p>
           {index.skipped.length > 0 && (
             <p className="text-muted-foreground text-xs">
@@ -888,14 +875,14 @@ export function DecisionTab() {
           </Button>
         </section>
       ) : (
-        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+        <div className="short:min-h-56 grid min-h-64 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
           <section
             className={cn(
               "bg-card shadow-soft flex min-h-0 flex-col overflow-hidden rounded-lg border",
               detailOpen && "max-lg:hidden"
             )}
           >
-            <header className="flex shrink-0 items-center justify-between gap-2 px-3 py-2.5">
+            <header className="short:py-1 flex shrink-0 items-center justify-between gap-2 px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-semibold">{t("agent-sync.decision.candidates")}</h2>
                 <span className="text-muted-foreground text-xs tabular-nums">
@@ -909,8 +896,8 @@ export function DecisionTab() {
               )}
             </header>
 
-            <div className="border-border shrink-0 space-y-2 border-t px-3 py-2">
-              <div className="relative">
+            <div className="border-border short:flex-row short:flex-wrap short:items-center short:py-1 flex shrink-0 flex-col gap-2 border-t px-3 py-2">
+              <div className="short:flex-[1_1_9rem] relative min-w-0">
                 <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
                 <Input
                   value={search}
@@ -1001,14 +988,9 @@ export function DecisionTab() {
             </div>
           </section>
 
-          <section
-            className={cn(
-              "bg-card shadow-soft min-h-0 flex-col overflow-hidden rounded-lg border lg:flex",
-              detailOpen ? "flex" : "hidden"
-            )}
-          >
+          <WorkspaceInspector key={selectedKey} open={detailOpen} onBack={backToList}>
             {renderInspector()}
-          </section>
+          </WorkspaceInspector>
         </div>
       )}
 

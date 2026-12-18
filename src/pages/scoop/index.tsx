@@ -121,11 +121,11 @@ export default function ScoopPage() {
 
   return (
     <AppShell>
-      <div className="flex h-full min-h-0 w-full flex-col gap-3">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
+      <div className="short:gap-2 @container flex h-full min-h-0 w-full min-w-0 flex-col gap-3">
+        <header className="short:items-center flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
             <h1 className="text-xl font-semibold">{t("scoop.title")}</h1>
-            <p className="text-muted-foreground text-sm">{t("scoop.subtitle")}</p>
+            <p className="text-muted-foreground short:sr-only text-sm">{t("scoop.subtitle")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={badgeVariant} role="status">
@@ -189,7 +189,10 @@ export default function ScoopPage() {
             }}
             className="min-h-0 flex-1 gap-2"
           >
-            <TabsList className="shrink-0">
+            <TabsList
+              aria-label={t("scoop.title")}
+              className="page-tabs h-auto min-h-9 max-w-full shrink-0 flex-wrap justify-start gap-y-1 @max-xl:[&>button]:px-1.5 @max-xl:[&>button]:text-xs"
+            >
               <TabsTrigger value="overview">{t("scoop.tabs.overview")}</TabsTrigger>
               <TabsTrigger value="search">{t("scoop.tabs.search")}</TabsTrigger>
               <TabsTrigger value="buckets">{t("scoop.tabs.buckets")}</TabsTrigger>
