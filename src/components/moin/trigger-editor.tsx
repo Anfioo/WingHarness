@@ -2,7 +2,7 @@
 // See `src-tauri/moin-core/UPSTREAM.md` for the porting record.
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Trash2, TriangleAlert } from "lucide-react";
 import type { MoinTrigger } from "@/commands";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,6 +69,8 @@ function parseSize(value: string): number | null {
 }
 
 export type TriggerEditorProps = {
+  /** 1-based position in the rule list, used to name the row's actions. */
+  index: number;
   trigger: MoinTrigger;
   disabled?: boolean;
   canMoveUp?: boolean;
@@ -88,6 +90,7 @@ export type TriggerEditorProps = {
  * resets them, so text typed for one kind never leaks into another.
  */
 export function TriggerEditor({
+  index,
   trigger,
   disabled = false,
   canMoveUp = false,
@@ -130,7 +133,7 @@ export function TriggerEditor({
           <SelectTrigger
             size="sm"
             className="w-36 shrink-0"
-            aria-label={t("moin.category.triggers")}
+            aria-label={t("moin.trigger.typeLabel", { index })}
           >
             <SelectValue />
           </SelectTrigger>
@@ -180,6 +183,8 @@ export function TriggerEditor({
               value={trigger.max ?? ""}
               placeholder={t("moin.trigger.max")}
               aria-label={t("moin.trigger.max")}
+              aria-invalid={rangeInvalid || undefined}
+              aria-describedby={rangeInvalid ? `moin-trigger-${index}-error` : undefined}
               disabled={disabled}
               onChange={(event) =>
                 onChange({ type: "size", min: trigger.min, max: parseSize(event.target.value) })
@@ -193,7 +198,7 @@ export function TriggerEditor({
           variant="ghost"
           size="icon-sm"
           className="ml-auto shrink-0"
-          aria-label={t("moin.category.moveUp")}
+          aria-label={t("moin.trigger.moveUpNamed", { index })}
           disabled={disabled || !canMoveUp}
           onClick={onMoveUp}
         >
@@ -204,7 +209,7 @@ export function TriggerEditor({
           variant="ghost"
           size="icon-sm"
           className="shrink-0"
-          aria-label={t("moin.category.moveDown")}
+          aria-label={t("moin.trigger.moveDownNamed", { index })}
           disabled={disabled || !canMoveDown}
           onClick={onMoveDown}
         >
@@ -215,7 +220,7 @@ export function TriggerEditor({
           variant="ghost"
           size="icon-sm"
           className="shrink-0"
-          aria-label={t("moin.trigger.remove")}
+          aria-label={t("moin.trigger.removeNamed", { index })}
           disabled={disabled}
           onClick={onRemove}
         >
@@ -241,8 +246,13 @@ export function TriggerEditor({
       )}
 
       {rangeInvalid && (
-        <p role="alert" className="text-destructive text-xs">
-          {t("moin.trigger.invalidRange")}
+        <p
+          id={`moin-trigger-${index}-error`}
+          role="alert"
+          className="text-foreground flex items-start gap-1.5 text-xs"
+        >
+          <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{t("moin.trigger.invalidRange")}</span>
         </p>
       )}
     </div>

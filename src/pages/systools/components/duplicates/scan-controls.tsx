@@ -200,7 +200,7 @@ export function DuplicateScanControls({
                       path: location.path,
                     })}
                     className={cn(
-                      "flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-[10px] transition-colors disabled:opacity-50",
+                      "focus-visible:outline-foreground flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-[10px] transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-1 disabled:opacity-50",
                       location.mode === "protected"
                         ? "text-foreground bg-background"
                         : "text-muted-foreground hover:text-foreground"
@@ -218,15 +218,17 @@ export function DuplicateScanControls({
                   {t(`systools.duplicates.locations.modeHints.${location.mode}`)}
                 </TooltipContent>
               </Tooltip>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="text-muted-foreground hover:text-foreground -my-0.5"
                 disabled={locked}
                 onClick={() => onRemoveLocation(location.path)}
                 aria-label={t("systools.duplicates.locations.remove", { path: location.path })}
-                className="text-muted-foreground hover:text-foreground hover:bg-background flex size-4 shrink-0 items-center justify-center rounded disabled:opacity-50"
+                title={t("systools.duplicates.locations.remove", { path: location.path })}
               >
                 <X className="size-3" />
-              </button>
+              </Button>
             </div>
           ))}
         </div>

@@ -19,7 +19,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -54,6 +54,18 @@ type FieldName = "name" | "file" | "port" | "url" | "connectTimeout";
 
 type FieldErrors = Partial<Record<FieldName, string>>;
 
+const FIELD_ORDER: FieldName[] = ["name", "file", "url", "port", "connectTimeout"];
+
+const FIELD_IDS: Record<FieldName, string> = {
+  name: "database-form-name",
+  file: "database-form-file",
+  url: "database-form-url",
+  port: "database-form-port",
+  connectTimeout: "database-form-timeout",
+};
+
+const fieldErrorId = (field: FieldName) => `${FIELD_IDS[field]}-error`;
+
 export type SourceDialogProps = {
   open: boolean;
   /** `null` creates a new data source; a data source edits that one in place. */
@@ -77,9 +89,13 @@ export type SourceDialogProps = {
   onSaved: (source: DataSource, password: string) => Promise<void>;
 };
 
-function FieldError({ message }: { message?: string }) {
+function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
-  return <p className="text-destructive text-xs">{message}</p>;
+  return (
+    <p id={id} className="text-foreground text-xs">
+      {message}
+    </p>
+  );
 }
 
 /** The view carries two fields the stored settings do not; drop them on save. */
@@ -123,6 +139,19 @@ export function SourceDialog({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [pendingFocus, setPendingFocus] = useState<FieldName | null>(null);
+
+  useEffect(() => {
+    if (!pendingFocus) return;
+    if (pendingFocus === "connectTimeout" && !advancedOpen) return;
+    const frame = requestAnimationFrame(() => {
+      const element = document.getElementById(FIELD_IDS[pendingFocus]);
+      if (!element) return;
+      element.focus();
+      setPendingFocus(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingFocus, advancedOpen]);
 
   // Reset only when the dialog opens: a parent refresh while it stands must not
   // wipe what the user is typing.
@@ -148,6 +177,7 @@ export function SourceDialog({
     setErrors({});
     setBusy(false);
     setTesting(false);
+    setPendingFocus(null);
     // `source` is read here on purpose but keyed on its id: a parent refresh
     // hands over a new object with the same id and must not reset the draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -228,7 +258,14 @@ export function SourceDialog({
       }
     }
     setErrors(next);
-    if (Object.keys(next).length > 0) return null;
+    if (Object.keys(next).length > 0) {
+      const first = FIELD_ORDER.find((field) => next[field]);
+      if (first) {
+        if (first === "connectTimeout") setAdvancedOpen(true);
+        setPendingFocus(first);
+      }
+      return null;
+    }
 
     // The timeout is a driver property; an empty field removes the entry rather
     // than writing an empty value.
@@ -318,11 +355,12 @@ export function SourceDialog({
                 id="database-form-name"
                 value={draft.name}
                 aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? fieldErrorId("name") : undefined}
                 onChange={(event) => update({ name: event.target.value })}
                 placeholder={t("database.form.namePlaceholder")}
                 autoFocus
               />
-              <FieldError message={errors.name} />
+              <FieldError id={fieldErrorId("name")} message={errors.name} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="database-form-driver">{t("database.form.driver")}</Label>
@@ -398,6 +436,7 @@ export function SourceDialog({
                   id="database-form-file"
                   value={draft.file ?? ""}
                   aria-invalid={errors.file ? true : undefined}
+                  aria-describedby={errors.file ? fieldErrorId("file") : undefined}
                   onChange={(event) => update({ file: event.target.value })}
                   placeholder="data/shop.db"
                   spellCheck={false}
@@ -413,7 +452,7 @@ export function SourceDialog({
                 </Button>
               </div>
               <p className="text-muted-foreground text-xs">{t("database.form.fileHint")}</p>
-              <FieldError message={errors.file} />
+              <FieldError id={fieldErrorId("file")} message={errors.file} />
             </div>
           ) : (
             <>
@@ -437,6 +476,7 @@ export function SourceDialog({
                     // keeps the saved URL, which the backend cleans on save.
                     value={urlTouched ? draft.url : urlWithoutPassword(draft.url)}
                     aria-invalid={errors.url ? true : undefined}
+                    aria-describedby={errors.url ? fieldErrorId("url") : undefined}
                     onChange={(event) => {
                       setUrlTouched(true);
                       update({ url: event.target.value });
@@ -447,7 +487,7 @@ export function SourceDialog({
                   <p className="text-muted-foreground text-xs">
                     {t("database.form.urlCredentialHint")}
                   </p>
-                  <FieldError message={errors.url} />
+                  <FieldError id={fieldErrorId("url")} message={errors.url} />
                 </div>
               ) : (
                 <>
@@ -469,10 +509,11 @@ export function SourceDialog({
                         value={portText}
                         inputMode="numeric"
                         aria-invalid={errors.port ? true : undefined}
+                        aria-describedby={errors.port ? fieldErrorId("port") : undefined}
                         onChange={(event) => setPortText(event.target.value.replace(/[^0-9]/g, ""))}
                         placeholder={String(defaultPort(draft.driver) ?? "")}
                       />
-                      <FieldError message={errors.port} />
+                      <FieldError id={fieldErrorId("port")} message={errors.port} />
                     </div>
                   </div>
 
@@ -654,13 +695,16 @@ export function SourceDialog({
                   value={timeoutText}
                   inputMode="numeric"
                   aria-invalid={errors.connectTimeout ? true : undefined}
+                  aria-describedby={
+                    errors.connectTimeout ? fieldErrorId("connectTimeout") : undefined
+                  }
                   onChange={(event) => setTimeoutText(event.target.value)}
                   placeholder="30"
                 />
                 <p className="text-muted-foreground text-xs">
                   {t("database.form.connectTimeoutHint")}
                 </p>
-                <FieldError message={errors.connectTimeout} />
+                <FieldError id={fieldErrorId("connectTimeout")} message={errors.connectTimeout} />
               </div>
 
               {!sqlite && (

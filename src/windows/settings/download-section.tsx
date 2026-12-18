@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
   CONFIG_CHANGED_EVENT,
@@ -180,14 +180,16 @@ export function DownloadSection() {
           {t("moin.common.loading")}
         </p>
       ) : !settings ? (
-        <p role="alert" className="text-destructive text-sm">
-          {t(error ?? "moin.settings.loadFailed")}
+        <p role="alert" className="text-foreground flex items-start gap-1.5 text-sm">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 break-words">{t(error ?? "moin.settings.loadFailed")}</span>
         </p>
       ) : (
         <>
           {error && (
-            <p role="alert" className="text-destructive text-sm">
-              {t(error)}
+            <p role="alert" className="text-foreground flex items-start gap-1.5 text-sm">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <span className="min-w-0 break-words">{t(error)}</span>
             </p>
           )}
 
@@ -201,14 +203,14 @@ export function DownloadSection() {
                   {t("moin.settings.hint.downloadDirFallback")}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Input
                   id="moin-settings-download-dir"
                   value={dirDraft}
                   disabled={saving}
                   placeholder={defaultDir}
                   spellCheck={false}
-                  className="min-w-0 font-mono text-xs"
+                  className="min-w-0 flex-1 basis-48 font-mono text-xs"
                   onChange={(event) => setDirDraft(event.target.value)}
                   onBlur={commitDir}
                   onKeyDown={(event) => {
@@ -217,7 +219,6 @@ export function DownloadSection() {
                 />
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   className="shrink-0"
                   disabled={saving}
@@ -228,7 +229,6 @@ export function DownloadSection() {
                 {settings.download_dir && (
                   <Button
                     type="button"
-                    size="sm"
                     variant="ghost"
                     className="shrink-0"
                     disabled={saving}

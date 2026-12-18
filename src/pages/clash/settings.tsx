@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import {
   FileCode,
@@ -11,6 +11,7 @@ import {
   ScrollText,
   Terminal,
   Trash2,
+  TriangleAlert,
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -39,13 +40,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/code-editor";
 import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { languageFor } from "./languages";
@@ -54,12 +63,17 @@ import {
   IconButton,
   PromptDialog,
   Segmented,
+  errorText,
   formatBytes,
   type PromptState,
 } from "./shared";
 
 type Kind = "rules" | "profiles";
 type View = "edit" | "output";
+type Target = { kind: Kind; id: string };
+type LoadedDoc = Target & { content: string; saved: string };
+type SwitchIntent = { proceed: () => void | Promise<void> };
+type CompileResult = { view: ClashCompileView; sourceId: string | null };
 
 export function SettingsTab({
   summary,
@@ -72,61 +86,103 @@ export function SettingsTab({
 
   const [tab, setTab] = useState<Kind>("rules");
   const [view, setView] = useState<View>("edit");
-  const [selected, setSelected] = useState<{ kind: Kind; id: string } | null>(null);
-  const [content, setContent] = useState("");
-  const [saved, setSaved] = useState("");
+  // The pending target and the loaded document are kept apart: nothing about
+  // the loaded file changes until its replacement has actually been read.
+  const [doc, setDoc] = useState<LoadedDoc | null>(null);
+  const [pending, setPending] = useState<Target | null>(null);
+  const [openError, setOpenError] = useState<(Target & { message: string }) | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [result, setResult] = useState<ClashCompileView | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<CompileResult | null>(null);
   const [prompt, setPrompt] = useState<PromptState | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<{ kind: Kind; id: string } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Target | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [switchGuard, setSwitchGuard] = useState<SwitchIntent | null>(null);
+  const [guardBusy, setGuardBusy] = useState<"save" | null>(null);
+  const [guardError, setGuardError] = useState<string | null>(null);
 
-  const dirty = content !== saved;
+  const requestSeq = useRef(0);
+  const guardTriggerRef = useRef<HTMLElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
+  const docRef = useRef<LoadedDoc | null>(doc);
+  useEffect(() => {
+    docRef.current = doc;
+  }, [doc]);
+
+  const dirty = doc ? doc.content !== doc.saved : false;
   const activeProfile = summary?.activeProfile ?? null;
 
+  const persist = useCallback(async (target: LoadedDoc) => {
+    if (target.kind === "rules") {
+      await clashRuleWrite(target.id, target.content);
+    } else {
+      await clashProfileWrite(target.id, target.content);
+    }
+  }, []);
+
   const openItem = useCallback(async (kind: Kind, id: string) => {
-    setSelected({ kind, id });
-    setView("edit");
+    const seq = ++requestSeq.current;
+    setPending({ kind, id });
+    setOpenError(null);
     try {
       const text = kind === "rules" ? await clashRuleRead(id) : await clashProfileRead(id);
-      setContent(text);
-      setSaved(text);
+      if (seq !== requestSeq.current) return;
+      setDoc({ kind, id, content: text, saved: text });
+      setTab(kind);
+      setPending(null);
+      setView("edit");
     } catch (error) {
-      console.error("Failed to read file:", error);
-      toast.error(String(error));
+      if (seq !== requestSeq.current) return;
+      // Keep whatever was loaded before (the failure must not replace it), but
+      // say which target failed so it can be retried.
+      setPending(null);
+      setOpenError({ kind, id, message: errorText(error) });
+      const current = docRef.current;
+      if (current && current.kind !== kind) setTab(current.kind);
     }
   }, []);
 
   // Land on something rather than an empty editor.
-  const firstItem = useMemo(() => {
-    if (!summary) return null;
-    if (tab === "rules") {
-      return summary.rules[0] ? { kind: "rules" as Kind, id: summary.rules[0].filename } : null;
-    }
-    // Apply compiles whatever is open, so open the profile already in force.
-    // Opening the first file instead would make an untouched Apply switch away.
-    const profile = summary.profiles.find((item) => item.active) ?? summary.profiles[0];
-    return profile ? { kind: "profiles" as Kind, id: profile.id } : null;
-  }, [summary, tab]);
+  const firstFor = useCallback(
+    (kind: Kind): Target | null => {
+      if (!summary) return null;
+      if (kind === "rules") {
+        return summary.rules[0] ? { kind: "rules", id: summary.rules[0].filename } : null;
+      }
+      // Apply compiles whatever is open, so open the profile already in force.
+      // Opening the first file instead would make an untouched Apply switch away.
+      const profile = summary.profiles.find((item) => item.active) ?? summary.profiles[0];
+      return profile ? { kind: "profiles", id: profile.id } : null;
+    },
+    [summary]
+  );
 
   useEffect(() => {
-    if (selected || !firstItem) return;
-    void openItem(firstItem.kind, firstItem.id);
-  }, [firstItem, openItem, selected]);
+    if (pending || openError) return;
+    if (doc && doc.kind === tab) return;
+    const first = firstFor(tab);
+    if (first) void openItem(first.kind, first.id);
+  }, [doc, firstFor, openError, openItem, pending, tab]);
 
   const save = useCallback(async () => {
-    if (!selected || !dirty) return;
+    if (!doc || !dirty || saving) return;
+    setSaving(true);
+    const snapshot = doc;
     try {
-      if (selected.kind === "rules") {
-        await clashRuleWrite(selected.id, content);
-      } else {
-        await clashProfileWrite(selected.id, content);
-      }
-      setSaved(content);
+      await persist(snapshot);
+      setDoc((current) =>
+        current && current.kind === snapshot.kind && current.id === snapshot.id
+          ? { ...current, saved: snapshot.content }
+          : current
+      );
       toast.success(t("clash.messages.saved"));
     } catch (error) {
-      toast.error(String(error));
+      toast.error(errorText(error));
+    } finally {
+      setSaving(false);
     }
-  }, [content, dirty, selected, t]);
+  }, [dirty, doc, persist, saving, t]);
 
   const compile = useCallback(
     async (mode: "preview" | "apply") => {
@@ -138,15 +194,16 @@ export function SettingsTab({
       // one and is compiled, so no separate radio click is needed. Preview only
       // compiles, so it must not move the active choice.
       const previous = activeProfile;
-      const target = selected?.kind === "profiles" ? selected.id : null;
+      const target = doc?.kind === "profiles" ? doc.id : null;
       const switching = mode === "apply" && target !== null && target !== previous;
+      const sourceId = mode === "apply" ? (target ?? activeProfile) : (activeProfile ?? target);
       setBusy(mode);
       try {
         if (switching && target) {
           await clashProfileSelect(target);
         }
         const next = mode === "preview" ? await clashPreview() : await clashApply(true);
-        setResult(next);
+        setResult({ view: next, sourceId });
         setView("output");
         toast.success(
           mode === "preview" ? t("clash.messages.previewed") : t("clash.messages.applied")
@@ -158,45 +215,113 @@ export function SettingsTab({
         if (switching && previous) {
           await clashProfileSelect(previous).catch(() => undefined);
         }
-        toast.error(String(error));
+        toast.error(errorText(error));
       } finally {
         setBusy(null);
       }
     },
-    [activeProfile, dirty, refresh, selected, t]
+    [activeProfile, dirty, doc, refresh, t]
   );
 
-  const askName = useCallback((title: string, onSubmit: (value: string) => void) => {
-    setPrompt({ title, value: "", onSubmit });
-  }, []);
+  const guardDirty = useCallback(
+    (intent: SwitchIntent) => {
+      if (!doc || doc.content === doc.saved) {
+        void intent.proceed();
+        return;
+      }
+      setGuardError(null);
+      setGuardBusy(null);
+      guardTriggerRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setSwitchGuard(intent);
+    },
+    [doc]
+  );
+
+  const requestOpen = useCallback(
+    (kind: Kind, id: string) => {
+      if (pending) return;
+      if (doc && doc.kind === kind && doc.id === id) {
+        setOpenError(null);
+        return;
+      }
+      guardDirty({ proceed: () => openItem(kind, id) });
+    },
+    [doc, guardDirty, openItem, pending]
+  );
+
+  const requestSwitchKind = useCallback(
+    (next: Kind) => {
+      if (next === tab) return;
+      guardDirty({
+        proceed: () => {
+          setOpenError(null);
+          setTab(next);
+          const first = firstFor(next);
+          if (first) {
+            void openItem(first.kind, first.id);
+          } else {
+            requestSeq.current += 1;
+            setPending(null);
+            setDoc(null);
+          }
+        },
+      });
+    },
+    [firstFor, guardDirty, openItem, tab]
+  );
+
+  const discardAndContinue = useCallback(async () => {
+    const intent = switchGuard;
+    if (!intent) return;
+    // Drop the draft before leaving so the next target opens cleanly.
+    setDoc((current) => (current ? { ...current, content: current.saved } : current));
+    setSwitchGuard(null);
+    await intent.proceed();
+  }, [switchGuard]);
+
+  const saveAndContinue = useCallback(async () => {
+    const intent = switchGuard;
+    if (!intent || !doc) return;
+    const snapshot = doc;
+    setGuardBusy("save");
+    setGuardError(null);
+    try {
+      await persist(snapshot);
+      setDoc((current) =>
+        current && current.kind === snapshot.kind && current.id === snapshot.id
+          ? { ...current, saved: snapshot.content }
+          : current
+      );
+      setSwitchGuard(null);
+      await intent.proceed();
+    } catch (error) {
+      // Save failed: stay on the current document with the draft intact.
+      setGuardError(errorText(error));
+    } finally {
+      setGuardBusy(null);
+    }
+  }, [doc, persist, switchGuard]);
 
   const createItem = useCallback(() => {
-    if (tab === "rules") {
-      askName(t("clash.prompts.newRule"), (name) => {
-        void (async () => {
-          try {
-            const filename = await clashRuleCreate(name);
+    const kind = tab;
+    guardDirty({
+      proceed: () => {
+        setPrompt({
+          title: kind === "rules" ? t("clash.prompts.newRule") : t("clash.prompts.newProfile"),
+          label: t("clash.prompts.nameLabel"),
+          value: "",
+          confirmLabel: t("clash.actions.create"),
+          onSubmit: async (name) => {
+            const created =
+              kind === "rules" ? await clashRuleCreate(name) : await clashProfileCreate(name);
             await refresh();
-            await openItem("rules", filename);
-          } catch (error) {
-            toast.error(String(error));
-          }
-        })();
-      });
-    } else {
-      askName(t("clash.prompts.newProfile"), (name) => {
-        void (async () => {
-          try {
-            const id = await clashProfileCreate(name);
-            await refresh();
-            await openItem("profiles", id);
-          } catch (error) {
-            toast.error(String(error));
-          }
-        })();
-      });
-    }
-  }, [askName, openItem, refresh, t, tab]);
+            await openItem(kind, created);
+          },
+        });
+      },
+    });
+  }, [guardDirty, openItem, refresh, t, tab]);
 
   const importProfile = useCallback(async () => {
     const picked = await pickFile({
@@ -204,67 +329,88 @@ export function SettingsTab({
       filters: [{ name: "YAML", extensions: ["yaml", "yml"] }],
     });
     if (typeof picked !== "string") return;
-    try {
-      const id = await clashProfileImport(picked);
-      await refresh();
-      await openItem("profiles", id);
-    } catch (error) {
-      toast.error(String(error));
-    }
-  }, [openItem, refresh]);
+    guardDirty({
+      proceed: async () => {
+        try {
+          const id = await clashProfileImport(picked);
+          await refresh();
+          await openItem("profiles", id);
+        } catch (error) {
+          toast.error(errorText(error));
+        }
+      },
+    });
+  }, [guardDirty, openItem, refresh]);
 
   const importRules = useCallback(() => {
-    setPrompt({
-      title: t("clash.prompts.importRules"),
-      value: "",
-      multiline: true,
-      onSubmit: (text) => {
-        void (async () => {
-          try {
+    guardDirty({
+      proceed: () => {
+        setPrompt({
+          title: t("clash.prompts.importRules"),
+          label: t("clash.prompts.rulesLabel"),
+          value: "",
+          multiline: true,
+          confirmLabel: t("clash.actions.import"),
+          onSubmit: async (text) => {
             const filename = await clashRuleImportText("imported", text);
             await refresh();
             await openItem("rules", filename);
-          } catch (error) {
-            toast.error(String(error));
-          }
-        })();
+          },
+        });
       },
     });
-  }, [openItem, refresh, t]);
+  }, [guardDirty, openItem, refresh, t]);
 
   const renameItem = useCallback(() => {
-    if (!selected || selected.kind !== "rules") return;
-    askName(t("clash.prompts.rename"), (name) => {
-      void (async () => {
-        try {
-          const filename = await clashRuleRename(selected.id, name);
-          await refresh();
-          await openItem("rules", filename);
-        } catch (error) {
-          toast.error(String(error));
-        }
-      })();
+    const current = doc;
+    if (!current || current.kind !== "rules" || pending) return;
+    guardDirty({
+      proceed: () => {
+        setPrompt({
+          title: t("clash.prompts.rename"),
+          label: t("clash.prompts.nameLabel"),
+          value: current.id.replace(/\.prism\.yaml$/, ""),
+          confirmLabel: t("clash.actions.rename"),
+          onSubmit: async (name) => {
+            const filename = await clashRuleRename(current.id, name);
+            await refresh();
+            await openItem("rules", filename);
+          },
+        });
+      },
     });
-  }, [askName, openItem, refresh, selected, t]);
+  }, [doc, guardDirty, openItem, pending, refresh, t]);
 
   const deleteItem = useCallback(async () => {
-    if (!pendingDelete) return;
+    if (!pendingDelete || deleteBusy) return;
+    const target = pendingDelete;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
-      if (pendingDelete.kind === "rules") {
-        await clashRuleDelete(pendingDelete.id);
+      if (target.kind === "rules") {
+        await clashRuleDelete(target.id);
       } else {
-        await clashProfileDelete(pendingDelete.id);
+        await clashProfileDelete(target.id);
       }
       setPendingDelete(null);
-      setSelected(null);
-      setContent("");
-      setSaved("");
+      const current = docRef.current;
+      if (current && current.kind === target.kind && current.id === target.id) {
+        requestSeq.current += 1;
+        setDoc(null);
+        setPending(null);
+      }
+      if (pending && pending.kind === target.kind && pending.id === target.id) {
+        setPending(null);
+      }
+      setOpenError(null);
       toast.success(t("clash.messages.deleted"));
       await refresh();
     } catch (error) {
-      toast.error(String(error));
+      setDeleteError(errorText(error));
+    } finally {
+      setDeleteBusy(false);
     }
-  }, [pendingDelete, refresh, t]);
+  }, [deleteBusy, pending, pendingDelete, refresh, t]);
 
   const toggleRule = useCallback(
     async (file: ClashRuleFileInfo, enabled: boolean) => {
@@ -272,22 +418,23 @@ export function SettingsTab({
         await clashRuleToggle(file.filename, enabled);
         await refresh();
       } catch (error) {
-        toast.error(String(error));
+        toast.error(errorText(error));
       }
     },
     [refresh]
   );
 
+  const titleTarget = pending ?? doc;
+  const titleId = titleTarget?.id ?? "—";
+
   return (
-    <div className="flex min-h-0 flex-1">
-      <aside className="flex w-56 shrink-0 flex-col border-r">
+    <div className="@container flex min-h-0 flex-1 flex-col @min-[46rem]:flex-row">
+      <aside className="flex max-h-56 min-h-0 w-full shrink-0 flex-col border-b @min-[46rem]:max-h-none @min-[46rem]:w-56 @min-[46rem]:border-r @min-[46rem]:border-b-0">
         <div className="flex flex-wrap items-center gap-1 border-b px-2.5 py-2">
           <Segmented
+            label={t("clash.tabs.kindLabel")}
             value={tab}
-            onChange={(next) => {
-              setTab(next);
-              setSelected(null);
-            }}
+            onChange={requestSwitchKind}
             options={[
               { value: "rules", label: t("clash.tabs.rules") },
               { value: "profiles", label: t("clash.tabs.profiles") },
@@ -295,18 +442,18 @@ export function SettingsTab({
           />
           <div className="ml-auto flex items-center">
             <IconButton title={t("clash.actions.new")} onClick={createItem}>
-              <FilePlus2 className="size-3.5" />
+              <FilePlus2 aria-hidden="true" className="size-3.5" />
             </IconButton>
             <IconButton
               title={
                 tab === "rules" ? t("clash.actions.importRules") : t("clash.actions.importFile")
               }
-              onClick={tab === "rules" ? importRules : () => void importProfile()}
+              onClick={() => (tab === "rules" ? importRules() : void importProfile())}
             >
-              <Upload className="size-3.5" />
+              <Upload aria-hidden="true" className="size-3.5" />
             </IconButton>
             <IconButton title={t("clash.actions.refresh")} onClick={() => void refresh()}>
-              <RefreshCw className="size-3.5" />
+              <RefreshCw aria-hidden="true" className="size-3.5" />
             </IconButton>
           </div>
         </div>
@@ -318,8 +465,8 @@ export function SettingsTab({
                 <RuleRow
                   key={file.filename}
                   file={file}
-                  active={selected?.kind === "rules" && selected.id === file.filename}
-                  onOpen={() => void openItem("rules", file.filename)}
+                  active={doc?.kind === "rules" && doc.id === file.filename}
+                  onOpen={() => requestOpen("rules", file.filename)}
                   onToggle={(enabled) => void toggleRule(file, enabled)}
                 />
               ))
@@ -331,8 +478,8 @@ export function SettingsTab({
               <ProfileRow
                 key={profile.id}
                 profile={profile}
-                active={selected?.kind === "profiles" && selected.id === profile.id}
-                onOpen={() => void openItem("profiles", profile.id)}
+                active={doc?.kind === "profiles" && doc.id === profile.id}
+                onOpen={() => requestOpen("profiles", profile.id)}
               />
             ))
           ) : (
@@ -341,13 +488,25 @@ export function SettingsTab({
         </div>
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2">
-          <div className="text-muted-foreground min-w-24 flex-1 truncate text-sm">
-            {selected?.id ?? "—"}
-            {dirty && <Badge className="ml-2 align-middle">{t("clash.editor.unsaved")}</Badge>}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-muted-foreground min-w-0 truncate text-sm" title={titleId}>
+              {titleId}
+            </span>
+            {pending && (
+              <span
+                role="status"
+                className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs"
+              >
+                <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                {t("clash.editor.opening")}
+              </span>
+            )}
+            {dirty && <Badge className="shrink-0">{t("clash.editor.unsaved")}</Badge>}
           </div>
           <Segmented
+            label={t("clash.tabs.viewLabel")}
             value={view}
             onChange={setView}
             options={[
@@ -355,53 +514,102 @@ export function SettingsTab({
               { value: "output", label: t("clash.output.title") },
             ]}
           />
-          <IconButton title={t("clash.actions.save")} onClick={() => void save()} disabled={!dirty}>
-            <Save className="size-3.5" />
+          <IconButton
+            title={t("clash.actions.save")}
+            onClick={() => void save()}
+            disabled={!dirty || pending !== null || saving}
+          >
+            {saving ? (
+              <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+            ) : (
+              <Save aria-hidden="true" className="size-3.5" />
+            )}
           </IconButton>
-          {selected?.kind === "rules" && (
-            <IconButton title={t("clash.actions.rename")} onClick={renameItem}>
-              <Pencil className="size-3.5" />
+          {doc?.kind === "rules" && (
+            <IconButton
+              title={t("clash.actions.rename")}
+              onClick={renameItem}
+              disabled={pending !== null}
+            >
+              <Pencil aria-hidden="true" className="size-3.5" />
             </IconButton>
           )}
           <IconButton
             title={t("clash.actions.delete")}
-            onClick={() => selected && setPendingDelete(selected)}
-            disabled={!selected}
+            onClick={() => {
+              if (!doc) return;
+              deleteTriggerRef.current =
+                document.activeElement instanceof HTMLElement ? document.activeElement : null;
+              setDeleteError(null);
+              setPendingDelete({ kind: doc.kind, id: doc.id });
+            }}
+            disabled={!doc || pending !== null}
           >
-            <Trash2 className="size-3.5" />
+            <Trash2 aria-hidden="true" className="size-3.5" />
           </IconButton>
           <Button
             size="sm"
             variant="outline"
-            disabled={busy !== null}
+            disabled={busy !== null || pending !== null}
             onClick={() => void compile("preview")}
           >
             {busy === "preview" ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
             ) : (
-              <RefreshCw className="size-3.5" />
+              <RefreshCw aria-hidden="true" className="size-3.5" />
             )}
             {t("clash.actions.preview")}
           </Button>
-          <Button size="sm" disabled={busy !== null} onClick={() => void compile("apply")}>
-            {busy === "apply" && <Loader2 className="size-3.5 animate-spin" />}
+          <Button
+            size="sm"
+            disabled={busy !== null || pending !== null}
+            onClick={() => void compile("apply")}
+          >
+            {busy === "apply" && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
             {t("clash.actions.apply")}
           </Button>
         </div>
 
+        {openError && (
+          <div className="text-foreground bg-muted/30 flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs">
+            <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 break-words">
+              {t("clash.editor.openFailed", {
+                name: openError.id,
+                detail: openError.message,
+              })}
+            </span>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => requestOpen(openError.kind, openError.id)}
+            >
+              {t("clash.actions.retry")}
+            </Button>
+          </div>
+        )}
+
         {view === "edit" ? (
-          selected ? (
+          doc ? (
             <CodeEditor
-              key={selected.id}
-              value={content}
-              language={languageFor(selected.id)}
-              onChange={setContent}
+              key={`${doc.kind}:${doc.id}`}
+              value={doc.content}
+              readOnly={pending !== null}
+              language={languageFor(doc.id)}
+              onChange={(next) => {
+                if (pending) return;
+                setDoc((current) =>
+                  current && current.kind === doc.kind && current.id === doc.id
+                    ? { ...current, content: next }
+                    : current
+                );
+              }}
             />
           ) : (
             <Empty icon={FileCode} text={t("clash.editor.empty")} />
           )
         ) : (
-          <OutputPane result={result} />
+          <OutputPane result={result} currentKind={doc?.kind ?? null} currentId={doc?.id ?? null} />
         )}
       </section>
 
@@ -409,37 +617,127 @@ export function SettingsTab({
         state={prompt}
         onChange={(value) => setPrompt(prompt && { ...prompt, value })}
         onClose={() => setPrompt(null)}
-        onConfirm={() => {
-          if (!prompt) return;
-          const value = prompt.value.trim();
-          if (!value) return;
-          prompt.onSubmit(value);
-          setPrompt(null);
+        labels={{
+          confirm: t("clash.prompts.confirm"),
+          cancel: t("clash.prompts.cancel"),
+          required: t("clash.prompts.required"),
         }}
-        labels={{ confirm: t("clash.prompts.confirm"), cancel: t("clash.prompts.cancel") }}
       />
 
       <Dialog
-        open={pendingDelete !== null}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
+        open={switchGuard !== null}
+        onOpenChange={(open) => {
+          if (!open && guardBusy === null) setSwitchGuard(null);
+        }}
       >
-        <DialogContent>
+        <DialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = guardTriggerRef.current;
+            guardTriggerRef.current = null;
+            if (trigger?.isConnected) trigger.focus();
+          }}
+        >
           <DialogHeader>
-            <DialogTitle>{t("clash.actions.delete")}</DialogTitle>
+            <DialogTitle className="pe-8">{t("clash.editor.unsavedSwitchTitle")}</DialogTitle>
             <DialogDescription>
-              {t("clash.messages.confirmDelete", { name: pendingDelete?.id ?? "" })}
+              {t("clash.editor.unsavedSwitchBody", { name: doc?.id ?? "" })}
             </DialogDescription>
           </DialogHeader>
+          {guardError && (
+            <p role="alert" className="text-foreground flex items-start gap-1.5 text-sm">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <span className="min-w-0 break-words">{guardError}</span>
+            </p>
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPendingDelete(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              autoFocus
+              disabled={guardBusy !== null}
+              onClick={() => setSwitchGuard(null)}
+            >
               {t("clash.prompts.cancel")}
             </Button>
-            <Button variant="destructive" onClick={() => void deleteItem()}>
-              {t("clash.prompts.confirm")}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={guardBusy !== null}
+              onClick={() => void discardAndContinue()}
+            >
+              {t("clash.editor.discardAndContinue")}
+            </Button>
+            <Button
+              type="button"
+              disabled={guardBusy !== null}
+              onClick={() => void saveAndContinue()}
+            >
+              {guardBusy === "save" && (
+                <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+              )}
+              {t("clash.editor.saveAndContinue")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteBusy) {
+            setPendingDelete(null);
+            setDeleteError(null);
+          }
+        }}
+      >
+        <AlertDialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = deleteTriggerRef.current;
+            deleteTriggerRef.current = null;
+            if (trigger?.isConnected) trigger.focus();
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("clash.actions.delete")}</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {t("clash.messages.confirmDelete", { name: pendingDelete?.id ?? "" })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError && (
+            <p role="alert" className="text-foreground flex items-start gap-1.5 text-sm">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <span className="min-w-0 break-words">{deleteError}</span>
+            </p>
+          )}
+          <AlertDialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              autoFocus
+              disabled={deleteBusy}
+              onClick={() => {
+                setPendingDelete(null);
+                setDeleteError(null);
+              }}
+            >
+              {t("clash.prompts.cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleteBusy}
+              onClick={() => void deleteItem()}
+            >
+              {deleteBusy && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
+              {t("clash.prompts.delete")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -455,25 +753,46 @@ function RuleRow({
   onOpen: () => void;
   onToggle: (enabled: boolean) => void;
 }) {
+  const { t } = useAppTranslation();
+  const name = file.filename.replace(/\.prism\.yaml$/, "");
   return (
     <div
       className={cn(
-        "hover:bg-accent/60 flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-sm",
-        active && "bg-accent text-accent-foreground"
+        "relative flex items-center gap-1 pr-2 pl-1.5",
+        active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60"
       )}
-      onClick={onOpen}
     >
-      <input
-        type="checkbox"
-        className="accent-primary size-3.5 shrink-0"
-        checked={file.enabled}
-        onClick={(event) => event.stopPropagation()}
-        onChange={(event) => onToggle(event.target.checked)}
-      />
-      <span className={cn("min-w-0 flex-1 truncate", !file.enabled && "text-muted-foreground")}>
-        {file.filename.replace(/\.prism\.yaml$/, "")}
-      </span>
-      <span className="text-muted-foreground shrink-0 text-[11px]">{file.ruleCount}</span>
+      {active && (
+        <span
+          aria-hidden="true"
+          className="bg-primary absolute top-1 bottom-1 left-0 w-0.5 rounded-full"
+        />
+      )}
+      <label className="flex size-7 shrink-0 cursor-pointer items-center justify-center">
+        <input
+          type="checkbox"
+          className="accent-primary focus-visible:outline-foreground size-3.5 shrink-0 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+          checked={file.enabled}
+          aria-label={t("clash.tabs.enableRule", { name })}
+          onChange={(event) => onToggle(event.target.checked)}
+        />
+      </label>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-current={active ? "true" : undefined}
+        className="focus-visible:outline-foreground flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1.5 text-left text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+      >
+        <span
+          className={cn("min-w-0 flex-1 truncate", !file.enabled && "text-muted-foreground")}
+          title={name}
+        >
+          {name}
+        </span>
+        <span className="text-muted-foreground shrink-0 text-right font-mono text-[11px] tabular-nums">
+          {file.ruleCount}
+        </span>
+      </button>
     </div>
   );
 }
@@ -487,45 +806,84 @@ function ProfileRow({
   active: boolean;
   onOpen: () => void;
 }) {
+  const { t } = useAppTranslation();
   return (
     <div
       className={cn(
-        "hover:bg-accent/60 flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-sm",
-        active && "bg-accent text-accent-foreground"
+        "relative flex items-center pr-2 pl-1",
+        active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60"
       )}
-      onClick={onOpen}
     >
-      {/* Read-only: the dot says which profile is in force. The switch itself
-          is the Apply button, so clicking it would only fake a selection. */}
-      <span
-        aria-hidden
-        className={cn(
-          "size-3 shrink-0 rounded-full border",
-          profile.active ? "border-primary bg-primary" : "border-muted-foreground/50"
+      {active && (
+        <span
+          aria-hidden="true"
+          className="bg-primary absolute top-1 bottom-1 left-0 w-0.5 rounded-full"
+        />
+      )}
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-current={active ? "true" : undefined}
+        className="focus-visible:outline-foreground flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1.5 text-left text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+      >
+        {/* Read-only: the dot and text say which profile is in force. The switch
+            itself is the Apply button, so this row only opens the file. */}
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-3 shrink-0 rounded-full border",
+            profile.active ? "border-primary bg-primary" : "border-muted-foreground/50"
+          )}
+        />
+        <span className="min-w-0 flex-1 truncate" title={profile.name}>
+          {profile.name}
+        </span>
+        {profile.active && (
+          <span className="text-primary shrink-0 text-[11px] font-medium">
+            {t("clash.tabs.inForce")}
+          </span>
         )}
-      />
-      <span className="min-w-0 flex-1 truncate">{profile.name}</span>
-      <span className="text-muted-foreground shrink-0 text-[11px]">
-        {formatBytes(profile.size)}
-      </span>
+        <span className="text-muted-foreground shrink-0 text-right font-mono text-[11px] tabular-nums">
+          {formatBytes(profile.size)}
+        </span>
+      </button>
     </div>
   );
 }
 
-function OutputPane({ result }: { result: ClashCompileView | null }) {
+function OutputPane({
+  result,
+  currentKind,
+  currentId,
+}: {
+  result: CompileResult | null;
+  currentKind: Kind | null;
+  currentId: string | null;
+}) {
   const { t } = useAppTranslation();
   if (!result) {
     return <Empty icon={Terminal} text={t("clash.output.empty")} />;
   }
-  const { stats, trace } = result;
+  const { stats, trace } = result.view;
   // Only patches that actually added or removed an element are worth reading;
   // count-only patches (a changed port, say) would just repeat the header.
   const changed = trace.filter(
     (entry) => entry.diffAdded.length > 0 || entry.diffRemoved.length > 0
   );
+  const staleSource =
+    currentKind === "profiles" &&
+    result.sourceId !== null &&
+    currentId !== null &&
+    currentId !== result.sourceId;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-xs">
+        {result.sourceId && (
+          <span className="inline-flex items-center gap-1.5">
+            <span>{t("clash.output.compiledFrom", { name: result.sourceId })}</span>
+            {staleSource && <Badge variant="outline">{t("clash.output.stale")}</Badge>}
+          </span>
+        )}
         <span>
           {t("clash.output.stats", {
             total: stats.totalPatches,
@@ -540,7 +898,7 @@ function OutputPane({ result }: { result: ClashCompileView | null }) {
             modified: stats.totalModified,
           })}
         </span>
-        <span>{(stats.totalDurationUs / 1000).toFixed(1)} ms</span>
+        <span className="tabular-nums">{(stats.totalDurationUs / 1000).toFixed(1)} ms</span>
         <span className="ml-auto hidden sm:inline">{t("clash.output.onlyChanges")}</span>
       </div>
 
@@ -553,12 +911,16 @@ function OutputPane({ result }: { result: ClashCompileView | null }) {
               <section key={entry.patchId} className="px-3 py-2.5">
                 <header className="flex items-center gap-2 text-xs">
                   <span
+                    aria-hidden="true"
                     className={cn(
                       "size-1.5 shrink-0 rounded-full",
-                      entry.conditionMatched ? "bg-emerald-500" : "bg-muted-foreground/40"
+                      entry.conditionMatched ? "bg-emerald-500" : "bg-muted-foreground"
                     )}
                   />
-                  <span className="min-w-0 flex-1 truncate font-medium">
+                  <span
+                    className="min-w-0 flex-1 truncate font-medium"
+                    title={entry.sourceFile ?? entry.patchId}
+                  >
                     {entry.sourceFile ?? entry.patchId}
                   </span>
                   <span className="text-muted-foreground shrink-0">{entry.opName}</span>

@@ -2708,16 +2708,54 @@
  * stays fixed and light for the document viewers, while the foldable code lines
  * use the app's tokens and the global highlight.js class map. */
 .sp-preview .text-preview .foldable-code {
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
+  background: var(--background);
+  color: var(--foreground);
 }
 .sp-preview .text-preview .foldable-code .line-number {
-  background: hsl(var(--muted));
-  color: hsl(var(--muted-foreground));
-  border-right: 1px solid hsl(var(--border));
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border-right: 1px solid var(--border);
   margin-right: 12px;
 }
 .sp-preview .text-preview .foldable-code .fold-gutter button,
 .sp-preview .text-preview .foldable-code .fold-summary {
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
+}
+/* Host header: viewer toolbars portaled into the header share the header's
+ * axis and stop drawing a second divider or inner horizontal padding. */
+.sp-preview .sp-preview-menu-target > .content-toolbar,
+.sp-preview .sp-preview-menu-target > .reading-tools,
+.sp-preview .sp-preview-menu-target > .floating-tools,
+.sp-preview .sp-preview-menu-target > .slide-controls {
+  height: auto;
+  min-height: 28px;
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.sp-preview .sp-preview-menu-target > .content-toolbar {
+  justify-content: flex-start;
+}
+.sp-preview .sp-preview-menu-target .preview-menu-option {
+  padding: 0 2px;
+}
+.sp-preview .sp-preview-menu-target {
+  font-variant-numeric: tabular-nums;
+}
+.sp-preview .sp-preview-meta {
+  font-variant-numeric: tabular-nums;
+}
+.sp-preview .database-table-select {
+  flex-shrink: 0;
+}
+.sp-preview .database-grid th.numeric,
+.sp-preview .database-grid td.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sp-preview .database-grid td:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: -2px;
 }

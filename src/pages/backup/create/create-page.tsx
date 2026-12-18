@@ -11,6 +11,7 @@ import {
 } from "@/commands";
 import { useBackupCreate } from "@/hooks/use-backup-create";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { focusActiveHeading, useDialogReturnFocus } from "@/lib/dialog-return-focus";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CreateProgress } from "@/components/backup/create/create-progress";
+import { ErrorNote } from "@/components/backup/error-note";
 import { defaultArchiveName } from "@/components/backup/format";
 import { HistoryList } from "@/components/backup/create/history-list";
 import { ItemList } from "@/components/backup/create/item-list";
@@ -45,6 +47,10 @@ export function BackupCreatePage() {
   const [verifyEntry, setVerifyEntry] = useState<BackupHistoryEntry | null>(null);
   const [restoreEntry, setRestoreEntry] = useState<BackupHistoryEntry | null>(null);
   const [forgetEntry, setForgetEntry] = useState<BackupHistoryEntry | null>(null);
+  const secretFocus = useDialogReturnFocus();
+  const verifyFocus = useDialogReturnFocus();
+  const restoreFocus = useDialogReturnFocus();
+  const forgetFocus = useDialogReturnFocus();
 
   const chooseOutput = async () => {
     const target = await save({
@@ -56,6 +62,7 @@ export function BackupCreatePage() {
 
   const begin = () => {
     if (create.requiresSecretConfirm) {
+      secretFocus.remember();
       setSecretDialogOpen(true);
       return;
     }
@@ -142,7 +149,7 @@ export function BackupCreatePage() {
         )}
       </div>
 
-      {create.error && <p className="text-destructive text-sm">{t(create.error)}</p>}
+      {create.error && <ErrorNote alert>{t(create.error)}</ErrorNote>}
 
       {create.busy ? (
         <CreateProgress
@@ -164,10 +171,21 @@ export function BackupCreatePage() {
       <HistoryList
         entries={create.history}
         loading={create.historyLoading}
+        error={create.historyError}
         disabled={create.busy}
-        onVerify={setVerifyEntry}
-        onRestore={setRestoreEntry}
-        onForget={setForgetEntry}
+        onVerify={(entry) => {
+          verifyFocus.remember();
+          setVerifyEntry(entry);
+        }}
+        onRestore={(entry) => {
+          restoreFocus.remember();
+          setRestoreEntry(entry);
+        }}
+        onForget={(entry) => {
+          forgetFocus.remember();
+          setForgetEntry(entry);
+        }}
+        onRetry={() => void create.refreshHistory()}
       />
 
       <SecretConfirmDialog
@@ -175,23 +193,39 @@ export function BackupCreatePage() {
         busy={create.busy}
         onOpenChange={setSecretDialogOpen}
         onConfirm={confirmSecret}
+        onCloseAutoFocus={secretFocus.restore(() => focusActiveHeading())}
       />
 
-      <VerifyDialog entry={verifyEntry} onOpenChange={(open) => !open && setVerifyEntry(null)} />
+      <VerifyDialog
+        entry={verifyEntry}
+        onOpenChange={(open) => !open && setVerifyEntry(null)}
+        onCloseAutoFocus={verifyFocus.restore(() => focusActiveHeading())}
+      />
 
       <AlertDialog
         open={restoreEntry !== null}
         onOpenChange={(open) => !open && setRestoreEntry(null)}
       >
-        <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("backup.restore.title")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("backup.restore.restartRequired")}</AlertDialogDescription>
+        <AlertDialogContent
+          className="flex max-h-[85vh] flex-col"
+          onCloseAutoFocus={restoreFocus.restore(() => focusActiveHeading())}
+        >
+          <AlertDialogHeader className="shrink-0">
+            <AlertDialogTitle>{t("backup.restore.schedule")}</AlertDialogTitle>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogDescription className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+            <span className="block">{t("backup.restore.restartRequired")}</span>
+            <span className="block">{t("backup.apply.replaceNote")}</span>
+            {restoreEntry && (
+              <span className="block font-mono text-xs break-all select-text">
+                {t("backup.common.archivePath", { path: restoreEntry.path })}
+              </span>
+            )}
+          </AlertDialogDescription>
+          <AlertDialogFooter className="shrink-0">
             <AlertDialogCancel>{t("backup.common.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={() => void confirmRestore()}>
-              {t("backup.restore.schedule")}
+              {t("backup.restore.scheduleAction")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -201,12 +235,24 @@ export function BackupCreatePage() {
         open={forgetEntry !== null}
         onOpenChange={(open) => !open && setForgetEntry(null)}
       >
-        <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
-          <AlertDialogHeader>
+        <AlertDialogContent
+          className="flex max-h-[85vh] flex-col"
+          onCloseAutoFocus={forgetFocus.restore(
+            () => document.getElementById("backup-history-title") ?? focusActiveHeading()
+          )}
+        >
+          <AlertDialogHeader className="shrink-0">
             <AlertDialogTitle>{t("backup.history.forget")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("backup.history.confirmForget")}</AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogDescription className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+            <span className="block">{t("backup.history.confirmForget")}</span>
+            {forgetEntry && (
+              <span className="block font-mono text-xs break-all select-text">
+                {t("backup.common.archivePath", { path: forgetEntry.path })}
+              </span>
+            )}
+          </AlertDialogDescription>
+          <AlertDialogFooter className="shrink-0">
             <AlertDialogCancel>{t("backup.common.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={() => void confirmForget()}>
               {t("backup.history.forget")}

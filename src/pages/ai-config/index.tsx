@@ -1,8 +1,10 @@
 import { RefreshCw } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { CheckTab } from "./check-tab";
 import { AgentSyncPageProvider, useAgentSyncPage } from "./context";
@@ -22,6 +24,7 @@ import { UninstallTab } from "./uninstall-tab";
  * (for example the workspace's Install button).
  */
 export default function AiConfigPage() {
+  useDialogFocusRestore();
   return (
     <AppShell>
       <AgentSyncPageProvider>
@@ -33,7 +36,15 @@ export default function AiConfigPage() {
 
 function AiConfigContent() {
   const { t } = useAppTranslation();
-  const { status, scan, tab, setTab, refreshAll } = useAgentSyncPage();
+  const { status, scan, tab, setTab, refreshAll, refreshingAll } = useAgentSyncPage();
+  const tabListRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const active = tabListRef.current?.querySelector<HTMLElement>(
+      '[data-slot="tabs-trigger"][data-state="active"]'
+    );
+    active?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab]);
 
   const handleTabChange = (value: string) => {
     setTab(value);
@@ -52,7 +63,7 @@ function AiConfigContent() {
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex h-full min-h-0 w-full flex-col gap-4">
+      <div className="flex h-full min-h-0 w-full min-w-0 flex-col gap-4">
         <header className="flex shrink-0 items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <h1 className="truncate text-xl font-semibold tracking-tight">
@@ -60,34 +71,46 @@ function AiConfigContent() {
             </h1>
             <p className="text-muted-foreground text-sm">{t("agent-sync.subtitle")}</p>
           </div>
-          <Button variant="outline" size="sm" onClick={refreshAll} disabled={status.loading}>
-            <RefreshCw className={status.loading ? "animate-spin" : undefined} />
-            {status.loading ? t("agent-sync.refreshing") : t("agent-sync.refresh")}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={refreshAll}
+            disabled={refreshingAll}
+            aria-busy={refreshingAll}
+          >
+            <RefreshCw className={refreshingAll ? "animate-spin" : undefined} />
+            {refreshingAll ? t("agent-sync.refreshingAll") : t("agent-sync.refreshAll")}
           </Button>
         </header>
 
         <Tabs
           value={tab}
           onValueChange={handleTabChange}
-          className="flex min-h-0 flex-1 flex-col gap-3"
+          className="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
         >
-          <TabsList className="shrink-0">
-            <TabsTrigger value="global">{t("agent-sync.tabs.global")}</TabsTrigger>
-            <TabsTrigger value="install">{t("agent-sync.tabs.install")}</TabsTrigger>
-            <TabsTrigger value="project">{t("agent-sync.tabs.project")}</TabsTrigger>
-            <TabsTrigger value="project-assets">{t("agent-sync.tabs.projectAssets")}</TabsTrigger>
-            <TabsTrigger value="decision">
-              {t("agent-sync.tabs.decision")}
-              {pendingDecisions > 0 && (
-                <span className="bg-primary/15 text-primary rounded-full px-1.5 text-[10px] tabular-nums">
-                  {pendingDecisions}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="uninstall">{t("agent-sync.tabs.uninstall")}</TabsTrigger>
-            <TabsTrigger value="check">{t("agent-sync.tabs.check")}</TabsTrigger>
-            <TabsTrigger value="history">{t("agent-sync.tabs.history")}</TabsTrigger>
-          </TabsList>
+          <div ref={tabListRef} className="max-w-full min-w-0 shrink-0 overflow-x-auto p-0.5">
+            <TabsList className="shrink-0">
+              <TabsTrigger value="global">{t("agent-sync.tabs.global")}</TabsTrigger>
+              <TabsTrigger value="install">{t("agent-sync.tabs.install")}</TabsTrigger>
+              <TabsTrigger value="project">{t("agent-sync.tabs.project")}</TabsTrigger>
+              <TabsTrigger value="project-assets">{t("agent-sync.tabs.projectAssets")}</TabsTrigger>
+              <TabsTrigger value="decision">
+                {t("agent-sync.tabs.decision")}
+                {pendingDecisions > 0 && (
+                  <span
+                    className="bg-primary/15 text-primary rounded-full px-1.5 text-[10px] font-medium tabular-nums"
+                    title={t("agent-sync.tabs.pendingGlobal", { count: pendingDecisions })}
+                    aria-label={t("agent-sync.tabs.pendingGlobal", { count: pendingDecisions })}
+                  >
+                    {pendingDecisions}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="uninstall">{t("agent-sync.tabs.uninstall")}</TabsTrigger>
+              <TabsTrigger value="check">{t("agent-sync.tabs.check")}</TabsTrigger>
+              <TabsTrigger value="history">{t("agent-sync.tabs.history")}</TabsTrigger>
+            </TabsList>
+          </div>
 
           <TabsContent value="global" className="flex min-h-0 flex-1 flex-col">
             <GlobalTab />

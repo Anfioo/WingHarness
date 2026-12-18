@@ -37,7 +37,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -139,7 +139,7 @@ function ConnectionBar() {
         title={status}
       />
       <span
-        className={cn("min-w-0 flex-1 truncate text-xs", failed && "text-destructive")}
+        className={cn("min-w-0 flex-1 truncate text-xs", failed && "font-medium")}
         title={status}
       >
         {status}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Code2, RotateCw } from "lucide-react";
+import { Code2, Loader2, RotateCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
   codegBrowserApplyTheme,
@@ -85,7 +85,15 @@ export function CodegBrowser({
   const slot = useRef<HTMLDivElement>(null);
   // Nothing is placed or polled until the webview exists, so a failed open does
   // not turn into a stream of errors against a page that was never created.
-  const [opened, setOpened] = useState(false);
+  const [openState, setOpenState] = useState<"opening" | "opened" | "failed">("opening");
+  const [openFailure, setOpenFailure] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const opened = openState === "opened";
+  const reloadRef = useRef<HTMLButtonElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const focusToolbarAfterOpen = useRef(false);
+  const routeRef = useRef(route);
+  routeRef.current = route;
   // The route this component last asked for, so the poll does not report it back
   // as a navigation the user made.
   const asked = useRef(route);
@@ -107,9 +115,13 @@ export function CodegBrowser({
     }).catch((error: unknown) => console.error("Failed to place the Codeg page:", error));
   }, [hostLabel, opened]);
 
-  // Open the page once per host, and take it down when this pane goes away.
+  // Open the page once per host, and take it down when this pane goes away. A
+  // failed open stays visible with its reason and can be tried again as a fresh
+  // run, which the cleanup below closes before the new one starts.
   useEffect(() => {
     let cancelled = false;
+    setOpenState("opening");
+    setOpenFailure(null);
     const rect = slot.current?.getBoundingClientRect();
     // Identifies this run of the effect, and with it this page's ownership on the
     // backend. React runs the effect again on a remount and on a development
@@ -117,6 +129,7 @@ export function CodegBrowser({
     // the close below is scoped to this run so the older cleanup cannot take down
     // the page the newer run is showing.
     const run = newRunId();
+    asked.current = routeRef.current;
 
     codegBrowserOpen(
       hostLabel,
@@ -134,23 +147,37 @@ export function CodegBrowser({
       buildCodegTheme(preset, resolveMode(theme))
     )
       .then(() => {
-        if (!cancelled) setOpened(true);
+        if (!cancelled) setOpenState("opened");
       })
       .catch((error: unknown) => {
         if (cancelled) return;
         console.error("Failed to open the Codeg page:", error);
-        toast.error(t("codeg.page.openFailed", { message: String(error) }));
+        setOpenState("failed");
+        setOpenFailure(String(error));
       });
 
     return () => {
       cancelled = true;
-      setOpened(false);
       reported.current = null;
       void codegBrowserClose(hostLabel, DOCUMENT_ID, run).catch((error: unknown) =>
         console.error("Failed to close the Codeg page:", error)
       );
     };
-  }, [hostLabel]); // eslint-disable-line react-hooks/exhaustive-deps -- open once per host
+  }, [hostLabel, attempt]); // eslint-disable-line react-hooks/exhaustive-deps -- reopen on retry, not on every route
+
+  // A retry removes the button that started it; once the page is usable again,
+  // hand focus to the toolbar. If the retry failed too, return focus to its own
+  // button instead.
+  useEffect(() => {
+    if (!opened || !visible || !focusToolbarAfterOpen.current) return;
+    focusToolbarAfterOpen.current = false;
+    reloadRef.current?.focus();
+  }, [opened, visible]);
+
+  useEffect(() => {
+    if (openState !== "failed" || !focusToolbarAfterOpen.current) return;
+    retryRef.current?.focus();
+  }, [openState]);
 
   // Keep the page where the placeholder is. The observer catches layout changes
   // (window resize, sidebar collapse); the scroll listener catches the pane being
@@ -265,21 +292,29 @@ export function CodegBrowser({
     };
   }, [t]);
 
+  const retryOpen = () => {
+    focusToolbarAfterOpen.current = true;
+    setOpenFailure(null);
+    setOpenState("opening");
+    setAttempt((value) => value + 1);
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="bg-muted/20 flex h-8 shrink-0 items-center gap-1 border-b px-2">
         <Button
+          ref={reloadRef}
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-6 px-1.5"
+          size="icon-xs"
+          aria-label={t("codeg.page.reload")}
           title={t("codeg.page.reload")}
-          disabled={!visible}
+          disabled={!visible || !opened}
           onClick={() =>
             void codegBrowserReload(hostLabel).catch((error: unknown) => toast.error(String(error)))
           }
         >
-          <RotateCw className="size-3.5" />
+          <RotateCw />
         </Button>
 
         {/* Dev-only, like the window menu's entry: the page is an OS-level view
@@ -289,27 +324,71 @@ export function CodegBrowser({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="h-6 px-1.5"
+            size="icon-xs"
+            aria-label={t("codeg.page.devtools")}
             title={t("codeg.page.devtools")}
-            disabled={!visible}
+            disabled={!visible || !opened}
             onClick={() =>
               void codegBrowserDevtools(hostLabel).catch((error: unknown) =>
                 toast.error(String(error))
               )
             }
           >
-            <Code2 className="size-3.5" />
+            <Code2 />
           </Button>
         )}
 
-        <span className="text-muted-foreground truncate px-1 font-mono text-[11px]">{route}</span>
+        <span
+          tabIndex={0}
+          title={route}
+          className="text-muted-foreground focus-visible:outline-foreground min-w-0 flex-1 truncate rounded-sm px-1 font-mono text-[11px] select-text focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {route}
+        </span>
       </div>
 
       {/* The space the webview is moved onto. The app draws nothing here — the
           native view covers it — but its box is what the placement is measured
-          from, so it has to be laid out like any other pane content. */}
-      <div ref={slot} className="min-h-0 flex-1" />
+          from, so it has to be laid out like any other pane content. Status and
+          failure text live inside this box only while no native view exists. */}
+      <div ref={slot} className="min-h-0 flex-1">
+        {openState === "opening" && (
+          <div
+            role="status"
+            className="text-muted-foreground flex h-full items-center justify-center gap-2 p-4 text-xs"
+          >
+            <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+            {t("codeg.page.opening")}
+          </div>
+        )}
+        {openState === "failed" && (
+          <div className="flex h-full items-center justify-center p-4">
+            <div className="w-full max-w-xl min-w-0 space-y-2 text-center">
+              <div role="alert" className="space-y-2">
+                <p className="flex items-center justify-center gap-1.5 text-xs font-medium">
+                  <TriangleAlert
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-red-600 dark:text-red-400"
+                  />
+                  {t("codeg.page.openFailed")}
+                </p>
+                {openFailure && (
+                  <p
+                    tabIndex={0}
+                    className="bg-muted text-foreground focus-visible:outline-foreground max-h-40 overflow-auto rounded-md p-3 text-left font-mono text-xs [overflow-wrap:anywhere] whitespace-pre-wrap select-text focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    {openFailure}
+                  </p>
+                )}
+              </div>
+              <Button ref={retryRef} type="button" size="sm" variant="outline" onClick={retryOpen}>
+                <RotateCw />
+                {t("codeg.page.reopen")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

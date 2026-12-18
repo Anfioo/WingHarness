@@ -33,14 +33,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
+} from "@/components/overlays";
 import { isActiveProcessState, StateBadge } from "@/components/frp/state-badge";
 import { VaultEntryBadge } from "@/components/vault/vault-entry-badge";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -329,7 +327,7 @@ export function ServerDetailDrawer({
                   {t("frp.serverDetail.configLoading")}
                 </p>
               ) : previewError ? (
-                <p className="text-destructive text-xs break-words">{previewError}</p>
+                <p className="text-foreground text-xs break-words">{previewError}</p>
               ) : (
                 <pre className="font-mono text-xs whitespace-pre">{preview?.content ?? ""}</pre>
               )}
@@ -356,7 +354,7 @@ export function ServerDetailDrawer({
                   className={
                     verifyResult.valid
                       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                      : "border-destructive/30 bg-destructive/10 text-destructive"
+                      : "border-destructive/30 bg-destructive/10 text-red-600 dark:text-red-400"
                   }
                 >
                   {verifyResult.valid ? <CheckCircle2 /> : <XCircle />}
@@ -368,7 +366,7 @@ export function ServerDetailDrawer({
               {verifyError && (
                 <Badge
                   variant="outline"
-                  className="border-destructive/30 bg-destructive/10 text-destructive"
+                  className="border-destructive/30 bg-destructive/10 text-red-600 dark:text-red-400"
                 >
                   <XCircle />
                   {t("frp.serverDetail.verifyInvalid")}
@@ -385,7 +383,7 @@ export function ServerDetailDrawer({
             )}
             {verifyError && (
               <div className="border-border bg-muted/30 overflow-auto rounded-lg border p-3">
-                <p className="text-destructive text-xs break-words">{verifyError.message}</p>
+                <p className="text-foreground text-xs break-words">{verifyError.message}</p>
                 {verifyError.rawOutput && (
                   <pre className="mt-2 font-mono text-xs whitespace-pre">
                     {verifyError.rawOutput}

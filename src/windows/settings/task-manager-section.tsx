@@ -4,7 +4,7 @@
 // page, the tray row and this window stay in step without a save button. The
 // partition never mounts the page hook, which would start a sampling thread.
 
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, TriangleAlert } from "lucide-react";
 import { SettingsBackground } from "@/components/task-manager/settings-background";
 import { SettingsHistory } from "@/components/task-manager/settings-history";
 import { SettingsInterval } from "@/components/task-manager/settings-interval";
@@ -46,8 +46,9 @@ export function TaskManagerSection() {
         </div>
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm"
+          className="border-border flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm"
         >
+          <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
           <span className="min-w-0 flex-1">{t("taskManager.settings.loadFailed")}</span>
           <Button variant="outline" size="sm" onClick={controller.reload}>
             <RefreshCw />

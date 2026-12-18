@@ -63,12 +63,33 @@ function Card({
   );
 }
 
-function Row({ label, hint, control }: { label: string; hint?: string; control: ReactNode }) {
+function Row({
+  id,
+  label,
+  hint,
+  control,
+}: {
+  id?: string;
+  label: string;
+  hint?: string;
+  control: ReactNode;
+}) {
+  const hintId = id && hint ? `${id}-hint` : undefined;
   return (
     <div className="flex items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
-        <div className="text-sm">{label}</div>
-        {hint ? <p className="text-muted-foreground mt-0.5 text-xs">{hint}</p> : null}
+        {id ? (
+          <label htmlFor={id} className="block text-sm">
+            {label}
+          </label>
+        ) : (
+          <div className="text-sm">{label}</div>
+        )}
+        {hint ? (
+          <p id={hintId} className="text-muted-foreground mt-0.5 text-xs">
+            {hint}
+          </p>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">{control}</div>
     </div>
@@ -217,6 +238,7 @@ export function SettingsPanel() {
           </div>
 
           <Row
+            id="svn-encoding"
             label={t("svnWorkspace.settings.encoding")}
             hint={t("svnWorkspace.settings.encodingHint")}
             control={
@@ -224,7 +246,12 @@ export function SettingsPanel() {
                 value={settings.encoding}
                 onValueChange={(value) => updateSettings({ encoding: value })}
               >
-                <SelectTrigger size="sm" className="w-40">
+                <SelectTrigger
+                  id="svn-encoding"
+                  size="sm"
+                  className="w-40"
+                  aria-describedby="svn-encoding-hint"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

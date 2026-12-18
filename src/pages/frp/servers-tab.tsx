@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Copy,
   FileInput,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Play,
   Plus,
@@ -31,6 +33,13 @@ import { ServerFormDialog } from "@/components/frp/server-form-dialog";
 import { isActiveProcessState, StateBadge } from "@/components/frp/state-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { FrpWorkspace } from "@/hooks/use-frp-workspace";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -56,6 +65,11 @@ export function ServersTab({ workspace, onOpenLogs, onOpenRuntime }: ServersTabP
   const { profiles, runtimes, snapshots, tunnels, loading, reload, runAction } = workspace;
 
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const resetFilters = () => {
+    setQuery("");
+    searchRef.current?.focus();
+  };
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -234,9 +248,11 @@ export function ServersTab({ workspace, onOpenLogs, onOpenRuntime }: ServersTabP
         <div className="relative min-w-48 flex-1">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
           <Input
+            ref={searchRef}
             value={query}
             className="pl-8"
             placeholder={t("frp.servers.search.placeholder")}
+            aria-label={t("frp.servers.search.placeholder")}
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
@@ -275,9 +291,12 @@ export function ServersTab({ workspace, onOpenLogs, onOpenRuntime }: ServersTabP
           )}
         </div>
       ) : filtered.length === 0 ? (
-        <p className="text-muted-foreground py-8 text-center text-sm">
-          {t("frp.servers.list.noResults")}
-        </p>
+        <div className="border-border text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-center text-sm">
+          <p>{t("frp.servers.list.noResults")}</p>
+          <Button size="sm" variant="ghost" onClick={resetFilters}>
+            {t("frp.servers.resetFilters")}
+          </Button>
+        </div>
       ) : (
         <>
           <p className="text-muted-foreground text-xs">
@@ -308,7 +327,7 @@ export function ServersTab({ workspace, onOpenLogs, onOpenRuntime }: ServersTabP
               return (
                 <li
                   key={profile.id}
-                  className="border-border bg-card flex flex-wrap items-center gap-3 rounded-lg border p-3"
+                  className="border-border bg-card @container flex flex-wrap items-center gap-3 rounded-lg border p-3"
                 >
                   <span
                     className={cn(
@@ -327,8 +346,8 @@ export function ServersTab({ workspace, onOpenLogs, onOpenRuntime }: ServersTabP
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        className="text-foreground min-w-0 truncate text-sm font-medium hover:underline"
-                        title={t("frp.servers.action.details")}
+                        className="text-foreground focus-visible:outline-foreground min-w-0 truncate rounded text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2"
+                        title={profile.name}
                         onClick={() => setDetailId(profile.id)}
                       >
                         {profile.name}
@@ -365,33 +384,36 @@ export function ServersTab({ workspace, onOpenLogs, onOpenRuntime }: ServersTabP
                     </div>
 
                     {lastError && (
-                      <p className="text-destructive line-clamp-2 text-xs break-words">
-                        {lastError}
+                      <p className="text-foreground flex items-start gap-1.5 text-xs break-words">
+                        <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                        <span className="line-clamp-2 min-w-0 flex-1">{lastError}</span>
                       </p>
                     )}
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("frp.servers.action.moveUp")}
-                      title={t("frp.servers.action.moveUp")}
-                      disabled={busy || orderIndex <= 0}
-                      onClick={() => void move(profile, -1)}
-                    >
-                      <ArrowUp />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("frp.servers.action.moveDown")}
-                      title={t("frp.servers.action.moveDown")}
-                      disabled={busy || orderIndex === orderedProfiles.length - 1}
-                      onClick={() => void move(profile, 1)}
-                    >
-                      <ArrowDown />
-                    </Button>
+                    <div className="hidden items-center gap-1 @min-[44rem]:flex">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("frp.servers.action.moveUp")}
+                        title={t("frp.servers.action.moveUp")}
+                        disabled={busy || orderIndex <= 0}
+                        onClick={() => void move(profile, -1)}
+                      >
+                        <ArrowUp />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("frp.servers.action.moveDown")}
+                        title={t("frp.servers.action.moveDown")}
+                        disabled={busy || orderIndex === orderedProfiles.length - 1}
+                        onClick={() => void move(profile, 1)}
+                      >
+                        <ArrowDown />
+                      </Button>
+                    </div>
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -434,26 +456,76 @@ export function ServersTab({ workspace, onOpenLogs, onOpenRuntime }: ServersTabP
                     >
                       <Pencil />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("frp.servers.action.duplicate")}
-                      title={t("frp.servers.action.duplicate")}
-                      disabled={busy}
-                      onClick={() => void duplicate(profile)}
-                    >
-                      <Copy />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("frp.common.delete")}
-                      title={t("frp.common.delete")}
-                      disabled={busy}
-                      onClick={() => setDeleteId(profile.id)}
-                    >
-                      <Trash2 />
-                    </Button>
+                    <div className="hidden items-center gap-1 @min-[44rem]:flex">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("frp.servers.action.duplicate")}
+                        title={t("frp.servers.action.duplicate")}
+                        disabled={busy}
+                        onClick={() => void duplicate(profile)}
+                      >
+                        <Copy />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("frp.common.delete")}
+                        title={t("frp.common.delete")}
+                        disabled={busy}
+                        onClick={() => setDeleteId(profile.id)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="@min-[44rem]:hidden"
+                          aria-label={t("frp.servers.action.more", {
+                            name: profile.name,
+                            defaultValue: "More actions for {{name}}",
+                          })}
+                          title={t("frp.servers.action.more", {
+                            name: profile.name,
+                            defaultValue: "More actions for {{name}}",
+                          })}
+                        >
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44">
+                        <DropdownMenuItem
+                          disabled={busy || orderIndex <= 0}
+                          onSelect={() => void move(profile, -1)}
+                        >
+                          <ArrowUp />
+                          {t("frp.servers.action.moveUp")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={busy || orderIndex === orderedProfiles.length - 1}
+                          onSelect={() => void move(profile, 1)}
+                        >
+                          <ArrowDown />
+                          {t("frp.servers.action.moveDown")}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem disabled={busy} onSelect={() => void duplicate(profile)}>
+                          <Copy />
+                          {t("frp.servers.action.duplicate")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          variant="destructive"
+                          disabled={busy}
+                          onSelect={() => setDeleteId(profile.id)}
+                        >
+                          <Trash2 />
+                          {t("frp.common.delete")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </li>
               );

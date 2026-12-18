@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Check, Monitor, Moon, PanelLeft, Search, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +38,13 @@ export function AppearanceSection() {
   const { t } = useAppTranslation();
   const { theme, setTheme, preset, setPreset } = useTheme();
   const [query, setQuery] = useState("");
+  const themeLabelId = useId();
+  const languageLabelId = useId();
+  const modes = [
+    { id: "light" as const, icon: Sun, label: t("settings.appearance.light") },
+    { id: "dark" as const, icon: Moon, label: t("settings.appearance.dark") },
+    { id: "system" as const, icon: Monitor, label: t("settings.appearance.system") },
+  ];
 
   const mode = resolveMode(theme);
 
@@ -80,57 +87,61 @@ export function AppearanceSection() {
       </div>
 
       <div className="space-y-0">
-        <div className="flex items-center justify-between py-2.5">
-          <label className="text-sm font-medium">{t("settings.appearance.theme")}</label>
-          <div className="flex gap-2">
-            <Button
-              variant={theme === "light" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setTheme("light")}
-              className="flex items-center gap-1.5"
-            >
-              <Sun className="h-3.5 w-3.5" />
-              {t("settings.appearance.light")}
-            </Button>
-            <Button
-              variant={theme === "dark" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setTheme("dark")}
-              className="flex items-center gap-1.5"
-            >
-              <Moon className="h-3.5 w-3.5" />
-              {t("settings.appearance.dark")}
-            </Button>
-            <Button
-              variant={theme === "system" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setTheme("system")}
-              className="flex items-center gap-1.5"
-            >
-              <Monitor className="h-3.5 w-3.5" />
-              {t("settings.appearance.system")}
-            </Button>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+          <span id={themeLabelId} className="text-sm font-medium">
+            {t("settings.appearance.theme")}
+          </span>
+          <div
+            role="group"
+            aria-labelledby={themeLabelId}
+            className="ms-auto flex flex-wrap items-center justify-end gap-2"
+          >
+            {modes.map(({ id, icon: Icon, label }) => {
+              const active = theme === id;
+              return (
+                <Button
+                  key={id}
+                  type="button"
+                  variant={active ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={active}
+                  onClick={() => setTheme(id)}
+                  className="focus-visible:outline-foreground flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  <Icon aria-hidden="true" className="size-3.5" />
+                  {label}
+                  {active && <Check aria-hidden="true" className="size-3.5" />}
+                </Button>
+              );
+            })}
           </div>
         </div>
 
         <div className="border-t" />
 
-        <div className="flex items-center justify-between py-2.5">
-          <label className="text-sm font-medium">{t("settings.appearance.language")}</label>
-          <LanguageToggle />
+        <div className="flex items-center justify-between gap-3 py-2.5">
+          <span id={languageLabelId} className="text-sm font-medium">
+            {t("settings.appearance.language")}
+          </span>
+          <LanguageToggle showLabel />
         </div>
 
         <div className="border-t" />
 
-        <div className="flex items-center justify-between py-2.5">
-          <div className="pe-4">
-            <label className="text-sm font-medium">{t("settings.appearance.sidebarManager")}</label>
+        <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+          <div className="min-w-0 flex-1 basis-52 pe-4">
+            <p className="text-sm font-medium">{t("settings.appearance.sidebarManager")}</p>
             <p className="text-muted-foreground mt-0.5 text-xs">
               {t("settings.appearance.sidebarManagerDesc")}
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={openSidebarManager}>
-            <PanelLeft className="h-3.5 w-3.5" />
+          <Button
+            variant="outline"
+            size="sm"
+            className="ms-auto shrink-0"
+            onClick={openSidebarManager}
+          >
+            <PanelLeft aria-hidden="true" className="size-3.5" />
             {t("settings.appearance.sidebarManagerOpen")}
           </Button>
         </div>
@@ -152,6 +163,7 @@ export function AppearanceSection() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("settings.appearance.presetSearch")}
+            aria-label={t("settings.appearance.presetSearch")}
             className="h-8 ps-8 text-sm"
           />
         </div>
@@ -171,13 +183,15 @@ export function AppearanceSection() {
                   onClick={() => setPreset(id)}
                   aria-pressed={active}
                   className={cn(
-                    "overflow-hidden rounded-lg border text-left transition-colors",
+                    "focus-visible:outline-foreground overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                     active ? "border-primary ring-primary ring-1" : "hover:border-foreground/30"
                   )}
                 >
                   <PresetPreview id={id} mode={mode} />
                   <span className="flex items-center gap-1 px-2 py-1.5">
-                    <span className="truncate text-xs">{label}</span>
+                    <span className="truncate text-xs" title={label}>
+                      {label}
+                    </span>
                     {active && <Check className="text-primary ms-auto h-3.5 w-3.5 shrink-0" />}
                   </span>
                 </button>

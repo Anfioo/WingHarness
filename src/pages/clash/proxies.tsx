@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { collectNodes, groupsForMode, isSelectable, protocolLabel, toneClass } from "./nodes";
-import { Empty, IconButton, Segmented } from "./shared";
+import { Empty, IconButton, Loading, Segmented, StaleNote, errorText } from "./shared";
 
 /** The table only moves when a group picks again or a probe finishes. */
 const POLL_MS = 3000;
@@ -35,7 +35,8 @@ export function ProxiesTab({
   mode,
   onChangeMode,
 }: {
-  running: boolean;
+  /** null until the summary has answered; must not be read as "stopped". */
+  running: boolean | null;
   /** `rule` | `global` | `direct`; null while the core cannot be asked. */
   mode: string | null;
   onChangeMode: (mode: string) => void;
@@ -44,6 +45,7 @@ export function ProxiesTab({
 
   const [view, setView] = useState<ClashProxiesView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [testing, setTesting] = useState<ReadonlySet<string>>(() => new Set());
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -59,10 +61,12 @@ export function ProxiesTab({
       if (!mounted.current) return;
       setView(next);
       setError(null);
+      setUpdatedAt(Date.now());
     } catch (cause) {
       if (!mounted.current) return;
-      setView(null);
-      setError(String(cause));
+      // Keep the last table on screen and flag it as stale instead of
+      // blanking it on a transient poll failure.
+      setError(errorText(cause));
     }
   }, []);
 
@@ -132,7 +136,7 @@ export function ProxiesTab({
         if (!mounted.current) return false;
         // Clear the stale figure too, or the card keeps its old colour.
         setView((prev) => patchMember(prev, name, { alive: false, delay: null }));
-        if (!quiet) toast.error(`${name}: ${String(cause)}`);
+        if (!quiet) toast.error(`${name}: ${errorText(cause)}`);
         return false;
       } finally {
         if (mounted.current) mark(name, false);
@@ -170,6 +174,7 @@ export function ProxiesTab({
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
         {mode ? (
           <Segmented
+            label={t("clash.runtime.mode")}
             value={mode}
             options={[
               { value: "rule", label: t("clash.runtime.modes.rule") },
@@ -179,8 +184,10 @@ export function ProxiesTab({
             onChange={onChangeMode}
           />
         ) : (
-          <span className="text-muted-foreground/70 shrink-0 text-xs">
-            {t("clash.runtime.modeOffline")}
+          <span className="text-muted-foreground shrink-0 text-xs">
+            {running === false
+              ? t("clash.runtime.modeOffline")
+              : t("clash.runtime.modeUnavailable")}
           </span>
         )}
         <div
@@ -189,6 +196,7 @@ export function ProxiesTab({
         >
           {t("clash.proxy.hint")}
         </div>
+        {error && view && <StaleNote updatedAt={updatedAt} error={error} />}
         {progress && (
           <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
             {t("clash.proxy.testProgress", {
@@ -206,18 +214,32 @@ export function ProxiesTab({
             else void testAll();
           }}
         >
-          {progress ? <Square className="size-3.5" /> : <RotateCw className="size-3.5" />}
+          {progress ? (
+            <Square aria-hidden="true" className="size-3.5" />
+          ) : (
+            <RotateCw aria-hidden="true" className="size-3.5" />
+          )}
           {progress ? t("clash.proxy.testStop") : t("clash.proxy.testAll")}
         </Button>
         <Button size="sm" variant="outline" onClick={() => void load()}>
-          <RefreshCw className="size-3.5" />
+          <RefreshCw aria-hidden="true" className="size-3.5" />
           {t("clash.actions.refresh")}
         </Button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
-        {error ? (
-          <Empty icon={PowerOff} text={running ? error : t("clash.proxy.offline")} />
+        {error && !view ? (
+          <Empty
+            icon={PowerOff}
+            text={running === false ? t("clash.proxy.offline") : error}
+            action={
+              <Button size="sm" variant="outline" onClick={() => void load()}>
+                {t("clash.actions.retry")}
+              </Button>
+            }
+          />
+        ) : view === null ? (
+          <Loading text={t("clash.proxy.loading")} />
         ) : mode === "direct" ? (
           <Empty icon={ShieldOff} text={t("clash.proxy.directMode")} />
         ) : groups.length === 0 ? (
@@ -269,20 +291,23 @@ function GroupRow({
           type="button"
           onClick={onToggle}
           aria-expanded={!collapsed}
-          className="-ml-0.5 flex min-w-0 items-center gap-1 text-left"
+          className="focus-visible:outline-foreground -ml-0.5 flex min-w-0 items-center gap-1 rounded text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <ChevronDown
+            aria-hidden="true"
             className={cn(
               "text-muted-foreground size-4 shrink-0 transition-transform",
               collapsed && "-rotate-90"
             )}
           />
-          <span className="truncate text-sm font-medium">{group.name}</span>
+          <span className="truncate text-sm font-medium" title={group.name}>
+            {group.name}
+          </span>
         </button>
         <Badge variant="secondary" className="h-5 shrink-0 rounded px-1.5 text-[11px] font-normal">
           {group.kind}
         </Badge>
-        <span className="text-muted-foreground/60 shrink-0 text-[11px] tabular-nums">
+        <span className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums">
           {group.members.length}
         </span>
         <span
@@ -333,46 +358,64 @@ function NodeCardView({
   const { t } = useAppTranslation();
   // Automatic groups pick for themselves; only a Selector accepts a manual
   // choice. Probing is read-only and stays available either way.
-  const clickable = isSelectable(group) && !busy;
+  const selectable = isSelectable(group);
+
+  const body = (
+    <span className="flex min-w-0 flex-1 flex-col">
+      <span className="flex items-center gap-1.5 text-sm font-medium">
+        {active && <Check aria-hidden="true" className="text-primary size-4 shrink-0" />}
+        <span className="truncate" title={member.name}>
+          {member.name}
+        </span>
+      </span>
+      <span className="text-muted-foreground mt-1 flex items-baseline gap-2 text-xs">
+        <span className="truncate">{protocolLabel(member.kind)}</span>
+        <span className={cn("shrink-0 font-mono tabular-nums", toneClass(member))}>
+          {!member.alive
+            ? t("clash.proxy.dead")
+            : member.delay === null
+              ? "—"
+              : `${member.delay} ms`}
+        </span>
+      </span>
+    </span>
+  );
 
   return (
     <div
       className={cn(
         "bg-background/40 flex items-center gap-2 rounded-lg border px-3 py-2.5 transition-colors",
-        active ? "border-primary/60 bg-primary/10" : "hover:border-primary/40 hover:bg-accent/40",
-        clickable ? "cursor-pointer" : "cursor-default"
+        active
+          ? "border-primary/60 bg-primary/10"
+          : selectable
+            ? "hover:border-primary/40 hover:bg-accent/40"
+            : "cursor-default"
       )}
-      onClick={clickable ? onChoose : undefined}
-      title={
-        clickable
-          ? t("clash.proxy.select", { name: member.name })
-          : isSelectable(group)
-            ? member.name
-            : t("clash.proxy.automatic")
-      }
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-sm font-medium">
-          {active && <Check className="text-primary size-4 shrink-0" />}
-          <span className="truncate">{member.name}</span>
+      {selectable ? (
+        <button
+          type="button"
+          aria-pressed={active}
+          disabled={busy}
+          onClick={onChoose}
+          title={t("clash.proxy.select", { name: member.name })}
+          className="focus-visible:outline-foreground text-foreground flex min-w-0 flex-1 items-center rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default"
+        >
+          {body}
+        </button>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center" title={t("clash.proxy.automatic")}>
+          {body}
         </div>
-        <div className="text-muted-foreground mt-1 flex items-baseline gap-2 text-xs">
-          <span className="truncate">{protocolLabel(member.kind)}</span>
-          <span className={cn("shrink-0 font-mono tabular-nums", toneClass(member))}>
-            {!member.alive
-              ? t("clash.proxy.dead")
-              : member.delay === null
-                ? "—"
-                : `${member.delay} ms`}
-          </span>
-        </div>
-      </div>
+      )}
       {/* The arrow tests this node; the card body picks it. */}
-      <span className="shrink-0" onClick={(event) => event.stopPropagation()}>
-        <IconButton title={t("clash.proxy.testOne")} disabled={testing} onClick={onProbe}>
-          <RotateCw className={cn("size-3.5", testing && "animate-spin")} />
-        </IconButton>
-      </span>
+      <IconButton
+        title={t("clash.proxy.testOneNamed", { name: member.name })}
+        disabled={testing}
+        onClick={onProbe}
+      >
+        <RotateCw aria-hidden="true" className={cn("size-3.5", testing && "animate-spin")} />
+      </IconButton>
     </div>
   );
 }

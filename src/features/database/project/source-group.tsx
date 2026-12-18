@@ -32,7 +32,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -170,12 +170,12 @@ export function SourceGroup(props: SourceGroupProps): ReactNode {
           >
             {source.name}
           </span>
-          <span className="bg-muted text-muted-foreground shrink-0 rounded px-1 py-0.5 text-[10px]">
+          <span className="bg-secondary text-secondary-foreground shrink-0 rounded px-1 py-0.5 text-[10px]">
             {t(`database.driver.${source.driver}`)}
           </span>
           {source.hasSavedPassword && (
             <span
-              className="text-muted-foreground/80 shrink-0"
+              className="text-muted-foreground shrink-0"
               title={t("database.form.passwordSaved")}
               aria-label={t("database.form.passwordSaved")}
             >
@@ -190,7 +190,7 @@ export function SourceGroup(props: SourceGroupProps): ReactNode {
                 : connecting
                   ? "animate-pulse bg-amber-500"
                   : failed
-                    ? "bg-destructive"
+                    ? "bg-red-600 dark:bg-red-400"
                     : "bg-muted-foreground/40"
             )}
             title={status}
@@ -253,7 +253,9 @@ export function SourceGroup(props: SourceGroupProps): ReactNode {
       {expanded && (
         <div className="max-h-[45vh] min-h-0 overflow-auto">
           {failed && connection.error && (
-            <p className="text-destructive px-3 py-1 text-[11px] break-words">{connection.error}</p>
+            <p role="alert" className="text-foreground px-3 py-1 text-[11px] break-words">
+              {connection.error}
+            </p>
           )}
           <ObjectTree
             ref={treeRef}

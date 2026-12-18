@@ -47,8 +47,6 @@
     "searchPlaceholder": "搜索仓库",
     "emptyTitle": "暂无仓库",
     "emptyDescription": "打开一个已包含 .git 目录的文件夹、扫描装满仓库的文件夹，或从 URL 克隆一个。你打开过的仓库都会显示在这里。",
-    "emptyOpen": "打开仓库",
-    "emptyScan": "扫描文件夹",
     "emptyClone": "克隆仓库",
     "noMatch": "没有与“{{query}}”匹配的仓库。",
     "open": "在新窗口中打开",

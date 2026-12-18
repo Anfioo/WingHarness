@@ -11,13 +11,13 @@ const TONE: Record<TcpState, string> = {
   listen: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400",
   synSent: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
   synReceived: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  finWait1: "border-transparent bg-muted text-muted-foreground",
-  finWait2: "border-transparent bg-muted text-muted-foreground",
-  closeWait: "border-transparent bg-muted text-muted-foreground",
-  closing: "border-transparent bg-muted text-muted-foreground",
-  lastAck: "border-transparent bg-muted text-muted-foreground",
-  timeWait: "border-transparent bg-muted text-muted-foreground",
-  closed: "border-destructive/40 bg-destructive/10 text-destructive",
+  finWait1: "border-transparent bg-secondary text-secondary-foreground",
+  finWait2: "border-transparent bg-secondary text-secondary-foreground",
+  closeWait: "border-transparent bg-secondary text-secondary-foreground",
+  closing: "border-transparent bg-secondary text-secondary-foreground",
+  lastAck: "border-transparent bg-secondary text-secondary-foreground",
+  timeWait: "border-transparent bg-secondary text-secondary-foreground",
+  closed: "border-destructive/40 bg-destructive/10 text-red-600 dark:text-red-400",
 };
 
 export function ConnectionsStatus({
@@ -32,7 +32,7 @@ export function ConnectionsStatus({
     return (
       <Badge
         variant="outline"
-        className="bg-muted text-muted-foreground border-transparent font-normal"
+        className="bg-secondary text-secondary-foreground border-transparent font-normal"
       >
         {t("taskManager.connections.state.notListening")}
       </Badge>

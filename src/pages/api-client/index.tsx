@@ -1,20 +1,23 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertCircle,
   FileJson2,
   FolderPlus,
   Loader2,
   MoreHorizontal,
   Pencil,
+  RotateCcw,
   Search,
   Send,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ConfirmHost, confirmDialog } from "@/components/confirm";
+import { confirmDialog } from "@/components/confirm";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +25,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,16 +68,19 @@ type NameDialogState = { mode: "create" | "rename"; id: string | null; value: st
  */
 export default function ApiClientPage() {
   const { t, i18n } = useTranslation("translation", { keyPrefix: "apiClient.welcome" });
+  const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
   const language = i18n.resolvedLanguage ?? i18n.language;
 
   const workspaces = useApiClient((state) => state.workspaces);
   const listLoading = useApiClient((state) => state.listLoading);
+  const listError = useApiClient((state) => state.listError);
   const loadWorkspaces = useApiClient((state) => state.loadWorkspaces);
   const createWorkspace = useApiClient((state) => state.createWorkspace);
   const renameWorkspace = useApiClient((state) => state.renameWorkspace);
   const deleteWorkspace = useApiClient((state) => state.deleteWorkspace);
 
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [openLabels, setOpenLabels] = useState<Set<string>>(new Set());
   const [nameDialog, setNameDialog] = useState<NameDialogState>(null);
   const [nameBusy, setNameBusy] = useState(false);
@@ -110,6 +116,15 @@ export default function ApiClientPage() {
     if (!needle) return workspaces;
     return workspaces.filter((workspace) => workspace.name.toLowerCase().includes(needle));
   }, [workspaces, query]);
+
+  const clearSearch = useCallback(() => {
+    setQuery("");
+    searchRef.current?.focus();
+  }, []);
+
+  const retryList = useCallback(() => {
+    void loadWorkspaces().catch(() => undefined);
+  }, [loadWorkspaces]);
 
   const submitName = useCallback(async () => {
     const dialog = nameDialog;
@@ -167,20 +182,38 @@ export default function ApiClientPage() {
           </div>
         </header>
 
-        <section className="border-border bg-card shadow-soft rounded-lg border">
+        <section className="border-border bg-card shadow-soft @container rounded-lg border">
           <div className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-3">
-            <h2 className="text-sm font-medium">{t("list.title")}</h2>
-            <span className="text-faint text-xs">{visible.length}</span>
-            <div className="relative ml-auto w-52">
-              <Search className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t("list.searchPlaceholder")}
-                aria-label={t("list.searchLabel")}
-                className="h-7 pl-8 text-xs"
-              />
+            <div className="mr-auto flex items-center gap-2">
+              <h2 className="text-sm font-medium">{t("list.title")}</h2>
+              <span className="text-muted-foreground text-xs tabular-nums">{visible.length}</span>
             </div>
+            {workspaces.length > 0 ? (
+              <div className="relative w-52 max-w-full">
+                <Search className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+                <Input
+                  ref={searchRef}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t("list.searchPlaceholder")}
+                  aria-label={t("list.searchLabel")}
+                  className="h-8 pr-8 pl-8 text-xs"
+                />
+                {query !== "" ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="text-muted-foreground absolute top-1/2 right-1 -translate-y-1/2"
+                    aria-label={t("list.clearSearch")}
+                    title={t("list.clearSearch")}
+                    onClick={clearSearch}
+                  >
+                    <X className="size-3" />
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}>
               <Upload className="size-3.5" />
               {t("actions.import")}
@@ -194,10 +227,39 @@ export default function ApiClientPage() {
             </Button>
           </div>
 
+          {listError && workspaces.length > 0 ? (
+            <div className="border-border text-foreground flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
+              <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+              <span className="min-w-0 flex-1 break-words">
+                {t("list.refreshFailed")} {listError}
+              </span>
+              <Button variant="outline" size="xs" className="shrink-0" onClick={retryList}>
+                <RotateCcw />
+                {tCommon("actions.retry")}
+              </Button>
+            </div>
+          ) : null}
+
           {listLoading && workspaces.length === 0 ? (
             <div className="text-muted-foreground flex items-center justify-center gap-2 px-6 py-12 text-sm">
               <Loader2 className="size-4 animate-spin" />
               {t("list.loading")}
+            </div>
+          ) : listError && workspaces.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+              <span className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
+                <AlertCircle className="size-6" />
+              </span>
+              <div>
+                <p className="text-sm font-medium">{t("list.loadFailed")}</p>
+                <p className="text-muted-foreground mx-auto mt-1 max-w-md text-xs break-words">
+                  {listError}
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" onClick={retryList}>
+                <RotateCcw className="size-3.5" />
+                {tCommon("actions.retry")}
+              </Button>
             </div>
           ) : workspaces.length === 0 ? (
             <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
@@ -210,27 +272,16 @@ export default function ApiClientPage() {
                   {t("empty.description")}
                 </p>
               </div>
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}>
-                  <Upload className="size-3.5" />
-                  {t("empty.import")}
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setNameDialog({ mode: "create", id: null, value: "" })}
-                >
-                  <FolderPlus className="size-3.5" />
-                  {t("empty.create")}
-                </Button>
-              </div>
             </div>
           ) : visible.length === 0 ? (
-            <p className="text-muted-foreground px-4 py-8 text-center text-xs">
-              {t("list.noMatch", { query })}
-            </p>
+            <div className="text-muted-foreground flex flex-col items-center gap-2 px-4 py-8 text-center text-xs">
+              <p>{t("list.noMatch", { query })}</p>
+              <Button type="button" variant="outline" size="xs" onClick={clearSearch}>
+                {t("list.clearSearch")}
+              </Button>
+            </div>
           ) : (
-            <ul className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3 p-4">
               {visible.map((workspace) => (
                 <WorkspaceCard
                   key={workspace.id}
@@ -282,8 +333,6 @@ export default function ApiClientPage() {
         onOpenChange={setImportOpen}
         onCreated={openWorkspaceWindow}
       />
-
-      <ConfirmHost />
     </div>
   );
 }
@@ -327,21 +376,28 @@ function WorkspaceCard({
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-medium">{workspace.name}</span>
+            <span className="truncate text-sm font-medium" title={workspace.name}>
+              {workspace.name}
+            </span>
             {isOpen ? (
               <Badge variant="secondary" className="shrink-0 px-1.5 text-[10px]">
                 {labels.alreadyOpen}
               </Badge>
             ) : null}
           </span>
-          <span className="text-muted-foreground mt-0.5 block truncate text-xs">
+          <span
+            className="text-muted-foreground mt-0.5 block truncate text-xs"
+            title={labels.requests(workspace.requestCount)}
+          >
             {labels.requests(workspace.requestCount)}
           </span>
         </span>
       </button>
 
       <div className="flex items-center justify-between gap-2">
-        <span className="text-faint text-[11px]">{updatedAt}</span>
+        <span className="text-muted-foreground text-[11px]" title={updatedAt}>
+          {updatedAt}
+        </span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

@@ -11,6 +11,8 @@
   "usage": "Used by {{count}} requests",
   "unused": "Not used by any request",
   "empty": "No environments yet",
+  "active": "Active environment",
+  "setActive": "Set as current environment",
   "create": "New environment",
   "newName": "New environment",
   "delete": "Delete environment",

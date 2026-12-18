@@ -7,10 +7,19 @@
  * straight line to it.
  */
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import { Bot, Copy, GitFork, Maximize2, Minus, Plus, User } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent,
+} from "react";
+import { Bot, Check, Copy, GitFork, Maximize2, Minus, Plus, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { formatHistoryTime } from "../claude-chat/format";
@@ -24,6 +33,19 @@ import {
 
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 1.6;
+/** Below this a card is an outline, fork mark and selection marker only. */
+const FAR_SCALE = 0.6;
+/** At or above this every line of the card is shown. */
+const FULL_SCALE = 0.95;
+const TOOLBAR_RESERVE = 56;
+
+type DetailLevel = "far" | "near" | "full";
+
+function detailLevel(scale: number): DetailLevel {
+  if (scale < FAR_SCALE) return "far";
+  if (scale < FULL_SCALE) return "near";
+  return "full";
+}
 
 interface View {
   x: number;
@@ -49,6 +71,9 @@ export function WorkflowCanvas({
   const { t } = useAppTranslation();
   const board = useRef<HTMLDivElement | null>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
+  // Manual zoom/pan is preserved when the container resizes; only the fitted
+  // overview follows the board.
+  const autoFitRef = useRef(true);
   const drag = useRef<{
     pointerId: number;
     startX: number;
@@ -58,6 +83,8 @@ export function WorkflowCanvas({
   } | null>(null);
   const moved = useRef(false);
   const [panning, setPanning] = useState(false);
+  const [announcedScale, setAnnouncedScale] = useState<number | null>(null);
+  const hintId = useId();
 
   const fit = useCallback(() => {
     const element = board.current;
@@ -70,6 +97,7 @@ export function WorkflowCanvas({
       MIN_SCALE,
       MAX_SCALE
     );
+    autoFitRef.current = true;
     setView({
       scale,
       x: (width - layout.width * scale) / 2,
@@ -83,6 +111,18 @@ export function WorkflowCanvas({
     fit();
   }, [fit]);
 
+  // Resizing a fitted board re-fits it; a manually zoomed board keeps its view
+  // and selection. The detail drawer opening and closing resizes the board.
+  useEffect(() => {
+    const element = board.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      if (autoFitRef.current) fit();
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [fit]);
+
   // The wheel listener has to be native: React's is passive, so it cannot stop
   // the window from scrolling the page behind the board.
   useEffect(() => {
@@ -90,6 +130,7 @@ export function WorkflowCanvas({
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      autoFitRef.current = false;
       const rect = element.getBoundingClientRect();
       const pointerX = event.clientX - rect.left;
       const pointerY = event.clientY - rect.top;
@@ -116,6 +157,7 @@ export function WorkflowCanvas({
     const element = board.current;
     const width = element?.clientWidth ?? 0;
     const height = element?.clientHeight ?? 0;
+    autoFitRef.current = false;
     setView((current) => {
       const scale = clamp(current.scale * factor, MIN_SCALE, MAX_SCALE);
       const ratio = scale / current.scale;
@@ -149,7 +191,10 @@ export function WorkflowCanvas({
     if (!current || current.pointerId !== event.pointerId) return;
     const dx = event.clientX - current.startX;
     const dy = event.clientY - current.startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved.current = true;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      moved.current = true;
+      autoFitRef.current = false;
+    }
     setView((value) => ({ ...value, x: current.fromX + dx, y: current.fromY + dy }));
   };
 
@@ -161,16 +206,86 @@ export function WorkflowCanvas({
     if (!moved.current) onSelect(null);
   };
 
+  // Arrow keys pan the board while focus is inside it, without touching keys
+  // used by the rest of the page. Shift pans farther.
+  const onBoardKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+    const step = event.shiftKey ? 144 : 56;
+    let dx = 0;
+    let dy = 0;
+    if (event.key === "ArrowLeft") dx = step;
+    else if (event.key === "ArrowRight") dx = -step;
+    else if (event.key === "ArrowUp") dy = step;
+    else if (event.key === "ArrowDown") dy = -step;
+    else return;
+    event.preventDefault();
+    autoFitRef.current = false;
+    setView((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
+  };
+
+  // When keyboard focus lands on a card that is outside the visible rectangle,
+  // pan just enough to bring it into the safe area, clear of the toolbar.
+  const ensureNodeVisible = useCallback(
+    (node: WorkflowNode) => {
+      const element = board.current;
+      if (!element) return;
+      const width = element.clientWidth;
+      const height = element.clientHeight;
+      if (!width || !height) return;
+      const { x, y, scale } = view;
+      const left = x + node.x * scale;
+      const top = y + node.y * scale;
+      const right = left + NODE_WIDTH * scale;
+      const bottom = top + NODE_HEIGHT * scale;
+      const padX = 24;
+      const safeTop = 24;
+      const safeBottom = Math.max(safeTop, height - 24 - TOOLBAR_RESERVE);
+      let dx = 0;
+      let dy = 0;
+      if (left < padX) dx = padX - left;
+      else if (right > width - padX) dx = width - padX - right;
+      if (top < safeTop) dy = safeTop - top;
+      else if (bottom > safeBottom) dy = safeBottom - bottom;
+      if (dx === 0 && dy === 0) return;
+      autoFitRef.current = false;
+      setView({ x: x + dx, y: y + dy, scale });
+    },
+    [view]
+  );
+
+  // Announce the zoom level once it settles, instead of on every wheel tick.
+  useEffect(() => {
+    const percent = Math.round(view.scale * 100);
+    const timer = window.setTimeout(() => setAnnouncedScale(percent), 350);
+    return () => window.clearTimeout(timer);
+  }, [view.scale]);
+
+  const atMin = view.scale <= MIN_SCALE + 0.0001;
+  const atMax = view.scale >= MAX_SCALE - 0.0001;
+  const level = detailLevel(view.scale);
+
   return (
     <div className="relative h-full w-full overflow-hidden">
+      <p id={hintId} className="sr-only">
+        {t("claudeWorkflow.canvasHint")}
+      </p>
       <div
         ref={board}
-        role="presentation"
+        role="region"
+        aria-label={t("claudeWorkflow.canvasLabel")}
+        aria-describedby={hintId}
+        tabIndex={0}
+        onKeyDown={onBoardKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        className={cn("absolute inset-0 touch-none", panning ? "cursor-grabbing" : "cursor-grab")}
+        className={cn(
+          "focus-visible:outline-foreground absolute inset-0 touch-none focus-visible:outline-2 focus-visible:-outline-offset-2",
+          panning ? "cursor-grabbing" : "cursor-grab"
+        )}
         style={{
           backgroundImage: "radial-gradient(circle, var(--color-border) 1px, transparent 1px)",
           backgroundSize: `${24 * view.scale}px ${24 * view.scale}px`,
@@ -219,46 +334,87 @@ export function WorkflowCanvas({
             <NodeCard
               key={node.id}
               node={node}
+              level={level}
               selected={node.id === selectedId}
               onSelect={() => onSelect(node)}
               onOpen={() => onOpenSession(node)}
+              onFocusNode={ensureNodeVisible}
             />
           ))}
         </div>
       </div>
 
-      <div className="border-border bg-card/90 absolute right-3 bottom-3 flex items-center gap-1 rounded-lg border p-1 shadow-sm backdrop-blur">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          title={t("claudeWorkflow.zoomOut")}
-          onClick={() => zoom(1 / 1.2)}
-        >
-          <Minus className="size-3.5" />
-        </Button>
-        <span className="text-muted-foreground w-10 text-center font-mono text-[11px]">
-          {Math.round(view.scale * 100)}%
-        </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          title={t("claudeWorkflow.zoomIn")}
-          onClick={() => zoom(1.2)}
-        >
-          <Plus className="size-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          title={t("claudeWorkflow.fit")}
-          onClick={fit}
-        >
-          <Maximize2 className="size-3.5" />
-        </Button>
+      <div
+        aria-hidden="true"
+        className="text-muted-foreground pointer-events-none absolute top-2 left-2 z-10 text-xs"
+      >
+        {t("claudeWorkflow.canvasHintShort")}
       </div>
+
+      <TooltipProvider delayDuration={200}>
+        <div
+          role="group"
+          aria-label={t("claudeWorkflow.zoomControls")}
+          className="border-border bg-card text-card-foreground absolute right-3 bottom-3 flex items-center gap-1 rounded-lg border p-1 shadow-sm"
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={t("claudeWorkflow.zoomOut")}
+                title={t("claudeWorkflow.zoomOut")}
+                disabled={atMin}
+                onClick={() => zoom(1 / 1.2)}
+              >
+                <Minus className="size-3.5" aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("claudeWorkflow.zoomOut")}</TooltipContent>
+          </Tooltip>
+          <span
+            aria-hidden="true"
+            className="text-muted-foreground w-12 text-center font-mono text-xs tabular-nums"
+          >
+            {Math.round(view.scale * 100)}%
+          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={t("claudeWorkflow.zoomIn")}
+                title={t("claudeWorkflow.zoomIn")}
+                disabled={atMax}
+                onClick={() => zoom(1.2)}
+              >
+                <Plus className="size-3.5" aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("claudeWorkflow.zoomIn")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={t("claudeWorkflow.fit")}
+                title={t("claudeWorkflow.fit")}
+                onClick={fit}
+              >
+                <Maximize2 className="size-3.5" aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("claudeWorkflow.fit")}</TooltipContent>
+          </Tooltip>
+        </div>
+      </TooltipProvider>
+      <span role="status" aria-live="polite" className="sr-only">
+        {announcedScale !== null ? t("claudeWorkflow.zoomLevel", { percent: announcedScale }) : ""}
+      </span>
     </div>
   );
 }
@@ -290,18 +446,24 @@ function Edge({ edge, active }: { edge: WorkflowEdge; active: boolean }) {
  * One turn: what was asked, and the last thing the CLI said in it.
  *
  * The card is one fixed box — the canvas lays it out on a grid, so it cannot
- * grow — and the whole text is in the details panel beside the board.
+ * grow — and the whole text is in the details panel beside the board. At far
+ * zoom the card drops its text and keeps only its outline, fork mark and
+ * selection marker; the details panel still reads the full turn.
  */
 function NodeCard({
   node,
+  level,
   selected,
   onSelect,
   onOpen,
+  onFocusNode,
 }: {
   node: WorkflowNode;
+  level: DetailLevel;
   selected: boolean;
   onSelect: () => void;
   onOpen: () => void;
+  onFocusNode: (node: WorkflowNode) => void;
 }) {
   const { t } = useAppTranslation();
   // The conversation whose line opens here — a clone, drawn beside the one it
@@ -311,6 +473,12 @@ function NodeCard({
   // it are only a count, so a long title has something to give way to.
   const label = node.branchOf[0]?.title ?? "";
   const forks = node.branchOf.length > 0 ? 0 : node.branches.length;
+  const question = node.question || t("claudeWorkflow.noQuestion");
+  const answer = node.answer || t("claudeWorkflow.noReply");
+  const ariaLabel = `${t("claudeWorkflow.you")}: ${question}. ${t("claudeWorkflow.claude")}: ${answer}`;
+  const focusOutline =
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
+  const onFocus = () => onFocusNode(node);
 
   // A copy nothing has been typed into yet: there is no turn to show, but the
   // branch it opens has to be visible, so the card is the branch and nothing else.
@@ -319,20 +487,39 @@ function NodeCard({
       <button
         type="button"
         data-workflow-node
+        data-workflow-node-id={node.id}
+        aria-pressed={selected}
+        aria-label={`${t("claudeWorkflow.emptyFork")}: ${label}`}
         title={label}
         onClick={onSelect}
         onDoubleClick={onOpen}
+        onFocus={onFocus}
         style={{ left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
         className={cn(
           "bg-card absolute flex cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-dashed p-3 text-center shadow-sm transition-colors",
           selected
             ? "border-primary ring-primary/30 ring-2"
-            : "border-primary/50 hover:border-primary"
+            : "border-primary/50 hover:border-primary",
+          focusOutline
         )}
       >
-        <GitFork className="text-primary size-4 shrink-0" />
-        <span className="line-clamp-2 text-xs font-medium">{label}</span>
-        <span className="text-muted-foreground text-[11px]">{t("claudeWorkflow.emptyFork")}</span>
+        {selected && (
+          <span
+            aria-hidden="true"
+            className="bg-primary text-primary-foreground absolute top-2 right-2 flex size-4 items-center justify-center rounded-full"
+          >
+            <Check className="size-3" strokeWidth={3} />
+          </span>
+        )}
+        <GitFork className="text-primary size-4 shrink-0" aria-hidden />
+        {level !== "far" && (
+          <>
+            <span className="line-clamp-2 text-xs font-medium">{label}</span>
+            {level === "full" && (
+              <span className="text-muted-foreground text-xs">{t("claudeWorkflow.emptyFork")}</span>
+            )}
+          </>
+        )}
       </button>
     );
   }
@@ -341,60 +528,100 @@ function NodeCard({
     <button
       type="button"
       data-workflow-node
+      data-workflow-node-id={node.id}
+      aria-pressed={selected}
+      aria-label={ariaLabel}
       title={node.question || node.answer}
       onClick={onSelect}
       onDoubleClick={onOpen}
+      onFocus={onFocus}
       style={{ left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
       className={cn(
         "bg-card absolute flex cursor-pointer flex-col overflow-hidden rounded-xl border p-3 text-left shadow-sm transition-colors",
         selected
           ? "border-primary ring-primary/30 ring-2"
           : "border-border hover:border-primary/40",
-        !selected && label && "border-primary/40"
+        !selected && label && "border-primary/40",
+        focusOutline
       )}
     >
-      {line && (
-        <div className="border-border bg-muted/50 -mx-3 -mt-3 mb-2 flex shrink-0 items-center gap-1.5 border-b px-3 py-1">
-          <Copy className="text-muted-foreground size-3 shrink-0" />
-          <span className="min-w-0 truncate text-[10px] font-medium" title={line.title}>
-            {line.title}
-          </span>
-        </div>
-      )}
-
-      <div className="flex shrink-0 items-center gap-1.5">
-        <User className="text-primary size-3.5 shrink-0" />
-        <span className="text-[11px] font-medium">{t("claudeWorkflow.you")}</span>
-        {node.timestamp && (
-          <span className="text-muted-foreground font-mono text-[10px]">
-            {formatHistoryTime(Date.parse(node.timestamp))}
-          </span>
-        )}
-        {(label || forks > 0) && (
-          <Badge
-            variant="secondary"
-            className="ml-auto max-w-28 gap-1 px-1.5 py-0 text-[10px] font-normal"
-            title={label || undefined}
-          >
-            <GitFork className="size-2.5 shrink-0" />
-            <span className="truncate">
-              {label || t("claudeWorkflow.branches", { count: forks })}
+      {level === "far" ? (
+        <span className="flex h-full w-full items-center justify-center">
+          {(label || forks > 0 || line) && (
+            <GitFork className="text-muted-foreground size-4" aria-hidden />
+          )}
+          {selected && (
+            <span
+              aria-hidden="true"
+              className="bg-primary text-primary-foreground absolute top-2 right-2 flex size-4 items-center justify-center rounded-full"
+            >
+              <Check className="size-3" strokeWidth={3} />
             </span>
-          </Badge>
-        )}
-      </div>
+          )}
+        </span>
+      ) : (
+        <>
+          {line && (
+            <div className="border-border bg-muted/50 -mx-3 -mt-3 mb-2 flex shrink-0 items-center gap-1.5 border-b px-3 py-1">
+              <Copy className="text-muted-foreground size-3 shrink-0" aria-hidden />
+              <span className="min-w-0 truncate text-[10px] font-medium" title={line.title}>
+                {line.title}
+              </span>
+            </div>
+          )}
 
-      <p className="mt-1 line-clamp-3 shrink-0 text-xs leading-[1.4] whitespace-pre-wrap">
-        {node.question || t("claudeWorkflow.noQuestion")}
-      </p>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <User className="text-primary size-3.5 shrink-0" aria-hidden />
+            <span className="text-[11px] font-medium">{t("claudeWorkflow.you")}</span>
+            {node.timestamp && (
+              <span className="text-muted-foreground font-mono text-[10px] tabular-nums">
+                {formatHistoryTime(Date.parse(node.timestamp))}
+              </span>
+            )}
+            {label || forks > 0 ? (
+              <Badge
+                variant="secondary"
+                className="ml-auto max-w-28 gap-1 px-1.5 py-0 text-[10px] font-normal"
+                title={label || undefined}
+              >
+                <GitFork className="size-2.5 shrink-0" aria-hidden />
+                <span className="truncate">
+                  {label || t("claudeWorkflow.branches", { count: forks })}
+                </span>
+              </Badge>
+            ) : (
+              <span className="ml-auto" />
+            )}
+            <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
+              {selected && <Check className="size-3.5" />}
+            </span>
+          </div>
 
-      <div className="border-border mt-auto flex items-center gap-1.5 border-t pt-1.5">
-        <Bot className="text-muted-foreground size-3.5 shrink-0" />
-        <span className="text-[11px] font-medium">{t("claudeWorkflow.claude")}</span>
-      </div>
-      <p className="text-muted-foreground mt-1 line-clamp-2 text-[11px] leading-[1.35] whitespace-pre-wrap">
-        {node.answer || t("claudeWorkflow.noReply")}
-      </p>
+          <p
+            className={cn(
+              "mt-1 shrink-0 text-xs leading-[1.4] break-words whitespace-pre-wrap",
+              level === "full" ? "line-clamp-3" : line ? "line-clamp-1" : "line-clamp-2"
+            )}
+          >
+            {question}
+          </p>
+
+          {level === "full" && (
+            <>
+              <div className="border-border mt-auto flex items-center gap-1.5 border-t pt-1.5">
+                <Bot className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+                <span className="text-[11px] font-medium">{t("claudeWorkflow.claude")}</span>
+              </div>
+              <p
+                className="text-muted-foreground mt-1 line-clamp-2 text-[11px] leading-[1.35] break-words whitespace-pre-wrap"
+                title={answer}
+              >
+                {answer}
+              </p>
+            </>
+          )}
+        </>
+      )}
     </button>
   );
 }

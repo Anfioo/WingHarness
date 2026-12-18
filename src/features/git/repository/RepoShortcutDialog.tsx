@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useRepo } from "@/features/git/repository-store";
 import { basename, isMac } from "@/features/git/utils";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -50,7 +50,7 @@ function Kbd({ children, className }: { children: ReactNode; className?: string 
   return (
     <kbd
       className={cn(
-        "border-border bg-muted text-muted-foreground inline-flex h-6 min-w-6 items-center justify-center rounded border px-1.5 font-mono text-[11px]",
+        "border-border bg-muted text-foreground inline-flex h-6 min-w-6 items-center justify-center rounded border px-1.5 font-mono text-[11px]",
         className
       )}
     >
@@ -141,11 +141,11 @@ export function RepoShortcutDialog() {
                 chord: chordText(draft, isMac),
                 name,
               });
-  const tone = problem ? "text-destructive" : takenBy ? "text-primary" : "text-muted-foreground";
+  const tone = problem ? "text-foreground" : takenBy ? "text-primary" : "text-muted-foreground";
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closeDialog()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("gitRepo.extras.repoShortcut.title")}</DialogTitle>
           <DialogDescription>
@@ -166,7 +166,7 @@ export function RepoShortcutDialog() {
             onKeyDown={onKeyDown}
             className={cn(
               "bg-muted/50 flex h-16 items-center justify-center gap-1.5 rounded-md border border-dashed transition-colors outline-none",
-              "focus-visible:border-primary focus-visible:ring-primary/30 focus-visible:ring-2",
+              "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid",
               problem ? "border-destructive/60" : "border-border"
             )}
           >
@@ -177,7 +177,7 @@ export function RepoShortcutDialog() {
                 </Kbd>
               ))
             ) : (
-              <span className="text-muted-foreground/70 text-sm">
+              <span className="text-muted-foreground text-sm">
                 {t("gitRepo.extras.repoShortcut.pressKeys")}
               </span>
             )}
@@ -190,7 +190,7 @@ export function RepoShortcutDialog() {
           {current && (
             <Button
               variant="ghost"
-              className="text-destructive hover:text-destructive mr-auto"
+              className="mr-auto text-red-600 hover:text-red-600 dark:text-red-400 dark:hover:text-red-400"
               onClick={remove}
             >
               {t("gitRepo.extras.repoShortcut.remove")}

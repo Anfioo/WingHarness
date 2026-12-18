@@ -1,11 +1,17 @@
-import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, Loader2, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { scoopSearch, type ScoopSearchHit } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { ScoopPageController } from "@/hooks/use-scoop-page";
+
+type SearchResult = {
+  query: string;
+  hits: ScoopSearchHit[];
+  error: string | null;
+};
 
 /**
  * Local search over the manifests of the cloned buckets, plus two ways to run
@@ -15,50 +21,59 @@ import type { ScoopPageController } from "@/hooks/use-scoop-page";
 export function ScoopSearchPanel({ page }: { page: ScoopPageController }) {
   const { t } = useAppTranslation();
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<ScoopSearchHit[]>([]);
+  const [result, setResult] = useState<SearchResult | null>(null);
   const [searching, setSearching] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const seqRef = useRef(0);
   const busy = page.running !== null || page.preparing;
+
+  const runSearch = useCallback(async (text: string, seq: number) => {
+    setSearching(true);
+    try {
+      const next = await scoopSearch(text);
+      if (seq !== seqRef.current) return;
+      setResult({ query: text, hits: next, error: null });
+    } catch (reason: unknown) {
+      if (seq !== seqRef.current) return;
+      setResult({
+        query: text,
+        hits: [],
+        error: reason instanceof Error ? reason.message : String(reason),
+      });
+    } finally {
+      if (seq === seqRef.current) setSearching(false);
+    }
+  }, []);
 
   useEffect(() => {
     const text = query.trim();
     if (!text) {
-      setHits([]);
-      setError(null);
+      seqRef.current += 1;
+      setResult(null);
       setSearching(false);
       return;
     }
 
-    let alive = true;
+    const seq = (seqRef.current += 1);
     const timer = setTimeout(() => {
-      setSearching(true);
-      void scoopSearch(text)
-        .then(
-          (next) => {
-            if (alive) {
-              setHits(next);
-              setError(null);
-            }
-          },
-          (reason: unknown) => {
-            if (alive) {
-              setHits([]);
-              setError(reason instanceof Error ? reason.message : String(reason));
-            }
-          }
-        )
-        .finally(() => {
-          if (alive) setSearching(false);
-        });
+      void runSearch(text, seq);
     }, 300);
 
     return () => {
-      alive = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, runSearch]);
 
   const spec = query.trim();
+  const current = result && result.query === spec ? result : null;
+  const waiting = spec.length > 0 && current === null;
+  const hits = current?.hits ?? [];
+
+  const retry = () => {
+    if (!spec) return;
+    const seq = (seqRef.current += 1);
+    setResult(null);
+    void runSearch(spec, seq);
+  };
 
   return (
     <div className="space-y-4">
@@ -70,6 +85,7 @@ export function ScoopSearchPanel({ page }: { page: ScoopPageController }) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("scoop.search.placeholder")}
+              aria-label={t("scoop.search.placeholder")}
               spellCheck={false}
               className="ps-8 font-mono text-xs"
             />
@@ -88,16 +104,30 @@ export function ScoopSearchPanel({ page }: { page: ScoopPageController }) {
         <p className="text-muted-foreground text-xs">{t("scoop.search.hint")}</p>
       </section>
 
-      <section className="border-border rounded-xl border">
+      <section className="border-border rounded-xl border" aria-busy={waiting}>
         <header className="border-border flex items-center justify-between gap-2 border-b px-4 py-2">
           <h2 className="text-sm font-semibold">{t("scoop.search.localTitle")}</h2>
-          {searching && (
-            <span className="text-muted-foreground text-xs">{t("scoop.search.searching")}</span>
-          )}
         </header>
 
-        {error ? (
-          <p className="text-destructive px-4 py-3 text-xs">{error}</p>
+        {waiting ? (
+          <div
+            role="status"
+            className="text-muted-foreground flex min-h-14 items-center gap-2 px-4 py-3 text-xs"
+          >
+            <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+            {t("scoop.search.searching")}
+          </div>
+        ) : current?.error ? (
+          <div
+            role="alert"
+            className="text-foreground flex flex-wrap items-center gap-2 px-4 py-3 text-xs"
+          >
+            <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+            <span className="min-w-0 flex-1 break-words">{current.error}</span>
+            <Button variant="outline" size="xs" disabled={searching} onClick={retry}>
+              {t("scoop.common.retry")}
+            </Button>
+          </div>
         ) : hits.length === 0 ? (
           <p className="text-muted-foreground px-4 py-3 text-xs">
             {spec ? t("scoop.search.empty") : t("scoop.search.idle")}
@@ -110,7 +140,7 @@ export function ScoopSearchPanel({ page }: { page: ScoopPageController }) {
                   type="button"
                   onClick={() => page.openPackageDetail(hit.name, hit.bucket, false)}
                   title={t("scoop.search.openDetail", { app: hit.name })}
-                  className="hover:bg-muted/60 focus-visible:ring-ring min-w-0 flex-1 rounded-md text-start focus-visible:ring-2 focus-visible:outline-none"
+                  className="hover:bg-muted/60 focus-visible:outline-foreground min-w-0 flex-1 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{hit.name}</span>
@@ -134,7 +164,10 @@ export function ScoopSearchPanel({ page }: { page: ScoopPageController }) {
                     )}
                   </div>
                   {hit.description && (
-                    <p className="text-muted-foreground mt-0.5 line-clamp-1 text-xs">
+                    <p
+                      className="text-muted-foreground mt-0.5 line-clamp-1 text-xs"
+                      title={hit.description}
+                    >
                       {hit.description}
                     </p>
                   )}

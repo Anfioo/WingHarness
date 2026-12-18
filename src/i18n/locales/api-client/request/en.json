@@ -6,6 +6,7 @@
   },
   "send": "Send",
   "sendShortcut": "Send (Ctrl+Enter)",
+  "cancelTarget": "Cancel {{method}} · {{name}}",
   "resolvedUrl": "Sends to: {{url}}",
   "urlMissing": "Undefined variables: {{names}}",
   "urlPlaceholder": "https://api.example.com/v1/users",
@@ -28,7 +29,8 @@
   },
   "save": {
     "dirty": "Unsaved changes",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "failed": "Could not save the workspace."
   },
   "settings": {
     "label": "Request settings",
@@ -46,6 +48,8 @@
     "key": "Key",
     "value": "Value",
     "add": "Add row",
+    "rowLabel": "{{column}}, row {{row}}",
+    "draftLabel": "New row, {{column}}",
     "empty": "No rows yet",
     "enable": "Enable {{name}}",
     "remove": "Remove {{name}}"

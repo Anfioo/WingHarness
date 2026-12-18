@@ -4,9 +4,16 @@ const scoop = {
   status: {
     installed: "已安装",
     missing: "未安装",
+    checking: "检测中…",
+    unknown: "状态未知",
+  },
+  common: {
+    loading: "加载中…",
+    retry: "重试",
   },
   error: {
     status: "读取 Scoop 状态失败：",
+    statusStale: "刷新 Scoop 状态失败，当前显示上次读取的数据：",
   },
   restart: {
     message:
@@ -27,6 +34,7 @@ const scoop = {
     custom: "自定义",
     unknown: "未知",
     customPlaceholder: "例如 D:\\Tools\\scoop",
+    globalPlaceholder: "例如 C:\\ProgramData\\scoop",
   },
   path: {
     scoop: "SCOOP 目录（scoop）",
@@ -35,6 +43,7 @@ const scoop = {
     globalHint: "全局安装（scoop install -g）的文件位置，默认在数据目录下。",
   },
   proxy: {
+    modeGroup: "代理模式",
     mode: {
       inherit: "跟随设置",
       none: "直连",
@@ -225,6 +234,7 @@ const scoop = {
     creditRepo: "源代码",
   },
   diagnostics: {
+    clearFilter: "清除筛选",
     checkupTitle: "系统体检",
     checkupHint: "正在读取安装状态。",
     checkupOk: "全部检查通过。",
@@ -243,6 +253,14 @@ const scoop = {
       ntfsHint: "Scoop 需要 NTFS 才能并排保留应用的两个版本；请把安装目录移到 NTFS 分区。",
       helper: "已安装辅助包「{{value}}」",
       helperHint: "辅助包用于解压清单里提到的压缩包与安装程序，用右侧按钮安装。",
+    },
+    checkFail: {
+      git: "未检测到 Git",
+      mainBucket: "尚未克隆 main 桶",
+      developerMode: "未开启 Windows 开发人员模式",
+      longPaths: "未启用长路径",
+      ntfs: "Scoop 未位于 NTFS 分区（{{value}}）",
+      helper: "未安装辅助包「{{value}}」",
     },
     fix: {
       install: "安装 {{package}}",
@@ -266,11 +284,13 @@ const scoop = {
       filter: "按应用或版本筛选",
       clearAll: "全部清除",
       empty: "缓存为空。",
+      emptyHint: "安装应用后下载会出现在这里。",
       noMatches: "没有符合条件的下载。",
       delete: "删除这个下载",
       deleteTitle: "删除 {{file}}",
       versionedTitle: "{{app}} 是多版本并存安装，这个下载会保留。",
       failed: "有 {{count}} 个文件未能删除。",
+      failedHint: "仍列出的文件未被删除，请核对列表后重试。",
     },
     shims: {
       title: "Shim",
@@ -278,13 +298,15 @@ const scoop = {
       filter: "按名称或目标筛选",
       add: "新建 shim",
       empty: "还没有任何 shim。",
+      emptyHint: "可以为需要加入 PATH 的可执行文件新建 shim。",
       noMatches: "没有符合条件的 shim。",
       custom: "自定义",
       globalBadge: "全局",
       hiddenBadge: "已隐藏",
-      hide: "隐藏这个 shim",
       hideTitle: "把 {{name}} 从 PATH 隐藏，但不删除。",
       showTitle: "把 {{name}} 重新放回 PATH。",
+      expand: "展开目标与参数",
+      collapse: "收起目标与参数",
       removeTitle: "删除 shim「{{name}}」",
       removeDialogTitle: "删除 shim「{{name}}」？",
       removeDialogBody:
@@ -309,6 +331,7 @@ const scoop = {
   run: {
     title: "运行",
     state: {
+      preparing: "准备中",
       running: "运行中",
       ok: "已完成",
       idle: "待运行",

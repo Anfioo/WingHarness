@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { Copy, Loader2 } from "lucide-react";
+import { AlertTriangle, Copy, Loader2 } from "lucide-react";
 import { diffCommitFiles } from "@/commands";
 import { Button } from "@/components/ui/button";
 import { ChangeMark, statusMeta } from "@/components/git/change-mark";
@@ -179,7 +179,7 @@ export function CommitDetail({
           <span className="text-[11px] font-medium tracking-wide uppercase">
             {t("gitRepo.inspector.files.title")}
           </span>
-          <span className="text-faint text-[11px]">
+          <span className="text-muted-foreground text-[11px] tabular-nums">
             {t("gitRepo.inspector.files.changedCount", { count: files.length })}
           </span>
         </div>
@@ -190,8 +190,11 @@ export function CommitDetail({
           </div>
         ) : error ? (
           <div className="flex flex-col items-start gap-2 px-3 py-3">
-            <p className="text-destructive text-[11px] [overflow-wrap:anywhere]">
-              {t("gitRepo.inspector.files.loadFailed", { error })}
+            <p className="text-foreground flex items-start gap-1.5 text-[11px] [overflow-wrap:anywhere]">
+              <AlertTriangle className="mt-0.5 size-3 shrink-0 text-red-600 dark:text-red-400" />
+              <span className="min-w-0 break-words">
+                {t("gitRepo.inspector.files.loadFailed", { error })}
+              </span>
             </p>
             <Button variant="ghost" size="sm" onClick={() => setRevision((value) => value + 1)}>
               {t("gitRepo.inspector.files.retry")}
@@ -238,7 +241,7 @@ export function CommitDetail({
                       {meta.mark}
                     </ChangeMark>
                     {dir && (
-                      <span dir="rtl" className="text-faint min-w-0 truncate">
+                      <span dir="rtl" className="text-muted-foreground min-w-0 truncate">
                         <bdi>{dir}/</bdi>
                       </span>
                     )}

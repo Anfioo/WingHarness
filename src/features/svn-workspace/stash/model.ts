@@ -65,7 +65,7 @@ export function unversionedRootCount(entry: StashEntry): number {
 export function lineClass(line: string): string {
   if (line.startsWith("\\")) return "text-muted-foreground";
   if (line.startsWith("+") && !line.startsWith("+++")) return "text-success";
-  if (line.startsWith("-") && !line.startsWith("---")) return "text-destructive";
+  if (line.startsWith("-") && !line.startsWith("---")) return "text-foreground";
   return "text-foreground";
 }
 

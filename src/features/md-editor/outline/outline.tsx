@@ -14,10 +14,16 @@ export interface OutlinePanelProps {
   headings: OutlineHeading[];
   activeId: string | null;
   onJump(line: number, id: string): void;
+  className?: string;
 }
 
 /** The document outline: a collapsible tree of headings, one row per heading. */
-export function OutlinePanel({ headings, activeId, onJump }: OutlinePanelProps): JSX.Element {
+export function OutlinePanel({
+  headings,
+  activeId,
+  onJump,
+  className,
+}: OutlinePanelProps): JSX.Element {
   const { t } = useAppTranslation();
   const tree = useMemo(() => buildTree(headings), [headings]);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
@@ -39,6 +45,7 @@ export function OutlinePanel({ headings, activeId, onJump }: OutlinePanelProps):
     const { heading, children } = node;
     const hasChildren = children.length > 0;
     const isCollapsed = collapsed.has(heading.id);
+    const active = activeId === heading.id;
 
     return (
       <li key={heading.id}>
@@ -49,7 +56,7 @@ export function OutlinePanel({ headings, activeId, onJump }: OutlinePanelProps):
               aria-label={heading.text}
               aria-expanded={!isCollapsed}
               onClick={() => toggle(heading.id)}
-              className="text-muted-foreground hover:text-foreground grid size-5 shrink-0 place-items-center rounded"
+              className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground grid size-6 shrink-0 place-items-center rounded focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
             >
               {isCollapsed ? (
                 <ChevronRight className="size-3.5" />
@@ -58,15 +65,16 @@ export function OutlinePanel({ headings, activeId, onJump }: OutlinePanelProps):
               )}
             </button>
           ) : (
-            <span className="size-5 shrink-0" />
+            <span className="size-6 shrink-0" />
           )}
           <button
             type="button"
             title={heading.text}
+            aria-current={active ? "location" : undefined}
             onClick={() => onJump(heading.line, heading.id)}
             className={cn(
-              "min-w-0 flex-1 truncate rounded px-1.5 py-1 text-left text-sm",
-              activeId === heading.id
+              "focus-visible:outline-foreground min-w-0 flex-1 truncate rounded px-1.5 py-1 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
+              active
                 ? "bg-accent text-accent-foreground font-medium"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
@@ -82,7 +90,10 @@ export function OutlinePanel({ headings, activeId, onJump }: OutlinePanelProps):
   }
 
   return (
-    <nav aria-label={t("mdEditor.outline.title")} className="h-full overflow-auto py-2 pr-2">
+    <nav
+      aria-label={t("mdEditor.outline.title")}
+      className={cn("h-full overflow-auto py-2 pr-2", className)}
+    >
       <ul>{tree.map((node) => renderNode(node, 0))}</ul>
     </nav>
   );

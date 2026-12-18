@@ -18,6 +18,7 @@
   },
   "enabledPlugins": {
     "agentmemory@agentmemory": true,
-    "feature-dev@claude-plugins-official": true
+    "feature-dev@claude-plugins-official": true,
+    "apple-design@apple-design-skill": true
   }
 }

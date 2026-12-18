@@ -5,7 +5,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, RefreshCw } from "lucide-react";
+import { CircleAlert, FolderOpen, RefreshCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import type { ArchiveDoubleClickMode, ArchiveSettings } from "@/commands";
 import { Button } from "@/components/ui/button";
@@ -72,11 +72,12 @@ export function ArchiveSettingsPanel() {
   const { t } = useAppTranslation();
   const { settings, tool, loading, error, save, reprobe } = useArchiveSettings();
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [savingMode, setSavingMode] = useState<"save" | "reprobe" | null>(null);
   const [saveTick, setSaveTick] = useState(0);
   const handledSave = useRef(0);
 
   const toolId = useId();
+  const toolPendingId = useId();
   const directoryId = useId();
   const nestedId = useId();
   const flattenId = useId();
@@ -127,10 +128,10 @@ export function ArchiveSettingsPanel() {
   });
 
   const onSave = async () => {
-    if (!draft || saving) return;
-    setSaving(true);
+    if (!draft || savingMode !== null) return;
+    setSavingMode("save");
     await save(buildPatch(draft));
-    setSaving(false);
+    setSavingMode(null);
     setSaveTick((value) => value + 1);
   };
 
@@ -159,14 +160,19 @@ export function ArchiveSettingsPanel() {
     if (typeof picked === "string") update({ extractToDirectory: picked });
   };
 
-  // Detection reads the stored path, so persist the current draft first. The
-  // whole draft goes through, keeping the other unsaved fields intact.
-  const detect = async () => {
-    if (!draft) return;
-    await save(buildPatch(draft));
-    await reprobe();
+  // Detection reads the stored path, so the action saves the whole draft and
+  // only detects again when that save succeeded.
+  const saveAndReprobe = async () => {
+    if (!draft || savingMode !== null) return;
+    setSavingMode("reprobe");
+    const saved = await save(buildPatch(draft));
+    if (saved) await reprobe();
+    setSavingMode(null);
+    setSaveTick((value) => value + 1);
   };
 
+  const toolPathDirty =
+    draft !== null && draft.toolPath.trim() !== (settings?.toolPath ?? "").trim();
   const toolReady = tool !== null && tool.path !== null && tool.minimumOk;
   const toolLabel =
     tool === null
@@ -180,8 +186,9 @@ export function ArchiveSettingsPanel() {
   return (
     <div className="w-full min-w-0 space-y-5">
       {error && (
-        <p className="text-destructive text-sm" role="alert">
-          {t(error)}
+        <p className="text-foreground flex items-start gap-1.5 text-sm" role="alert">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 break-words">{t(error)}</span>
         </p>
       )}
 
@@ -201,6 +208,7 @@ export function ArchiveSettingsPanel() {
                   id={toolId}
                   value={draft.toolPath}
                   placeholder={t("archive.settings.autoDetect")}
+                  aria-describedby={toolPathDirty ? toolPendingId : undefined}
                   onChange={(event) => update({ toolPath: event.target.value })}
                   className="min-w-0 flex-1 font-mono text-xs"
                 />
@@ -209,18 +217,12 @@ export function ArchiveSettingsPanel() {
                   {t("archive.settings.browse")}
                 </Button>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={saving}
-                  onClick={() => void detect()}
-                >
-                  <RefreshCw />
-                  {t("archive.tool.reprobe")}
-                </Button>
-              </div>
+              {toolPathDirty && (
+                <p id={toolPendingId} className="text-foreground flex items-center gap-1 text-xs">
+                  <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+                  {t("archive.settings.toolPathPending")}
+                </p>
+              )}
 
               <div className="rounded-md border p-3 text-sm">
                 {tool === null ? (
@@ -378,9 +380,26 @@ export function ArchiveSettingsPanel() {
         )
       )}
 
-      <Button type="button" disabled={!draft || saving} onClick={() => void onSave()}>
-        {t("archive.settings.save")}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          disabled={!draft || savingMode !== null}
+          onClick={() => void onSave()}
+        >
+          {savingMode === "save" ? t("archive.settings.saving") : t("archive.settings.save")}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!draft || savingMode !== null}
+          onClick={() => void saveAndReprobe()}
+        >
+          <RefreshCw className={cn(savingMode === "reprobe" && "motion-safe:animate-spin")} />
+          {savingMode === "reprobe"
+            ? t("archive.settings.reprobing")
+            : t("archive.settings.saveAndReprobe")}
+        </Button>
+      </div>
     </div>
   );
 }

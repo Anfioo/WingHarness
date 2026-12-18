@@ -179,12 +179,12 @@ export function MetricChart({
       )}
 
       {visible.length < 2 && (
-        <div className="text-muted-foreground/70 absolute inset-0 flex items-center justify-center text-xs">
+        <div className="text-muted-foreground absolute inset-0 flex items-center justify-center text-xs">
           {labels.waiting}
         </div>
       )}
 
-      <div className="text-muted-foreground/80 pointer-events-none absolute top-1.5 left-2 font-mono text-[11px] tabular-nums">
+      <div className="text-muted-foreground pointer-events-none absolute top-1.5 left-2 font-mono text-[11px] tabular-nums">
         {formatValue(ceiling)}
       </div>
 
@@ -196,7 +196,7 @@ export function MetricChart({
         ))}
       </div>
 
-      <div className="text-muted-foreground/60 pointer-events-none absolute right-2 bottom-1 left-2 flex justify-between font-mono text-[11px] tabular-nums">
+      <div className="text-muted-foreground pointer-events-none absolute right-2 bottom-1 left-2 flex justify-between font-mono text-[11px] tabular-nums">
         {timeLabels.map((at, index) => (
           <span key={index}>{timeLabel(at)}</span>
         ))}

@@ -5,8 +5,10 @@ import {
   Fragment,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -29,6 +31,8 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   AlertTriangle,
+  Ban,
+  GitFork,
   Globe,
   GripVertical,
   Layers,
@@ -37,7 +41,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { toast } from "sonner";
+import { SidebarFeedback } from "@/components/sidebar-feedback";
 import type { Link, PluginView, SidebarConfig, SidebarItem, SidebarLeafItem } from "@/commands";
 import { IconPicker } from "@/components/icon-picker";
 import { TitleBar } from "@/components/title-bar";
@@ -50,7 +54,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -62,7 +66,7 @@ import { useCustomIcons } from "@/hooks/use-custom-icons";
 import { usePluginsStore } from "@/hooks/use-plugins-store";
 import { useSidebarStore } from "@/hooks/use-sidebar-store";
 import { useBrowserLinks } from "@/hooks/use-browser-links";
-import { appRoutes, type AppRoute, type AppRouteIcon } from "@/lib/app-routes";
+import { appRoutes, localizeRoute, type AppRoute, type AppRouteIcon } from "@/lib/app-routes";
 import { resolveIcon } from "@/lib/icon-set";
 import {
   placedIds,
@@ -397,7 +401,7 @@ function iconOf(item: SidebarItem, catalog: Catalog): AppRouteIcon {
  * tree unmounts reads as "opened then vanished" rather than as a crash.
  */
 class RenderGuard extends Component<
-  { message: string; children: ReactNode },
+  { message: string; retry: string; children: ReactNode },
   { error: Error | null }
 > {
   state = { error: null as Error | null };
@@ -415,11 +419,13 @@ class RenderGuard extends Component<
     if (!error) return this.props.children;
 
     return (
-      <div className="flex items-start gap-2 p-4 text-sm">
-        <AlertTriangle className="text-destructive size-4 shrink-0" />
+      <div role="alert" className="text-foreground flex items-start gap-2 p-4 text-sm">
+        <AlertTriangle className="size-4 shrink-0" />
         <div className="min-w-0 space-y-1">
-          <div className="text-destructive font-medium">{this.props.message}</div>
-          <div className="text-muted-foreground font-mono text-xs break-all">{error.message}</div>
+          <div className="font-medium">{this.props.message}</div>
+          <Button variant="outline" size="sm" onClick={() => this.setState({ error: null })}>
+            {this.props.retry}
+          </Button>
         </div>
       </div>
     );
@@ -428,50 +434,71 @@ class RenderGuard extends Component<
 
 export default function SidebarManagerWindow() {
   const { t } = useAppTranslation();
-  const { config } = useSidebarStore();
+  const { config, failed } = useSidebarStore();
+  const [dragging, setDragging] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   return (
     <WindowFrame
-      titleBar={<TitleBar title={t("sidebarManager.title")} showPin showMaximize />}
+      titleBar={
+        <TitleBar
+          closeOnEscape={!dragging && !editing}
+          title={t("sidebarManager.title")}
+          showPin
+          showMaximize
+        />
+      }
       contentClassName="flex flex-1 flex-col overflow-hidden"
     >
-      <RenderGuard message={t("sidebarManager.loadFailed")}>
+      <SidebarFeedback />
+      <RenderGuard retry={t("shell.retry")} message={t("shell.renderFailed")}>
         {config ? (
-          <ManagerBody config={config} />
+          <ManagerBody config={config} onDragging={setDragging} onEditing={setEditing} />
         ) : (
-          <div className="space-y-3 p-4">
-            <Skeleton className="h-6 w-40" />
-            <Skeleton className="h-24 w-full rounded-lg" />
-            <Skeleton className="h-24 w-full rounded-lg" />
-          </div>
+          !failed && (
+            <div className="space-y-3 p-4">
+              <Skeleton className="h-6 w-40" />
+              <Skeleton className="h-24 w-full rounded-lg" />
+              <Skeleton className="h-24 w-full rounded-lg" />
+            </div>
+          )
         )}
       </RenderGuard>
     </WindowFrame>
   );
 }
 
-function ManagerBody({ config }: { config: SidebarConfig }) {
+function ManagerBody({
+  config,
+  onDragging,
+  onEditing,
+}: {
+  config: SidebarConfig;
+  onDragging: (active: boolean) => void;
+  onEditing: (active: boolean) => void;
+}) {
   const { t } = useAppTranslation();
   const { plugins: packages } = usePluginsStore();
   const { byName: customIcons } = useCustomIcons();
   const { links } = useBrowserLinks();
   const { save } = useSidebarStore();
 
+  const routes = useMemo(() => appRoutes.map((route) => localizeRoute(route, t)), [t]);
   const catalog = useMemo<Catalog>(
     () => ({
-      routes: new Map(appRoutes.map((route) => [route.id, route])),
+      routes: new Map(routes.map((route) => [route.id, route])),
       plugins: new Map(packages.map((plugin) => [plugin.id, plugin])),
       links: new Map(links.map((link) => [link.id, link])),
       custom: customIcons,
     }),
-    [packages, customIcons, links]
+    [routes, packages, customIcons, links]
   );
 
   const placed = useMemo(() => placedIds(config), [config]);
   const placedLinks = useMemo(() => placedLinkIds(config), [config]);
   const unplacedRoutes = useMemo(
-    () => appRoutes.filter((route) => !placed.routes.has(route.id)),
-    [placed]
+    () => routes.filter((route) => !placed.routes.has(route.id)),
+    [routes, placed]
   );
   const tabPlugins = useMemo(
     () => packages.filter((plugin) => sidebarReady(plugin) && !placed.plugins.has(plugin.id)),
@@ -492,20 +519,74 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
   const [notes, setNotes] = useState("");
   const [drag, setDrag] = useState<DragState>({ kind: null, preview: null });
   const cacheId = useId();
+  useEffect(() => {
+    onEditing(draft !== null);
+  }, [draft, onEditing]);
 
+  const locked = useRef(false);
+  const [status, setStatus] = useState<"saving" | "saveFailed" | "syncFailed" | null>(null);
+  const busy = status === "saving";
+  const source = useRef<HTMLElement | null>(null);
+  const addGroup = useRef<HTMLButtonElement>(null);
+  const openDraft = (next: Draft) => {
+    if (locked.current) return;
+    source.current = document.activeElement as HTMLElement;
+    setStatus(null);
+    setDraft(next);
+  };
   const commit = useCallback(
-    (mutate: (current: SidebarConfig) => SidebarConfig | null) => {
+    async (mutate: (current: SidebarConfig) => SidebarConfig | null) => {
+      if (locked.current) return false;
       const next = mutate(structuredClone(config));
-      if (!next) return;
-      void save(next).catch((error: unknown) => {
+      if (!next) return false;
+      const previous = document.activeElement;
+      locked.current = true;
+      setStatus("saving");
+      try {
+        const notified = await save(next);
+        setStatus(notified ? null : "syncFailed");
+        return true;
+      } catch (error) {
         console.error("Failed to save the sidebar layout:", error);
-        toast.error(String(error));
-      });
+        setStatus("saveFailed");
+        return false;
+      } finally {
+        locked.current = false;
+        requestAnimationFrame(() => {
+          if (
+            document.activeElement === document.body &&
+            previous instanceof HTMLElement &&
+            previous.isConnected
+          )
+            previous.focus({ preventScroll: true });
+        });
+      }
     },
     [config, save]
   );
+  const feedback = (retryable = false) =>
+    status ? (
+      <div
+        className="text-foreground flex flex-wrap items-center gap-2 text-xs"
+        role={status === "saveFailed" ? "alert" : "status"}
+      >
+        {!busy && <AlertTriangle className="size-4 shrink-0" />}
+        <span>{t(`shell.${status}`)}</span>
+        {retryable && status === "saveFailed" && (
+          <Button type="submit" variant="outline" size="sm" disabled={busy}>
+            {t("shell.retry")}
+          </Button>
+        )}
+      </div>
+    ) : null;
 
+  const finishDrag = (id: string) => {
+    onDragging(false);
+    setDrag({ kind: null, preview: null });
+    requestAnimationFrame(() => (document.getElementById(id) ?? addGroup.current)?.focus());
+  };
   const handleDragStart = (event: DragStartEvent) => {
+    onDragging(true);
     setDrag({ kind: dragKindOf(config, String(event.active.id)), preview: null });
   };
 
@@ -539,12 +620,10 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
 
     const items = boxItems(config, target.box) ?? [];
     const source = locate(config, activeId.slice(ITEM_SORT.length));
-    // A marker in the box the entry already sits in would duplicate the gap
-    // dnd-kit already holds open, so it is only drawn for a box it joins.
-    const insertAt =
-      source && source.box === target.box && source.index < target.index
-        ? Math.min(target.index + 1, items.length)
-        : Math.min(target.index, items.length);
+    // The landing index inside the target box: `moveItem` inserts at this
+    // position (or `arrayMove`s to it within the same box), so the status line
+    // and the marker both name where the entry actually ends up.
+    const insertAt = Math.min(target.index, items.length);
 
     const next: DropPreview = {
       box: target.box,
@@ -556,67 +635,70 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
     setDrag((state) => (samePreview(state.preview, next) ? state : { kind, preview: next }));
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
+  const handleDragEnd = async (event: DragEndEvent) => {
     setDrag({ kind: null, preview: null });
+    try {
+      const { active, over } = event;
+      if (!over) return;
 
-    const { active, over } = event;
-    if (!over) return;
+      const activeId = String(active.id);
+      const overId = String(over.id);
+      if (activeId === overId) return;
 
-    const activeId = String(active.id);
-    const overId = String(over.id);
-    if (activeId === overId) return;
+      if (activeId.startsWith(GROUP_SORT)) {
+        const from = config.groups.findIndex(
+          (group) => group.id === activeId.slice(GROUP_SORT.length)
+        );
+        // A group dragged over an entry inside another group still means "move it
+        // there", so the target group is resolved from whatever was hit.
+        const overGroup = groupOf(config, overId);
+        const to = overGroup ? config.groups.findIndex((group) => group.id === overGroup) : -1;
+        if (from < 0 || to < 0 || from === to) return;
 
-    if (activeId.startsWith(GROUP_SORT)) {
-      const from = config.groups.findIndex(
-        (group) => group.id === activeId.slice(GROUP_SORT.length)
-      );
-      // A group dragged over an entry inside another group still means "move it
-      // there", so the target group is resolved from whatever was hit.
-      const overGroup = groupOf(config, overId);
-      const to = overGroup ? config.groups.findIndex((group) => group.id === overGroup) : -1;
-      if (from < 0 || to < 0 || from === to) return;
+        await commit((current) => {
+          current.groups = arrayMove(current.groups, from, to);
+          return current;
+        });
+        return;
+      }
 
-      commit((current) => {
-        current.groups = arrayMove(current.groups, from, to);
-        return current;
-      });
-      return;
+      if (!activeId.startsWith(ITEM_SORT)) return;
+      const itemId = activeId.slice(ITEM_SORT.length);
+      const target = dropTarget(config, overId);
+      if (!target) return;
+
+      const source = locate(config, itemId);
+      if (source) {
+        await commit((current) => moveItem(current, itemId, target));
+        return;
+      }
+
+      // Not in the layout: an entry dragged in from 其他 or from the pool.
+      const leaf = leafFor(itemId, unplacedRoutes, tabPlugins, unplacedLinks);
+      if (!leaf) return;
+      await commit((current) => insertLeaf(current, leaf, target));
+    } finally {
+      finishDrag(String(event.active.id));
     }
-
-    if (!activeId.startsWith(ITEM_SORT)) return;
-    const itemId = activeId.slice(ITEM_SORT.length);
-    const target = dropTarget(config, overId);
-    if (!target) return;
-
-    const source = locate(config, itemId);
-    if (source) {
-      commit((current) => moveItem(current, itemId, target));
-      return;
-    }
-
-    // Not in the layout: an entry dragged in from 其他 or from the pool.
-    const leaf = leafFor(itemId, unplacedRoutes, tabPlugins, unplacedLinks);
-    if (!leaf) return;
-    commit((current) => insertLeaf(current, leaf, target));
   };
 
   const openNewGroup = () => {
     setText("");
     setIcon(null);
     setIconColor(null);
-    setDraft({ mode: "newGroup" });
+    openDraft({ mode: "newGroup" });
   };
 
   const openNewParent = (groupId: string) => {
     setText("");
     setIcon(null);
     setIconColor(null);
-    setDraft({ mode: "newParent", groupId });
+    openDraft({ mode: "newParent", groupId });
   };
 
   const openRenameGroup = (id: string, name: string) => {
     setText(name);
-    setDraft({ mode: "renameGroup", id, name });
+    openDraft({ mode: "renameGroup", id, name });
   };
 
   /** Any entry or parent: the dialog edits its name, icon, and header text. */
@@ -634,25 +716,32 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
     const hasHeader = item.kind === "route" || item.kind === "plugin";
     setScope(hasHeader ? (item.scope ?? "") : "");
     setNotes(hasHeader ? (item.notes ?? "") : "");
-    setDraft({ mode: "editItem", id, parent: item.kind === "parent" });
+    openDraft({ mode: "editItem", id, parent: item.kind === "parent" });
   };
 
-  const submitDraft = (event: FormEvent) => {
+  const submitDraft = async (event: FormEvent) => {
     event.preventDefault();
     if (!draft) return;
 
     if (draft.mode === "deleteGroup") {
-      commit((current) => {
+      const index = config.groups.findIndex((group) => group.id === draft.id);
+      const neighbor = config.groups[index + 1] ?? config.groups[index - 1];
+      const saved = await commit((current) => {
         current.groups = current.groups.filter((group) => group.id !== draft.id);
         return current;
       });
-      setDraft(null);
+      if (saved) {
+        source.current = neighbor
+          ? document.getElementById(sortGroupId(neighbor.id))
+          : addGroup.current;
+        setDraft(null);
+      }
       return;
     }
 
     const name = text.trim();
 
-    commit((current) => {
+    const saved = await commit((current) => {
       if (draft.mode === "newGroup") {
         if (!name) return null;
         current.groups.push({ id: newId("group"), name, items: [] });
@@ -696,7 +785,7 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
       return current;
     });
 
-    setDraft(null);
+    if (saved) setDraft(null);
   };
 
   const defaultChild = (parentId: string, childId: string) => {
@@ -708,25 +797,30 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
     });
   };
 
-  const removeParent = (parentId: string) => {
-    commit((current) => {
+  const removeParent = async (parentId: string) => {
+    const owner = config.groups.find((group) =>
+      group.items.some((item) => item.kind === "parent" && item.id === parentId)
+    );
+    const saved = await commit((current) => {
       for (const group of current.groups) {
         const index = group.items.findIndex(
           (item) => item.kind === "parent" && item.id === parentId
         );
         if (index < 0) continue;
-
         const parent = group.items[index];
         if (parent.kind !== "parent") continue;
-
         // The children stay where the menu was, rather than vanishing with it.
         group.items.splice(index, 1, ...parent.children);
         return normalizeDefaults(current);
       }
       return null;
     });
+    if (saved) {
+      const target = owner ? document.getElementById(sortGroupId(owner.id)) : addGroup.current;
+      source.current = target;
+      target?.focus();
+    }
   };
-
   const editedItem = draft?.mode === "editItem" ? findItem(config, draft.id) : null;
   const iconFallback = editedItem ? defaultIcon(editedItem, catalog) : Package;
   const defaults = leafDefaults(editedItem, catalog);
@@ -734,11 +828,45 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
   const requiresName =
     draft !== null && draft.mode !== "deleteGroup" && (draft.mode !== "editItem" || draft.parent);
 
+  const preview = drag.preview;
+  const describeTarget = () => {
+    if (!preview) return t("shell.dragKeys");
+    if (preview.invalid) return t("shell.invalid");
+    const { box, groupId } = preview;
+    if (box === OTHER_BOX || box === POOL_BOX)
+      return t("shell.outside", {
+        name: t(box === OTHER_BOX ? "sidebarManager.other" : "sidebarManager.pool"),
+      });
+    const group = config.groups.find(
+      (g) => g.id === groupId || box === groupBox(g.id) || box === headBox(g.id)
+    );
+    const parent = box?.startsWith("parent:")
+      ? findParent(config, box.slice("parent:".length))
+      : null;
+    const name = group?.name ?? parent?.name;
+    if (!name) return t("shell.dragKeys");
+    const n = groupId ? config.groups.findIndex((g) => g.id === groupId) + 1 : preview.insertAt + 1;
+    return t("shell.position", { name, n });
+  };
+  const help = (
+    <div className="text-muted-foreground flex flex-col gap-1 text-xs">
+      <p>{t("sidebarManager.description")}</p>
+      <p>{t("sidebarManager.help")}</p>
+    </div>
+  );
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-border shrink-0 space-y-1 border-b px-4 py-3">
-        <p className="text-muted-foreground text-xs">{t("sidebarManager.description")}</p>
-        <p className="text-muted-foreground text-xs">{t("sidebarManager.help")}</p>
+    <div data-sidebar-dragging={drag.kind || undefined} className="flex min-h-0 flex-1 flex-col">
+      <div className="border-border shrink-0 border-b px-4 py-3">
+        {!drag.kind && <div className="[@media(max-height:32rem)]:hidden">{help}</div>}
+        <div role="status" className="flex items-center gap-1 text-xs wrap-anywhere">
+          {drag.kind && (
+            <>
+              {preview?.invalid && <Ban className="size-4 shrink-0" />}
+              {describeTarget()}
+            </>
+          )}
+        </div>
+        {!draft && feedback()}
         <div className="flex items-center justify-between gap-3 pt-2">
           <div className="min-w-0">
             <Label htmlFor={cacheId} className="text-sm font-medium">
@@ -748,6 +876,7 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
           </div>
           <Switch
             id={cacheId}
+            disabled={busy}
             checked={config.cachePages ?? false}
             onCheckedChange={(checked) =>
               commit((current) => {
@@ -759,9 +888,10 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
+      <div inert={busy} className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
+        <div className="hidden [@media(max-height:32rem)]:block">{help}</div>
         <div className="flex items-center gap-2">
-          <Button type="button" size="sm" onClick={openNewGroup}>
+          <Button ref={addGroup} type="button" size="sm" onClick={openNewGroup}>
             <Plus className="size-3.5" />
             {t("sidebarManager.addGroup")}
           </Button>
@@ -775,7 +905,18 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
-          onDragCancel={() => setDrag({ kind: null, preview: null })}
+          onDragCancel={({ active }) => finishDrag(String(active.id))}
+          accessibility={{
+            restoreFocus: false,
+            screenReaderInstructions: { draggable: t("shell.dragKeys") },
+            announcements: {
+              onDragStart: () => undefined,
+              onDragOver: () => undefined,
+              onDragCancel: () => t("shell.cancelled"),
+              onDragEnd: ({ over }) =>
+                t(!over || preview?.invalid ? "shell.cancelled" : "shell.dropped"),
+            },
+          }}
         >
           <DragStateContext.Provider value={drag}>
             <SortableContext
@@ -790,7 +931,7 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
                     catalog={catalog}
                     onRename={(name) => openRenameGroup(group.id, name)}
                     onDelete={() =>
-                      setDraft({ mode: "deleteGroup", id: group.id, name: group.name })
+                      openDraft({ mode: "deleteGroup", id: group.id, name: group.name })
                     }
                     onAddParent={() => openNewParent(group.id)}
                     onEdit={openEditItem}
@@ -850,10 +991,29 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
         </DndContext>
       </div>
 
-      <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
-        <DialogContent className="max-h-[calc(100vh-3rem)] overflow-y-auto">
-          <form onSubmit={submitDraft} className="space-y-4">
-            <DialogHeader>
+      <Dialog
+        open={draft !== null}
+        onOpenChange={(open) => {
+          if (!open && !locked.current) {
+            setStatus(null);
+            setDraft(null);
+          }
+        }}
+      >
+        <DialogContent
+          showCloseButton={!busy}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            (source.current?.isConnected ? source.current : addGroup.current)?.focus();
+          }}
+          className="flex! max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto"
+        >
+          <form
+            onSubmit={submitDraft}
+            aria-busy={busy}
+            className="flex min-h-0 flex-col gap-4 [@media(max-height:22rem)]:shrink-0"
+          >
+            <DialogHeader className="shrink-0 wrap-anywhere">
               <DialogTitle>{draftTitle(draft, t)}</DialogTitle>
               {draft?.mode === "deleteGroup" && (
                 <DialogDescription>
@@ -863,7 +1023,10 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
             </DialogHeader>
 
             {draft?.mode !== "deleteGroup" && (
-              <div className="space-y-3">
+              <div
+                inert={busy}
+                className="min-h-0 space-y-3 overflow-y-auto p-1 [@media(max-height:22rem)]:shrink-0"
+              >
                 <div className="space-y-1.5">
                   <Label htmlFor="sidebar-entry-name">{t("sidebarManager.name")}</Label>
                   <Input
@@ -925,17 +1088,30 @@ function ManagerBody({ config }: { config: SidebarConfig }) {
               </div>
             )}
 
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDraft(null)}>
+            {feedback(true)}
+            <DialogFooter className="shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setStatus(null);
+                  setDraft(null);
+                }}
+              >
                 {t("sidebarManager.cancel")}
               </Button>
               {draft?.mode === "deleteGroup" ? (
-                <Button type="submit" variant="destructive">
-                  {t("sidebarManager.deleteGroup")}
+                <Button type="submit" disabled={busy} variant="destructive" className="min-w-24">
+                  {busy ? t("shell.saving") : t("sidebarManager.deleteGroup")}
                 </Button>
               ) : (
-                <Button type="submit" disabled={requiresName && text.trim().length === 0}>
-                  {t("sidebarManager.save")}
+                <Button
+                  type="submit"
+                  disabled={busy || (requiresName && text.trim().length === 0)}
+                  className="min-w-24"
+                >
+                  {busy ? t("shell.saving") : t("sidebarManager.save")}
                 </Button>
               )}
             </DialogFooter>
@@ -1043,9 +1219,13 @@ function GroupCard({
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      data-sortable=""
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
       className={cn(
-        "bg-card rounded-lg border",
+        "bg-card rounded-lg border motion-reduce:transition-none!",
         isDragging && "opacity-60",
         isReorderTarget && "outline-primary outline-1 outline-dashed"
       )}
@@ -1058,24 +1238,35 @@ function GroupCard({
         )}
       >
         <button
+          id={sortGroupId(group.id)}
           type="button"
-          className="text-muted-foreground hover:text-foreground cursor-grab touch-none rounded p-0.5 active:cursor-grabbing"
-          aria-label={t("sidebarManager.dragGroup")}
+          className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded focus-visible:outline-2 active:cursor-grabbing"
+          aria-label={t("shell.action", {
+            action: t("sidebarManager.dragGroup"),
+            name: group.name,
+          })}
+          title={t("shell.action", { action: t("sidebarManager.dragGroup"), name: group.name })}
           {...attributes}
           {...listeners}
         >
           <GripVertical className="size-3.5" />
         </button>
-        <span className="truncate text-sm font-medium">{group.name}</span>
+        <span title={group.name} className="truncate text-sm font-medium">
+          {group.name}
+        </span>
         <span className="bg-secondary text-secondary-foreground rounded-full px-1.5 text-xs">
           {group.items.length}
         </span>
-        <div className="ml-auto flex items-center">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={t("sidebarManager.renameGroup")}
+            aria-label={t("shell.action", {
+              action: t("sidebarManager.renameGroup"),
+              name: group.name,
+            })}
+            title={t("shell.action", { action: t("sidebarManager.renameGroup"), name: group.name })}
             onClick={() => onRename(group.name)}
           >
             <Pencil />
@@ -1084,7 +1275,11 @@ function GroupCard({
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={t("sidebarManager.deleteGroup")}
+            aria-label={t("shell.action", {
+              action: t("sidebarManager.deleteGroup"),
+              name: group.name,
+            })}
+            title={t("shell.action", { action: t("sidebarManager.deleteGroup"), name: group.name })}
             onClick={onDelete}
           >
             <Trash2 />
@@ -1157,6 +1352,7 @@ function ParentCard({
   });
   const { setNodeRef: setDropRef } = useDroppable({ id: boxId(parentBox(parent.id)) });
   const { kind, preview } = useContext(DragStateContext);
+  const parentId = useId();
   const Icon = iconOf(parent, catalog);
 
   const box = parentBox(parent.id);
@@ -1169,14 +1365,26 @@ function ParentCard({
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn("bg-background rounded-md border", isDragging && "opacity-60")}
+      data-sortable=""
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
+      className={cn(
+        "bg-background rounded-md border motion-reduce:transition-none!",
+        isDragging && "opacity-60"
+      )}
     >
       <div className="flex items-center gap-1 px-2 py-1.5">
         <button
+          id={sortItemId(parent.id)}
           type="button"
-          className="text-muted-foreground hover:text-foreground cursor-grab touch-none rounded p-0.5 active:cursor-grabbing"
-          aria-label={t("sidebarManager.dragParent")}
+          className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded focus-visible:outline-2 active:cursor-grabbing"
+          aria-label={t("shell.action", {
+            action: t("sidebarManager.dragParent"),
+            name: parent.name,
+          })}
+          title={t("shell.action", { action: t("sidebarManager.dragParent"), name: parent.name })}
           {...attributes}
           {...listeners}
         >
@@ -1186,13 +1394,16 @@ function ParentCard({
           className: "text-muted-foreground size-3.5 shrink-0",
           style: parent.iconColor ? { color: parent.iconColor } : undefined,
         })}
-        <span className="truncate text-sm font-medium">{parent.name}</span>
-        <div className="ml-auto flex items-center">
+        <span id={parentId} title={parent.name} className="truncate text-sm font-medium">
+          {parent.name}
+        </span>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={t("sidebarManager.edit")}
+            aria-label={t("shell.action", { action: t("sidebarManager.edit"), name: parent.name })}
+            title={t("shell.action", { action: t("sidebarManager.edit"), name: parent.name })}
             onClick={() => onEdit(parent.id)}
           >
             <Pencil />
@@ -1201,10 +1412,17 @@ function ParentCard({
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={t("sidebarManager.deleteParent")}
+            aria-label={t("shell.action", {
+              action: t("sidebarManager.deleteParent"),
+              name: parent.name,
+            })}
+            title={t("shell.action", {
+              action: t("sidebarManager.deleteParent"),
+              name: parent.name,
+            })}
             onClick={onDelete}
           >
-            <Trash2 />
+            <GitFork />
           </Button>
         </div>
       </div>
@@ -1225,6 +1443,7 @@ function ParentCard({
           strategy={verticalListSortingStrategy}
         >
           <RadioGroup
+            aria-labelledby={parentId}
             value={parent.defaultChild ?? ""}
             onValueChange={onDefaultChild}
             className="gap-1"
@@ -1237,7 +1456,12 @@ function ParentCard({
             {parent.children.map((child, index) => (
               <Fragment key={child.id}>
                 <DropLine visible={showLine && preview?.insertAt === index} />
-                <ChildRow child={child} catalog={catalog} onEdit={() => onEdit(child.id)} />
+                <ChildRow
+                  selected={parent.defaultChild === child.id}
+                  child={child}
+                  catalog={catalog}
+                  onEdit={() => onEdit(child.id)}
+                />
               </Fragment>
             ))}
             <DropLine visible={showLine && (preview?.insertAt ?? 0) >= parent.children.length} />
@@ -1250,10 +1474,12 @@ function ParentCard({
 
 /** A second-level entry: draggable, and selectable as the parent's default. */
 function ChildRow({
+  selected,
   child,
   catalog,
   onEdit,
 }: {
+  selected: boolean;
   child: SidebarLeafItem;
   catalog: Catalog;
   onEdit: () => void;
@@ -1268,16 +1494,28 @@ function ChildRow({
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      data-sortable=""
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
       className={cn(
-        "bg-card flex items-center gap-2 rounded-md border px-2 py-1",
+        "bg-card flex items-center gap-2 rounded-md border px-2 py-1 motion-reduce:transition-none!",
         isDragging && "opacity-60"
       )}
     >
       <button
+        id={sortItemId(child.id)}
         type="button"
-        className="text-muted-foreground hover:text-foreground cursor-grab touch-none rounded p-0.5 active:cursor-grabbing"
-        aria-label={t("sidebarManager.dragEntry")}
+        className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded focus-visible:outline-2 active:cursor-grabbing"
+        aria-label={t("shell.action", {
+          action: t("sidebarManager.dragEntry"),
+          name: labelOf(child, catalog),
+        })}
+        title={t("shell.action", {
+          action: t("sidebarManager.dragEntry"),
+          name: labelOf(child, catalog),
+        })}
         {...attributes}
         {...listeners}
       >
@@ -1287,17 +1525,39 @@ function ChildRow({
         className: "text-muted-foreground size-3.5 shrink-0",
         style: child.iconColor ? { color: child.iconColor } : undefined,
       })}
-      <span className="truncate text-sm">{labelOf(child, catalog)}</span>
+      <span
+        id={`${radioId}-name`}
+        title={labelOf(child, catalog)}
+        className={cn("truncate text-sm", selected && "font-medium")}
+      >
+        {labelOf(child, catalog)}
+      </span>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <RadioGroupItem value={child.id} id={radioId} title={t("sidebarManager.defaultHint")} />
-        <Label htmlFor={radioId} className="text-muted-foreground text-xs font-normal">
+        <RadioGroupItem
+          aria-labelledby={`${radioId}-name ${radioId}-label`}
+          value={child.id}
+          id={radioId}
+          title={t("sidebarManager.defaultHint")}
+        />
+        <Label
+          id={`${radioId}-label`}
+          htmlFor={radioId}
+          className="text-muted-foreground text-xs font-normal"
+        >
           {t("sidebarManager.defaultChild")}
         </Label>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={t("sidebarManager.edit")}
+          aria-label={t("shell.action", {
+            action: t("sidebarManager.edit"),
+            name: labelOf(child, catalog),
+          })}
+          title={t("shell.action", {
+            action: t("sidebarManager.edit"),
+            name: labelOf(child, catalog),
+          })}
           onClick={onEdit}
         >
           <Pencil />
@@ -1326,16 +1586,28 @@ function ItemRow({
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      data-sortable=""
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
       className={cn(
-        "bg-background flex items-center gap-2 rounded-md border px-2 py-1.5",
+        "bg-background flex items-center gap-2 rounded-md border px-2 py-1.5 motion-reduce:transition-none!",
         isDragging && "opacity-60"
       )}
     >
       <button
+        id={sortItemId(item.id)}
         type="button"
-        className="text-muted-foreground hover:text-foreground cursor-grab touch-none rounded p-0.5 active:cursor-grabbing"
-        aria-label={t("sidebarManager.dragEntry")}
+        className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded focus-visible:outline-2 active:cursor-grabbing"
+        aria-label={t("shell.action", {
+          action: t("sidebarManager.dragEntry"),
+          name: labelOf(item, catalog),
+        })}
+        title={t("shell.action", {
+          action: t("sidebarManager.dragEntry"),
+          name: labelOf(item, catalog),
+        })}
         {...attributes}
         {...listeners}
       >
@@ -1345,13 +1617,22 @@ function ItemRow({
         className: "text-muted-foreground size-3.5 shrink-0",
         style: item.iconColor ? { color: item.iconColor } : undefined,
       })}
-      <span className="truncate text-sm">{labelOf(item, catalog)}</span>
+      <span title={labelOf(item, catalog)} className="truncate text-sm">
+        {labelOf(item, catalog)}
+      </span>
       <div className="ml-auto flex shrink-0 items-center">
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={t("sidebarManager.edit")}
+          aria-label={t("shell.action", {
+            action: t("sidebarManager.edit"),
+            name: labelOf(item, catalog),
+          })}
+          title={t("shell.action", {
+            action: t("sidebarManager.edit"),
+            name: labelOf(item, catalog),
+          })}
           onClick={onEdit}
         >
           <Pencil />
@@ -1376,6 +1657,8 @@ function DraggableRow({
   return (
     <div
       ref={setNodeRef}
+      id={id}
+      title={label}
       style={{ transform: CSS.Translate.toString(transform) }}
       className={cn(
         "bg-background flex items-center gap-2 rounded-md border border-dashed px-2 py-1.5",

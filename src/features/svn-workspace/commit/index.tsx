@@ -115,6 +115,7 @@ export function CommitPanel() {
   const [mode, setMode] = useState<CommitFilterMode>("all");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [activePath, setActivePath] = useState<string | null>(null);
   const [partial, setPartial] = useState(true);
   const [committing, setCommitting] = useState(false);
   const [resolving, setResolving] = useState(false);
@@ -187,9 +188,14 @@ export function CommitPanel() {
     setMode("all");
     setQuery("");
     setCollapsed(new Set());
+    setActivePath(null);
     setOutput("");
     capturedRef.current = null;
   }, [workspacePath]);
+
+  useEffect(() => {
+    if (activePath && !rows.some((row) => row.path === activePath)) setActivePath(null);
+  }, [rows, activePath]);
 
   const onToggleCollapse = useCallback((path: string) => {
     setCollapsed((prev) => {
@@ -211,10 +217,15 @@ export function CommitPanel() {
   const onActivate = useCallback(
     (row: ChangeTreeRow) => {
       if (row.kind !== "file") return;
+      setActivePath(row.path);
       openDiff({ path: row.path });
     },
     [openDiff]
   );
+
+  const onActiveChange = useCallback((row: ChangeTreeRow) => {
+    setActivePath(row.path);
+  }, []);
 
   const onSelectAll = useCallback(() => {
     if (allVisibleSelected) setSelection(selection.filter((path) => !visiblePaths.has(path)));
@@ -402,7 +413,7 @@ export function CommitPanel() {
           </span>
           <div className="ml-auto flex items-center gap-2">
             <div className="relative">
-              <Search className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -445,7 +456,7 @@ export function CommitPanel() {
                 "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs transition-colors",
                 mode === value
                   ? "border-primary bg-primary/10 text-foreground"
-                  : "bg-muted text-muted-foreground hover:bg-muted/70 border-transparent"
+                  : "bg-muted text-foreground hover:bg-muted/70 border-transparent"
               )}
             >
               <span className="font-semibold tabular-nums">{countMode(entries, value)}</span>
@@ -489,11 +500,11 @@ export function CommitPanel() {
 
       {conflicts.length > 0 ? (
         <div className="border-destructive/30 bg-destructive/5 border-b px-3 py-2">
-          <div className="text-destructive flex items-center gap-1.5 text-xs font-medium">
-            <AlertTriangle className="size-3.5 shrink-0" />
+          <div className="text-foreground flex items-center gap-1.5 text-xs font-medium">
+            <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
             {t("svnWorkspace.commit.conflicts.title", { count: conflicts.length })}
           </div>
-          <p className="text-muted-foreground mt-0.5 text-[11px]">
+          <p className="text-foreground mt-0.5 text-[11px]">
             {t("svnWorkspace.commit.conflicts.hint")}
           </p>
           <div className="mt-1 flex flex-wrap gap-1">
@@ -532,13 +543,14 @@ export function CommitPanel() {
             ref={treeRef}
             rows={rows}
             selectedPaths={selectedSet}
-            activePath={null}
+            activePath={activePath}
             collapsedPaths={collapsed}
             resetKey={`${workspacePath}|${mode}|${query}`}
             ariaLabel={t("svnWorkspace.commit.title")}
             onToggleCollapse={onToggleCollapse}
-            onToggleSelect={(row) => onToggleSelect(row)}
-            onActivate={(row) => onActivate(row)}
+            onToggleSelect={onToggleSelect}
+            onActivate={onActivate}
+            onActiveChange={onActiveChange}
             renderActions={(entry) => (
               <>
                 <Button
@@ -563,7 +575,7 @@ export function CommitPanel() {
                       void discardUnversioned(entry.path);
                     }}
                   >
-                    <Trash2 className="text-destructive size-3" />
+                    <Trash2 className="size-3 text-red-600 dark:text-red-400" />
                   </Button>
                 ) : null}
               </>
@@ -590,7 +602,7 @@ export function CommitPanel() {
             {t("svnWorkspace.commit.partial")}
           </label>
           <span className="text-muted-foreground ml-auto text-[11px] tabular-nums">
-            <span className={cn(draft.length > MESSAGE_LIMIT && "text-destructive")}>
+            <span className={cn(draft.length > MESSAGE_LIMIT && "text-foreground font-semibold")}>
               {draft.length}
             </span>
             {` / ${MESSAGE_LIMIT}`}

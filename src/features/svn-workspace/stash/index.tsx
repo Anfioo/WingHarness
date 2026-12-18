@@ -238,8 +238,8 @@ export function StashPanel() {
               })}
             </div>
           ) : hasChanges ? (
-            <div className="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-1.5 border-b px-3 py-1 text-xs">
-              <AlertTriangle className="size-3.5 shrink-0" />
+            <div className="border-destructive/30 bg-destructive/10 text-foreground flex items-center gap-1.5 border-b px-3 py-1 text-xs">
+              <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
               {t("svnWorkspace.stash.unsupportedChanges")}
             </div>
           ) : null}

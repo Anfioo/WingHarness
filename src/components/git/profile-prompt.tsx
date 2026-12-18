@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useIdentity, type IdentityProfile } from "@/features/git/identity/store";
 
 interface ProfilePromptRequest {
@@ -19,20 +19,29 @@ interface ProfilePromptRequest {
 
 interface ProfilePromptState {
   request: ProfilePromptRequest | null;
+  pending: Promise<IdentityProfile | null> | null;
   ask: (repoName: string) => Promise<IdentityProfile | null>;
   settle: (profile: IdentityProfile | null) => void;
 }
 
 const useProfilePromptStore = create<ProfilePromptState>((set, get) => ({
   request: null,
-  ask: (repoName) =>
-    new Promise<IdentityProfile | null>((resolve) => {
-      get().request?.resolve(null);
+  pending: null,
+  ask: (repoName) => {
+    // A request already waiting owns the dialog: every caller waits on the
+    // same choice instead of replacing it and letting the first action continue.
+    if (get().pending) return get().pending as Promise<IdentityProfile | null>;
+    const promise = new Promise<IdentityProfile | null>((resolve) => {
       set({ request: { repoName, resolve } });
-    }),
+    });
+    set({ pending: promise });
+    return promise;
+  },
   settle: (profile) => {
-    get().request?.resolve(profile);
-    set({ request: null });
+    const request = get().request;
+    if (!request) return;
+    set({ request: null, pending: null });
+    request.resolve(profile);
   },
 }));
 
@@ -48,14 +57,16 @@ export function ProfilePromptHost() {
   const firstRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (request) firstRef.current?.focus();
+    if (!request) return;
+    const frame = requestAnimationFrame(() => firstRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
   }, [request]);
 
   const repoName = request?.repoName ?? "";
 
   return (
     <Dialog open={request !== null} onOpenChange={(open) => !open && settle(null)}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("gitRepo.remote.profile.title", { repo: repoName })}</DialogTitle>
           <DialogDescription>{t("gitRepo.remote.profile.description")}</DialogDescription>

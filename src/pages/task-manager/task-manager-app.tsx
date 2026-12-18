@@ -1,7 +1,8 @@
-import { RefreshCw, Settings } from "lucide-react";
+import { Pause, Play, Settings, TriangleAlert } from "lucide-react";
 import { argusErrorKey } from "@/commands";
 import { ServiceBadge } from "@/components/task-manager/service-badge";
 import { Button } from "@/components/ui/button";
+import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useTaskManager, type TaskManagerTab } from "@/hooks/use-task-manager";
 import { openSettingsSection } from "@/lib/window";
@@ -29,37 +30,41 @@ const TABS: TaskManagerTab[] = [
  */
 export function TaskManagerApp() {
   const { t } = useAppTranslation();
+  useDialogFocusRestore();
   const page = useTaskManager();
   const openTaskManagerSettings = () => {
     void openSettingsSection("taskManager");
   };
+  const showsLiveSnapshot = page.activeTab === "processes" || page.activeTab === "performance";
 
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-1.5">
         <nav className="bg-muted/70 flex flex-wrap items-center gap-0.5 rounded-lg p-0.5">
-          {TABS.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => page.setActiveTab(tab)}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-sm transition-colors",
-                page.activeTab === tab
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {t(`taskManager.tabs.${tab}`)}
-            </button>
-          ))}
+          {TABS.map((tab) => {
+            const active = page.activeTab === tab;
+            return (
+              <button
+                key={tab}
+                id={`task-manager-tab-${tab}`}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                aria-controls={`task-manager-panel-${tab}`}
+                onClick={() => page.setActiveTab(tab)}
+                className={cn(
+                  "focus-visible:outline-foreground relative rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                  active
+                    ? "bg-background text-foreground after:bg-foreground shadow-sm after:absolute after:bottom-0.5 after:left-1/2 after:h-0.5 after:w-4 after:-translate-x-1/2 after:rounded-full"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {t(`taskManager.tabs.${tab}`)}
+              </button>
+            );
+          })}
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           <ServiceBadge service={page.service} onClick={openTaskManagerSettings} />
-          <Button variant="outline" size="sm" onClick={() => void page.refresh()}>
-            <RefreshCw className="size-4" />
-            {t("taskManager.actions.refresh")}
-          </Button>
           <Button variant="outline" size="sm" onClick={openTaskManagerSettings}>
             <Settings className="size-4" />
             {t("taskManager.actions.settings")}
@@ -67,32 +72,88 @@ export function TaskManagerApp() {
         </div>
       </div>
 
+      {page.paused && showsLiveSnapshot && (
+        <div
+          role="status"
+          className="border-border bg-muted/40 text-foreground flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
+        >
+          <span className="flex min-w-0 items-start gap-2">
+            <Pause className="text-muted-foreground mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0">
+              <span className="font-medium">{t("taskManager.paused.title")}</span>{" "}
+              <span className="text-muted-foreground">{t("taskManager.paused.body")}</span>
+            </span>
+          </span>
+          <Button variant="outline" size="sm" onClick={() => page.setPaused(false)}>
+            <Play />
+            {t("taskManager.actions.resume")}
+          </Button>
+        </div>
+      )}
+
       {page.error && (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm"
+          className="border-destructive/40 bg-destructive/5 text-foreground flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"
         >
-          {t(argusErrorKey(page.error.code))}
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 break-words">{t(argusErrorKey(page.error.code))}</span>
         </div>
       )}
 
       <div className="min-h-0 flex-1">
-        <div hidden={page.activeTab !== "processes"} className="h-full">
+        <div
+          id="task-manager-panel-processes"
+          role="region"
+          aria-labelledby="task-manager-tab-processes"
+          hidden={page.activeTab !== "processes"}
+          className="h-full"
+        >
           <ProcessesTab />
         </div>
-        <div hidden={page.activeTab !== "performance"} className="h-full">
+        <div
+          id="task-manager-panel-performance"
+          role="region"
+          aria-labelledby="task-manager-tab-performance"
+          hidden={page.activeTab !== "performance"}
+          className="h-full"
+        >
           <PerformanceTab />
         </div>
-        <div hidden={page.activeTab !== "services"} className="h-full">
+        <div
+          id="task-manager-panel-services"
+          role="region"
+          aria-labelledby="task-manager-tab-services"
+          hidden={page.activeTab !== "services"}
+          className="h-full"
+        >
           <ServicesTab active={page.activeTab === "services"} />
         </div>
-        <div hidden={page.activeTab !== "startup"} className="h-full">
+        <div
+          id="task-manager-panel-startup"
+          role="region"
+          aria-labelledby="task-manager-tab-startup"
+          hidden={page.activeTab !== "startup"}
+          className="h-full"
+        >
           <StartupTab />
         </div>
-        <div hidden={page.activeTab !== "connections"} className="h-full">
+        <div
+          id="task-manager-panel-connections"
+          role="region"
+          aria-labelledby="task-manager-tab-connections"
+          hidden={page.activeTab !== "connections"}
+          className="h-full"
+        >
           <ConnectionsTab />
         </div>
-        <div hidden={page.activeTab !== "history"} className="h-full">
+        <div
+          id="task-manager-panel-history"
+          role="region"
+          aria-labelledby="task-manager-tab-history"
+          hidden={page.activeTab !== "history"}
+          className="h-full"
+        >
           <HistoryTab />
         </div>
       </div>

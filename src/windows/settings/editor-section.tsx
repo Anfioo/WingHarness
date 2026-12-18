@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Editor, type Theme } from "codelet";
 import { Check, Moon, RotateCcw, Sun, Type } from "lucide-react";
 import { FontFamilySelect } from "@/components/font-family-select";
@@ -115,20 +115,22 @@ function ThemePicker({
   const options = themesFor(mode === "dark");
   const Icon = mode === "dark" ? Moon : Sun;
   const selected = options.find((theme) => theme.name === value);
+  const id = useId();
+  const hintId = `${id}-hint`;
 
   return (
     <div className="space-y-2 py-3">
       <div className="flex items-center gap-2">
-        <Icon className="text-muted-foreground size-4" />
-        <label className="text-sm font-medium">
+        <Icon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+        <label htmlFor={id} className="text-sm font-medium">
           {mode === "dark" ? t("editor.darkTheme") : t("editor.lightTheme")}
         </label>
       </div>
-      <p className="text-muted-foreground text-xs">
+      <p id={hintId} className="text-muted-foreground text-xs">
         {mode === "dark" ? t("editor.darkThemeHint") : t("editor.lightThemeHint")}
       </p>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-full">
+        <SelectTrigger id={id} aria-describedby={hintId} className="w-full">
           <SelectValue>
             {selected ? (
               <span className="flex items-center gap-2">
@@ -171,27 +173,61 @@ function NumberField({
   value: number;
   onChange: (n: number) => void;
 }) {
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
+  const [text, setText] = useState(String(value));
+
+  // Follow the stored value when it changes from outside (reset, the other pane).
+  useEffect(() => {
+    setText(String(value));
+  }, [value]);
+
+  const commit = () => {
+    const trimmed = text.trim();
+    const parsed = Number(trimmed);
+    if (trimmed === "" || !Number.isFinite(parsed)) {
+      setText(String(value));
+      return;
+    }
+    const next = Math.min(range.max, Math.max(range.min, parsed));
+    setText(String(next));
+    if (next !== value) onChange(next);
+  };
+
   return (
     <div className="flex items-center justify-between gap-4 py-2.5">
-      <div className="flex-1">
-        <label className="text-sm font-medium">{label}</label>
-        {hint ? <p className="text-muted-foreground mt-0.5 text-xs">{hint}</p> : null}
+      <div className="min-w-0 flex-1">
+        <label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </label>
+        {hint ? (
+          <p id={hintId} className="text-muted-foreground mt-0.5 text-xs">
+            {hint}
+          </p>
+        ) : null}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="grid shrink-0 grid-cols-[6rem_2rem] items-center gap-2">
         <Input
+          id={id}
           type="number"
-          className="w-24"
-          value={value}
+          inputMode="decimal"
+          className="w-full tabular-nums"
+          value={text}
           min={range.min}
           max={range.max}
           step={step}
-          onChange={(event) => {
-            const n = Number(event.target.value);
-            if (!Number.isFinite(n)) return;
-            onChange(Math.min(range.max, Math.max(range.min, n)));
+          aria-describedby={hintId}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setText(String(value));
+            }
           }}
         />
-        {unit ? <span className="text-muted-foreground w-8 text-xs">{unit}</span> : null}
+        <span className="text-muted-foreground text-xs">{unit ?? ""}</span>
       </div>
     </div>
   );
@@ -209,6 +245,13 @@ function NumberField({
 export function EditorSection() {
   const { t } = useAppTranslation();
   const [prefs, setPrefs] = useState<EditorPrefs>(() => loadEditorPrefs());
+  const fontLabelId = useId();
+  const fontSelectId = useId();
+  const fontHintId = `${fontSelectId}-hint`;
+  const lineNumbersId = useId();
+  const lineNumbersHintId = `${lineNumbersId}-hint`;
+  const extensionsId = useId();
+  const extensionsHintId = `${extensionsId}-hint`;
 
   const update = (patch: Partial<EditorPrefs>) => {
     const next = { ...prefs, ...patch };
@@ -251,11 +294,18 @@ export function EditorSection() {
       <div className="space-y-0 divide-y border-t pt-3">
         <div className="py-2.5">
           <div className="flex items-center gap-2">
-            <Type className="text-muted-foreground size-4" />
-            <label className="text-sm font-medium">{t("editor.fontFamily")}</label>
+            <Type aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+            <label id={fontLabelId} htmlFor={fontSelectId} className="text-sm font-medium">
+              {t("editor.fontFamily")}
+            </label>
           </div>
-          <p className="text-muted-foreground mt-0.5 text-xs">{t("editor.fontFamilyHint")}</p>
+          <p id={fontHintId} className="text-muted-foreground mt-0.5 text-xs">
+            {t("editor.fontFamilyHint")}
+          </p>
           <FontFamilySelect
+            id={fontSelectId}
+            aria-labelledby={fontLabelId}
+            aria-describedby={fontHintId}
             className="mt-1.5"
             value={prefs.fontFamily}
             onChange={(fontFamily) => update({ fontFamily })}
@@ -281,32 +331,44 @@ export function EditorSection() {
           onChange={(lineHeight) => update({ lineHeight })}
         />
 
-        <div className="flex items-center justify-between py-2.5">
-          <div className="flex-1">
-            <label className="text-sm font-medium">{t("editor.lineNumbers")}</label>
-            <p className="text-muted-foreground mt-0.5 text-xs">{t("editor.lineNumbersHint")}</p>
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <div className="min-w-0 flex-1">
+            <label htmlFor={lineNumbersId} className="text-sm font-medium">
+              {t("editor.lineNumbers")}
+            </label>
+            <p id={lineNumbersHintId} className="text-muted-foreground mt-0.5 text-xs">
+              {t("editor.lineNumbersHint")}
+            </p>
           </div>
           <input
+            id={lineNumbersId}
             type="checkbox"
             checked={prefs.lineNumbers}
+            aria-describedby={lineNumbersHintId}
             onChange={(event) => update({ lineNumbers: event.target.checked })}
-            className="accent-primary size-4"
+            className="accent-primary focus-visible:outline-foreground size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2"
           />
         </div>
       </div>
 
       {/* Views */}
       <div className="space-y-0 divide-y border-t pt-3">
-        <div className="flex items-center justify-between py-2.5">
-          <div className="flex-1">
-            <label className="text-sm font-medium">{t("editor.extensionsView")}</label>
-            <p className="text-muted-foreground mt-0.5 text-xs">{t("editor.extensionsViewHint")}</p>
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <div className="min-w-0 flex-1">
+            <label htmlFor={extensionsId} className="text-sm font-medium">
+              {t("editor.extensionsView")}
+            </label>
+            <p id={extensionsHintId} className="text-muted-foreground mt-0.5 text-xs">
+              {t("editor.extensionsViewHint")}
+            </p>
           </div>
           <input
+            id={extensionsId}
             type="checkbox"
             checked={prefs.extensionsView}
+            aria-describedby={extensionsHintId}
             onChange={(event) => update({ extensionsView: event.target.checked })}
-            className="accent-primary size-4"
+            className="accent-primary focus-visible:outline-foreground size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2"
           />
         </div>
       </div>
@@ -314,7 +376,7 @@ export function EditorSection() {
       {/* Preview */}
       <div className="space-y-2 border-t pt-3">
         <p className="text-sm font-medium">{t("editor.preview")}</p>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {lightTheme && (
             <div className="space-y-1.5">
               <span className="text-muted-foreground flex items-center gap-1.5 text-xs">

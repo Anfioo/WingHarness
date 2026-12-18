@@ -72,7 +72,7 @@ export function SettingRow({ item, pendingTarget, busy, onToggle }: SettingRowPr
     >
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-sm font-medium">{name}</span>
+          <span className="text-sm font-medium break-words">{name}</span>
           <Badge variant={riskBadgeVariant(item.riskLevel)} className="text-[10px]">
             {t(`systools.optimize.risk.${item.riskLevel}`)}
           </Badge>

@@ -12,6 +12,7 @@ import {
   lineBg,
   pairHunkLines,
   prepareLineStates,
+  SearchMarks,
   wrapUnavailable,
   type SearchRanges,
 } from "./diff-shared";
@@ -29,17 +30,6 @@ interface HunkProps {
   actions?: React.ReactNode;
   search?: SearchRanges;
   wrap?: boolean;
-}
-
-function searchTint(line: DiffLine | null, search?: SearchRanges): React.CSSProperties | undefined {
-  const ranges = line ? search?.get(line) : undefined;
-  if (!ranges || ranges.length === 0) return undefined;
-  const current = ranges.some((range) => range.current);
-  return { backgroundColor: `hsl(var(--primary) / ${current ? 0.28 : 0.14})` };
-}
-
-function isCurrent(line: DiffLine | null, search?: SearchRanges): true | undefined {
-  return line && search?.get(line)?.some((range) => range.current) ? true : undefined;
 }
 
 function HunkHeader({ hunk, actions }: { hunk: DiffHunk; actions?: React.ReactNode }) {
@@ -76,16 +66,11 @@ function WrappedInlineHunk({
     <div>
       <HunkHeader hunk={hunk} actions={actions} />
       {hunk.lines.map((line, i) => (
-        <div
-          key={i}
-          className={cn("flex", lineBg(line.kind))}
-          style={searchTint(line, search)}
-          data-search-current={isCurrent(line, search)}
-        >
-          <span className="border-border text-faint w-10 shrink-0 border-r pr-1.5 text-right font-mono text-[10px] leading-5 select-none">
+        <div key={i} className={cn("flex", lineBg(line.kind))}>
+          <span className="border-border text-muted-foreground w-10 shrink-0 border-r pr-1.5 text-right font-mono text-[10px] leading-5 select-none">
             {gutter(line.oldLineNo)}
           </span>
-          <span className="border-border text-faint w-10 shrink-0 border-r pr-1.5 text-right font-mono text-[10px] leading-5 select-none">
+          <span className="border-border text-muted-foreground w-10 shrink-0 border-r pr-1.5 text-right font-mono text-[10px] leading-5 select-none">
             {gutter(line.newLineNo)}
           </span>
           <span
@@ -97,7 +82,7 @@ function WrappedInlineHunk({
           >
             {line.kind === "addition" ? "+" : line.kind === "deletion" ? "−" : ""}
           </span>
-          <div className="min-w-0 flex-1 px-1">
+          <SearchMarks line={line} search={search} className="min-w-0 flex-1 px-1">
             <CodeLine
               line={line}
               pair={counterpart.get(line)}
@@ -106,7 +91,7 @@ function WrappedInlineHunk({
               side={line.kind === "deletion" ? "old" : "new"}
               wrap={wrap}
             />
-          </div>
+          </SearchMarks>
         </div>
       ))}
     </div>
@@ -127,13 +112,11 @@ function WrappedSplitHunk({ hunk, language, useWordDiff, actions, search }: Hunk
                 ? lineBg(pair.left.kind === "context" ? "context" : "deletion")
                 : "bg-muted/40"
             )}
-            style={searchTint(pair.left, search)}
-            data-search-current={isCurrent(pair.left, search)}
           >
-            <span className="border-border text-faint w-10 shrink-0 border-r pr-1.5 text-right font-mono text-[10px] leading-5 select-none">
+            <span className="border-border text-muted-foreground w-10 shrink-0 border-r pr-1.5 text-right font-mono text-[10px] leading-5 select-none">
               {pair.left ? gutter(pair.left.oldLineNo) : ""}
             </span>
-            <div className="min-w-0 flex-1 px-1.5">
+            <SearchMarks line={pair.left} search={search} className="min-w-0 flex-1 px-1.5">
               {pair.left ? (
                 <CodeLine
                   line={pair.left}
@@ -148,7 +131,7 @@ function WrappedSplitHunk({ hunk, language, useWordDiff, actions, search }: Hunk
                   {"​"}
                 </span>
               )}
-            </div>
+            </SearchMarks>
           </div>
           <div
             className={cn(
@@ -157,13 +140,11 @@ function WrappedSplitHunk({ hunk, language, useWordDiff, actions, search }: Hunk
                 ? lineBg(pair.right.kind === "context" ? "context" : "addition")
                 : "bg-muted/40"
             )}
-            style={searchTint(pair.right, search)}
-            data-search-current={isCurrent(pair.right, search)}
           >
-            <span className="border-border text-faint w-10 shrink-0 border-r pr-1.5 text-right font-mono text-[10px] leading-5 select-none">
+            <span className="border-border text-muted-foreground w-10 shrink-0 border-r pr-1.5 text-right font-mono text-[10px] leading-5 select-none">
               {pair.right ? gutter(pair.right.newLineNo) : ""}
             </span>
-            <div className="min-w-0 flex-1 px-1.5">
+            <SearchMarks line={pair.right} search={search} className="min-w-0 flex-1 px-1.5">
               {pair.right ? (
                 <CodeLine
                   line={pair.right}
@@ -178,7 +159,7 @@ function WrappedSplitHunk({ hunk, language, useWordDiff, actions, search }: Hunk
                   {"​"}
                 </span>
               )}
-            </div>
+            </SearchMarks>
           </div>
         </div>
       ))}
@@ -209,7 +190,7 @@ function ImageDiff({ diff }: { diff: FileDiff }) {
           src={oldSrc ? src(oldSrc) : ""}
           alt={t("gitRepo.diff.image.before")}
         />
-        <figcaption className="text-destructive mt-2 text-[11px] font-medium">
+        <figcaption className="text-foreground mt-2 text-[11px] font-medium">
           {t("gitRepo.diff.image.before")}
         </figcaption>
       </figure>

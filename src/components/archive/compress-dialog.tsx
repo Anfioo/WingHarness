@@ -3,9 +3,9 @@
 // dialog disables Submit for every shape it already knows 7-Zip will refuse,
 // so the reason is visible before the task reaches the queue.
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { open as pickPath, save as savePath } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, FolderPlus, Plus, X } from "lucide-react";
+import { FolderOpen, FolderPlus, Plus, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { archiveErrorKey, type ArchiveCompressRequest } from "@/commands";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -90,6 +90,11 @@ function joinPath(dir: string, name: string): string {
   return `${dir.replace(/[\\/]+$/, "")}${separator}${name}`;
 }
 
+/** The trailing segment of a source path, used to name its remove button. */
+function baseName(path: string): string {
+  return splitPath(path).name || path;
+}
+
 /**
  * The same name the engine derives: the first input's file name plus the
  * format's suffix, or `archive.<suffix>` for several inputs.
@@ -102,6 +107,15 @@ function derivedOutput(sources: string[], format: CompressFormat): string {
   return joinPath(dir, file);
 }
 
+function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+      <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0 break-words">{children}</span>
+    </p>
+  );
+}
+
 export function ArchiveCompressDialog() {
   const { compressOpen, closeCompress } = useArchiveUi();
 
@@ -112,7 +126,7 @@ export function ArchiveCompressDialog() {
         if (!open) closeCompress();
       }}
     >
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="flex max-h-[85vh] flex-col gap-4 overflow-hidden sm:max-w-lg">
         <CompressForm />
       </DialogContent>
     </Dialog>
@@ -138,14 +152,22 @@ function CompressForm() {
   // `null` shows the derived path; typing or browsing pins an explicit one.
   const [outputDraft, setOutputDraft] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const initialized = useRef(false);
 
   const formatId = useId();
+  const formatHelpId = useId();
+  const formatErrorId = useId();
   const levelId = useId();
   const threadsId = useId();
   const passwordId = useId();
+  const passwordHintId = useId();
   const confirmId = useId();
+  const confirmErrorId = useId();
   const outputId = useId();
+  const outputHelpId = useId();
+  const outputErrorId = useId();
+  const submitErrorId = useId();
 
   // The settings document may still be loading when the dialog opens; adopt
   // its defaults once, unless the user already touched them.
@@ -165,29 +187,17 @@ function CompressForm() {
   const streamMulti = stream && sources.length > 1;
   const compound = COMPOUND_SUFFIXES.some((suffix) => lowerOutput.endsWith(suffix));
   const suffixOk = trimmedOutput === "" || lowerOutput.endsWith(FORMAT_SUFFIX[format]);
-  const passwordUnsupported = !acceptsPassword(format) && password.length > 0;
   const passwordMismatch = acceptsPassword(format) && password.length > 0 && password !== confirm;
 
-  const problem = compound
-    ? `${t("archive.compress.output")}: ${COMPOUND_SUFFIXES.join(" ")}`
+  const formatError = streamMulti ? t("archive.compress.streamSingle") : null;
+  const outputError = compound
+    ? t("archive.compress.outputCompound", { suffixes: COMPOUND_SUFFIXES.join(", ") })
     : !suffixOk
-      ? `${t("archive.compress.output")}: ${FORMAT_SUFFIX[format]}`
-      : streamMulti
-        ? t("archive.errors.invalid-input")
-        : passwordUnsupported
-          ? t("archive.compress.passwordUnsupported")
-          : passwordMismatch
-            ? t("archive.compress.passwordMismatch")
-            : null;
+      ? t("archive.compress.outputExpected", { suffix: FORMAT_SUFFIX[format] })
+      : null;
 
   const canSubmit =
-    sources.length > 0 &&
-    !streamMulti &&
-    !compound &&
-    suffixOk &&
-    !passwordUnsupported &&
-    !passwordMismatch &&
-    !submitting;
+    sources.length > 0 && !streamMulti && !compound && suffixOk && !passwordMismatch && !submitting;
 
   const addPaths = (paths: string[]) => {
     if (paths.length === 0) return;
@@ -263,12 +273,13 @@ function CompressForm() {
         threads.trim() === "" ? null : clampField(threads, MIN_THREADS, MIN_THREADS, MAX_THREADS),
     };
     setSubmitting(true);
+    setSubmitError(null);
     try {
       await enqueueCompress(sources, request);
       closeCompress();
       toast.success(t("archive.toast.added", { count: 1 }));
     } catch (failure) {
-      toast.error(t(archiveErrorKey(failure)));
+      setSubmitError(t(archiveErrorKey(failure)));
     } finally {
       setSubmitting(false);
     }
@@ -276,155 +287,178 @@ function CompressForm() {
 
   return (
     <form
-      className="grid gap-4"
+      className="flex min-h-0 flex-1 flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <DialogHeader>
+      <DialogHeader className="shrink-0">
         <DialogTitle>{t("archive.compress.title")}</DialogTitle>
       </DialogHeader>
 
-      <div className="space-y-2">
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => void addFiles()}>
-            <Plus />
-            {t("archive.compress.addFiles")}
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => void addFolder()}>
-            <FolderPlus />
-            {t("archive.compress.addFolder")}
-          </Button>
-        </div>
-        {sources.length > 0 && (
-          <ul className="max-h-32 space-y-1 overflow-y-auto rounded-md border p-2">
-            {sources.map((path, index) => (
-              <li key={`${path}-${index}`} className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>
-                  {path}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t("archive.tasks.remove")}
-                  onClick={() => removeSource(index)}
-                >
-                  <X />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1.5">
-          <Label htmlFor={formatId}>{t("archive.compress.format")}</Label>
-          <Select value={format} onValueChange={changeFormat}>
-            <SelectTrigger id={formatId} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {FORMATS.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {t(`archive.compress.formats.${FORMAT_LABEL_KEY[value]}`)}
-                </SelectItem>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => void addFiles()}>
+              <Plus />
+              {t("archive.compress.addFiles")}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => void addFolder()}>
+              <FolderPlus />
+              {t("archive.compress.addFolder")}
+            </Button>
+          </div>
+          {sources.length === 0 ? (
+            <p className="text-muted-foreground text-xs">{t("archive.compress.noSources")}</p>
+          ) : (
+            <ul className="space-y-0.5 rounded-md border p-1.5">
+              {sources.map((path, index) => (
+                <li key={`${path}-${index}`} className="flex min-w-0 items-center gap-1.5">
+                  <span className="min-w-0 flex-1 truncate font-mono text-xs" title={path}>
+                    {path}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t("archive.compress.removeSource", { name: baseName(path) })}
+                    onClick={() => removeSource(index)}
+                  >
+                    <X />
+                  </Button>
+                </li>
               ))}
-            </SelectContent>
-          </Select>
+            </ul>
+          )}
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={levelId}>{t("archive.compress.level")}</Label>
-          <Input
-            id={levelId}
-            type="number"
-            inputMode="numeric"
-            min={MIN_LEVEL}
-            max={MAX_LEVEL}
-            value={level}
-            onChange={(event) => setLevel(event.target.value)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={threadsId}>{t("archive.compress.threads")}</Label>
-          <Input
-            id={threadsId}
-            type="number"
-            inputMode="numeric"
-            min={MIN_THREADS}
-            max={MAX_THREADS}
-            value={threads}
-            placeholder={t("archive.compress.threadsHint")}
-            onChange={(event) => setThreads(event.target.value)}
-          />
-        </div>
-      </div>
 
-      {acceptsPassword(format) && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           <div className="space-y-1.5">
-            <Label htmlFor={passwordId}>{t("archive.compress.password")}</Label>
+            <Label htmlFor={formatId}>{t("archive.compress.format")}</Label>
+            <Select value={format} onValueChange={changeFormat}>
+              <SelectTrigger
+                id={formatId}
+                className="w-full"
+                aria-invalid={formatError ? true : undefined}
+                aria-describedby={formatError ? `${formatHelpId} ${formatErrorId}` : formatHelpId}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {FORMATS.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {t(`archive.compress.formats.${FORMAT_LABEL_KEY[value]}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p id={formatHelpId} className="text-muted-foreground text-xs">
+              {t("archive.compress.formatHint")}
+            </p>
+            {formatError && <FieldError id={formatErrorId}>{formatError}</FieldError>}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={levelId}>{t("archive.compress.level")}</Label>
             <Input
-              id={passwordId}
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              id={levelId}
+              type="number"
+              inputMode="numeric"
+              min={MIN_LEVEL}
+              max={MAX_LEVEL}
+              value={level}
+              onChange={(event) => setLevel(event.target.value)}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor={confirmId}>{t("archive.compress.confirmPassword")}</Label>
+            <Label htmlFor={threadsId}>{t("archive.compress.threads")}</Label>
             <Input
-              id={confirmId}
-              type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
+              id={threadsId}
+              type="number"
+              inputMode="numeric"
+              min={MIN_THREADS}
+              max={MAX_THREADS}
+              value={threads}
+              placeholder={t("archive.compress.threadsHint")}
+              onChange={(event) => setThreads(event.target.value)}
             />
           </div>
-          <p className="text-muted-foreground text-xs sm:col-span-2">
-            {t("archive.compress.passwordHint")}
+        </div>
+
+        {acceptsPassword(format) && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor={passwordId}>{t("archive.compress.password")}</Label>
+              <Input
+                id={passwordId}
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                aria-describedby={passwordHintId}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={confirmId}>{t("archive.compress.confirmPassword")}</Label>
+              <Input
+                id={confirmId}
+                type="password"
+                autoComplete="new-password"
+                value={confirm}
+                aria-invalid={passwordMismatch ? true : undefined}
+                aria-describedby={passwordMismatch ? confirmErrorId : undefined}
+                onChange={(event) => setConfirm(event.target.value)}
+              />
+              {passwordMismatch && (
+                <FieldError id={confirmErrorId}>
+                  {t("archive.compress.passwordMismatch")}
+                </FieldError>
+              )}
+            </div>
+            <p id={passwordHintId} className="text-muted-foreground text-xs sm:col-span-2">
+              {t("archive.compress.passwordHint")}
+            </p>
+          </div>
+        )}
+
+        <div className="space-y-1.5">
+          <Label htmlFor={outputId}>{t("archive.compress.output")}</Label>
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
+            <Input
+              id={outputId}
+              value={output}
+              aria-invalid={outputError ? true : undefined}
+              aria-describedby={outputError ? `${outputHelpId} ${outputErrorId}` : outputHelpId}
+              onChange={(event) =>
+                setOutputDraft(event.target.value.trim() === "" ? null : event.target.value)
+              }
+              className="min-w-0 flex-1 font-mono text-xs"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => void browseOutput()}
+            >
+              <FolderOpen />
+              {t("archive.settings.browse")}
+            </Button>
+          </div>
+          <p id={outputHelpId} className="text-muted-foreground text-xs">
+            {t("archive.compress.outputHint", { suffix: FORMAT_SUFFIX[format] })}
           </p>
-        </div>
-      )}
-
-      <div className="space-y-1.5">
-        <Label htmlFor={outputId}>{t("archive.compress.output")}</Label>
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
-          <Input
-            id={outputId}
-            value={output}
-            onChange={(event) =>
-              setOutputDraft(event.target.value.trim() === "" ? null : event.target.value)
-            }
-            className="min-w-0 flex-1 font-mono text-xs"
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="shrink-0"
-            onClick={() => void browseOutput()}
-          >
-            <FolderOpen />
-            {t("archive.settings.browse")}
-          </Button>
+          {outputError && <FieldError id={outputErrorId}>{outputError}</FieldError>}
         </div>
       </div>
 
-      {problem && (
-        <p className="text-destructive text-xs" role="alert">
-          {problem}
-        </p>
-      )}
+      {submitError && <FieldError id={submitErrorId}>{submitError}</FieldError>}
 
-      <DialogFooter>
+      <DialogFooter className="shrink-0">
         <Button type="button" variant="outline" onClick={closeCompress}>
           {t("archive.tasks.cancel")}
         </Button>
         <Button type="submit" disabled={!canSubmit}>
-          {t("archive.compress.submit")}
+          {submitting ? t("archive.compress.submitting") : t("archive.compress.submit")}
         </Button>
       </DialogFooter>
     </form>

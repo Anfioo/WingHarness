@@ -94,7 +94,7 @@ export function RepoQuickOpen() {
         value={search}
         onValueChange={setSearch}
         placeholder={t("gitRepo.extras.quickOpen.placeholder")}
-        className="border-border placeholder:text-muted-foreground w-full border-b bg-transparent px-4 py-3 text-sm outline-none"
+        className="border-border placeholder:text-muted-foreground focus-visible:outline-foreground w-full border-b bg-transparent px-4 py-3 text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       />
       <Command.List className="max-h-96 overflow-y-auto p-1.5">
         <Command.Empty className="text-muted-foreground px-3 py-6 text-center text-sm">
@@ -114,7 +114,7 @@ export function RepoQuickOpen() {
             >
               <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
                 {gone ? (
-                  <AlertTriangle className="text-destructive size-4" />
+                  <AlertTriangle className="size-4 text-red-600 dark:text-red-400" />
                 ) : (
                   <FolderGit2 className="size-4" />
                 )}
@@ -129,18 +129,18 @@ export function RepoQuickOpen() {
                 >
                   {repo.name}
                 </span>
-                <span className="text-muted-foreground/70 block truncate font-mono text-[11px]">
+                <span className="text-muted-foreground block truncate font-mono text-[11px]">
                   {parentOf(repo.path)}
                 </span>
               </span>
               {gone ? (
-                <span className="text-destructive flex items-center gap-1 text-xs">
-                  <AlertTriangle className="size-3.5" />
+                <span className="text-foreground flex items-center gap-1 text-xs">
+                  <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
                   {t("gitRepo.extras.quickOpen.folderMissing")}
                 </span>
               ) : (
                 isCurrent && (
-                  <span className="text-muted-foreground/70 text-xs">
+                  <span className="text-muted-foreground text-xs">
                     {t("gitRepo.extras.quickOpen.current")}
                   </span>
                 )
@@ -149,7 +149,7 @@ export function RepoQuickOpen() {
           );
         })}
       </Command.List>
-      <footer className="border-border text-muted-foreground/70 flex items-center justify-between gap-2 border-t px-3 py-2 text-[11px]">
+      <footer className="border-border text-muted-foreground flex items-center justify-between gap-2 border-t px-3 py-2 text-[11px]">
         <span className="flex items-center gap-3">
           <span>{t("gitRepo.extras.quickOpen.hintMove")}</span>
           <span>{t("gitRepo.extras.quickOpen.hintOpen")}</span>

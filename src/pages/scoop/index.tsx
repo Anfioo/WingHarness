@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { AlertTriangle } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { ScoopBucketsPanel } from "@/components/scoop/buckets-panel";
 import { ScoopDetailSheet } from "@/components/scoop/detail-sheet";
@@ -27,8 +28,8 @@ function ScoopLoadingScreen() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex shrink-0 items-center gap-1">
-        {[0, 1, 2, 3, 4].map((tab) => (
-          <Skeleton key={tab} className="h-8 w-24 rounded-md" />
+        {[0, 1, 2, 3, 4, 5].map((tab) => (
+          <Skeleton key={tab} className="h-8 min-w-0 flex-1 rounded-md sm:w-24 sm:flex-none" />
         ))}
       </div>
 
@@ -68,8 +69,23 @@ export default function ScoopPage() {
   const page = useScoopPage();
   // The install folder says "installed" long before the catalog is read, so the
   // badge and the loading screen never claim "not installed" about an install
-  // that is there. `status` overrules it as soon as it arrives.
-  const installed = page.status?.installed ?? page.quickInstalled ?? false;
+  // that is there. `status` overrules it as soon as it arrives; until either
+  // probe answers, the header stays neutral instead of guessing "missing".
+  const installed = page.status
+    ? page.status.installed
+    : page.quickInstalled === true
+      ? true
+      : null;
+  const badgeVariant =
+    installed === true ? "default" : installed === false ? "secondary" : "outline";
+  const badgeLabel =
+    installed === true
+      ? t("scoop.status.installed")
+      : installed === false
+        ? t("scoop.status.missing")
+        : page.loading
+          ? t("scoop.status.checking")
+          : t("scoop.status.unknown");
   // `install` is not a tab in the list: it is the pre-install screen that
   // replaces the whole `Tabs` while there is nothing on disk.
   const [tab, setTab] = useState<ScoopTab | "install">(
@@ -112,10 +128,10 @@ export default function ScoopPage() {
             <p className="text-muted-foreground text-sm">{t("scoop.subtitle")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={installed ? "default" : "secondary"}>
-              {installed ? t("scoop.status.installed") : t("scoop.status.missing")}
+            <Badge variant={badgeVariant} role="status">
+              {badgeLabel}
             </Badge>
-            {installed && page.status?.version && (
+            {installed === true && page.status?.version && (
               <Badge variant="outline" className="font-mono">
                 {page.status.version}
               </Badge>
@@ -126,9 +142,21 @@ export default function ScoopPage() {
         {page.statusError && (
           <div
             role="alert"
-            className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm"
+            className="border-destructive/40 bg-destructive/5 text-foreground flex flex-wrap items-start gap-2 rounded-lg border px-3 py-2 text-sm"
           >
-            {t("scoop.error.status")} {page.statusError}
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+            <span className="min-w-0 flex-1 break-words">
+              {page.status ? t("scoop.error.statusStale") : t("scoop.error.status")}{" "}
+              <span className="break-all">{page.statusError}</span>
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page.loading}
+              onClick={() => void page.refresh()}
+            >
+              {t("scoop.common.retry")}
+            </Button>
           </div>
         )}
 
@@ -143,6 +171,12 @@ export default function ScoopPage() {
 
         {page.loading && !page.status ? (
           <ScoopLoadingScreen />
+        ) : !page.status ? (
+          page.statusError ? null : (
+            <div className="min-h-0 flex-1 overflow-auto">
+              <ScoopInstallPanel page={page} />
+            </div>
+          )
         ) : !installed ? (
           <div className="min-h-0 flex-1 overflow-auto">
             <ScoopInstallPanel page={page} />

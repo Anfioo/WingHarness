@@ -1,8 +1,8 @@
 // The connections tab: TCP/UDP endpoints with their owning process, the
 // filter and search bar, and the reset behind "Close connection".
 
-import { useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, StarOff } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AlertCircle, StarOff, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { argusErrorKey, isArgusError, type Connection, type ProcessRow } from "@/commands";
 import {
@@ -21,16 +21,33 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useTaskManager } from "@/hooks/use-task-manager";
 import { useTaskManagerConnections } from "@/hooks/use-task-manager-connections";
 import { processLabel } from "@/lib/task-manager/process-identity";
-import { ConnectionsTable } from "@/components/task-manager/connections-table";
+import {
+  ConnectionsTable,
+  type ConnectionsTableHandle,
+} from "@/components/task-manager/connections-table";
 import { ConnectionsToolbar } from "@/components/task-manager/connections-toolbar";
+import { connectionKey } from "@/hooks/use-task-manager-connections";
+import { openSettingsSection } from "@/lib/window";
 
-type PendingKill = { pid: number; createTime: number; name: string };
+type PendingKill = { pid: number; createTime: number; name: string; rowKey: string };
 
 export function ConnectionsTab() {
   const { t } = useAppTranslation();
   const page = useTaskManager();
   const manager = useTaskManagerConnections(page.activeTab === "connections");
   const [pendingKill, setPendingKill] = useState<PendingKill | null>(null);
+  const tableRef = useRef<ConnectionsTableHandle>(null);
+  const emptyPinnedRef = useRef<HTMLButtonElement>(null);
+  const previousPinnedSize = useRef(manager.pinnedPorts.size);
+
+  // Removing the last favorite leaves the empty state; keep focus on its action.
+  useEffect(() => {
+    const previous = previousPinnedSize.current;
+    if (previous > 0 && manager.pinnedPorts.size === 0 && manager.filter === "pinned") {
+      emptyPinnedRef.current?.focus();
+    }
+    previousPinnedSize.current = manager.pinnedPorts.size;
+  }, [manager.pinnedPorts, manager.filter]);
 
   // The page hook reports a failed kill through `error` rather than rejecting,
   // so the toast helper reads the newest value after the state update lands.
@@ -52,6 +69,7 @@ export function ConnectionsTab() {
       pid: connection.pid,
       createTime: process.createTime,
       name: processLabel(process),
+      rowKey: connectionKey(connection),
     });
   };
 
@@ -93,9 +111,10 @@ export function ConnectionsTab() {
       {errorMessage && manager.connections.length > 0 && (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm"
+          className="border-destructive/40 bg-destructive/5 text-foreground flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"
         >
-          {errorMessage}
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 break-words">{errorMessage}</span>
         </div>
       )}
 
@@ -111,18 +130,27 @@ export function ConnectionsTab() {
         </div>
       ) : errorMessage && manager.connections.length === 0 ? (
         <div className="border-border bg-card flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border text-center">
-          <AlertCircle className="text-destructive size-6" />
+          <AlertCircle className="size-6" />
           <p className="text-sm font-medium">{errorMessage}</p>
           <Button variant="outline" size="sm" onClick={() => void manager.load()}>
             {t("taskManager.actions.refresh")}
           </Button>
         </div>
       ) : manager.filter === "pinned" && manager.pinnedPorts.size === 0 ? (
-        <div className="border-border bg-card flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border text-center">
+        <div className="border-border bg-card flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border px-6 text-center">
           <StarOff className="text-muted-foreground size-6" />
-          <p className="text-muted-foreground text-sm">
-            {t("taskManager.connections.empty.pinned")}
+          <p className="text-sm font-medium">{t("taskManager.connections.empty.pinned")}</p>
+          <p className="text-muted-foreground max-w-md text-xs">
+            {t("taskManager.connections.empty.pinnedHint")}
           </p>
+          <Button
+            ref={emptyPinnedRef}
+            variant="outline"
+            size="sm"
+            onClick={() => void openSettingsSection("taskManager")}
+          >
+            {t("taskManager.connections.empty.openSettings")}
+          </Button>
         </div>
       ) : manager.rows.length === 0 ? (
         <div className="border-border bg-card flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border text-center">
@@ -146,6 +174,7 @@ export function ConnectionsTab() {
         </div>
       ) : (
         <ConnectionsTable
+          ref={tableRef}
           rows={manager.rows}
           processes={manager.processes}
           serviceReady={manager.serviceReady}
@@ -160,13 +189,22 @@ export function ConnectionsTab() {
       <AlertDialog
         open={pendingKill !== null}
         onOpenChange={(open) => {
-          if (!open) setPendingKill(null);
+          if (!open) {
+            const key = pendingKill?.rowKey;
+            setPendingKill(null);
+            requestAnimationFrame(() => {
+              if (key) tableRef.current?.focusRow(key);
+              else tableRef.current?.focusActive();
+            });
+          }
         }}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("taskManager.confirm.killTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
+        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
+          <AlertDialogHeader className="min-h-0 overflow-y-auto">
+            <AlertDialogTitle className="break-words">
+              {t("taskManager.confirm.killTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="[overflow-wrap:anywhere] break-words">
               {pendingKill
                 ? t("taskManager.confirm.killBody", {
                     name: pendingKill.name,

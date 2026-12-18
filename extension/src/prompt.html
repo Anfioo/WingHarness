@@ -15,10 +15,21 @@
         <h1 data-i18n="promptTitle">WingHarness isn't running</h1>
       </div>
       <p class="muted" data-i18n="promptBody">Start WingHarness, then send it this download.</p>
-      <div class="file" id="file" data-i18n="promptFallbackFile">this download</div>
+      <details class="file-details" id="file">
+        <summary>
+          <span class="file-name" id="file-name"></span>
+          <span class="file-toggle">
+            <span class="file-expand" data-i18n="promptShowFullName">Show full name</span>
+            <span class="file-collapse" data-i18n="promptHideFullName">Hide full name</span>
+          </span>
+        </summary>
+        <p class="file-full" id="file-full"></p>
+      </details>
       <div class="actions">
-        <button id="cancel" class="btn secondary" data-i18n="promptNotNow">Not now</button>
-        <button id="retry" class="btn" data-i18n="promptRetry">I started it</button>
+        <button id="cancel" type="button" class="btn secondary" data-i18n="promptNotNow">
+          Not now
+        </button>
+        <button id="retry" type="button" class="btn" data-i18n="promptRetry">I started it</button>
       </div>
     </div>
     <script src="i18n.js"></script>

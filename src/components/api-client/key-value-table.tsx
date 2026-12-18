@@ -71,7 +71,7 @@ export function KeyValueTable({
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
       <div
-        className="text-muted-foreground grid items-center gap-x-2 border-b px-1 pb-1.5 text-[10px] font-semibold tracking-wide uppercase"
+        className="text-muted-foreground grid items-center gap-x-2 border-b px-1 pb-1.5 text-xs font-medium"
         style={{ gridTemplateColumns: columns }}
       >
         <span aria-hidden />
@@ -102,7 +102,7 @@ export function KeyValueTable({
             disabled={disabled}
             spellCheck={false}
             placeholder={keyLabel}
-            aria-label={keyLabel}
+            aria-label={t("rowLabel", { column: keyLabel, row: index + 1 })}
             className="h-8 text-xs"
             onChange={(event) => updateRow(index, { key: event.target.value })}
           />
@@ -111,7 +111,7 @@ export function KeyValueTable({
             disabled={disabled}
             spellCheck={false}
             placeholder={valueLabel}
-            aria-label={valueLabel}
+            aria-label={t("rowLabel", { column: valueLabel, row: index + 1 })}
             className="h-8 text-xs"
             onChange={(event) => updateRow(index, { value: event.target.value })}
           />
@@ -154,7 +154,7 @@ export function KeyValueTable({
           disabled={disabled}
           spellCheck={false}
           placeholder={keyLabel}
-          aria-label={t("add")}
+          aria-label={t("draftLabel", { column: keyLabel })}
           className="h-8 text-xs"
           onChange={(event) => setDraftKey(event.target.value)}
         />
@@ -163,7 +163,7 @@ export function KeyValueTable({
           disabled={disabled}
           spellCheck={false}
           placeholder={valueLabel}
-          aria-label={t("add")}
+          aria-label={t("draftLabel", { column: valueLabel })}
           className="h-8 text-xs"
           onChange={(event) => setDraftValue(event.target.value)}
         />

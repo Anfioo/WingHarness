@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { open as openDirectory } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
@@ -9,14 +9,14 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
-import { pathsExist, svnCheckout, svnWorkspaceRemember } from "@/commands";
+import { svnCheckout, svnWorkspaceRemember } from "@/commands";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { confirmDialog } from "@/components/confirm";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { openSvnWorkspaceWindow } from "@/lib/svn-windows";
 import { cn } from "@/lib/utils";
+import { confirmCheckout, probeCheckoutTarget, validateCheckoutDraft } from "./validation";
 
 /** Last path segment of a URL or directory, used for the destination preview. */
 function baseName(value: string) {
@@ -27,15 +27,14 @@ function baseName(value: string) {
   return parts[parts.length - 1] || value;
 }
 
-/** A permissive SVN URL check: an absolute path or one of the known schemes. */
-function isLikelyRepositoryUrl(url: string): boolean {
-  const value = url.trim();
-  if (!value) return false;
-  if (/^(https?|svn|svn\+ssh|file):\/\//i.test(value)) return true;
-  // A local repository path (e.g. C:\repo or /srv/repo) is also valid for svn.
-  if (/^[A-Za-z]:[\\/]/.test(value) || value.startsWith("/") || value.startsWith("\\\\"))
-    return true;
-  return false;
+function FieldError({ id, message }: { id: string; message: string | null }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="text-foreground flex items-start gap-1 text-[11px] leading-snug">
+      <AlertTriangle className="mt-0.5 size-3 shrink-0 text-red-600 dark:text-red-400" />
+      <span className="min-w-0 [overflow-wrap:anywhere] break-words">{message}</span>
+    </p>
+  );
 }
 
 /**
@@ -46,7 +45,7 @@ function isLikelyRepositoryUrl(url: string): boolean {
  * On success the freshly checked-out copy is opened in its own window, the same
  * path the picker page uses: remember it, then open its window. A checkout into
  * an existing directory is confirmed first (SVN will write into whatever is
- * there).
+ * there); a failed existence probe aborts instead of being treated as "absent".
  */
 export function CheckoutPanel() {
   const { t } = useAppTranslation();
@@ -54,9 +53,18 @@ export function CheckoutPanel() {
   const [target, setTarget] = useState("");
   const [revision, setRevision] = useState("");
   const [busy, setBusy] = useState(false);
+  const [preflight, setPreflight] = useState(false);
   const [output, setOutput] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
   const [targetError, setTargetError] = useState<string | null>(null);
+  const [revisionError, setRevisionError] = useState<string | null>(null);
+
+  const urlRef = useRef<HTMLInputElement>(null);
+  const targetRef = useRef<HTMLInputElement>(null);
+  const revisionRef = useRef<HTMLInputElement>(null);
+  const flowRef = useRef(false);
+
+  const locked = busy || preflight;
 
   const destinationName = useMemo(() => {
     const trimmed = target.trim();
@@ -79,8 +87,11 @@ export function CheckoutPanel() {
       multiple: false,
       title: t("svnWorkspace.checkout.target.dialogTitle"),
     });
-    if (typeof selected === "string") setTarget(selected);
-  }, [t]);
+    if (typeof selected === "string") {
+      setTarget(selected);
+      if (targetError) setTargetError(null);
+    }
+  }, [t, targetError]);
 
   const reset = useCallback(() => {
     setUrl("");
@@ -89,70 +100,72 @@ export function CheckoutPanel() {
     setOutput("");
     setUrlError(null);
     setTargetError(null);
+    setRevisionError(null);
   }, []);
 
   const doCheckout = useCallback(async () => {
-    if (busy) return;
-    const trimmedUrl = url.trim();
-    const trimmedTarget = target.trim();
-    const nextUrlError = !trimmedUrl
-      ? t("svnWorkspace.checkout.url.required")
-      : !isLikelyRepositoryUrl(trimmedUrl)
-        ? t("svnWorkspace.checkout.url.invalid")
-        : null;
-    const nextTargetError = !trimmedTarget ? t("svnWorkspace.checkout.target.required") : null;
-    setUrlError(nextUrlError);
-    setTargetError(nextTargetError);
-    if (nextUrlError || nextTargetError) return;
-
-    const parsed = revision.trim() ? Number.parseInt(revision.trim(), 10) : undefined;
-    if (revision.trim() && (!Number.isFinite(parsed) || (parsed as number) <= 0)) {
-      toast.error(t("svnWorkspace.checkout.invalidRevision"));
-      return;
-    }
-
-    // Warn when the target already exists: SVN writes into whatever is there.
-    let exists = false;
+    if (busy || flowRef.current) return;
+    flowRef.current = true;
+    setPreflight(true);
     try {
-      [exists] = await pathsExist([trimmedTarget]);
-    } catch {
-      exists = false;
-    }
+      const validation = validateCheckoutDraft(url, target, revision);
+      setUrlError(validation.errors.url);
+      setTargetError(validation.errors.target);
+      setRevisionError(validation.errors.revision);
+      if (!validation.valid) {
+        if (validation.errors.url) urlRef.current?.focus();
+        else if (validation.errors.target) targetRef.current?.focus();
+        else if (validation.errors.revision) revisionRef.current?.focus();
+        return;
+      }
 
-    const ok = await confirmDialog(
-      exists
-        ? {
-            title: t("svnWorkspace.checkout.confirmExisting.title"),
-            description: t("svnWorkspace.checkout.confirmExisting.description"),
-            path: trimmedTarget,
-            confirmLabel: t("svnWorkspace.checkout.start"),
-            destructive: true,
-          }
-        : {
-            title: t("svnWorkspace.checkout.confirm.title"),
-            description: parsed
-              ? t("svnWorkspace.checkout.confirm.descriptionRevision", { revision: parsed })
-              : t("svnWorkspace.checkout.confirm.description"),
-            confirmLabel: t("svnWorkspace.checkout.start"),
-          }
-    );
-    if (!ok) return;
+      // Warn when the target already exists: SVN writes into whatever is there.
+      // A probe failure is not evidence that the directory is absent.
+      let exists: boolean;
+      try {
+        exists = await probeCheckoutTarget(validation.values.target);
+      } catch (error) {
+        console.error("Failed to probe the checkout target:", error);
+        setTargetError(t("svnWorkspace.checkout.target.probeFailed"));
+        targetRef.current?.focus();
+        return;
+      }
 
-    setBusy(true);
-    setOutput("");
-    try {
-      const result = await svnCheckout(trimmedUrl, trimmedTarget, parsed);
-      setOutput(result.output);
-      void svnWorkspaceRemember(trimmedTarget).catch(() => undefined);
-      await openSvnWorkspaceWindow(trimmedTarget);
-      toast.success(t("svnWorkspace.checkout.toast.success", { name: destinationName ?? "" }));
-    } catch (err) {
-      setOutput(`${t("svnWorkspace.common.error")}: ${String(err)}`);
-      toast.error(t("svnWorkspace.checkout.toast.failed", { error: String(err) }));
+      const ok = await confirmCheckout({
+        target: validation.values.target,
+        revision: validation.values.revision,
+        exists,
+      });
+      if (!ok) return;
+
+      setBusy(true);
+      setOutput("");
+      try {
+        const result = await svnCheckout(
+          validation.values.url,
+          validation.values.target,
+          validation.values.revision
+        );
+        setOutput(result.output);
+        void svnWorkspaceRemember(validation.values.target).catch(() => undefined);
+        await openSvnWorkspaceWindow(validation.values.target);
+        toast.success(t("svnWorkspace.checkout.toast.success", { name: destinationName ?? "" }));
+      } catch (err) {
+        setOutput(`${t("svnWorkspace.common.error")}: ${String(err)}`);
+        toast.error(t("svnWorkspace.checkout.toast.failed", { error: String(err) }));
+      } finally {
+        setBusy(false);
+      }
     } finally {
-      setBusy(false);
+      flowRef.current = false;
+      setPreflight(false);
     }
-  }, [busy, url, target, revision, destinationName, t]);
+  }, [busy, destinationName, revision, t, target, url]);
+
+  const revisionHintId = "svn-checkout-revision-hint";
+  const revisionDescribedBy = revisionError
+    ? `${revisionHintId} svn-checkout-revision-error`
+    : revisionHintId;
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-auto">
@@ -170,23 +183,21 @@ export function CheckoutPanel() {
             {t("svnWorkspace.checkout.url.label")}
           </Label>
           <Input
+            ref={urlRef}
             id="svn-checkout-url"
             value={url}
+            disabled={locked}
             onChange={(event) => {
               setUrl(event.target.value);
               if (urlError) setUrlError(null);
             }}
             placeholder={t("svnWorkspace.checkout.url.placeholder")}
             aria-invalid={urlError ? true : undefined}
+            aria-describedby={urlError ? "svn-checkout-url-error" : undefined}
             spellCheck={false}
             className="font-mono text-xs"
           />
-          {urlError ? (
-            <span className="text-destructive flex items-center gap-1 text-[11px]">
-              <AlertTriangle className="size-3" />
-              {urlError}
-            </span>
-          ) : null}
+          <FieldError id="svn-checkout-url-error" message={urlError} />
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -196,28 +207,32 @@ export function CheckoutPanel() {
           </Label>
           <div className="flex items-center gap-2">
             <Input
+              ref={targetRef}
               id="svn-checkout-target"
               value={target}
+              disabled={locked}
               onChange={(event) => {
                 setTarget(event.target.value);
                 if (targetError) setTargetError(null);
               }}
               placeholder={t("svnWorkspace.checkout.target.placeholder")}
               aria-invalid={targetError ? true : undefined}
+              aria-describedby={targetError ? "svn-checkout-target-error" : undefined}
               spellCheck={false}
               className="font-mono text-xs"
             />
-            <Button variant="outline" size="sm" onClick={() => void browse()}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 shrink-0"
+              disabled={locked}
+              onClick={() => void browse()}
+            >
               <FolderOpen className="size-3.5" />
               {t("svnWorkspace.checkout.target.browse")}
             </Button>
           </div>
-          {targetError ? (
-            <span className="text-destructive flex items-center gap-1 text-[11px]">
-              <AlertTriangle className="size-3" />
-              {targetError}
-            </span>
-          ) : null}
+          <FieldError id="svn-checkout-target-error" message={targetError} />
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -225,16 +240,24 @@ export function CheckoutPanel() {
             {t("svnWorkspace.checkout.revision.label")}
           </Label>
           <Input
+            ref={revisionRef}
             id="svn-checkout-revision"
             value={revision}
-            onChange={(event) => setRevision(event.target.value.replace(/[^0-9]/g, ""))}
+            disabled={locked}
+            onChange={(event) => {
+              setRevision(event.target.value);
+              if (revisionError) setRevisionError(null);
+            }}
             placeholder={t("svnWorkspace.checkout.revision.placeholder")}
+            aria-invalid={revisionError ? true : undefined}
+            aria-describedby={revisionDescribedBy}
             inputMode="numeric"
             className="w-40 text-xs"
           />
-          <span className="text-muted-foreground text-[11px]">
+          <span id={revisionHintId} className="text-muted-foreground text-[11px]">
             {t("svnWorkspace.checkout.revision.hint")}
           </span>
+          <FieldError id="svn-checkout-revision-error" message={revisionError} />
         </div>
 
         <div className="border-border bg-muted/30 flex items-center gap-2 rounded-md border px-3 py-2 text-xs">
@@ -243,7 +266,7 @@ export function CheckoutPanel() {
           </span>
           {destinationName ? (
             <span className="text-foreground flex min-w-0 items-center gap-1 font-mono font-medium">
-              <ArrowRight className="text-faint size-3 shrink-0" />
+              <ArrowRight className="text-muted-foreground size-3 shrink-0" />
               <span className="truncate" title={destinationName}>
                 {destinationName}
               </span>
@@ -256,11 +279,11 @@ export function CheckoutPanel() {
         </div>
 
         <div className="flex items-center justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={reset} disabled={busy}>
+          <Button variant="outline" size="sm" onClick={reset} disabled={locked}>
             <RotateCcw className="size-3.5" />
             {t("svnWorkspace.checkout.reset")}
           </Button>
-          <Button size="sm" onClick={() => void doCheckout()} disabled={busy}>
+          <Button size="sm" onClick={() => void doCheckout()} disabled={locked}>
             <Download className={cn("size-3.5", busy && "animate-pulse")} />
             {busy ? t("svnWorkspace.checkout.checkingOut") : t("svnWorkspace.checkout.start")}
           </Button>

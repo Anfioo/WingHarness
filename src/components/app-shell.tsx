@@ -1,14 +1,19 @@
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import { createContext, createElement, useContext, useEffect, useRef, type ReactNode } from "react";
-import { Package } from "lucide-react";
+import { Package, PanelLeft } from "lucide-react";
+import { toast } from "sonner";
+import { onTrayFailure } from "@/lib/tray-feedback";
 import { AppSidebar } from "@/components/app-sidebar";
+import { ConfirmHost } from "@/components/confirm";
 import { MainTitleBar } from "@/components/main-title-bar";
 import { UpdaterAutoCheck } from "@/components/updater-auto-check";
 import { VaultMigrationGate } from "@/components/vault/vault-migration-gate";
 import { VaultUnlockDialog } from "@/components/vault/vault-unlock-dialog";
 import { WindowFrame } from "@/components/window-frame";
 import { HelpTip } from "@/components/ui/help-tip";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { getAppRouteByPath } from "@/lib/app-routes";
+import { Button } from "@/components/ui/button";
+import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { getAppRoute, getAppRouteByPath, localizeRoute } from "@/lib/app-routes";
 import { resolveIcon } from "@/lib/icon-set";
 import {
   PLUGIN_FOCUS_PATH,
@@ -52,25 +57,51 @@ export function AppShell({ children }: AppShellProps) {
   );
 }
 
+function SidebarToggle() {
+  const { t } = useAppTranslation();
+  const { toggleSidebar, isMobile, open, openMobile } = useSidebar();
+  return (
+    <Button
+      id="shell-sidebar-toggle"
+      data-sidebar="trigger"
+      data-slot="sidebar-trigger"
+      variant="ghost"
+      size="icon"
+      className="focus-visible:outline-foreground size-7 focus-visible:outline-2"
+      aria-label={t("shell.toggle")}
+      title={t("shell.toggle")}
+      aria-expanded={isMobile ? openMobile : open}
+      onClick={toggleSidebar}
+    >
+      <PanelLeft aria-hidden="true" />
+    </Button>
+  );
+}
+
 function AppShellFrame({ children }: AppShellProps) {
+  const { t } = useAppTranslation();
   const { pathname, search } = useRouter();
   const { config } = useSidebarStore();
   const { plugins } = usePluginsStore();
   const { byName: customIcons } = useCustomIcons();
-  const currentRoute = getAppRouteByPath(pathname);
+  const pluginPage = pathname === PLUGIN_FOCUS_PATH;
+  const currentRoute = localizeRoute(
+    pluginPage ? getAppRoute("plugins") : getAppRouteByPath(pathname),
+    t
+  );
 
   const keepPages = config?.cachePages ?? false;
   const pageKey = `${pathname}${search}`;
 
   // A plugin's page has no entry in the route table, so its header is built from
   // the plugin itself; every other page's comes from its route.
-  const pluginId = pathname === PLUGIN_FOCUS_PATH ? new URLSearchParams(search).get("id") : null;
+  const pluginId = pluginPage ? new URLSearchParams(search).get("id") : null;
   const plugin = pluginId ? plugins.find((entry) => entry.id === pluginId) : undefined;
-  const own = pluginId
+  const own = pluginPage
     ? {
-        title: plugin?.name ?? "",
-        scope: plugin ? pluginTagline(plugin) : "",
-        notes: plugin?.description ?? "",
+        title: plugin?.name ?? t("pluginWindow.title"),
+        scope: plugin ? pluginTagline(plugin) : currentRoute.scope,
+        notes: plugin?.description || currentRoute.description,
         icon: Package,
       }
     : {
@@ -82,8 +113,8 @@ function AppShellFrame({ children }: AppShellProps) {
 
   // The sidebar manager can rename a page and rewrite its header, so the header
   // shows the layout entry's overrides on top of the page's own wording.
-  const override = pluginId
-    ? pluginOverride(config, pluginId)
+  const override = pluginPage
+    ? pluginOverride(config, pluginId ?? "")
     : routeOverride(config, currentRoute.id);
   const pageTitle = override?.label ?? own.title;
   const pageScope = override?.scope ?? own.scope;
@@ -104,8 +135,13 @@ function AppShellFrame({ children }: AppShellProps) {
   // With pages kept, one scroller is shared by all of them, so each page's own
   // offset is put back by hand; the key below would otherwise have to remount
   // the page to scroll it to the top.
-  const scrollRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const scrollOffsets = useRef(new Map<string, number>());
+
+  useEffect(
+    () => onTrayFailure(() => toast.error(t("tray.hiddenFailure"), { id: "tray-failure" })),
+    [t]
+  );
 
   useEffect(() => {
     if (!keepPages) return;
@@ -150,15 +186,24 @@ function AppShellFrame({ children }: AppShellProps) {
   }, []);
 
   return (
-    <WindowFrame titleBar={<MainTitleBar />} contentClassName="flex flex-1 overflow-hidden">
+    <WindowFrame
+      contentAs="div"
+      titleBar={<MainTitleBar />}
+      contentClassName="flex flex-1 overflow-hidden"
+    >
       <UpdaterAutoCheck />
+      {/* Cached pages share a single confirmation store and must not each render its portal. */}
+      <ConfirmHost />
       <VaultUnlockDialog />
       <VaultMigrationGate />
       <SidebarProvider className="min-h-0 flex-1">
-        <AppSidebar activePath={currentRoute.path} />
-        <SidebarInset className="min-w-0 overflow-hidden">
+        <AppSidebar
+          activePath={pluginPage ? pathname : currentRoute.path}
+          fallbackLabel={pluginPage ? pageTitle : currentRoute.navLabel}
+        />
+        <SidebarInset aria-labelledby="shell-title" className="min-w-0 overflow-hidden">
           <header className="border-border flex h-12 shrink-0 items-center gap-3 border-b px-4">
-            <SidebarTrigger />
+            <SidebarToggle />
             <div className="bg-muted flex size-7 items-center justify-center rounded-md">
               {createElement(PageIcon, {
                 className: "size-4",
@@ -167,8 +212,17 @@ function AppShellFrame({ children }: AppShellProps) {
             </div>
             <div className="flex min-w-0 items-center gap-1.5">
               <div className="min-w-0">
-                <h1 className="truncate text-sm font-semibold">{pageTitle}</h1>
-                <p className="text-muted-foreground truncate text-xs">{pageScope}</p>
+                <h1
+                  id="shell-title"
+                  aria-live="polite"
+                  title={pageTitle}
+                  className="truncate text-sm font-semibold"
+                >
+                  {pageTitle}
+                </h1>
+                <p title={pageScope} className="text-muted-foreground truncate text-xs">
+                  {pageScope}
+                </p>
               </div>
               <HelpTip title={pageTitle} side="bottom" align="start">
                 {pageNotes}
@@ -180,13 +234,13 @@ function AppShellFrame({ children }: AppShellProps) {
               itself survives navigation, so without this a new page would open
               at the previous page's scroll offset. Kept pages are not remounted,
               and restore their own offset above instead. */}
-          <main
+          <div
             key={keepPages ? undefined : pageKey}
             ref={scrollRef}
             className="flex min-h-0 flex-1 overflow-auto p-6"
           >
             {children}
-          </main>
+          </div>
         </SidebarInset>
       </SidebarProvider>
     </WindowFrame>

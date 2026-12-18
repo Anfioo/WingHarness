@@ -19,11 +19,11 @@ export function ResultFooter({ item }: { item: ResultItem }) {
   return (
     <div
       className={cn(
-        "text-muted-foreground flex items-center gap-2 px-1 text-xs",
-        item.isError && "text-destructive"
+        "flex items-center gap-2 px-1 text-xs",
+        item.isError ? "text-foreground" : "text-muted-foreground"
       )}
     >
-      <Icon className="size-3.5 shrink-0" />
+      <Icon className="size-3.5 shrink-0" aria-hidden />
       <span>
         {stopped
           ? t("claudeChat.turnStopped")
@@ -32,10 +32,10 @@ export function ResultFooter({ item }: { item: ResultItem }) {
             : t("claudeChat.turnDone")}
       </span>
       {item.durationMs !== undefined && (
-        <span className="font-mono">· {formatDuration(item.durationMs)}</span>
+        <span className="font-mono tabular-nums">· {formatDuration(item.durationMs)}</span>
       )}
       {item.totalCostUsd !== undefined && (
-        <span className="font-mono">· {formatCost(item.totalCostUsd)}</span>
+        <span className="font-mono tabular-nums">· {formatCost(item.totalCostUsd)}</span>
       )}
     </div>
   );

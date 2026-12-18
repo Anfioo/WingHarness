@@ -37,13 +37,20 @@ impl Database {
                 .map_err(|e| format!("Failed to create {}: {e}", parent.display()))?;
         }
 
-        // 单连接：与旧的 `Mutex<Connection>` 一样串行化，避免并发写撞
-        // "database is locked"（桌面应用单连接足够）。
+        let db = Self::open_local(&db_path).await?;
+        db.migrate_legacy_json().await?;
+        super::migrate::run_once()?;
+        Ok(db)
+    }
+
+    /// Open a local provider store without running the global startup migrations.
+    pub(super) async fn open_local(db_path: &Path) -> Result<Self, String> {
+        // A single connection serializes writes to avoid SQLite lock contention.
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
             .connect_with(
                 SqliteConnectOptions::new()
-                    .filename(&db_path)
+                    .filename(db_path)
                     .create_if_missing(true)
                     .foreign_keys(true),
             )
@@ -52,8 +59,6 @@ impl Database {
 
         let db = Self { pool };
         db.create_tables().await?;
-        db.migrate_legacy_json().await?;
-        super::migrate::run_once()?;
         Ok(db)
     }
 

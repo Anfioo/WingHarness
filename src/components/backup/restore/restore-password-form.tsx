@@ -12,6 +12,9 @@ type RestorePasswordFormProps = {
   onSubmit: () => void;
   /** True while preflight is deriving the key. */
   busy: boolean;
+  /** Marks the field when the last attempt was rejected as a wrong password. */
+  invalid?: boolean;
+  describedBy?: string;
 };
 
 /**
@@ -24,6 +27,8 @@ export function RestorePasswordForm({
   onChange,
   onSubmit,
   busy,
+  invalid = false,
+  describedBy,
 }: RestorePasswordFormProps) {
   const { t } = useAppTranslation();
   const [visible, setVisible] = useState(false);
@@ -46,6 +51,8 @@ export function RestorePasswordForm({
             type={visible ? "text" : "password"}
             value={password}
             disabled={busy}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
             onChange={(event) => onChange(event.target.value)}
           />
           <Button

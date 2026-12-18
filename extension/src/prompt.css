@@ -8,12 +8,13 @@ body {
   min-height: 100vh;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
 }
 
 .card {
   width: 100%;
   max-width: 400px;
+  min-width: 0;
   padding: 22px 22px 18px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -52,19 +53,69 @@ p {
   font-size: 14px;
 }
 
-.file {
-  max-height: 3.2em;
+.file-details {
   margin: 4px 0 18px;
   padding: 8px 12px;
-  overflow: hidden;
   border-radius: 8px;
   background: var(--muted);
   font-size: 13px;
+}
+
+.file-details summary {
+  cursor: pointer;
+}
+
+.file-name {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.file-toggle {
+  margin-left: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.file-collapse {
+  display: none;
+}
+
+.file-details[open] .file-expand {
+  display: none;
+}
+
+.file-details[open] .file-collapse {
+  display: inline;
+}
+
+.file-full {
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  color: var(--foreground);
+  font-size: 13px;
   word-break: break-all;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
+}
+
+.actions .btn {
+  flex: 0 1 auto;
+}
+
+@media (max-width: 360px) {
+  body {
+    padding: 12px;
+  }
+
+  .card {
+    padding: 18px 16px 14px;
+  }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRight, ListTree } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,14 @@ import { AnalysisEntryIcon } from "./entry-icon";
 import { EntryHoverCard } from "./entry-hover-card";
 
 const ROW_HEIGHT = 30;
+const DETAIL_CARD_ID = "analysis-entry-detail-card";
+
+type DetailCard = {
+  entry: DirectoryEntryInfo;
+  x: number;
+  y: number;
+  source: "pointer" | "focus";
+};
 
 type FolderPaneProps = {
   listing: AnalysisDirectoryListing;
@@ -47,11 +55,7 @@ export function FolderPane({
 }: FolderPaneProps) {
   const { t, language } = useAppTranslation();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [hover, setHover] = useState<{
-    entry: DirectoryEntryInfo;
-    x: number;
-    y: number;
-  } | null>(null);
+  const [card, setCard] = useState<DetailCard | null>(null);
 
   const entries = useMemo(() => sortAnalysisEntries(listing.entries, "bytes", "desc"), [listing]);
   const remainder = useMemo(() => listingRemainderSelection(listing), [listing]);
@@ -67,11 +71,25 @@ export function FolderPane({
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
-    setHover(null);
+    setCard(null);
   }, [listing.path]);
 
+  const showFocusCard = (entry: DirectoryEntryInfo, event: FocusEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setCard({ entry, x: rect.left, y: rect.bottom, source: "focus" });
+  };
+
+  const handleKeyDown = (entry: DirectoryEntryInfo, event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "Escape" && card?.entry.path === entry.path) {
+      event.preventDefault();
+      event.stopPropagation();
+      setCard(null);
+    }
+  };
+
   return (
-    <div className="flex h-full min-h-0 flex-col" data-slot="analysis-folder-pane">
+    <div className="@container flex h-full min-h-0 flex-col" data-slot="analysis-folder-pane">
       <div className="text-muted-foreground flex shrink-0 items-center gap-1.5 border-b px-3 py-1.5 text-[11px]">
         <ListTree className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">
@@ -88,7 +106,7 @@ export function FolderPane({
             onClick={() => onShowRemainder(remainder)}
           >
             {t("systools.analysis.other")}
-            <ChevronRight className="size-3" />
+            <ChevronRight className="size-3" aria-hidden="true" />
           </Button>
         ) : null}
       </div>
@@ -99,6 +117,7 @@ export function FolderPane({
             const entry = entries[item.index];
             const selected = Boolean(selectedPath && samePath(entry.path, selectedPath));
             const share = Math.min(1, entry.bytes / totalBytes);
+            const cardVisible = card?.entry.path === entry.path;
             return (
               <div
                 key={item.key}
@@ -116,19 +135,47 @@ export function FolderPane({
                 >
                   <button
                     type="button"
+                    aria-current={selected ? "true" : undefined}
+                    aria-describedby={cardVisible ? DETAIL_CARD_ID : undefined}
                     className={cn(
-                      "hover:bg-muted/60 relative flex w-full items-center gap-1.5 overflow-hidden rounded-md px-2 text-left",
+                      "hover:bg-muted/60 focus-visible:outline-foreground relative flex w-full items-center gap-1.5 overflow-hidden rounded-md px-2 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
                       selected && "bg-primary/10"
                     )}
                     style={{ height: ROW_HEIGHT }}
                     onClick={() => onActivate(entry)}
+                    onFocus={(event) => showFocusCard(entry, event)}
+                    onBlur={() => {
+                      setCard((current) =>
+                        current?.source === "focus" && current.entry.path === entry.path
+                          ? null
+                          : current
+                      );
+                    }}
+                    onKeyDown={(event) => handleKeyDown(entry, event)}
                     onPointerEnter={(event) => {
                       if (disabled) return;
-                      setHover({ entry, x: event.clientX, y: event.clientY });
+                      setCard({
+                        entry,
+                        x: event.clientX,
+                        y: event.clientY,
+                        source: "pointer",
+                      });
                     }}
-                    onPointerLeave={() => setHover(null)}
+                    onPointerLeave={() => {
+                      setCard((current) =>
+                        current?.source === "pointer" && current.entry.path === entry.path
+                          ? null
+                          : current
+                      );
+                    }}
                     disabled={disabled}
                   >
+                    {selected ? (
+                      <span
+                        aria-hidden="true"
+                        className="bg-primary absolute top-1 bottom-1 left-0 w-0.5 rounded-full"
+                      />
+                    ) : null}
                     <span
                       aria-hidden="true"
                       className="absolute bottom-0 left-0 h-[2px] rounded-full"
@@ -140,7 +187,7 @@ export function FolderPane({
                     />
                     <AnalysisEntryIcon entry={entry} className="size-4" />
                     <span className="min-w-0 flex-1 truncate text-xs">{entry.name}</span>
-                    <span className="text-muted-foreground text-[10px] tabular-nums">
+                    <span className="text-muted-foreground hidden text-[10px] tabular-nums @min-[260px]:inline">
                       {formatShare(entry.bytes, listing.bytes, language)}
                     </span>
                     <span className="w-16 shrink-0 text-right text-[11px] font-medium tabular-nums">
@@ -162,20 +209,21 @@ export function FolderPane({
         </div>
       </div>
 
-      {!disabled && hover ? (
+      {!disabled && card ? (
         <EntryHoverCard
-          entry={hover.entry}
+          id={DETAIL_CARD_ID}
+          entry={card.entry}
           folderBytes={listing.bytes}
           parentBytes={parentBytes}
-          x={hover.x}
-          y={hover.y}
+          x={card.x}
+          y={card.y}
         />
       ) : null}
 
       {listing.truncated ? (
         <button
           type="button"
-          className="text-muted-foreground hover:text-foreground shrink-0 border-t px-3 py-1.5 text-[11px]"
+          className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground shrink-0 border-t px-3 py-1.5 text-[11px] focus-visible:outline-2 focus-visible:-outline-offset-2"
           onClick={() => {
             if (remainder) onShowRemainder(remainder);
           }}

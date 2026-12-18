@@ -81,7 +81,8 @@ export function RemoteActions() {
 
   const runPush = async (label: string, op: () => Promise<unknown>) => {
     if (busy || !repo) return;
-    await ensureRepoProfile(repo.path);
+    const profile = await ensureRepoProfile(repo.path);
+    if (profile.cancelled) return;
     await run(label, op);
     void import("@/features/git/forge/store").then(({ useForge }) =>
       useForge.getState().load(true)

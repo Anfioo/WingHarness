@@ -10,6 +10,7 @@ import {
 } from "@/commands";
 import { PluginBrowser } from "@/components/plugin-browser";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 
 /** How often the page asks whether a plugin's server has opened its socket yet. */
@@ -216,72 +217,97 @@ export function PluginPanel({
   const running = (known && up) || phase === "ready" || phase === "waiting";
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="bg-muted/20 text-muted-foreground flex h-8 shrink-0 items-center gap-1 border-b px-2 text-xs">
-        <span className="truncate">{plugin.name}</span>
-        <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-6 px-1.5"
-            title={t("pluginPanel.log")}
-            onClick={() => void openLog()}
-          >
-            <FileText className="size-3.5" />
-          </Button>
+    <TooltipProvider delayDuration={200}>
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="bg-muted/20 text-muted-foreground flex h-8 shrink-0 items-center gap-1 border-b px-2 text-xs">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                tabIndex={0}
+                title={plugin.name}
+                className="focus-visible:outline-foreground min-w-0 flex-1 truncate rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                {plugin.name}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top">{plugin.name}</TooltipContent>
+          </Tooltip>
+          <div className="flex shrink-0 items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t("pluginPanel.log")}
+                  onClick={() => void openLog()}
+                >
+                  <FileText className="size-3.5" aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">{t("pluginPanel.log")}</TooltipContent>
+            </Tooltip>
 
-          {/* One button, two jobs: it starts the plugin, and pressing it again
-              stops it. */}
-          <Button
-            variant={running ? "outline" : "default"}
-            size="sm"
-            className="h-6 gap-1 px-2"
-            disabled={stopping || phase === "starting"}
-            onClick={() => (running ? void stop() : setAttempt((count) => count + 1))}
-          >
-            {running ? <Square className="size-3.5" /> : <Play className="size-3.5" />}
-            {running ? t("pluginPanel.stop") : t("pluginPanel.start")}
-          </Button>
+            {/* One button, two jobs: it starts the plugin, and pressing it again
+                stops it. */}
+            <Button
+              variant={running ? "outline" : "default"}
+              size="xs"
+              disabled={stopping || phase === "starting"}
+              onClick={() => (running ? void stop() : setAttempt((count) => count + 1))}
+            >
+              {running ? (
+                <Square className="size-3.5" aria-hidden="true" />
+              ) : (
+                <Play className="size-3.5" aria-hidden="true" />
+              )}
+              {running ? t("pluginPanel.stop") : t("pluginPanel.start")}
+            </Button>
+          </div>
         </div>
+
+        {phase === "ready" ? (
+          // A native webview, not an iframe: plugins send `X-Frame-Options: DENY`
+          // and a cross-origin frame's address is unreadable, so an iframe could
+          // neither show the page nor drive one.
+          <PluginBrowser
+            id={plugin.id}
+            name={plugin.name}
+            initialUrl={url}
+            active={active}
+            host={host}
+          />
+        ) : (
+          // The action lives in the toolbar above; this area only reports state.
+          <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto p-6 text-center">
+            <div className="my-auto flex max-w-md flex-col items-center gap-3">
+              {phase === "failed" ? (
+                <div role="alert" className="flex flex-col items-center gap-3">
+                  <AlertTriangle className="text-foreground size-6 shrink-0" aria-hidden="true" />
+                  <p className="text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">{failure}</p>
+                  <p className="text-muted-foreground text-xs">{t("pluginPanel.retryHint")}</p>
+                </div>
+              ) : phase === "idle" ? (
+                <>
+                  <Package className="text-muted-foreground size-6" aria-hidden="true" />
+                  <p className="text-muted-foreground text-sm">{t("pluginPanel.idleHint")}</p>
+                </>
+              ) : (
+                <>
+                  <Loader2
+                    className="text-muted-foreground size-6 animate-spin"
+                    aria-hidden="true"
+                  />
+                  <p className="text-muted-foreground text-sm">
+                    {phase === "starting"
+                      ? t("pluginPanel.starting", { name: plugin.name })
+                      : t("pluginPanel.waiting", { name: plugin.name })}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
-
-      {phase === "ready" ? (
-        // A native webview, not an iframe: plugins send `X-Frame-Options: DENY`
-        // and a cross-origin frame's address is unreadable, so an iframe could
-        // neither show the page nor drive one.
-        <PluginBrowser
-          id={plugin.id}
-          name={plugin.name}
-          initialUrl={url}
-          active={active}
-          host={host}
-        />
-      ) : (
-        // The action lives in the toolbar above; this area only reports state.
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-          {phase === "failed" ? (
-            <>
-              <AlertTriangle className="text-destructive size-6" />
-              <p className="max-w-md text-sm">{failure}</p>
-              <p className="text-muted-foreground text-xs">{t("pluginPanel.retryHint")}</p>
-            </>
-          ) : phase === "idle" ? (
-            <>
-              <Package className="text-muted-foreground size-6" />
-              <p className="text-muted-foreground text-sm">{t("pluginPanel.idleHint")}</p>
-            </>
-          ) : (
-            <>
-              <Loader2 className="text-muted-foreground size-6 animate-spin" />
-              <p className="text-muted-foreground text-sm">
-                {phase === "starting"
-                  ? t("pluginPanel.starting", { name: plugin.name })
-                  : t("pluginPanel.waiting", { name: plugin.name })}
-              </p>
-            </>
-          )}
-        </div>
-      )}
-    </div>
+    </TooltipProvider>
   );
 }

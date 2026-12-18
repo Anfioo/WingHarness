@@ -4,10 +4,12 @@ import {
   Eye,
   EyeOff,
   Globe,
+  Loader2,
   PowerOff,
   RefreshCw,
   ShieldCheck,
   ShieldOff,
+  TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -28,7 +30,7 @@ import { Switch } from "@/components/ui/switch";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { displayNode, protocolLabel, toneClass, useObservedNode } from "./nodes";
-import { Segmented, formatBytes, smoothRate } from "./shared";
+import { Segmented, errorText, formatBytes, smoothRate, type CoreStatus } from "./shared";
 import { TrafficChart, type TrafficPoint } from "./traffic-chart";
 
 /** The controller answers this fast enough to gauge speed by differencing it. */
@@ -47,9 +49,10 @@ const RANGE_MS: Record<Range, number> = {
 };
 
 export function HomeTab({
-  running,
+  coreStatus,
   mode,
   sysProxy,
+  sysProxyError,
   proxyBusy,
   coreVersion,
   mixedPort,
@@ -57,10 +60,12 @@ export function HomeTab({
   onChangeMode,
   onOpenProxies,
 }: {
-  running: boolean;
+  coreStatus: CoreStatus;
   /** `rule` | `global` | `direct`; null while the core cannot be asked. */
   mode: string | null;
   sysProxy: ClashSysProxyStatus | null;
+  /** Last system-proxy probe failed; any retained reading is out of date. */
+  sysProxyError: string | null;
   proxyBusy: boolean;
   /** The binary's version string, without the engine name. */
   coreVersion: string | null;
@@ -70,6 +75,7 @@ export function HomeTab({
   onOpenProxies: () => void;
 }) {
   const { t } = useAppTranslation();
+  const running = coreStatus === "running";
 
   const [proxies, setProxies] = useState<ClashProxiesView | null>(null);
   const [connections, setConnections] = useState<ClashConnectionsView | null>(null);
@@ -128,7 +134,7 @@ export function HomeTab({
         setSamples([]);
         setConnections(null);
         setProxies(null);
-        setError(String(cause));
+        setError(errorText(cause));
       } finally {
         sampling = false;
       }
@@ -207,7 +213,7 @@ export function HomeTab({
       })
       .catch((cause) => {
         if (cancelled) return;
-        setIpError(String(cause));
+        setIpError(errorText(cause));
       })
       .finally(() => {
         if (cancelled) return;
@@ -248,7 +254,9 @@ export function HomeTab({
   const proxyServer = sysProxy?.server ?? null;
   const proxyText =
     sysProxy === null
-      ? "—"
+      ? sysProxyError
+        ? t("clash.runtime.sysProxyUnknown")
+        : t("clash.runtime.checking")
       : !sysProxy.supported
         ? t("clash.runtime.unsupported")
         : proxyWanted
@@ -275,6 +283,7 @@ export function HomeTab({
             <span className="text-muted-foreground text-xs">{t("clash.runtime.mode")}</span>
             {mode ? (
               <Segmented
+                label={t("clash.runtime.mode")}
                 value={mode}
                 options={[
                   { value: "rule", label: t("clash.runtime.modes.rule") },
@@ -284,17 +293,37 @@ export function HomeTab({
                 onChange={onChangeMode}
               />
             ) : (
-              <span className="text-muted-foreground/70 text-xs">
-                {t("clash.runtime.modeOffline")}
+              <span className="text-muted-foreground text-xs">
+                {coreStatus === "loading"
+                  ? t("clash.core.checking")
+                  : coreStatus === "unknown"
+                    ? t("clash.core.unknown")
+                    : running
+                      ? t("clash.runtime.modeUnavailable")
+                      : t("clash.runtime.modeOffline")}
               </span>
             )}
           </div>
 
-          {(error || !running) && (
-            <div className="text-muted-foreground bg-muted/30 flex items-center gap-2 rounded-md border border-dashed px-3 py-2.5 text-xs">
-              <PowerOff className="size-4 shrink-0" />
-              <span className="min-w-0 truncate">
-                {running ? error : t("clash.home.coreOffline")}
+          {(error || coreStatus !== "running") && (
+            <div className="text-foreground bg-muted/30 flex items-start gap-2 rounded-md border border-dashed px-3 py-2.5 text-xs">
+              {error && running ? (
+                <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              ) : coreStatus === "loading" ? (
+                <Loader2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 animate-spin" />
+              ) : coreStatus === "unknown" ? (
+                <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              ) : (
+                <PowerOff aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              )}
+              <span className={cn("min-w-0 break-words", !error && "truncate")}>
+                {coreStatus === "running"
+                  ? error
+                  : coreStatus === "loading"
+                    ? t("clash.core.checking")
+                    : coreStatus === "unknown"
+                      ? t("clash.core.unknown")
+                      : t("clash.home.coreOffline")}
               </span>
             </div>
           )}
@@ -303,6 +332,7 @@ export function HomeTab({
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-medium">{t("clash.home.trafficStats")}</span>
               <Segmented
+                label={t("clash.home.rangeLabel")}
                 value={range}
                 options={[
                   { value: "one", label: t("clash.home.ranges.one") },
@@ -321,6 +351,8 @@ export function HomeTab({
                   waiting: running ? t("clash.home.sampling") : t("clash.home.noData"),
                   upload: t("clash.home.uploadSpeed"),
                   download: t("clash.home.downloadSpeed"),
+                  select: t("clash.home.chartSelect"),
+                  value: (time, up, down) => t("clash.home.chartValue", { time, up, down }),
                 }}
               />
             </div>
@@ -357,7 +389,12 @@ export function HomeTab({
                 <div className="min-w-0 flex-1">
                   <div className="text-muted-foreground text-xs">{t("clash.home.currentNode")}</div>
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className="truncate text-base font-semibold">{current?.name ?? "—"}</span>
+                    <span
+                      className="truncate text-base font-semibold"
+                      title={current?.name ?? undefined}
+                    >
+                      {current?.name ?? "—"}
+                    </span>
                     {current && (
                       <span className="text-muted-foreground text-sm">
                         {protocolLabel(current.kind)}
@@ -409,12 +446,22 @@ export function HomeTab({
                     "mt-0.5 truncate text-xs",
                     proxyWanted || proxyActive ? "text-foreground" : "text-muted-foreground"
                   )}
+                  title={proxyText}
                 >
                   {proxyText}
                 </div>
+                {sysProxyError && sysProxy && (
+                  <div
+                    className="text-muted-foreground mt-0.5 flex items-start gap-1 text-xs"
+                    title={sysProxyError}
+                  >
+                    <TriangleAlert aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                    <span className="min-w-0 break-words">{t("clash.runtime.sysProxyStale")}</span>
+                  </div>
+                )}
               </div>
               {proxyActive && proxyServer && (
-                <span className="text-muted-foreground/70 shrink-0 font-mono text-[11px]">
+                <span className="text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums">
                   {proxyServer}
                 </span>
               )}
@@ -453,23 +500,34 @@ export function HomeTab({
                 )}
                 <div className="ml-auto flex items-center gap-1">
                   <Button
+                    type="button"
                     size="icon"
                     variant="ghost"
-                    className="size-6"
+                    className="size-7"
                     title={ipRevealed ? t("clash.home.hideIp") : t("clash.home.revealIp")}
+                    aria-label={ipRevealed ? t("clash.home.hideIp") : t("clash.home.revealIp")}
                     onClick={() => setIpRevealed((value) => !value)}
                   >
-                    {ipRevealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                    {ipRevealed ? (
+                      <EyeOff aria-hidden="true" className="size-3.5" />
+                    ) : (
+                      <Eye aria-hidden="true" className="size-3.5" />
+                    )}
                   </Button>
                   <Button
+                    type="button"
                     size="icon"
                     variant="ghost"
-                    className="size-6"
+                    className="size-7"
                     title={t("clash.home.refresh")}
+                    aria-label={t("clash.home.refresh")}
                     disabled={ipBusy}
                     onClick={refreshIp}
                   >
-                    <RefreshCw className={cn("size-3.5", ipBusy && "animate-spin")} />
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={cn("size-3.5", ipBusy && "animate-spin")}
+                    />
                   </Button>
                 </div>
               </div>
@@ -506,7 +564,7 @@ export function HomeTab({
                 </p>
               )}
 
-              <div className="text-muted-foreground/70 mt-2 flex items-center justify-between font-mono text-[11px] tabular-nums">
+              <div className="text-muted-foreground mt-2 flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
                 <span>{t("clash.home.ipAutoRefresh", { seconds: ipRemaining })}</span>
                 <span>{coordinates ?? ""}</span>
               </div>
@@ -521,13 +579,16 @@ export function HomeTab({
 function Tile({ label, value, tone }: { label: string; value: ReactNode; tone?: "up" | "down" }) {
   return (
     <div className="bg-muted/30 rounded-md border px-3 py-2">
-      <div className="text-muted-foreground truncate text-[11px]">{label}</div>
+      <div className="text-muted-foreground truncate text-[11px]" title={label}>
+        {label}
+      </div>
       <div
         className={cn(
           "mt-0.5 truncate font-mono text-sm font-medium tabular-nums",
           tone === "up" && "text-emerald-600 dark:text-emerald-400",
           tone === "down" && "text-sky-600 dark:text-sky-400"
         )}
+        title={typeof value === "string" || typeof value === "number" ? String(value) : undefined}
       >
         {value}
       </div>
@@ -548,7 +609,12 @@ function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 truncate text-right font-mono tabular-nums">{value}</dd>
+      <dd
+        className="min-w-0 truncate text-right font-mono tabular-nums"
+        title={typeof value === "string" || typeof value === "number" ? String(value) : undefined}
+      >
+        {value}
+      </dd>
     </>
   );
 }

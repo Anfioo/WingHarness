@@ -7,8 +7,8 @@
  * clone is never an entry of its own, it is part of the family it came out of.
  */
 
-import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Copy, FolderGit2, GitFork } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, ChevronRight, Copy, FolderGit2, GitFork } from "lucide-react";
 import type { ClaudeFamilySummary } from "@/commands";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,24 +27,31 @@ export function FamilyRail({
   store,
   loading,
   error,
-  selection,
+  activeKey,
   onSelect,
 }: {
   families: ClaudeFamilySummary[] | null;
   store: string;
   loading: boolean;
   error: string;
-  selection: FamilySelection | null;
+  /** The family on the board, derived from the loaded graph's root. */
+  activeKey: { project: string; sessionId: string } | null;
   onSelect: (selection: FamilySelection) => void;
 }) {
   const { t } = useAppTranslation();
   const [expanded, setExpanded] = useState<string | null>(null);
+  const activeKeyText = activeKey ? `${activeKey.project}\u0000${activeKey.sessionId}` : null;
+  const lastAutoKeyRef = useRef<string | null>(null);
 
-  // The page can be opened on a family — the history page links to one — so its
-  // project opens rather than staying shut over the picture being shown.
+  // The page can be opened on a family — or on one of its copies — so the
+  // project the loaded graph belongs to opens once when the family changes;
+  // folding it by hand afterwards is left alone.
   useEffect(() => {
-    if (selection) setExpanded(selection.project);
-  }, [selection]);
+    if (!activeKey || !activeKeyText) return;
+    if (lastAutoKeyRef.current === activeKeyText) return;
+    lastAutoKeyRef.current = activeKeyText;
+    setExpanded(activeKey.project);
+  }, [activeKey, activeKeyText]);
 
   const groups = useMemo(() => {
     const byProject = new Map<string, ClaudeFamilySummary[]>();
@@ -68,7 +75,7 @@ export function FamilyRail({
 
   if (families === null || families.length === 0) {
     return (
-      <p className="text-muted-foreground p-3 text-sm">
+      <p className={cn("p-3 text-sm", error ? "text-foreground" : "text-muted-foreground")}>
         {error || t("claudeWorkflow.familiesEmpty")}
       </p>
     );
@@ -85,69 +92,120 @@ export function FamilyRail({
           <div key={project}>
             <button
               type="button"
+              aria-expanded={open}
               onClick={() => setExpanded(open ? null : project)}
               title={project}
               className={cn(
-                "hover:bg-accent flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors",
-                open && "bg-accent/60"
+                "group text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-foreground flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2",
+                open && "bg-accent/60 text-accent-foreground"
               )}
             >
               {open ? (
-                <ChevronDown className="text-muted-foreground size-4 shrink-0" />
+                <ChevronDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
               ) : (
-                <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+                <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
               )}
-              <FolderGit2 className="text-muted-foreground size-4 shrink-0" />
+              <FolderGit2 className="text-muted-foreground size-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">{projectName(project)}</span>
-                <span className="text-muted-foreground block truncate font-mono text-[11px]">
+                <span className={cn("block truncate text-sm", open && "font-medium")}>
+                  {projectName(project)}
+                </span>
+                <span
+                  className={cn(
+                    "block truncate font-mono text-xs",
+                    open
+                      ? "text-accent-foreground"
+                      : "text-muted-foreground group-hover:text-accent-foreground"
+                  )}
+                >
                   {project}
                 </span>
               </span>
-              <span className="text-muted-foreground shrink-0 text-xs">{rows.length}</span>
+              <span
+                className={cn(
+                  "shrink-0 text-xs tabular-nums",
+                  open
+                    ? "text-accent-foreground"
+                    : "text-muted-foreground group-hover:text-accent-foreground"
+                )}
+              >
+                {rows.length}
+              </span>
             </button>
 
             {open && (
               <div className="border-border mt-1 ml-4 flex flex-col gap-1 border-l pl-2">
-                {rows.map((family) => (
-                  <button
-                    key={family.rootSessionId}
-                    type="button"
-                    title={family.rootSessionId}
-                    onClick={() =>
-                      onSelect({
-                        project: family.rootProject,
-                        sessionId: family.rootSessionId,
-                        title: family.title,
-                      })
-                    }
-                    className={cn(
-                      "hover:bg-accent flex flex-col gap-1 rounded-lg px-2 py-1.5 text-left transition-colors",
-                      selection?.sessionId === family.rootSessionId &&
-                        selection.project === family.rootProject &&
-                        "bg-accent"
-                    )}
-                  >
-                    <span className="line-clamp-2 text-sm">{family.title}</span>
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-muted-foreground font-mono text-[11px]">
-                        {formatHistoryTime(family.lastMs || family.modifiedMs)}
+                {rows.map((family) => {
+                  const active =
+                    activeKey?.project === family.rootProject &&
+                    activeKey.sessionId === family.rootSessionId;
+                  return (
+                    <button
+                      key={family.rootSessionId}
+                      type="button"
+                      aria-current={active ? "true" : undefined}
+                      title={family.rootSessionId}
+                      onClick={() =>
+                        onSelect({
+                          project: family.rootProject,
+                          sessionId: family.rootSessionId,
+                          title: family.title,
+                        })
+                      }
+                      className={cn(
+                        "group text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-foreground flex flex-col gap-1 rounded-lg px-2 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2",
+                        active && "bg-accent text-accent-foreground"
+                      )}
+                    >
+                      <span className="flex items-start gap-2">
+                        <span
+                          className={cn(
+                            "line-clamp-2 min-w-0 flex-1 text-sm",
+                            active && "font-medium"
+                          )}
+                        >
+                          {family.title}
+                        </span>
+                        <span
+                          className="flex size-4 shrink-0 items-center justify-center"
+                          aria-hidden
+                        >
+                          {active && <Check className="size-3.5" />}
+                        </span>
                       </span>
-                      {family.forks > 0 && (
-                        <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
-                          <GitFork className="size-2.5" />
-                          {family.forks}
-                        </Badge>
-                      )}
-                      {family.clones > 0 && (
-                        <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">
-                          <Copy className="size-2.5" />
-                          {family.clones}
-                        </Badge>
-                      )}
-                    </span>
-                  </button>
-                ))}
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={cn(
+                            "font-mono text-xs tabular-nums",
+                            active
+                              ? "text-accent-foreground"
+                              : "text-muted-foreground group-hover:text-accent-foreground"
+                          )}
+                        >
+                          {formatHistoryTime(family.lastMs || family.modifiedMs)}
+                        </span>
+                        {family.forks > 0 && (
+                          <Badge
+                            variant="secondary"
+                            className="gap-1 px-1.5 py-0 text-[10px] tabular-nums"
+                          >
+                            <GitFork className="size-2.5" aria-hidden />
+                            {family.forks}
+                          </Badge>
+                        )}
+                        {family.clones > 0 && (
+                          <Badge
+                            variant="secondary"
+                            className="gap-1 px-1.5 py-0 text-[10px] tabular-nums"
+                          >
+                            <Copy className="size-2.5" aria-hidden />
+                            {family.clones}
+                          </Badge>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

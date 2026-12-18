@@ -15,6 +15,8 @@ export const ROW_HEIGHT = 32;
 export const REF_COL_WIDTH = 150;
 export const GUTTER_GAP = 10;
 export const AUTHOR_COL_WIDTH = 112;
+export const HASH_COL_WIDTH = 56;
+export const DATE_COL_WIDTH = 72;
 const OVERFLOW_BADGE_WIDTH = 34;
 const REF_STACK_SIDE_OFFSET = -ROW_HEIGHT;
 const REF_STACK_ALIGN_OFFSET = -5;
@@ -97,7 +99,7 @@ function StashNode({ color }: { color?: number }) {
       style={{
         width: AVATAR_SIZE,
         height: AVATAR_SIZE,
-        color: color === undefined ? "hsl(var(--muted-foreground))" : laneColor(color),
+        color: color === undefined ? "var(--muted-foreground)" : laneColor(color),
       }}
     >
       <Archive className="size-3" />
@@ -130,7 +132,11 @@ function GraphGutter({
   const nx = Math.min(x(node.lane), width - AVATAR_SIZE / 2 - NODE_RING - NODE_HALO - 1);
   const total = width + GUTTER_GAP;
   return (
-    <div className="relative shrink-0 overflow-hidden" style={{ width: total, height: ROW_HEIGHT }}>
+    <div
+      role="gridcell"
+      className="relative shrink-0 overflow-hidden"
+      style={{ width: total, height: ROW_HEIGHT }}
+    >
       <svg width={total} height={ROW_HEIGHT} aria-hidden>
         {showTail && (
           <>
@@ -213,7 +219,7 @@ function GraphGutter({
             cx={nx}
             cy={CY}
             r={NODE_RADIUS - 0.5}
-            fill="hsl(var(--card))"
+            fill="var(--card)"
             stroke={laneColor(node.color)}
             strokeWidth={2}
           />
@@ -224,7 +230,7 @@ function GraphGutter({
             cy={CY}
             r={NODE_RADIUS + 0.5}
             fill={laneColor(node.color)}
-            stroke="hsl(var(--background))"
+            stroke="var(--background)"
             strokeWidth={NODE_RING}
           />
         )}
@@ -238,8 +244,8 @@ function GraphGutter({
             top: CY - AVATAR_SIZE / 2,
             width: AVATAR_SIZE,
             height: AVATAR_SIZE,
-            boxShadow: `0 0 0 ${NODE_HALO}px hsl(var(--background)), 0 0 0 ${NODE_HALO + NODE_RING}px ${laneColor(node.color)}`,
-            background: "hsl(var(--card))",
+            boxShadow: `0 0 0 ${NODE_HALO}px var(--background), 0 0 0 ${NODE_HALO + NODE_RING}px ${laneColor(node.color)}`,
+            background: "var(--card)",
             outline: isStash ? `1.5px dashed ${laneColor(node.color)}` : undefined,
             outlineOffset: isStash ? -1.5 : undefined,
           }}
@@ -366,7 +372,7 @@ function fitGroups(groups: RefGroup[], available: number, isHead: boolean): RefG
 }
 
 const CHIP_TONE: Record<string, string> = {
-  neutral: "border-border bg-muted text-muted-foreground",
+  neutral: "border-border bg-secondary text-secondary-foreground",
   primary: "",
   danger: "",
   success: "border-success/40 bg-success/15 text-success",
@@ -526,7 +532,11 @@ function RefCell({
   );
   const shownHeads = headOf(shown);
   const cell = (
-    <span className="-mr-2 flex h-full shrink-0 items-center gap-1" style={{ width }}>
+    <span
+      role="gridcell"
+      className="-mr-2 flex h-full shrink-0 items-center gap-1"
+      style={{ width }}
+    >
       {shown.map((group, i) => chip(group, shownHeads[i]))}
       {hidden.length > 0 && (
         <Badge
@@ -593,6 +603,12 @@ interface Props {
   row: GraphRowData;
   gutterWidth: number;
   selected: boolean;
+  /** The row that holds the single Tab stop for the graph list. */
+  active?: boolean;
+  refsWidth?: number;
+  rowIndex?: number;
+  onFocus?: (oid: string) => void;
+  onRowKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>, commit: CommitInfo) => void;
   laneWidth?: number;
   columns?: GraphColumns;
   showTail?: boolean;
@@ -615,6 +631,11 @@ export const CommitRow = memo(function CommitRow({
   row,
   gutterWidth,
   selected,
+  active = false,
+  refsWidth = REF_COL_WIDTH,
+  rowIndex,
+  onFocus,
+  onRowKeyDown,
   laneWidth = LANE_WIDTH,
   columns = DEFAULT_GRAPH_COLUMNS,
   showTail = true,
@@ -638,7 +659,7 @@ export const CommitRow = memo(function CommitRow({
       isHead={commit.isHead}
       headBranch={headBranch}
       color={row.node.color}
-      width={REF_COL_WIDTH}
+      width={refsWidth}
       worktrees={worktrees}
       resettableBranches={resettableBranches}
       interactive={interactive}
@@ -651,8 +672,14 @@ export const CommitRow = memo(function CommitRow({
     <div
       role="row"
       aria-selected={selected}
+      aria-rowindex={rowIndex}
+      tabIndex={active ? 0 : -1}
+      data-graph-row={commit.oid}
+      onFocus={() => onFocus?.(commit.oid)}
+      onKeyDown={(event) => onRowKeyDown?.(event, commit)}
       className={cn(
-        "flex h-8 cursor-pointer items-center gap-2 pr-4 text-sm transition-colors select-none",
+        "relative flex h-8 cursor-pointer items-center gap-2 pr-4 text-sm transition-colors outline-none select-none",
+        "focus-visible:ring-primary focus-visible:ring-2 focus-visible:ring-inset",
         columns.refs ? "pl-1" : "pl-4",
         selected ? "bg-primary/10" : "hover:bg-muted",
         commit.isHead && "font-medium"
@@ -676,22 +703,24 @@ export const CommitRow = memo(function CommitRow({
       )}
       {columns.message ? (
         <>
-          {isMergeCommit && <GitMerge className="text-faint size-3.5 shrink-0" />}
+          {isMergeCommit && <GitMerge className="text-muted-foreground size-3.5 shrink-0" />}
           <span
+            role="gridcell"
             className={cn(
               "min-w-0 flex-1 truncate",
               isMergeCommit && !selected && "text-muted-foreground"
             )}
           >
             {commit.summary || (
-              <span className="text-faint">{t("gitRepo.graph.row.noMessage")}</span>
+              <span className="text-muted-foreground">{t("gitRepo.graph.row.noMessage")}</span>
             )}
           </span>
         </>
       ) : null}
       {columns.author && (
         <span
-          className="text-muted-foreground shrink-0 truncate text-[11px]"
+          role="gridcell"
+          className="text-muted-foreground shrink-0 truncate text-xs tabular-nums"
           style={{ width: AUTHOR_COL_WIDTH }}
           title={`${commit.author.name} <${commit.author.email}>`}
         >
@@ -699,34 +728,48 @@ export const CommitRow = memo(function CommitRow({
         </span>
       )}
       {columns.hash && (
-        <button
-          type="button"
-          className={cn(
-            "text-faint hover:bg-muted hover:text-foreground w-14 shrink-0 rounded px-0.5 font-mono text-[11px]",
-            columns.message ? "text-right" : "text-left"
-          )}
-          title={t("gitRepo.graph.row.copyFullHash")}
-          onClick={(e) => {
-            e.stopPropagation();
-            void navigator.clipboard.writeText(commit.oid);
-            toast.success(t("gitRepo.graph.row.hashCopied"));
-          }}
+        <span
+          role="gridcell"
+          className={cn("shrink-0", columns.message ? "text-right" : "text-left")}
+          style={{ width: HASH_COL_WIDTH }}
         >
-          {commit.shortOid.slice(0, 7)}
-        </button>
+          <button
+            type="button"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground w-full rounded px-0.5 font-mono text-xs tabular-nums"
+            title={t("gitRepo.graph.row.copyFullHash")}
+            onClick={(e) => {
+              e.stopPropagation();
+              void navigator.clipboard
+                .writeText(commit.oid)
+                .then(() => toast.success(t("gitRepo.graph.row.hashCopied")))
+                .catch(() => toast.error(t("gitRepo.graph.row.hashCopyFailed")));
+            }}
+          >
+            {commit.shortOid.slice(0, 7)}
+          </button>
+        </span>
       )}
       {columns.date && (
         <span
+          role="gridcell"
           className={cn(
-            "text-faint w-[4.5rem] shrink-0 text-[11px] whitespace-nowrap",
+            "text-muted-foreground shrink-0 text-xs whitespace-nowrap tabular-nums",
             columns.message ? "text-right" : "text-left"
           )}
+          style={{ width: DATE_COL_WIDTH }}
           title={formatDate(commit.author.time)}
         >
           {timeAgo(commit.author.time)}
         </span>
       )}
       {!columns.message && <span className="min-w-0 flex-1" />}
+      {selected && (
+        <Check
+          aria-hidden
+          strokeWidth={2.5}
+          className="text-primary pointer-events-none absolute top-1/2 right-0.5 size-3 -translate-y-1/2"
+        />
+      )}
     </div>
   );
 });

@@ -8,20 +8,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { X } from "lucide-react";
 import { inspectFile } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useSpacePreviewPreferences } from "@/hooks/use-space-preview-preferences";
+import { confirmDialog } from "@/components/confirm";
 import { closeTab as dropTab, visibleTabs } from "@/lib/space-preview/preview-tabs";
 import { usePreviewWindowSession } from "@/lib/space-preview/window-session";
 import { PreviewHost } from "@/components/space-preview/host";
 import { PreviewWindowFrame } from "@/components/space-preview/window/window-frame";
 import { PreviewTabStrip } from "@/components/space-preview/window/tab-strip";
 import { SelectionBar } from "@/components/space-preview/window/selection-bar";
-
-// Keys typed into a field, a selector or a rich-text editor belong to it. The
-// viewer's selects are Radix comboboxes rather than native <select> elements.
-const EDITABLE_TARGET =
-  "input, textarea, select, [role='combobox'], [role='listbox'], [role='option'], [contenteditable='true']";
+import { previewKeyAllowed } from "@/components/space-preview/viewers/keyboard";
 
 export default function PreviewWindow() {
   const { t } = useAppTranslation();
@@ -30,20 +28,45 @@ export default function PreviewWindow() {
   const { preferences } = useSpacePreviewPreferences();
   const tabsEnabled = preferences.tabs;
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
+  const [saving, setSaving] = useState(false);
+  const [dropNotice, setDropNotice] = useState(false);
   const dirty = useRef(false);
+  const savingRef = useRef(false);
+  const pendingDiscard = useRef<Promise<boolean> | null>(null);
+  const currentRef = useRef(current);
+  currentRef.current = current;
 
   const handleDirtyChange = useCallback((value: boolean) => {
     dirty.current = value;
   }, []);
 
-  const confirmDiscard = useCallback(
-    () =>
-      !dirty.current ||
-      window.confirm(
-        t("spacePreview.editor.discardConfirm", { defaultValue: "Discard the unsaved changes?" })
-      ),
-    [t]
-  );
+  const handleSavingChange = useCallback((value: boolean) => {
+    savingRef.current = value;
+    setSaving(value);
+  }, []);
+
+  const confirmDiscard = useCallback((): Promise<boolean> => {
+    if (savingRef.current) return Promise.resolve(false);
+    if (!dirty.current) return Promise.resolve(true);
+    if (pendingDiscard.current) return Promise.resolve(false);
+    const entry = currentRef.current;
+    const request = confirmDialog({
+      title: t("spacePreview.editor.discardConfirm", {
+        defaultValue: "Discard the unsaved changes?",
+      }),
+      description: t("spacePreview.editor.discardDescription", {
+        defaultValue: "Your unsaved edits to {{name}} will be lost.",
+        name: entry?.name ?? "",
+      }),
+      path: entry?.path,
+      confirmLabel: t("spacePreview.editor.discardAction", { defaultValue: "Discard changes" }),
+      destructive: true,
+    });
+    pendingDiscard.current = request;
+    return request.finally(() => {
+      if (pendingDiscard.current === request) pendingDiscard.current = null;
+    });
+  }, [t]);
 
   // A new hand-off brings a fresh set of tabs.
   useEffect(() => {
@@ -67,43 +90,64 @@ export default function PreviewWindow() {
   }, [tabsEnabled, activeEntry, current?.path, setCurrentPath]);
 
   const selectTab = useCallback(
-    (path: string) => {
-      if (path === current?.path || !confirmDiscard()) return;
+    async (path: string): Promise<boolean> => {
+      if (path === currentRef.current?.path) return true;
+      if (savingRef.current) return false;
+      if (!(await confirmDiscard())) return false;
+      if (savingRef.current) return false;
       setCurrentPath(path);
+      return true;
     },
-    [confirmDiscard, current?.path, setCurrentPath]
+    [confirmDiscard, setCurrentPath]
   );
 
   const closeTabAt = useCallback(
-    (path: string) => {
-      if (path === current?.path && !confirmDiscard()) return;
-      const result = dropTab(tabs, current?.path ?? null, path);
+    async (path: string): Promise<string | null> => {
+      if (path === currentRef.current?.path) {
+        if (savingRef.current || !(await confirmDiscard())) return null;
+        if (savingRef.current) return null;
+      }
+      const result = dropTab(tabs, currentRef.current?.path ?? null, path);
       setClosed((previous) => new Set(previous).add(path));
       if (!result.activePath) {
         void close();
-        return;
+        return null;
       }
-      if (result.activePath !== current?.path) setCurrentPath(result.activePath);
+      if (result.activePath !== currentRef.current?.path) setCurrentPath(result.activePath);
+      return result.activePath;
     },
-    [close, confirmDiscard, current?.path, setCurrentPath, tabs]
+    [close, confirmDiscard, setCurrentPath, tabs]
+  );
+
+  // Previous/next share the same discard guard whether they come from the
+  // selection bar or the arrow keys.
+  const stepFile = useCallback(
+    async (direction: 1 | -1) => {
+      if (savingRef.current || pendingDiscard.current) return;
+      if (!(await confirmDiscard())) return;
+      if (savingRef.current) return;
+      await (direction > 0 ? next() : previous());
+    },
+    [confirmDiscard, next, previous]
   );
 
   // Space and Escape put the window away; unsaved edits must be asked about
   // first, exactly like the host's own close button does.
   const requestClose = useCallback(async () => {
-    if (!confirmDiscard()) return;
+    if (savingRef.current) return;
+    if (!(await confirmDiscard())) return;
+    if (savingRef.current) return;
     await close();
   }, [close, confirmDiscard]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      // A viewer widget or another handler already claimed this key.
-      if (event.defaultPrevented || event.isComposing) return;
+      if (!previewKeyAllowed(event)) return;
       if (event.ctrlKey || event.altKey || event.metaKey) return;
-      if (event.target instanceof Element && event.target.closest(EDITABLE_TARGET)) return;
 
       switch (event.key) {
         case "Escape":
+          if (event.repeat) return;
           event.preventDefault();
           void requestClose();
           return;
@@ -114,30 +158,37 @@ export default function PreviewWindow() {
         case "ArrowUp":
         case "ArrowLeft":
           event.preventDefault();
-          void previous();
+          void stepFile(-1);
           return;
         case "ArrowDown":
         case "ArrowRight":
           event.preventDefault();
-          void next();
+          void stepFile(1);
           return;
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [next, previous, requestClose]);
+  }, [requestClose, stepFile]);
 
   const openDropped = useCallback(
     async (paths: string[]) => {
+      let readable = false;
       for (const path of paths) {
         const info = await inspectFile(path).catch(() => null);
         // A path that cannot be read is skipped.
         if (!info) continue;
-        if (!confirmDiscard()) return;
+        readable = true;
+        if (savingRef.current) return;
+        // Cancelling the discard confirmation is not a read failure.
+        if (!(await confirmDiscard())) return;
+        if (savingRef.current) return;
+        setDropNotice(false);
         setCurrentPath(info.path);
         return;
       }
+      if (!readable) setDropNotice(true);
     },
     [confirmDiscard, setCurrentPath]
   );
@@ -170,35 +221,61 @@ export default function PreviewWindow() {
         <SelectionBar
           index={index}
           total={entries.length}
-          disabled={!current}
-          onPrevious={() => void previous()}
-          onNext={() => void next()}
+          disabled={!current || saving}
+          onPrevious={() => void stepFile(-1)}
+          onNext={() => void stepFile(1)}
         />
       }
     >
-      {/* The window is hidden until the agent hands files over, so the viewer
-          only exists from the first hand-off on. */}
-      {showId > 0 && (
-        <div className="flex h-full min-h-0 flex-col">
-          {tabsEnabled && tabs.length > 1 && (
-            <PreviewTabStrip
-              tabs={tabs}
-              activePath={activeEntry?.path ?? null}
-              onSelect={selectTab}
-              onClose={closeTabAt}
-            />
-          )}
-          <div className="min-h-0 flex-1">
-            <PreviewHost
-              key={showId}
-              mode="window"
-              target={activeEntry}
-              text={text}
-              onDirtyChange={handleDirtyChange}
-            />
+      <div className="flex h-full min-h-0 flex-col">
+        {dropNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="border-border bg-card text-foreground flex shrink-0 items-start gap-2 border-b px-3 py-1.5 text-xs"
+          >
+            <span className="min-w-0 flex-1">
+              {t("spacePreview.window.dropFailed", {
+                defaultValue:
+                  "None of the dropped files can be previewed. Drag a readable file here to try again.",
+              })}
+            </span>
+            <button
+              type="button"
+              aria-label={t("spacePreview.window.dismiss", { defaultValue: "Dismiss" })}
+              title={t("spacePreview.window.dismiss", { defaultValue: "Dismiss" })}
+              className="hover:bg-accent focus-visible:outline-foreground -m-0.5 flex size-6 shrink-0 items-center justify-center rounded focus-visible:outline-2 focus-visible:-outline-offset-2"
+              onClick={() => setDropNotice(false)}
+            >
+              <X className="size-3.5" />
+            </button>
           </div>
-        </div>
-      )}
+        )}
+        {/* The window is hidden until the agent hands files over, so the viewer
+            only exists from the first hand-off on. */}
+        {showId > 0 && (
+          <div className="flex min-h-0 flex-1 flex-col">
+            {tabsEnabled && tabs.length > 1 && (
+              <PreviewTabStrip
+                tabs={tabs}
+                activePath={activeEntry?.path ?? null}
+                onSelect={selectTab}
+                onClose={closeTabAt}
+              />
+            )}
+            <div className="min-h-0 flex-1">
+              <PreviewHost
+                key={showId}
+                mode="window"
+                target={activeEntry}
+                text={text}
+                onDirtyChange={handleDirtyChange}
+                onSavingChange={handleSavingChange}
+              />
+            </div>
+          </div>
+        )}
+      </div>
     </PreviewWindowFrame>
   );
 }

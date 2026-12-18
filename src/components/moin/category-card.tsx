@@ -180,6 +180,9 @@ export function CategoryCard({
       ? t("moin.category.noRules")
       : t("moin.category.ruleCount", { count: category.triggers.length });
   const firstRule = category.triggers[0];
+  const name = categoryLabel(category, t);
+  const focusClass =
+    "focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 
   return (
     <article
@@ -193,8 +196,11 @@ export function CategoryCard({
       <div className="flex min-w-0 items-start gap-2">
         <button
           type="button"
-          className="text-muted-foreground hover:text-foreground mt-0.5 cursor-grab touch-none rounded active:cursor-grabbing"
-          aria-label={t("moin.category.drag")}
+          className={cn(
+            "text-muted-foreground hover:text-foreground mt-0.5 shrink-0 cursor-grab touch-none rounded active:cursor-grabbing",
+            focusClass
+          )}
+          aria-label={t("moin.category.dragNamed", { name })}
           disabled={disabled}
           {...attributes}
           {...listeners}
@@ -203,15 +209,20 @@ export function CategoryCard({
         </button>
         <CategoryGlyph icon={category.icon} color={category.color} className="mt-0.5 size-4" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{categoryLabel(category, t)}</p>
-          <p className="text-muted-foreground truncate text-xs">{ruleSummary}</p>
+          <p className="truncate font-medium" title={name}>
+            {name}
+          </p>
+          <p className="text-muted-foreground truncate text-xs" title={ruleSummary}>
+            {ruleSummary}
+          </p>
         </div>
         <div className="flex shrink-0 items-center">
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={t("moin.category.edit")}
+            className={focusClass}
+            aria-label={t("moin.category.editNamed", { name })}
             disabled={disabled}
             onClick={onEdit}
           >
@@ -221,7 +232,8 @@ export function CategoryCard({
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={t("moin.common.delete")}
+            className={focusClass}
+            aria-label={t("moin.category.deleteNamed", { name })}
             disabled={disabled}
             onClick={onDelete}
           >
@@ -237,7 +249,10 @@ export function CategoryCard({
       )}
 
       {firstRule && (
-        <p className="text-muted-foreground truncate font-mono text-xs">
+        <p
+          className="text-muted-foreground truncate font-mono text-xs"
+          title={describeTrigger(firstRule, t)}
+        >
           {describeTrigger(firstRule, t)}
         </p>
       )}

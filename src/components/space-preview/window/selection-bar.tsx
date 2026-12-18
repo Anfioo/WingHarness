@@ -34,20 +34,20 @@ export function SelectionBar({ index, total, disabled, onPrevious, onNext }: Sel
         aria-label={previousLabel}
         title={previousLabel}
         disabled={disabled}
-        className="hover:bg-accent rounded-md p-1.5 disabled:opacity-40"
+        className="hover:bg-accent focus-visible:outline-foreground size-8 rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:opacity-40"
         onClick={onPrevious}
       >
-        <ChevronUp className="size-4" />
+        <ChevronUp className="mx-auto size-4" />
       </button>
       <button
         type="button"
         aria-label={nextLabel}
         title={nextLabel}
         disabled={disabled}
-        className="hover:bg-accent rounded-md p-1.5 disabled:opacity-40"
+        className="hover:bg-accent focus-visible:outline-foreground size-8 rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:opacity-40"
         onClick={onNext}
       >
-        <ChevronDown className="size-4" />
+        <ChevronDown className="mx-auto size-4" />
       </button>
       <span
         data-tauri-drag-region

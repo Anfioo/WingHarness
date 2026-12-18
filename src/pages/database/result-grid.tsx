@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -19,7 +20,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
@@ -196,6 +197,8 @@ export function ResultGrid(props: ResultGridProps) {
   const { t } = useAppTranslation();
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const gridId = useId().replace(/:/g, "");
+  const cellId = (row: number, col: number) => `${gridId}-cell-${row}-${col}`;
   const dragging = useRef(false);
   const [selection, setSelection] = useState<GridRange | null>(null);
   const [editing, setEditing] = useState<{ row: number; col: number; text: string } | null>(null);
@@ -401,6 +404,8 @@ export function ResultGrid(props: ResultGridProps) {
       onFind?.();
       return;
     }
+    // Keys pressed on a header button or menu item belong to that control.
+    if (event.target !== event.currentTarget) return;
     if (mod && key === "c") {
       event.preventDefault();
       copySelection(event.shiftKey ? "csv" : "tsv", false);
@@ -418,7 +423,19 @@ export function ResultGrid(props: ResultGridProps) {
       }
       return;
     }
-    if (!selection) return;
+    const moves: Record<string, [number, number]> = {
+      ArrowUp: [-1, 0],
+      ArrowDown: [1, 0],
+      ArrowLeft: [0, -1],
+      ArrowRight: [0, 1],
+    };
+    if (!selection) {
+      if (moves[event.key] && rows.length && columns.length) {
+        event.preventDefault();
+        setSelection({ r0: 0, c0: 0, r1: 0, c1: 0 });
+      }
+      return;
+    }
     if (event.key === "Enter" && event.shiftKey && onChange) {
       const cell = { row: selection.r1, col: selection.c1 };
       event.preventDefault();
@@ -430,12 +447,6 @@ export function ResultGrid(props: ResultGridProps) {
       startEdit(selection.r1, selection.c1);
       return;
     }
-    const moves: Record<string, [number, number]> = {
-      ArrowUp: [-1, 0],
-      ArrowDown: [1, 0],
-      ArrowLeft: [0, -1],
-      ArrowRight: [0, 1],
-    };
     const move = moves[event.key];
     if (!move) return;
     event.preventDefault();
@@ -512,6 +523,11 @@ export function ResultGrid(props: ResultGridProps) {
   const totalWidth = ROW_NUMBER_WIDTH + widths.reduce((sum, width) => sum + width, 0);
   const template = `${ROW_NUMBER_WIDTH}px ${widths.map((width) => `${width}px`).join(" ")}`;
   const selectedValue = preview ? (rows[preview.row]?.[preview.col] ?? null) : null;
+  const virtualItems = virtualizer.getVirtualItems();
+  const activeCell = selection ? { row: selection.r1, col: selection.c1 } : null;
+  // An active descendant can only be named while the virtual row is mounted.
+  const activeRowMounted =
+    activeCell !== null && virtualItems.some((item) => item.index === activeCell.row);
 
   return (
     <div
@@ -521,7 +537,11 @@ export function ResultGrid(props: ResultGridProps) {
       aria-label={ariaLabel}
       aria-rowcount={rows.length}
       aria-colcount={columns.length}
-      className="bg-background relative h-full overflow-auto outline-none"
+      aria-multiselectable="true"
+      aria-activedescendant={
+        activeCell && activeRowMounted ? cellId(activeCell.row, activeCell.col) : undefined
+      }
+      className="group bg-background focus-visible:outline-foreground relative h-full overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -536,25 +556,53 @@ export function ResultGrid(props: ResultGridProps) {
         >
           <div className="bg-muted/50 border-r border-b" aria-hidden="true" />
           {columns.map((column, col) => {
-            const sorted = sort?.find((key) => key.column === column.name);
+            const sortedIndex = sort?.findIndex((key) => key.column === column.name) ?? -1;
+            const sorted = sortedIndex >= 0 ? sort?.[sortedIndex] : undefined;
+            const primary = sortedIndex === 0 && sorted !== undefined;
+            const title = `${column.name}: ${column.typeName}`;
             return (
               <div
                 key={`${column.name}\u0000${col}`}
                 role="columnheader"
-                title={`${column.name}: ${column.typeName}`}
-                onClick={onSort ? (event) => onSort(column.name, event.shiftKey) : undefined}
-                className={cn(
-                  "bg-muted/50 relative flex h-full min-w-0 items-center gap-1 border-r border-b px-2 text-xs font-medium select-none",
-                  onSort && "hover:bg-accent cursor-pointer"
-                )}
+                title={title}
+                aria-sort={primary ? (sorted.descending ? "descending" : "ascending") : undefined}
+                className="bg-muted/50 relative flex h-full min-w-0 items-center gap-1 border-r border-b px-2 text-xs font-medium select-none"
               >
-                <span className="truncate">{column.name}</span>
-                {sorted &&
-                  (sorted.descending ? (
-                    <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <ArrowUp className="size-3 shrink-0" aria-hidden="true" />
-                  ))}
+                {onSort ? (
+                  <button
+                    type="button"
+                    className="hover:bg-accent focus-visible:outline-foreground flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-sm text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
+                    title={title}
+                    onClick={(event) => onSort(column.name, event.shiftKey)}
+                  >
+                    <span className="truncate">{column.name}</span>
+                    {sorted &&
+                      (sorted.descending ? (
+                        <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <ArrowUp className="size-3 shrink-0" aria-hidden="true" />
+                      ))}
+                    {sorted && (
+                      <span className="sr-only">
+                        {`, ${
+                          sorted.descending
+                            ? t("database.grid.sortDescending")
+                            : t("database.grid.sortAscending")
+                        }`}
+                        {sort && sort.length > 1
+                          ? `, ${t("database.grid.sortOrder", {
+                              position: sortedIndex + 1,
+                              count: sort.length,
+                            })}`
+                          : ""}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <span className="min-w-0 flex-1 truncate" title={title}>
+                    {column.name}
+                  </span>
+                )}
                 {onFilterChange && (
                   <ColumnFilter
                     column={column}
@@ -575,7 +623,7 @@ export function ResultGrid(props: ResultGridProps) {
           })}
         </div>
 
-        {virtualizer.getVirtualItems().map((item) => {
+        {virtualItems.map((item) => {
           const row = item.index;
           const state = rowState?.(row) ?? "unchanged";
           return (
@@ -584,7 +632,7 @@ export function ResultGrid(props: ResultGridProps) {
               role="row"
               className={cn(
                 "absolute top-0 left-0 grid",
-                state === "deleted" && "bg-destructive/10 text-destructive/80",
+                state === "deleted" && "text-muted-foreground line-through",
                 state === "updated" && "bg-amber-500/10",
                 state === "inserted" && "bg-emerald-500/10"
               )}
@@ -596,7 +644,10 @@ export function ResultGrid(props: ResultGridProps) {
               }}
             >
               <div
-                className="bg-muted/30 text-muted-foreground flex items-center justify-end border-r border-b px-2 text-xs tabular-nums select-none"
+                className={cn(
+                  "bg-muted/30 text-muted-foreground flex items-center justify-end border-r border-b px-2 text-xs tabular-nums select-none",
+                  state === "deleted" && "line-through"
+                )}
                 onMouseDown={(event) => {
                   if (event.button !== 0) return;
                   if (editing) commitEdit();
@@ -619,7 +670,13 @@ export function ResultGrid(props: ResultGridProps) {
               {columns.map((column, col) => {
                 if (editing && editing.row === row && editing.col === col) {
                   return (
-                    <div key={col} className="border-border/60 border-r border-b">
+                    <div
+                      key={col}
+                      role="gridcell"
+                      id={cellId(row, col)}
+                      aria-selected={isSelected(row, col)}
+                      className="border-border/60 border-r border-b"
+                    >
                       <input
                         autoFocus
                         aria-label={column.name}
@@ -657,17 +714,24 @@ export function ResultGrid(props: ResultGridProps) {
                 const value = rows[row]?.[col] ?? null;
                 const matched = isMatch?.(row, col) ?? false;
                 const hit = currentMatch?.row === row && currentMatch.col === col;
+                const modified = isModified?.(row, col) ?? false;
+                const active = activeCell?.row === row && activeCell.col === col;
                 return (
                   <div
                     key={col}
                     role="gridcell"
+                    id={cellId(row, col)}
+                    aria-selected={isSelected(row, col)}
+                    title={modified ? t("database.grid.modified") : undefined}
                     className={cn(
-                      "border-border/60 flex min-w-0 items-center overflow-hidden border-r border-b px-2 text-xs",
+                      "border-border/60 relative flex min-w-0 items-center overflow-hidden border-r border-b px-2 text-xs",
                       numeric[col] && "justify-end tabular-nums",
-                      matched && "bg-amber-200/60 dark:bg-amber-300/20",
-                      isModified?.(row, col) && "bg-amber-500/15",
                       isSelected(row, col) && "bg-primary/20",
-                      hit && "ring-2 ring-amber-500 ring-inset"
+                      matched && "ring-1 ring-amber-500/50 ring-inset",
+                      hit && "ring-2 ring-amber-500 ring-inset",
+                      state === "deleted" && "decoration-muted-foreground line-through",
+                      active &&
+                        "group-focus-visible:outline-foreground group-focus-visible:-outline-offset-2 group-focus-visible:outline-solid focus-visible:outline-2"
                     )}
                     onMouseDown={(event) => onCellMouseDown(event, row, col)}
                     onMouseEnter={() => {
@@ -690,7 +754,23 @@ export function ResultGrid(props: ResultGridProps) {
                         {t("database.grid.null")}
                       </span>
                     ) : (
-                      <span className="truncate">{cellText(value, numeric[col] ?? false)}</span>
+                      <span
+                        className={cn(
+                          "truncate",
+                          state === "deleted" && "decoration-muted-foreground line-through"
+                        )}
+                      >
+                        {cellText(value, numeric[col] ?? false)}
+                      </span>
+                    )}
+                    {modified && (
+                      <>
+                        <span
+                          className="absolute top-0 right-0 size-0 border-t-[6px] border-l-[6px] border-t-amber-500 border-l-transparent"
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">, {t("database.grid.modified")}</span>
+                      </>
                     )}
                   </div>
                 );
@@ -895,7 +975,7 @@ function MenuItem(props: {
       disabled={disabled}
       className={cn(
         "hover:bg-accent hover:text-accent-foreground flex w-full items-center rounded-sm px-2 py-1.5 text-left text-xs",
-        destructive && "text-destructive",
+        destructive && "text-foreground hover:bg-destructive/10",
         disabled && "pointer-events-none opacity-50"
       )}
       onClick={onClick}
@@ -978,7 +1058,7 @@ function ColumnFilter(props: {
           aria-label={`${t("database.grid.filter")} ${column.name}`}
           title={t("database.grid.filter")}
           className={cn(
-            "text-muted-foreground hover:bg-accent ml-auto flex size-4 shrink-0 items-center justify-center rounded-sm",
+            "text-muted-foreground hover:bg-accent focus-visible:outline-foreground mr-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
             active && "text-primary"
           )}
           onMouseDown={(event) => event.stopPropagation()}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { pairHunkLines, type FileDiff } from "@/lib/git-core";
 import type { DiffViewMode } from "@/features/git/ui-store";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -103,6 +103,8 @@ export function DiffMinimap({
   const { t } = useAppTranslation();
   const railRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
+  const scrollId = useId();
+  const [value, setValue] = useState(0);
 
   const rows = useMemo(() => logicalRows(diff, view), [diff, view]);
   const total = Math.max(rows.length, 1);
@@ -121,12 +123,16 @@ export function DiffMinimap({
     const el = scrollRef.current;
     const indicator = indicatorRef.current;
     if (!el || !indicator) return;
+    el.id = scrollId;
     let raf = 0;
     const sync = () => {
       raf = 0;
       if (el.scrollHeight === 0) return;
       indicator.style.top = `${(el.scrollTop / el.scrollHeight) * 100}%`;
       indicator.style.height = `${Math.max((el.clientHeight / el.scrollHeight) * 100, 2)}%`;
+      const max = Math.max(0, el.scrollHeight - el.clientHeight);
+      const next = max === 0 ? 0 : Math.round((el.scrollTop / max) * 100);
+      setValue((prev) => (prev === next ? prev : next));
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(sync);
@@ -140,7 +146,7 @@ export function DiffMinimap({
       el.removeEventListener("scroll", onScroll);
       observer.disconnect();
     };
-  }, [scrollRef, diff, view]);
+  }, [scrollRef, diff, view, scrollId]);
 
   const scrub = (event: React.MouseEvent) => {
     event.preventDefault();
@@ -162,15 +168,56 @@ export function DiffMinimap({
     window.addEventListener("mouseup", onUp);
   };
 
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const line = 40;
+    const page = Math.max(line, el.clientHeight * 0.9);
+    let next: number | null = null;
+    switch (event.key) {
+      case "ArrowUp":
+        next = el.scrollTop - line;
+        break;
+      case "ArrowDown":
+        next = el.scrollTop + line;
+        break;
+      case "PageUp":
+        next = el.scrollTop - page;
+        break;
+      case "PageDown":
+        next = el.scrollTop + page;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = el.scrollHeight;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    el.scrollTo({ top: Math.max(0, next), behavior: "auto" });
+  };
+
   if (markers.length === 0) return null;
 
   return (
     <div
       ref={railRef}
-      className="border-border bg-card relative w-3.5 shrink-0 cursor-pointer border-l"
+      className="border-border bg-card focus-visible:ring-primary relative w-3.5 shrink-0 cursor-pointer border-l focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
       onMouseDown={scrub}
+      onKeyDown={onKeyDown}
+      tabIndex={0}
       role="scrollbar"
+      aria-orientation="vertical"
       aria-label={t("gitRepo.diff.minimap.label")}
+      aria-controls={scrollId}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={value}
+      aria-valuetext={t("gitRepo.diff.minimap.value", { percent: value })}
     >
       {markers.map(({ kind, start, end }) => (
         <span

@@ -4,7 +4,7 @@
 // `ActionPreviewRequest` and hands it to the tab, which opens the shared preview
 // dialog first.
 
-import { Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type {
@@ -114,8 +114,11 @@ function ErrorCard({
       <header className="border-border border-b px-4 py-3">
         <h2 className="text-sm font-medium">{title}</h2>
       </header>
-      <div className="text-destructive flex flex-col gap-3 p-4 text-sm">
-        <span className="break-words">{t(miseErrorKey(error))}</span>
+      <div className="text-foreground flex flex-col gap-3 p-4 text-sm" role="alert">
+        <span className="flex items-start gap-2 break-words">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+          {t(miseErrorKey(error))}
+        </span>
         <Button variant="outline" size="sm" className="w-fit" onClick={onRetry}>
           {t("mise.tools.retry")}
         </Button>
@@ -181,7 +184,8 @@ export function ToolDetail({
       command: script,
       level: "warning",
       affectedFiles: affectedFilesForScript(script, globalConfigPath),
-      confirmLabel: t("mise.tools.uninstall.confirm"),
+      confirmLabel: t("mise.tools.action.uninstallVersion"),
+      destructive: true,
     });
   };
 

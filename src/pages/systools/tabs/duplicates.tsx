@@ -4,7 +4,6 @@ import { open as pickDirectory } from "@tauri-apps/plugin-dialog";
 import { AlertTriangle, Copy, Loader2, SearchX, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { ScanNameExclusion } from "@/commands/services/systools/types";
@@ -49,8 +48,13 @@ import {
   type DuplicateSizeUnit,
   type DuplicateVolume,
 } from "@/lib/systools/duplicates";
-import { cn } from "@/lib/utils";
+import {
+  DeleteOutcomeBanner,
+  type DeleteOutcomeFailure,
+} from "../components/common/delete-outcome-banner";
+import { DeletePreview, type DeletePreviewItem } from "../components/common/delete-preview";
 import { PermanentDeleteDialog } from "../components/common/permanent-delete-dialog";
+import { ProgressMeter } from "../components/common/progress-meter";
 import { DuplicateGroupList } from "../components/duplicates/group-list";
 import { DuplicateScanControls } from "../components/duplicates/scan-controls";
 import { DuplicateSmartSelect } from "../components/duplicates/smart-select";
@@ -95,6 +99,14 @@ export function DuplicatesTab() {
   const [cancelled, setCancelled] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteOutcome, setDeleteOutcome] = useState<{
+    removed: number;
+    absent: number;
+    failed: DeleteOutcomeFailure[];
+    releasedBytes: number;
+  } | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   /** A right-click delete targets one copy instead of the whole selection. */
   const [pendingDelete, setPendingDelete] = useState<DuplicateFileEntry[] | null>(null);
@@ -129,6 +141,32 @@ export function DuplicatesTab() {
     () => (pendingDelete ? totalAllocatedBytes(pendingDelete) : selectedBytes),
     [pendingDelete, selectedBytes]
   );
+  const deletePreviewItems = useMemo<DeletePreviewItem[]>(() => {
+    const targetPaths = new Set(deleteTargets.map((entry) => entry.path));
+    const items: DeletePreviewItem[] = deleteTargets.map((entry) => ({
+      key: `delete:${entry.path}`,
+      path: entry.path,
+      meta: t("systools.common.deletePreview.toDelete"),
+      detail: formatBytes(entry.allocatedBytes, language),
+    }));
+    // A right-click delete only previews the copy under the cursor.
+    if (!pendingDelete) {
+      for (const group of groups) {
+        if (!group.entries.some((entry) => targetPaths.has(entry.path))) continue;
+        for (const entry of group.entries) {
+          if (targetPaths.has(entry.path)) continue;
+          items.push({
+            key: `keep:${entry.path}`,
+            path: entry.path,
+            meta: t("systools.common.deletePreview.kept"),
+            detail: formatBytes(entry.allocatedBytes, language),
+            retained: true,
+          });
+        }
+      }
+    }
+    return items;
+  }, [deleteTargets, pendingDelete, groups, t, language]);
   const labels = useMemo(() => duplicateGroupLabels(groups), [groups]);
 
   // A rescan changes path policies; drop selections that no longer qualify.
@@ -242,6 +280,9 @@ export function DuplicatesTab() {
     setListEpoch((previous) => previous + 1);
     setSelected(new Set());
     setExpanded(new Set());
+    setDeleteError(null);
+    setDeleteOutcome(null);
+    setRefreshFailed(false);
     scanIdRef.current = null;
     operationId.current = null;
     lastSequence.current = -1;
@@ -369,9 +410,9 @@ export function DuplicatesTab() {
    * Re-reads the loaded pages so the counts reflect what the native session
    * kept. Deleted paths are filtered again in case a page still lists them.
    */
-  async function reloadGroups(removed: ReadonlySet<string>) {
+  async function reloadGroups(removed: ReadonlySet<string>): Promise<boolean> {
     const sourceId = scanIdRef.current;
-    if (sourceId === null) return;
+    if (sourceId === null) return false;
     const target = Math.max(groupsRef.current.length, DUPLICATE_PAGE_SIZE);
     let offset: number | null = 0;
     let collected: readonly DuplicateGroup[] = [];
@@ -379,21 +420,18 @@ export function DuplicatesTab() {
     try {
       while (offset !== null && collected.length < target) {
         const page = await pageDuplicates(sourceId, offset, DUPLICATE_PAGE_SIZE);
-        if (scanIdRef.current !== sourceId) return;
+        if (scanIdRef.current !== sourceId) return false;
         collected = mergeDuplicateGroups(collected, page.groups);
         totalCount = page.totalCount;
         offset = page.nextOffset;
       }
-    } catch (error) {
-      if (scanIdRef.current !== sourceId) return;
-      toast.error(t("systools.duplicates.toast.refreshFailed"), {
-        description: t(duplicateErrorKey(error)),
-      });
-      return;
+    } catch {
+      return false;
     }
     setGroups(removeDuplicatePaths(collected, removed));
     setNextOffset(offset);
     setView((previous) => (previous ? { ...previous, totalGroupCount: totalCount } : previous));
+    return true;
   }
 
   async function confirmDelete() {
@@ -402,6 +440,8 @@ export function DuplicatesTab() {
     if (sourceId === null || !targets.length || deleting || !complete) return;
 
     setDeleting(true);
+    setDeleteError(null);
+    setRefreshFailed(false);
     try {
       const outcome = await deleteDuplicates(
         sourceId,
@@ -413,31 +453,10 @@ export function DuplicatesTab() {
       );
       if (scanIdRef.current !== sourceId) return;
 
-      const removed = new Set<string>([
-        ...outcome.removedPaths,
-        ...(outcome.alreadyAbsentPaths ?? []),
-      ]);
-      const failed = outcome.failed.length;
+      const absentPaths = outcome.alreadyAbsentPaths ?? [];
+      const removed = new Set<string>([...outcome.removedPaths, ...absentPaths]);
+      const failedCount = outcome.failed.length;
       const released = formatBytes(outcome.releasedBytes, language);
-
-      if (failed === 0) {
-        toast.success(
-          t("systools.duplicates.toast.deleted", {
-            count: outcome.removedPaths.length,
-            bytes: released,
-          })
-        );
-      } else if (outcome.removedPaths.length === 0) {
-        toast.error(t("systools.duplicates.toast.deleteFailed", { count: failed }));
-      } else {
-        toast.warning(
-          t("systools.duplicates.toast.deletedPartial", {
-            count: outcome.removedPaths.length,
-            failed,
-            bytes: released,
-          })
-        );
-      }
 
       setConfirmOpen(false);
       setPendingDelete(null);
@@ -448,15 +467,42 @@ export function DuplicatesTab() {
         for (const path of removed) next.delete(path);
         return next.size === previous.size ? previous : next;
       });
+
+      let refreshFailedNow = false;
       if (removed.size > 0) {
         setGroups((previous) => removeDuplicatePaths(previous, removed));
-        await reloadGroups(removed);
+        refreshFailedNow = !(await reloadGroups(removed));
+        if (scanIdRef.current !== sourceId) return;
+      }
+
+      setRefreshFailed(refreshFailedNow);
+      const cleanSuccess =
+        outcome.removedPaths.length > 0 &&
+        failedCount === 0 &&
+        absentPaths.length === 0 &&
+        !refreshFailedNow;
+      if (cleanSuccess) {
+        toast.success(
+          t("systools.duplicates.toast.deleted", {
+            count: outcome.removedPaths.length,
+            bytes: released,
+          })
+        );
+        setDeleteOutcome(null);
+      } else {
+        setDeleteOutcome({
+          removed: outcome.removedPaths.length,
+          absent: absentPaths.length,
+          failed: outcome.failed.map((failure) => ({
+            path: failure.path,
+            reason: failure.reason,
+          })),
+          releasedBytes: outcome.releasedBytes,
+        });
       }
     } catch (error) {
       if (scanIdRef.current !== sourceId) return;
-      toast.error(t("systools.duplicates.toast.deleteError"), {
-        description: t(duplicateErrorKey(error)),
-      });
+      setDeleteError(t(duplicateErrorKey(error)));
     } finally {
       setDeleting(false);
     }
@@ -484,6 +530,7 @@ export function DuplicatesTab() {
 
   function requestDelete(entries: DuplicateFileEntry[]) {
     if (!entries.length || scanning || deleting || !complete) return;
+    setDeleteError(null);
     setPendingDelete(entries);
     setConfirmOpen(true);
   }
@@ -521,6 +568,8 @@ export function DuplicatesTab() {
 
   const hasResult = view !== null;
   const progressPercent = duplicateProgressPercent(progress);
+  const progressDeterminate = Boolean(progress && progress.totalSteps > 0);
+  const scanStageLabel = t(duplicateScanStageKey(progress?.currentStage ?? null));
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -549,14 +598,16 @@ export function DuplicatesTab() {
 
         {scanning && (
           <div className="shrink-0 border-b px-3 py-1.5" aria-busy="true">
+            <p className="sr-only" role="status" aria-live="polite">
+              {scanStageLabel}
+              {cancelling ? ` · ${t("systools.duplicates.actions.cancelling")}` : ""}
+            </p>
             <div className="flex min-w-0 items-center gap-2 text-xs">
-              <Loader2 className="size-3.5 shrink-0 animate-spin" />
+              <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
               <span className="shrink-0 font-medium">
                 {t("systools.duplicates.scanning.title")}
               </span>
-              <span className="text-muted-foreground truncate">
-                {t(duplicateScanStageKey(progress?.currentStage ?? null))}
-              </span>
+              <span className="text-muted-foreground truncate">{scanStageLabel}</span>
               <span className="text-muted-foreground ml-auto shrink-0 tabular-nums">
                 {t("systools.duplicates.scanning.stats", {
                   files: (progress?.itemsScanned ?? 0).toLocaleString(language),
@@ -565,9 +616,11 @@ export function DuplicatesTab() {
                 })}
               </span>
             </div>
-            <Progress
-              value={progressPercent}
-              className={cn("mt-1 h-0.5", progressPercent === 0 && "animate-pulse")}
+            <ProgressMeter
+              label={t("systools.duplicates.scanning.title")}
+              percent={progressDeterminate ? progressPercent : null}
+              valueText={progressDeterminate ? `${progressPercent}%` : scanStageLabel}
+              className="mt-1 h-0.5"
             />
             {progress?.currentPath ? (
               <p className="text-muted-foreground mt-0.5 truncate text-[10px]">
@@ -590,9 +643,9 @@ export function DuplicatesTab() {
         {scanError && (
           <div
             role="alert"
-            className="border-destructive/40 bg-destructive/10 text-destructive mx-3 mt-2 flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs"
+            className="border-destructive/40 bg-destructive/10 text-foreground mx-3 mt-2 flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs"
           >
-            <AlertTriangle className="size-3.5 shrink-0" />
+            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">{scanError}</span>
             <Button variant="ghost" size="xs" onClick={() => void runScan()} disabled={!canScan}>
               {t("systools.common.retry")}
@@ -639,6 +692,25 @@ export function DuplicatesTab() {
             {t("systools.duplicates.summary.truncated")}
           </p>
         )}
+
+        {deleteOutcome ? (
+          <DeleteOutcomeBanner
+            removedCount={deleteOutcome.removed}
+            absentCount={deleteOutcome.absent}
+            failed={deleteOutcome.failed}
+            releasedBytes={
+              deleteOutcome.releasedBytes > 0
+                ? formatBytes(deleteOutcome.releasedBytes, language)
+                : undefined
+            }
+            refreshFailed={refreshFailed}
+            onRescan={() => void runScan()}
+            onDismiss={() => {
+              setDeleteOutcome(null);
+              setRefreshFailed(false);
+            }}
+          />
+        ) : null}
 
         {hasResult && groups.length > 0 && (
           <DuplicateGroupList
@@ -749,7 +821,7 @@ export function DuplicatesTab() {
         busy={deleting}
         title={
           <>
-            <ShieldAlert className="text-destructive size-4 shrink-0" />
+            <ShieldAlert className="text-foreground size-4 shrink-0" aria-hidden="true" />
             {t("systools.duplicates.delete.title", { count: deleteTargets.length })}
           </>
         }
@@ -757,13 +829,18 @@ export function DuplicatesTab() {
           count: deleteTargets.length,
           bytes: formatBytes(deleteBytes, language),
         })}
+        preview={<DeletePreview items={deletePreviewItems} />}
+        error={deleteError}
         warning={t("systools.duplicates.delete.safety")}
         cancelLabel={t("systools.common.cancel")}
         busyLabel={t("systools.duplicates.delete.deleting")}
         confirmLabel={t("systools.duplicates.delete.confirm")}
         onOpenChange={(next) => {
           setConfirmOpen(next);
-          if (!next) setPendingDelete(null);
+          if (!next) {
+            setPendingDelete(null);
+            setDeleteError(null);
+          }
         }}
         onConfirm={() => void confirmDelete()}
       />

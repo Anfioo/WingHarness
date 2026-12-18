@@ -6,7 +6,12 @@ import {
   type WebviewPanel,
 } from "codelet/extensions";
 import { useGitView } from "@/features/git/project/git-view-store";
-import { attachActivityButtons } from "@/lib/editor/activity-buttons";
+import {
+  attachActivityButtons,
+  resolveActivityLabel,
+  type ActivityButtonsHandle,
+  type ActivityLabel,
+} from "@/lib/editor/activity-buttons";
 import { useEditorTabs, type DiffTabTarget, type EditorTabSurface } from "@/lib/editor/editor-tabs";
 
 /**
@@ -73,10 +78,10 @@ interface OpenPanel {
 export interface GitActivityOptions {
   /** The element the workbench was mounted into; the activity bar lives inside it. */
   parent: HTMLElement;
-  /** The Git tool window's button label, already localized. */
-  gitLabel: string;
-  /** The commit view's button label, already localized. */
-  commitLabel: string;
+  /** The Git tool window's button label, read on refresh so it can change language. */
+  gitLabel: ActivityLabel;
+  /** The commit view's button label, read on refresh so it can change language. */
+  commitLabel: ActivityLabel;
   /** Title a host-drawn tab carries, already localized. */
   title: (surface: EditorTabSurface) => string;
 }
@@ -90,10 +95,13 @@ export interface GitActivityHandle {
   openFileHistory: (path: string, fromOid?: string) => void;
   /** Resolves to false when the workbench has no editor to show the file in. */
   openFile: (path: string) => Promise<boolean>;
+  /** Re-reads the button labels after a language change. */
+  refresh: () => void;
 }
 
 export function createGitActivityExtension(options: GitActivityOptions): GitActivityHandle {
   let api: ActivationApi | null = null;
+  let controls: ActivityButtonsHandle | null = null;
   const panels = new Map<string, OpenPanel>();
   /** Makes every `forceNew` diff key distinct, so the tab strip never reuses one. */
   let forced = 0;
@@ -184,8 +192,16 @@ export function createGitActivityExtension(options: GitActivityOptions): GitActi
         viewsContainers: {
           // Order matters: codelet lists contributed containers in this order.
           activitybar: [
-            { id: GIT_CONTAINER_ID, title: options.gitLabel, icon: "activity" },
-            { id: COMMIT_CONTAINER_ID, title: options.commitLabel, icon: "activity" },
+            {
+              id: GIT_CONTAINER_ID,
+              title: resolveActivityLabel(options.gitLabel),
+              icon: "activity",
+            },
+            {
+              id: COMMIT_CONTAINER_ID,
+              title: resolveActivityLabel(options.commitLabel),
+              icon: "activity",
+            },
           ],
         },
         // No views: these are buttons, and codelet renders a contributed
@@ -222,9 +238,11 @@ export function createGitActivityExtension(options: GitActivityOptions): GitActi
         onOtherClick: () => useGitView.getState().closeChanges(),
         subscribe: useGitView.subscribe,
       });
+      controls = activityButtons;
 
       context.subscriptions.push({
         dispose() {
+          if (controls === activityButtons) controls = null;
           activityButtons.dispose();
           panels.clear();
           useEditorTabs.getState().reset();
@@ -241,5 +259,6 @@ export function createGitActivityExtension(options: GitActivityOptions): GitActi
     openRevisionTree,
     openFileHistory,
     openFile,
+    refresh: () => controls?.refresh(),
   };
 }

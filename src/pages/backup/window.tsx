@@ -87,7 +87,7 @@ export default function BackupWindow() {
 
   return (
     <WindowFrame
-      titleBar={<TitleBar title={t("backup.title")} showPin />}
+      titleBar={<TitleBar title={t("backup.title")} showPin closeOnEscape={false} />}
       contentClassName="flex flex-1 flex-col overflow-hidden"
     >
       {restoreMode === null ? (

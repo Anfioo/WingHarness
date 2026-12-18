@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -101,7 +101,7 @@ function WorktreeDialogBody({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FolderTree className="text-primary size-4" />
@@ -137,12 +137,10 @@ function WorktreeDialogBody({
               <FolderOpen />
             </Button>
           </div>
-          <p className="text-muted-foreground/70 text-[11px]">
+          <p className="text-muted-foreground text-[11px]">
             {t("projectGit.dialog.worktreeFolderHint")}
           </p>
-          {error && (
-            <p className="text-destructive text-[11px] [overflow-wrap:anywhere]">{error}</p>
-          )}
+          {error && <p className="text-foreground text-[11px] [overflow-wrap:anywhere]">{error}</p>}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={busy}>

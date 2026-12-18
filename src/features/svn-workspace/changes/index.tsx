@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
-import { AlertTriangle, CheckCheck, FolderTree, RefreshCw, Search, SearchX, X } from "lucide-react";
+import { CheckCheck, FolderTree, RefreshCw, Search, SearchX, X } from "lucide-react";
 import { createGitignoreMatcher } from "@/lib/svn-core/gitignore";
-import type { SvnStatus } from "@/lib/svn-core/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyPane } from "@/components/svn-workspace/empty-pane";
@@ -10,6 +8,7 @@ import {
   FileTree,
   type ChangeTreeRow,
   type FileTreeHandle,
+  type TreeInteractionEvent,
 } from "@/components/svn-workspace/file-tree";
 import { useSvnWorkspaceStore } from "@/features/svn-workspace/store";
 import { useSvnWorkspace } from "@/features/svn-workspace/use-workspace";
@@ -41,7 +40,6 @@ export function ChangesView() {
   const workspacePath = useSvnWorkspaceStore((s) => s.workspacePath);
   const isLoading = useSvnWorkspaceStore((s) => s.isLoading);
   const statusIsStale = useSvnWorkspaceStore((s) => s.statusIsStale);
-  const error = useSvnWorkspaceStore((s) => s.error);
   const gitignorePatterns = useSvnWorkspaceStore((s) => s.gitignorePatterns);
   const selection = useSvnWorkspaceStore((s) => s.selection);
   const setSelection = useSvnWorkspaceStore((s) => s.setSelection);
@@ -53,7 +51,6 @@ export function ChangesView() {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [activePath, setActivePath] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number; entry: SvnStatus } | null>(null);
   const anchorRef = useRef<number | null>(null);
   const treeRef = useRef<FileTreeHandle>(null);
 
@@ -132,7 +129,7 @@ export function ChangesView() {
   }, []);
 
   const onToggleSelect = useCallback(
-    (row: ChangeTreeRow, index: number, event: { shiftKey: boolean }) => {
+    (row: ChangeTreeRow, index: number, event: TreeInteractionEvent) => {
       if (row.kind === "dir") {
         const checked = allSelected(selectedSet, row.targets);
         setSelection(applyToggle(selection, row.targets, !checked));
@@ -150,7 +147,7 @@ export function ChangesView() {
   );
 
   const onActivate = useCallback(
-    (row: ChangeTreeRow, index: number, event: ReactMouseEvent) => {
+    (row: ChangeTreeRow, index: number, event: TreeInteractionEvent) => {
       if (row.kind !== "file") return;
       if (event.metaKey || event.ctrlKey) {
         toggleSelection(row.path);
@@ -169,38 +166,15 @@ export function ChangesView() {
     [rows, setSelection, toggleSelection, actions]
   );
 
-  const onRowContextMenu = useCallback(
-    (row: ChangeTreeRow, _index: number, event: ReactMouseEvent) => {
-      if (!row.entry) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setActivePath(row.path);
-      setMenu({
-        x: Math.max(8, Math.min(event.clientX, window.innerWidth - 240)),
-        y: Math.max(8, Math.min(event.clientY, window.innerHeight - 340)),
-        entry: row.entry,
-      });
-    },
-    []
-  );
+  const onActiveChange = useCallback((row: ChangeTreeRow, index: number) => {
+    anchorRef.current = index;
+    setActivePath(row.path);
+  }, []);
 
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    document.addEventListener("click", close);
-    document.addEventListener("contextmenu", close);
-    document.addEventListener("scroll", close, true);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("click", close);
-      document.removeEventListener("contextmenu", close);
-      document.removeEventListener("scroll", close, true);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menu]);
+  const onRowContextMenu = useCallback((row: ChangeTreeRow) => {
+    if (!row.entry) return;
+    setActivePath(row.path);
+  }, []);
 
   const onSelectAll = useCallback(() => {
     if (allVisibleSelected) {
@@ -214,52 +188,6 @@ export function ChangesView() {
       );
     }
   }, [allVisibleSelected, selection, setSelection, visiblePaths, visible]);
-
-  const onKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (rows.length === 0) return;
-      const current = activePath ? rows.findIndex((row) => row.path === activePath) : -1;
-      let next = current;
-
-      switch (event.key) {
-        case "ArrowDown":
-          next = Math.min(rows.length - 1, current + 1);
-          break;
-        case "ArrowUp":
-          next = current <= 0 ? 0 : current - 1;
-          break;
-        case "Home":
-          next = 0;
-          break;
-        case "End":
-          next = rows.length - 1;
-          break;
-        case "Enter": {
-          const row = current >= 0 ? rows[current] : null;
-          if (row?.kind === "file" && row.entry) actions.diff(row.path);
-          else if (row?.kind === "dir") onToggleCollapse(row.path);
-          return;
-        }
-        case " ": {
-          const row = current >= 0 ? rows[current] : null;
-          if (row) onToggleSelect(row, current, { shiftKey: false });
-          event.preventDefault();
-          return;
-        }
-        default:
-          return;
-      }
-
-      event.preventDefault();
-      if (next < 0) next = 0;
-      const row = rows[next];
-      if (!row) return;
-      anchorRef.current = next;
-      setActivePath(row.path);
-      treeRef.current?.scrollToIndex(next);
-    },
-    [rows, activePath, actions, onToggleCollapse, onToggleSelect]
-  );
 
   const emptyTitle =
     statusList.length === 0
@@ -293,7 +221,7 @@ export function ChangesView() {
           </span>
           <div className="ml-auto flex items-center gap-2">
             <div className="relative">
-              <Search className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -336,7 +264,7 @@ export function ChangesView() {
                 "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs transition-colors",
                 filter === value
                   ? "border-primary bg-primary/10 text-foreground"
-                  : "bg-muted text-muted-foreground hover:bg-muted/70 border-transparent"
+                  : "bg-muted text-foreground hover:bg-muted/70 border-transparent"
               )}
             >
               <span className="font-semibold tabular-nums">{counts[value]}</span>
@@ -368,15 +296,6 @@ export function ChangesView() {
         </div>
       ) : null}
 
-      {error ? (
-        <div className="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-1.5 border-b px-3 py-1 text-xs">
-          <AlertTriangle className="size-3.5 shrink-0" />
-          <span className="truncate" title={error}>
-            {t("svnWorkspace.changes.error")} {error}
-          </span>
-        </div>
-      ) : null}
-
       <div className="relative flex min-h-0 flex-1 flex-col" aria-busy={isLoading}>
         {showBlockingLoader ? (
           <EmptyPane loading title={t("svnWorkspace.changes.loading")} />
@@ -392,8 +311,11 @@ export function ChangesView() {
             onToggleCollapse={onToggleCollapse}
             onToggleSelect={onToggleSelect}
             onActivate={onActivate}
+            onActiveChange={onActiveChange}
             onRowContextMenu={onRowContextMenu}
-            onKeyDown={onKeyDown}
+            renderContextMenu={(row) =>
+              row.entry ? <ChangeActionItems entry={row.entry} actions={actions} /> : null
+            }
             renderActions={(entry) => <RowActionButtons entry={entry} actions={actions} />}
           />
         ) : (
@@ -404,20 +326,6 @@ export function ChangesView() {
           />
         )}
       </div>
-
-      {menu ? (
-        <div
-          className="border-border bg-popover text-popover-foreground fixed z-50 rounded-lg border shadow-xl"
-          style={{ left: menu.x, top: menu.y }}
-          onClick={(event) => event.stopPropagation()}
-          onContextMenu={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-          }}
-        >
-          <ChangeActionItems entry={menu.entry} actions={actions} onDone={() => setMenu(null)} />
-        </div>
-      ) : null}
     </div>
   );
 }

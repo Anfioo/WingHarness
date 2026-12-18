@@ -74,7 +74,7 @@ function Vital({
       title={t("taskManager.vitals.open", { device: label })}
       onClick={onOpen}
       style={{ containerType: "inline-size" }}
-      className="border-border hover:bg-muted/40 focus-visible:ring-ring/50 relative flex min-w-0 flex-col overflow-hidden border-l px-4 pt-2.5 text-left transition-colors first:border-l-0 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+      className="border-border hover:bg-muted/40 focus-visible:outline-foreground relative flex min-w-0 flex-col overflow-hidden border-l px-4 pt-2.5 text-left transition-colors first:border-l-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
     >
       <div className="flex items-start justify-between gap-2">
         <span className="text-muted-foreground shrink-0 text-xs">{title}</span>

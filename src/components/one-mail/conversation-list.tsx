@@ -25,7 +25,7 @@ const SKELETON_ROWS = 6;
  * the hook for the next page. The hook ignores that call while a page is in
  * flight or when nothing is left.
  */
-export default function ConversationList() {
+export default function ConversationList({ onOpened }: { onOpened: () => void }) {
   const page = useOneMailPageContext();
   const { t } = useAppTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -73,11 +73,16 @@ export default function ConversationList() {
       {showError && conversations.length > 0 && (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive mx-2 mt-1 flex items-center gap-2 rounded-lg border px-2 py-1.5 text-[11px]"
+          className="text-foreground mx-2 mt-1 flex items-start gap-2 rounded-lg border px-2 py-1.5 text-xs"
         >
-          <AlertCircle aria-hidden className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{page.conversationsError}</span>
-          <Button variant="ghost" size="xs" onClick={page.reloadConversations}>
+          <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 break-words">{page.conversationsError}</span>
+          <Button
+            variant="outline"
+            size="xs"
+            className="shrink-0"
+            onClick={page.reloadConversations}
+          >
             {t("oneMail.common.retry")}
           </Button>
         </div>
@@ -85,7 +90,7 @@ export default function ConversationList() {
 
       {showError && conversations.length === 0 ? (
         <ListState
-          icon={<AlertCircle aria-hidden className="text-destructive size-6" />}
+          icon={<AlertCircle aria-hidden className="text-foreground size-6" />}
           text={page.conversationsError ?? t("oneMail.common.empty")}
           action={
             <Button variant="outline" size="sm" onClick={page.reloadConversations}>
@@ -141,7 +146,10 @@ export default function ConversationList() {
                   <ConversationRow
                     item={conversation}
                     selected={page.selectedConversationKey === conversation.conversationKey}
-                    onOpen={page.openConversation}
+                    onOpen={(item) => {
+                      page.openConversation(item);
+                      onOpened();
+                    }}
                   />
                 </div>
               );

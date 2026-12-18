@@ -71,7 +71,8 @@
       "checkout": "double-click to checkout",
       "checkoutWorktree": "double-click to switch to that worktree",
       "checkoutRemote": "double-click to check out {{label}} from it (fast-forwards the local branch when it is behind)"
-    }
+    },
+    "hashCopyFailed": "Could not copy the commit hash. Try again."
   },
   "refMenu": {
     "copyName": "Copy name",

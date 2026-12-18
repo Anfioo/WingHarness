@@ -194,8 +194,8 @@ function AccountStatus({
   }
   if (check === "no_token") {
     return (
-      <span className="text-destructive flex items-center gap-1 text-xs">
-        <AlertTriangle className="size-3.5" />
+      <span className="text-foreground flex items-center gap-1 text-xs">
+        <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
         {t("gitRepo.remote.accounts.status.noToken")}
       </span>
     );
@@ -203,14 +203,14 @@ function AccountStatus({
   if (!account.verified || check === "unauthorized") {
     if (!account.verifiedAt) {
       return (
-        <span className="text-muted-foreground/70 text-xs">
+        <span className="text-muted-foreground text-xs">
           {t("gitRepo.remote.accounts.status.notVerified")}
         </span>
       );
     }
     return (
-      <span className="text-destructive flex items-center gap-1 text-xs">
-        <AlertTriangle className="size-3.5" />
+      <span className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
+        <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
         {t("gitRepo.remote.accounts.status.expiredRevoked")}
       </span>
     );
@@ -220,8 +220,8 @@ function AccountStatus({
     const days = daysUntil(expiry);
     if (days <= 0) {
       return (
-        <span className="text-destructive flex items-center gap-1 text-xs">
-          <AlertTriangle className="size-3.5" />
+        <span className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
+          <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
           {t("gitRepo.remote.accounts.status.expired")}
         </span>
       );
@@ -556,7 +556,10 @@ export function AccountsPanel() {
           ))}
         </div>
       ) : loadFailed ? (
-        <p className="text-destructive text-xs">{t("gitRepo.remote.accounts.loadFailed")}</p>
+        <p className="text-foreground flex items-start gap-1.5 text-xs">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 break-words">{t("gitRepo.remote.accounts.loadFailed")}</span>
+        </p>
       ) : accounts.length > 0 ? (
         <div className="flex flex-col gap-2">
           {accounts.map((account) => {

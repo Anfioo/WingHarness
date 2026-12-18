@@ -8,13 +8,23 @@ export default {
     open: "Open file",
     new: "New document",
     recent: "Recently opened",
+    recentEmpty: "No recent files",
+    recentFailed: "Could not load recent files.",
+    retry: "Retry",
   },
   tab: {
     untitled: "Untitled",
     close: "Close",
+    closeNamed: "Close {{name}}",
+    listLabel: "Open documents",
+    unsavedSuffix: " (unsaved)",
     closeOthers: "Close others",
     closeAll: "Close all",
     unsavedTitle: "Unsaved changes",
+  },
+  recent: {
+    missing: "Missing",
+    showPath: "Show full path for {{name}}",
   },
   dialog: {
     save: "Save",
@@ -23,7 +33,8 @@ export default {
     saveAs: "Save As…",
     overwrite: "Overwrite",
     unsavedDescription: "“{{name}}” has unsaved changes.",
-    conflictDescription: "“{{name}}” was changed by another program since it was opened.",
+    conflictDescription:
+      "“{{name}}” was changed by another program since it was opened. Your local changes are still in the editor. Save them to a new file, or overwrite the file on disk.",
   },
   view: {
     read: "Read",
@@ -84,6 +95,7 @@ export default {
     words: "{{count}} words",
     encoding: "Encoding",
     eol: "Line endings",
+    details: "Document details",
     saved: "Saved",
     unsaved: "Unsaved changes",
     saving: "Saving…",

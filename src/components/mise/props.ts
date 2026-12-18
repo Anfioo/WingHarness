@@ -1,5 +1,11 @@
 import type { ComponentType } from "react";
-import type { MiseHealthLevel, MiseHistoryEntry, MiseNotice, MiseRuntimeInfo } from "@/commands";
+import type {
+  MiseErrorCode,
+  MiseHealthLevel,
+  MiseHistoryEntry,
+  MiseNotice,
+  MiseRuntimeInfo,
+} from "@/commands";
 
 export type OverviewTabProps = { runtime: MiseRuntimeInfo; onReloadRuntime: () => void };
 export type ToolsTabProps = Record<string, never>;
@@ -25,6 +31,7 @@ export type ActionPreviewDialogProps = {
   impactScope?: string[];
   riskNotes?: string[];
   confirmLabel: string;
+  destructive?: boolean;
   busy?: boolean;
   onConfirm: () => void;
   onOpenChange: (open: boolean) => void;
@@ -32,5 +39,8 @@ export type ActionPreviewDialogProps = {
 export type HistoryDialogProps = {
   open: boolean;
   entries: MiseHistoryEntry[];
+  loading: boolean;
+  error: MiseErrorCode | null;
+  onRetry: () => void;
   onOpenChange: (open: boolean) => void;
 };

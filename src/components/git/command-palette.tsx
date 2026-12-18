@@ -763,10 +763,10 @@ function PaletteItem({
       {icon}
       <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
         <span className="truncate">{label}</span>
-        {detail && <span className="text-muted-foreground/70 shrink-0 text-xs">{detail}</span>}
+        {detail && <span className="text-muted-foreground shrink-0 text-xs">{detail}</span>}
       </span>
       {shortcut && (
-        <span className="text-muted-foreground/70 flex items-center gap-0.5 text-[10px]">
+        <span className="text-muted-foreground flex items-center gap-0.5 text-[10px]">
           <span className="border-border rounded border px-1">{modKey()}</span>
           <span className="border-border rounded border px-1">{shortcut}</span>
         </span>

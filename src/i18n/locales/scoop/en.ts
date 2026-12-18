@@ -5,9 +5,16 @@ const scoop = {
   status: {
     installed: "Installed",
     missing: "Not installed",
+    checking: "Checking…",
+    unknown: "Status unknown",
+  },
+  common: {
+    loading: "Loading…",
+    retry: "Retry",
   },
   error: {
     status: "Could not read the Scoop state:",
+    statusStale: "Could not refresh the Scoop state. Showing the last loaded data:",
   },
   restart: {
     message:
@@ -28,6 +35,7 @@ const scoop = {
     custom: "Custom",
     unknown: "Unknown",
     customPlaceholder: "e.g. D:\\Tools\\scoop",
+    globalPlaceholder: "e.g. C:\\ProgramData\\scoop",
   },
   path: {
     scoop: "SCOOP folder (scoop)",
@@ -37,6 +45,7 @@ const scoop = {
       "Where global installs (scoop install -g) put their files; the data folder by default.",
   },
   proxy: {
+    modeGroup: "Proxy mode",
     mode: {
       inherit: "Follow settings",
       none: "Direct",
@@ -234,6 +243,7 @@ const scoop = {
     creditRepo: "Source code",
   },
   diagnostics: {
+    clearFilter: "Clear filter",
     checkupTitle: "System checkup",
     checkupHint: "Reading the install.",
     checkupOk: "Every check passed.",
@@ -256,6 +266,14 @@ const scoop = {
       helper: "The helper '{{value}}' is installed",
       helperHint:
         "Helper packages unpack the archives and installers manifests name. Install it with the button.",
+    },
+    checkFail: {
+      git: "Git is not installed",
+      mainBucket: "The main bucket is not cloned",
+      developerMode: "Windows developer mode is off",
+      longPaths: "Long paths are disabled",
+      ntfs: "Scoop is not on an NTFS volume ({{value}})",
+      helper: "The helper '{{value}}' is not installed",
     },
     fix: {
       install: "Install {{package}}",
@@ -280,11 +298,13 @@ const scoop = {
       filter: "Filter by app or version",
       clearAll: "Clear all",
       empty: "The cache is empty.",
+      emptyHint: "Downloads appear here after an install.",
       noMatches: "No download matches the filter.",
       delete: "Delete this download",
       deleteTitle: "Delete {{file}}",
       versionedTitle: "{{app}} is installed from several versions, so this download stays.",
       failed: "{{count}} file(s) could not be deleted.",
+      failedHint: "The files still listed were kept. Check the list and try again.",
     },
     shims: {
       title: "Shims",
@@ -292,13 +312,15 @@ const scoop = {
       filter: "Filter by name or target",
       add: "Add a shim",
       empty: "There is no shim yet.",
+      emptyHint: "Add a shim for an executable you want on PATH.",
       noMatches: "No shim matches the filter.",
       custom: "Custom",
       globalBadge: "Global",
       hiddenBadge: "Hidden",
-      hide: "Hide this shim",
       hideTitle: "Hide {{name}} from PATH without deleting it.",
       showTitle: "Put {{name}} back on PATH.",
+      expand: "Show full target and arguments",
+      collapse: "Hide target and arguments",
       removeTitle: "Delete the {{name}} shim",
       removeDialogTitle: "Delete the {{name}} shim?",
       removeDialogBody:
@@ -323,6 +345,7 @@ const scoop = {
   run: {
     title: "Run",
     state: {
+      preparing: "Preparing",
       running: "Running",
       ok: "Finished",
       idle: "Ready",

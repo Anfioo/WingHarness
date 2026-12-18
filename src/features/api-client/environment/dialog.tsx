@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { KeyValueTable } from "@/components/api-client/key-value-table";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { useApiClient } from "@/features/api-client/store";
 import { createEmptyEnvironment } from "@/lib/api-core/request-model";
@@ -57,10 +57,13 @@ export function EnvironmentDialog({
     null;
 
   const addEnvironment = () => {
+    const isFirst = environments.length === 0;
     const environment = createEmptyEnvironment(t("newName"));
     saveEnvironment(environment);
     setSelectedId(environment.id);
-    setActiveEnvironment(environment.id);
+    // Only the very first environment starts as the active one; adding another
+    // while one is active leaves the active choice untouched.
+    if (isFirst) setActiveEnvironment(environment.id);
   };
 
   const deleteSelected = () => {
@@ -71,45 +74,60 @@ export function EnvironmentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription>{t("description")}</DialogDescription>
         </DialogHeader>
 
-        <div className="grid min-h-64 grid-cols-[10rem_minmax(0,1fr)] gap-3">
+        <div className="grid min-h-0 grid-cols-[10rem_minmax(0,1fr)] gap-3">
           <div className="flex min-h-0 flex-col gap-1">
             <div className="min-h-0 flex-1 overflow-y-auto">
-              {environments.map((environment) => (
-                <button
-                  key={environment.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedId(environment.id);
-                    setActiveEnvironment(environment.id);
-                  }}
-                  className={
-                    environment.id === selected?.id
-                      ? "bg-accent text-accent-foreground w-full truncate rounded-md px-2 py-1.5 text-left text-xs"
-                      : "text-muted-foreground hover:bg-muted w-full truncate rounded-md px-2 py-1.5 text-left text-xs"
-                  }
-                >
-                  {environment.name}
-                </button>
-              ))}
+              {environments.map((environment) => {
+                const isSelected = environment.id === selected?.id;
+                const isActive = environment.id === activeId;
+                return (
+                  <button
+                    key={environment.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedId(environment.id)}
+                    className={cn(
+                      "focus-visible:outline-foreground flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
+                      isSelected
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground hover:bg-muted"
+                    )}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{environment.name}</span>
+                    {isActive ? (
+                      <span className="flex shrink-0 items-center gap-1" title={t("active")}>
+                        <Check className="size-3.5" aria-hidden />
+                        <span className="sr-only">{t("active")}</span>
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
               {environments.length === 0 ? (
                 <p className="text-muted-foreground px-2 py-1.5 text-xs">{t("empty")}</p>
               ) : null}
             </div>
-            <Button type="button" variant="outline" size="xs" onClick={addEnvironment}>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="shrink-0"
+              onClick={addEnvironment}
+            >
               <Plus />
               {t("create")}
             </Button>
           </div>
 
           {selected ? (
-            <div className="flex min-h-0 flex-col gap-2">
-              <div className="flex items-center gap-2">
+            <div className="flex min-h-0 flex-col gap-2 overflow-hidden">
+              <div className="flex shrink-0 items-center gap-2">
                 <Input
                   value={selected.name}
                   spellCheck={false}
@@ -123,7 +141,7 @@ export function EnvironmentDialog({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  className="text-destructive shrink-0"
+                  className="shrink-0 text-red-600 dark:text-red-400"
                   aria-label={t("delete")}
                   title={t("delete")}
                   onClick={deleteSelected}
@@ -131,8 +149,27 @@ export function EnvironmentDialog({
                   <Trash2 className="size-3.5" />
                 </Button>
               </div>
-              <p className="text-muted-foreground text-[11px]">{t("deleteHint")}</p>
-              <p className="text-muted-foreground mt-1 text-[11px]">{t("variables")}</p>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {selected.id === activeId ? (
+                  <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
+                    <Check className="size-3.5" aria-hidden />
+                    {t("active")}
+                  </span>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => setActiveEnvironment(selected.id)}
+                  >
+                    {t("setActive")}
+                  </Button>
+                )}
+                <p className="text-muted-foreground min-w-0 flex-1 text-[11px]">
+                  {t("deleteHint")}
+                </p>
+              </div>
+              <p className="text-muted-foreground shrink-0 text-[11px]">{t("variables")}</p>
               <KeyValueTable
                 rows={selected.variables}
                 onChange={(variables) => saveEnvironment({ ...selected, variables })}
@@ -144,7 +181,7 @@ export function EnvironmentDialog({
                       variant="outline"
                       className={cn(
                         "text-[10px] font-normal tabular-nums",
-                        count === 0 && "text-muted-foreground/60"
+                        count === 0 && "text-muted-foreground"
                       )}
                       title={count === 0 ? t("unused") : t("usage", { count })}
                     >

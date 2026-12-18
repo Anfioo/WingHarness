@@ -39,7 +39,7 @@ export function EnvironmentBar({ onManage }: { onManage: () => void }) {
   const setActiveEnvironment = useApiClient((state) => state.setActiveEnvironment);
   const setBaseUrl = useApiClient((state) => state.setBaseUrl);
 
-  const active = environments.find((env) => env.id === activeId) ?? environments[0] ?? null;
+  const active = environments.find((env) => env.id === activeId) ?? null;
   const baseUrl = active?.variables.find((row) => row.key === BASE_URL_VARIABLE)?.value ?? "";
 
   const [buffer, setBuffer] = useState<string | null>(null);
@@ -88,7 +88,7 @@ export function EnvironmentBar({ onManage }: { onManage: () => void }) {
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? "api-base-url-error" : undefined}
           title={invalid ? tCommon("validation.baseUrlInvalid") : t("baseUrlHint")}
-          className={cn("h-7 w-56 text-xs", invalid && "text-destructive")}
+          className={cn("h-7 w-56 text-xs", invalid && "text-red-600 dark:text-red-400")}
           disabled={active === null}
           onChange={(event) => setBuffer(event.target.value)}
           onBlur={commit}
@@ -102,7 +102,7 @@ export function EnvironmentBar({ onManage }: { onManage: () => void }) {
           <p
             id="api-base-url-error"
             role="alert"
-            className="bg-background text-destructive absolute top-full left-0 z-20 mt-1 rounded px-1 py-0.5 text-[10px] whitespace-nowrap shadow-sm"
+            className="bg-background text-foreground absolute top-full left-0 z-20 mt-1 rounded px-1 py-0.5 text-[11px] whitespace-nowrap shadow-sm"
           >
             {tCommon("validation.baseUrlInvalid")}
           </p>

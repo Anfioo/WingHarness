@@ -1085,7 +1085,7 @@ export function ObjectTree({
         return node.loading ? (
           <Loader2 className="size-3 shrink-0 animate-spin" />
         ) : node.error ? (
-          <AlertTriangle className="text-destructive size-3 shrink-0" />
+          <AlertTriangle className="text-foreground size-3 shrink-0" />
         ) : null;
       default:
         return null;
@@ -1243,7 +1243,7 @@ export function ObjectTree({
           style={{ paddingLeft: 12 + depth * 12 }}
         >
           {iconOf(node)}
-          <span className={node.error ? "text-destructive break-words" : "break-words"}>
+          <span className={node.error ? "text-foreground break-words" : "break-words"}>
             {node.loading ? t("database.tree.loading") : node.text}
           </span>
         </div>

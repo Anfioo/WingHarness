@@ -29,7 +29,7 @@ export function StatChips({ items }: StatChipsProps) {
           <dd
             className={cn(
               "text-foreground mt-0.5 text-lg leading-tight font-semibold tabular-nums",
-              item.tone === "warning" && "text-destructive"
+              item.tone === "warning" && "text-red-600 dark:text-red-400"
             )}
           >
             {item.value}

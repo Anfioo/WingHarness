@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { FetchModelsButton } from "../fetch-models-button";
+import { FetchModelsButton, ModelFetchStatus } from "../fetch-models-button";
 import { useModelFetch } from "../use-model-fetch";
 import {
   ModelIdField,
@@ -82,12 +82,18 @@ export function PiForm(props: AppFormProps) {
   const {
     models: fetchedModels,
     loading: modelsLoading,
+    error: modelsError,
+    empty: modelsEmpty,
     fetch: fetchModels,
-  } = useModelFetch("pi", () => ({
-    id: "temp",
-    name: props.name || "temp",
-    settingsConfig: config,
-  }));
+  } = useModelFetch(
+    "pi",
+    () => ({
+      id: "temp",
+      name: props.name || "temp",
+      settingsConfig: config,
+    }),
+    `${str(config.baseUrl)}|${str(config.apiKey)}|${str(config.api)}`
+  );
 
   const setField = (key: string, value: string) => onConfigChange(withField(config, key, value));
 
@@ -121,7 +127,7 @@ export function PiForm(props: AppFormProps) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={props.onNameChange}
@@ -176,6 +182,12 @@ export function PiForm(props: AppFormProps) {
             </Button>
           </div>
         </div>
+        <ModelFetchStatus
+          loading={modelsLoading}
+          error={modelsError}
+          empty={modelsEmpty}
+          onRetry={fetchModels}
+        />
         {rows.length === 0 ? (
           <p className="text-muted-foreground text-xs">
             {t("cc-switch.form.modelsEmpty", "No models yet.")}
@@ -183,25 +195,41 @@ export function PiForm(props: AppFormProps) {
         ) : (
           <div className="space-y-2">
             {rows.map((model, index) => (
-              <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+              <div
+                key={index}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+              >
                 <ModelIdField
                   value={str(model.id)}
                   onChange={(value) => updateRow(index, "id", value)}
                   placeholder={t("cc-switch.form.modelId", "Model ID")}
+                  label={t("cc-switch.form.rowField", {
+                    field: t("cc-switch.form.modelId", "Model ID"),
+                    index: index + 1,
+                  })}
                   models={fetchedModels}
                 />
                 <Input
                   value={str(model.name)}
                   onChange={(event) => updateRow(index, "name", event.target.value)}
                   placeholder={t("cc-switch.form.modelName", "Display name")}
+                  aria-label={t("cc-switch.form.rowField", {
+                    field: t("cc-switch.form.modelName", "Display name"),
+                    index: index + 1,
+                  })}
+                  className="col-span-2 @md:col-span-1"
                   autoComplete="off"
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
+                  className="col-start-2 row-start-1 @md:col-start-3 @md:row-start-1"
                   onClick={() => removeRow(index)}
-                  aria-label={t("cc-switch.form.removeModel", "Remove model")}
+                  aria-label={t("cc-switch.form.rowField", {
+                    field: t("cc-switch.form.removeModel", "Remove model"),
+                    index: index + 1,
+                  })}
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -220,6 +248,7 @@ export function PiForm(props: AppFormProps) {
       <RawJsonEditor
         value={config}
         onChange={onConfigChange}
+        onValidityChange={props.onConfigValidityChange}
         hint={t(
           "cc-switch.form.piRawHint",
           "The provider node written to models.json. Unknown fields are kept as written."

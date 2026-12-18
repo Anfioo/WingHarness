@@ -21,7 +21,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { miseErrorKey } from "@/lib/mise/error-key";
 import { cn } from "@/lib/utils";
@@ -105,7 +105,8 @@ export function ConfigDiffDialog({
           </span>
           <span className="font-mono text-xs break-all select-text">{preview.path}</span>
           {preview.createsFile && (
-            <span className="text-xs text-amber-600 dark:text-amber-400">
+            <span className="text-foreground flex items-center gap-1.5 text-xs">
+              <AlertTriangle className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               {t("mise.config.diff.createsFile")}
             </span>
           )}
@@ -114,9 +115,9 @@ export function ConfigDiffDialog({
         {error && (
           <div
             role="alert"
-            className="border-destructive/40 bg-destructive/5 text-destructive flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+            className="border-destructive/40 bg-destructive/5 text-foreground flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
           >
-            <AlertTriangle className="size-4 shrink-0" />
+            <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
             <span className="min-w-0 break-words">{t(miseErrorKey(error))}</span>
           </div>
         )}

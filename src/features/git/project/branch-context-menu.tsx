@@ -31,7 +31,8 @@ import { ProjectContextMenu, type MenuPoint, type ProjectMenuItem } from "./cont
 import type { ProjectTabOpeners } from "./tab-openers";
 
 export type BranchMenuTarget =
-  { point: MenuPoint; branch: BranchInfo } | { point: MenuPoint; tag: TagInfo };
+  | { point: MenuPoint; branch: BranchInfo; origin?: HTMLElement | null }
+  | { point: MenuPoint; tag: TagInfo; origin?: HTMLElement | null };
 
 interface BranchContextMenuProps {
   repo: string | null;
@@ -119,6 +120,7 @@ export function BranchContextMenu({
       title={"branch" in target ? target.branch.name : target.tag.name}
       items={items}
       onClose={onClose}
+      returnFocus={target.origin}
     />
   );
 }

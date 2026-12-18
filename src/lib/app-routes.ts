@@ -27,6 +27,7 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
+import type { TFunction } from "i18next";
 import type { ComponentType, CSSProperties } from "react";
 import { CcSwitchLogo } from "@/components/icons/cc-switch-logo";
 import { DEV_BUILD } from "@/lib/dev-flag";
@@ -264,10 +265,10 @@ const routeTable: AppRoute[] = [
     path: "/private-registry",
     title: "私有源仓库",
     navLabel: "私有源仓库",
-    description: "管理组织内部源、认证信息和环境包索引。",
+    description: "私有源仓库尚未开放，本页仅有两个 Rust 后端能力示例，不管理仓库、认证或包索引。",
     icon: Building2,
-    scope: "界面已做 / 逻辑待实现",
-    items: ["仓库地址", "认证配置", "包索引同步"],
+    scope: "尚未开放 / 后端示例",
+    items: ["尚未开放", "问候示例", "进度示例"],
   },
   {
     id: "localTerminal",
@@ -311,10 +312,10 @@ const routeTable: AppRoute[] = [
     title: "插件面板",
     navLabel: "插件",
     description:
-      "把插件自己打开的页面直接嵌进应用，每个声明的 ui 地址对应一个页签。打开页面时会自动启动尚未运行的插件，无需切到浏览器。",
+      "把插件自己打开的页面直接嵌进应用，每个声明的 ui 地址对应一个页签。已运行时直接显示；未运行时点「启动」启动，打开页签不会自行拉起进程。放到侧栏的插件不在此页重复显示。",
     icon: Package,
     scope: "插件页面 / 应用内嵌",
-    items: ["插件页签", "打开时自动启动", "刷新与停止"],
+    items: ["插件页签", "手动启动与停止", "刷新与独立窗口"],
   },
   {
     id: "mcpHub",
@@ -465,10 +466,8 @@ const routeTable: AppRoute[] = [
  * The routes this build carries.
  *
  * A `devOnly` route needs a Codeg checkout on the machine, so a packaged build
- * drops it here rather than hiding it in the sidebar: the sidebar, the sidebar
- * manager and the by-path lookups then all read the same list, and a layout file
- * still naming the route resolves to nothing instead of to a page that cannot
- * work.
+ * drops it from both the sidebar and the manager. A saved layout that still
+ * names the route resolves to nothing instead of to a page that cannot work.
  */
 export const appRoutes = routeTable.filter((route) => !route.devOnly || DEV_BUILD);
 
@@ -481,6 +480,30 @@ export function getAppRoute(id: AppRouteId) {
   return appRoutes.find((route) => route.id === id) ?? appRoutes[0];
 }
 
+/** Headers identify even a disabled deep link; navigation still uses appRoutes. */
 export function getAppRouteByPath(pathname: string) {
-  return appRoutes.find((route) => route.path === pathname) ?? appRoutes[0];
+  return routeTable.find((route) => route.path === pathname) ?? appRoutes[0];
+}
+
+/** Localize built-in defaults before applying any user-defined sidebar labels. */
+export function localizeRoute(route: AppRoute, t: TFunction): AppRoute {
+  if (route.id === "plugins") {
+    return {
+      ...route,
+      navLabel: t("plugins.title"),
+      title: t("pluginPanel.title"),
+      scope: t("pluginPanel.scope"),
+      description: t("pluginPanel.description"),
+    };
+  }
+  if (route.id === "codegDev") {
+    return {
+      ...route,
+      navLabel: t("codeg.settings.devTitle"),
+      title: t("codeg.settings.devTitle"),
+      scope: t("codeg.page.devScope"),
+      description: t("codeg.settings.devDescription"),
+    };
+  }
+  return route;
 }

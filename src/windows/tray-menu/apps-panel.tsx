@@ -5,6 +5,7 @@
 // shell, so the app starts exactly as it would from its own Start Menu entry.
 // The footer row is the way into the settings page that curates the list.
 
+import { Feedback } from "./feedback";
 import { Boxes, Settings2 } from "lucide-react";
 import type { TrayApp, TrayAppsView } from "@/commands";
 import { TrayAppRow } from "@/components/tray-apps/app-row";
@@ -13,13 +14,23 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 export type AppsPanelProps = {
   /** `null` until the first read lands. */
   view: TrayAppsView | null;
+  error: string | null;
+  retry: () => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
   onLaunch: (app: TrayApp) => void;
   onEdit: () => void;
 };
 
-export function AppsPanel({ view, onMouseEnter, onMouseLeave, onLaunch, onEdit }: AppsPanelProps) {
+export function AppsPanel({
+  view,
+  error,
+  retry,
+  onMouseEnter,
+  onMouseLeave,
+  onLaunch,
+  onEdit,
+}: AppsPanelProps) {
   const { t } = useAppTranslation();
 
   const hidden = new Set(view?.hidden ?? []);
@@ -36,17 +47,32 @@ export function AppsPanel({ view, onMouseEnter, onMouseLeave, onLaunch, onEdit }
     >
       <header className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
         <Boxes className="text-muted-foreground size-4" />
-        <span className="text-sm font-medium">{t("tray.apps")}</span>
+        <span id="tray-apps-title" className="text-sm font-medium">
+          {t("tray.apps")}
+        </span>
         <span className="text-muted-foreground ml-auto text-[11px]">
-          {t("tray.appsCount", { count: shown.length })}
+          {view && t("tray.appsCount", { count: shown.length })}
         </span>
       </header>
 
+      {error && (
+        <Feedback
+          message={t(view ? "tray.stale" : "tray.readFailed")}
+          detail={error}
+          retry={retry}
+        />
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto p-1">
         {view === null ? (
-          <Hint text={t("tray.appsPanel.loading")} />
+          error ? null : (
+            <Hint text={t("tray.appsPanel.loading")} />
+          )
         ) : shown.length === 0 ? (
-          <Hint text={t("tray.appsPanel.empty")} detail={t("tray.appsPanel.emptyHint")} />
+          view.apps.length ? (
+            <Hint text={t("tray.appsPanel.hidden")} detail={t("tray.appsPanel.edit")} />
+          ) : (
+            <Hint text={t("tray.appsPanel.empty")} detail={t("tray.appsPanel.emptyHint")} />
+          )
         ) : (
           <>
             {pinnedApps.map((app) => (
@@ -80,7 +106,7 @@ function Hint({ text, detail }: { text: string; detail?: string }) {
   return (
     <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-1 px-4 text-center">
       <p className="text-xs">{text}</p>
-      {detail && <p className="text-muted-foreground/70 text-[11px] leading-relaxed">{detail}</p>}
+      {detail && <p className="text-muted-foreground text-[11px] leading-relaxed">{detail}</p>}
     </div>
   );
 }

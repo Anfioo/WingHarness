@@ -96,5 +96,6 @@
     "current": "当前",
     "incoming": "传入",
     "base": "基准"
-  }
+  },
+  "editBlockAria": "手工编辑冲突 {{n}} 的结果"
 }

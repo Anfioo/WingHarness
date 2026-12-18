@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { applyThemePreset } from "@/lib/theme/apply";
 import { applyThemeFonts } from "@/lib/theme/fonts";
 import { DEFAULT_PRESET_ID } from "@/lib/theme/presets";
@@ -38,6 +45,16 @@ export function resolveMode(theme: Theme): ColorMode {
   return theme;
 }
 
+function subscribeToSystemTheme(onChange: () => void) {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function subscribeToFixedTheme() {
+  return () => {};
+}
+
 export function ThemeProvider({
   children,
   defaultTheme = "system",
@@ -56,22 +73,26 @@ export function ThemeProvider({
     () => localStorage.getItem(presetStorageKey) || defaultPreset
   );
 
+  const mode = useSyncExternalStore(
+    theme === "system" ? subscribeToSystemTheme : subscribeToFixedTheme,
+    () => resolveMode(theme)
+  );
+
   // Layout effect, not effect: both the mode class and the preset's variables
   // are what the first paint is supposed to show, and a frame of the default
   // theme before them would be visible.
   useLayoutEffect(() => {
     const root = window.document.documentElement;
-    const mode = resolveMode(theme);
     root.classList.remove("light", "dark");
     root.classList.add(mode);
     applyThemePreset(preset, mode);
-  }, [theme, preset]);
+  }, [mode, preset]);
 
   // Fonts are fetched, so they arrive after the fact — the theme's own stacks
   // cover the gap, which is also what shows when a download is impossible.
   useEffect(() => {
-    void applyThemeFonts(preset, resolveMode(theme));
-  }, [theme, preset]);
+    void applyThemeFonts(preset, mode);
+  }, [mode, preset]);
 
   // Listen for localStorage changes to sync theme and preset across windows
   useEffect(() => {

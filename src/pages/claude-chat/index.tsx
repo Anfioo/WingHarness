@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Eraser, Send, Square } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Eraser, Send, Square, TriangleAlert } from "lucide-react";
 import { projectActive } from "@/commands";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -176,6 +176,12 @@ function ChatPanel({
   // user is typing, and only replaces it on Enter or blur so a rename does not
   // restart the conversation on every keystroke.
   const [cwdDraft, setCwdDraft] = useState(cwd);
+  const [announcement, setAnnouncement] = useState("");
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const stopRef = useRef<HTMLButtonElement>(null);
+  const composingRef = useRef(false);
+  const previousBusyRef = useRef(false);
+  const hadPendingRef = useRef(false);
 
   const {
     items,
@@ -221,6 +227,32 @@ function ChatPanel({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [busy, interrupt, pendingControl]);
 
+  // Announce only the start and end of a turn, not every streamed token.
+  useEffect(() => {
+    if (busy) {
+      if (!previousBusyRef.current) setAnnouncement(t("claudeChat.generating"));
+    } else if (previousBusyRef.current) {
+      setAnnouncement(
+        error || status === "error"
+          ? t("claudeChat.generationFailed")
+          : t("claudeChat.generationDone")
+      );
+    }
+    previousBusyRef.current = busy;
+  }, [busy, error, status, t]);
+
+  // Once the modal prompt closes, put focus back on the control that is usable
+  // in the turn's new state.
+  useEffect(() => {
+    if (pendingControl) {
+      hadPendingRef.current = true;
+      return;
+    }
+    if (!hadPendingRef.current) return;
+    hadPendingRef.current = false;
+    (busy ? stopRef.current : inputRef.current)?.focus();
+  }, [pendingControl, busy]);
+
   const handleSend = useCallback(() => {
     const text = input.trim();
     if (!text || busy) return;
@@ -234,10 +266,13 @@ function ChatPanel({
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (event.key === "Enter" && !event.shiftKey) {
-        event.preventDefault();
-        handleSend();
+      if (event.key !== "Enter" || event.shiftKey) return;
+      // An IME uses Enter to confirm a candidate; that Enter is not a send.
+      if (composingRef.current || event.nativeEvent.isComposing || event.keyCode === 229) {
+        return;
       }
+      event.preventDefault();
+      handleSend();
     },
     [handleSend]
   );
@@ -257,9 +292,10 @@ function ChatPanel({
     <>
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          className="h-9 min-w-56 flex-1 font-mono text-xs"
+          className="h-8 min-w-0 flex-1 basis-56 font-mono text-xs"
           value={cwdDraft}
           disabled={busy}
+          aria-label={t("claudeChat.cwdPlaceholder")}
           placeholder={t("claudeChat.cwdPlaceholder")}
           title={t("claudeChat.cwdHint")}
           spellCheck={false}
@@ -278,7 +314,12 @@ function ChatPanel({
           }}
           disabled={busy}
         >
-          <SelectTrigger size="sm" className="w-44" title={t("claudeChat.permissionLabel")}>
+          <SelectTrigger
+            size="sm"
+            className="w-44 min-w-0"
+            title={t("claudeChat.permissionLabel")}
+            aria-label={t("claudeChat.permissionLabel")}
+          >
             <SelectValue placeholder={permissionLabel[PERMISSION_DEFAULT]} />
           </SelectTrigger>
           <SelectContent>
@@ -289,27 +330,31 @@ function ChatPanel({
             ))}
           </SelectContent>
         </Select>
-        <Button variant="outline" size="sm" onClick={onClear} disabled={busy}>
-          <Eraser className="size-4" />
-          {t("claudeChat.clear")}
-        </Button>
-        <HistorySheet cwd={cwd} disabled={busy} onRestore={onRestore} />
-        <CliLogSheet logs={logs} onClear={clearLogs} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={onClear} disabled={busy}>
+            <Eraser className="size-4" aria-hidden />
+            {t("claudeChat.clear")}
+          </Button>
+          <HistorySheet cwd={cwd} disabled={busy} onRestore={onRestore} />
+          <CliLogSheet logs={logs} onClear={clearLogs} />
+        </div>
       </div>
 
       {sessionInfo && (
-        <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
-          {sessionInfo.model && <span className="font-mono">{sessionInfo.model}</span>}
+        <div className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 text-xs">
+          {sessionInfo.model && (
+            <span className="min-w-0 font-mono break-all">{sessionInfo.model}</span>
+          )}
           {sessionInfo.permissionMode && (
             <span className="font-mono">
               · {permissionLabel[sessionInfo.permissionMode] ?? sessionInfo.permissionMode}
             </span>
           )}
-          <span className="font-mono">
+          <span className="font-mono tabular-nums">
             · {t("claudeChat.toolsCount", { count: sessionInfo.tools.length })}
           </span>
           {sessionInfo.mcpServers.length > 0 && (
-            <span className="font-mono">
+            <span className="min-w-0 font-mono break-all">
               · {t("claudeChat.mcpServers")}: {sessionInfo.mcpServers.map((s) => s.name).join(", ")}
             </span>
           )}
@@ -319,32 +364,50 @@ function ChatPanel({
       <TranscriptPane items={items} />
 
       {error && (
-        <div className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border p-3 text-xs">
-          {error}
+        <div
+          role="alert"
+          className="border-border bg-muted/40 text-foreground flex items-start gap-2 rounded-lg border p-3 text-xs"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="font-mono leading-relaxed break-words">{error}</p>
+            <p className="mt-1 leading-relaxed">{t("claudeChat.errorHint")}</p>
+          </div>
         </div>
       )}
 
       <div className="flex items-end gap-2">
         <Textarea
+          ref={inputRef}
           className="min-h-16 flex-1 resize-none"
           value={input}
+          aria-label={t("claudeChat.messageLabel")}
           onChange={(event) => setInput(event.target.value)}
+          onCompositionStart={() => {
+            composingRef.current = true;
+          }}
+          onCompositionEnd={() => {
+            composingRef.current = false;
+          }}
           onKeyDown={handleKeyDown}
           placeholder={t("claudeChat.placeholder")}
           disabled={busy}
         />
         <Button onClick={handleSend} disabled={busy || !input.trim()}>
-          <Send className="size-4" />
+          <Send className="size-4" aria-hidden />
           {t("claudeChat.send")}
         </Button>
         {busy && (
-          <Button variant="outline" onClick={handleStop}>
-            <Square className="size-4" />
+          <Button ref={stopRef} variant="outline" onClick={handleStop}>
+            <Square className="size-4" aria-hidden />
             {t("claudeChat.stop")}
           </Button>
         )}
       </div>
       <p className="text-muted-foreground -mt-2 text-xs">{t("claudeChat.hint")}</p>
+      <span role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </span>
 
       {pendingControl && (
         // Keyed by request so each prompt gets a fresh dialog and countdown.

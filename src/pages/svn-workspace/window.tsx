@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { ConfirmHost } from "@/components/confirm";
 import { TitleBar } from "@/components/title-bar";
 import { WindowFrame } from "@/components/window-frame";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -35,6 +36,7 @@ export default function SvnWorkspaceWindow() {
       contentClassName="flex flex-1 flex-col overflow-hidden"
     >
       {path ? <WorkspaceView path={path} /> : <WelcomeView />}
+      <ConfirmHost />
     </WindowFrame>
   );
 }

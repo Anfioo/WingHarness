@@ -61,7 +61,7 @@ export function ConversationRow({ item, selected, onOpen }: ConversationRowProps
     >
       <button
         type="button"
-        className="focus-visible:ring-ring absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className="focus-visible:outline-foreground absolute inset-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
         aria-current={selected ? "true" : undefined}
         aria-label={participantEmails}
         onClick={() => onOpen(item)}
@@ -86,7 +86,7 @@ export function ConversationRow({ item, selected, onOpen }: ConversationRowProps
         <span className="flex min-w-0 items-center gap-2">
           <span
             className={cn(
-              "min-w-0 truncate text-sm",
+              "min-w-0 flex-1 truncate text-sm",
               unread ? "text-foreground font-semibold" : "font-medium"
             )}
             title={item.displayName}
@@ -95,25 +95,10 @@ export function ConversationRow({ item, selected, onOpen }: ConversationRowProps
           </span>
           <time
             dateTime={item.lastMessage.receivedAt ?? undefined}
-            className="text-muted-foreground ml-auto shrink-0 text-[11px] whitespace-nowrap"
+            className="text-muted-foreground shrink-0 text-[11px] whitespace-nowrap tabular-nums"
           >
             {time}
           </time>
-          <button
-            type="button"
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring pointer-events-auto hidden size-5 shrink-0 items-center justify-center rounded group-focus-within:flex group-hover:flex focus-visible:ring-2 focus-visible:outline-none"
-            aria-label={t("oneMail.list.copyAddress")}
-            title={t("oneMail.list.copyAddress")}
-            onClick={(event) => {
-              event.stopPropagation();
-              void navigator.clipboard
-                .writeText(participantEmails)
-                .then(() => toast.success(t("oneMail.common.copied")))
-                .catch(() => toast.error(t("oneMail.common.copyFailed")));
-            }}
-          >
-            <Copy className="size-3" aria-hidden />
-          </button>
         </span>
         <span
           className="text-muted-foreground mt-0.5 block truncate text-xs leading-4"
@@ -121,6 +106,24 @@ export function ConversationRow({ item, selected, onOpen }: ConversationRowProps
         >
           {snippet}
         </span>
+      </span>
+
+      <span className="relative flex size-6 shrink-0 items-center justify-center">
+        <button
+          type="button"
+          className="conversation-row-copy text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-6 items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-offset-1"
+          aria-label={t("oneMail.list.copyAddress")}
+          title={t("oneMail.list.copyAddress")}
+          onClick={(event) => {
+            event.stopPropagation();
+            void navigator.clipboard
+              .writeText(participantEmails)
+              .then(() => toast.success(t("oneMail.common.copied")))
+              .catch(() => toast.error(t("oneMail.common.copyFailed")));
+          }}
+        >
+          <Copy className="size-3" aria-hidden />
+        </button>
       </span>
     </div>
   );

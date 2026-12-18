@@ -96,12 +96,18 @@ export function GrokForm(props: AppFormProps) {
   const {
     models: fetchedModels,
     loading: modelsLoading,
+    error: modelsError,
+    empty: modelsEmpty,
     fetch: fetchModels,
-  } = useModelFetch("grokbuild", () => ({
-    id: "temp",
-    name: props.name || "temp",
-    settingsConfig: config,
-  }));
+  } = useModelFetch(
+    "grokbuild",
+    () => ({
+      id: "temp",
+      name: props.name || "temp",
+      settingsConfig: config,
+    }),
+    `${fields.baseUrl}|${fields.apiKey}|${fields.profile}`
+  );
 
   const setConfigText = (next: string) => {
     const out = { ...config };
@@ -122,7 +128,7 @@ export function GrokForm(props: AppFormProps) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={props.onNameChange}
@@ -160,8 +166,11 @@ export function GrokForm(props: AppFormProps) {
           value={fields.model || fields.profile}
           onChange={(value) => apply({ model: value })}
           placeholder="grok-4.5"
+          label={t("cc-switch.form.defaultModel")}
           models={fetchedModels}
           loading={modelsLoading}
+          error={modelsError}
+          empty={modelsEmpty}
           onFetch={fetchModels}
         />
       </div>

@@ -7,9 +7,9 @@ export type ChangeMarkTone = "info" | "success" | "danger" | "primary" | "neutra
 const TONES: Record<ChangeMarkTone, string> = {
   info: "bg-info/15 text-info",
   success: "bg-success/15 text-success",
-  danger: "bg-destructive/15 text-destructive",
+  danger: "bg-destructive/15 text-red-600 dark:text-red-400",
   primary: "bg-primary/15 text-primary",
-  neutral: "bg-muted text-muted-foreground",
+  neutral: "bg-secondary text-secondary-foreground",
 };
 
 export function ChangeMark({
@@ -49,6 +49,11 @@ export const statusMeta: Record<
 > = {
   modified: { label: "modified", mark: "M", className: "text-info", tone: "info" },
   new: { label: "added", mark: "A", className: "text-success", tone: "success" },
-  deleted: { label: "deleted", mark: "D", className: "text-destructive", tone: "danger" },
+  deleted: {
+    label: "deleted",
+    mark: "D",
+    className: "text-red-600 dark:text-red-400",
+    tone: "danger",
+  },
   renamed: { label: "renamed", mark: "R", className: "text-primary", tone: "primary" },
 };

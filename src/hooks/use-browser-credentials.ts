@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { toast } from "sonner";
 import {
   browser as browserCommands,
   type BrowserCredentialInput,
@@ -15,11 +14,13 @@ import i18n from "@/i18n";
  *
  * The backend keeps the passwords: this hook only ever sees metadata. A list
  * refusal because the vault is locked is a state the panel shows, not a
- * failure; every other refusal is toasted with the browser error copy.
+ * failure; every other list refusal stays as an error state with a retry.
  */
 export type BrowserCredentials = {
   entries: BrowserCredentialView[];
   loading: boolean;
+  /** The mapped copy of the last failed list read, or `null`. */
+  error: string | null;
   locked: boolean;
   /** `null` until the vault status has been read. */
   initialized: boolean | null;
@@ -64,7 +65,7 @@ export function concernsOrigin(origins: readonly string[], origin: string | null
 export type LoadFailure = {
   /** The vault refused because it is locked; the panel has a state for it. */
   locked: boolean;
-  /** The i18n key to toast, or `null` when the failure is not shown. */
+  /** The i18n key of the failure for the panel, or `null` when none is shown. */
   errorKey: string | null;
 };
 
@@ -101,6 +102,8 @@ export type CredentialsLoad = {
   entries: BrowserCredentialView[];
   loading: boolean;
   locked: boolean;
+  /** The i18n key of the last failed read for this origin. */
+  errorKey: string | null;
 };
 
 export type CredentialsAction =
@@ -108,11 +111,18 @@ export type CredentialsAction =
   | { type: "refresh"; origin: string; request: number }
   | { type: "loaded"; request: number; entries: BrowserCredentialView[] }
   | { type: "locked"; request: number }
-  | { type: "failed"; request: number }
+  | { type: "failed"; request: number; errorKey?: string | null }
   | { type: "vault-locked" };
 
 export function initialCredentialsLoad(origin: string | null): CredentialsLoad {
-  return { origin, request: 0, entries: [], loading: origin !== null, locked: false };
+  return {
+    origin,
+    request: 0,
+    entries: [],
+    loading: origin !== null,
+    locked: false,
+    errorKey: null,
+  };
 }
 
 /**
@@ -134,21 +144,22 @@ export function credentialsReducer(
         entries: [],
         loading: action.origin !== null,
         locked: false,
+        errorKey: null,
       };
     case "refresh":
       if (state.origin !== action.origin) return state;
-      return { ...state, request: action.request, loading: true };
+      return { ...state, request: action.request, loading: true, errorKey: null };
     case "loaded":
       if (action.request !== state.request) return state;
-      return { ...state, entries: action.entries, loading: false, locked: false };
+      return { ...state, entries: action.entries, loading: false, locked: false, errorKey: null };
     case "locked":
       if (action.request !== state.request) return state;
-      return { ...state, entries: [], loading: false, locked: true };
+      return { ...state, entries: [], loading: false, locked: true, errorKey: null };
     case "failed":
       if (action.request !== state.request) return state;
-      return { ...state, loading: false };
+      return { ...state, loading: false, errorKey: action.errorKey ?? null };
     case "vault-locked":
-      return { ...state, entries: [], loading: false, locked: true };
+      return { ...state, entries: [], loading: false, locked: true, errorKey: null };
   }
 }
 
@@ -176,9 +187,8 @@ export function useBrowserCredentials(origin: string | null): BrowserCredentials
         return;
       }
       console.error("Failed to load saved website accounts:", failure);
-      dispatch({ type: "failed", request });
-      // A stale failure belongs to a list that is no longer on screen.
-      if (requestRef.current === request && errorKey) toast.error(i18n.t(errorKey));
+      // The panel shows the reason and a retry instead of a transient toast.
+      dispatch({ type: "failed", request, errorKey });
     }
   }, []);
 
@@ -235,6 +245,7 @@ export function useBrowserCredentials(origin: string | null): BrowserCredentials
   return {
     entries: state.entries,
     loading: state.loading,
+    error: state.errorKey ? i18n.t(state.errorKey) : null,
     locked: state.locked,
     initialized: status?.initialized ?? null,
     refresh,

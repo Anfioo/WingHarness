@@ -18,7 +18,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,7 +80,7 @@ function Checkbox({
     <CheckboxPrimitive.Root
       checked={checked}
       onCheckedChange={(value) => onCheckedChange(value === true)}
-      className="border-border focus-visible:ring-ring/50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors outline-none focus-visible:ring-[3px]"
+      className="border-border data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground focus-visible:outline-foreground flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
     >
       <CheckboxPrimitive.Indicator>
         <Check className="size-3.5" />
@@ -307,8 +307,8 @@ export function CreatePrDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closeDialog()}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[min(90vh,44rem)] flex-col sm:max-w-2xl">
+        <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <GitPullRequest className="text-primary size-4" />
             {t("gitRepo.forge.title", { noun })}
@@ -325,180 +325,187 @@ export function CreatePrDialog() {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-3">
-          {targets.length > 1 && (
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          <div className="flex flex-col gap-3">
+            {targets.length > 1 && (
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground text-xs">
+                  {t("gitRepo.forge.intoRepository")}
+                </span>
+                <Select
+                  value={activeTargetName}
+                  onValueChange={(value) => {
+                    setTargetName(value);
+                    baseTouched.current = false;
+                  }}
+                >
+                  <SelectTrigger
+                    className="h-8 flex-1"
+                    aria-label={t("gitRepo.forge.targetRepository")}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {targets.map((target) => (
+                      <SelectItem key={target.name} value={target.name}>
+                        <span className="font-mono">{target.name}</span>
+                        <span className="text-muted-foreground ml-2 text-[10px]">
+                          {target.remote.owner}/{target.remote.repo}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <div className="flex items-center gap-2">
-              <span className="text-muted-foreground text-xs">
-                {t("gitRepo.forge.intoRepository")}
-              </span>
+              <Badge variant="secondary" className="max-w-56 min-w-0">
+                <span className="truncate">{source}</span>
+              </Badge>
+              <ArrowRight className="text-muted-foreground size-3.5 shrink-0" />
               <Select
-                value={activeTargetName}
+                value={base}
                 onValueChange={(value) => {
-                  setTargetName(value);
-                  baseTouched.current = false;
+                  baseTouched.current = true;
+                  setBase(value);
                 }}
               >
-                <SelectTrigger
-                  className="h-8 flex-1"
-                  aria-label={t("gitRepo.forge.targetRepository")}
-                >
-                  <SelectValue />
+                <SelectTrigger className="h-8 flex-1">
+                  <SelectValue placeholder={t("gitRepo.forge.targetBranch")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {targets.map((target) => (
-                    <SelectItem key={target.name} value={target.name}>
-                      <span className="font-mono">{target.name}</span>
-                      <span className="text-muted-foreground/70 ml-2 text-[10px]">
-                        {target.remote.owner}/{target.remote.repo}
-                      </span>
+                  {baseOptions.map((name) => (
+                    <SelectItem key={name} value={name} className="font-mono">
+                      {name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-          )}
 
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="max-w-56 min-w-0">
-              <span className="truncate">{source}</span>
-            </Badge>
-            <ArrowRight className="text-muted-foreground/70 size-3.5 shrink-0" />
-            <Select
-              value={base}
-              onValueChange={(value) => {
-                baseTouched.current = true;
-                setBase(value);
-              }}
-            >
-              <SelectTrigger className="h-8 flex-1">
-                <SelectValue placeholder={t("gitRepo.forge.targetBranch")} />
-              </SelectTrigger>
-              <SelectContent>
-                {baseOptions.map((name) => (
-                  <SelectItem key={name} value={name} className="font-mono">
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+            <Input
+              autoFocus
+              placeholder={t("gitRepo.forge.titlePlaceholder")}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              onKeyDown={(event) => event.key === "Enter" && submit()}
+            />
 
-          <Input
-            autoFocus
-            placeholder={t("gitRepo.forge.titlePlaceholder")}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            onKeyDown={(event) => event.key === "Enter" && submit()}
-          />
+            <Textarea
+              placeholder={t("gitRepo.forge.descriptionPlaceholder")}
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+              className="min-h-32 font-mono text-xs"
+            />
 
-          <Textarea
-            placeholder={t("gitRepo.forge.descriptionPlaceholder")}
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-            className="min-h-32 font-mono text-xs"
-          />
-
-          <div className="flex items-center gap-2">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="sm" className="shrink-0">
-                  <Users />
-                  {reviewers.length > 0
-                    ? t("gitRepo.forge.reviewers", { count: reviewers.length })
-                    : t("gitRepo.forge.addReviewers")}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-64 w-72 overflow-y-auto">
-                {candidatesLoading ? (
-                  <div className="text-muted-foreground px-2 py-1.5 text-xs">
-                    {t("gitRepo.forge.loadingReviewers")}
-                  </div>
-                ) : visibleCandidates.length === 0 ? (
-                  <div className="text-muted-foreground px-2 py-1.5 text-xs">
-                    {accountLookupFailed
-                      ? t("gitRepo.forge.reviewersFailed")
-                      : t("gitRepo.forge.noReviewers")}
-                  </div>
-                ) : (
-                  visibleCandidates.map((user) => (
-                    <DropdownMenuCheckboxItem
-                      key={user.id}
-                      checked={reviewers.includes(user.id)}
-                      onCheckedChange={(checked) =>
-                        setReviewers((prev) =>
-                          checked ? [...prev, user.id] : prev.filter((id) => id !== user.id)
-                        )
-                      }
-                      onSelect={(event) => event.preventDefault()}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        {user.avatarUrl ? (
-                          <img
-                            src={user.avatarUrl}
-                            alt=""
-                            className="size-4 shrink-0 rounded-full"
-                          />
-                        ) : null}
-                        <span className="truncate">{user.name}</span>
-                        <span className="text-muted-foreground/70">@{user.username}</span>
-                      </span>
-                    </DropdownMenuCheckboxItem>
-                  ))
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-              {reviewers.length > 0
-                ? candidates
-                    .filter((user) => reviewers.includes(user.id))
-                    .map((user) => user.name)
-                    .join(", ")
-                : t("gitRepo.forge.optional")}
-            </span>
-          </div>
-
-          <label className="text-muted-foreground flex cursor-pointer items-center gap-2 text-xs">
-            <Checkbox checked={draft} onCheckedChange={setDraft} />
-            {t("gitRepo.forge.createAsDraft")}
-          </label>
-
-          {baseOptions.length === 0 && (
-            <DialogNote tone="info">
-              {t("gitRepo.forge.noBranches", { name: activeTargetName })}
-            </DialogNote>
-          )}
-
-          {notPushed && (
-            <DialogNote tone="attention">
-              <span className="flex flex-wrap items-center justify-between gap-2">
-                <span>{t("gitRepo.forge.notPushed", { branch: head?.name ?? source })}</span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="shrink-0"
-                  disabled={pushing || !head}
-                  onClick={pushBranch}
-                >
-                  {pushing && <Loader2 className="size-3 animate-spin" />}
-                  {t("gitRepo.forge.pushBranch", {
-                    branch: head?.name ?? "branch",
-                    remote: sourceName,
-                  })}
-                </Button>
+            <div className="flex items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="secondary" size="sm" className="shrink-0">
+                    <Users />
+                    {reviewers.length > 0
+                      ? t("gitRepo.forge.reviewers", { count: reviewers.length })
+                      : t("gitRepo.forge.addReviewers")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-64 w-72 overflow-y-auto">
+                  {candidatesLoading ? (
+                    <div className="text-muted-foreground px-2 py-1.5 text-xs">
+                      {t("gitRepo.forge.loadingReviewers")}
+                    </div>
+                  ) : visibleCandidates.length === 0 ? (
+                    <div className="text-muted-foreground px-2 py-1.5 text-xs">
+                      {accountLookupFailed
+                        ? t("gitRepo.forge.reviewersFailed")
+                        : t("gitRepo.forge.noReviewers")}
+                    </div>
+                  ) : (
+                    visibleCandidates.map((user) => (
+                      <DropdownMenuCheckboxItem
+                        key={user.id}
+                        checked={reviewers.includes(user.id)}
+                        onCheckedChange={(checked) =>
+                          setReviewers((prev) =>
+                            checked ? [...prev, user.id] : prev.filter((id) => id !== user.id)
+                          )
+                        }
+                        onSelect={(event) => event.preventDefault()}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          {user.avatarUrl ? (
+                            <img
+                              src={user.avatarUrl}
+                              alt=""
+                              className="size-4 shrink-0 rounded-full"
+                            />
+                          ) : null}
+                          <span className="truncate">{user.name}</span>
+                          <span className="text-muted-foreground">@{user.username}</span>
+                        </span>
+                      </DropdownMenuCheckboxItem>
+                    ))
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+                {reviewers.length > 0
+                  ? candidates
+                      .filter((user) => reviewers.includes(user.id))
+                      .map((user) => user.name)
+                      .join(", ")
+                  : t("gitRepo.forge.optional")}
               </span>
-            </DialogNote>
-          )}
+            </div>
 
-          {!notPushed && unpushed > 0 && (
-            <DialogNote tone="attention">
-              {t("gitRepo.forge.unpushed", { count: unpushed, noun })}
-            </DialogNote>
-          )}
+            <label className="text-muted-foreground flex cursor-pointer items-center gap-2 text-xs">
+              <Checkbox checked={draft} onCheckedChange={setDraft} />
+              {t("gitRepo.forge.createAsDraft")}
+            </label>
 
-          {error && <p className="text-destructive text-xs [overflow-wrap:anywhere]">{error}</p>}
+            {baseOptions.length === 0 && (
+              <DialogNote tone="info">
+                {t("gitRepo.forge.noBranches", { name: activeTargetName })}
+              </DialogNote>
+            )}
+
+            {notPushed && (
+              <DialogNote tone="attention">
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span>{t("gitRepo.forge.notPushed", { branch: head?.name ?? source })}</span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="shrink-0"
+                    disabled={pushing || !head}
+                    onClick={pushBranch}
+                  >
+                    {pushing && <Loader2 className="size-3 animate-spin" />}
+                    {t("gitRepo.forge.pushBranch", {
+                      branch: head?.name ?? "branch",
+                      remote: sourceName,
+                    })}
+                  </Button>
+                </span>
+              </DialogNote>
+            )}
+
+            {!notPushed && unpushed > 0 && (
+              <DialogNote tone="attention">
+                {t("gitRepo.forge.unpushed", { count: unpushed, noun })}
+              </DialogNote>
+            )}
+
+            {error && (
+              <p className="text-foreground flex items-start gap-1.5 text-xs [overflow-wrap:anywhere]">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                <span className="min-w-0 break-words">{error}</span>
+              </p>
+            )}
+          </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <Button variant="secondary" onClick={closeDialog}>
             {t("gitRepo.forge.cancel")}
           </Button>

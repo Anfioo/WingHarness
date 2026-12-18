@@ -1,7 +1,6 @@
 import { Loader2, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { cn } from "@/lib/utils";
+import { ProgressMeter } from "./progress-meter";
 
 type ScanStat = { label: string; value: string };
 
@@ -33,15 +32,22 @@ export function ScanProgressView({
   stats,
   onCancel,
 }: ScanProgressViewProps) {
+  const knownPercent = determinate ? percent : null;
+
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
       <div
         className="bg-card w-full max-w-md space-y-4 rounded-xl border p-6 shadow-sm"
         aria-busy="true"
       >
+        <p className="sr-only" role="status" aria-live="polite">
+          {title} · {label}
+          {cancelling ? ` · ${cancellingLabel}` : ""}
+        </p>
+
         <div className="flex items-center gap-3">
           <div className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-full">
-            <Loader2 className="size-5 animate-spin" />
+            <Loader2 className="size-5 animate-spin" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <p className="text-muted-foreground text-[11px] font-medium">{label}</p>
@@ -49,16 +55,16 @@ export function ScanProgressView({
           </div>
         </div>
 
-        <p
-          className="text-muted-foreground truncate text-xs"
-          role="status"
-          aria-live="polite"
-          title={currentPath}
-        >
+        <p className="text-muted-foreground truncate text-xs" title={currentPath}>
           {currentPath}
         </p>
 
-        <Progress value={percent} className={cn("h-1", !determinate && "animate-pulse")} />
+        <ProgressMeter
+          label={title}
+          percent={knownPercent}
+          valueText={knownPercent !== null ? `${knownPercent}%` : label}
+          className="h-1"
+        />
 
         <dl className="grid grid-cols-3 gap-2">
           {stats.map((stat) => (
@@ -111,10 +117,16 @@ export function ScanProgressStrip({
   cancellingLabel,
   onCancel,
 }: ScanProgressStripProps) {
+  const knownPercent = determinate ? percent : null;
+
   return (
     <div className="shrink-0 border-b px-3 py-1.5" aria-busy="true">
+      <p className="sr-only" role="status" aria-live="polite">
+        {title}
+        {cancelling && cancellingLabel ? ` · ${cancellingLabel}` : ""}
+      </p>
       <div className="flex min-w-0 items-center gap-2 text-xs">
-        <Loader2 className="size-3.5 shrink-0 animate-spin" />
+        <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
         <span className="shrink-0 font-medium">{title}</span>
         <span className="text-muted-foreground min-w-0 flex-1 truncate" title={currentPath}>
           {currentPath}
@@ -126,7 +138,12 @@ export function ScanProgressStrip({
           </Button>
         ) : null}
       </div>
-      <Progress value={percent} className={cn("mt-1 h-0.5", !determinate && "animate-pulse")} />
+      <ProgressMeter
+        label={title}
+        percent={knownPercent}
+        valueText={knownPercent !== null ? `${knownPercent}%` : summary}
+        className="mt-1 h-0.5"
+      />
     </div>
   );
 }

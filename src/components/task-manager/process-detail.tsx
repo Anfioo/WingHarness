@@ -6,7 +6,7 @@
 // line, user and version fetched per process instance.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Clipboard, ListX, ShieldAlert, Skull } from "lucide-react";
+import { Clipboard, ListX, ShieldAlert, Skull, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
   argusErrorKey,
@@ -163,9 +163,10 @@ export function ProcessDetailsBody({
       {error && (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm"
+          className="border-destructive/40 bg-destructive/5 text-foreground flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"
         >
-          {t(argusErrorKey(error.code))}
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 break-words">{t(argusErrorKey(error.code))}</span>
         </div>
       )}
       {details && !details.accessible && (

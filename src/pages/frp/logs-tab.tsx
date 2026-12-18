@@ -1,10 +1,19 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FolderOpen, Loader2, Pause, Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { openPath } from "@/commands";
 import { frpLogsClear, frpLogsRecent, frpProfilesList } from "@/commands/services/frp";
 import type { LogEntry, LogLevel } from "@/commands/services/frp/types";
 import { VirtualLogList } from "@/components/frp/virtual-log-list";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -96,6 +105,8 @@ export function LogsTab({ workspace, store, initialProfileId }: LogsTabProps) {
   const [logDir, setLogDir] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [openingDir, setOpeningDir] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const searchRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (initialProfileId) setProfileId(initialProfileId);
@@ -166,17 +177,45 @@ export function LogsTab({ workspace, store, initialProfileId }: LogsTabProps) {
   };
 
   const clearLogs = async () => {
+    if (clearing) return;
     const target = profileId === ALL_PROFILES ? null : profileId;
     setClearing(true);
     try {
       await workspace.runAction(() => frpLogsClear(target));
       store.clear(target);
       if (paused) setFrozen(store.snapshot());
+      setConfirmClear(false);
     } catch {
       // `runAction` already wrote the failure to the page-level banner.
     } finally {
       setClearing(false);
     }
+  };
+
+  const clearTargetCount = useMemo(
+    () =>
+      liveLogs.filter((entry) => profileId === ALL_PROFILES || entry.profileId === profileId)
+        .length,
+    [liveLogs, profileId]
+  );
+  const hasFilters = profileId !== ALL_PROFILES || level !== "all" || keyword.trim() !== "";
+  const confirmNeeded = profileId === ALL_PROFILES || paused || hasFilters;
+  const clearScopeName = profileId === ALL_PROFILES ? null : (profileNames[profileId] ?? profileId);
+
+  const requestClearLogs = () => {
+    if (clearing || clearTargetCount === 0) return;
+    if (confirmNeeded) {
+      setConfirmClear(true);
+      return;
+    }
+    void clearLogs();
+  };
+
+  const resetFilters = () => {
+    setProfileId(ALL_PROFILES);
+    setLevel("all");
+    setKeyword("");
+    searchRef.current?.focus();
   };
 
   const openLogDir = async () => {
@@ -228,6 +267,7 @@ export function LogsTab({ workspace, store, initialProfileId }: LogsTabProps) {
         </Select>
 
         <Input
+          ref={searchRef}
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
           placeholder={t("frp.logs.search.placeholder")}
@@ -259,16 +299,17 @@ export function LogsTab({ workspace, store, initialProfileId }: LogsTabProps) {
           </Label>
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <Button
             size="sm"
             variant="outline"
-            disabled={clearing || source.length === 0}
-            onClick={() => void clearLogs()}
+            disabled={clearing || clearTargetCount === 0}
+            onClick={requestClearLogs}
           >
             {clearing ? <Loader2 className="animate-spin" /> : <Trash2 />}
             {t("frp.logs.clear")}
           </Button>
+          <span className="bg-border mx-1 h-4 w-px" aria-hidden="true" />
           <Button
             size="sm"
             variant="outline"
@@ -289,9 +330,12 @@ export function LogsTab({ workspace, store, initialProfileId }: LogsTabProps) {
         </div>
       ) : filtered.length === 0 ? (
         <div
-          className={`border-border text-muted-foreground flex items-center justify-center rounded-lg border border-dashed p-8 text-center text-sm ${LIST_HEIGHT_CLASS}`}
+          className={`border-border text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-center text-sm ${LIST_HEIGHT_CLASS}`}
         >
-          {t("frp.logs.noMatch")}
+          <p>{t("frp.logs.noMatch")}</p>
+          <Button size="sm" variant="ghost" onClick={resetFilters}>
+            {t("frp.logs.resetFilters")}
+          </Button>
         </div>
       ) : (
         <VirtualLogList
@@ -304,6 +348,36 @@ export function LogsTab({ workspace, store, initialProfileId }: LogsTabProps) {
           className={LIST_HEIGHT_CLASS}
         />
       )}
+
+      <AlertDialog
+        open={confirmClear}
+        onOpenChange={(next) => {
+          if (clearing) return;
+          setConfirmClear(next);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("frp.logs.clearTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {clearScopeName === null
+                ? t("frp.logs.clearScopeAll")
+                : t("frp.logs.clearScopeServer", { name: clearScopeName })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel autoFocus disabled={clearing}>
+              {t("frp.common.cancel")}
+            </AlertDialogCancel>
+            <Button variant="destructive" disabled={clearing} onClick={() => void clearLogs()}>
+              {clearing ? <Loader2 className="animate-spin" /> : <Trash2 />}
+              {clearScopeName === null
+                ? t("frp.logs.clearConfirmAll")
+                : t("frp.logs.clearConfirmServer", { name: clearScopeName })}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

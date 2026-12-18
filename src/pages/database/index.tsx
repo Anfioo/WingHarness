@@ -31,7 +31,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { withVaultUnlock } from "@/hooks/use-vault-unlock";
@@ -94,10 +94,10 @@ export default function DatabasePage() {
   const load = useCallback(
     async (announce = false) => {
       setLoading(true);
-      setError(null);
       try {
         const loaded = await dbSourceList();
         setSources(loaded);
+        setError(null);
         if (announce) {
           toast.success(t("database.toast.reloaded"));
         }
@@ -126,6 +126,7 @@ export default function DatabasePage() {
   );
 
   const list = useMemo(() => sources ?? [], [sources]);
+  const searching = query.trim().length > 0;
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -264,6 +265,25 @@ export default function DatabasePage() {
 
       <ProjectPicker value={projectRoot} onChange={handleProjectChange} />
 
+      {error && sources !== null && (
+        <div
+          role="alert"
+          className="border-border bg-muted/40 flex flex-wrap items-start gap-2 rounded-md border px-3 py-2 text-xs"
+        >
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="text-foreground font-medium">{t("database.list.staleTitle")}</p>
+            <p className="text-foreground break-words whitespace-pre-wrap">
+              {t("database.list.staleDetail", { error })}
+            </p>
+          </div>
+          <Button variant="outline" size="xs" disabled={loading} onClick={() => void load()}>
+            <RefreshCw className={loading ? "animate-spin" : undefined} />
+            {t("database.action.retry")}
+          </Button>
+        </div>
+      )}
+
       {hasSources && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full max-w-md">
@@ -288,8 +308,10 @@ export default function DatabasePage() {
             )}
           </div>
 
-          <span className="text-muted-foreground text-xs">
-            {t("database.list.count", { count: list.length })}
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {searching
+              ? t("database.list.countFiltered", { matched: filtered.length, total: list.length })
+              : t("database.list.count", { count: list.length })}
           </span>
 
           <Button
@@ -312,9 +334,9 @@ export default function DatabasePage() {
         </div>
       ) : error && !sources ? (
         <div className="border-destructive/40 bg-destructive/5 flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center">
-          <AlertTriangle className="text-destructive size-7" />
+          <AlertTriangle className="text-foreground size-7" aria-hidden="true" />
           <p className="text-sm font-medium">{t("database.error.loadFailed")}</p>
-          <p className="text-muted-foreground max-w-md text-xs break-words">{error}</p>
+          <p className="text-foreground max-w-md text-xs break-words">{error}</p>
           <Button variant="outline" size="sm" disabled={loading} onClick={() => void load()}>
             <RefreshCw className={loading ? "animate-spin" : undefined} />
             {t("database.action.retry")}
@@ -412,16 +434,6 @@ export default function DatabasePage() {
         </ul>
       )}
 
-      {error && sources && (
-        <div className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-xs">
-          <AlertTriangle className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 break-words">{error}</span>
-          <Button variant="ghost" size="xs" disabled={loading} onClick={() => void load()}>
-            {t("database.action.retry")}
-          </Button>
-        </div>
-      )}
-
       <SourceDialog
         open={formOpen}
         source={editing}
@@ -440,7 +452,7 @@ export default function DatabasePage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="text-destructive size-4 shrink-0" />
+              <AlertTriangle className="text-foreground size-4 shrink-0" aria-hidden="true" />
               {t("database.delete.title")}
             </DialogTitle>
             <DialogDescription>

@@ -65,12 +65,18 @@ export function GeminiForm(props: AppFormProps) {
   const {
     models: fetchedModels,
     loading: modelsLoading,
+    error: modelsError,
+    empty: modelsEmpty,
     fetch: fetchModels,
-  } = useModelFetch("gemini", () => ({
-    id: "temp",
-    name: props.name || "temp",
-    settingsConfig: config,
-  }));
+  } = useModelFetch(
+    "gemini",
+    () => ({
+      id: "temp",
+      name: props.name || "temp",
+      settingsConfig: config,
+    }),
+    `${str(env.GOOGLE_GEMINI_BASE_URL)}|${str(env.GEMINI_API_KEY)}`
+  );
 
   const setEnv = (key: string, value: string) =>
     onConfigChange(withEnvKey(config, key, value.trim()));
@@ -84,7 +90,7 @@ export function GeminiForm(props: AppFormProps) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={props.onNameChange}
@@ -122,8 +128,11 @@ export function GeminiForm(props: AppFormProps) {
           value={model}
           onChange={setModel}
           placeholder="gemini-2.5-pro"
+          label={t("cc-switch.form.defaultModel")}
           models={fetchedModels}
           loading={modelsLoading}
+          error={modelsError}
+          empty={modelsEmpty}
           onFetch={fetchModels}
         />
       </div>
@@ -131,6 +140,7 @@ export function GeminiForm(props: AppFormProps) {
       <RawJsonEditor
         value={settings}
         onChange={setSettings}
+        onValidityChange={props.onConfigValidityChange}
         hint={t("cc-switch.form.geminiRawHint", {
           defaultValue: "Only model.name is written to settings.json on switch.",
         })}

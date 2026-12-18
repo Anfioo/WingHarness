@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -261,12 +262,13 @@ function AllChangesBody({ target }: { target: CenterDiffTarget & { oid: string }
   };
 
   const index = files ? files.findIndex((file) => file.path === active) : -1;
-  const goFile = (direction: 1 | -1) => {
-    if (!files || index < 0) return;
+  const goFile = (direction: 1 | -1): boolean => {
+    if (!files || index < 0) return false;
     const next = files[index + direction];
-    if (!next) return;
+    if (!next) return false;
     syncedFromScroll.current = null;
     openCenterDiff({ path: next.path, oid, oldPath: next.oldPath });
+    return true;
   };
   const goFileRef = useRef(goFile);
   goFileRef.current = goFile;
@@ -280,15 +282,30 @@ function AllChangesBody({ target }: { target: CenterDiffTarget & { oid: string }
   useShortcuts(
     useMemo(
       () => [
-        { combo: "[", handler: () => goFileRef.current(-1), skipInInput: true },
-        { combo: "]", handler: () => goFileRef.current(1), skipInInput: true },
+        {
+          combo: "[",
+          skipInInput: true,
+          handler: (event: KeyboardEvent) => {
+            if (!arrowKeysBelongHere(event)) return false;
+            return goFileRef.current(-1);
+          },
+        },
+        {
+          combo: "]",
+          skipInInput: true,
+          handler: (event: KeyboardEvent) => {
+            if (!arrowKeysBelongHere(event)) return false;
+            return goFileRef.current(1);
+          },
+        },
         {
           combo: "arrowleft",
           skipInInput: true,
           handler: (event: KeyboardEvent) => {
-            if (!arrowKeysBelongHere(event)) return;
+            if (!arrowKeysBelongHere(event)) return false;
             useUi.getState().closeCenterDiff();
             useUi.getState().focusGraph();
+            return true;
           },
         },
       ],
@@ -425,7 +442,7 @@ function AllChangesBody({ target }: { target: CenterDiffTarget & { oid: string }
                 <ChevronLeft className="size-4" />
               </Button>
             </Hint>
-            <span className="text-faint text-[10px] tabular-nums">
+            <span className="text-muted-foreground text-[10px] tabular-nums">
               {t("gitRepo.diff.all.filePosition", { current: index + 1, total: files.length })}
             </span>
             <Hint
@@ -456,15 +473,20 @@ function AllChangesBody({ target }: { target: CenterDiffTarget & { oid: string }
         data-all-changes-scroller
       >
         {filesError ? (
-          <p className="text-destructive py-16 text-center text-sm [overflow-wrap:anywhere]">
-            {t("gitRepo.diff.all.listError", { message: filesError })}
+          <p className="text-foreground flex items-start justify-center gap-2 py-16 text-center text-sm [overflow-wrap:anywhere]">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+            <span className="min-w-0 break-words">
+              {t("gitRepo.diff.all.listError", { message: filesError })}
+            </span>
           </p>
         ) : !files ? (
           <div className="flex h-full items-center justify-center">
             <Loader2 className="size-5 animate-spin" />
           </div>
         ) : files.length === 0 ? (
-          <p className="text-faint py-16 text-center text-sm">{t("gitRepo.diff.all.noFiles")}</p>
+          <p className="text-muted-foreground py-16 text-center text-sm">
+            {t("gitRepo.diff.all.noFiles")}
+          </p>
         ) : (
           files.map((file) => {
             const meta = statusMeta[file.status];
@@ -516,7 +538,7 @@ function AllChangesBody({ target }: { target: CenterDiffTarget & { oid: string }
                     </span>
                     <DirName path={file.path} className="text-[11px]" />
                     {file.oldPath && file.oldPath !== file.path && (
-                      <span className="text-faint shrink-0 truncate text-[11px]">
+                      <span className="text-muted-foreground shrink-0 truncate text-xs">
                         {t("gitRepo.diff.all.from", { path: file.oldPath })}
                       </span>
                     )}
@@ -561,12 +583,15 @@ function AllChangesBody({ target }: { target: CenterDiffTarget & { oid: string }
                     className="flex items-center justify-center"
                     style={{ height: estimateHeight(file) }}
                   >
-                    <Loader2 className="text-faint size-4 animate-spin" />
+                    <Loader2 className="text-muted-foreground size-4 animate-spin" />
                   </div>
                 ) : entry.error ? (
                   <div className="flex items-center gap-3 px-4 py-4 text-xs">
-                    <span className="text-destructive flex-1 [overflow-wrap:anywhere]">
-                      {t("gitRepo.diff.all.loadError", { message: entry.error })}
+                    <span className="text-foreground flex min-w-0 flex-1 items-start gap-1.5 [overflow-wrap:anywhere]">
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                      <span className="min-w-0 break-words">
+                        {t("gitRepo.diff.all.loadError", { message: entry.error })}
+                      </span>
                     </span>
                     <Button
                       variant="ghost"
@@ -585,7 +610,7 @@ function AllChangesBody({ target }: { target: CenterDiffTarget & { oid: string }
                     </Button>
                   </div>
                 ) : !entry.diff ? (
-                  <p className="text-faint py-6 text-center text-xs">
+                  <p className="text-muted-foreground py-6 text-center text-xs">
                     {ignoreWhitespace
                       ? t("gitRepo.diff.all.whitespaceOnly")
                       : t("gitRepo.diff.all.noTextChanges")}

@@ -1,20 +1,38 @@
-import { useCallback, useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, Info, Loader2, Plus } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { SessionTabStrip } from "@/components/terminal/session-tab-strip";
 import { Button } from "@/components/ui/button";
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
-import { TerminalTab } from "./TerminalTab";
+import { TerminalTab, type TerminalStatus, type TerminalStatusEvent } from "./TerminalTab";
 import { loadTerminalPrefs, type TerminalPrefs } from "./prefs";
 
-type Tab = { id: string; title: string };
+type Tab = {
+  id: string;
+  /** Display number, assigned once per page; closing a tab never renumbers. */
+  seq: number;
+  status: TerminalStatus;
+  detail: string | null;
+  exitCode?: number | null;
+  attempt: number;
+};
 
-let nextTabSeq = 1;
-function newTabId() {
-  return `tab-${Date.now()}-${nextTabSeq++}`;
+function makeTab(seq: number, id: string): Tab {
+  return {
+    id,
+    seq,
+    status: "starting",
+    detail: null,
+    exitCode: undefined,
+    attempt: 0,
+  };
 }
 
 export default function LocalTerminalPage() {
-  const [tabs, setTabs] = useState<Tab[]>(() => [{ id: newTabId(), title: "终端 1" }]);
+  const { t } = useAppTranslation();
+  const seqRef = useRef(2);
+  const [tabs, setTabs] = useState<Tab[]>(() => [makeTab(1, `tab-${Date.now()}-1`)]);
   const [activeTabId, setActiveTabId] = useState<string | null>(tabs[0]?.id ?? null);
   const [prefs, setPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
 
@@ -31,10 +49,10 @@ export default function LocalTerminalPage() {
 
   const closeTab = useCallback((id: string) => {
     setTabs((prev) => {
-      const next = prev.filter((t) => t.id !== id);
+      const next = prev.filter((tab) => tab.id !== id);
       setActiveTabId((current) => {
         if (current !== id) return current;
-        const idx = prev.findIndex((t) => t.id === id);
+        const idx = prev.findIndex((tab) => tab.id === id);
         return next[Math.min(idx, next.length - 1)]?.id ?? null;
       });
       return next;
@@ -42,74 +60,140 @@ export default function LocalTerminalPage() {
   }, []);
 
   const addTab = useCallback(() => {
-    const tab: Tab = { id: newTabId(), title: `终端 ${nextTabSeq}` };
+    const seq = seqRef.current++;
+    const tab = makeTab(seq, `tab-${Date.now()}-${seq}`);
     setTabs((prev) => [...prev, tab]);
     setActiveTabId(tab.id);
   }, []);
 
+  const updateStatus = useCallback((id: string, event: TerminalStatusEvent) => {
+    setTabs((prev) =>
+      prev.map((tab) =>
+        tab.id === id
+          ? {
+              ...tab,
+              status: event.status,
+              detail: event.detail,
+              exitCode: event.exitCode !== undefined ? event.exitCode : tab.exitCode,
+            }
+          : tab
+      )
+    );
+  }, []);
+
+  const retryTab = useCallback((id: string) => {
+    setTabs((prev) =>
+      prev.map((tab) =>
+        tab.id === id
+          ? {
+              ...tab,
+              status: "starting",
+              detail: null,
+              exitCode: undefined,
+              attempt: tab.attempt + 1,
+            }
+          : tab
+      )
+    );
+  }, []);
+
+  const statusLabel = (status: TerminalStatus): string | undefined => {
+    if (status === "starting") return t("localTerminal.status.starting");
+    if (status === "failed") return t("localTerminal.status.failed");
+    if (status === "exited") return t("localTerminal.status.exited");
+    return undefined;
+  };
+
+  const statusDetail = (tab: Tab): string => {
+    if (tab.status === "starting") return t("localTerminal.starting");
+    if (tab.status === "failed") return tab.detail ?? t("localTerminal.startFailed");
+    if (tab.status === "exited") {
+      if (tab.exitCode === null) return t("localTerminal.exited");
+      if (typeof tab.exitCode === "number")
+        return t("localTerminal.exitedWithCode", { code: tab.exitCode });
+      return tab.detail ?? t("localTerminal.exited");
+    }
+    return "";
+  };
+
   return (
     <AppShell>
       <section className="border-border bg-card flex h-full min-h-[60vh] flex-1 flex-col overflow-hidden rounded-md border">
-        {/* Tab bar */}
-        <div className="border-border bg-card flex h-9 shrink-0 items-center gap-1 border-b px-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-            {tabs.map((tab) => (
-              <div
-                key={tab.id}
-                className={cn(
-                  "group flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs",
-                  tab.id === activeTabId
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-                )}
-                onClick={() => setActiveTabId(tab.id)}
-              >
-                <span className="max-w-24 truncate">{tab.title}</span>
-                <button
-                  type="button"
-                  className="hover:bg-foreground/10 rounded p-0.5 opacity-0 group-hover:opacity-100"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    closeTab(tab.id);
-                  }}
-                >
-                  <X className="size-3" />
-                </button>
-              </div>
-            ))}
-
-            {tabs.length === 0 ? (
-              <span className="text-muted-foreground px-2 text-xs">没有打开的终端</span>
-            ) : null}
-          </div>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground hover:bg-accent size-7"
-            onClick={addTab}
-            title="新建终端页签"
-          >
-            <Plus className="size-4" />
-          </Button>
-        </div>
+        <SessionTabStrip
+          items={tabs.map((tab) => ({
+            id: tab.id,
+            label: t("localTerminal.tabLabel", { number: tab.seq }),
+            closeLabel: t("localTerminal.closeTab", { number: tab.seq }),
+            controlsId: `local-terminal-pane-${tab.id}`,
+            status: statusLabel(tab.status),
+            statusTone: tab.status === "ready" || tab.status === "starting" ? "muted" : "strong",
+          }))}
+          activeId={activeTabId}
+          onSelect={setActiveTabId}
+          onClose={closeTab}
+          onAdd={addTab}
+          addLabel={t("localTerminal.newTab")}
+          className="bg-card"
+        />
 
         {/* Terminal panes: all mounted, hidden except active (xterm can't survive re-mount). */}
         <div className="relative min-h-0 flex-1">
           {tabs.map((tab) => (
             <div
               key={tab.id}
-              className={cn("absolute inset-0", tab.id !== activeTabId && "hidden")}
+              id={`local-terminal-pane-${tab.id}`}
+              className={cn("absolute inset-0 flex flex-col", tab.id !== activeTabId && "hidden")}
             >
-              <TerminalTab sessionId={tab.id} active={tab.id === activeTabId} prefs={prefs} />
+              {tab.status !== "ready" && (
+                <div className="border-border bg-card flex shrink-0 items-start gap-2 border-b px-2 py-1 text-xs">
+                  {tab.status === "starting" ? (
+                    <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                  ) : tab.status === "failed" ? (
+                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span role="status" className="text-foreground min-w-0 flex-1 py-0.5 break-words">
+                    {statusDetail(tab)}
+                  </span>
+                  {tab.status === "failed" && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="shrink-0"
+                      onClick={() => retryTab(tab.id)}
+                    >
+                      {t("localTerminal.retry")}
+                    </Button>
+                  )}
+                  {tab.status === "exited" && (
+                    <Button size="sm" variant="secondary" className="shrink-0" onClick={addTab}>
+                      <Plus />
+                      {t("localTerminal.newTabAction")}
+                    </Button>
+                  )}
+                </div>
+              )}
+              <div className="min-h-0 flex-1">
+                <TerminalTab
+                  sessionId={tab.id}
+                  active={tab.id === activeTabId}
+                  prefs={prefs}
+                  attempt={tab.attempt}
+                  onStatus={(event) => updateStatus(tab.id, event)}
+                />
+              </div>
             </div>
           ))}
 
           {tabs.length === 0 ? (
             <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3">
-              <p className="text-sm">没有打开的终端页签</p>
+              <p className="text-foreground text-sm font-medium">
+                {t("localTerminal.empty.title")}
+              </p>
               <Button variant="secondary" size="sm" onClick={addTab}>
-                <Plus className="size-4" /> 打开本地终端
+                <Plus className="size-4" />
+                {t("localTerminal.empty.action")}
               </Button>
             </div>
           ) : null}

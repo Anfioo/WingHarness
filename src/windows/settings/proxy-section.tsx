@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -38,23 +39,34 @@ export function ProxySection() {
         <div className="space-y-4">
           <div className="border-border space-y-4 rounded-xl border px-4 py-3">
             <div className="space-y-2">
-              <span className="text-sm font-medium">{t("settings.proxy.modeLabel")}</span>
-              <div className="bg-muted/70 flex flex-wrap items-center gap-0.5 rounded-lg p-0.5">
-                {MODES.map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => update({ mode })}
-                    className={cn(
-                      "rounded-md px-3 py-1.5 text-sm transition-colors",
-                      draft.proxy.mode === mode
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {t(`settings.proxy.mode.${mode}`)}
-                  </button>
-                ))}
+              <span id="proxy-mode-label" className="text-sm font-medium">
+                {t("settings.proxy.modeLabel")}
+              </span>
+              <div
+                role="group"
+                aria-labelledby="proxy-mode-label"
+                className="bg-muted/70 flex flex-wrap items-center gap-0.5 rounded-lg p-0.5"
+              >
+                {MODES.map((mode) => {
+                  const active = draft.proxy.mode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => update({ mode })}
+                      className={cn(
+                        "focus-visible:outline-foreground inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                        active
+                          ? "bg-background text-foreground font-medium shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {active && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                      {t(`settings.proxy.mode.${mode}`)}
+                    </button>
+                  );
+                })}
               </div>
               <p className="text-muted-foreground text-xs">
                 {t(`settings.proxy.modeHint.${draft.proxy.mode}`)}

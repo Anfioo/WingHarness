@@ -53,19 +53,22 @@ function rowTone(kind: string): string {
   }
 }
 
-/** Text tone for a change type. */
+/** Text tone for a change type. Removed code stays foreground: the wash and
+ *  minus marker carry the meaning without failing contrast on the dark theme. */
 function codeTone(kind: string): string {
   switch (kind) {
     case "diff-added":
       return "text-success";
     case "diff-removed":
-      return "text-destructive";
+      return "text-foreground";
     case "diff-meta":
       return "text-muted-foreground font-medium";
     default:
       return "text-foreground";
   }
 }
+
+type SearchState = { status: "idle" } | { status: "noMatch" } | { status: "match"; offset: number };
 
 export function DiffViewer({ diff, compact = false, className, onStats }: DiffViewerProps) {
   const { t } = useAppTranslation();
@@ -74,7 +77,8 @@ export function DiffViewer({ diff, compact = false, className, onStats }: DiffVi
 
   const index = useMemo(() => indexDiff(diff), [diff]);
   const [query, setQuery] = useState("");
-  const [activeOffset, setActiveOffset] = useState(-1);
+  const [search, setSearch] = useState<SearchState>({ status: "idle" });
+  const activeOffset = search.status === "match" ? search.offset : -1;
 
   const rowHeight = compact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT;
   const virtualizer = useVirtualizer({
@@ -87,7 +91,7 @@ export function DiffViewer({ diff, compact = false, className, onStats }: DiffVi
   // Every new document resets the search and jumps back to the top.
   useEffect(() => {
     setQuery("");
-    setActiveOffset(-1);
+    setSearch({ status: "idle" });
     scrollRef.current?.scrollTo({ top: 0 });
   }, [diff]);
 
@@ -108,7 +112,7 @@ export function DiffViewer({ diff, compact = false, className, onStats }: DiffVi
             : diff.length
           : activeOffset + (direction === "next" ? 1 : -1);
       const offset = findDiffMatch(diff, query, from, direction);
-      setActiveOffset(offset);
+      setSearch(offset >= 0 ? { status: "match", offset } : { status: "noMatch" });
       if (offset >= 0) {
         virtualizer.scrollToIndex(lineAtOffset(index, offset), { align: "center" });
       }
@@ -131,7 +135,7 @@ export function DiffViewer({ diff, compact = false, className, onStats }: DiffVi
   // Only the visible slice is materialized; the rest of the document stays as
   // offsets, which is what keeps a huge diff cheap to scroll.
   const rows = getDiffRows(diff, index, first, last);
-  const noMatch = query.length > 0 && activeOffset < 0;
+  const noMatch = query.length > 0 && search.status === "noMatch";
 
   return (
     <section
@@ -146,13 +150,13 @@ export function DiffViewer({ diff, compact = false, className, onStats }: DiffVi
     >
       <div className="border-border bg-muted/30 flex shrink-0 items-center gap-1 border-b px-2 py-1">
         <div className="relative min-w-0 flex-1">
-          <Search className="text-faint pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
+          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
           <Input
             ref={searchRef}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
-              setActiveOffset(-1);
+              setSearch({ status: "idle" });
             }}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
@@ -160,7 +164,7 @@ export function DiffViewer({ diff, compact = false, className, onStats }: DiffVi
                 find(event.shiftKey ? "previous" : "next");
               } else if (event.key === "Escape") {
                 setQuery("");
-                setActiveOffset(-1);
+                setSearch({ status: "idle" });
               }
             }}
             placeholder={t("svnWorkspace.diff.findText")}
@@ -169,7 +173,7 @@ export function DiffViewer({ diff, compact = false, className, onStats }: DiffVi
           />
         </div>
         {noMatch ? (
-          <span className="text-faint shrink-0 px-1 text-xs" role="status">
+          <span className="text-foreground shrink-0 px-1 text-xs" role="status">
             {t("svnWorkspace.diff.noMatch")}
           </span>
         ) : null}
@@ -232,7 +236,7 @@ export function DiffViewer({ diff, compact = false, className, onStats }: DiffVi
               >
                 <span
                   role="cell"
-                  className="text-faint border-border/50 w-12 shrink-0 border-r px-2 text-right select-none"
+                  className="text-muted-foreground border-border/50 w-12 shrink-0 border-r px-2 text-right tabular-nums select-none"
                 >
                   {row.index}
                 </span>
@@ -241,7 +245,7 @@ export function DiffViewer({ diff, compact = false, className, onStats }: DiffVi
                   className={cn(
                     "w-5 shrink-0 text-center select-none",
                     row.className === "diff-added" && "text-success",
-                    row.className === "diff-removed" && "text-destructive",
+                    row.className === "diff-removed" && "text-foreground font-semibold",
                     row.className === "diff-meta" && "text-muted-foreground"
                   )}
                 >

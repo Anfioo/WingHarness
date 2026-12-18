@@ -91,32 +91,32 @@ export function BackupContent({ restoreMode }: { restoreMode: boolean }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-border flex shrink-0 gap-1 border-b px-4 py-2">
-        {createBusy && (
-          <span id="backup-tabs-busy" className="sr-only">
-            {t("backup.tabs.busyHint")}
-          </span>
-        )}
+      <div className="border-border flex shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-b px-4">
         {TABS.map((id) => (
           <button
             key={id}
             type="button"
-            aria-disabled={createBusy || undefined}
+            aria-pressed={tab === id}
             aria-describedby={createBusy ? "backup-tabs-busy" : undefined}
-            title={createBusy ? t("backup.tabs.busyHint") : undefined}
             disabled={createBusy}
             onClick={() => setTab(id)}
             className={cn(
-              "rounded-md px-3 py-1.5 text-sm transition-colors",
+              "border-b-2 border-transparent px-3 py-2 text-sm transition-colors",
+              "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2",
               "disabled:cursor-not-allowed disabled:opacity-60",
               tab === id
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-accent/50"
+                ? "border-primary text-foreground font-medium"
+                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
             )}
           >
             {t(`backup.tabs.${id}`)}
           </button>
         ))}
+        {createBusy && (
+          <span id="backup-tabs-busy" className="text-muted-foreground text-xs">
+            {t("backup.common.busyHint")}
+          </span>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-6">
         {tab === "backup" && <BackupCreatePage />}

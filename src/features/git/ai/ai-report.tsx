@@ -24,13 +24,13 @@ const SEVERITY_TONE: Record<AiSeverity, "destructive" | "default" | "secondary">
 
 const VERDICT_TEXT: Record<AiVerdictTone, string> = {
   success: "text-success",
-  danger: "text-destructive",
+  danger: "text-red-600 dark:text-red-400",
   attention: "text-primary",
 };
 
 const VERDICT_DOT: Record<AiVerdictTone, string> = {
   success: "bg-success",
-  danger: "bg-destructive",
+  danger: "bg-red-600 dark:bg-red-400",
   attention: "bg-primary",
 };
 
@@ -64,7 +64,7 @@ function Inline({
                 className={cn(
                   "bg-muted text-foreground rounded px-1 py-px text-left font-mono text-[0.9em]",
                   "decoration-primary/50 underline decoration-dotted underline-offset-2 transition-colors",
-                  "hover:bg-primary/15 hover:text-primary focus-visible:ring-primary/60 focus-visible:ring-2 focus-visible:outline-none"
+                  "hover:bg-primary/15 hover:text-primary focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
                 )}
               >
                 {segment.text}
@@ -161,7 +161,7 @@ export function AiReport({
         return (
           <section key={index} data-ai-section={section.label ?? index}>
             {section.label && !isVerdict && (
-              <h4 className="text-muted-foreground/70 mb-1.5 text-[10px] font-semibold tracking-wide uppercase">
+              <h4 className="text-muted-foreground mb-1.5 text-[10px] font-semibold tracking-wide uppercase">
                 {section.label}
               </h4>
             )}

@@ -12,7 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { apiFetchSpecUrl, apiImportApply, apiReadTextFile } from "@/commands";
 import { useApiClient } from "@/features/api-client/store";
@@ -174,182 +174,184 @@ export function OpenApiImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-lg grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription>{t("description")}</DialogDescription>
         </DialogHeader>
 
-        {preview && summary ? (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-md">
-                <FileJson2 className="size-4" />
-              </span>
-              <span className="text-sm font-medium">
-                {summary.collectionName || t("preview.untitled")}
-              </span>
-              <Badge variant="secondary" className="text-[10px]">
-                {t("preview.folders", { count: summary.folderCount })}
-              </Badge>
-              <Badge variant="secondary" className="text-[10px]">
-                {t("preview.requests", { count: summary.requestCount })}
-              </Badge>
-            </div>
-
-            {sample.length > 0 ? (
-              <div className="space-y-1">
-                <p className="text-muted-foreground text-xs font-medium">
-                  {t("preview.endpoints")}
-                </p>
-                <ul className="bg-muted/40 max-h-32 overflow-auto rounded-md px-3 py-2 text-xs">
-                  {sample.map((endpoint, index) => (
-                    <li key={`${index}-${endpoint}`} className="truncate">
-                      {endpoint}
-                    </li>
-                  ))}
-                  {overflow > 0 ? (
-                    <li className="text-muted-foreground">
-                      {t("preview.more", { count: overflow })}
-                    </li>
-                  ) : null}
-                </ul>
+        <div className="min-h-0 overflow-y-auto pr-1">
+          {preview && summary ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-md">
+                  <FileJson2 className="size-4" />
+                </span>
+                <span className="text-sm font-medium">
+                  {summary.collectionName || t("preview.untitled")}
+                </span>
+                <Badge variant="secondary" className="text-[10px]">
+                  {t("preview.folders", { count: summary.folderCount })}
+                </Badge>
+                <Badge variant="secondary" className="text-[10px]">
+                  {t("preview.requests", { count: summary.requestCount })}
+                </Badge>
               </div>
-            ) : null}
 
-            {preview.warnings.length > 0 ? (
-              <div className="space-y-1">
-                <p className="text-xs font-medium">
-                  {t("warnings.title", { count: preview.warnings.length })}
-                </p>
-                <ul className="text-muted-foreground space-y-1 text-xs">
-                  {preview.warnings.map((warning, index) => (
-                    <li key={index} className="flex gap-1.5">
-                      <AlertTriangle className="mt-0.5 size-3 shrink-0 text-amber-500" />
-                      <span>{warning}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium" htmlFor="api-import-base-url">
-                {t("preview.baseUrlLabel")}
-              </label>
-              <Input
-                id="api-import-base-url"
-                value={baseUrl}
-                onChange={(event) => setBaseUrl(event.target.value)}
-                placeholder={t("preview.baseUrlPlaceholder")}
-                className="h-8 text-sm"
-                spellCheck={false}
-              />
-              <p className="text-faint text-[11px]">{t("preview.baseUrlHint")}</p>
-              <label className="flex items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  className="accent-primary size-3.5"
-                  checked={useBaseUrlVariable}
-                  onChange={(event) => onToggleBaseUrlVariable(event.target.checked)}
-                />
-                {t("preview.useBaseUrlVariable")}
-              </label>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium" htmlFor="api-import-prefix">
-                {t("preview.prefixLabel")}
-              </label>
-              <Input
-                id="api-import-prefix"
-                value={prefix}
-                onChange={(event) => setPrefix(event.target.value)}
-                placeholder={t("preview.prefixPlaceholder")}
-                className="h-8 text-sm"
-              />
-              <p className="text-faint text-[11px]">{t("preview.prefixHint")}</p>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={source === "file" ? "secondary" : "ghost"}
-                onClick={() => setSource("file")}
-              >
-                {t("source.file")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={source === "url" ? "secondary" : "ghost"}
-                onClick={() => setSource("url")}
-              >
-                {t("source.url")}
-              </Button>
-            </div>
-
-            {source === "file" ? (
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium" htmlFor="api-import-path">
-                  {t("pathLabel")}
-                </label>
-                <div className="flex gap-2">
-                  <Input
-                    id="api-import-path"
-                    value={path}
-                    onChange={(event) => setPath(event.target.value)}
-                    placeholder={t("pathPlaceholder")}
-                    className="h-8 text-sm"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0"
-                    onClick={() => void browse()}
-                  >
-                    {t("browse")}
-                  </Button>
+              {sample.length > 0 ? (
+                <div className="space-y-1">
+                  <p className="text-muted-foreground text-xs font-medium">
+                    {t("preview.endpoints")}
+                  </p>
+                  <ul className="bg-muted/40 max-h-32 overflow-auto rounded-md px-3 py-2 text-xs">
+                    {sample.map((endpoint, index) => (
+                      <li key={`${index}-${endpoint}`} className="break-all">
+                        {endpoint}
+                      </li>
+                    ))}
+                    {overflow > 0 ? (
+                      <li className="text-muted-foreground">
+                        {t("preview.more", { count: overflow })}
+                      </li>
+                    ) : null}
+                  </ul>
                 </div>
-              </div>
-            ) : (
+              ) : null}
+
+              {preview.warnings.length > 0 ? (
+                <div className="space-y-1">
+                  <p className="text-xs font-medium">
+                    {t("warnings.title", { count: preview.warnings.length })}
+                  </p>
+                  <ul className="text-muted-foreground space-y-1 text-xs">
+                    {preview.warnings.map((warning, index) => (
+                      <li key={index} className="flex min-w-0 gap-1.5">
+                        <AlertTriangle className="mt-0.5 size-3 shrink-0 text-amber-500" />
+                        <span className="min-w-0 break-words">{warning}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
               <div className="space-y-1.5">
-                <label className="text-xs font-medium" htmlFor="api-import-url">
-                  {t("urlLabel")}
+                <label className="text-xs font-medium" htmlFor="api-import-base-url">
+                  {t("preview.baseUrlLabel")}
                 </label>
                 <Input
-                  id="api-import-url"
-                  value={url}
-                  onChange={(event) => setUrl(event.target.value)}
-                  placeholder={t("urlPlaceholder")}
+                  id="api-import-base-url"
+                  value={baseUrl}
+                  onChange={(event) => setBaseUrl(event.target.value)}
+                  placeholder={t("preview.baseUrlPlaceholder")}
+                  className="h-8 text-sm"
+                  spellCheck={false}
+                />
+                <p className="text-muted-foreground text-[11px]">{t("preview.baseUrlHint")}</p>
+                <label className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    className="accent-primary size-3.5"
+                    checked={useBaseUrlVariable}
+                    onChange={(event) => onToggleBaseUrlVariable(event.target.checked)}
+                  />
+                  {t("preview.useBaseUrlVariable")}
+                </label>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium" htmlFor="api-import-prefix">
+                  {t("preview.prefixLabel")}
+                </label>
+                <Input
+                  id="api-import-prefix"
+                  value={prefix}
+                  onChange={(event) => setPrefix(event.target.value)}
+                  placeholder={t("preview.prefixPlaceholder")}
+                  className="h-8 text-sm"
+                />
+                <p className="text-muted-foreground text-[11px]">{t("preview.prefixHint")}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={source === "file" ? "secondary" : "ghost"}
+                  onClick={() => setSource("file")}
+                >
+                  {t("source.file")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={source === "url" ? "secondary" : "ghost"}
+                  onClick={() => setSource("url")}
+                >
+                  {t("source.url")}
+                </Button>
+              </div>
+
+              {source === "file" ? (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium" htmlFor="api-import-path">
+                    {t("pathLabel")}
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="api-import-path"
+                      value={path}
+                      onChange={(event) => setPath(event.target.value)}
+                      placeholder={t("pathPlaceholder")}
+                      className="h-8 text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => void browse()}
+                    >
+                      {t("browse")}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium" htmlFor="api-import-url">
+                    {t("urlLabel")}
+                  </label>
+                  <Input
+                    id="api-import-url"
+                    value={url}
+                    onChange={(event) => setUrl(event.target.value)}
+                    placeholder={t("urlPlaceholder")}
+                    className="h-8 text-sm"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium" htmlFor="api-import-name">
+                  {t("nameLabel")}
+                </label>
+                <Input
+                  id="api-import-name"
+                  value={effectiveName}
+                  onChange={(event) => {
+                    setNameTouched(true);
+                    setName(event.target.value);
+                  }}
+                  placeholder={t("namePlaceholder")}
                   className="h-8 text-sm"
                 />
               </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium" htmlFor="api-import-name">
-                {t("nameLabel")}
-              </label>
-              <Input
-                id="api-import-name"
-                value={effectiveName}
-                onChange={(event) => {
-                  setNameTouched(true);
-                  setName(event.target.value);
-                }}
-                placeholder={t("namePlaceholder")}
-                className="h-8 text-sm"
-              />
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           {preview ? (
             <>
               <Button variant="ghost" onClick={() => setPreview(null)} disabled={busy}>

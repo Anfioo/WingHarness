@@ -33,25 +33,27 @@ export function AutostartPluginList({
         hint={t("autostart.modules.pluginsHint")}
       />
       {plugins.length === 0 ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-muted-foreground ms-6 text-xs">
           {t("autostart.reason.plugins-none-enabled")}
         </p>
       ) : (
-        <ul className="max-h-64 space-y-2 overflow-y-auto rounded-md border px-3 py-2">
+        <ul className="ms-6 max-h-64 space-y-2 overflow-y-auto rounded-md border p-2">
           {plugins.map((plugin) => (
-            <li key={plugin.id} className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm break-words">{plugin.name}</p>
+            <li key={plugin.id} className="flex items-start justify-between gap-3 px-1">
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-sm leading-5 break-words">{plugin.name}</p>
                 {plugin.version && (
                   <p className="text-muted-foreground text-xs break-words">{plugin.version}</p>
                 )}
               </div>
-              <Switch
-                checked={selected.includes(plugin.id)}
-                disabled={saving}
-                aria-label={plugin.name}
-                onCheckedChange={(value) => onToggle(plugin.id, value)}
-              />
+              <div className="flex h-5 shrink-0 items-center">
+                <Switch
+                  checked={selected.includes(plugin.id)}
+                  disabled={saving}
+                  aria-label={plugin.name}
+                  onCheckedChange={(value) => onToggle(plugin.id, value)}
+                />
+              </div>
             </li>
           ))}
         </ul>

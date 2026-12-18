@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
-import { Archive, Download, FolderOpen, Globe, Loader2, RefreshCw } from "lucide-react";
+import {
+  Archive,
+  Download,
+  FolderOpen,
+  Globe,
+  Loader2,
+  RefreshCw,
+  TriangleAlert,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   frpRuntimeImport,
@@ -19,8 +27,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+  DialogTrigger,
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { formatBytes, formatSpeed } from "@/lib/moin/format";
@@ -70,17 +80,29 @@ export function RuntimeInstaller({
 
   const [target, setTarget] = useState<RuntimeTarget | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<RuntimeProgress | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
   const [urlOpen, setUrlOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
+  const urlId = useId();
+  const urlDescId = `${urlId}-desc`;
+  const urlErrorId = `${urlId}-error`;
+  const progressLabelId = useId();
 
   const refresh = useCallback(async () => {
+    setLoading(true);
     try {
       setTarget(await runtimeTarget(kind));
       setLoadError(null);
     } catch (error) {
+      // A failure is its own state: the old conclusion must not stand in for
+      // the new probe, and the user has to be able to tell this apart from
+      // "not installed".
       setLoadError(t("runtime.errors.statusFailed", { detail: messageOf(error) }));
+    } finally {
+      setLoading(false);
     }
   }, [kind, t]);
 
@@ -93,6 +115,7 @@ export function RuntimeInstaller({
     initial: "download" | "extract"
   ) => {
     if (busy) return;
+    setInstallError(null);
     try {
       setBusy(
         initial === "download"
@@ -117,7 +140,9 @@ export function RuntimeInstaller({
       await onInstalled?.();
       toast.success(t("runtime.messages.installed", { name: title }));
     } catch (error) {
-      toast.error(t("runtime.errors.installFailed", { detail: messageOf(error) }));
+      // Keep the failure in the card so it stays readable after the transient
+      // toast is gone, and leave the install buttons enabled to retry.
+      setInstallError(t("runtime.errors.installFailed", { detail: messageOf(error) }));
     } finally {
       setBusy(null);
     }
@@ -159,8 +184,27 @@ export function RuntimeInstaller({
     );
   };
 
-  const installed = target?.installed ?? false;
-  const checking = target === null && loadError === null;
+  const checking = loading;
+  const unknown = !loading && loadError !== null;
+  const installed = !checking && !unknown && (target?.installed ?? false);
+
+  const percent = busy
+    ? busy.phase === "download"
+      ? busy.value !== undefined
+        ? busy.value * 100
+        : null
+      : busy.phase === "write"
+        ? busy.value * 100
+        : null
+    : null;
+
+  const phaseLabel = busy
+    ? busy.phase === "download"
+      ? t("runtime.progress.download")
+      : busy.phase === "extract"
+        ? t("runtime.progress.extract")
+        : t("runtime.progress.write")
+    : null;
 
   return (
     <section className="border-border bg-card flex flex-col gap-3 rounded-lg border p-3">
@@ -171,6 +215,11 @@ export function RuntimeInstaller({
           <Badge variant="outline">
             <Loader2 className="animate-spin" />
             {t("runtime.status.checking")}
+          </Badge>
+        ) : unknown ? (
+          <Badge variant="outline">
+            <TriangleAlert aria-hidden="true" />
+            {t("runtime.status.unknown")}
           </Badge>
         ) : installed ? (
           <Badge className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
@@ -184,13 +233,14 @@ export function RuntimeInstaller({
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button
-            size="xs"
+            size="icon-xs"
             variant="outline"
-            disabled={busy !== null || !target}
+            disabled={busy !== null || loading}
             onClick={() => void refresh()}
+            aria-label={t("runtime.action.refresh")}
             title={t("runtime.action.refresh")}
           >
-            <RefreshCw />
+            <RefreshCw aria-hidden="true" className={cn(loading && "animate-spin")} />
           </Button>
           <Button
             size="xs"
@@ -199,7 +249,7 @@ export function RuntimeInstaller({
             onClick={() => target && void openPath(target.dir)}
             title={t("runtime.action.openDir")}
           >
-            <FolderOpen />
+            <FolderOpen aria-hidden="true" />
             {t("runtime.action.openDir")}
           </Button>
         </div>
@@ -213,44 +263,38 @@ export function RuntimeInstaller({
 
       {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
 
-      {busy && (
-        <div className="space-y-1">
-          <div className="text-muted-foreground flex items-center justify-between text-xs">
-            <span className="flex items-center gap-1.5">
-              <Loader2 className="size-3.5 animate-spin" />
-              {busy.phase === "download"
-                ? t("runtime.progress.download")
-                : busy.phase === "extract"
-                  ? t("runtime.progress.extract")
-                  : t("runtime.progress.write", { done: busy.done, total: busy.total })}
+      {busy && phaseLabel && (
+        <div className="space-y-1.5" aria-busy="true">
+          <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
+            <span id={progressLabelId} role="status" className="flex items-center gap-1.5">
+              <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+              {phaseLabel}
             </span>
-            {busy.phase === "download" && busy.value !== undefined && (
-              <span className="tabular-nums">{Math.round(busy.value * 100)}%</span>
+            {percent !== null && <span className="tabular-nums">{Math.round(percent)}%</span>}
+            {busy.phase === "write" && (
+              <span className="tabular-nums">
+                {busy.done}/{busy.total}
+              </span>
             )}
           </div>
-          <Progress
-            value={
-              busy.phase === "download"
-                ? busy.value !== undefined
-                  ? busy.value * 100
-                  : 100
-                : busy.phase === "write"
-                  ? busy.value * 100
-                  : 100
-            }
-            className={cn(
-              busy.phase === "extract" || (busy.phase === "download" && busy.value === undefined)
-                ? "animate-pulse"
-                : undefined
-            )}
-          />
+          {percent !== null && (
+            <Progress
+              value={percent}
+              aria-labelledby={progressLabelId}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(percent)}
+            />
+          )}
           {busy.phase === "download" && (
-            <div className="text-muted-foreground flex items-center justify-between text-xs tabular-nums">
+            <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs tabular-nums">
               <span>
-                {t("runtime.progress.bytes", {
-                  received: formatBytes(busy.received),
-                  total: formatBytes(busy.total),
-                })}
+                {busy.total === null
+                  ? t("runtime.progress.bytesUnknown", { received: formatBytes(busy.received) })
+                  : t("runtime.progress.bytes", {
+                      received: formatBytes(busy.received),
+                      total: formatBytes(busy.total),
+                    })}
               </span>
               {busy.speed > 0 && <span>{formatSpeed(busy.speed)}</span>}
             </div>
@@ -258,60 +302,94 @@ export function RuntimeInstaller({
         </div>
       )}
 
-      {loadError && <p className="text-destructive text-xs break-words">{loadError}</p>}
+      {loadError && (
+        <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{loadError}</span>
+        </p>
+      )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={busy !== null} onClick={() => void installOfficial()}>
-          <Download />
-          {installed ? t("runtime.action.reinstall") : t("runtime.action.official")}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy !== null}
-          onClick={() => {
-            setUrlError(null);
-            setUrlOpen(true);
-          }}
-        >
-          <Globe />
-          {t("runtime.action.url")}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy !== null}
-          onClick={() => void installFromArchive()}
-        >
-          <Archive />
-          {t("runtime.action.archive")}
-        </Button>
-        <span className="text-muted-foreground text-xs">{t("runtime.hint.archive")}</span>
-      </div>
+      {installError && (
+        <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{installError}</span>
+        </p>
+      )}
 
       <Dialog open={urlOpen} onOpenChange={setUrlOpen}>
-        <DialogContent>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" disabled={busy !== null} onClick={() => void installOfficial()}>
+            <Download aria-hidden="true" />
+            {installed ? t("runtime.action.reinstall") : t("runtime.action.official")}
+          </Button>
+          <DialogTrigger asChild>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy !== null}
+              onClick={() => setUrlError(null)}
+            >
+              <Globe aria-hidden="true" />
+              {t("runtime.action.url")}
+            </Button>
+          </DialogTrigger>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy !== null}
+            onClick={() => void installFromArchive()}
+          >
+            <Archive aria-hidden="true" />
+            {t("runtime.action.archive")}
+          </Button>
+          <span className="text-muted-foreground text-xs">{t("runtime.hint.archive")}</span>
+        </div>
+
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{t("runtime.dialog.urlTitle")}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="pe-8">{t("runtime.dialog.urlTitle")}</DialogTitle>
+            <DialogDescription id={urlDescId}>
               {t("runtime.dialog.urlDescription", { binary: runtimeBinaryName(kind) })}
             </DialogDescription>
           </DialogHeader>
-          <Input
-            value={url}
-            placeholder={t("runtime.dialog.urlPlaceholder")}
-            onChange={(event) => {
-              setUrl(event.target.value);
-              setUrlError(null);
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              installFromUrl();
             }}
-          />
-          {urlError && <p className="text-destructive text-sm">{urlError}</p>}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setUrlOpen(false)}>
-              {t("runtime.dialog.cancel")}
-            </Button>
-            <Button onClick={installFromUrl}>{t("runtime.dialog.install")}</Button>
-          </DialogFooter>
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor={urlId}>{t("runtime.dialog.urlLabel")}</Label>
+              <Input
+                id={urlId}
+                value={url}
+                placeholder={t("runtime.dialog.urlPlaceholder")}
+                aria-invalid={urlError ? true : undefined}
+                aria-describedby={urlError ? `${urlDescId} ${urlErrorId}` : urlDescId}
+                onChange={(event) => {
+                  setUrl(event.target.value);
+                  setUrlError(null);
+                }}
+              />
+              {urlError && (
+                <p
+                  id={urlErrorId}
+                  role="alert"
+                  className="text-foreground flex items-start gap-1.5 text-sm"
+                >
+                  <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  <span className="min-w-0 break-words">{urlError}</span>
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setUrlOpen(false)}>
+                {t("runtime.dialog.cancel")}
+              </Button>
+              <Button type="submit">{t("runtime.dialog.install")}</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </section>

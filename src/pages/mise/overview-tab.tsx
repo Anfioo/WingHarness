@@ -84,17 +84,17 @@ export default function OverviewTab({ runtime, onReloadRuntime }: OverviewTabPro
     void overview.reload();
   };
 
-  const viewAll = async () => {
-    await overview.openHistory();
+  const viewAll = () => {
     setHistoryOpen(true);
+    void overview.openHistory();
   };
 
   const errorRow = overview.error && (
     <div
       role="alert"
-      className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+      className="border-destructive/40 bg-destructive/5 text-foreground flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
     >
-      <AlertTriangle className="size-4 shrink-0" />
+      <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
       <span className="min-w-0 flex-1 break-words">
         {t("mise.error.load")} {t(miseErrorKey(overview.error))}
       </span>
@@ -109,7 +109,7 @@ export default function OverviewTab({ runtime, onReloadRuntime }: OverviewTabPro
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" size="sm" disabled={overview.loading} onClick={refresh}>
           <RefreshCw className={overview.loading ? "animate-spin" : undefined} />
-          {t("mise.actions.refresh")}
+          {t("mise.actions.refreshOverview")}
         </Button>
       </div>
 
@@ -263,12 +263,7 @@ export default function OverviewTab({ runtime, onReloadRuntime }: OverviewTabPro
           <Panel
             title={t("mise.overview.history.title")}
             action={
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={overview.historyLoading}
-                onClick={() => void viewAll()}
-              >
+              <Button variant="ghost" size="sm" onClick={viewAll}>
                 {t("mise.overview.history.viewAll")}
                 <ChevronRight />
               </Button>
@@ -363,7 +358,14 @@ export default function OverviewTab({ runtime, onReloadRuntime }: OverviewTabPro
         </>
       )}
 
-      <HistoryDialog open={historyOpen} entries={overview.history} onOpenChange={setHistoryOpen} />
+      <HistoryDialog
+        open={historyOpen}
+        entries={overview.history}
+        loading={overview.historyLoading}
+        error={overview.historyError}
+        onRetry={() => void overview.openHistory()}
+        onOpenChange={setHistoryOpen}
+      />
     </div>
   );
 }

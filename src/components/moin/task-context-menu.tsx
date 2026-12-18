@@ -15,7 +15,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { canCancel, canPause, canResume, canRetry, canReveal, isActiveStatus } from "./task-row";
+import { canCancel, canDelete, canPause, canResume, canRetry, canReveal } from "./task-row";
 
 /**
  * Every per-task command the list can fire. The tab owns the calls (so the
@@ -44,7 +44,7 @@ export function TaskContextMenu({ task, categories, handlers, children }: TaskCo
   const { t } = useAppTranslation();
   // A running transfer cannot be deleted; the engine would answer `conflict`,
   // so the entry stays disabled until it reaches a final state.
-  const settled = !isActiveStatus(task.status);
+  const deletable = canDelete(task);
 
   return (
     <ContextMenu>
@@ -80,7 +80,7 @@ export function TaskContextMenu({ task, categories, handlers, children }: TaskCo
           {t("moin.action.copyUrl")}
         </ContextMenuItem>
         <ContextMenuSub>
-          <ContextMenuSubTrigger disabled={!settled}>
+          <ContextMenuSubTrigger disabled={!deletable}>
             <FolderInput />
             {t("moin.action.moveToCategory")}
           </ContextMenuSubTrigger>
@@ -109,7 +109,7 @@ export function TaskContextMenu({ task, categories, handlers, children }: TaskCo
 
         <ContextMenuItem
           variant="destructive"
-          disabled={!settled}
+          disabled={!deletable}
           onSelect={() => handlers.onDelete(task)}
         >
           <Trash2 />

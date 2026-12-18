@@ -123,39 +123,27 @@ export function CollectionPane() {
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div
-            role="button"
-            tabIndex={0}
-            aria-label={entry.name}
-            aria-expanded={node ? meta.expanded : undefined}
             data-selected={selected || undefined}
             onClick={() => (node ? meta.toggle() : selectRequest(entry.id))}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" && event.key !== " ") return;
-              event.preventDefault();
-              if (node) meta.toggle();
-              else selectRequest(entry.id);
-            }}
             style={{ paddingLeft: 6 + meta.depth * 12 }}
             className={cn(
-              "flex h-7 min-w-0 cursor-default items-center gap-1.5 rounded pr-2 text-xs outline-none",
-              selected
-                ? "bg-accent text-accent-foreground"
-                : "hover:bg-accent/50 focus-visible:bg-accent/60"
+              "relative flex h-7 min-w-0 cursor-default items-center gap-1.5 rounded pr-2 text-xs",
+              selected ? "bg-accent text-accent-foreground" : "hover:bg-accent/50"
             )}
           >
-            {meta.hasChildren ? (
-              <button
-                type="button"
-                tabIndex={-1}
+            {selected ? (
+              <span
                 aria-hidden
-                onClick={(event) => {
-                  event.stopPropagation();
-                  meta.toggle();
-                }}
-                className="text-muted-foreground hover:text-foreground -ml-0.5 flex size-4 shrink-0 items-center justify-center rounded"
+                className="bg-primary absolute top-1/2 left-0 h-4 w-0.5 -translate-y-1/2 rounded-full"
+              />
+            ) : null}
+            {meta.hasChildren ? (
+              <span
+                aria-hidden
+                className="text-muted-foreground -ml-0.5 flex size-4 shrink-0 items-center justify-center rounded"
               >
                 <Chevron className="size-3.5" />
-              </button>
+              </span>
             ) : (
               <span aria-hidden className="size-4 shrink-0" />
             )}
@@ -169,7 +157,13 @@ export function CollectionPane() {
             </span>
           </div>
         </ContextMenuTrigger>
-        <ContextMenuContent className="w-44">
+        <ContextMenuContent
+          className="w-44"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            document.getElementById(`api-tree-item-${entry.id}`)?.focus();
+          }}
+        >
           {node ? (
             <>
               <ContextMenuItem onSelect={() => createRequest(entry.id)}>
@@ -249,8 +243,13 @@ export function CollectionPane() {
         getChildren={entryChildren}
         expanded={expandedForRender}
         onToggle={toggle}
+        onActivate={(entry) => {
+          if (entry.kind === "node") toggle(entry.id);
+          else selectRequest(entry.id);
+        }}
         selectedKey={selectedRequestId}
         renderItem={renderRow}
+        idPrefix="api-tree-item"
         className="py-1"
         aria-label={t("title")}
       />

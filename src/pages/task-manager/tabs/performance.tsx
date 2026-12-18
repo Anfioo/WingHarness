@@ -6,7 +6,7 @@
 // rolling window lives here, so leaving the page clears it.
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Loader2, Pause, Play, RefreshCw } from "lucide-react";
 import { argusErrorKey } from "@/commands";
 import { PerformanceBattery } from "@/components/task-manager/performance-battery";
 import { PerformanceCpu } from "@/components/task-manager/performance-cpu";
@@ -18,6 +18,7 @@ import { PerformanceDisk } from "@/components/task-manager/performance-disk";
 import { PerformanceGpu } from "@/components/task-manager/performance-gpu";
 import { PerformanceMemory } from "@/components/task-manager/performance-memory";
 import { PerformanceNetwork } from "@/components/task-manager/performance-network";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useTaskManager } from "@/hooks/use-task-manager";
@@ -76,6 +77,7 @@ export function PerformanceTab() {
   const intervalMs = page.settings.intervalMs;
   const [history, setHistory] = useState(() => createHistory(SNAPSHOT_SERIES));
   const [selected, setSelected] = useState("cpu");
+  const [refreshing, setRefreshing] = useState(false);
 
   // A vitals card on the processes tab names the device to open. That tab
   // switches here itself; this one is kept mounted, so the request usually
@@ -119,56 +121,102 @@ export function PerformanceTab() {
     return <PerformanceEmpty title={t("taskManager.empty.performance")} />;
   }
 
-  return (
-    <div className="flex h-full min-h-0 flex-col gap-3 lg:flex-row">
-      <aside className="border-border bg-card flex max-h-[45%] min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-lg border p-2 lg:max-h-none lg:w-[248px]">
-        <PerformanceDeviceList
-          devices={devices}
-          selected={currentKey}
-          history={history}
-          onSelect={setSelected}
-        />
-      </aside>
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await page.refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
-      <section className="border-border bg-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 lg:px-5">
-          {!current ? (
-            <PerformanceEmpty title={t("taskManager.empty.performance")} />
-          ) : current.kind === "cpu" ? (
-            <PerformanceCpu snapshot={snapshot} history={history} intervalMs={intervalMs} />
-          ) : current.kind === "memory" ? (
-            <PerformanceMemory snapshot={snapshot} history={history} intervalMs={intervalMs} />
-          ) : current.kind === "disk" ? (
-            <PerformanceDisk
-              snapshot={snapshot}
-              history={history}
-              intervalMs={intervalMs}
-              index={current.index ?? 0}
-            />
-          ) : current.kind === "nic" ? (
-            <PerformanceNetwork
-              snapshot={snapshot}
-              history={history}
-              intervalMs={intervalMs}
-              id={current.id ?? ""}
-            />
-          ) : current.kind === "gpu" ? (
-            <PerformanceGpu
-              snapshot={snapshot}
-              history={history}
-              intervalMs={intervalMs}
-              id={current.id ?? ""}
-            />
-          ) : (
-            <PerformanceBattery
-              snapshot={snapshot}
-              history={history}
-              intervalMs={intervalMs}
-              id={current.id ?? ""}
-            />
-          )}
-        </div>
-      </section>
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {page.paused ? (
+          <Button variant="outline" size="sm" onClick={() => page.setPaused(false)}>
+            <Play />
+            {t("taskManager.actions.resume")}
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label={t("taskManager.process.pause")}
+              title={t("taskManager.process.pause")}
+              onClick={() => page.setPaused(true)}
+            >
+              <Pause />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={refreshing}
+              aria-busy={refreshing || undefined}
+              onClick={() => void handleRefresh()}
+            >
+              {refreshing ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <RefreshCw className="size-4" />
+              )}
+              {t(refreshing ? "taskManager.snapshot.refreshing" : "taskManager.actions.refresh")}
+            </Button>
+          </>
+        )}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+        <aside className="border-border bg-card flex max-h-[45%] min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-lg border p-2 lg:max-h-none lg:w-[248px]">
+          <PerformanceDeviceList
+            devices={devices}
+            selected={currentKey}
+            history={history}
+            onSelect={setSelected}
+          />
+        </aside>
+
+        <section className="border-border bg-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 lg:px-5">
+            {!current ? (
+              <PerformanceEmpty title={t("taskManager.empty.performance")} />
+            ) : current.kind === "cpu" ? (
+              <PerformanceCpu snapshot={snapshot} history={history} intervalMs={intervalMs} />
+            ) : current.kind === "memory" ? (
+              <PerformanceMemory snapshot={snapshot} history={history} intervalMs={intervalMs} />
+            ) : current.kind === "disk" ? (
+              <PerformanceDisk
+                snapshot={snapshot}
+                history={history}
+                intervalMs={intervalMs}
+                index={current.index ?? 0}
+              />
+            ) : current.kind === "nic" ? (
+              <PerformanceNetwork
+                snapshot={snapshot}
+                history={history}
+                intervalMs={intervalMs}
+                id={current.id ?? ""}
+              />
+            ) : current.kind === "gpu" ? (
+              <PerformanceGpu
+                snapshot={snapshot}
+                history={history}
+                intervalMs={intervalMs}
+                id={current.id ?? ""}
+              />
+            ) : (
+              <PerformanceBattery
+                snapshot={snapshot}
+                history={history}
+                intervalMs={intervalMs}
+                id={current.id ?? ""}
+              />
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

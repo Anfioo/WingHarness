@@ -14,7 +14,7 @@ import { useMiseProjects } from "@/hooks/use-mise-projects";
 import { miseErrorKey } from "@/lib/mise/error-key";
 
 const COUNT_CHIP =
-  "border-border bg-muted/40 text-muted-foreground inline-flex items-center rounded-full border px-2.5 py-1 text-xs";
+  "border-border bg-muted/40 text-foreground inline-flex items-center rounded-full border px-2.5 py-1 text-xs";
 
 export default function ProjectsTab() {
   const { t } = useAppTranslation();
@@ -58,9 +58,9 @@ export default function ProjectsTab() {
       {projects.error !== null && (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+          className="border-destructive/40 bg-destructive/5 text-foreground flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
         >
-          <AlertTriangle className="size-4 shrink-0" />
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
           <span className="min-w-0 flex-1 break-words">{t(miseErrorKey(projects.error))}</span>
           <Button
             variant="outline"

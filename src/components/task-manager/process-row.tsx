@@ -7,6 +7,7 @@
 
 import { memo } from "react";
 import { ChevronRight, Leaf } from "lucide-react";
+import { processRowId } from "@/lib/task-manager/process-identity";
 import type { ProcessTableRow } from "@/lib/task-manager/process-sections";
 import { formatBytes, formatPercent, formatRate } from "@/components/task-manager/format";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -27,39 +28,68 @@ export function processGridColumns(showNetwork: boolean): string {
 }
 
 /** How far one tree level indents, and the depth where the indent stops. */
-const INDENT_PX = 14;
-const MAX_INDENT_DEPTH = 10;
+const INDENT_NEAR_PX = 14;
+const INDENT_FAR_PX = 4;
+const NEAR_DEPTH = 3;
+const MAX_INDENT_DEPTH = 8;
+
+/** Deep trees keep the hierarchy marker but spend less room on indentation. */
+function indentFor(depth: number): number {
+  const clamped = Math.min(depth, MAX_INDENT_DEPTH);
+  const near = Math.min(clamped, NEAR_DEPTH);
+  const far = Math.max(clamped - NEAR_DEPTH, 0);
+  return 8 + near * INDENT_NEAR_PX + far * INDENT_FAR_PX;
+}
+
+/** The secondary description is dropped only when the tree is already deep. */
+const DETAIL_MAX_DEPTH = 2;
 
 export type ProcessRowViewProps = {
   row: ProcessTableRow;
+  rowIndex: number;
+  active: boolean;
+  gridFocused: boolean;
   selected: boolean;
   showNetwork: boolean;
   actions: ProcessActions;
+  onActivate: (row: ProcessTableRow) => void;
   onSelect: (row: ProcessTableRow) => void;
   onToggle: (row: ProcessTableRow) => void;
+  onMenuClose: () => void;
 };
 
 function ProcessRowViewComponent({
   row,
+  rowIndex,
+  active,
+  gridFocused,
   selected,
   showNetwork,
   actions,
+  onActivate,
   onSelect,
   onToggle,
+  onMenuClose,
 }: ProcessRowViewProps) {
   const { t } = useAppTranslation();
   const group = row.kind === "group";
   const detail = row.detail ?? (row.label !== row.process.name ? row.process.name : null);
+  const netColumn = showNetwork ? 9 : null;
+  const threadsColumn = showNetwork ? 10 : 9;
+  const handlesColumn = threadsColumn + 1;
 
   const content = (
     <div
+      id={processRowId(row.key)}
       role="row"
+      aria-rowindex={rowIndex + 2}
       aria-selected={selected}
       aria-level={row.depth + 1}
       aria-expanded={row.expandable ? row.expanded : undefined}
       tabIndex={-1}
       onClick={(event) => {
         event.stopPropagation();
+        onActivate(row);
         if (group) onToggle(row);
         else onSelect(row);
       }}
@@ -73,13 +103,15 @@ function ProcessRowViewComponent({
         "border-border/50 grid h-8 cursor-default items-center border-b text-xs transition-colors",
         processGridColumns(showNetwork),
         selected ? "bg-accent text-accent-foreground" : "hover:bg-muted/50",
+        active && gridFocused && "ring-foreground/70 relative z-[1] ring-2 ring-inset",
         row.suspended && "text-muted-foreground"
       )}
     >
       <div
         role="gridcell"
+        aria-colindex={1}
         className="flex min-w-0 items-center gap-1.5 pr-2"
-        style={{ paddingLeft: `${8 + Math.min(row.depth, MAX_INDENT_DEPTH) * INDENT_PX}px` }}
+        style={{ paddingLeft: `${indentFor(row.depth)}px` }}
       >
         {row.expandable ? (
           <button
@@ -91,6 +123,7 @@ function ProcessRowViewComponent({
             aria-expanded={row.expanded}
             onClick={(event) => {
               event.stopPropagation();
+              onActivate(row);
               onToggle(row);
             }}
             className="text-muted-foreground hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded"
@@ -110,11 +143,13 @@ function ProcessRowViewComponent({
           {row.label}
         </span>
         {group && (
-          <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 font-mono text-[10px] tabular-nums">
+          <span className="bg-secondary text-secondary-foreground shrink-0 rounded px-1.5 font-mono text-[10px] tabular-nums">
             {row.count}
           </span>
         )}
-        {detail && <span className="text-muted-foreground min-w-0 truncate">{detail}</span>}
+        {detail && row.depth <= DETAIL_MAX_DEPTH && (
+          <span className="text-muted-foreground min-w-0 truncate">{detail}</span>
+        )}
         {row.efficiency > 0 && (
           <Leaf
             aria-label={t("taskManager.process.efficiency")}
@@ -122,7 +157,7 @@ function ProcessRowViewComponent({
           />
         )}
         {row.suspended && (
-          <span className="bg-muted text-muted-foreground shrink-0 rounded px-1 text-[10px]">
+          <span className="bg-secondary text-secondary-foreground shrink-0 rounded px-1 text-[10px]">
             {t("taskManager.process.status.suspended")}
           </span>
         )}
@@ -130,18 +165,20 @@ function ProcessRowViewComponent({
 
       <div
         role="gridcell"
+        aria-colindex={2}
         className="text-muted-foreground truncate px-2 text-right font-mono tabular-nums"
       >
         {group ? "—" : row.process.pid}
       </div>
-      <div role="gridcell" className="px-2 text-right font-mono tabular-nums">
+      <div role="gridcell" aria-colindex={3} className="px-2 text-right font-mono tabular-nums">
         {formatPercent(row.cpu)}
       </div>
-      <div role="gridcell" className="px-2 text-right font-mono tabular-nums">
+      <div role="gridcell" aria-colindex={4} className="px-2 text-right font-mono tabular-nums">
         {formatBytes(row.mem)}
       </div>
       <div
         role="gridcell"
+        aria-colindex={5}
         className={cn(
           "truncate px-2 text-right font-mono tabular-nums",
           row.diskRead === null && "text-muted-foreground"
@@ -152,6 +189,7 @@ function ProcessRowViewComponent({
       </div>
       <div
         role="gridcell"
+        aria-colindex={6}
         className={cn(
           "truncate px-2 text-right font-mono tabular-nums",
           row.diskWrite === null && "text-muted-foreground"
@@ -160,19 +198,21 @@ function ProcessRowViewComponent({
       >
         {row.diskWrite === null ? "—" : formatRate(row.diskWrite)}
       </div>
-      <div role="gridcell" className="px-2 text-right font-mono tabular-nums">
+      <div role="gridcell" aria-colindex={7} className="px-2 text-right font-mono tabular-nums">
         {formatRate(row.io)}
       </div>
       <div
         role="gridcell"
+        aria-colindex={8}
         className="px-2 text-right font-mono tabular-nums"
         title={row.gpuEngine ?? undefined}
       >
         {formatPercent(row.gpu)}
       </div>
-      {showNetwork && (
+      {netColumn !== null && (
         <div
           role="gridcell"
+          aria-colindex={netColumn}
           className="text-muted-foreground truncate px-2 text-right font-mono tabular-nums"
           title={t("taskManager.process.netRates", {
             sent: formatRate(row.netSent),
@@ -182,10 +222,18 @@ function ProcessRowViewComponent({
           {formatRate(row.netSent + row.netReceived)}
         </div>
       )}
-      <div role="gridcell" className="text-muted-foreground px-2 text-right font-mono tabular-nums">
+      <div
+        role="gridcell"
+        aria-colindex={threadsColumn}
+        className="text-muted-foreground px-2 text-right font-mono tabular-nums"
+      >
         {row.threads.toLocaleString()}
       </div>
-      <div role="gridcell" className="text-muted-foreground px-2 text-right font-mono tabular-nums">
+      <div
+        role="gridcell"
+        aria-colindex={handlesColumn}
+        className="text-muted-foreground px-2 text-right font-mono tabular-nums"
+      >
         {row.handles.toLocaleString()}
       </div>
     </div>
@@ -195,10 +243,23 @@ function ProcessRowViewComponent({
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild onContextMenu={() => onSelect(row)}>
+      <ContextMenuTrigger
+        asChild
+        onContextMenu={() => {
+          onActivate(row);
+          onSelect(row);
+        }}
+      >
         {content}
       </ContextMenuTrigger>
-      <ProcessContextMenuContent process={row.process} actions={actions} />
+      <ProcessContextMenuContent
+        process={row.process}
+        actions={actions}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          onMenuClose();
+        }}
+      />
     </ContextMenu>
   );
 }
@@ -207,11 +268,16 @@ function sameRow(previous: ProcessRowViewProps, next: ProcessRowViewProps): bool
   const left = previous.row;
   const right = next.row;
   return (
+    previous.rowIndex === next.rowIndex &&
+    previous.active === next.active &&
+    previous.gridFocused === next.gridFocused &&
     previous.selected === next.selected &&
     previous.showNetwork === next.showNetwork &&
     previous.actions === next.actions &&
+    previous.onActivate === next.onActivate &&
     previous.onSelect === next.onSelect &&
     previous.onToggle === next.onToggle &&
+    previous.onMenuClose === next.onMenuClose &&
     left.key === right.key &&
     left.label === right.label &&
     left.detail === right.detail &&

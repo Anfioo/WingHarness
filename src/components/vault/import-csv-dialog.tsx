@@ -14,12 +14,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ErrorNote } from "@/components/vault/error-note";
 
 type ImportCsvDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Called after a successful import so the page reloads `vault_list`. */
   onImported: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
@@ -30,7 +32,12 @@ type ImportCsvDialogProps = {
  * echoed back — and a lock refusal refreshes the page and closes the dialog,
  * handing it back to `VaultLockedView`.
  */
-export function ImportCsvDialog({ open, onOpenChange, onImported }: ImportCsvDialogProps) {
+export function ImportCsvDialog({
+  open,
+  onOpenChange,
+  onImported,
+  onCloseAutoFocus,
+}: ImportCsvDialogProps) {
   const { t } = useAppTranslation();
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<CsvImportReport | null>(null);
@@ -72,18 +79,26 @@ export function ImportCsvDialog({ open, onOpenChange, onImported }: ImportCsvDia
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[85vh] flex-col overflow-y-auto"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("browser.credentials.importTitle")}</DialogTitle>
           <DialogDescription>{t("browser.credentials.importDescription")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
           {report && (
             <div className="space-y-1 text-sm">
-              <p>
-                {t("browser.credentials.importReport", {
+              <p className="font-medium tabular-nums">
+                {t("vault.import.summary", {
                   total: report.total,
                   imported: report.imported,
+                })}
+              </p>
+              <p className="text-muted-foreground text-xs tabular-nums">
+                {t("vault.import.details", {
                   present: report.alreadyPresent,
                   duplicate: report.duplicateInFile,
                   invalidUrl: report.invalidUrl,
@@ -91,18 +106,24 @@ export function ImportCsvDialog({ open, onOpenChange, onImported }: ImportCsvDia
                 })}
               </p>
               {report.truncated && (
-                <p className="text-muted-foreground">{t("browser.credentials.importTruncated")}</p>
+                <p className="border-border text-muted-foreground mt-2 border-t pt-2 text-xs">
+                  {t("browser.credentials.importTruncated")}
+                </p>
               )}
             </div>
           )}
-          {error && <p className="text-destructive text-sm">{t(error)}</p>}
+          {error && <ErrorNote alert>{t(error)}</ErrorNote>}
         </div>
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             {t("browser.credentials.close")}
           </Button>
           <Button onClick={() => void choose()} disabled={busy}>
-            {busy ? <Loader2 className="animate-spin" /> : <FileUp />}
+            {busy ? (
+              <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <FileUp />
+            )}
             {t("browser.credentials.importPick")}
           </Button>
         </DialogFooter>

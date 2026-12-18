@@ -7,7 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 
 type RecoveryDialogProps = {
@@ -42,8 +42,8 @@ export function RecoveryDialog({ open, busy, onOpenChange, onConfirm }: Recovery
           <Button size="sm" onClick={onConfirm} disabled={busy}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />}
             {busy
-              ? t("systools.optimize.rollback.restoring")
-              : t("systools.optimize.rollback.restore")}
+              ? t("systools.optimize.rollback.preparing")
+              : t("systools.optimize.rollback.review")}
           </Button>
         </DialogFooter>
       </DialogContent>

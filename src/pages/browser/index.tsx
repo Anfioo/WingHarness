@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import {
@@ -15,6 +16,7 @@ import { BookmarkDialog } from "@/components/browser/bookmark-dialog";
 import { Button } from "@/components/ui/button";
 import { browser as browserCommands, type Link } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { browserErrorKeyOf } from "@/hooks/use-browser-credentials";
 import { useBrowserLinks } from "@/hooks/use-browser-links";
 import { subscribeBrowserOpen } from "@/lib/browser-open";
 import { DOCUMENT_ID } from "@/lib/document-id";
@@ -42,9 +44,20 @@ export default function BrowserPage() {
   const [openRequest, setOpenRequest] = useState<string | null>(null);
   // The bookmark store lives in F2's hook; the dialog only collects the entry
   // and hands it back, so saving stays one path for every caller.
-  const { links, loading: linksLoading, save: saveLink } = useBrowserLinks();
+  const {
+    links,
+    loading: linksLoading,
+    error: linksError,
+    refresh: refreshLinks,
+    save: saveLink,
+  } = useBrowserLinks();
   const [bookmarkOpen, setBookmarkOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
+  const [clearError, setClearError] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const clearingRef = useRef(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const onAddBookmark = useCallback(() => setBookmarkOpen(true), []);
 
@@ -85,25 +98,39 @@ export default function BrowserPage() {
   );
 
   const clearBrowsingData = async () => {
+    if (clearingRef.current) return;
+    clearingRef.current = true;
+    setClearing(true);
+    setClearError(null);
     try {
       const report = await browserCommands.clearData();
       // The clear is asynchronous; only claim what the backend confirmed.
       if (report.requested) toast.success(t("browser.clear.requested"));
       // No webview existed to ask: nothing was there to clear, not a failure.
       else if (!report.pending) toast.info(t("browser.clear.empty"));
-      else toast.error(t("browser.error.internal"));
+      else {
+        setClearError(t("browser.error.internal"));
+        return;
+      }
+      setClearOpen(false);
+      requestAnimationFrame(() => headerRef.current?.focus());
     } catch (error) {
       console.error("Failed to clear browsing data:", error);
-      toast.error(t("browser.error.internal"));
+      setClearError(t(browserErrorKeyOf(error)));
     } finally {
-      setClearOpen(false);
+      clearingRef.current = false;
+      setClearing(false);
     }
   };
 
   return (
     <AppShell>
       <div className="flex h-full min-h-0 w-full min-w-0 flex-col gap-3">
-        <header className="flex flex-wrap items-start justify-between gap-3">
+        <header
+          ref={headerRef}
+          tabIndex={-1}
+          className="flex flex-wrap items-start justify-between gap-3 outline-none"
+        >
           <div className="min-w-0">
             <h1 className="text-sm font-semibold">{t("browser.title")}</h1>
             <p className="text-muted-foreground truncate text-xs">{t("browser.subtitle")}</p>
@@ -113,8 +140,9 @@ export default function BrowserPage() {
             <div className="bg-muted/40 flex items-center gap-1 rounded-md p-1">
               <button
                 type="button"
+                aria-pressed={view === "web"}
                 className={cn(
-                  "rounded px-3 py-1 text-xs transition-colors",
+                  "focus-visible:outline-foreground relative rounded px-3 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                   view === "web"
                     ? "bg-background font-medium shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -122,11 +150,18 @@ export default function BrowserPage() {
                 onClick={() => setView("web")}
               >
                 {t("browser.views.web")}
+                {view === "web" && (
+                  <span
+                    aria-hidden
+                    className="bg-foreground absolute inset-x-2 bottom-0.5 h-0.5 rounded-full"
+                  />
+                )}
               </button>
               <button
                 type="button"
+                aria-pressed={view === "apps"}
                 className={cn(
-                  "rounded px-3 py-1 text-xs transition-colors",
+                  "focus-visible:outline-foreground relative rounded px-3 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                   view === "apps"
                     ? "bg-background font-medium shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -134,10 +169,23 @@ export default function BrowserPage() {
                 onClick={() => setView("apps")}
               >
                 {t("browser.views.apps")}
+                {view === "apps" && (
+                  <span
+                    aria-hidden
+                    className="bg-foreground absolute inset-x-2 bottom-0.5 h-0.5 rounded-full"
+                  />
+                )}
               </button>
             </div>
 
-            <Button variant="outline" size="sm" onClick={() => setClearOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setClearError(null);
+                setClearOpen(true);
+              }}
+            >
               {t("browser.clear.action")}
             </Button>
           </div>
@@ -150,6 +198,8 @@ export default function BrowserPage() {
               onOpenRequestHandled={onOpenRequestHandled}
               links={links}
               linksLoading={linksLoading}
+              linksError={linksError}
+              onRetryLinks={() => void refreshLinks()}
               onAddBookmark={onAddBookmark}
             />
           ) : (
@@ -165,21 +215,51 @@ export default function BrowserPage() {
         onSave={saveBookmark}
       />
 
-      <AlertDialog open={clearOpen} onOpenChange={setClearOpen}>
-        <AlertDialogContent>
+      <AlertDialog
+        open={clearOpen}
+        onOpenChange={(open) => {
+          if (clearingRef.current) return;
+          setClearOpen(open);
+          if (!open) setClearError(null);
+        }}
+      >
+        <AlertDialogContent
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            cancelRef.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t("browser.clear.title")}</AlertDialogTitle>
             <AlertDialogDescription>{t("browser.clear.description")}</AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("browser.bookmark.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(event) => {
-                event.preventDefault();
-                void clearBrowsingData();
-              }}
+          {clearError && (
+            <p
+              role="alert"
+              className="text-foreground flex items-start gap-1.5 rounded-md border px-2.5 py-2 text-xs"
             >
-              {t("browser.clear.confirm")}
+              <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{clearError}</span>
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel ref={cancelRef} disabled={clearing}>
+              {t("browser.bookmark.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction asChild>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={clearing}
+                aria-busy={clearing}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void clearBrowsingData();
+                }}
+              >
+                {clearing && <Loader2 className="size-3.5 animate-spin" />}
+                {clearing ? t("browser.clear.clearing") : t("browser.clear.confirm")}
+              </Button>
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

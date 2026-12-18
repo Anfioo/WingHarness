@@ -88,7 +88,8 @@
     "sideLabel": {
       "old": "旧侧",
       "new": "新侧"
-    }
+    },
+    "failed": "无法复制到剪贴板，请重试。"
   },
   "nav": {
     "previous": "上一处更改",
@@ -133,7 +134,8 @@
     "showWholeFile": "显示完整文件"
   },
   "minimap": {
-    "label": "差异缩略图"
+    "label": "差异缩略图",
+    "value": "已滚动 {{percent}}%"
   },
   "labels": {
     "moreCharacters": "… 另有 {{hidden}} 个字符",

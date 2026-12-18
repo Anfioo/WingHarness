@@ -1,9 +1,9 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { DiffLine, FileDiff } from "@/lib/git-core";
 import { clipRenderedLine } from "@/lib/git-core";
 import { cn } from "@/lib/utils";
-import { CodeLine, lineBg, pairHunkLines, type SearchRanges } from "./diff-shared";
+import { CodeLine, lineBg, pairHunkLines, SearchMarks, type SearchRanges } from "./diff-shared";
 import { useStableSelection } from "./diff-selection";
 import { panControllers } from "./pan";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -141,7 +141,7 @@ const GutterCell = memo(function GutterCell({
   return (
     <span
       className={cn(
-        "text-faint block w-10 pr-1.5 text-right font-mono text-[10px] leading-5 select-none",
+        "text-muted-foreground block w-10 pr-1.5 text-right font-mono text-[10px] leading-5 select-none",
         className
       )}
     >
@@ -169,97 +169,6 @@ interface CommonProps {
   hunkActions?: (hunkIndex: number) => React.ReactNode;
   onLineContextMenu?: (event: React.MouseEvent, info: LineMenuInfo) => void;
   search?: SearchRanges;
-}
-
-function rangeRect(
-  container: HTMLElement,
-  start: number,
-  end: number
-): { left: number; width: number; top: number; height: number } | null {
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-  let offset = 0;
-  let startNode: Text | null = null;
-  let startOffset = 0;
-  let endNode: Text | null = null;
-  let endOffset = 0;
-  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-    const next = offset + node.length;
-    if (!startNode && start < next) {
-      startNode = node;
-      startOffset = start - offset;
-    }
-    if (startNode && end <= next) {
-      endNode = node;
-      endOffset = end - offset;
-      break;
-    }
-    offset = next;
-  }
-  if (!startNode || !endNode) return null;
-  const range = document.createRange();
-  range.setStart(startNode, Math.max(0, startOffset));
-  range.setEnd(endNode, Math.max(0, endOffset));
-  const rect = range.getBoundingClientRect();
-  const base = container.getBoundingClientRect();
-  if (rect.width === 0 && rect.height === 0) return null;
-  return {
-    left: rect.left - base.left,
-    width: rect.width,
-    top: rect.top - base.top,
-    height: rect.height,
-  };
-}
-
-interface MarkRect {
-  left: number;
-  width: number;
-  top: number;
-  height: number;
-  current: boolean;
-}
-
-function LineContent({
-  line,
-  search,
-  children,
-}: {
-  line: DiffLine;
-  search?: SearchRanges;
-  children: React.ReactNode;
-}) {
-  const ranges = search?.get(line);
-  const ref = useRef<HTMLDivElement>(null);
-  const [marks, setMarks] = useState<MarkRect[]>([]);
-
-  useLayoutEffect(() => {
-    if (!ranges || !ref.current) {
-      setMarks((m) => (m.length > 0 ? [] : m));
-      return;
-    }
-    const out: MarkRect[] = [];
-    for (const r of ranges) {
-      const rect = rangeRect(ref.current, r.start, r.end);
-      if (rect) out.push({ ...rect, current: r.current });
-    }
-    setMarks(out);
-  }, [ranges, line]);
-
-  return (
-    <div ref={ref} className="relative px-2">
-      {marks.map((m, i) => (
-        <span
-          key={i}
-          data-search-mark={m.current ? "current" : "match"}
-          className={cn(
-            "pointer-events-none absolute rounded-sm",
-            m.current ? "bg-primary/50 ring-primary ring-1" : "bg-primary/25"
-          )}
-          style={{ left: m.left, width: Math.max(3, m.width), top: m.top, height: m.height }}
-        />
-      ))}
-      {children}
-    </div>
-  );
 }
 
 function useDiffVirtualizer(rows: FlatRow[], scrollRef: React.RefObject<HTMLDivElement | null>) {
@@ -596,7 +505,7 @@ export function VirtualInlineDiff({
                     onLineContextMenu ? (e) => onLineContextMenu(e, { line: row.line }) : undefined
                   }
                 >
-                  <LineContent line={row.line} search={search}>
+                  <SearchMarks line={row.line} search={search} className="px-2">
                     <CodeLine
                       line={row.line}
                       pair={row.pair}
@@ -605,7 +514,7 @@ export function VirtualInlineDiff({
                       side={row.line.kind === "deletion" ? "old" : "new"}
                       wrap={false}
                     />
-                  </LineContent>
+                  </SearchMarks>
                 </div>
               );
             })}
@@ -752,7 +661,7 @@ function SplitHalf({
                   onLineContextMenu ? (e) => onLineContextMenu(e, { line, side }) : undefined
                 }
               >
-                <LineContent line={line} search={search}>
+                <SearchMarks line={line} search={search} className="px-2">
                   <CodeLine
                     line={line}
                     pair={row.kind === "pair" ? (side === "old" ? row.right : row.left) : null}
@@ -761,7 +670,7 @@ function SplitHalf({
                     side={side}
                     wrap={false}
                   />
-                </LineContent>
+                </SearchMarks>
               </div>
             );
           })}

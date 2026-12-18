@@ -46,6 +46,10 @@ export type TaskManagerHistory = {
   loaded: boolean;
   /** The last series query failed. */
   error: boolean;
+  /** The last moment query failed. */
+  momentError: boolean;
+  /** Retries the moment query for the current cursor. */
+  retryMoment: () => void;
   /** Background monitoring is off, so nothing new is being recorded. */
   recordingOff: boolean;
   /** Following new frames (no pinned moment, no frozen window). */
@@ -70,6 +74,8 @@ export function useTaskManagerHistory(active: boolean): TaskManagerHistory {
   const [error, setError] = useState(false);
   const [moment, setMoment] = useState<HistoryMoment | null>(null);
   const [momentLoading, setMomentLoading] = useState(false);
+  const [momentError, setMomentError] = useState(false);
+  const [momentNonce, setMomentNonce] = useState(0);
   const [recordingOff, setRecordingOff] = useState(false);
   /** Drops the answer of a query a newer one has replaced. */
   const seriesSeq = useRef(0);
@@ -135,16 +141,18 @@ export function useTaskManagerHistory(active: boolean): TaskManagerHistory {
     if (!active || momentTs === null) {
       setMoment(null);
       setMomentLoading(false);
+      setMomentError(false);
       return;
     }
     let cancelled = false;
     setMomentLoading(true);
+    setMomentError(false);
     argusHistoryMoment(momentTs)
       .then((next) => {
         if (!cancelled) setMoment(next);
       })
       .catch(() => {
-        if (!cancelled) setMoment(null);
+        if (!cancelled) setMomentError(true);
       })
       .finally(() => {
         if (!cancelled) setMomentLoading(false);
@@ -152,7 +160,9 @@ export function useTaskManagerHistory(active: boolean): TaskManagerHistory {
     return () => {
       cancelled = true;
     };
-  }, [active, momentTs]);
+  }, [active, momentTs, momentNonce]);
+
+  const retryMoment = useCallback(() => setMomentNonce((current) => current + 1), []);
 
   // The recorder's switch lives in the settings store; the backend broadcasts
   // every change, so the tab and the settings window stay in step.
@@ -223,6 +233,8 @@ export function useTaskManagerHistory(active: boolean): TaskManagerHistory {
     moment,
     loading,
     momentLoading,
+    momentError,
+    retryMoment,
     loaded,
     error,
     recordingOff,

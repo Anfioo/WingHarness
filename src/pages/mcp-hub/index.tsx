@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
-import { Blocks, Loader2, Power, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Loader2, Power, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import {
   mcphubEndpointInfo,
-  mcphubRegenerateCache,
   mcphubSetMode,
   mcphubStart,
   mcphubStatus,
@@ -21,6 +20,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { ServersTab } from "./servers-tab";
@@ -29,11 +31,9 @@ import { LogsTab } from "./logs-tab";
 import { TokensTab } from "./tokens-tab";
 import { MetricsTab } from "./metrics-tab";
 import { SettingsTab } from "./settings-tab";
+import { InlineError } from "./ui-bits";
 
 type TabId = "servers" | "tools" | "logs" | "tokens" | "metrics" | "settings";
-
-/** Default SSE port; mirrors `mcphub::state::DEFAULT_SSE_PORT` on the backend. */
-const DEFAULT_SSE_PORT = 24680;
 
 function formatUptime(ms: number, t: (key: string, vars?: Record<string, unknown>) => string) {
   if (ms < 60_000) return t("mcphub.uptimeSeconds", { seconds: Math.floor(ms / 1000) });
@@ -46,7 +46,7 @@ function StatCell({ label, value, hint }: { label: string; value: string; hint?:
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-muted-foreground text-xs">{label}</span>
-      <span className="font-mono text-sm font-medium">{value}</span>
+      <span className="font-mono text-sm font-medium tabular-nums">{value}</span>
       {hint && <span className="text-muted-foreground text-[10px]">{hint}</span>}
     </div>
   );
@@ -54,24 +54,52 @@ function StatCell({ label, value, hint }: { label: string; value: string; hint?:
 
 export default function McpHubPage() {
   const { t } = useAppTranslation();
+  useDialogFocusRestore();
 
   const [status, setStatus] = useState<McpHubStatus | null>(null);
   const [endpoint, setEndpoint] = useState<EndpointInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [statusError, setStatusError] = useState(false);
+  const [endpointError, setEndpointError] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [modeWriting, setModeWriting] = useState<"top" | "settings" | null>(null);
   const [tab, setTab] = useState<TabId>("servers");
+  const refreshInFlight = useRef(false);
+  const toggleInFlight = useRef(false);
 
   const refresh = useCallback(
     async (announce = false) => {
+      if (refreshInFlight.current) return;
+      refreshInFlight.current = true;
+      setLoading(true);
       try {
-        const [s, e] = await Promise.all([mcphubStatus(), mcphubEndpointInfo()]);
-        setStatus(s);
-        setEndpoint(e);
-        if (announce) toast.success(t("mcphub.loaded") ?? "Refreshed.");
-      } catch (error) {
-        console.error("mcphub status:", error);
-        toast.error(t("mcphub.loadFailed"));
+        const [statusResult, endpointResult] = await Promise.allSettled([
+          mcphubStatus(),
+          mcphubEndpointInfo(),
+        ]);
+        let ok = true;
+        if (statusResult.status === "fulfilled") {
+          setStatus(statusResult.value);
+          setStatusError(false);
+        } else {
+          console.error("mcphub status:", statusResult.reason);
+          setStatusError(true);
+          ok = false;
+        }
+        if (endpointResult.status === "fulfilled") {
+          setEndpoint(endpointResult.value);
+          setEndpointError(false);
+        } else {
+          console.error("mcphub endpoint:", endpointResult.reason);
+          setEndpointError(true);
+          ok = false;
+        }
+        if (announce) {
+          if (ok) toast.success(t("mcphub.loaded"));
+          else toast.error(t("mcphub.loadFailed"));
+        }
       } finally {
+        refreshInFlight.current = false;
         setLoading(false);
       }
     },
@@ -83,7 +111,8 @@ export default function McpHubPage() {
   }, [refresh]);
 
   const handleToggleRun = useCallback(async () => {
-    if (!status) return;
+    if (!status || toggleInFlight.current || statusError) return;
+    toggleInFlight.current = true;
     setToggling(true);
     try {
       if (status.running) {
@@ -98,23 +127,16 @@ export default function McpHubPage() {
       console.error("mcphub toggle:", error);
       toast.error(status.running ? t("mcphub.stopFailed") : t("mcphub.startFailed"));
     } finally {
+      toggleInFlight.current = false;
       setToggling(false);
     }
-  }, [refresh, status, t]);
-
-  const handleRegenerate = useCallback(async () => {
-    try {
-      await mcphubRegenerateCache();
-      toast.success(t("mcphub.regenerated"));
-    } catch (error) {
-      console.error("mcphub regenerate:", error);
-      toast.error(t("mcphub.regenerateFailed"));
-    }
-  }, [t]);
+  }, [refresh, status, statusError, t]);
 
   const handleModeChange = useCallback(
     async (mode: McpHubMode) => {
-      const previous = status?.mode;
+      if (!status || status.mode === mode || modeWriting !== null || statusError) return;
+      const previous = status.mode;
+      setModeWriting("top");
       // Optimistic: the mode round-trips through config.json and a hot-reload.
       setStatus((prev) => (prev ? { ...prev, mode } : prev));
       try {
@@ -122,12 +144,21 @@ export default function McpHubPage() {
         toast.success(t("mcphub.modeChanged"));
       } catch (error) {
         console.error("mcphub set mode:", error);
-        setStatus((prev) => (prev && previous ? { ...prev, mode: previous } : prev));
+        setStatus((prev) => (prev ? { ...prev, mode: previous } : prev));
         toast.error(t("mcphub.modeChangeFailed"));
+      } finally {
+        setModeWriting(null);
       }
     },
-    [status?.mode, t]
+    [modeWriting, status, statusError, t]
   );
+
+  const handleSettingsWriting = useCallback((writing: boolean) => {
+    setModeWriting((prev) => {
+      if (writing) return prev === "top" ? prev : "settings";
+      return prev === "settings" ? null : prev;
+    });
+  }, []);
 
   // Tokens saved: discover avoids re-sending every tool definition (~80 tokens
   // each) and only pays a fixed ~160 token meta-tool overhead.
@@ -149,150 +180,206 @@ export default function McpHubPage() {
     { id: "settings", label: t("mcphub.tabs.settings") },
   ];
 
+  const hasStatusError = statusError;
+  const hasEndpointError = endpointError;
+
   return (
     <AppShell>
-      <section className="flex h-full w-full flex-col gap-4">
-        {/* Status card */}
-        <div className="border-border bg-card text-card-foreground rounded-xl border p-5 shadow-sm">
-          {loading ? (
-            <div className="flex h-24 items-center justify-center gap-2 text-sm">
-              <Loader2 className="size-4 animate-spin" />
-              {t("mcphub.loading")}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
-                    status?.running
-                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                      : "bg-muted text-muted-foreground"
-                  )}
-                >
+      <TooltipProvider delayDuration={300}>
+        <section className="flex h-full w-full flex-col gap-4">
+          {/* Status card */}
+          <div className="border-border bg-card text-card-foreground rounded-xl border p-5 shadow-sm">
+            {status === null && (hasStatusError || hasEndpointError) ? (
+              <InlineError
+                message={t("mcphub.loadFailed")}
+                onRetry={() => void refresh(true)}
+                retrying={loading}
+              />
+            ) : status === null && loading ? (
+              <div className="flex h-24 items-center justify-center gap-2 text-sm">
+                <Loader2 className="size-4 animate-spin" />
+                {t("mcphub.loading")}
+              </div>
+            ) : status === null ? (
+              <div className="border-border/60 rounded-lg border border-dashed p-8 text-center text-sm">
+                <p className="text-muted-foreground">{t("mcphub.loadFailed")}</p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {hasStatusError && (
+                  <InlineError
+                    message={t("mcphub.loadFailed")}
+                    detail={t("mcphub.staleHint")}
+                    onRetry={() => void refresh(true)}
+                    retrying={loading}
+                  />
+                )}
+                {!hasStatusError && hasEndpointError && (
+                  <InlineError
+                    message={t("mcphub.endpointLoadFailed")}
+                    onRetry={() => void refresh(true)}
+                    retrying={loading}
+                  />
+                )}
+                <div className="flex flex-wrap items-center gap-3">
                   <span
                     className={cn(
-                      "size-1.5 rounded-full",
-                      status?.running ? "bg-emerald-500" : "bg-muted-foreground"
+                      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
+                      status.running
+                        ? "text-foreground bg-emerald-500/15"
+                        : "bg-muted text-foreground"
                     )}
+                  >
+                    <span
+                      className={cn(
+                        "size-1.5 rounded-full",
+                        status.running ? "bg-emerald-500" : "bg-muted-foreground"
+                      )}
+                    />
+                    {status.running ? t("mcphub.running") : t("mcphub.stopped")}
+                  </span>
+
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <span className="text-muted-foreground">{t("mcphub.sseUrl")}:</span>
+                    <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">
+                      {endpoint?.sseUrl ?? "—"}
+                    </code>
+                  </div>
+
+                  <div className="ml-auto flex items-center gap-2">
+                    <Select
+                      value={status.mode}
+                      onValueChange={(v) => void handleModeChange(v as McpHubMode)}
+                      disabled={
+                        !status.running || hasStatusError || toggling || modeWriting !== null
+                      }
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="w-56"
+                        aria-label={t("mcphub.mode")}
+                        aria-busy={modeWriting === "top"}
+                      >
+                        <SelectValue placeholder={t("mcphub.mode")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="discover">{t("mcphub.modeDiscover")}</SelectItem>
+                        <SelectItem value="passthrough">{t("mcphub.modePassthrough")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Button
+                      variant={status.running ? "outline" : "default"}
+                      size="sm"
+                      onClick={() => void handleToggleRun()}
+                      disabled={toggling || hasStatusError}
+                    >
+                      {toggling ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <Power className="size-4" />
+                      )}
+                      {toggling
+                        ? status.running
+                          ? t("mcphub.stopping")
+                          : t("mcphub.starting")
+                        : status.running
+                          ? t("mcphub.stop")
+                          : t("mcphub.start")}
+                    </Button>
+
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => void refresh(true)}
+                          disabled={loading || toggling || modeWriting !== null}
+                          aria-label={t("mcphub.refresh")}
+                          aria-busy={loading}
+                          className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
+                          <RefreshCw
+                            className={cn("size-4", loading && "animate-spin")}
+                            aria-hidden
+                          />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{t("mcphub.refresh")}</TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+
+                <div className="border-border grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-3 lg:grid-cols-5">
+                  <StatCell
+                    label={t("mcphub.statPort")}
+                    value={status.port != null ? String(status.port) : "—"}
                   />
-                  {status?.running ? t("mcphub.running") : t("mcphub.stopped")}
-                </span>
-
-                <div className="flex items-center gap-1.5 text-xs">
-                  <span className="text-muted-foreground">{t("mcphub.sseUrl")}:</span>
-                  <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">
-                    {endpoint?.sseUrl ?? `http://127.0.0.1:${status?.port ?? DEFAULT_SSE_PORT}/sse`}
-                  </code>
-                </div>
-
-                <div className="ml-auto flex items-center gap-2">
-                  <Select
-                    value={status?.mode}
-                    onValueChange={(v) => void handleModeChange(v as McpHubMode)}
-                    disabled={!status?.running}
-                  >
-                    <SelectTrigger size="sm" className="w-56">
-                      <SelectValue placeholder={t("mcphub.mode")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="discover">{t("mcphub.modeDiscover")}</SelectItem>
-                      <SelectItem value="passthrough">{t("mcphub.modePassthrough")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  <Button
-                    variant={status?.running ? "outline" : "default"}
-                    size="sm"
-                    onClick={() => void handleToggleRun()}
-                    disabled={toggling}
-                  >
-                    <Power className="size-4" />
-                    {toggling
-                      ? status?.running
-                        ? t("mcphub.stopping")
-                        : t("mcphub.starting")
-                      : status?.running
-                        ? t("mcphub.stop")
-                        : t("mcphub.start")}
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void refresh(true)}
-                    disabled={loading || toggling}
-                  >
-                    <RefreshCw className={cn("size-4", loading && "animate-spin")} />
-                  </Button>
+                  <StatCell label={t("mcphub.statServers")} value={String(status.serverCount)} />
+                  <StatCell label={t("mcphub.statTools")} value={String(toolCount)} />
+                  <StatCell
+                    label={t("mcphub.statUptime")}
+                    value={status.running ? formatUptime(status.uptimeMs, t) : "—"}
+                  />
+                  <StatCell
+                    label={t("mcphub.statTokensSaved")}
+                    value={tokensSavedValue}
+                    hint={tokensSavedHint}
+                  />
                 </div>
               </div>
-
-              <div className="border-border grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-3 lg:grid-cols-5">
-                <StatCell label={t("mcphub.statPort")} value={String(status?.port ?? "-")} />
-                <StatCell
-                  label={t("mcphub.statServers")}
-                  value={String(status?.serverCount ?? 0)}
-                />
-                <StatCell label={t("mcphub.statTools")} value={String(toolCount)} />
-                <StatCell
-                  label={t("mcphub.statUptime")}
-                  value={status?.running ? formatUptime(status.uptimeMs, t) : "—"}
-                />
-                <StatCell
-                  label={t("mcphub.statTokensSaved")}
-                  value={tokensSavedValue}
-                  hint={tokensSavedHint}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Tabs */}
-        <div className="border-border bg-card text-card-foreground flex min-h-0 flex-1 flex-col rounded-xl border shadow-sm">
-          <div className="border-border flex h-11 shrink-0 items-center gap-1 border-b px-2">
-            {tabs.map((tabDef) => (
-              <button
-                key={tabDef.id}
-                type="button"
-                onClick={() => setTab(tabDef.id)}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                  tab === tabDef.id
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                )}
-              >
-                {tabDef.label}
-              </button>
-            ))}
-            <div className="ml-auto flex items-center gap-1 pr-1">
-              {tab === "servers" && (
-                <Button variant="ghost" size="sm" onClick={() => void handleRegenerate()}>
-                  <Blocks className="size-4" />
-                  {t("mcphub.regenerateCache")}
-                </Button>
-              )}
-              {tab === "logs" && (
-                <Button variant="ghost" size="sm" onClick={() => void refresh()}>
-                  <RefreshCw className="size-4" />
-                  {t("mcphub.logs.refresh")}
-                </Button>
-              )}
-            </div>
+            )}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-auto p-4">
-            {tab === "servers" && <ServersTab onChanged={() => void refresh()} />}
-            {tab === "tools" && <ToolsTab />}
-            {tab === "logs" && <LogsTab />}
-            {tab === "tokens" && <TokensTab />}
-            {tab === "metrics" && <MetricsTab />}
-            {tab === "settings" && <SettingsTab />}
-          </div>
-        </div>
-      </section>
+          {/* Tabs */}
+          <Tabs
+            value={tab}
+            onValueChange={(value) => setTab(value as TabId)}
+            className="border-border bg-card text-card-foreground flex min-h-0 flex-1 flex-col gap-0 rounded-xl border shadow-sm"
+          >
+            <div className="border-border flex min-h-11 shrink-0 items-center border-b px-2">
+              <TabsList className="h-auto w-full min-w-0 flex-1 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-1">
+                {tabs.map((tabDef) => (
+                  <TabsTrigger
+                    key={tabDef.id}
+                    value={tabDef.id}
+                    className="text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-foreground after:bg-foreground data-[state=active]:text-foreground relative shrink-0 rounded-none px-3 py-1.5 after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:opacity-0 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:after:opacity-100"
+                  >
+                    {tabDef.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+
+            <TabsContent value="servers" className="flex min-h-0 flex-1 flex-col overflow-auto p-4">
+              <ServersTab onChanged={() => void refresh()} />
+            </TabsContent>
+            <TabsContent value="tools" className="flex min-h-0 flex-1 flex-col overflow-auto p-4">
+              <ToolsTab />
+            </TabsContent>
+            <TabsContent value="logs" className="flex min-h-0 flex-1 flex-col overflow-auto p-4">
+              <LogsTab />
+            </TabsContent>
+            <TabsContent value="tokens" className="flex min-h-0 flex-1 flex-col overflow-auto p-4">
+              <TokensTab />
+            </TabsContent>
+            <TabsContent value="metrics" className="flex min-h-0 flex-1 flex-col overflow-auto p-4">
+              <MetricsTab />
+            </TabsContent>
+            <TabsContent
+              value="settings"
+              className="flex min-h-0 flex-1 flex-col overflow-auto p-4"
+            >
+              <SettingsTab
+                activeMode={status && !hasStatusError ? status.mode : undefined}
+                topModeBusy={modeWriting === "top"}
+                onWriteStateChange={handleSettingsWriting}
+                onChanged={() => void refresh()}
+              />
+            </TabsContent>
+          </Tabs>
+        </section>
+      </TooltipProvider>
     </AppShell>
   );
 }

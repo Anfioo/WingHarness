@@ -34,6 +34,7 @@ export type ScoopRunKind =
   | "uninstall"
   | "config";
 export type ScoopLogTone = "info" | "error" | "done";
+export type ScoopRunState = "idle" | "preparing" | "running" | "ok" | "failed";
 
 export interface ScoopLogEntry {
   id: number;
@@ -54,6 +55,7 @@ export interface ScoopPageController {
   running: ScoopRunKind | null;
   /** A backend call is preparing the run (folders, links, script). */
   preparing: boolean;
+  runState: ScoopRunState;
   lastExit: number | null;
   logs: ScoopLogEntry[];
   restartNeeded: boolean;
@@ -114,6 +116,7 @@ export function useScoopPage(): ScoopPageController {
   const [run, setRun] = useState<ScoopRun | null>(null);
   const [running, setRunning] = useState<ScoopRunKind | null>(null);
   const [preparing, setPreparing] = useState(false);
+  const [runState, setRunState] = useState<ScoopRunState>("idle");
   const [lastExit, setLastExit] = useState<number | null>(null);
   const [logs, setLogs] = useState<ScoopLogEntry[]>([]);
   const [restartNeeded, setRestartNeeded] = useState(false);
@@ -128,6 +131,7 @@ export function useScoopPage(): ScoopPageController {
     if (pendingRef.current) return false;
     pendingRef.current = true;
     setPreparing(true);
+    setRunState("preparing");
     return true;
   }, []);
 
@@ -179,6 +183,7 @@ export function useScoopPage(): ScoopPageController {
       appendLog(t("scoop.run.launching", { command: next.command }));
       setPlan(next);
       setLastExit(null);
+      setRunState("running");
       setRunning(kind);
       runKindRef.current = kind;
       setRun({
@@ -196,6 +201,7 @@ export function useScoopPage(): ScoopPageController {
       const kind = runKindRef.current;
       runKindRef.current = null;
       setRunning(null);
+      setRunState(code === 0 ? "ok" : "failed");
       setLastExit(code);
       if (code === 0) {
         appendLog(t("scoop.run.exitedOk"), "done");
@@ -222,6 +228,7 @@ export function useScoopPage(): ScoopPageController {
       });
       startPlan(next, "install");
     } catch (error) {
+      setRunState("failed");
       appendLog(t("scoop.run.prepareFailed", { message: messageOf(error) }), "error");
     } finally {
       endPreparation();
@@ -241,9 +248,11 @@ export function useScoopPage(): ScoopPageController {
         scoopGlobal: { location: "data", customPath: "" },
       });
       setStatus(next);
+      setRunState("ok");
       appendLog(t("scoop.run.adopted", { path: next.target }), "done");
       setRestartNeeded(true);
     } catch (error) {
+      setRunState("failed");
       appendLog(t("scoop.run.prepareFailed", { message: messageOf(error) }), "error");
     } finally {
       endPreparation();
@@ -264,6 +273,7 @@ export function useScoopPage(): ScoopPageController {
         });
         startPlan(next, kind);
       } catch (error) {
+        setRunState("failed");
         appendLog(t("scoop.run.prepareFailed", { message: messageOf(error) }), "error");
       } finally {
         endPreparation();
@@ -289,6 +299,7 @@ export function useScoopPage(): ScoopPageController {
     async (name: string, url: string) => {
       if (running || !beginPreparation()) return;
       setRunning("bucket");
+      setRunState("running");
       setPlan(null);
       setRun(null);
       setLastExit(null);
@@ -311,9 +322,11 @@ export function useScoopPage(): ScoopPageController {
         });
         result.log.forEach((line) => appendLog(line));
         appendLog(t("scoop.run.bucketAdded", { name: result.name }), "done");
+        setRunState("ok");
         setLastExit(0);
         await refresh(true);
       } catch (error) {
+        setRunState("failed");
         appendLog(t("scoop.run.prepareFailed", { message: messageOf(error) }), "error");
         // No process ran, so there is no exit code to report; the dock only
         // needs to know the attempt ended badly.
@@ -332,6 +345,7 @@ export function useScoopPage(): ScoopPageController {
     async (name: string) => {
       if (running || !beginPreparation()) return;
       setRunning("bucket-rm");
+      setRunState("running");
       setPlan(null);
       setRun(null);
       setLastExit(null);
@@ -339,6 +353,7 @@ export function useScoopPage(): ScoopPageController {
         const result = await scoopRemoveBucket(name);
         result.log.forEach((line) => appendLog(line));
         appendLog(t("scoop.run.bucketRemoved", { name: result.name }), "done");
+        setRunState("ok");
         setLastExit(0);
         await refresh(true);
       } catch (error) {
@@ -391,8 +406,10 @@ export function useScoopPage(): ScoopPageController {
           "done"
         );
         // No process ran, so the dock only needs to know the write landed.
+        setRunState("ok");
         setLastExit(0);
       } catch (error) {
+        setRunState("failed");
         appendLog(t("scoop.run.prepareFailed", { message: messageOf(error) }), "error");
         setLastExit(1);
       } finally {
@@ -423,6 +440,7 @@ export function useScoopPage(): ScoopPageController {
   const clearRun = useCallback(() => {
     setPlan(null);
     setRun(null);
+    setRunState("idle");
     setLastExit(null);
     setLogs([]);
   }, []);
@@ -452,6 +470,7 @@ export function useScoopPage(): ScoopPageController {
     run,
     running,
     preparing,
+    runState,
     lastExit,
     logs,
     restartNeeded,

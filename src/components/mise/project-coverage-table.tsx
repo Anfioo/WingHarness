@@ -52,6 +52,13 @@ export function ProjectCoverageTable({ projects, scanRootCount }: ProjectCoverag
   const { t, language } = useAppTranslation();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
+  const nameCounts = new Map<string, number>();
+  for (const project of projects) {
+    nameCounts.set(project.name, (nameCounts.get(project.name) ?? 0) + 1);
+  }
+  const rowName = (project: MiseProject) =>
+    (nameCounts.get(project.name) ?? 0) > 1 ? `${project.name} (${project.path})` : project.name;
+
   const toggle = (key: string) => {
     setExpanded((current) => {
       const next = new Set(current);
@@ -103,12 +110,16 @@ export function ProjectCoverageTable({ projects, scanRootCount }: ProjectCoverag
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] border-collapse text-sm">
             <thead>
-              <tr className="bg-muted/40 text-muted-foreground text-left text-xs">
+              <tr className="bg-muted/40 text-foreground text-left text-xs">
                 <th className="px-3 py-2 font-medium">{t("mise.projects.table.project")}</th>
                 <th className="px-3 py-2 font-medium">{t("mise.projects.table.path")}</th>
                 <th className="px-3 py-2 font-medium">{t("mise.projects.table.tools")}</th>
-                <th className="px-3 py-2 font-medium">{t("mise.projects.table.declared")}</th>
-                <th className="px-3 py-2 font-medium">{t("mise.projects.table.overrides")}</th>
+                <th className="px-3 py-2 text-right font-medium">
+                  {t("mise.projects.table.declared")}
+                </th>
+                <th className="px-3 py-2 text-right font-medium">
+                  {t("mise.projects.table.overrides")}
+                </th>
                 <th className="px-3 py-2 font-medium">{t("mise.projects.table.modified")}</th>
                 <th className="px-3 py-2 font-medium">{t("mise.projects.table.status")}</th>
               </tr>
@@ -126,10 +137,12 @@ export function ProjectCoverageTable({ projects, scanRootCount }: ProjectCoverag
                             size="icon-xs"
                             aria-expanded={open}
                             aria-label={t(
-                              open ? "mise.projects.table.collapse" : "mise.projects.table.expand"
+                              open ? "mise.projects.table.collapse" : "mise.projects.table.expand",
+                              { project: rowName(project) }
                             )}
                             title={t(
-                              open ? "mise.projects.table.collapse" : "mise.projects.table.expand"
+                              open ? "mise.projects.table.collapse" : "mise.projects.table.expand",
+                              { project: rowName(project) }
                             )}
                             onClick={() => toggle(project.path)}
                           >
@@ -150,8 +163,12 @@ export function ProjectCoverageTable({ projects, scanRootCount }: ProjectCoverag
                           <Button
                             variant="ghost"
                             size="icon-xs"
-                            aria-label={t("mise.actions.copy")}
-                            title={t("mise.actions.copy")}
+                            aria-label={t("mise.projects.table.copyPath", {
+                              project: rowName(project),
+                            })}
+                            title={t("mise.projects.table.copyPath", {
+                              project: rowName(project),
+                            })}
                             onClick={() => void copyPath(project.path)}
                           >
                             <Copy />
@@ -165,10 +182,12 @@ export function ProjectCoverageTable({ projects, scanRootCount }: ProjectCoverag
                             : t("mise.common.notSet")}
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-xs tabular-nums">
+                      <td className="px-3 py-2 text-right text-xs tabular-nums">
                         {project.declaredToolCount}
                       </td>
-                      <td className="px-3 py-2 text-xs tabular-nums">{project.overrideCount}</td>
+                      <td className="px-3 py-2 text-right text-xs tabular-nums">
+                        {project.overrideCount}
+                      </td>
                       <td className="text-muted-foreground px-3 py-2 text-xs whitespace-nowrap">
                         {formatRelativeTime(project.lastModifiedMs, language) ||
                           t("mise.common.unknown")}
@@ -180,15 +199,15 @@ export function ProjectCoverageTable({ projects, scanRootCount }: ProjectCoverag
                             className={cn(
                               "text-xs",
                               project.notes === "overrides"
-                                ? "text-amber-600"
+                                ? "text-foreground"
                                 : "text-muted-foreground"
                             )}
                           >
                             {noteLabel(project)}
                           </span>
                           {project.scanIssue !== null && (
-                            <span className="flex items-center gap-1 text-xs text-amber-600">
-                              <AlertTriangle className="size-3.5 shrink-0" />
+                            <span className="text-foreground flex items-center gap-1 text-xs">
+                              <AlertTriangle className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                               {t(ISSUE_KEYS[project.scanIssue])}
                             </span>
                           )}
@@ -248,7 +267,7 @@ export function ProjectCoverageTable({ projects, scanRootCount }: ProjectCoverag
                                       </td>
                                       <td className="py-1.5">
                                         {binding.overridesGlobal ? (
-                                          <Check className="size-3.5 text-amber-600" />
+                                          <Check className="size-3.5 text-amber-600 dark:text-amber-400" />
                                         ) : (
                                           <Minus className="text-muted-foreground size-3.5" />
                                         )}

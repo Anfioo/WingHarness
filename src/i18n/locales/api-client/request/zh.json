@@ -6,6 +6,7 @@
   },
   "send": "发送",
   "sendShortcut": "发送（Ctrl+Enter）",
+  "cancelTarget": "取消 {{method}} · {{name}}",
   "resolvedUrl": "实际发送：{{url}}",
   "urlMissing": "未解析的变量：{{names}}",
   "urlPlaceholder": "https://api.example.com/v1/users",
@@ -28,7 +29,8 @@
   },
   "save": {
     "dirty": "有未保存的更改",
-    "saving": "保存中…"
+    "saving": "保存中…",
+    "failed": "保存工作区失败。"
   },
   "settings": {
     "label": "请求设置",
@@ -46,6 +48,8 @@
     "key": "键",
     "value": "值",
     "add": "新增行",
+    "rowLabel": "{{column}}，第 {{row}} 行",
+    "draftLabel": "新增行：{{column}}",
     "empty": "暂无行",
     "enable": "启用 {{name}}",
     "remove": "删除 {{name}}"

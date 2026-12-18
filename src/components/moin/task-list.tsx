@@ -1,7 +1,7 @@
 // Adapted from moin (MIT), https://github.com/exxvius/moin at 79e7587.
 // See `src-tauri/moin-core/UPSTREAM.md` for the porting record.
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { MoinCategory, MoinTask, MoinTaskProgress } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -20,7 +20,8 @@ import { ROW_GRID, SelectionCheckbox, TaskRow } from "./task-row";
  *
  * Rows are absolutely positioned and measured individually (`measureElement`),
  * so an expanded row simply grows and the rows below shift: the estimate below
- * is only the first-paint guess, never a fixed height.
+ * is only the first-paint guess, never a fixed height. Column visibility is
+ * driven by the list's own container width, not the window.
  */
 export interface TaskListProps {
   tasks: MoinTask[];
@@ -34,6 +35,13 @@ export interface TaskListProps {
   onToggleSelectAll: () => void;
   onToggleExpand: (id: string) => void;
   handlers: TaskActionHandlers;
+  /**
+   * Task whose disclosure button should receive focus after a deletion. An
+   * empty string asks for the list container itself; `null` means no pending
+   * focus move.
+   */
+  focusTargetId?: string | null;
+  onFocusHandled?: () => void;
 }
 
 const ESTIMATED_ROW_HEIGHT = 60;
@@ -59,8 +67,11 @@ export function TaskList({
   onToggleSelectAll,
   onToggleExpand,
   handlers,
+  focusTargetId = null,
+  onFocusHandled,
 }: TaskListProps) {
   const { t } = useAppTranslation();
+  const listRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
   const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
@@ -94,6 +105,25 @@ export function TaskList({
     return () => window.removeEventListener("resize", measure);
   });
 
+  // Move focus to the neighbour of a deleted row, or to the list container when
+  // the list is empty. Runs after the task snapshot has been pruned.
+  useEffect(() => {
+    if (focusTargetId === null) return;
+    const rows = rowsRef.current;
+    if (focusTargetId && rows) {
+      const target = rows.querySelector<HTMLElement>(
+        `[data-moin-expand="${CSS.escape(focusTargetId)}"]`
+      );
+      if (target) {
+        target.focus();
+        onFocusHandled?.();
+        return;
+      }
+    }
+    listRef.current?.focus();
+    onFocusHandled?.();
+  }, [focusTargetId, tasks, onFocusHandled]);
+
   const virtualizer = useVirtualizer({
     count: tasks.length,
     getScrollElement: () => scrollElement,
@@ -106,11 +136,17 @@ export function TaskList({
   const items = virtualizer.getVirtualItems();
 
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div
+      ref={listRef}
+      tabIndex={-1}
+      role="region"
+      aria-label={t("moin.task.listLabel")}
+      className="focus-visible:outline-foreground @container overflow-hidden rounded-lg border focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
       <div
         className={cn(
           ROW_GRID,
-          "bg-muted/50 text-muted-foreground border-b px-3 py-2 text-xs font-medium"
+          "bg-muted/50 text-foreground border-b px-3 py-2 text-xs font-medium"
         )}
       >
         <SelectionCheckbox
@@ -120,12 +156,12 @@ export function TaskList({
           label={t("moin.common.selectAll")}
         />
         <span className="min-w-0 truncate">{t("moin.task.filename")}</span>
-        <span className="hidden md:block">{t("moin.task.status")}</span>
-        <span className="hidden md:block">{t("moin.task.progress")}</span>
-        <span className="hidden md:block">{t("moin.task.size")}</span>
-        <span className="hidden md:block">{t("moin.task.speed")}</span>
-        <span className="hidden md:block">{t("moin.task.eta")}</span>
-        <span className="hidden md:block">{t("moin.task.addedAt")}</span>
+        <span className="hidden @min-[40rem]:block">{t("moin.task.status")}</span>
+        <span className="hidden text-right @min-[40rem]:block">{t("moin.task.progress")}</span>
+        <span className="hidden text-right @min-[60rem]:block">{t("moin.task.size")}</span>
+        <span className="hidden text-right @min-[40rem]:block">{t("moin.task.speed")}</span>
+        <span className="hidden text-right @min-[60rem]:block">{t("moin.task.eta")}</span>
+        <span className="hidden text-right @min-[60rem]:block">{t("moin.task.addedAt")}</span>
         <span aria-hidden />
       </div>
 
@@ -146,13 +182,12 @@ export function TaskList({
                   task={task}
                   progress={progress[task.id]}
                   category={task.category ? categoryById.get(task.category) : undefined}
+                  categories={categories}
                   selected={selected.has(task.id)}
                   expanded={expanded.has(task.id)}
                   onToggleSelect={onToggleSelect}
                   onToggleExpand={onToggleExpand}
-                  onPause={() => handlers.onPause(task)}
-                  onResume={() => handlers.onResume(task)}
-                  onDelete={() => handlers.onDelete(task)}
+                  handlers={handlers}
                 />
               </TaskContextMenu>
             </div>

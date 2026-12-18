@@ -2,6 +2,7 @@
 // See `src-tauri/moin-core/UPSTREAM.md` for the porting record.
 
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { TriangleAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -70,11 +71,16 @@ export function Field({ label, htmlFor, hint, note, error, children }: FieldProp
         </label>
         {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
         {error ? (
-          <p className="text-destructive text-xs" role="alert">
-            {error}
+          <p className="text-foreground flex items-start gap-1.5 text-xs" role="alert">
+            <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{error}</span>
           </p>
         ) : (
-          note && <p className="text-muted-foreground truncate font-mono text-xs">{note}</p>
+          note && (
+            <p className="text-muted-foreground truncate font-mono text-xs" title={note}>
+              {note}
+            </p>
+          )
         )}
       </div>
       <div className="min-w-0 sm:justify-self-end">{children}</div>
@@ -122,7 +128,9 @@ export function SelectField({
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value} disabled={option.disabled ?? false}>
               <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate">{option.label}</span>
+                <span className="truncate" title={option.label}>
+                  {option.label}
+                </span>
                 {option.badge && (
                   <span className="text-muted-foreground shrink-0 text-xs">{option.badge}</span>
                 )}

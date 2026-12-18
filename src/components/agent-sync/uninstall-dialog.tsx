@@ -4,8 +4,8 @@
 // keep the modified files (and drop the asset from `installed`) or force the
 // deletion. Modified files are never removed without that choice.
 
-import { RefreshCw, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
@@ -27,7 +27,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 
 /** One target row: several source entries can share the same destination. */
@@ -73,6 +73,7 @@ export function UninstallDialog({
 }: UninstallDialogProps) {
   const { t } = useAppTranslation();
   const [busy, setBusy] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
   const [outcome, setOutcome] = useState<UninstallOutcome | null>(null);
   const [error, setError] = useState<AgentSyncActionError | null>(null);
   const [lastMode, setLastMode] = useState<UninstallMode | null>(null);
@@ -150,112 +151,149 @@ export function UninstallDialog({
   const canChooseExit = outcome !== null && outcome.blocked.length > 0 && lastMode === "normal";
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && busy) return;
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent
+        showCloseButton={!busy}
+        onEscapeKeyDown={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onInteractOutside={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          cancelRef.current?.focus();
+        }}
+        className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-2xl"
+      >
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("agent-sync.install.uninstall")}</DialogTitle>
           <DialogDescription>{t("agent-sync.install.modeNormal")}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-2">
-          <ul className="space-y-1">
-            {targets.map((target) => (
-              <li key={target.key} className="flex flex-wrap items-center gap-2 text-xs">
-                <AgentChip agent={target.agent} />
-                <span className="text-muted-foreground">
-                  {target.scope === "global"
-                    ? t("agent-sync.install.scopeGlobalShort")
-                    : `${t("agent-sync.install.scopeProjectShort")} · ${target.projectId}`}
-                </span>
-                <span className="min-w-0 flex-1 truncate font-mono">{target.path}</span>
-                <span className="text-muted-foreground truncate">{target.assetIds.join(", ")}</span>
-              </li>
-            ))}
-          </ul>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+          <div className="space-y-2">
+            <ul className="space-y-1">
+              {targets.map((target) => (
+                <li key={target.key} className="flex flex-wrap items-center gap-2 text-xs">
+                  <AgentChip agent={target.agent} />
+                  <span className="text-muted-foreground">
+                    {target.scope === "global"
+                      ? t("agent-sync.install.scopeGlobalShort")
+                      : `${t("agent-sync.install.scopeProjectShort")} · ${target.projectId}`}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-mono" title={target.path}>
+                    {target.path}
+                  </span>
+                  <span
+                    className="text-muted-foreground truncate"
+                    title={target.assetIds.join(", ")}
+                  >
+                    {target.assetIds.join(", ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
 
-          {files.length > 0 && (
-            <div className="space-y-1">
-              <h3 className="text-xs font-medium">{t("agent-sync.assets.files")}</h3>
-              <ul className="space-y-0.5">
-                {files.map((path) => (
-                  <li key={path}>
-                    <PathText path={path} maxLength={72} copyable />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-
-        {outcome !== null && (
-          <div className="border-border space-y-2 rounded-lg border px-3 py-2 text-sm">
-            {outcome.removed.length > 0 && (
+            {files.length > 0 && (
               <div className="space-y-1">
-                <h4 className="text-xs font-medium">{t("agent-sync.install.uninstall")}</h4>
+                <h3 className="text-xs font-medium">{t("agent-sync.assets.files")}</h3>
                 <ul className="space-y-0.5">
-                  {outcome.removed.map((path) => (
+                  {files.map((path) => (
                     <li key={path}>
-                      <PathText path={path} maxLength={72} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {outcome.kept.length > 0 && (
-              <div className="space-y-1">
-                <h4 className="text-xs font-medium">{t("agent-sync.install.modeKeep")}</h4>
-                <ul className="space-y-0.5">
-                  {outcome.kept.map((path) => (
-                    <li key={path}>
-                      <PathText path={path} maxLength={72} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {outcome.blocked.length > 0 && (
-              <div className="space-y-1">
-                <h4 className="text-destructive text-xs font-medium">
-                  {t("agent-sync.install.blocked")}
-                </h4>
-                <ul className="space-y-0.5">
-                  {outcome.blocked.map((file) => (
-                    <li key={file.path} className="flex flex-wrap items-baseline gap-1">
-                      <PathText path={file.path} maxLength={64} />
-                      {file.reason && (
-                        <span className="text-muted-foreground text-xs"> — {file.reason}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {outcome.warnings.length > 0 && (
-              <div className="space-y-1">
-                <h4 className="text-xs font-medium">{t("agent-sync.install.warnings")}</h4>
-                <ul className="space-y-0.5 text-xs">
-                  {outcome.warnings.map((warning, index) => (
-                    <li key={`${warning}:${index}`} className="break-words">
-                      {warning}
+                      <PathText path={path} maxLength={72} copyable />
                     </li>
                   ))}
                 </ul>
               </div>
             )}
           </div>
-        )}
 
-        {error !== null && (
-          <p className="text-destructive text-xs">{t(agentSyncErrorKey(error))}</p>
-        )}
+          {outcome !== null && (
+            <div className="border-border space-y-2 rounded-lg border px-3 py-2 text-sm">
+              {outcome.removed.length > 0 && (
+                <div className="space-y-1">
+                  <h4 className="text-xs font-medium">{t("agent-sync.install.uninstall")}</h4>
+                  <ul className="space-y-0.5">
+                    {outcome.removed.map((path) => (
+                      <li key={path}>
+                        <PathText path={path} maxLength={72} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-        <DialogFooter>
+              {outcome.kept.length > 0 && (
+                <div className="space-y-1">
+                  <h4 className="text-xs font-medium">{t("agent-sync.install.modeKeep")}</h4>
+                  <ul className="space-y-0.5">
+                    {outcome.kept.map((path) => (
+                      <li key={path}>
+                        <PathText path={path} maxLength={72} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {outcome.blocked.length > 0 && (
+                <div className="space-y-1">
+                  <h4 className="text-foreground inline-flex items-center gap-1.5 text-xs font-medium">
+                    <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                    {t("agent-sync.install.blocked")}
+                  </h4>
+                  <ul className="space-y-0.5">
+                    {outcome.blocked.map((file) => (
+                      <li key={file.path} className="flex flex-wrap items-baseline gap-1">
+                        <PathText path={file.path} maxLength={64} />
+                        {file.reason && (
+                          <span className="text-muted-foreground text-xs"> — {file.reason}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {outcome.warnings.length > 0 && (
+                <div className="space-y-1">
+                  <h4 className="text-xs font-medium">{t("agent-sync.install.warnings")}</h4>
+                  <ul className="space-y-0.5 text-xs">
+                    {outcome.warnings.map((warning, index) => (
+                      <li key={`${warning}:${index}`} className="break-words">
+                        {warning}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {error !== null && (
+            <p className="text-foreground flex items-start gap-1.5 text-xs break-words">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+              <span className="min-w-0 flex-1">{t(agentSyncErrorKey(error))}</span>
+            </p>
+          )}
+        </div>
+
+        <DialogFooter className="shrink-0 flex-wrap">
           {outcome === null ? (
             <>
-              <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+              <Button
+                ref={cancelRef}
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={busy}
+              >
                 {t("agent-sync.common.cancel")}
               </Button>
               <Button
@@ -264,12 +302,17 @@ export function UninstallDialog({
                 disabled={busy || entries.length === 0}
               >
                 {busy ? <RefreshCw className="animate-spin" /> : <Trash2 />}
-                {t("agent-sync.install.uninstall")}
+                {busy ? t("agent-sync.install.uninstalling") : t("agent-sync.install.uninstall")}
               </Button>
             </>
           ) : canChooseExit ? (
             <>
-              <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+              <Button
+                ref={cancelRef}
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={busy}
+              >
                 {t("agent-sync.common.cancel")}
               </Button>
               <Button variant="outline" onClick={() => void runUninstall("keep")} disabled={busy}>
@@ -284,7 +327,12 @@ export function UninstallDialog({
               </Button>
             </>
           ) : (
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+            <Button
+              ref={cancelRef}
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={busy}
+            >
               {t("agent-sync.common.close")}
             </Button>
           )}

@@ -2,7 +2,8 @@ import { useEffect } from "react";
 
 export interface Shortcut {
   combo: string;
-  handler: (event: KeyboardEvent) => void;
+  /** Returning false means the shortcut was not handled and keeps the native default. */
+  handler: (event: KeyboardEvent) => boolean | void;
   allowInInput?: boolean;
   skipInInput?: boolean;
 }
@@ -32,13 +33,18 @@ function inEditable(event: KeyboardEvent): boolean {
 export function useShortcuts(shortcuts: Shortcut[]): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented && event.key === "Escape") return;
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('[role="dialog"], [role="menu"], [role="listbox"]')) return;
+      const inTerminal = !!target?.closest(".xterm");
       for (const shortcut of shortcuts) {
         if (!matches(event, shortcut.combo)) continue;
         const hasModifier = shortcut.combo.includes("mod+") || shortcut.combo.includes("alt+");
+        if (inTerminal && !hasModifier) continue;
         if (shortcut.skipInInput && inEditable(event)) continue;
         if (!hasModifier && !shortcut.allowInInput && inEditable(event)) continue;
-        shortcut.handler(event);
+        const handled = shortcut.handler(event);
+        if (handled === false) continue;
         event.preventDefault();
         return;
       }

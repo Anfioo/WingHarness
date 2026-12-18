@@ -9,12 +9,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   AlertCircle,
   ExternalLink,
+  Loader2,
   Play,
   RefreshCw,
   RotateCw,
-  Search,
   Square,
-  X,
+  TriangleAlert,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -31,8 +31,8 @@ import {
   type ServiceStartType,
 } from "@/commands";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SearchField } from "@/components/task-manager/search-field";
 import { ServiceTable } from "@/components/task-manager/service-table";
 import {
   serviceBinaryPath,
@@ -113,43 +113,6 @@ function ServiceEmpty({
   );
 }
 
-function SearchBox({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const { t } = useAppTranslation();
-  const inputRef = useRef<HTMLInputElement>(null);
-  return (
-    <div className="group relative min-w-[12rem] flex-1">
-      <Search className="text-muted-foreground group-focus-within:text-foreground pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 transition-colors" />
-      <Input
-        ref={inputRef}
-        type="text"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape") return;
-          onChange("");
-          inputRef.current?.blur();
-        }}
-        placeholder={t("taskManager.services.search.placeholder")}
-        aria-label={t("taskManager.services.search.aria")}
-        className="pr-10 pl-9"
-      />
-      {value && (
-        <button
-          type="button"
-          onClick={() => {
-            onChange("");
-            inputRef.current?.focus();
-          }}
-          aria-label={t("taskManager.services.search.clear")}
-          className="text-muted-foreground hover:bg-accent hover:text-foreground absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded"
-        >
-          <X className="size-3.5" />
-        </button>
-      )}
-    </div>
-  );
-}
-
 export function ServicesTab({ active }: { active: boolean }) {
   const { t } = useAppTranslation();
   const page = useTaskManager();
@@ -162,6 +125,7 @@ export function ServicesTab({ active }: { active: boolean }) {
   const [sort, setSort] = useState<ServiceSort>(DEFAULT_SERVICE_SORT);
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  const [refreshing, setRefreshing] = useState(false);
 
   // A poll can finish after the page is gone; it must not write then.
   const mounted = useRef(true);
@@ -224,10 +188,10 @@ export function ServicesTab({ active }: { active: boolean }) {
     [services, query, filter, sort]
   );
 
+  // Actions only ever target a service still visible in the filtered rows.
   const selected = useMemo(
-    () =>
-      selectedName ? (services.find((service) => service.name === selectedName) ?? null) : null,
-    [services, selectedName]
+    () => (selectedName ? (rows.find((service) => service.name === selectedName) ?? null) : null),
+    [rows, selectedName]
   );
 
   // A refreshed list may no longer contain the selection (a service removed).
@@ -348,6 +312,16 @@ export function ServicesTab({ active }: { active: boolean }) {
     });
   }, [t]);
 
+  const manualRefresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await fetchOnce();
+    } finally {
+      if (mounted.current) setRefreshing(false);
+    }
+  }, [fetchOnce, refreshing]);
+
   const pending = selected !== null && (busy.has(selected.name) || isServicePending(selected));
   const canStart = selected !== null && !pending && selected.state !== "running";
   const canStop = selected !== null && !pending && selected.canStop;
@@ -357,12 +331,18 @@ export function ServicesTab({ active }: { active: boolean }) {
     <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <SearchBox value={query} onChange={setQuery} />
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder={t("taskManager.services.search.placeholder")}
+            ariaLabel={t("taskManager.services.search.aria")}
+            clearLabel={t("taskManager.services.search.clear")}
+          />
 
           <div
             role="group"
             aria-label={t("taskManager.services.column.status")}
-            className="border-border bg-card flex h-9 shrink-0 items-center gap-0.5 rounded-lg border p-[3px]"
+            className="border-border bg-card flex h-8 shrink-0 items-center gap-0.5 rounded-lg border p-0.5"
           >
             {SERVICE_FILTERS.map((option) => {
               const isActive = filter === option;
@@ -373,7 +353,7 @@ export function ServicesTab({ active }: { active: boolean }) {
                   aria-pressed={isActive}
                   onClick={() => setFilter(option)}
                   className={cn(
-                    "focus-visible:ring-ring/50 h-full rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
+                    "focus-visible:outline-foreground h-full rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                     isActive
                       ? "bg-accent text-foreground"
                       : "text-muted-foreground hover:text-foreground"
@@ -419,22 +399,52 @@ export function ServicesTab({ active }: { active: boolean }) {
             {t("taskManager.services.actions.restart")}
           </Button>
 
+          {selected && (
+            <span
+              className="text-muted-foreground max-w-64 min-w-0 truncate text-xs"
+              title={t("taskManager.services.target", {
+                display: selected.displayName,
+                name: selected.name,
+              })}
+            >
+              {t("taskManager.services.target", {
+                display: selected.displayName,
+                name: selected.name,
+              })}
+            </span>
+          )}
+
           <Button variant="outline" size="sm" onClick={openConsole}>
             <ExternalLink />
             {t("taskManager.services.actions.openConsole")}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void fetchOnce()}>
-            <RefreshCw />
-            {t("taskManager.services.actions.refresh")}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={refreshing}
+            aria-busy={refreshing || undefined}
+            onClick={() => void manualRefresh()}
+          >
+            {refreshing ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <RefreshCw className="size-4" />
+            )}
+            {t(
+              refreshing
+                ? "taskManager.snapshot.refreshing"
+                : "taskManager.services.actions.refresh"
+            )}
           </Button>
         </div>
 
         {error && services.length > 0 && (
           <div
             role="alert"
-            className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-1.5 text-xs"
+            className="border-destructive/40 bg-destructive/5 text-foreground flex items-start gap-2 rounded-lg border px-3 py-1.5 text-xs"
           >
-            {t(argusErrorKey(error.code))}
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{t(argusErrorKey(error.code))}</span>
           </div>
         )}
       </div>

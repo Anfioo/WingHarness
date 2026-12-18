@@ -48,6 +48,16 @@ export function formatHistoryTime(ms: number): string {
   );
 }
 
+/** Smooth scrolling unless the user asked for less motion. */
+export function scrollBehavior(): ScrollBehavior {
+  if (typeof window === "undefined") return "auto";
+  const reduced =
+    document.documentElement.classList.contains("reduce-motion") ||
+    (typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  return reduced ? "auto" : "smooth";
+}
+
 export function lineCount(text: string): number {
   return text ? text.split("\n").length : 0;
 }

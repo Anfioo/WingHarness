@@ -20,7 +20,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import type { FrpWorkspace } from "@/hooks/use-frp-workspace";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { formatVersion, frpFailureKey } from "@/lib/frp/format";
@@ -223,10 +223,10 @@ export function RuntimeTab({ workspace }: RuntimeTabProps) {
 
       {scanError && (
         <div className="border-destructive/40 bg-destructive/5 flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
-          <AlertTriangle className="text-destructive size-4 shrink-0" />
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
           <div className="min-w-0 flex-1">
-            <p className="text-destructive font-medium">{t("frp.runtime.scanFailed")}</p>
-            <p className="text-destructive/80 text-xs break-words">{scanError}</p>
+            <p className="text-foreground font-medium">{t("frp.runtime.scanFailed")}</p>
+            <p className="text-foreground text-xs break-words">{scanError}</p>
           </div>
           <Button
             size="sm"

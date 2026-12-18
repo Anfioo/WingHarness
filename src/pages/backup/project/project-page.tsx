@@ -6,6 +6,7 @@ import { useBackupProject, PROJECT_MIN_PASSWORD_LENGTH } from "@/hooks/use-backu
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorNote } from "@/components/backup/error-note";
 import { ProjectProgress } from "@/components/backup/project/project-progress";
 import { ProjectRootPicker } from "@/components/backup/project/project-root-picker";
 import { formatBytes, projectArchiveName } from "@/components/backup/format";
@@ -103,19 +104,19 @@ export function BackupProjectPage() {
               </div>
             </div>
           </div>
-          <p className="text-muted-foreground text-[11px] break-all">{workspacePath}</p>
+          <p className="text-muted-foreground font-mono text-[11px] break-all select-text">
+            {workspacePath}
+          </p>
           <PlanWarnings warnings={project.warnings} />
         </div>
       ) : project.error ? (
-        <p className="text-destructive text-sm" role="alert">
-          {t(project.error)}
-        </p>
+        <ErrorNote alert>{t(project.error)}</ErrorNote>
       ) : (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive flex items-start gap-2 rounded-lg border p-4 text-sm"
+          className="border-destructive/40 bg-destructive/5 text-foreground flex items-start gap-2 rounded-lg border p-4 text-sm"
         >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
           <div className="min-w-0 space-y-1">
             <p>{t("backup.project.noWorkspace")}</p>
             <p className="text-xs break-all opacity-80">{workspacePath}</p>
@@ -135,8 +136,14 @@ export function BackupProjectPage() {
                 value={project.password}
                 disabled={project.busy}
                 aria-invalid={tooShort || undefined}
+                aria-describedby={tooShort ? "backup-project-password-error" : undefined}
                 onChange={(event) => project.setPassword(event.target.value)}
               />
+              {tooShort && (
+                <ErrorNote id="backup-project-password-error">
+                  {t("backup.password.tooShort")}
+                </ErrorNote>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="backup-project-password-confirm">
@@ -149,15 +156,15 @@ export function BackupProjectPage() {
                 value={project.confirm}
                 disabled={project.busy}
                 aria-invalid={mismatch || undefined}
+                aria-describedby={mismatch ? "backup-project-password-confirm-error" : undefined}
                 onChange={(event) => project.setConfirm(event.target.value)}
               />
+              {mismatch && (
+                <ErrorNote id="backup-project-password-confirm-error">
+                  {t("backup.password.mismatch")}
+                </ErrorNote>
+              )}
             </div>
-            {tooShort && (
-              <p className="text-destructive text-sm">{t("backup.password.tooShort")}</p>
-            )}
-            {mismatch && (
-              <p className="text-destructive text-sm">{t("backup.password.mismatch")}</p>
-            )}
           </div>
 
           <div className="space-y-1.5">
@@ -185,7 +192,7 @@ export function BackupProjectPage() {
             )}
           </div>
 
-          {project.error && <p className="text-destructive text-sm">{t(project.error)}</p>}
+          {project.error && <ErrorNote alert>{t(project.error)}</ErrorNote>}
 
           {project.busy ? (
             <ProjectProgress

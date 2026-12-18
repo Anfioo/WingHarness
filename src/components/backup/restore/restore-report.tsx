@@ -38,28 +38,22 @@ export function RestoreReport({ report, onRestart }: RestoreReportProps) {
                   </span>
                 </div>
                 {item.target && (
-                  <div className="flex min-w-0 items-center gap-1">
-                    <span
-                      className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs"
-                      title={item.target}
-                    >
+                  <div className="flex min-w-0 items-start gap-1">
+                    <span className="text-muted-foreground min-w-0 flex-1 font-mono text-xs break-all select-text">
                       {item.target}
                     </span>
-                    <CopyButton value={item.target} />
+                    <CopyButton value={item.target} className="shrink-0" />
                   </div>
                 )}
                 {item.backup && (
-                  <div className="flex min-w-0 items-center gap-1">
-                    <span className="text-muted-foreground shrink-0 text-xs">
+                  <div className="flex min-w-0 items-start gap-1">
+                    <span className="text-muted-foreground mt-0.5 shrink-0 text-xs">
                       {t("backup.report.backups")}
                     </span>
-                    <span
-                      className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs"
-                      title={item.backup}
-                    >
+                    <span className="text-muted-foreground min-w-0 flex-1 font-mono text-xs break-all select-text">
                       {item.backup}
                     </span>
-                    <CopyButton value={item.backup} />
+                    <CopyButton value={item.backup} className="shrink-0" />
                   </div>
                 )}
               </li>
@@ -84,14 +78,11 @@ export function RestoreReport({ report, onRestart }: RestoreReportProps) {
           <h2 className="text-sm font-semibold">{t("backup.report.backups")}</h2>
           <ul className="space-y-1">
             {report.backups.map((path) => (
-              <li key={path} className="flex min-w-0 items-center gap-1">
-                <span
-                  className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs"
-                  title={path}
-                >
+              <li key={path} className="flex min-w-0 items-start gap-1">
+                <span className="text-muted-foreground min-w-0 flex-1 font-mono text-xs break-all select-text">
                   {path}
                 </span>
-                <CopyButton value={path} />
+                <CopyButton value={path} className="shrink-0" />
               </li>
             ))}
           </ul>
@@ -122,12 +113,12 @@ export function RestoreReport({ report, onRestart }: RestoreReportProps) {
           <RotateCw />
           {t("backup.report.restart")}
         </Button>
-        <span className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs">
-          <FileText className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate font-mono" title={report.reportPath}>
+        <span className="text-muted-foreground flex min-w-0 flex-1 items-start gap-1 text-xs">
+          <FileText className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 font-mono break-all select-text">
             {report.reportPath}
           </span>
-          <CopyButton value={report.reportPath} />
+          <CopyButton value={report.reportPath} className="shrink-0" />
         </span>
       </div>
     </div>

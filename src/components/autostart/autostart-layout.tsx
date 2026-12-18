@@ -41,25 +41,34 @@ type AutostartFieldProps = {
 /** One label, its explanation, and the control that changes it. */
 export function AutostartField({ label, hint, icon, control, children }: AutostartFieldProps) {
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div
+      className={cn(
+        "grid items-start gap-x-3 gap-y-1",
+        icon
+          ? control
+            ? "grid-cols-[1rem_minmax(0,1fr)_auto]"
+            : "grid-cols-[1rem_minmax(0,1fr)]"
+          : control
+            ? "grid-cols-[minmax(0,1fr)_auto]"
+            : "grid-cols-1"
+      )}
+    >
+      {icon && <span className="flex h-5 items-center justify-center">{icon}</span>}
       <div className="min-w-0 space-y-0.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {icon}
-          <p className="text-sm font-medium">{label}</p>
-        </div>
+        <p className="text-sm leading-5 font-medium">{label}</p>
         {hint && <p className="text-muted-foreground text-xs break-words">{hint}</p>}
         {children}
       </div>
-      {control && <div className="shrink-0">{control}</div>}
+      {control && <div className="flex h-5 items-center">{control}</div>}
     </div>
   );
 }
 
 const STATUS_STYLE: Record<AutostartEntryStatus, { icon: typeof CircleCheck; className: string }> =
   {
-    started: { icon: CircleCheck, className: "text-emerald-600 dark:text-emerald-400" },
+    started: { icon: CircleCheck, className: "text-emerald-700 dark:text-emerald-400" },
     skipped: { icon: CircleMinus, className: "text-muted-foreground" },
-    failed: { icon: CircleX, className: "text-destructive" },
+    failed: { icon: CircleX, className: "text-foreground" },
   };
 
 /** The icon and translated label for one run-result status. */

@@ -7,7 +7,8 @@
  * original.
  */
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { Loader2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { cloneClaudeSession, forkClaudeSession, type ClaudeNewSession } from "@/commands";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -48,8 +49,14 @@ export function NewSessionDialog({
   const [title, setTitle] = useState(request.defaultTitle);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const busyRef = useRef(false);
+  const composingRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const errorId = "new-session-error";
 
-  const submit = async () => {
+  const submit = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     const label = title.trim() || request.defaultTitle;
     setBusy(true);
     setError("");
@@ -59,19 +66,31 @@ export function NewSessionDialog({
           ? await cloneClaudeSession(project, sessionId, label)
           : await forkClaudeSession(project, sessionId, request.forkUuid ?? "", label);
       toast.success(t("claudeHistory.copyDone"), {
-        description: t("claudeHistory.copyDoneBody", { title: request.defaultTitle }),
+        description: t(
+          request.kind === "clone" ? "claudeHistory.cloneDoneBody" : "claudeHistory.forkDoneBody",
+          { title: label }
+        ),
+        descriptionClassName: "break-words",
       });
       onCreated(created, label);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
-  };
+  }, [onCreated, project, request, sessionId, t, title]);
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className="sm:max-w-md"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          inputRef.current?.focus();
+          inputRef.current?.select();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {t(request.kind === "clone" ? "claudeHistory.clone" : "claudeHistory.fork")}
@@ -88,16 +107,39 @@ export function NewSessionDialog({
         <div className="flex flex-col gap-2">
           <Label htmlFor="new-session-title">{t("claudeHistory.nameLabel")}</Label>
           <Input
+            ref={inputRef}
             id="new-session-title"
             value={title}
             autoFocus
             disabled={busy}
+            aria-describedby={error ? errorId : undefined}
             onChange={(event) => setTitle(event.target.value)}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onCompositionEnd={() => {
+              composingRef.current = false;
+            }}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void submit();
+              if (event.key !== "Enter") return;
+              // Confirming an IME candidate with Enter is not a submit.
+              if (composingRef.current || event.nativeEvent.isComposing || event.keyCode === 229) {
+                return;
+              }
+              event.preventDefault();
+              void submit();
             }}
           />
-          {error && <p className="text-destructive text-xs">{error}</p>}
+          {error && (
+            <div
+              id={errorId}
+              role="alert"
+              className="text-foreground flex items-start gap-2 text-xs"
+            >
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 break-words">{error}</span>
+            </div>
+          )}
         </div>
 
         <DialogFooter>
@@ -105,7 +147,10 @@ export function NewSessionDialog({
             {t("claudeHistory.cancel")}
           </Button>
           <Button onClick={() => void submit()} disabled={busy}>
-            {t(request.kind === "clone" ? "claudeHistory.clone" : "claudeHistory.fork")}
+            {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
+            {busy
+              ? t("claudeHistory.creating")
+              : t(request.kind === "clone" ? "claudeHistory.clone" : "claudeHistory.fork")}
           </Button>
         </DialogFooter>
       </DialogContent>

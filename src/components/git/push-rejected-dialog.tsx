@@ -8,7 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 
 interface PushRejectedDialogProps {
   open: boolean;
@@ -32,7 +32,7 @@ export function PushRejectedDialog({
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-      <DialogContent className="max-w-md" data-push-rejected>
+      <DialogContent className="sm:max-w-md" data-push-rejected>
         <DialogHeader>
           <DialogTitle>{t("gitRepo.remote.pushRejected.title")}</DialogTitle>
           <DialogDescription>
@@ -61,7 +61,7 @@ export function PushRejectedDialog({
             className="border-border bg-card hover:border-destructive/60 hover:bg-destructive/5 flex items-start gap-3 rounded-md border p-3 text-left transition-colors"
             onClick={onForcePush}
           >
-            <ArrowUpFromLine className="text-destructive mt-0.5 size-4 shrink-0" />
+            <ArrowUpFromLine className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
             <span className="flex flex-col gap-0.5">
               <span className="text-sm font-medium">
                 {t("gitRepo.remote.pushRejected.forcePush.title")}

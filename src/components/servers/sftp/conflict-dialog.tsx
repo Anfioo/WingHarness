@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import {
   Select,
   SelectContent,
@@ -72,7 +72,7 @@ export function ConflictDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <AlertTriangle className="text-destructive size-4 shrink-0" />
+            <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
             {t("servers.sftp.conflict.title")}
           </DialogTitle>
           <DialogDescription>

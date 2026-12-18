@@ -52,7 +52,8 @@ export default function ToolsTab() {
       command: script,
       level: "warning",
       affectedFiles: affectedFilesForScript(script, globalConfigPath(current)),
-      confirmLabel: t("mise.tools.uninstall.confirm"),
+      confirmLabel: t("mise.tools.action.uninstallTool"),
+      destructive: true,
     });
   };
 
@@ -68,7 +69,7 @@ export default function ToolsTab() {
             onClick={() => void tools.reload()}
           >
             <RefreshCw className={tools.loading ? "animate-spin" : undefined} />
-            {t("mise.actions.refresh")}
+            {t("mise.actions.refreshTools")}
           </Button>
           <Button
             variant="outline"
@@ -139,6 +140,7 @@ export default function ToolsTab() {
         impactScope={tools.action?.impactScope}
         riskNotes={tools.action?.riskNotes}
         confirmLabel={tools.action?.confirmLabel ?? t("mise.tools.action.preview")}
+        destructive={tools.action?.destructive}
         busy={tools.busy}
         onConfirm={tools.confirmAction}
         onOpenChange={(open) => {

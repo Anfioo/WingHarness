@@ -16,7 +16,7 @@ import {
 import { toast } from "sonner";
 import { dbQueries, type QueryFile } from "@/commands";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/overlays";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -282,7 +282,9 @@ function OpenQueryDialogView({
         </DialogHeader>
         <div className="max-h-72 overflow-auto">
           {error ? (
-            <p className="text-destructive text-xs">{error}</p>
+            <p role="alert" className="text-foreground text-xs">
+              {error}
+            </p>
           ) : files === null ? (
             <p className="text-muted-foreground flex items-center gap-2 text-xs">
               <Loader2 className="animate-spin" />

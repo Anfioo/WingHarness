@@ -6,7 +6,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import {
   ANALYSIS_OMISSION_KEYS,
@@ -70,7 +70,7 @@ export function CoverageStrip({ coverage, skippedCount }: CoverageStripProps) {
       {total > 0 ? (
         <button
           type="button"
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-sm text-left focus-visible:ring-[3px] focus-visible:outline-none"
+          className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex items-center gap-1 rounded-sm text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
         >
@@ -90,10 +90,7 @@ export function CoverageStrip({ coverage, skippedCount }: CoverageStripProps) {
       )}
 
       <span
-        className={cn(
-          "ml-auto inline-flex items-center gap-1",
-          elevation === true ? "text-muted-foreground" : "text-muted-foreground/80"
-        )}
+        className={cn("ml-auto inline-flex items-center gap-1", "text-muted-foreground")}
         title={t("systools.analysis.coverage.elevationHint")}
       >
         <ElevationIcon className="size-3.5 shrink-0" aria-hidden="true" />

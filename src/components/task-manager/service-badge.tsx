@@ -60,9 +60,9 @@ function serviceBadgeKey(service: ServiceStatus | null): string {
 
 const TONE_CLASS: Record<ServiceTone, string> = {
   ok: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  off: "border-transparent bg-muted text-muted-foreground",
+  off: "border-transparent bg-secondary text-secondary-foreground",
   warn: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  bad: "border-destructive/40 bg-destructive/10 text-destructive",
+  bad: "border-destructive/40 bg-destructive/10 text-red-600 dark:text-red-400",
 };
 
 type ServiceBadgeProps = {
@@ -86,7 +86,7 @@ export function ServiceBadge({ service, onClick, className }: ServiceBadgeProps)
     <button
       type="button"
       onClick={onClick}
-      className="focus-visible:ring-ring/50 cursor-pointer rounded-md focus-visible:ring-[3px] focus-visible:outline-none"
+      className="focus-visible:outline-foreground cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       {badge}
     </button>

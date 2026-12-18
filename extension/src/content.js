@@ -5,8 +5,8 @@
 // flow, so this script intentionally never intercepts link clicks. The
 // background listens for the browser's actual download and uses its final URL.
 //
-// Loaded after i18n.js in the manifest's content_scripts, so `t` and
-// `applyI18n` are already defined here.
+// Loaded after i18n.js in the manifest's content_scripts, so `t`,
+// `applyI18n` and `shortenFileName` are already defined here.
 
 (() => {
   const B = globalThis.browser ?? globalThis.chrome;
@@ -24,33 +24,57 @@
   function showRetryPrompt(file) {
     return new Promise((resolve) => {
       // A shadow root keeps the page's CSS from bleeding into (or breaking) the
-      // prompt, and vice versa.
+      // prompt, and vice versa. The prompt itself is a native modal dialog in
+      // the top layer, so the page behind it keeps its own focus/inert state.
+      const previousFocus =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const host = document.createElement("div");
-      host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;";
+      host.style.cssText = "all:initial;";
       host.setAttribute("lang", B.i18n.getUILanguage());
       const shadow = host.attachShadow({ mode: "open" });
       shadow.innerHTML = PROMPT_MARKUP;
       applyI18n(shadow);
       shadow.querySelector(".mark").src = B.runtime.getURL("icons/icon.svg");
-      if (file) shadow.querySelector(".file").textContent = file;
+      const fullName = file || t("promptFallbackFile");
+      shadow.querySelector(".file-name").textContent = shortenFileName(fullName, 44);
+      shadow.querySelector(".file-full").textContent = fullName;
 
+      const dialog = shadow.querySelector("dialog");
+      let settled = false;
       const done = (retry) => {
-        document.removeEventListener("keydown", onKey, true);
+        if (settled) return;
+        settled = true;
+        if (dialog.open) dialog.close();
         host.remove();
+        if (previousFocus && previousFocus.isConnected) {
+          try {
+            previousFocus.focus({ preventScroll: true });
+          } catch {
+            previousFocus.focus();
+          }
+        }
         resolve(retry);
       };
-      const onKey = (e) => {
-        if (e.key === "Escape") done(false);
-      };
 
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        done(false);
+      });
+      dialog.addEventListener("click", (event) => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        const outside =
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom;
+        if (outside) done(false);
+      });
       shadow.querySelector("#wh-retry").addEventListener("click", () => done(true));
       shadow.querySelector("#wh-cancel").addEventListener("click", () => done(false));
-      shadow.querySelector(".backdrop").addEventListener("click", (e) => {
-        if (e.target === e.currentTarget) done(false);
-      });
-      document.addEventListener("keydown", onKey, true);
 
       (document.body || document.documentElement).appendChild(host);
+      dialog.showModal();
     });
   }
 
@@ -79,30 +103,43 @@
           --wh-primary-text: oklch(0.205 0 0);
         }
       }
-      .backdrop {
-        position: fixed; inset: 0; display: flex; align-items: center;
-        justify-content: center; background: rgb(0 0 0 / 0.45);
+      *, *::before, *::after { box-sizing: border-box; }
+      .card {
+        position: fixed; inset: 0; margin: auto;
+        width: 380px; max-width: calc(100vw - 32px);
+        max-height: calc(100dvh - 32px);
+        overflow: hidden;
+        background: var(--wh-card); color: var(--wh-text);
+        border: 1px solid var(--wh-border); border-radius: 10px;
+        padding: 22px 22px 18px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.4);
         font:
           14px/1.55 Inter, ui-sans-serif, system-ui, -apple-system,
           "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         -webkit-font-smoothing: antialiased;
       }
-      .card {
-        width: 380px; max-width: calc(100vw - 40px);
-        background: var(--wh-card); color: var(--wh-text);
-        border: 1px solid var(--wh-border); border-radius: 10px;
-        padding: 22px 22px 18px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.4);
-      }
-      .row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+      .card[open] { display: flex; flex-direction: column; }
+      .card::backdrop { background: rgb(0 0 0 / 0.45); }
+      .row { display: flex; flex: none; align-items: center; gap: 12px; margin-bottom: 12px; }
       .mark { width: 34px; height: 34px; flex: none; border-radius: 8px; }
       h1 { margin: 0; font-size: 16px; font-weight: 600; }
+      .body { min-height: 0; overflow-y: auto; }
       p { margin: 0 0 6px; color: var(--wh-muted); }
-      .file {
-        margin: 4px 0 18px; padding: 8px 12px; background: var(--wh-ghost);
-        border-radius: 8px; font-size: 13px; word-break: break-all;
-        max-height: 3.2em; overflow: hidden;
+      .file-details {
+        margin: 4px 0 16px; padding: 8px 12px; background: var(--wh-ghost);
+        border-radius: 8px; font-size: 13px;
       }
-      .actions { display: flex; gap: 10px; justify-content: flex-end; }
+      .file-details summary { cursor: pointer; }
+      .file-name { word-break: break-word; overflow-wrap: anywhere; }
+      .file-toggle { margin-left: 8px; color: var(--wh-muted); font-size: 12px; }
+      .file-collapse { display: none; }
+      .file-details[open] .file-expand { display: none; }
+      .file-details[open] .file-collapse { display: inline; }
+      .file-full {
+        margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--wh-border);
+        color: var(--wh-text); font-size: 13px;
+        word-break: break-all; overflow-wrap: anywhere; white-space: pre-wrap;
+      }
+      .actions { display: flex; flex: none; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
       button {
         min-height: 36px; padding: 0 14px; border-radius: 8px;
         border: 1px solid var(--wh-border); background: transparent;
@@ -114,23 +151,38 @@
         color: var(--wh-primary-text);
       }
       button.primary:hover { opacity: 0.9; }
-      button:focus-visible { outline: 2px solid var(--wh-muted); outline-offset: 2px; }
+      button:focus-visible { outline: 2px solid var(--wh-text); outline-offset: 2px; }
       @media (prefers-reduced-motion: reduce) {
         * { transition: none !important; }
       }
+      @media (forced-colors: active) {
+        button:focus-visible { outline: 2px solid Highlight; }
+      }
+      @media (max-width: 360px) {
+        .card { padding: 18px 16px 14px; }
+      }
     </style>
-    <div class="backdrop">
-      <div class="card" role="dialog" aria-modal="true">
-        <div class="row">
-          <img class="mark" alt="" />
-          <h1 data-i18n="promptTitle">WingHarness isn't running</h1>
-        </div>
-        <p data-i18n="promptBody">Start WingHarness, then send it this download.</p>
-        <div class="file" data-i18n="promptFallbackFile">this download</div>
-        <div class="actions">
-          <button id="wh-cancel" data-i18n="promptNotNow">Not now</button>
-          <button id="wh-retry" class="primary" data-i18n="promptRetry">I started it</button>
-        </div>
+    <dialog class="card" aria-labelledby="wh-title" aria-describedby="wh-body wh-file">
+      <div class="row">
+        <img class="mark" alt="" />
+        <h1 id="wh-title" data-i18n="promptTitle">WingHarness isn't running</h1>
       </div>
-    </div>`;
+      <div class="body">
+        <p id="wh-body" data-i18n="promptBody">Start WingHarness, then send it this download.</p>
+        <details class="file-details" id="wh-file">
+          <summary>
+            <span class="file-name"></span>
+            <span class="file-toggle">
+              <span class="file-expand" data-i18n="promptShowFullName">Show full name</span>
+              <span class="file-collapse" data-i18n="promptHideFullName">Hide full name</span>
+            </span>
+          </summary>
+          <p class="file-full"></p>
+        </details>
+      </div>
+      <div class="actions">
+        <button id="wh-cancel" type="button" data-i18n="promptNotNow" autofocus>Not now</button>
+        <button id="wh-retry" type="button" class="primary" data-i18n="promptRetry">I started it</button>
+      </div>
+    </dialog>`;
 })();

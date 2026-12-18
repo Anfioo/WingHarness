@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { emit } from "@tauri-apps/api/event";
 import { toast } from "sonner";
 import { getPreviewPreferences, savePreviewPreferences, type PreviewKey } from "@/commands";
@@ -30,6 +30,12 @@ export function ShortcutSection() {
   const [showMain, setShowMain] = useState("");
   const [previewKey, setPreviewKey] = useState<PreviewKey | null>(null);
   const { t } = useAppTranslation();
+  const showMainId = useId();
+  const showMainLabelId = `${showMainId}-label`;
+  const showMainDescId = `${showMainId}-desc`;
+  const previewId = useId();
+  const previewLabelId = `${previewId}-label`;
+  const previewDescId = `${previewId}-desc`;
 
   const showMainWindow = useCallback(async () => {
     await toggleWindow("main");
@@ -102,26 +108,36 @@ export function ShortcutSection() {
       </div>
 
       <div className="space-y-0">
-        <div className="flex items-center justify-between py-2.5">
-          <div className="flex-1">
-            <label className="text-sm font-medium">{t("settings.shortcut.showMain")}</label>
-            <p className="text-muted-foreground mt-0.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+          <div className="min-w-0 flex-1 basis-52">
+            <label id={showMainLabelId} htmlFor={showMainId} className="text-sm font-medium">
+              {t("settings.shortcut.showMain")}
+            </label>
+            <p id={showMainDescId} className="text-muted-foreground mt-0.5 text-xs">
               {t("settings.shortcut.showMainDesc")}
             </p>
           </div>
-          <ShortcutField value={showMain} onChange={changeShowMain} presets={SHOW_MAIN_PRESETS} />
+          <ShortcutField
+            id={showMainId}
+            aria-labelledby={showMainLabelId}
+            aria-describedby={showMainDescId}
+            value={showMain}
+            onChange={changeShowMain}
+            presets={SHOW_MAIN_PRESETS}
+            className="max-w-full"
+          />
         </div>
 
         <div className="border-border mt-2 border-t pt-4">
           <h3 className="mb-1 text-sm font-semibold">
             {t("settings.shortcut.previewGroup", { defaultValue: "File preview" })}
           </h3>
-          <div className="flex items-center justify-between py-2.5">
-            <div className="flex-1 pr-4">
-              <label className="text-sm font-medium">
+          <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0 flex-1 basis-52">
+              <label id={previewLabelId} htmlFor={previewId} className="text-sm font-medium">
                 {t("settings.shortcut.previewKey", { defaultValue: "Preview shortcut" })}
               </label>
-              <p className="text-muted-foreground mt-0.5 text-xs">
+              <p id={previewDescId} className="text-muted-foreground mt-0.5 text-xs">
                 {t("settings.shortcut.previewKeyDesc", {
                   defaultValue:
                     "Opens the preview window on the file selected in Explorer, the desktop or Everything.",
@@ -129,6 +145,9 @@ export function ShortcutSection() {
               </p>
             </div>
             <ShortcutField
+              id={previewId}
+              aria-labelledby={previewLabelId}
+              aria-describedby={previewDescId}
               value={previewKey ? presetSpec(previewKey) : ""}
               onChange={changePreviewKey}
               presets={PREVIEW_PRESETS}
@@ -136,6 +155,7 @@ export function ShortcutSection() {
               placeholder={t("settings.shortcut.previewKeyMissing", {
                 defaultValue: "Not loaded",
               })}
+              className="max-w-full"
             />
           </div>
         </div>

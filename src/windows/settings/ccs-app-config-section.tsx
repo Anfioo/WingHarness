@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
-import { FolderOpen, Loader2, RotateCcw } from "lucide-react";
+import { Download, FolderOpen, Loader2, RotateCcw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import {
   ccsBrowseDirectory,
+  ccsExportToCcSwitch,
   ccsGetCcSwitchDb,
   ccsGetClaudeSwitches,
   ccsGetCodexSwitches,
   ccsGetResolvedDirs,
   ccsGetSettings,
+  ccsImportFromCcSwitch,
   ccsSaveSettings,
   ccsSetAppVisible,
   ccsSetCodexSessionCompression,
@@ -64,7 +66,9 @@ function SwitchRow({
           <span className="text-sm font-medium">{label}</span>
           <HelpTip title={help.title}>{help.body}</HelpTip>
         </div>
-        {description && <p className="text-muted-foreground mt-0.5 text-xs">{description}</p>}
+        {description && (
+          <p className="text-muted-foreground mt-0.5 text-xs break-words">{description}</p>
+        )}
       </div>
       <Switch
         checked={checked}
@@ -118,6 +122,7 @@ export function CcsAppConfigSection() {
   const [resolved, setResolved] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<CcsSettings | null>(null);
   const [ccswitchDb, setCcswitchDb] = useState<CcsSwitchDb | null>(null);
+  const [transfer, setTransfer] = useState<"import" | "export" | null>(null);
   const [versions, setVersions] = useState<Record<string, ToolVersion>>({});
   const [versionsLoading, setVersionsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -267,6 +272,38 @@ export function CcsAppConfigSection() {
     }
   };
 
+  const transferDisabled = loading || transfer !== null || !ccswitchDb?.exists;
+  const handleTransfer = async (direction: "import" | "export") => {
+    if (transferDisabled) return;
+    setTransfer(direction);
+    const importing = direction === "import";
+    try {
+      const result = importing ? await ccsImportFromCcSwitch() : await ccsExportToCcSwitch();
+      if (result.added || result.updated) {
+        toast.success(
+          t(
+            importing ? "cc-switch.settings.importSuccess" : "cc-switch.settings.exportSuccess",
+            result
+          )
+        );
+      } else {
+        toast.info(
+          t(importing ? "cc-switch.settings.importUnchanged" : "cc-switch.settings.exportUnchanged")
+        );
+      }
+    } catch (error) {
+      toast.error(
+        t(importing ? "cc-switch.settings.importFailed" : "cc-switch.settings.exportFailed"),
+        {
+          description: String(error),
+        }
+      );
+      await refresh();
+    } finally {
+      setTransfer(null);
+    }
+  };
+
   const handleToggleSyncCcSwitch = async (next: boolean) => {
     // Optimistic update.
     setSettings((prev) => (prev ? { ...prev, syncCcSwitchDb: next } : prev));
@@ -331,26 +368,32 @@ export function CcsAppConfigSection() {
             "Select the WorkBuddy edition installed on this machine."
           );
     return (
-      <div className="flex items-center gap-3 py-2.5">
-        <span className="w-28 shrink-0 text-sm">{t("cc-switch.settings.edition")}</span>
-        <Select
-          value={value}
-          onValueChange={(next) => void handleEditionChange(app, next as "global" | "cn")}
-          disabled={loading || busyApp === app}
-        >
-          <SelectTrigger size="sm" className="w-44" aria-label={t("cc-switch.settings.edition")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="global">
-              {t("cc-switch.settings.editionGlobal", "Global")}
-            </SelectItem>
-            <SelectItem value="cn">
-              {t("cc-switch.settings.editionCn", "China (Mainland)")}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-        <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{hint}</span>
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2 py-2.5">
+        <span className="w-28 shrink-0 pt-1.5 text-sm">{t("cc-switch.settings.edition")}</span>
+        <div className="min-w-0 flex-1 basis-52 space-y-1">
+          <Select
+            value={value}
+            onValueChange={(next) => void handleEditionChange(app, next as "global" | "cn")}
+            disabled={loading || busyApp === app}
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-44 max-w-full"
+              aria-label={t("cc-switch.settings.edition")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="global">
+                {t("cc-switch.settings.editionGlobal", "Global")}
+              </SelectItem>
+              <SelectItem value="cn">
+                {t("cc-switch.settings.editionCn", "China (Mainland)")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-muted-foreground text-xs break-words">{hint}</p>
+        </div>
       </div>
     );
   };
@@ -359,33 +402,37 @@ export function CcsAppConfigSection() {
   const directoryRow = (app: AppId) => {
     const overridden = !!overrides[app];
     return (
-      <div className="flex items-center gap-3 py-2.5">
-        <span className="w-28 shrink-0 text-sm">{t("cc-switch.settings.configDir")}</span>
-        <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-xs">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2 py-2.5">
+        <span className="w-28 shrink-0 text-sm sm:pt-1.5">{t("cc-switch.settings.configDir")}</span>
+        <span className="text-muted-foreground min-w-0 flex-1 basis-48 font-mono text-xs break-all sm:pt-1.5">
           {resolved[app] ?? "—"}
         </span>
-        {overridden && (
+        <div className="ms-auto flex shrink-0 items-center gap-1">
+          {overridden && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="px-2 text-xs"
+              disabled={busyApp === app}
+              onClick={() => handleReset(app)}
+            >
+              <RotateCcw aria-hidden="true" className="size-3.5" />
+              {t("cc-switch.settings.reset")}
+            </Button>
+          )}
           <Button
+            type="button"
             size="sm"
-            variant="ghost"
-            className="h-8 px-2 text-xs"
+            variant="outline"
+            className="px-2 text-xs"
             disabled={busyApp === app}
-            onClick={() => handleReset(app)}
+            onClick={() => handleBrowse(app)}
           >
-            <RotateCcw className="size-3.5" />
-            {t("cc-switch.settings.reset")}
+            <FolderOpen aria-hidden="true" className="size-3.5" />
+            {t("cc-switch.settings.browse")}
           </Button>
-        )}
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-8 px-2 text-xs"
-          disabled={busyApp === app}
-          onClick={() => handleBrowse(app)}
-        >
-          <FolderOpen className="size-3.5" />
-          {t("cc-switch.settings.browse")}
-        </Button>
+        </div>
       </div>
     );
   };
@@ -486,11 +533,14 @@ export function CcsAppConfigSection() {
     </>
   );
 
-  const databaseStatus = ccswitchDb
-    ? ccswitchDb.exists
-      ? t("cc-switch.settings.dbDetected", { path: ccswitchDb.path })
-      : t("cc-switch.settings.dbMissing", { path: ccswitchDb.path })
-    : undefined;
+  const databaseStatus = ccswitchDb ? (
+    <span className="block space-y-0.5">
+      <span className="block">
+        {t(ccswitchDb.exists ? "cc-switch.settings.dbDetected" : "cc-switch.settings.dbMissing")}
+      </span>
+      <span className="block font-mono break-all">{ccswitchDb.path}</span>
+    </span>
+  ) : undefined;
 
   return (
     <div className="space-y-5">
@@ -526,6 +576,50 @@ export function CcsAppConfigSection() {
           disabled={loading || !ccswitchDb?.exists}
           onCheckedChange={(v) => void handleToggleSyncFromCcSwitch(v)}
         />
+        {(["import", "export"] as const).map((direction) => {
+          const Icon = direction === "import" ? Download : Upload;
+          const busy = transfer === direction;
+          const id = `ccs-${direction}`;
+          return (
+            <div
+              key={direction}
+              className="grid gap-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-center sm:gap-4"
+            >
+              <div className="min-w-0">
+                <span id={`${id}-title`} className="text-sm font-medium">
+                  {t(`cc-switch.settings.${direction}Title`)}
+                </span>
+                <p
+                  id={`${id}-description`}
+                  className="text-muted-foreground mt-0.5 text-xs break-words"
+                >
+                  {t(`cc-switch.settings.${direction}Description`)}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-fit sm:w-full"
+                aria-describedby={`${id}-title ${id}-description`}
+                aria-busy={busy}
+                disabled={transferDisabled}
+                onClick={() => void handleTransfer(direction)}
+              >
+                {busy ? (
+                  <Loader2 data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <Icon data-icon="inline-start" />
+                )}
+                {t(
+                  busy
+                    ? `cc-switch.settings.${direction}ing`
+                    : `cc-switch.settings.${direction}Action`
+                )}
+              </Button>
+            </div>
+          );
+        })}
       </div>
 
       <div className="space-y-4">

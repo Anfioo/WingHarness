@@ -10,6 +10,9 @@ export default {
     hint: "Arrow keys switch files. Space or Esc closes.",
     tabs: "Preview tabs",
     closeTab: "Close {{name}}",
+    dropFailed:
+      "None of the dropped files can be previewed. Drag a readable file here to try again.",
+    dismiss: "Dismiss",
   },
   settings: {
     autoSave: "Changes save automatically.",
@@ -100,6 +103,9 @@ export default {
   },
   editor: {
     discardConfirm: "Discard the unsaved changes?",
+    discardDescription: "Your unsaved edits to {{name}} will be lost.",
+    discardAction: "Discard changes",
+    find: "Find",
   },
   host: {
     back: "Back to the parent file",
@@ -113,6 +119,7 @@ export default {
     fileMeta: "{{size}} · {{type}}",
     loadFailed: "The file could not be opened.",
     loading: "Loading…",
+    moreActions: "More actions",
     noFile: "No file selected",
     openFailed: "The window could not be opened.",
     openInWindow: "Open in a window",
@@ -362,7 +369,12 @@ export default {
     slidesTextOverview: "Slide text overview",
     slidesView: "Slide view",
     tableType: "table",
+    tablePicker: "Choose a table or view",
     tablesAndViews: "Tables and views",
+    cellValue: "Cell value",
+    columnLabel: "Column: {{column}}",
+    copyCellValue: "Copy value",
+    copied: "Copied",
     textEncoding: "Text encoding",
     textOverview: "Text overview",
     textView: "Text view",

@@ -5,6 +5,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronRight,
@@ -146,7 +147,7 @@ function RefRow({
           <Folder className="size-3.5 shrink-0" />
         )}
         <span className="min-w-0 flex-1 truncate">{row.label}</span>
-        <span className="text-faint shrink-0 tabular-nums">{row.count}</span>
+        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{row.count}</span>
       </button>
     );
   }
@@ -168,10 +169,14 @@ function RefRow({
       )}
       <span className={cn("min-w-0 flex-1 truncate", branch.isHead && "font-medium")}>{label}</span>
       {branch.ahead > 0 && (
-        <span className="text-faint shrink-0 font-mono text-[10px]">↑{branch.ahead}</span>
+        <span className="text-muted-foreground shrink-0 font-mono text-[10px] tabular-nums">
+          ↑{branch.ahead}
+        </span>
       )}
       {branch.behind > 0 && (
-        <span className="text-faint shrink-0 font-mono text-[10px]">↓{branch.behind}</span>
+        <span className="text-muted-foreground shrink-0 font-mono text-[10px] tabular-nums">
+          ↓{branch.behind}
+        </span>
       )}
       {branch.isHead && <Check className="text-success size-3 shrink-0" />}
     </button>
@@ -350,7 +355,12 @@ export function BranchesPane({
     if (!repo) return;
     setFocus(target);
     const point = { x: event.clientX, y: event.clientY };
-    setMenu("branch" in target ? { point, branch: target.branch } : { point, tag: target.tag });
+    const origin = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    setMenu(
+      "branch" in target
+        ? { point, branch: target.branch, origin }
+        : { point, tag: target.tag, origin }
+    );
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -418,7 +428,10 @@ export function BranchesPane({
           </div>
         ) : error ? (
           <div className="flex flex-col items-start gap-2 px-2 py-3">
-            <p className="text-destructive text-[11px] [overflow-wrap:anywhere]">{error}</p>
+            <p className="text-foreground flex items-start gap-1.5 text-[11px] [overflow-wrap:anywhere]">
+              <AlertTriangle className="mt-0.5 size-3 shrink-0 text-red-600 dark:text-red-400" />
+              <span className="min-w-0 break-words">{error}</span>
+            </p>
             <Button variant="ghost" size="sm" onClick={onRetry}>
               {t("gitRepo.diff.panel.retry")}
             </Button>
@@ -435,7 +448,7 @@ export function BranchesPane({
             </button>
 
             {empty ? (
-              <p className="text-faint px-2 py-3 text-[11px]">
+              <p className="text-muted-foreground px-2 py-3 text-[11px]">
                 {t("gitRepo.sidebar.list.noRefsMatch")}
               </p>
             ) : (

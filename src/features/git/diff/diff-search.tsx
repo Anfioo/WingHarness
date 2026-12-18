@@ -41,7 +41,8 @@ export function scrollDiffToLine(
 ): void {
   if (wrap) {
     requestAnimationFrame(() => {
-      el.querySelector('[data-search-current="true"]')?.scrollIntoView({ block: "center" });
+      const mark = el.querySelector('[data-search-mark="current"]');
+      mark?.scrollIntoView({ block: "center", inline: "nearest" });
     });
     return;
   }
@@ -112,15 +113,28 @@ export function useDiffFind(diff: FileDiff | null, scrollRef: React.RefObject<HT
   useEffect(() => {
     if (!diff) return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        setOpen(true);
-        requestAnimationFrame(() => inputRef.current?.select());
-      }
+      if (e.defaultPrevented || e.isComposing) return;
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "f") return;
+      const ui = useUi.getState();
+      if (ui.paletteOpen || ui.dialog || ui.conflictFile) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        active &&
+        active !== document.body &&
+        active.closest(
+          "input, textarea, select, [contenteditable='true'], .xterm, [role='dialog'], [role='menu'], [role='listbox'], [role='scrollbar']"
+        )
+      )
+        return;
+      const section = scrollRef.current?.closest("section");
+      if (active && active !== document.body && section && !section.contains(active)) return;
+      e.preventDefault();
+      setOpen(true);
+      requestAnimationFrame(() => inputRef.current?.select());
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [diff]);
+  }, [diff, scrollRef]);
 
   const next = () => matches.length > 0 && setCurrent((c) => (c + 1) % matches.length);
   const prev = () =>
@@ -151,7 +165,7 @@ export function useDiffFind(diff: FileDiff | null, scrollRef: React.RefObject<HT
         placeholder={t("gitRepo.diff.search.placeholder")}
         autoFocus
         spellCheck={false}
-        className="text-foreground placeholder:text-faint w-44 bg-transparent text-xs outline-none"
+        className="text-foreground placeholder:text-faint focus-visible:outline-foreground w-44 bg-transparent text-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
       />
       <span className="text-muted-foreground shrink-0 px-1 text-[10px] whitespace-nowrap tabular-nums">
         {query

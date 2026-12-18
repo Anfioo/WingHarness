@@ -276,6 +276,9 @@
     "emptyTitle": "Nothing to rebase",
     "emptyDescription": "There are no commits above the base to edit.",
     "dragHint": "Drag to reorder. Pick an action per commit.",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "moved": "{{oid}} moved to position {{position}} of {{total}}",
     "actionLabel": "Action for commit {{oid}}",
     "action": {
       "pick": "Pick",

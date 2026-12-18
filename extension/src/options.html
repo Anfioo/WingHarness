@@ -36,16 +36,29 @@
         </a>
       </header>
 
+      <p id="saveError" class="save-error" role="alert" hidden></p>
+
       <section class="card">
         <h2 data-i18n="pairingTitle">Pairing</h2>
         <p class="desc" data-i18n="pairingDesc">
-          Match these to WingHarness's Settings → Browser integration. Copy the access token from
-          there and paste it below.
+          Match these to WingHarness's Settings → Download → Browser integration. Copy the access
+          token from there and paste it below. Changing the enable switch or port in WingHarness
+          takes effect after restarting WingHarness; settings on this page save as you change them.
         </p>
 
         <label class="field">
           <span class="label" data-i18n="portLabel">Port</span>
-          <input id="port" type="number" min="1" max="65535" inputmode="numeric" />
+          <input
+            id="port"
+            type="number"
+            min="1"
+            max="65535"
+            inputmode="numeric"
+            aria-describedby="portHint"
+          />
+          <span class="hint" id="portHint" data-i18n="portHint">
+            Enter a port from 1 to 65535.
+          </span>
         </label>
 
         <label class="field">
@@ -61,7 +74,9 @@
 
         <div class="test-row">
           <button id="test" class="btn" data-i18n="testButton">Test connection</button>
-          <span id="status" class="status muted" data-i18n="statusNotTested"> Not tested yet </span>
+          <span id="status" class="status muted" role="status" data-i18n="statusNotTested">
+            Not tested yet
+          </span>
         </div>
       </section>
 

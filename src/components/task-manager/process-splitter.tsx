@@ -10,23 +10,27 @@ export const DETAIL_WIDTH_MIN = 280;
 export const DETAIL_WIDTH_MAX = 520;
 const STEP = 16;
 
-export function clampDetailWidth(width: number): number {
-  if (!Number.isFinite(width)) return DETAIL_WIDTH_DEFAULT;
-  return Math.round(Math.min(DETAIL_WIDTH_MAX, Math.max(DETAIL_WIDTH_MIN, width)));
+export function clampDetailWidth(width: number, max: number = DETAIL_WIDTH_MAX): number {
+  const upper = Math.max(DETAIL_WIDTH_MIN, Math.min(DETAIL_WIDTH_MAX, max));
+  if (!Number.isFinite(width)) return Math.min(DETAIL_WIDTH_DEFAULT, upper);
+  return Math.round(Math.min(upper, Math.max(DETAIL_WIDTH_MIN, width)));
 }
 
 export function ProcessSplitter({
   width,
+  max = DETAIL_WIDTH_MAX,
   onChange,
   label,
   className,
 }: {
   width: number;
+  max?: number;
   onChange: (width: number) => void;
   label: string;
   className?: string;
 }) {
   const drag = useRef<{ startX: number; startWidth: number } | null>(null);
+  const upper = Math.max(DETAIL_WIDTH_MIN, Math.min(DETAIL_WIDTH_MAX, max));
 
   const begin = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -38,7 +42,7 @@ export function ProcessSplitter({
     const current = drag.current;
     if (!current) return;
     // The panel is on the right: dragging its edge left makes it wider.
-    onChange(clampDetailWidth(current.startWidth - (event.clientX - current.startX)));
+    onChange(clampDetailWidth(current.startWidth - (event.clientX - current.startX), upper));
   };
   const end = (event: PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
@@ -56,11 +60,11 @@ export function ProcessSplitter({
           : event.key === "Home"
             ? DETAIL_WIDTH_MIN - width
             : event.key === "End"
-              ? DETAIL_WIDTH_MAX - width
+              ? upper - width
               : 0;
     if (delta === 0) return;
     event.preventDefault();
-    onChange(clampDetailWidth(width + delta));
+    onChange(clampDetailWidth(width + delta, upper));
   };
 
   return (
@@ -69,7 +73,7 @@ export function ProcessSplitter({
       aria-orientation="vertical"
       aria-label={label}
       aria-valuemin={DETAIL_WIDTH_MIN}
-      aria-valuemax={DETAIL_WIDTH_MAX}
+      aria-valuemax={Math.round(upper)}
       aria-valuenow={Math.round(width)}
       tabIndex={0}
       onPointerDown={begin}
@@ -77,7 +81,7 @@ export function ProcessSplitter({
       onPointerUp={end}
       onPointerCancel={end}
       onKeyDown={key}
-      onDoubleClick={() => onChange(DETAIL_WIDTH_DEFAULT)}
+      onDoubleClick={() => onChange(clampDetailWidth(DETAIL_WIDTH_DEFAULT, upper))}
       className={cn(
         "group absolute inset-y-0 -left-2 z-10 w-4 cursor-col-resize touch-none outline-none",
         className

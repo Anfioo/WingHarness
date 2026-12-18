@@ -15,6 +15,7 @@ import { DEV_BUILD } from "@/lib/dev-flag";
 import { createWindow } from "@/lib/window";
 
 type MenuState = {
+  origin: HTMLElement | null;
   x: number;
   y: number;
   /**
@@ -52,6 +53,7 @@ export function WindowContextMenu() {
 
       event.preventDefault();
       setMenu({
+        origin: document.activeElement instanceof HTMLElement ? document.activeElement : null,
         x: event.clientX,
         y: event.clientY,
         selection: window.getSelection()?.toString() ?? "",
@@ -67,6 +69,7 @@ export function WindowContextMenu() {
   // Unmount first, then act: the menu closing hands focus back to the page,
   // and an action run before that would have it taken away again.
   const run = (action: () => void) => {
+    menu.origin?.focus({ preventScroll: true });
     setMenu(null);
     window.setTimeout(action, 0);
   };
@@ -119,7 +122,19 @@ export function WindowContextMenu() {
       <DropdownMenuTrigger asChild>
         <span style={{ position: "fixed", left: menu.x, top: menu.y }} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="bottom">
+      <DropdownMenuContent
+        align="start"
+        side="bottom"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (
+            menu.origin?.isConnected &&
+            document.hasFocus() &&
+            document.activeElement === document.body
+          )
+            menu.origin.focus({ preventScroll: true });
+        }}
+      >
         <DropdownMenuItem disabled={!menu.selection} onClick={() => run(copy)}>
           <Copy className="text-muted-foreground size-4" />
           {t("windowMenu.copy")}

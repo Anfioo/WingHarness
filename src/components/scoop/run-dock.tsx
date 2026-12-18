@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -17,25 +18,22 @@ export function ScoopRunDock({ page }: { page: ScoopPageController }) {
 
   if (!page.plan && page.logs.length === 0) return null;
 
-  const state =
-    page.running !== null
-      ? "running"
-      : page.lastExit === 0
-        ? "ok"
-        : page.lastExit === null
-          ? "idle"
-          : "failed";
+  const state = page.runState;
 
   return (
     <section className="border-border bg-card/60 shrink-0 rounded-xl border">
       <header className="flex flex-wrap items-center gap-2 px-3 py-2">
         <span className="text-sm font-medium">{t("scoop.run.title")}</span>
         <Badge
+          role="status"
           variant={state === "failed" ? "destructive" : state === "ok" ? "default" : "secondary"}
         >
           {t(`scoop.run.state.${state}`)}
         </Badge>
-        <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-[11px]">
+        <span
+          className="text-muted-foreground min-w-0 flex-1 truncate font-mono text-[11px]"
+          title={page.plan?.scriptPath}
+        >
           {page.plan?.scriptPath}
         </span>
         {page.plan && (
@@ -63,11 +61,17 @@ export function ScoopRunDock({ page }: { page: ScoopPageController }) {
             <div
               key={line.id}
               className={cn(
-                line.tone === "error" && "text-destructive",
+                line.tone === "error" && "text-foreground flex items-start gap-1.5",
                 line.tone === "done" && "text-emerald-600 dark:text-emerald-400"
               )}
             >
-              {line.text}
+              {line.tone === "error" && (
+                <AlertTriangle
+                  className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                  aria-hidden
+                />
+              )}
+              <span className="min-w-0 break-all">{line.text}</span>
             </div>
           ))}
         </div>

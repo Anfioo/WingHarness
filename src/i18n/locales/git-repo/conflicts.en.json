@@ -96,5 +96,6 @@
     "current": "current",
     "incoming": "incoming",
     "base": "base"
-  }
+  },
+  "editBlockAria": "Edit conflict {{n}} result by hand"
 }

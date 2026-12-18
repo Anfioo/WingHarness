@@ -32,9 +32,12 @@ function Addresses({ list }: { list: readonly string[] }) {
   if (list.length === 0) return <span>—</span>;
 
   return (
-    <span className="flex flex-col items-end gap-0.5">
+    <span className="flex min-w-0 flex-col items-end gap-0.5">
       {shown.map((address) => (
-        <span key={address} className="font-mono select-text">
+        <span
+          key={address}
+          className="text-right font-mono [overflow-wrap:anywhere] break-all select-text"
+        >
           {address}
         </span>
       ))}
@@ -43,12 +46,16 @@ function Addresses({ list }: { list: readonly string[] }) {
           type="button"
           aria-expanded={all}
           onClick={() => setAll(!all)}
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[10px] underline-offset-2 hover:underline"
+          className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex min-h-6 items-center gap-1 rounded px-1 text-xs underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {all
             ? t("taskManager.performance.network.showFewer")
             : t("taskManager.performance.network.showAll", { count: list.length })}
-          {all ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
+          {all ? (
+            <ChevronUp className="size-3.5 shrink-0" />
+          ) : (
+            <ChevronDown className="size-3.5 shrink-0" />
+          )}
         </button>
       )}
     </span>

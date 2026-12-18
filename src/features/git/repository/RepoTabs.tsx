@@ -54,6 +54,10 @@ const DRAG_TYPE = "text/mabang-repo-tab";
 const GROUP_DRAG_TYPE = "text/mabang-repo-group";
 const chipZone = (group: RepoGroup) => `group:${group.id}`;
 
+type PendingFocus =
+  | { kind: "closed"; path: string; index: number; wasActive: boolean }
+  | { kind: "target"; path: string; removed: string[] };
+
 export function RepoTabs() {
   const { t } = useAppTranslation();
   const repo = useRepo((s) => s.repo);
@@ -80,6 +84,7 @@ export function RepoTabs() {
   } | null>(null);
   const [overflowing, setOverflowing] = useState(false);
   const stripRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<PendingFocus | null>(null);
 
   const clusters = tabClusters(tabs, groups, groupOf, worktreeMains);
   const groupIdOf = (path: string) => repoGroupIdFor(path, groupOf, worktreeMains);
@@ -130,7 +135,51 @@ export function RepoTabs() {
   }, [tabs, tabGroupsCollapsed, groups, groupOf]);
 
   const activate = (path: string) => activateTab(path);
-  const close = (path: string) => closeRepoTabs([path]);
+  const close = (path: string) => {
+    const index = tabs.indexOf(path);
+    if (index >= 0) {
+      pendingFocusRef.current = {
+        kind: "closed",
+        path,
+        index,
+        wasActive: path === activePath,
+      };
+    }
+    closeRepoTabs([path]);
+  };
+  const tabStopPath = activePath && tabs.includes(activePath) ? activePath : (tabs[0] ?? null);
+  const focusTab = (path: string | null) => {
+    if (!path) return;
+    requestAnimationFrame(() => {
+      const el = stripRef.current?.querySelector<HTMLElement>(
+        `[role="tab"][data-tab-path="${CSS.escape(path)}"]`
+      );
+      el?.focus();
+    });
+  };
+
+  // Closing a tab removes the focused element: wait for the store to drop it,
+  // then focus the new active tab (for the current one) or its neighbour.
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    if (pending.kind === "target") {
+      if (pending.removed.some((path) => tabs.includes(path))) return;
+      pendingFocusRef.current = null;
+      if (tabs.includes(pending.path)) focusTab(pending.path);
+      return;
+    }
+    if (tabs.includes(pending.path)) return;
+    if (pending.wasActive) {
+      if (!activePath || activePath === pending.path || !tabs.includes(activePath)) return;
+      pendingFocusRef.current = null;
+      focusTab(activePath);
+      return;
+    }
+    pendingFocusRef.current = null;
+    const next = tabs[Math.min(pending.index, tabs.length - 1)];
+    if (next) focusTab(next);
+  }, [activePath, tabs]);
   const groupIds = clusters.flatMap((cluster) => (cluster.group ? [cluster.group.id] : []));
   const collapseOthers = (keep: string) =>
     setTabGroupsCollapsed(Object.fromEntries(groupIds.map((id) => [id, id !== keep])));
@@ -145,7 +194,9 @@ export function RepoTabs() {
     return chord ? chordText(chord, isMac) : null;
   };
   const closeOthers = (path: string) => {
-    closeRepoTabs(tabs.filter((other) => other !== path));
+    const removed = tabs.filter((other) => other !== path);
+    if (removed.length > 0) pendingFocusRef.current = { kind: "target", path, removed };
+    closeRepoTabs(removed);
     if (repo?.path !== path) activate(path);
   };
   const tabTitle = (path: string) => {
@@ -201,13 +252,45 @@ export function RepoTabs() {
         : [separator(`sep:${path}`), renderTab(path, clusterGroup)]
     );
 
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, path: string) => {
+    const tabEls = Array.from(
+      stripRef.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []
+    );
+    const index = tabEls.indexOf(event.currentTarget);
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      if (tabEls.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      tabEls[(index + step + tabEls.length) % tabEls.length]?.focus();
+      return;
+    }
+    if (event.key === "Home" || event.key === "End") {
+      if (tabEls.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      tabEls[event.key === "Home" ? 0 : tabEls.length - 1]?.focus();
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      activate(path);
+      return;
+    }
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = event.currentTarget.getBoundingClientRect();
+      setTabMenu({ x: rect.left, y: rect.bottom, path });
+    }
+  };
+
   const renderTab = (path: string, clusterGroup: RepoGroup | null) => {
     const active = path === repo?.path;
     return (
       <div
         key={path}
-        role="tab"
-        aria-selected={active}
         data-tab-path={path}
         title={tabTitle(path)}
         draggable
@@ -226,7 +309,6 @@ export function RepoTabs() {
           endDrag();
           if (source && source !== path) dropOnTab(source, path, clusterGroup?.id ?? null);
         }}
-        onClick={() => activate(path)}
         onContextMenu={(e) => {
           e.preventDefault();
           setTabMenu({ x: e.clientX, y: e.clientY, path });
@@ -235,7 +317,7 @@ export function RepoTabs() {
           if (e.button === 1) close(path);
         }}
         className={cn(
-          "group flex h-8 max-w-56 min-w-0 shrink-0 cursor-default items-center gap-1.5 rounded-t-md border border-b-0 px-3 text-xs",
+          "group flex h-8 max-w-56 min-w-0 shrink-0 items-center rounded-t-md border border-b-0 text-xs",
           active
             ? "border-border bg-background text-foreground"
             : "text-muted-foreground hover:bg-muted hover:text-foreground border-transparent",
@@ -243,44 +325,63 @@ export function RepoTabs() {
           dropZone === path && "ring-primary/60 ring-1 ring-inset"
         )}
       >
-        {worktreeTabs.includes(path) && (
-          <FolderTree
-            className={cn("size-3 shrink-0", active ? "text-primary" : "text-muted-foreground/70")}
-            aria-label={t("gitRepo.extras.tabs.worktree")}
-          />
-        )}
-        <span className={cn("min-w-0 truncate", labels.get(path)?.hint && "max-w-full shrink-0")}>
-          {label(path)}
-        </span>
-        {labels.get(path)?.hint && (
-          <span
-            dir="rtl"
-            className={cn(
-              "min-w-0 truncate text-left text-[10px]",
-              active ? "text-muted-foreground" : "text-muted-foreground/70"
-            )}
-            data-tab-hint
-          >
-            <bdi>{labels.get(path)?.hint}</bdi>
+        <div
+          role="tab"
+          data-tab-path={path}
+          aria-selected={active}
+          tabIndex={path === tabStopPath ? 0 : -1}
+          onClick={() => activate(path)}
+          onKeyDown={(event) => onTabKeyDown(event, path)}
+          className="focus-visible:ring-primary flex h-full min-w-0 flex-1 cursor-default items-center gap-1.5 rounded-t-md pr-1 pl-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        >
+          {worktreeTabs.includes(path) && (
+            <FolderTree
+              className={cn(
+                "size-3 shrink-0",
+                active ? "text-primary" : "text-muted-foreground/70"
+              )}
+              aria-label={t("gitRepo.extras.tabs.worktree")}
+            />
+          )}
+          <span className={cn("min-w-0 truncate", labels.get(path)?.hint && "max-w-full shrink-0")}>
+            {label(path)}
           </span>
-        )}
-        {shortcutFor(path) && (
-          <span
-            className={cn(
-              "text-primary inline-flex h-4 shrink-0 items-center rounded px-1 font-mono text-[9px] font-medium tracking-wide",
-              active ? "bg-primary/20" : "bg-primary/15"
-            )}
-            data-tab-shortcut
-          >
-            {shortcutFor(path)}
-          </span>
-        )}
-        <button
+          {labels.get(path)?.hint && (
+            <span
+              dir="rtl"
+              className={cn(
+                "min-w-0 truncate text-left text-[10px]",
+                active ? "text-muted-foreground" : "text-muted-foreground/70"
+              )}
+              data-tab-hint
+            >
+              <bdi>{labels.get(path)?.hint}</bdi>
+            </span>
+          )}
+          {shortcutFor(path) && (
+            <span
+              className={cn(
+                "text-primary inline-flex h-4 shrink-0 items-center rounded px-1 font-mono text-[9px] font-medium tracking-wide",
+                active ? "bg-primary/20" : "bg-primary/15"
+              )}
+              data-tab-shortcut
+            >
+              {shortcutFor(path)}
+            </span>
+          )}
+        </div>
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
+          data-tab-close
+          tabIndex={active ? 0 : -1}
           aria-label={t("gitRepo.extras.tabs.closeAria", { name: label(path) })}
           className={cn(
-            "hover:bg-accent hover:text-foreground shrink-0 rounded-sm p-0.5",
-            active ? "text-muted-foreground" : "group-hover:text-muted-foreground text-transparent"
+            "text-muted-foreground hover:text-foreground mr-1 shrink-0",
+            active
+              ? "opacity-100"
+              : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
           )}
           onClick={(e) => {
             e.stopPropagation();
@@ -288,7 +389,7 @@ export function RepoTabs() {
           }}
         >
           <X className="size-3" />
-        </button>
+        </Button>
       </div>
     );
   };
@@ -297,6 +398,8 @@ export function RepoTabs() {
     <div className="border-border bg-card flex h-9 shrink-0 items-end gap-0.5 border-b px-2">
       <div
         ref={stripRef}
+        role="tablist"
+        aria-label={t("gitRepo.extras.tabs.stripAria")}
         className="flex min-w-0 flex-1 scrollbar-none items-end gap-0.5 overflow-x-auto"
         onWheel={(e) => {
           if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -322,8 +425,8 @@ export function RepoTabs() {
               className={cn(
                 "relative mr-1.5 flex shrink-0 items-end gap-0.5 pr-1",
                 draggingGroup === group.id && "opacity-40",
-                groupDropHere === "before" && "shadow-[inset_2px_0_0_0_hsl(var(--primary))]",
-                groupDropHere === "after" && "shadow-[inset_-2px_0_0_0_hsl(var(--primary))]"
+                groupDropHere === "before" && "shadow-[inset_2px_0_0_0_var(--primary)]",
+                groupDropHere === "after" && "shadow-[inset_-2px_0_0_0_var(--primary)]"
               )}
               onDragOver={(e) => {
                 if (!draggingGroup || draggingGroup === group.id) return;
@@ -413,7 +516,14 @@ export function RepoTabs() {
           <DropdownMenuTrigger asChild>
             <span style={{ position: "fixed", left: tabMenu.x, top: tabMenu.y }} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" side="bottom">
+          <DropdownMenuContent
+            align="start"
+            side="bottom"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              focusTab(tabMenu.path);
+            }}
+          >
             <DropdownMenuLabel className="max-w-72 truncate font-mono">
               {tabMenu.path}
             </DropdownMenuLabel>
@@ -454,7 +564,17 @@ export function RepoTabs() {
               <DropdownMenuTrigger asChild>
                 <span style={{ position: "fixed", left: chipMenu.x, top: chipMenu.y }} />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side="bottom" className="min-w-56">
+              <DropdownMenuContent
+                align="start"
+                side="bottom"
+                className="min-w-56"
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  stripRef.current
+                    ?.querySelector<HTMLElement>(`[data-tab-group="${CSS.escape(group.id)}"]`)
+                    ?.focus();
+                }}
+              >
                 <DropdownMenuLabel className="flex items-center gap-1.5">
                   <GroupDot color={group.color} className="-ml-1" />
                   <span className="truncate">{group.name}</span>

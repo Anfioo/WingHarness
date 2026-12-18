@@ -1,6 +1,8 @@
 import { AlertTriangle, Copy, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import type { MiseHealthLevel } from "@/commands";
 import { AppShell } from "@/components/app-shell";
+import { StatusBadge } from "@/components/mise/status-badge";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useMisePage, type MiseTab } from "@/hooks/use-mise-page";
@@ -28,7 +30,29 @@ export default function MisePage() {
   const { t } = useAppTranslation();
   const page = useMisePage();
   const runtime = page.runtime;
-  const missing = runtime !== null && !runtime.available;
+  // Only an explicit "not available" answer is a missing install; a failed
+  // probe stays unknown, and a stale runtime is marked as last known.
+  const missing = runtime !== null && !runtime.available && !page.runtimeError;
+  const baseBadgeLabel = runtime?.available
+    ? t("mise.shell.runtimeBadge", { version: runtime.version ?? t("mise.common.unknown") })
+    : t("mise.shell.runtimeMissing");
+  let badgeLevel: MiseHealthLevel = "info";
+  let badgeLabel = t("mise.common.loading");
+  if (!page.loading) {
+    if (page.runtimeError && !runtime) {
+      badgeLevel = "critical";
+      badgeLabel = t("mise.shell.runtimeUnknown");
+    } else if (page.runtimeError && runtime) {
+      badgeLevel = "warning";
+      badgeLabel = t("mise.shell.runtimeStale", { label: baseBadgeLabel });
+    } else if (runtime?.available || runtime) {
+      badgeLevel = runtime.available ? "healthy" : "warning";
+      badgeLabel = baseBadgeLabel;
+    } else {
+      badgeLevel = "warning";
+      badgeLabel = t("mise.common.unknown");
+    }
+  }
 
   const copyInstallCommand = async (command: string) => {
     try {
@@ -48,21 +72,8 @@ export default function MisePage() {
             <p className="text-muted-foreground text-sm">{t("mise.subtitle")}</p>
           </div>
           <div className="flex items-center gap-3">
-            <span
-              className={cn(
-                "rounded-full border px-2.5 py-1 text-xs",
-                runtime?.available
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600"
-                  : "border-amber-500/40 bg-amber-500/10 text-amber-600"
-              )}
-            >
-              {page.loading
-                ? t("mise.common.loading")
-                : runtime?.available
-                  ? t("mise.shell.runtimeBadge", {
-                      version: runtime.version ?? t("mise.common.unknown"),
-                    })
-                  : t("mise.shell.runtimeMissing")}
+            <span role="status">
+              <StatusBadge level={badgeLevel} label={badgeLabel} />
             </span>
             <Button
               variant="outline"
@@ -71,7 +82,7 @@ export default function MisePage() {
               onClick={() => void page.refresh()}
             >
               <RefreshCw className={page.loading ? "animate-spin" : undefined} />
-              {t("mise.actions.refresh")}
+              {t("mise.actions.recheck")}
             </Button>
           </div>
         </header>
@@ -79,9 +90,9 @@ export default function MisePage() {
         {page.runtimeError && (
           <div
             role="alert"
-            className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+            className="border-destructive/40 bg-destructive/5 text-foreground flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
           >
-            <AlertTriangle className="size-4 shrink-0" />
+            <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
             <span className="min-w-0 flex-1 break-words">
               {t(miseErrorKey(page.runtimeError.code))}
             </span>
@@ -99,7 +110,7 @@ export default function MisePage() {
         {!page.loading && missing && runtime && (
           <section className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
+              <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
               <div className="min-w-0 flex-1 space-y-1">
                 <h2 className="text-sm font-semibold">{t("mise.shell.guideTitle")}</h2>
                 <p className="text-muted-foreground text-sm">{t("mise.shell.guideBody")}</p>
@@ -152,12 +163,18 @@ export default function MisePage() {
                 runtime={runtime}
                 onReloadRuntime={() => void page.reloadRuntime()}
               />
-            ) : (
-              !page.loading && (
-                <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-2 py-16 text-sm">
-                  {t("mise.common.empty")}
-                </div>
-              )
+            ) : page.loading ? (
+              <div
+                role="status"
+                className="text-muted-foreground flex flex-1 items-center justify-center gap-2 py-16 text-sm"
+              >
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+                {t("mise.common.loading")}
+              </div>
+            ) : page.runtimeError ? null : (
+              <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-2 py-16 text-sm">
+                {t("mise.common.empty")}
+              </div>
             ))}
           {page.tab === "tools" && <ToolsTab key={`tools-${page.refreshNonce}`} />}
           {page.tab === "projects" && <ProjectsTab key={`projects-${page.refreshNonce}`} />}

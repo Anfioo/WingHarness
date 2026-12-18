@@ -1,8 +1,8 @@
 // Adapted from moin (MIT), https://github.com/exxvius/moin at 79e7587.
 // See `src-tauri/moin-core/UPSTREAM.md` for the porting record.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, LoaderCircle, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Download, LoaderCircle, Plus, RefreshCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
   isMoinError,
@@ -54,7 +54,7 @@ import {
 } from "@/components/moin/task-filters";
 import { TaskBulkActions } from "@/components/moin/task-bulk-actions";
 import { TaskList } from "@/components/moin/task-list";
-import { canPause, canResume } from "@/components/moin/task-row";
+import { canDelete, canPause, canResume } from "@/components/moin/task-row";
 import type { TaskActionHandlers } from "@/components/moin/task-context-menu";
 
 /**
@@ -63,11 +63,12 @@ import type { TaskActionHandlers } from "@/components/moin/task-context-menu";
  * this component never calls `useMoinTasks` itself — two snapshots would drift.
  */
 interface PendingConfirmation {
-  titleKey: string;
-  descriptionKey?: string;
-  count?: number;
+  title: string;
+  description: ReactNode;
+  confirmLabel: string;
   destructive?: boolean;
-  run: () => Promise<void>;
+  /** Resolves to an error message, or `null` when the action succeeded. */
+  run: () => Promise<string | null>;
 }
 
 export default function DownloadsTab({
@@ -100,6 +101,10 @@ export default function DownloadsTab({
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [addOpen, setAddOpen] = useState(false);
   const [pending, setPending] = useState<PendingConfirmation | null>(null);
+  const [pendingBusy, setPendingBusy] = useState(false);
+  const [pendingError, setPendingError] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [focusTargetId, setFocusTargetId] = useState<string | null>(null);
 
   // Category management: the editor and the delete confirmation are shared by
   // the two entry points (the filter menu and the manager dialog), so they are
@@ -156,11 +161,16 @@ export default function DownloadsTab({
     [tasks, filters, sort, progress]
   );
 
+  const describeFailure = useCallback(
+    (failure: unknown) => (isMoinError(failure) ? t(moinErrorKey(failure.code)) : String(failure)),
+    [t]
+  );
+
   const fail = useCallback(
     (failure: unknown) => {
-      toast.error(isMoinError(failure) ? t(moinErrorKey(failure.code)) : String(failure));
+      toast.error(describeFailure(failure));
     },
-    [t]
+    [describeFailure]
   );
 
   const runCommand = useCallback(
@@ -182,6 +192,9 @@ export default function DownloadsTab({
 
   const allSelected = visible.length > 0 && selectedVisible.length === visible.length;
   const someSelected = selectedVisible.length > 0;
+  const selectedDeletable = useMemo(() => selectedVisible.filter(canDelete), [selectedVisible]);
+  const selectedPauseable = useMemo(() => selectedVisible.filter(canPause), [selectedVisible]);
+  const selectedResumeable = useMemo(() => selectedVisible.filter(canResume), [selectedVisible]);
 
   const toggleSelect = (id: string) => {
     setSelected((current) => {
@@ -205,6 +218,12 @@ export default function DownloadsTab({
     });
   };
 
+  const openPending = (next: PendingConfirmation) => {
+    setPendingBusy(false);
+    setPendingError(null);
+    setPending(next);
+  };
+
   const copyUrl = async (task: MoinTask) => {
     try {
       await navigator.clipboard.writeText(task.url);
@@ -223,45 +242,112 @@ export default function DownloadsTab({
     onCopyUrl: (task) => void copyUrl(task),
     onMoveToCategory: (task, category) =>
       void runCommand(() => moinMoveToCategory([task.id], category)),
-    onDelete: (task) =>
-      setPending({
-        titleKey: "moin.action.deleteConfirm",
-        descriptionKey: "moin.common.confirmDelete",
-        count: 1,
+    onDelete: (task) => {
+      const index = visible.findIndex((entry) => entry.id === task.id);
+      const neighbor = visible[index + 1]?.id ?? visible[index - 1]?.id ?? "";
+      openPending({
+        title: t("moin.action.deleteTitle", { count: 1 }),
+        description: (
+          <>
+            <span className="text-foreground block font-medium break-all">{task.filename}</span>
+            <span className="block">{t("moin.action.deleteFilesKept")}</span>
+          </>
+        ),
+        confirmLabel: t("moin.action.delete"),
         destructive: true,
-        run: () => runCommand(() => moinDeleteDownload(task.id, false)),
-      }),
+        run: async () => {
+          try {
+            await moinDeleteDownload(task.id, false);
+            await reload();
+            setFocusTargetId(neighbor);
+            return null;
+          } catch (failure) {
+            return describeFailure(failure);
+          }
+        },
+      });
+    },
+  };
+
+  const runBulk = async (targets: MoinTask[], operation: (id: string) => Promise<void>) => {
+    setBulkBusy(true);
+    try {
+      let done = 0;
+      let failed = 0;
+      for (const task of targets) {
+        try {
+          await operation(task.id);
+          done += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      await reload();
+      if (failed > 0) {
+        toast.error(t("moin.action.partial", { done, failed }));
+      }
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   const bulkPause = () => {
-    const ids = selectedVisible.filter(canPause).map((task) => task.id);
-    if (ids.length === 0) return;
-    void runCommand(async () => {
-      for (const id of ids) await moinPauseDownload(id);
-    });
+    if (bulkBusy || selectedPauseable.length === 0) return;
+    void runBulk(selectedPauseable, moinPauseDownload);
   };
 
   const bulkResume = () => {
-    const ids = selectedVisible.filter(canResume).map((task) => task.id);
-    if (ids.length === 0) return;
-    void runCommand(async () => {
-      for (const id of ids) await moinResumeDownload(id);
-    });
+    if (bulkBusy || selectedResumeable.length === 0) return;
+    void runBulk(selectedResumeable, moinResumeDownload);
   };
 
   const bulkDelete = () => {
-    const ids = selectedVisible.map((task) => task.id);
-    if (ids.length === 0) return;
-    setPending({
-      titleKey: "moin.action.deleteConfirm",
-      descriptionKey: "moin.common.confirmDelete",
-      count: ids.length,
+    if (bulkBusy) return;
+    const targets = selectedDeletable;
+    if (targets.length === 0) return;
+    const ids = targets.map((task) => task.id);
+    const skipped = selectedVisible.length - ids.length;
+    openPending({
+      title: t("moin.action.deleteTitle", { count: ids.length }),
+      description: (
+        <>
+          {skipped > 0 && (
+            <span className="block">{t("moin.action.deleteSkipActive", { count: skipped })}</span>
+          )}
+          <span className="block">{t("moin.action.deleteFilesKept")}</span>
+        </>
+      ),
+      confirmLabel: t("moin.action.deleteRecords"),
       destructive: true,
       run: async () => {
-        await runCommand(() => moinDeleteDownloads(ids, false));
-        setSelected(new Set());
+        try {
+          await moinDeleteDownloads(ids, false);
+          await reload();
+          setSelected((current) => {
+            const next = new Set(current);
+            for (const id of ids) next.delete(id);
+            return next;
+          });
+          return null;
+        } catch (failure) {
+          return describeFailure(failure);
+        }
       },
     });
+  };
+
+  const confirmPending = async () => {
+    if (!pending || pendingBusy) return;
+    setPendingBusy(true);
+    setPendingError(null);
+    const failure = await pending.run();
+    if (failure) {
+      setPendingError(failure);
+      setPendingBusy(false);
+      return;
+    }
+    setPendingBusy(false);
+    setPending(null);
   };
 
   const clearFilters = () => setFilters(clearFilterState());
@@ -311,6 +397,9 @@ export default function DownloadsTab({
     }
   };
 
+  const initialLoading = loading && tasks.length === 0;
+  const initialError = error !== null && tasks.length === 0;
+
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <TaskFilters
@@ -336,8 +425,10 @@ export default function DownloadsTab({
           <TaskBulkActions
             selectedCount={selectedVisible.length}
             visibleCount={visible.length}
-            pauseableCount={selectedVisible.filter(canPause).length}
-            resumeableCount={selectedVisible.filter(canResume).length}
+            pauseableCount={selectedPauseable.length}
+            resumeableCount={selectedResumeable.length}
+            deletableCount={selectedDeletable.length}
+            busy={bulkBusy}
             onPause={bulkPause}
             onResume={bulkResume}
             onDelete={bulkDelete}
@@ -345,46 +436,73 @@ export default function DownloadsTab({
         }
       />
 
-      {error && (
+      {error && tasks.length > 0 && (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm"
+          className="border-border bg-muted/50 text-foreground flex flex-wrap items-start gap-2 rounded-lg border px-3 py-2 text-sm"
         >
-          {t(error)}
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 flex-1 break-words">{t(error)}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            onClick={() => void reload()}
+          >
+            <RefreshCw aria-hidden className={loading ? "animate-spin" : ""} />
+            {loading ? t("moin.common.refreshing") : t("moin.common.retry")}
+          </Button>
         </div>
       )}
 
-      {loading && tasks.length === 0 ? (
-        <div className="text-muted-foreground flex items-center justify-center gap-2 rounded-lg border py-12 text-sm">
-          <LoaderCircle className="size-4 animate-spin" />
+      {initialLoading ? (
+        <div
+          role="status"
+          className="text-muted-foreground flex items-center justify-center gap-2 rounded-lg border py-12 text-sm"
+        >
+          <LoaderCircle aria-hidden className="size-4 animate-spin" />
           {t("moin.common.loading")}
+        </div>
+      ) : initialError ? (
+        <div className="flex flex-col items-center justify-center gap-3 rounded-lg border px-4 py-12 text-center">
+          <TriangleAlert aria-hidden className="size-6" />
+          <p className="font-medium">{t("moin.common.loadFailedTitle")}</p>
+          <p role="alert" className="text-muted-foreground max-w-md text-sm break-words">
+            {error ? t(error) : null}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            autoFocus
+            disabled={loading}
+            onClick={() => void reload()}
+          >
+            <RefreshCw aria-hidden className={loading ? "animate-spin" : ""} />
+            {t("moin.common.retry")}
+          </Button>
         </div>
       ) : tasks.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-4 py-12 text-center">
-          <Download className="text-muted-foreground size-8" />
+          <Download aria-hidden className="text-muted-foreground size-8" />
           <p className="font-medium">{t("moin.common.empty")}</p>
           <p className="text-muted-foreground text-sm">{t("moin.common.emptyHint")}</p>
-          <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
+          <Button type="button" size="sm" autoFocus onClick={() => setAddOpen(true)}>
             <Plus />
             {t("moin.add.submit")}
           </Button>
         </div>
       ) : visible.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-4 py-12 text-center">
-          <Download className="text-muted-foreground size-8" />
+          <Download aria-hidden className="text-muted-foreground size-8" />
           <p className="font-medium">{t("moin.filter.noMatches")}</p>
           <p className="text-muted-foreground text-sm">{t("moin.filter.noMatchesHint")}</p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {isFilterActive(filters) && (
-              <Button type="button" size="sm" variant="outline" onClick={clearFilters}>
-                {t("moin.common.clearFilters")}
-              </Button>
-            )}
-            <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
-              <Plus />
-              {t("moin.add.submit")}
+          {isFilterActive(filters) && (
+            <Button type="button" size="sm" variant="outline" onClick={clearFilters}>
+              {t("moin.common.clearFilters")}
             </Button>
-          </div>
+          )}
         </div>
       ) : (
         <TaskList
@@ -399,6 +517,8 @@ export default function DownloadsTab({
           onToggleSelectAll={toggleSelectAll}
           onToggleExpand={toggleExpand}
           handlers={handlers}
+          focusTargetId={focusTargetId}
+          onFocusHandled={() => setFocusTargetId(null)}
         />
       )}
 
@@ -448,11 +568,12 @@ export default function DownloadsTab({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={savingCategory}>
+            <AlertDialogCancel autoFocus disabled={savingCategory}>
               {t("moin.common.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={savingCategory}
+              className={buttonVariants({ variant: "destructive" })}
               onClick={() => void confirmCategoryDelete()}
             >
               {t("moin.common.delete")}
@@ -464,33 +585,38 @@ export default function DownloadsTab({
       <AlertDialog
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) setPending(null);
+          if (!open && !pendingBusy) {
+            setPending(null);
+            setPendingError(null);
+          }
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{pending ? t(pending.titleKey) : null}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {pending?.count !== undefined && (
-                <span className="block">{t("moin.task.count", { count: pending.count })}</span>
-              )}
-              {pending?.descriptionKey ? t(pending.descriptionKey) : null}
-            </AlertDialogDescription>
+            <AlertDialogTitle>{pending?.title ?? ""}</AlertDialogTitle>
+            <AlertDialogDescription>{pending?.description}</AlertDialogDescription>
           </AlertDialogHeader>
+          {pendingError && (
+            <p role="alert" className="text-foreground flex items-start gap-1.5 text-sm">
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <span className="min-w-0 break-words">{pendingError}</span>
+            </p>
+          )}
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("moin.common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className={
-                pending?.destructive ? buttonVariants({ variant: "destructive" }) : undefined
-              }
-              onClick={() => {
-                const run = pending?.run;
-                setPending(null);
-                if (run) void run();
-              }}
+            <AlertDialogCancel autoFocus disabled={pendingBusy}>
+              {t("moin.common.cancel")}
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant={pending?.destructive ? "destructive" : "default"}
+              disabled={pendingBusy}
+              aria-busy={pendingBusy}
+              className="focus-visible:outline-foreground focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+              onClick={() => void confirmPending()}
             >
-              {t("moin.common.confirm")}
-            </AlertDialogAction>
+              {pendingBusy && <LoaderCircle aria-hidden className="animate-spin" />}
+              {pending?.confirmLabel}
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

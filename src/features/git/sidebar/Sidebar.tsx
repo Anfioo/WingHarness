@@ -47,7 +47,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -660,7 +660,11 @@ export function Sidebar() {
         tabIndex={0}
         onClick={() => openWorktree(wt)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") openWorktree(wt);
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openWorktree(wt);
+          }
         }}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -700,7 +704,7 @@ export function Sidebar() {
             )}
             {wt.isMissing ? (
               <AlertTriangle
-                className="text-destructive size-3 shrink-0"
+                className="size-3 shrink-0 text-red-600 dark:text-red-400"
                 aria-label={t("gitRepo.sidebar.worktreeRow.missingAria")}
               />
             ) : dirty ? (

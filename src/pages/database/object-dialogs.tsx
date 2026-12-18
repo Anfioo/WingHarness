@@ -23,7 +23,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -731,7 +731,9 @@ function ModifyTableDialog({
             {t("database.tree.loading")}
           </>
         ) : (
-          <span className="text-destructive">{state.message}</span>
+          <span role="alert" className="text-foreground">
+            {state.message}
+          </span>
         )}
       </div>
       <div className="flex justify-end">

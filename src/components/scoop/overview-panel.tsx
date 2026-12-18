@@ -151,7 +151,7 @@ export function ScoopOverviewPanel({ page }: { page: ScoopPageController }) {
                   type="button"
                   onClick={() => page.openPackageDetail(app.name, app.bucket, app.global)}
                   title={t("scoop.overview.openDetail", { app: app.name })}
-                  className="hover:bg-muted/60 focus-visible:ring-ring min-w-0 flex-1 rounded-md text-start focus-visible:ring-2 focus-visible:outline-none"
+                  className="hover:bg-muted/60 focus-visible:outline-foreground min-w-0 flex-1 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{app.name}</span>
@@ -180,7 +180,10 @@ export function ScoopOverviewPanel({ page }: { page: ScoopPageController }) {
                     )}
                   </div>
                   {app.description && (
-                    <p className="text-muted-foreground mt-0.5 line-clamp-1 text-xs">
+                    <p
+                      className="text-muted-foreground mt-0.5 line-clamp-1 text-xs"
+                      title={app.description}
+                    >
                       {app.description}
                     </p>
                   )}
@@ -258,7 +261,7 @@ function UninstallButton({
           disabled={disabled}
           title={t("scoop.overview.uninstallTitle", { app: app.name })}
           aria-label={t("scoop.overview.uninstallTitle", { app: app.name })}
-          className="hover:bg-destructive/10 hover:text-destructive"
+          className="hover:bg-destructive/10 hover:text-red-600 dark:hover:text-red-400"
         >
           <Trash2 />
         </Button>

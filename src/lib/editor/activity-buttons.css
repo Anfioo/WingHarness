@@ -1,0 +1,26 @@
+/*
+ * Active state for the activity-bar buttons this app contributes. The colours
+ * are complete CSS variables, never HSL channel triples.
+ */
+.cl-activity-item[data-app-active] {
+  color: var(--foreground) !important;
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+/* Focus is drawn separately so it is never mistaken for the active view. */
+.cl-activity-item[data-app-active]:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .cl-activity-item[data-app-active] {
+    box-shadow: none;
+    border-left: 2px solid Highlight;
+  }
+
+  .cl-activity-item[data-app-active]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

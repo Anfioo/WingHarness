@@ -129,7 +129,7 @@ export function DiffTab({ repo, target }: { repo: string | null; target: DiffTab
           </div>
         ) : error ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-6">
-            <p className="text-destructive max-w-md text-center text-sm [overflow-wrap:anywhere]">
+            <p className="text-foreground max-w-md text-center text-sm [overflow-wrap:anywhere]">
               {t("gitRepo.diff.panel.loadError", { message: error })}
             </p>
             <Button variant="ghost" size="sm" onClick={() => setRevision((value) => value + 1)}>

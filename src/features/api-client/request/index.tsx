@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileSearch, Loader2, Plus, Save, Send, X } from "lucide-react";
+import { AlertTriangle, FileSearch, Loader2, Plus, RotateCcw, Save, Send, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { EmptyPane } from "@/components/api-client/empty-pane";
 import { KeyValueTable } from "@/components/api-client/key-value-table";
@@ -39,7 +39,9 @@ export function RequestPane() {
   const activeEnvironmentId = useApiClient((state) => state.activeEnvironmentId);
   const dirty = useApiClient((state) => state.dirty);
   const saveLoading = useApiClient((state) => state.saveLoading);
+  const saveError = useApiClient((state) => state.saveError);
   const sending = useApiClient((state) => state.sendState.status === "sending");
+  const sendOrigin = useApiClient((state) => state.sendOrigin);
   const updateRequest = useApiClient((state) => state.updateRequest);
   const saveWorkspace = useApiClient((state) => state.saveWorkspace);
   const send = useApiClient((state) => state.send);
@@ -128,6 +130,13 @@ export function RequestPane() {
     void send();
   };
 
+  const cancelLabel = sendOrigin
+    ? t("cancelTarget", {
+        method: sendOrigin.method.trim().toUpperCase() || "—",
+        name: sendOrigin.requestName,
+      })
+    : tCommon("actions.cancel");
+
   return (
     <div
       className="flex h-full min-h-0 flex-col"
@@ -139,7 +148,9 @@ export function RequestPane() {
       }}
     >
       <div className="border-border flex h-9 shrink-0 items-center gap-2 border-b px-3">
-        <span className="truncate text-xs font-medium">{draft ? draft.name : t("title")}</span>
+        <span className="min-w-0 truncate text-xs font-medium">
+          {draft ? draft.name : t("title")}
+        </span>
         {dirty ? (
           <span className="flex shrink-0 items-center gap-1 text-[11px] text-amber-600 dark:text-amber-500">
             <span aria-hidden className="size-1.5 rounded-full bg-current" />
@@ -168,6 +179,25 @@ export function RequestPane() {
         </div>
       </div>
 
+      {saveError ? (
+        <div className="border-border text-foreground flex shrink-0 items-start gap-2 border-b px-3 py-1.5 text-[11px]">
+          <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 break-words">
+            {t("save.failed")} {saveError}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="shrink-0"
+            onClick={() => void saveWorkspace()}
+          >
+            <RotateCcw />
+            {tCommon("actions.retry")}
+          </Button>
+        </div>
+      ) : null}
+
       {draft === null ? (
         <EmptyPane
           icon={<FileSearch className="size-5" />}
@@ -177,70 +207,79 @@ export function RequestPane() {
         />
       ) : (
         <>
-          <div className="border-border flex shrink-0 items-start gap-2 border-b px-3 py-2">
-            <MethodSelect
-              value={draft.method}
-              invalid={Boolean(methodError) && showErrors}
-              onChange={(method) => updateRequest({ method })}
-            />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <Input
-                value={urlValue}
-                spellCheck={false}
-                autoComplete="off"
-                placeholder={t("urlPlaceholder")}
-                aria-label={tCommon("labels.url")}
-                aria-invalid={(Boolean(urlError) && showErrors) || undefined}
-                className="h-9 text-xs"
-                onChange={(event) => onUrlChange(event.target.value)}
-                onBlur={onUrlBlur}
-              />
-              {showErrors && errorMessage ? (
-                <p className="text-destructive text-[11px]">{tRoot(errorMessage)}</p>
-              ) : urlHint ? (
-                <p
-                  className={
-                    urlHint.tone === "warn"
-                      ? "truncate text-[11px] text-amber-600 dark:text-amber-500"
-                      : "text-muted-foreground truncate text-[11px]"
-                  }
-                  title={urlHint.tone === "warn" ? undefined : resolvedUrl}
-                >
-                  {urlHint.text}
-                </p>
-              ) : null}
+          <div className="border-border @container shrink-0 border-b px-3 py-2">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2">
+              <div className="col-start-1 row-start-1">
+                <MethodSelect
+                  value={draft.method}
+                  invalid={Boolean(methodError) && showErrors}
+                  onChange={(method) => updateRequest({ method })}
+                />
+              </div>
+              <div className="col-span-3 col-start-1 row-start-2 flex min-w-0 flex-col gap-1 @[34rem]:col-span-1 @[34rem]:col-start-2 @[34rem]:row-start-1">
+                <Input
+                  value={urlValue}
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder={t("urlPlaceholder")}
+                  aria-label={tCommon("labels.url")}
+                  aria-invalid={(Boolean(urlError) && showErrors) || undefined}
+                  className="h-9 text-xs"
+                  onChange={(event) => onUrlChange(event.target.value)}
+                  onBlur={onUrlBlur}
+                />
+                {showErrors && errorMessage ? (
+                  <p className="text-foreground text-xs break-words">{tRoot(errorMessage)}</p>
+                ) : urlHint ? (
+                  <p
+                    className={
+                      urlHint.tone === "warn"
+                        ? "truncate text-[11px] text-amber-600 dark:text-amber-500"
+                        : "text-muted-foreground truncate text-[11px]"
+                    }
+                    title={urlHint.tone === "warn" ? undefined : resolvedUrl}
+                  >
+                    {urlHint.text}
+                  </p>
+                ) : null}
+              </div>
+              <div className="col-start-3 row-start-1">
+                {sending ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-9 shrink-0"
+                    title={cancelLabel}
+                    onClick={() => void cancel()}
+                  >
+                    <X />
+                    <span className="max-w-28 truncate">{cancelLabel}</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    className="h-9 shrink-0"
+                    title={t("sendShortcut")}
+                    onClick={onSend}
+                  >
+                    <Send />
+                    {t("send")}
+                  </Button>
+                )}
+              </div>
             </div>
-            {sending ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="h-9 shrink-0"
-                onClick={() => void cancel()}
-              >
-                <X />
-                {tCommon("actions.cancel")}
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                className="h-9 shrink-0"
-                title={t("sendShortcut")}
-                onClick={onSend}
-              >
-                <Send />
-                {t("send")}
-              </Button>
-            )}
           </div>
 
           <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
-            <TabsList className="mx-3 mt-2 h-8 w-fit shrink-0">
-              <TabsTrigger value="params">{tCommon("labels.params")}</TabsTrigger>
-              <TabsTrigger value="headers">{tCommon("labels.headers")}</TabsTrigger>
-              <TabsTrigger value="body">{tCommon("labels.body")}</TabsTrigger>
-              <TabsTrigger value="auth">{tCommon("labels.auth")}</TabsTrigger>
-              <TabsTrigger value="variables">{tCommon("labels.variables")}</TabsTrigger>
-            </TabsList>
+            <div className="mx-2.5 mt-1.5 min-w-0 shrink-0 overflow-x-auto p-0.5">
+              <TabsList className="h-8 w-max">
+                <TabsTrigger value="params">{tCommon("labels.params")}</TabsTrigger>
+                <TabsTrigger value="headers">{tCommon("labels.headers")}</TabsTrigger>
+                <TabsTrigger value="body">{tCommon("labels.body")}</TabsTrigger>
+                <TabsTrigger value="auth">{tCommon("labels.auth")}</TabsTrigger>
+                <TabsTrigger value="variables">{tCommon("labels.variables")}</TabsTrigger>
+              </TabsList>
+            </div>
 
             <TabsContent value="params" className="mt-2 min-h-0 flex-1 overflow-auto px-3 pb-3">
               <KeyValueTable rows={draft.params} onChange={onParamsChange} />

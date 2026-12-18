@@ -57,7 +57,7 @@ interface AccountGroup {
  * and a row carries the provider mark, its unread count, a hover refresh action
  * and the connection dot. A right-click offers refresh, edit and delete.
  */
-export default function AccountRail() {
+export default function AccountRail({ onSelected }: { onSelected: () => void }) {
   const page = useOneMailPageContext();
   const { t } = useAppTranslation();
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
@@ -80,6 +80,11 @@ export default function AccountRail() {
       return next;
     });
   }, [page.accounts, page.selectedAccountId]);
+
+  const selectAccount = (id: number | null) => {
+    if (id !== page.selectedAccountId) page.selectAccount(id);
+    onSelected();
+  };
 
   const toggleGroup = (key: string) => {
     setCollapsedGroups((current) => {
@@ -118,13 +123,13 @@ export default function AccountRail() {
           <div className="flex flex-col gap-0.5">
             {hasAccounts && (
               <section className="mb-1">
-                <div className="text-muted-foreground/80 px-2 pt-1 pb-1 text-[11px] font-semibold">
+                <div className="text-foreground px-2 pt-1 pb-1 text-xs font-medium">
                   {t("oneMail.accounts.allEmail")}
                 </div>
                 <AllAccountsRow
                   unread={totalUnread}
                   selected={page.selectedAccountId === null}
-                  onSelect={() => page.selectAccount(null)}
+                  onSelect={() => selectAccount(null)}
                 />
               </section>
             )}
@@ -136,14 +141,17 @@ export default function AccountRail() {
                   <section key={group.key}>
                     <button
                       type="button"
-                      className="text-muted-foreground/80 focus-visible:ring-ring flex h-7 w-full items-center gap-1 rounded-md px-1.5 text-left text-[11px] font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                      aria-expanded={!collapsed}
+                      className="text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-foreground flex h-7 w-full items-center gap-1 rounded-md px-1.5 text-left text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-2"
                       onClick={() => toggleGroup(group.key)}
                     >
                       <ChevronRight
                         className={cn("size-3.5 transition-transform", !collapsed && "rotate-90")}
                         aria-hidden
                       />
-                      <span className="min-w-0 flex-1 truncate">{group.label}</span>
+                      <span className="min-w-0 flex-1 truncate" title={group.label}>
+                        {group.label}
+                      </span>
                     </button>
                     {!collapsed && (
                       <div className="flex flex-col gap-0.5">
@@ -156,7 +164,7 @@ export default function AccountRail() {
                               account.status === "syncing" ||
                               (page.syncing && page.syncProgress?.accountId === account.accountId)
                             }
-                            onSelect={() => page.selectAccount(account.accountId)}
+                            onSelect={() => selectAccount(account.accountId)}
                             onRefresh={() => void syncAccount(account.accountId)}
                             onEdit={() => page.accountDialog.openEdit(account)}
                             onRemove={() => setRemoving(account)}
@@ -311,11 +319,13 @@ function AccountRow({
         onClick={onSelect}
         aria-pressed={selected}
         title={account.email}
-        className="grid min-w-0 grid-cols-[24px_minmax(0,1fr)] items-center gap-1 text-left outline-none"
+        className="focus-visible:outline-foreground grid min-w-0 grid-cols-[24px_minmax(0,1fr)] items-center gap-1 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
         <ProviderIcon providerKey={account.providerKey} address={account.email} />
         <span className="min-w-0 truncate">
-          <span className="block truncate font-medium">{account.accountLabel}</span>
+          <span className="block truncate font-medium" title={account.accountLabel}>
+            {account.accountLabel}
+          </span>
         </span>
       </button>
       <span className="flex min-w-5 items-center justify-end gap-1">
@@ -327,7 +337,7 @@ function AccountRow({
           aria-label={t("oneMail.accounts.syncNow")}
           title={t("oneMail.accounts.syncNow")}
           className={cn(
-            "text-muted-foreground hover:text-foreground focus-visible:ring-ring hidden size-5 items-center justify-center rounded-md outline-none group-hover:inline-flex focus-visible:inline-flex focus-visible:ring-2",
+            "text-muted-foreground hover:text-foreground focus-visible:outline-foreground hidden size-6 items-center justify-center rounded-md outline-none group-hover:inline-flex focus-visible:inline-flex focus-visible:outline-2 focus-visible:-outline-offset-2",
             spinning && "inline-flex"
           )}
           onClick={(event) => {

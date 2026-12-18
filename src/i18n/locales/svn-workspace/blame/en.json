@@ -12,9 +12,11 @@
   "emptyHint": "This file has no lines to show.",
   "copyPath": "Copy path",
   "reveal": "Reveal in File Explorer",
-  "copyRevision": "Copy revision",
+  "copyRevisionOf": "Copy revision r{{revision}}",
   "copyAuthor": "Copy author",
   "openDiff": "View this revision's diff",
+  "viewFullLine": "View full line",
+  "fullLineTitle": "Line {{line}} · r{{revision}}",
   "toast": {
     "pathCopied": "Path copied",
     "revisionCopied": "Revision copied",

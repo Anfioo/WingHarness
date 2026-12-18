@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ExternalLink, Link2 } from "lucide-react";
+import { ExternalLink, Link2, TriangleAlert } from "lucide-react";
 import { openPath } from "@/commands";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -90,14 +90,10 @@ export function ArchiveIntegrationSection() {
         {ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(" ")}
       </p>
 
-      {error && (
-        <p className="text-destructive text-xs" role="alert">
-          {t(error)}
-        </p>
-      )}
-      {!error && backendError && (
-        <p className="text-destructive text-xs" role="alert">
-          {t("archive.errors.io")}
+      {(error || backendError) && (
+        <p className="text-foreground flex items-start gap-1.5 text-xs" role="alert">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{t(error ?? "archive.errors.io")}</span>
         </p>
       )}
 

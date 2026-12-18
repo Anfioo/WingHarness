@@ -25,7 +25,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -207,173 +207,207 @@ export function PublishDialog({
     }
   };
 
+  const busy = publishing || pushBusy;
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && busy) return;
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent
+        showCloseButton={!busy}
+        onEscapeKeyDown={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onInteractOutside={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-2xl"
+      >
+        <DialogHeader className="shrink-0">
           <DialogTitle>
             {t("agent-sync.publish.title")} · {asset.name || asset.id}
           </DialogTitle>
           <DialogDescription>{t("agent-sync.publish.description")}</DialogDescription>
         </DialogHeader>
 
-        {outcome === null && (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="agent-sync-publish-subject">
-                  {t("agent-sync.publish.subject")}
-                </Label>
-                <Input
-                  id="agent-sync-publish-subject"
-                  value={subject}
-                  placeholder={t("agent-sync.publish.subjectPlaceholder")}
-                  onChange={(event) => setSubject(event.target.value)}
-                  disabled={publishing}
-                />
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+          {outcome === null && (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="agent-sync-publish-subject">
+                    {t("agent-sync.publish.subject")}
+                  </Label>
+                  <Input
+                    id="agent-sync-publish-subject"
+                    value={subject}
+                    placeholder={t("agent-sync.publish.subjectPlaceholder")}
+                    onChange={(event) => setSubject(event.target.value)}
+                    disabled={publishing}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="agent-sync-publish-bump">{t("agent-sync.publish.bump")}</Label>
+                  <Select
+                    value={bump}
+                    onValueChange={(value) => setBump(value as Bump)}
+                    disabled={publishing || isPendingRetry}
+                  >
+                    <SelectTrigger id="agent-sync-publish-bump" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {BUMPS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {t(option.labelKey)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="agent-sync-publish-bump">{t("agent-sync.publish.bump")}</Label>
-                <Select
-                  value={bump}
-                  onValueChange={(value) => setBump(value as Bump)}
-                  disabled={publishing || isPendingRetry}
-                >
-                  <SelectTrigger id="agent-sync-publish-bump" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {BUMPS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {t(option.labelKey)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
 
-            <div className="grid gap-1.5 text-xs sm:grid-cols-2">
-              <div>
-                <span className="text-muted-foreground">
-                  {t("agent-sync.publish.currentVersion")}
-                </span>
-                <span className="ml-2 font-mono">{asset.version}</span>
+              <div className="grid gap-1.5 text-xs sm:grid-cols-2">
+                <div>
+                  <span className="text-muted-foreground">
+                    {t("agent-sync.publish.currentVersion")}
+                  </span>
+                  <span className="ml-2 font-mono">{asset.version}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">
+                    {t("agent-sync.publish.nextVersion")}
+                  </span>
+                  <span className="ml-2 font-mono">{previewVersion}</span>
+                </div>
               </div>
-              <div>
-                <span className="text-muted-foreground">{t("agent-sync.publish.nextVersion")}</span>
-                <span className="ml-2 font-mono">{previewVersion}</span>
-              </div>
-            </div>
 
-            {isPendingRetry && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
-                {t("agent-sync.publish.pendingRetryHint")}
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleCheck()}
-                disabled={checking || publishing}
-              >
-                <ShieldCheck />
-                {checking ? t("agent-sync.publish.checking") : t("agent-sync.publish.check")}
-              </Button>
-              {report !== null && blockedCount === 0 && (
-                <span className="text-xs text-emerald-700 dark:text-emerald-400">
-                  {t("agent-sync.publish.checked")}
-                </span>
+              {isPendingRetry && (
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  {t("agent-sync.publish.pendingRetryHint")}
+                </p>
               )}
-            </div>
 
-            {checkError !== null && (
-              <p className="text-destructive text-xs">{t(agentSyncErrorKey(checkError))}</p>
-            )}
-
-            {report !== null && <CheckReportView report={report} />}
-
-            {blockedCount > 0 && (
-              <div className="border-destructive/40 bg-destructive/5 text-destructive flex items-start gap-2 rounded-lg border px-3 py-2 text-xs">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                <span>{t("agent-sync.publish.blockedHint")}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleCheck()}
+                  disabled={checking || publishing}
+                >
+                  <ShieldCheck />
+                  {checking ? t("agent-sync.publish.checking") : t("agent-sync.publish.check")}
+                </Button>
+                {report !== null && blockedCount === 0 && (
+                  <span className="text-xs text-emerald-700 dark:text-emerald-400">
+                    {t("agent-sync.publish.checked")}
+                  </span>
+                )}
               </div>
-            )}
 
-            {warningCount > 0 && (
+              {checkError !== null && (
+                <p className="text-foreground flex items-start gap-1.5 text-xs break-words">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                  <span className="min-w-0 flex-1">{t(agentSyncErrorKey(checkError))}</span>
+                </p>
+              )}
+
+              {report !== null && <CheckReportView report={report} />}
+
+              {blockedCount > 0 && (
+                <div className="border-destructive/40 bg-destructive/5 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+                  <span className="text-foreground min-w-0 flex-1 break-words">
+                    {t("agent-sync.publish.blockedHint")}
+                  </span>
+                </div>
+              )}
+
+              {warningCount > 0 && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Switch
+                    id="agent-sync-publish-warnings"
+                    checked={confirmWarnings}
+                    onCheckedChange={setConfirmWarnings}
+                    disabled={publishing}
+                  />
+                  <Label htmlFor="agent-sync-publish-warnings">
+                    {t("agent-sync.publish.warningsConfirm")}
+                  </Label>
+                </div>
+              )}
+
               <div className="flex items-center gap-2 text-sm">
                 <Switch
-                  id="agent-sync-publish-warnings"
-                  checked={confirmWarnings}
-                  onCheckedChange={setConfirmWarnings}
+                  id="agent-sync-publish-secrets"
+                  checked={allowSecrets}
+                  onCheckedChange={setAllowSecrets}
                   disabled={publishing}
                 />
-                <Label htmlFor="agent-sync-publish-warnings">
-                  {t("agent-sync.publish.warningsConfirm")}
+                <Label htmlFor="agent-sync-publish-secrets">
+                  {t("agent-sync.publish.allowSecrets")}
                 </Label>
               </div>
-            )}
 
-            <div className="flex items-center gap-2 text-sm">
-              <Switch
-                id="agent-sync-publish-secrets"
-                checked={allowSecrets}
-                onCheckedChange={setAllowSecrets}
-                disabled={publishing}
-              />
-              <Label htmlFor="agent-sync-publish-secrets">
-                {t("agent-sync.publish.allowSecrets")}
-              </Label>
+              {publishError !== null && (
+                <p className="text-foreground flex items-start gap-1.5 text-xs break-words">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                  <span className="min-w-0 flex-1">{t(agentSyncErrorKey(publishError))}</span>
+                </p>
+              )}
+            </>
+          )}
+
+          {outcome !== null && (
+            <div className="space-y-2 rounded-lg border px-3 py-2 text-sm">
+              <p className="font-medium">{t("agent-sync.publish.outcome")}</p>
+              {outcome.pending && (
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  {t("agent-sync.publish.pending")}
+                </p>
+              )}
+              {!outcome.pending && (
+                <p className="text-muted-foreground text-xs">{t("agent-sync.publish.localOnly")}</p>
+              )}
+              <dl className="grid gap-1 text-xs sm:grid-cols-2">
+                <div>
+                  <dt className="text-muted-foreground">
+                    {t("agent-sync.assets.columns.version")}
+                  </dt>
+                  <dd className="font-mono">{outcome.version}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t("agent-sync.publish.metaCommit")}</dt>
+                  <dd className="font-mono">{outcome.metaCommit.slice(0, 7)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t("agent-sync.publish.assetCommit")}</dt>
+                  <dd className="font-mono">
+                    {outcome.assetCommit === null
+                      ? t("agent-sync.repo.none")
+                      : outcome.assetCommit.slice(0, 7)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t("agent-sync.publish.pushState")}</dt>
+                  <dd>{t("agent-sync.publish.localOnly")}</dd>
+                </div>
+              </dl>
+              {publishError !== null && (
+                <p className="text-foreground flex items-start gap-1.5 text-xs break-words">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                  <span className="min-w-0 flex-1">{t(agentSyncErrorKey(publishError))}</span>
+                </p>
+              )}
             </div>
+          )}
+        </div>
 
-            {publishError !== null && (
-              <p className="text-destructive text-xs">{t(agentSyncErrorKey(publishError))}</p>
-            )}
-          </>
-        )}
-
-        {outcome !== null && (
-          <div className="space-y-2 rounded-lg border px-3 py-2 text-sm">
-            <p className="font-medium">{t("agent-sync.publish.outcome")}</p>
-            {outcome.pending && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
-                {t("agent-sync.publish.pending")}
-              </p>
-            )}
-            {!outcome.pending && (
-              <p className="text-muted-foreground text-xs">{t("agent-sync.publish.localOnly")}</p>
-            )}
-            <dl className="grid gap-1 text-xs sm:grid-cols-2">
-              <div>
-                <dt className="text-muted-foreground">{t("agent-sync.assets.columns.version")}</dt>
-                <dd className="font-mono">{outcome.version}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("agent-sync.publish.metaCommit")}</dt>
-                <dd className="font-mono">{outcome.metaCommit.slice(0, 7)}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("agent-sync.publish.assetCommit")}</dt>
-                <dd className="font-mono">
-                  {outcome.assetCommit === null
-                    ? t("agent-sync.repo.none")
-                    : outcome.assetCommit.slice(0, 7)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("agent-sync.publish.pushState")}</dt>
-                <dd>{t("agent-sync.publish.localOnly")}</dd>
-              </div>
-            </dl>
-            {publishError !== null && (
-              <p className="text-destructive text-xs">{t(agentSyncErrorKey(publishError))}</p>
-            )}
-          </div>
-        )}
-
-        <DialogFooter>
+        <DialogFooter className="shrink-0 flex-wrap">
           {outcome === null ? (
             <>
               <Button variant="outline" onClick={() => onOpenChange(false)} disabled={publishing}>
@@ -400,7 +434,7 @@ export function PublishDialog({
                   {pushBusy ? t("agent-sync.repo.pushing") : t("agent-sync.publish.retryPush")}
                 </Button>
               )}
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
+              <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
                 {t("agent-sync.common.close")}
               </Button>
             </>

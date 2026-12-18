@@ -8,13 +8,14 @@ type CopyButtonProps = {
   value: string;
   /** Screen-reader label; defaults to the generic copy label. */
   label?: string;
+  className?: string;
 };
 
 /**
  * Copies one path or command. The icon flips to a check on success; a failure
  * toasts because the clipboard can be unavailable in a webview context.
  */
-export function CopyButton({ value, label }: CopyButtonProps) {
+export function CopyButton({ value, label, className }: CopyButtonProps) {
   const { t } = useAppTranslation();
   const [copied, setCopied] = useState(false);
 
@@ -35,6 +36,7 @@ export function CopyButton({ value, label }: CopyButtonProps) {
       type="button"
       variant="ghost"
       size="icon-xs"
+      className={className}
       aria-label={description}
       title={description}
       onClick={() => void copy()}

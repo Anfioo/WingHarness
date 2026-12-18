@@ -32,6 +32,38 @@ function idleSend(): SendState {
   return { status: "idle", response: null, errorMessage: null, startedAt: null };
 }
 
+/**
+ * Provenance of one send: which request, at which draft/environment version,
+ * produced the current `sendState`. Contains no request content, only ids,
+ * names and counters, so a stale response is never attributed to another draft.
+ */
+export interface SendOrigin {
+  requestId: string;
+  requestName: string;
+  method: string;
+  environmentId: string | null;
+  environmentName: string | null;
+  draftVersion: number;
+  environmentVersion: number;
+}
+
+/** Whether `origin` still describes the draft and environment shown now. */
+export function isSendOriginCurrent(
+  origin: SendOrigin | null,
+  draft: RequestDef | null,
+  draftVersions: Record<string, number>,
+  activeEnvironment: Environment | null,
+  environmentVersion: number
+): boolean {
+  if (!origin || !draft) return false;
+  return (
+    draft.id === origin.requestId &&
+    (draftVersions[draft.id] ?? 0) === origin.draftVersion &&
+    (activeEnvironment?.id ?? null) === origin.environmentId &&
+    environmentVersion === origin.environmentVersion
+  );
+}
+
 /** The environment variables resolve against: the active one, else the first. */
 export function pickEnvironment(
   tree: WorkspaceTree | null,
@@ -251,7 +283,9 @@ interface ApiClientState {
   revision: number;
   dirty: boolean;
   openLoading: boolean;
+  openError: string | null;
   saveLoading: boolean;
+  saveError: string | null;
 
   /** The request selected in the collection tree, plus its working copy. */
   selectedRequestId: string | null;
@@ -259,10 +293,14 @@ interface ApiClientState {
 
   /** The environment variables resolve against; `null` means the first one. */
   activeEnvironmentId: string | null;
+  /** Per-request edit counters and a counter for environment changes. */
+  draftVersions: Record<string, number>;
+  environmentVersion: number;
 
   /** Lifecycle of the current send, and the id of the request that is in flight. */
   sendState: SendState;
   activeRequestId: string | null;
+  sendOrigin: SendOrigin | null;
 
   loadWorkspaces: () => Promise<void>;
   createWorkspace: (name: string) => Promise<WorkspaceMeta>;
@@ -312,14 +350,19 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
   revision: 0,
   dirty: false,
   openLoading: false,
+  openError: null,
   saveLoading: false,
+  saveError: null,
 
   selectedRequestId: null,
   draft: null,
   activeEnvironmentId: null,
+  draftVersions: {},
+  environmentVersion: 0,
 
   sendState: idleSend(),
   activeRequestId: null,
+  sendOrigin: null,
 
   loadWorkspaces: async () => {
     set({ listLoading: true, listError: null });
@@ -355,18 +398,22 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
         tree: null,
         revision: 0,
         dirty: false,
+        saveError: null,
         selectedRequestId: null,
         draft: null,
         activeEnvironmentId: null,
+        draftVersions: {},
+        environmentVersion: 0,
         sendState: idleSend(),
         activeRequestId: null,
+        sendOrigin: null,
       });
     }
     await get().loadWorkspaces();
   },
 
   openWorkspace: async (id) => {
-    set({ openLoading: true, listError: null });
+    set({ openLoading: true, openError: null });
     try {
       const tree = await apiWorkspaceLoad(id);
       set({
@@ -374,14 +421,19 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
         revision: tree.revision,
         dirty: false,
         openLoading: false,
+        openError: null,
+        saveError: null,
         selectedRequestId: null,
         draft: null,
         activeEnvironmentId: tree.environments[0]?.id ?? null,
+        draftVersions: {},
+        environmentVersion: 0,
         sendState: idleSend(),
         activeRequestId: null,
+        sendOrigin: null,
       });
     } catch (error) {
-      set({ openLoading: false, listError: messageOf(error) });
+      set({ openLoading: false, openError: messageOf(error) });
       throw error;
     }
   },
@@ -391,30 +443,41 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
       tree: null,
       revision: 0,
       dirty: false,
+      openError: null,
+      saveError: null,
       selectedRequestId: null,
       draft: null,
       activeEnvironmentId: null,
+      draftVersions: {},
+      environmentVersion: 0,
       sendState: idleSend(),
       activeRequestId: null,
+      sendOrigin: null,
     });
   },
 
   saveWorkspace: async () => {
     const { tree, revision } = get();
     if (!tree) return;
-    set({ saveLoading: true });
+    set({ saveLoading: true, saveError: null });
+    let saved: number;
     try {
-      const { revision: saved } = await apiWorkspaceSave(tree.id, tree, revision);
-      set((state) => ({
-        revision: saved,
-        dirty: false,
-        saveLoading: false,
-        tree: state.tree ? { ...state.tree, revision: saved } : state.tree,
-      }));
-      await get().loadWorkspaces();
+      ({ revision: saved } = await apiWorkspaceSave(tree.id, tree, revision));
     } catch (error) {
-      set({ saveLoading: false, listError: messageOf(error) });
-      throw error;
+      set({ saveLoading: false, saveError: messageOf(error) });
+      return;
+    }
+    set((state) => ({
+      revision: saved,
+      dirty: false,
+      saveLoading: false,
+      saveError: null,
+      tree: state.tree ? { ...state.tree, revision: saved } : state.tree,
+    }));
+    try {
+      await get().loadWorkspaces();
+    } catch {
+      // The save succeeded; loadWorkspaces already recorded the refresh error.
     }
   },
 
@@ -435,6 +498,10 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
     set((state) => ({
       draft: next,
       dirty: true,
+      draftVersions: {
+        ...state.draftVersions,
+        [next.id]: (state.draftVersions[next.id] ?? 0) + 1,
+      },
       tree: state.tree
         ? {
             ...state.tree,
@@ -518,7 +585,11 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
   },
 
   setActiveEnvironment: (id) => {
-    set({ activeEnvironmentId: id });
+    set((state) =>
+      state.activeEnvironmentId === id
+        ? {}
+        : { activeEnvironmentId: id, environmentVersion: state.environmentVersion + 1 }
+    );
   },
 
   saveEnvironment: (environment) => {
@@ -531,7 +602,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
       return {
         tree: { ...state.tree, environments },
         dirty: true,
-        activeEnvironmentId: state.activeEnvironmentId ?? environment.id,
+        environmentVersion: state.environmentVersion + 1,
       };
     });
   },
@@ -543,6 +614,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
       return {
         tree: { ...state.tree, environments },
         dirty: true,
+        environmentVersion: state.environmentVersion + 1,
         activeEnvironmentId:
           state.activeEnvironmentId === id
             ? (environments[0]?.id ?? null)
@@ -565,17 +637,29 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
   },
 
   send: async () => {
-    const { draft, sendState, tree, activeEnvironmentId } = get();
+    const { draft, sendState, tree, activeEnvironmentId, draftVersions, environmentVersion } =
+      get();
     if (!draft || sendState.status === "sending") return;
 
     // Resolve first: templates and a relative URL are only meaningful with the
     // active environment's variables, and a half-resolved URL must never reach
     // the engine (it would percent-encode the leftover braces).
-    const resolved = resolveRequest(draft, pickEnvironment(tree, activeEnvironmentId));
+    const environment = pickEnvironment(tree, activeEnvironmentId);
+    const origin: SendOrigin = {
+      requestId: draft.id,
+      requestName: draft.name,
+      method: draft.method,
+      environmentId: environment?.id ?? null,
+      environmentName: environment?.name ?? null,
+      draftVersion: draftVersions[draft.id] ?? 0,
+      environmentVersion,
+    };
+    const resolved = resolveRequest(draft, environment);
     const startedAt = Date.now();
     if (resolved.problem || resolved.missing.length > 0) {
       set({
         activeRequestId: null,
+        sendOrigin: origin,
         sendState: {
           status: "error",
           response: null,
@@ -590,6 +674,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
     const request: SendRequest = { ...resolved.payload, requestId };
     set({
       activeRequestId: requestId,
+      sendOrigin: origin,
       sendState: { status: "sending", response: null, errorMessage: null, startedAt },
     });
     try {

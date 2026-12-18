@@ -15,8 +15,11 @@
   "list": {
     "title": "Workspaces",
     "loading": "Loading workspaces…",
+    "loadFailed": "Could not load workspaces",
+    "refreshFailed": "Could not refresh the workspace list.",
     "searchLabel": "Search workspaces",
     "searchPlaceholder": "Search workspaces",
+    "clearSearch": "Clear search",
     "noMatch": "No workspaces match “{{query}}”."
   },
   "actions": {
@@ -25,9 +28,7 @@
   },
   "empty": {
     "title": "No workspaces yet",
-    "description": "Import an OpenAPI / Swagger spec to get a collection of requests, or start from an empty workspace and add requests yourself.",
-    "import": "Import OpenAPI",
-    "create": "New empty workspace"
+    "description": "Import an OpenAPI / Swagger spec to get a collection of requests, or start from an empty workspace and add requests yourself."
   },
   "card": {
     "requests_one": "{{count}} request",

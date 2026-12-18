@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { emit } from "@tauri-apps/api/event";
 import { toast } from "sonner";
+import { TriangleAlert } from "lucide-react";
 import {
   mdEditorSettingsGet,
   mdEditorSettingsSet,
@@ -54,22 +55,50 @@ const PDF_PAGE_OPTIONS: { value: string; label: string }[] = [
   { value: "letter", label: "Letter" },
 ];
 
+type RowControl = { id: string; describedBy?: string; labelId: string };
+
 function Row({
   label,
   hint,
+  control = "wide",
   children,
 }: {
   label: string;
   hint?: string;
-  children: React.ReactNode;
+  /** A long control takes a bounded column; a switch stays beside the label. */
+  control?: "wide" | "auto";
+  children: (ids: RowControl) => React.ReactNode;
 }) {
+  const id = useId();
+  const labelId = `${id}-label`;
+  const describedBy = hint ? `${id}-hint` : undefined;
   return (
-    <div className="flex items-center justify-between gap-4 py-2.5">
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium">{label}</div>
-        {hint && <div className="text-muted-foreground mt-0.5 text-xs">{hint}</div>}
+    <div
+      className={
+        control === "wide"
+          ? "grid gap-x-4 gap-y-2 py-2.5 @min-[34rem]:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] @min-[34rem]:items-center"
+          : "grid gap-x-4 gap-y-2 py-2.5 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto] @min-[34rem]:items-center"
+      }
+    >
+      <div className="min-w-0">
+        <label id={labelId} htmlFor={id} className="block text-sm leading-5 font-medium">
+          {label}
+        </label>
+        {hint && (
+          <p id={describedBy} className="text-muted-foreground mt-0.5 text-xs">
+            {hint}
+          </p>
+        )}
       </div>
-      <div className="w-72 shrink-0">{children}</div>
+      <div
+        className={
+          control === "wide"
+            ? "w-full min-w-0"
+            : "min-w-0 justify-self-start @min-[34rem]:justify-self-end"
+        }
+      >
+        {children({ id, describedBy, labelId })}
+      </div>
     </div>
   );
 }
@@ -118,24 +147,28 @@ function NumberField({
   };
 
   return (
-    <Row label={label} hint={hint}>
-      <div className="flex items-center gap-2">
-        <Input
-          type="number"
-          className="w-24"
-          value={text}
-          min={range.min}
-          max={range.max}
-          step={step}
-          disabled={disabled}
-          onChange={(event) => setText(event.target.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-          }}
-        />
-        {unit ? <span className="text-muted-foreground text-xs">{unit}</span> : null}
-      </div>
+    <Row label={label} hint={hint} control="auto">
+      {({ id, describedBy }) => (
+        <div className="grid grid-cols-[6rem_2rem] items-center gap-2">
+          <Input
+            id={id}
+            type="number"
+            className="w-full tabular-nums"
+            value={text}
+            min={range.min}
+            max={range.max}
+            step={step}
+            disabled={disabled}
+            aria-describedby={describedBy}
+            onChange={(event) => setText(event.target.value)}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+          />
+          <span className="text-muted-foreground text-xs">{unit ?? ""}</span>
+        </div>
+      )}
     </Row>
   );
 }
@@ -278,9 +311,13 @@ export function MdEditorSection() {
     return (
       <div className="space-y-4">
         <h2 className="text-lg font-semibold">{t("mdEditor.settings.title")}</h2>
-        <div className="flex items-center gap-3">
-          <span className="text-muted-foreground text-sm">{t("mdEditor.settings.loadFailed")}</span>
-          <Button size="sm" variant="outline" onClick={load}>
+        <div
+          role="alert"
+          className="border-border flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 text-sm"
+        >
+          <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">{t("mdEditor.settings.loadFailed")}</span>
+          <Button type="button" size="sm" variant="outline" onClick={load}>
             {t("mdEditor.settings.retry")}
           </Button>
         </div>
@@ -299,13 +336,18 @@ export function MdEditorSection() {
             label={t("mdEditor.settings.appearance.fontFamily")}
             hint={t("mdEditor.settings.appearance.fontFamilyHint")}
           >
-            <FontFamilySelect
-              value={draft.appearance.fontFamily}
-              onChange={(fontFamily) => updateAppearance({ fontFamily }, true)}
-              defaultLabel={t("mdEditor.settings.appearance.fontFamilyDefault")}
-              stackFor={interfaceFontStack}
-              preview={t("mdEditor.settings.appearance.fontPreview")}
-            />
+            {({ id, describedBy, labelId }) => (
+              <FontFamilySelect
+                id={id}
+                aria-labelledby={labelId}
+                aria-describedby={describedBy}
+                value={draft.appearance.fontFamily}
+                onChange={(fontFamily) => updateAppearance({ fontFamily }, true)}
+                defaultLabel={t("mdEditor.settings.appearance.fontFamilyDefault")}
+                stackFor={interfaceFontStack}
+                preview={t("mdEditor.settings.appearance.fontPreview")}
+              />
+            )}
           </Row>
 
           <NumberField
@@ -338,13 +380,18 @@ export function MdEditorSection() {
             label={t("mdEditor.settings.appearance.codeFontFamily")}
             hint={t("mdEditor.settings.appearance.codeFontFamilyHint")}
           >
-            <FontFamilySelect
-              value={draft.appearance.codeFontFamily}
-              onChange={(codeFontFamily) => updateAppearance({ codeFontFamily }, true)}
-              defaultLabel={t("mdEditor.settings.appearance.codeFontFamilyDefault")}
-              stackFor={monoFontStack}
-              preview={CODE_PREVIEW}
-            />
+            {({ id, describedBy, labelId }) => (
+              <FontFamilySelect
+                id={id}
+                aria-labelledby={labelId}
+                aria-describedby={describedBy}
+                value={draft.appearance.codeFontFamily}
+                onChange={(codeFontFamily) => updateAppearance({ codeFontFamily }, true)}
+                defaultLabel={t("mdEditor.settings.appearance.codeFontFamilyDefault")}
+                stackFor={monoFontStack}
+                preview={CODE_PREVIEW}
+              />
+            )}
           </Row>
         </div>
       </section>
@@ -352,22 +399,26 @@ export function MdEditorSection() {
       <section>
         <h3 className="text-sm font-semibold">{t("mdEditor.settings.behavior.title")}</h3>
         <div className="divide-y">
-          <Row label={t("mdEditor.settings.behavior.lineWrap")}>
-            <div className="flex justify-end">
+          <Row label={t("mdEditor.settings.behavior.lineWrap")} control="auto">
+            {({ id, describedBy }) => (
               <Switch
+                id={id}
+                aria-describedby={describedBy}
                 checked={draft.behavior.lineWrap}
                 onCheckedChange={(checked) => updateBehavior({ lineWrap: checked }, true)}
               />
-            </div>
+            )}
           </Row>
 
-          <Row label={t("mdEditor.settings.behavior.lineNumbers")}>
-            <div className="flex justify-end">
+          <Row label={t("mdEditor.settings.behavior.lineNumbers")} control="auto">
+            {({ id, describedBy }) => (
               <Switch
+                id={id}
+                aria-describedby={describedBy}
                 checked={draft.behavior.lineNumbers}
                 onCheckedChange={(checked) => updateBehavior({ lineNumbers: checked }, true)}
               />
-            </div>
+            )}
           </Row>
 
           <NumberField
@@ -378,13 +429,15 @@ export function MdEditorSection() {
             onChange={(tabSize) => updateBehavior({ tabSize })}
           />
 
-          <Row label={t("mdEditor.settings.behavior.autoSave")}>
-            <div className="flex justify-end">
+          <Row label={t("mdEditor.settings.behavior.autoSave")} control="auto">
+            {({ id, describedBy }) => (
               <Switch
+                id={id}
+                aria-describedby={describedBy}
                 checked={draft.behavior.autoSave}
                 onCheckedChange={(checked) => updateBehavior({ autoSave: checked }, true)}
               />
-            </div>
+            )}
           </Row>
 
           <NumberField
@@ -402,47 +455,65 @@ export function MdEditorSection() {
         <h3 className="text-sm font-semibold">{t("mdEditor.settings.view.title")}</h3>
         <div className="divide-y">
           <Row label={t("mdEditor.settings.view.defaultMode")}>
-            <Select
-              value={draft.view.defaultMode}
-              onValueChange={(value) => updateView({ defaultMode: value as ViewMode }, true)}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {VIEW_MODE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {t(option.labelKey)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {({ id, describedBy, labelId }) => (
+              <Select
+                value={draft.view.defaultMode}
+                onValueChange={(value) => updateView({ defaultMode: value as ViewMode }, true)}
+              >
+                <SelectTrigger
+                  id={id}
+                  aria-labelledby={labelId}
+                  aria-describedby={describedBy}
+                  className="w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {VIEW_MODE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {t(option.labelKey)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </Row>
 
           <Row label={t("mdEditor.settings.view.splitRatio")}>
-            <div className="flex items-center gap-3">
-              <input
-                type="range"
-                className="accent-primary h-1.5 w-full cursor-pointer"
-                min={SPLIT_RATIO_RANGE.min}
-                max={SPLIT_RATIO_RANGE.max}
-                step={0.05}
-                value={draft.view.splitRatio}
-                onChange={(event) => updateView({ splitRatio: Number(event.target.value) })}
-              />
-              <span className="text-muted-foreground w-10 shrink-0 text-right text-xs tabular-nums">
-                {Math.round(draft.view.splitRatio * 100)}%
-              </span>
-            </div>
+            {({ id, describedBy, labelId }) => {
+              const percent = Math.round(draft.view.splitRatio * 100);
+              return (
+                <div className="flex items-center gap-3">
+                  <input
+                    id={id}
+                    type="range"
+                    aria-labelledby={labelId}
+                    aria-describedby={describedBy}
+                    aria-valuetext={`${percent}%`}
+                    className="accent-primary h-1.5 min-w-0 flex-1 cursor-pointer"
+                    min={SPLIT_RATIO_RANGE.min}
+                    max={SPLIT_RATIO_RANGE.max}
+                    step={0.05}
+                    value={draft.view.splitRatio}
+                    onChange={(event) => updateView({ splitRatio: Number(event.target.value) })}
+                  />
+                  <span className="text-muted-foreground w-10 shrink-0 text-right text-xs tabular-nums">
+                    {percent}%
+                  </span>
+                </div>
+              );
+            }}
           </Row>
 
-          <Row label={t("mdEditor.settings.view.outlineVisible")}>
-            <div className="flex justify-end">
+          <Row label={t("mdEditor.settings.view.outlineVisible")} control="auto">
+            {({ id, describedBy }) => (
               <Switch
+                id={id}
+                aria-describedby={describedBy}
                 checked={draft.view.outlineVisible}
                 onCheckedChange={(checked) => updateView({ outlineVisible: checked }, true)}
               />
-            </div>
+            )}
           </Row>
 
           <NumberField
@@ -459,22 +530,26 @@ export function MdEditorSection() {
       <section>
         <h3 className="text-sm font-semibold">{t("mdEditor.settings.export.title")}</h3>
         <div className="divide-y">
-          <Row label={t("mdEditor.settings.export.includeStyles")}>
-            <div className="flex justify-end">
+          <Row label={t("mdEditor.settings.export.includeStyles")} control="auto">
+            {({ id, describedBy }) => (
               <Switch
+                id={id}
+                aria-describedby={describedBy}
                 checked={draft.export.htmlInlineStyles}
                 onCheckedChange={(checked) => updateExport({ htmlInlineStyles: checked }, true)}
               />
-            </div>
+            )}
           </Row>
 
-          <Row label={t("mdEditor.settings.export.includeTitle")}>
-            <div className="flex justify-end">
+          <Row label={t("mdEditor.settings.export.includeTitle")} control="auto">
+            {({ id, describedBy }) => (
               <Switch
+                id={id}
+                aria-describedby={describedBy}
                 checked={draft.export.htmlIncludeTitle}
                 onCheckedChange={(checked) => updateExport({ htmlIncludeTitle: checked }, true)}
               />
-            </div>
+            )}
           </Row>
 
           <NumberField
@@ -486,31 +561,40 @@ export function MdEditorSection() {
             onChange={(imageScale) => updateExport({ imageScale })}
           />
 
-          <Row label={t("mdEditor.settings.export.includeOutline")}>
-            <div className="flex justify-end">
+          <Row label={t("mdEditor.settings.export.includeOutline")} control="auto">
+            {({ id, describedBy }) => (
               <Switch
+                id={id}
+                aria-describedby={describedBy}
                 checked={draft.export.imageIncludeOutline}
                 onCheckedChange={(checked) => updateExport({ imageIncludeOutline: checked }, true)}
               />
-            </div>
+            )}
           </Row>
 
           <Row label={t("mdEditor.settings.export.pdfPage")}>
-            <Select
-              value={draft.export.pdfPage}
-              onValueChange={(value) => updateExport({ pdfPage: value }, true)}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PDF_PAGE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {({ id, describedBy, labelId }) => (
+              <Select
+                value={draft.export.pdfPage}
+                onValueChange={(value) => updateExport({ pdfPage: value }, true)}
+              >
+                <SelectTrigger
+                  id={id}
+                  aria-labelledby={labelId}
+                  aria-describedby={describedBy}
+                  className="w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PDF_PAGE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </Row>
 
           <NumberField

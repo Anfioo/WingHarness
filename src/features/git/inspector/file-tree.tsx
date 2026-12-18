@@ -94,7 +94,7 @@ function TreeLevel<T>({
             />
             <Folder className="size-3 shrink-0" />
             <span className="min-w-0 flex-1 truncate text-left font-medium">{child.name}</span>
-            <span className="text-faint text-[10px]">{child.count}</span>
+            <span className="text-muted-foreground text-[10px]">{child.count}</span>
           </button>
           {!collapsed.has(child.path) && (
             <TreeLevel

@@ -58,7 +58,7 @@ function capabilityTone(capability: ApplicationUninstallCapability): string {
 
 export const APPLICATION_ROW_HEIGHT = 56;
 
-/** One fixed-height catalog row. */
+/** One fixed-height catalog row. Selection and detail are separate controls. */
 export function ApplicationRow({
   candidate,
   iconSrc,
@@ -74,32 +74,27 @@ export function ApplicationRow({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-label={t("systools.uninstall.columns.name") + ": " + candidate.name}
       data-selected={selected}
-      onClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
       className={cn(
-        "hover:bg-muted/40 focus-visible:bg-muted/40 flex h-14 cursor-pointer items-center gap-3 rounded-md px-2 transition-colors outline-none",
+        "hover:bg-muted/40 flex h-14 items-center gap-3 rounded-md px-2 transition-colors",
         selected && "bg-accent/50 hover:bg-accent/60"
       )}
     >
-      <span
+      <div
         className="flex size-5 shrink-0 items-center justify-center"
         onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
       >
         {disabledReason ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <span
                 tabIndex={0}
-                className="focus-visible:ring-ring/50 inline-flex rounded-sm focus-visible:ring-[3px]"
+                aria-label={disabledReason}
+                onKeyDown={(event) => {
+                  if (event.key === " " || event.key === "Enter") event.preventDefault();
+                }}
+                className="focus-visible:outline-foreground inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <SelectionCheckbox
                   checked={selected}
@@ -121,51 +116,58 @@ export function ApplicationRow({
             onCheckedChange={() => onToggle()}
           />
         )}
-      </span>
-
-      <ApplicationIcon name={candidate.name} src={iconSrc} />
-
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-medium">{candidate.name}</span>
-          {sources.slice(0, 2).map((source) => (
-            <Badge
-              key={source}
-              variant="outline"
-              className="text-muted-foreground hidden text-[10px] leading-4 sm:inline-flex"
-            >
-              {t(`systools.uninstall.sources.${applicationSourceLabelKey(source)}`)}
-            </Badge>
-          ))}
-        </div>
-        <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
-          <span className="truncate">{candidate.publisher ?? candidate.primaryIdentifier}</span>
-          {candidate.version && (
-            <span className="truncate">
-              · {t("systools.uninstall.columns.version", { version: candidate.version })}
-            </span>
-          )}
-        </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
-        <span className="text-muted-foreground hidden w-24 text-right text-xs md:block">
-          {installed
-            ? formatApplicationDate(installed.timestampMs, language)
-            : t("systools.uninstall.columns.unknownDate")}
+      <button
+        type="button"
+        aria-label={t("systools.uninstall.actions.viewDetails", { name: candidate.name })}
+        onClick={onOpen}
+        className="focus-visible:outline-foreground grid h-full min-w-0 flex-1 grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 rounded-md text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+      >
+        <ApplicationIcon name={candidate.name} src={iconSrc} />
+
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-sm font-medium">{candidate.name}</span>
+            {sources.slice(0, 2).map((source) => (
+              <Badge
+                key={source}
+                variant="outline"
+                className="text-muted-foreground hidden text-[10px] leading-4 @min-[520px]:inline-flex"
+              >
+                {t(`systools.uninstall.sources.${applicationSourceLabelKey(source)}`)}
+              </Badge>
+            ))}
+          </div>
+          <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
+            <span className="truncate">{candidate.publisher ?? candidate.primaryIdentifier}</span>
+            {candidate.version && (
+              <span className="truncate">
+                · {t("systools.uninstall.columns.version", { version: candidate.version })}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <span className="flex shrink-0 items-center gap-3">
+          <span className="text-muted-foreground hidden w-24 text-right text-xs tabular-nums @min-[520px]:block">
+            {installed
+              ? formatApplicationDate(installed.timestampMs, language)
+              : t("systools.uninstall.columns.unknownDate")}
+          </span>
+          <span className="w-20 text-right text-xs tabular-nums">
+            {applicationBytes(candidate) > 0
+              ? formatBytes(applicationBytes(candidate), language)
+              : t("systools.uninstall.columns.unknownSize")}
+          </span>
+          <Badge
+            variant={capabilityVariant(candidate.capability)}
+            className={cn("w-24 shrink-0 justify-center", capabilityTone(candidate.capability))}
+          >
+            {t(`systools.uninstall.capabilities.${candidate.capability}`)}
+          </Badge>
         </span>
-        <span className="w-20 text-right text-xs tabular-nums">
-          {applicationBytes(candidate) > 0
-            ? formatBytes(applicationBytes(candidate), language)
-            : t("systools.uninstall.columns.unknownSize")}
-        </span>
-        <Badge
-          variant={capabilityVariant(candidate.capability)}
-          className={cn("min-w-16 justify-center", capabilityTone(candidate.capability))}
-        >
-          {t(`systools.uninstall.capabilities.${candidate.capability}`)}
-        </Badge>
-      </div>
+      </button>
     </div>
   );
 }

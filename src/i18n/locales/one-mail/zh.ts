@@ -1,4 +1,5 @@
 const oneMail = {
+  navigation: { accounts: "账号", back: "返回会话列表" },
   common: {
     loading: "加载中…",
     retry: "重试",
@@ -200,7 +201,9 @@ const oneMail = {
     attachments: "附件",
     addAttachment: "添加附件",
     addOriginalAttachments: "添加原邮件的附件",
-    removeAttachment: "移除附件",
+    removeAttachmentNamed: "移除附件 {{name}}",
+    removeRecipient: "移除 {{address}}",
+    removeInvalidRecipient: "移除无效地址 {{address}}",
     send: "发送",
     sending: "发送中…",
     saveDraft: "存草稿",
@@ -224,6 +227,10 @@ const oneMail = {
     delete: "删除",
     deleteConfirm: "从发件箱删除这封邮件？",
     empty: "发件箱是空的。",
+    refreshing: "刷新中…",
+    staleError: "无法刷新发件箱，显示的是上次加载的结果。",
+    showDetails: "展开详情",
+    hideDetails: "收起详情",
     onlyBcc: "这封邮件只有密送收件人，因此只出现在发件箱，不在会话列表里。",
   },
   sync: {

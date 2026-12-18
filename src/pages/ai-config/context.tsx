@@ -16,6 +16,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type ReactNode,
@@ -72,6 +73,8 @@ export type AgentSyncPageState = {
   syncTick: number;
   /** Refreshes the status, the assets and the scan index together. */
   refreshAll: () => void;
+  /** True while an explicit header refresh is still waiting on any of its three reads. */
+  refreshingAll: boolean;
   /** The active tab id; the workspace and dialogs navigate through this. */
   tab: string;
   setTab: (tab: string) => void;
@@ -102,6 +105,8 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
   const [scanTicket, setScanTicket] = useState(0);
   const [activity, setActivity] = useState<string | null>(null);
   const [syncTick, setSyncTick] = useState(0);
+  const [refreshingAll, setRefreshingAll] = useState(false);
+  const fullRefreshSeenBusy = useRef(false);
   const [tab, setTab] = useState("global");
   const [installSelection, setInstallSelection] = useState<AssetSummary[]>([]);
   const [installSourceProjectId, setInstallSourceProjectId] = useState<string | null>(null);
@@ -176,10 +181,26 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
   }, [refreshStatus, t]);
 
   const refreshAll = useCallback(() => {
+    if (refreshingAll) return;
+    fullRefreshSeenBusy.current = false;
+    setRefreshingAll(true);
     refreshStatus();
     refreshAssets();
     scanRefresh();
-  }, [refreshAssets, refreshStatus, scanRefresh]);
+  }, [refreshAssets, refreshingAll, refreshStatus, scanRefresh]);
+
+  // Keep the header busy until all three reads have started and settled.
+  useEffect(() => {
+    if (!refreshingAll) return;
+    if (status.loading || assets.loading || scanLoading) {
+      fullRefreshSeenBusy.current = true;
+      return;
+    }
+    if (fullRefreshSeenBusy.current) {
+      fullRefreshSeenBusy.current = false;
+      setRefreshingAll(false);
+    }
+  }, [assets.loading, refreshingAll, scanLoading, status.loading]);
 
   const scan = useMemo<AgentSyncScanState>(
     () => ({
@@ -201,6 +222,7 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
       activity,
       syncTick,
       refreshAll,
+      refreshingAll,
       tab,
       setTab,
       installSelection,
@@ -217,6 +239,7 @@ export function AgentSyncPageProvider({ children }: { children: ReactNode }) {
       installTargetProjectId,
       openInstall,
       refreshAll,
+      refreshingAll,
       scan,
       status,
       syncTick,

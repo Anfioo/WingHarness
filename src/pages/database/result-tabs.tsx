@@ -6,10 +6,11 @@
 // `ResultTabs` is the window's thin wrapper that reads the window store and
 // binds the result actions.
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Code2, Info, Table2, X } from "lucide-react";
 import { toast } from "sonner";
 import { databaseErrorCode, dbExplain } from "@/commands";
+import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { PlanView } from "./plan-view";
@@ -95,6 +96,16 @@ export function ResultTabsView(props: ResultTabsViewProps): ReactNode {
     onRerun,
   } = props;
   const { t } = useAppTranslation();
+  const outputRef = useRef<HTMLButtonElement>(null);
+  const tabRefs = useRef(new Map<number, HTMLButtonElement>());
+  const [focusTarget, setFocusTarget] = useState<number | "output" | null>(null);
+
+  useEffect(() => {
+    if (focusTarget === null) return;
+    if (focusTarget === "output") outputRef.current?.focus();
+    else tabRefs.current.get(focusTarget)?.focus();
+    setFocusTarget(null);
+  }, [focusTarget, results]);
 
   // A statement without a result set only reaches the output console.
   const shown: Array<{ tab: ResultTab; label: string }> = [];
@@ -114,6 +125,18 @@ export function ResultTabsView(props: ResultTabsViewProps): ReactNode {
     typeof active === "number"
       ? (shown.find((entry) => entry.tab.id === active)?.tab ?? null)
       : null;
+
+  /** Focus the tab that takes over, or the output tab when the last result closes. */
+  const closeResult = (id: number) => {
+    const index = shown.findIndex((entry) => entry.tab.id === id);
+    const neighbor = shown[index + 1]?.tab.id ?? shown[index - 1]?.tab.id;
+    const target =
+      current?.id === id
+        ? (shown.find((entry) => entry.tab.id !== id)?.tab.id ?? "output")
+        : (neighbor ?? "output");
+    setFocusTarget(target);
+    onClose(id);
+  };
 
   const explainAgain = async (tab: ResultTab) => {
     if (tab.busy) return;
@@ -143,47 +166,67 @@ export function ResultTabsView(props: ResultTabsViewProps): ReactNode {
       <div className="bg-muted/40 flex shrink-0 items-stretch gap-1 overflow-x-auto border-b px-1 py-1">
         <div
           className={cn(
-            "flex shrink-0 items-center rounded-md text-xs",
+            "relative flex shrink-0 items-center rounded-md text-xs",
             current === null ? "bg-background shadow-sm" : "hover:bg-accent/60"
           )}
         >
           <button
+            ref={outputRef}
             type="button"
-            className="px-2 py-1"
+            className="focus-visible:outline-foreground rounded-md px-2 py-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
             aria-current={current === null ? "true" : undefined}
             onClick={() => onSelect("output")}
           >
             {t("database.result.output")}
           </button>
+          {current === null && (
+            <span
+              aria-hidden="true"
+              className="bg-primary absolute inset-x-1.5 bottom-0 h-0.5 rounded-full"
+            />
+          )}
         </div>
         {shown.map(({ tab, label }) => {
           const selected = current?.id === tab.id;
+          const closeLabel = t("database.tab.closeNamed", { name: label });
           return (
             <div
               key={tab.id}
               className={cn(
-                "flex shrink-0 items-center rounded-md text-xs",
+                "relative flex shrink-0 items-center rounded-md text-xs",
                 selected ? "bg-background shadow-sm" : "hover:bg-accent/60"
               )}
             >
               <button
+                ref={(element) => {
+                  if (element) tabRefs.current.set(tab.id, element);
+                  else tabRefs.current.delete(tab.id);
+                }}
                 type="button"
-                className="max-w-56 truncate px-2 py-1 text-left"
+                className="focus-visible:outline-foreground max-w-56 truncate rounded-md px-2 py-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
                 title={tab.statement.text}
                 aria-current={selected ? "true" : undefined}
                 onClick={() => onSelect(tab.id)}
               >
                 {label}
               </button>
-              <button
+              <Button
                 type="button"
-                className="hover:bg-accent mr-1 rounded-sm p-1"
-                aria-label={t("database.tab.close")}
-                title={t("database.tab.close")}
-                onClick={() => onClose(tab.id)}
+                variant="ghost"
+                size="icon-xs"
+                className="focus-visible:outline-foreground mr-1 focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
+                aria-label={closeLabel}
+                title={closeLabel}
+                onClick={() => closeResult(tab.id)}
               >
-                <X className="size-3" />
-              </button>
+                <X />
+              </Button>
+              {selected && (
+                <span
+                  aria-hidden="true"
+                  className="bg-primary absolute inset-x-1.5 bottom-0 h-0.5 rounded-full"
+                />
+              )}
             </div>
           );
         })}
@@ -225,8 +268,13 @@ const KIND_ICON = {
 
 /** What the statements of the last run printed, newest last. */
 function OutputList({ lines }: { lines: OutputLine[] }): ReactNode {
+  const { t } = useAppTranslation();
   return (
-    <ul className="divide-border divide-y overflow-auto text-xs">
+    <ul
+      tabIndex={0}
+      aria-label={t("database.result.output")}
+      className="divide-border focus-visible:outline-foreground h-full min-h-0 divide-y overflow-auto text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid"
+    >
       {lines.map((line) => {
         const Icon = KIND_ICON[line.kind];
         const failed = line.kind === "error";
@@ -238,14 +286,14 @@ function OutputList({ lines }: { lines: OutputLine[] }): ReactNode {
             <Icon
               className={cn(
                 "mt-0.5 size-3 shrink-0",
-                failed ? "text-destructive" : "text-muted-foreground"
+                failed ? "text-foreground" : "text-muted-foreground"
               )}
               aria-hidden="true"
             />
             <span
               className={cn(
-                "min-w-0 flex-1 font-mono break-all whitespace-pre-wrap",
-                failed && "text-destructive"
+                "min-w-0 flex-1 font-mono break-words whitespace-pre-wrap select-text",
+                failed && "text-foreground"
               )}
             >
               {line.text}

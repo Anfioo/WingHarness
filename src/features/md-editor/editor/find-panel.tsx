@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { KeyboardEvent } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { EditorState, Text } from "@codemirror/state";
@@ -13,7 +13,16 @@ import {
   replaceNext,
   setSearchQuery,
 } from "@codemirror/search";
-import { CaseSensitive, ChevronDown, ChevronUp, Regex, Search, WholeWord, X } from "lucide-react";
+import {
+  CaseSensitive,
+  ChevronDown,
+  ChevronUp,
+  Regex,
+  Search,
+  TriangleAlert,
+  WholeWord,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -169,6 +178,7 @@ function FindBar({ panel }: { panel: MdFindPanel }): React.JSX.Element {
   const { t } = useTranslation();
   const snapshot = useSyncExternalStore(panel.subscribe, panel.getSnapshot, panel.getSnapshot);
   const view = panel.view;
+  const errorId = useId();
 
   // Local copies so typing is not routed through the editor state; the effect
   // takes over again when CodeMirror seeds the query (e.g. from a selection).
@@ -237,8 +247,7 @@ function FindBar({ panel }: { panel: MdFindPanel }): React.JSX.Element {
   const total = snapshot.matches.length;
   const totalLabel = snapshot.truncated ? `${total}+` : String(total);
   const countLabel = (() => {
-    if (search === "") return "";
-    if (snapshot.invalid) return t("mdEditor.find.invalid");
+    if (search === "" || snapshot.invalid) return "";
     if (total === 0) return t("mdEditor.find.noResults");
     if (snapshot.current >= 0) return `${snapshot.current + 1} / ${totalLabel}`;
     return totalLabel;
@@ -248,8 +257,8 @@ function FindBar({ panel }: { panel: MdFindPanel }): React.JSX.Element {
   const canReplace = canNavigate && search !== "" && !snapshot.invalid;
 
   return (
-    <div className="bg-popover text-popover-foreground flex flex-col gap-1 px-2 py-1.5 font-sans">
-      <div className="flex items-center gap-1">
+    <div className="bg-popover text-popover-foreground @container flex flex-col gap-1 px-2 py-1.5 font-sans">
+      <div className="flex min-w-0 items-center gap-1">
         <div className="relative min-w-0 flex-1">
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
           <Input
@@ -260,19 +269,40 @@ function FindBar({ panel }: { panel: MdFindPanel }): React.JSX.Element {
             onKeyDown={onSearchKeyDown}
             placeholder={t("mdEditor.find.placeholder")}
             aria-label={t("mdEditor.find.placeholder")}
+            aria-invalid={snapshot.invalid || undefined}
+            aria-describedby={snapshot.invalid ? errorId : undefined}
             autoComplete="off"
             spellCheck={false}
-            className="h-7 pr-2 pl-7 text-xs"
+            className="h-7 pr-2 pl-7 text-xs md:text-xs"
           />
         </div>
-
-        <span
-          aria-live="polite"
-          className="text-muted-foreground w-20 shrink-0 truncate text-right text-[11px] tabular-nums"
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t("mdEditor.find.close")}
+          title={t("mdEditor.find.close")}
+          className="size-6 shrink-0"
+          onClick={() => closeSearchPanel(view)}
         >
-          {countLabel}
-        </span>
+          <X className="size-3.5" />
+        </Button>
+      </div>
 
+      {snapshot.invalid && (
+        <p
+          id={errorId}
+          role="alert"
+          className="text-foreground flex items-start gap-1.5 px-1 text-xs leading-4"
+        >
+          <TriangleAlert className="mt-px size-3.5 shrink-0" />
+          <span className="min-w-0 [overflow-wrap:anywhere] break-words">
+            {t("mdEditor.find.invalid")}
+          </span>
+        </p>
+      )}
+
+      <div className="flex min-w-0 flex-wrap items-center gap-1 @max-[360px]:gap-0.5">
         <FindToggle
           active={snapshot.caseSensitive}
           label={t("mdEditor.find.caseSensitive")}
@@ -295,13 +325,20 @@ function FindBar({ panel }: { panel: MdFindPanel }): React.JSX.Element {
           <Regex className="size-3.5" />
         </FindToggle>
 
+        <span
+          aria-live="polite"
+          className="text-muted-foreground min-w-8 shrink-0 text-right text-[11px] tabular-nums"
+        >
+          {countLabel}
+        </span>
+
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
           aria-label={t("mdEditor.find.previous")}
           title={t("mdEditor.find.previous")}
-          className="size-6"
+          className="size-6 shrink-0"
           disabled={!canNavigate}
           onClick={goPrevious}
         >
@@ -313,27 +350,16 @@ function FindBar({ panel }: { panel: MdFindPanel }): React.JSX.Element {
           size="icon-xs"
           aria-label={t("mdEditor.find.next")}
           title={t("mdEditor.find.next")}
-          className="size-6"
+          className="size-6 shrink-0"
           disabled={!canNavigate}
           onClick={goNext}
         >
           <ChevronDown className="size-3.5" />
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={t("mdEditor.find.close")}
-          title={t("mdEditor.find.close")}
-          className="size-6"
-          onClick={() => closeSearchPanel(view)}
-        >
-          <X className="size-3.5" />
-        </Button>
       </div>
 
       {!snapshot.readOnly && (
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
           <Input
             value={replace}
             onChange={(event) => changeReplace(event.target.value)}
@@ -342,26 +368,28 @@ function FindBar({ panel }: { panel: MdFindPanel }): React.JSX.Element {
             aria-label={t("mdEditor.find.replacePlaceholder")}
             autoComplete="off"
             spellCheck={false}
-            className="h-7 min-w-0 flex-1 text-xs"
+            className="h-7 min-w-0 flex-1 basis-32 text-xs md:text-xs"
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={!canReplace}
-            onClick={() => replaceNext(view)}
-          >
-            {t("mdEditor.find.replace")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={!canReplace}
-            onClick={() => replaceAll(view)}
-          >
-            {t("mdEditor.find.replaceAll")}
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={!canReplace}
+              onClick={() => replaceNext(view)}
+            >
+              {t("mdEditor.find.replace")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={!canReplace}
+              onClick={() => replaceAll(view)}
+            >
+              {t("mdEditor.find.replaceAll")}
+            </Button>
+          </div>
         </div>
       )}
     </div>

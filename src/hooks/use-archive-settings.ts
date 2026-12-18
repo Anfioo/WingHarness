@@ -25,7 +25,8 @@ export type ArchiveSettingsStore = {
   loading: boolean;
   error: string | null;
   reload(): Promise<void>;
-  save(patch: Partial<ArchiveSettings>): Promise<void>;
+  /** Resolves true when the patch was persisted; a failure leaves `error` set. */
+  save(patch: Partial<ArchiveSettings>): Promise<boolean>;
   reprobe(): Promise<void>;
   setIntegration(enabled: boolean): Promise<void>;
   /** Register WingHarness as the default handler; null when the write failed. */
@@ -75,19 +76,21 @@ export function useArchiveSettings(): ArchiveSettingsStore {
   }, [storeSettings]);
 
   const save = useCallback(
-    async (patch: Partial<ArchiveSettings>) => {
+    async (patch: Partial<ArchiveSettings>): Promise<boolean> => {
       try {
         // Merge onto the persisted document rather than this component's
         // snapshot: another instance may have toggled the integration, or the
         // launch flow may have saved the default destination, since mount.
         const current = await archiveSettingsGet();
         const next = await archiveSettingsSet({ ...current, ...patch });
-        if (!mounted.current) return;
+        if (!mounted.current) return false;
         storeSettings(next);
         setError(null);
+        return true;
       } catch (failure) {
-        if (!mounted.current) return;
+        if (!mounted.current) return false;
         setError(archiveErrorKey(failure));
+        return false;
       }
     },
     [storeSettings]

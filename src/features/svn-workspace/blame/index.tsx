@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Copy, FolderOpen, UserRoundSearch } from "lucide-react";
+import { Copy, FolderOpen, Maximize2, UserRoundSearch } from "lucide-react";
 import { toast } from "sonner";
 import { revealWorkspaceFile, svnBlame } from "@/commands";
 import { writeClipboardText } from "@/lib/svn-core/clipboard";
 import type { BlameLine } from "@/lib/svn-core/types";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/overlays";
 import { EmptyPane } from "@/components/svn-workspace/empty-pane";
+import { SvnErrorBar } from "@/components/svn-workspace/error-bar";
 import { useSvnWorkspaceStore } from "@/features/svn-workspace/store";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
@@ -19,7 +27,8 @@ const ROW_HEIGHT = 22;
  * flat table with no date column and no per-author colouring, so this keeps to
  * that: the only grouping cue is a boundary line wherever the revision changes.
  * Rows are virtualized for large files, and each carries the reference's
- * per-line actions (item E: view that revision's diff, copy the revision/author).
+ * per-line actions (view that revision's diff, copy the revision) plus a
+ * focusable full-line view for long code.
  */
 export function BlamePanel() {
   const { t } = useAppTranslation();
@@ -30,6 +39,7 @@ export function BlamePanel() {
   const [lines, setLines] = useState<BlameLine[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fullLine, setFullLine] = useState<{ line: BlameLine; index: number } | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
@@ -119,7 +129,7 @@ export function BlamePanel() {
             {blameTarget}
           </span>
         </span>
-        <span className="text-faint shrink-0 text-xs" aria-live="polite">
+        <span className="text-muted-foreground shrink-0 text-xs tabular-nums" aria-live="polite">
           {t("svnWorkspace.blame.lines", { count: lines.length })}
         </span>
         {loading && lines.length > 0 ? (
@@ -147,30 +157,42 @@ export function BlamePanel() {
         </div>
       </div>
 
-      {error ? (
-        <div className="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-1.5 border-b px-3 py-1 text-xs">
-          <span className="truncate" title={error}>
-            {t("svnWorkspace.blame.error")} {error}
-          </span>
-        </div>
-      ) : null}
+      {error ? <SvnErrorBar message={error} prefix={t("svnWorkspace.blame.error")} /> : null}
 
       <div className="relative flex min-h-0 flex-1 flex-col" aria-busy={loading}>
         {showBlockingLoader ? (
           <EmptyPane loading title={t("svnWorkspace.blame.loading")} />
         ) : lines.length > 0 ? (
-          <>
-            <div className="text-faint bg-muted/30 border-border grid shrink-0 grid-cols-[56px_84px_150px_minmax(0,1fr)] border-b px-2 py-1 text-[11px] font-medium tracking-wide uppercase">
-              <span className="text-right">{t("svnWorkspace.blame.line")}</span>
-              <span className="pl-2">{t("svnWorkspace.blame.revision")}</span>
-              <span className="pl-2">{t("svnWorkspace.blame.author")}</span>
-              <span className="pl-2">{t("svnWorkspace.blame.content")}</span>
+          <div
+            role="table"
+            aria-label={t("svnWorkspace.blame.title")}
+            aria-colcount={4}
+            aria-rowcount={lines.length + 1}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div role="rowgroup" className="shrink-0">
+              <div
+                role="row"
+                aria-rowindex={1}
+                className="text-muted-foreground bg-muted/30 border-border grid shrink-0 grid-cols-[56px_84px_150px_minmax(0,1fr)] border-b px-2 py-1 text-[11px] font-medium tracking-wide uppercase"
+              >
+                <span role="columnheader" className="text-right">
+                  {t("svnWorkspace.blame.line")}
+                </span>
+                <span role="columnheader" className="pl-2">
+                  {t("svnWorkspace.blame.revision")}
+                </span>
+                <span role="columnheader" className="pl-2">
+                  {t("svnWorkspace.blame.author")}
+                </span>
+                <span role="columnheader" className="pl-2">
+                  {t("svnWorkspace.blame.content")}
+                </span>
+              </div>
             </div>
             <div
               ref={scrollRef}
-              role="table"
-              aria-label={t("svnWorkspace.blame.title")}
-              aria-rowcount={lines.length}
+              role="rowgroup"
               className="min-h-0 flex-1 overflow-auto font-mono text-xs"
             >
               <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
@@ -183,17 +205,20 @@ export function BlamePanel() {
                     <div
                       key={item.key}
                       role="row"
-                      aria-rowindex={item.index + 1}
+                      aria-rowindex={item.index + 2}
                       className={cn(
                         "group hover:bg-muted/40 absolute left-0 grid w-full grid-cols-[56px_84px_150px_minmax(0,1fr)] items-center px-2",
                         startsGroup && "border-border border-t"
                       )}
                       style={{ height: item.size, transform: `translateY(${item.start}px)` }}
                     >
-                      <span className="text-faint pr-2 text-right tabular-nums select-none">
+                      <span
+                        role="cell"
+                        className="text-muted-foreground pr-2 text-right tabular-nums select-none"
+                      >
                         {item.index + 1}
                       </span>
-                      <span className="min-w-0 truncate pl-2">
+                      <span role="cell" className="min-w-0 truncate pl-2">
                         <button
                           type="button"
                           disabled={line.revision <= 0}
@@ -205,12 +230,13 @@ export function BlamePanel() {
                         </button>
                       </span>
                       <span
+                        role="cell"
                         className="text-muted-foreground min-w-0 truncate pl-2"
                         title={line.author}
                       >
                         {line.author || "—"}
                       </span>
-                      <span className="group/line flex min-w-0 items-center gap-1">
+                      <span role="cell" className="group/line flex min-w-0 items-center gap-1">
                         <span className="min-w-0 flex-1 truncate" title={line.line}>
                           {line.line || " "}
                         </span>
@@ -218,8 +244,12 @@ export function BlamePanel() {
                           <Button
                             variant="ghost"
                             size="icon-xs"
-                            aria-label={t("svnWorkspace.blame.copyRevision")}
-                            title={t("svnWorkspace.blame.copyRevision")}
+                            aria-label={t("svnWorkspace.blame.copyRevisionOf", {
+                              revision: line.revision,
+                            })}
+                            title={t("svnWorkspace.blame.copyRevisionOf", {
+                              revision: line.revision,
+                            })}
                             onClick={() =>
                               void copy(
                                 String(line.revision),
@@ -229,6 +259,15 @@ export function BlamePanel() {
                           >
                             <Copy className="size-3" />
                           </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={t("svnWorkspace.blame.viewFullLine")}
+                            title={t("svnWorkspace.blame.viewFullLine")}
+                            onClick={() => setFullLine({ line, index: item.index })}
+                          >
+                            <Maximize2 className="size-3" />
+                          </Button>
                         </span>
                       </span>
                     </div>
@@ -236,7 +275,7 @@ export function BlamePanel() {
                 })}
               </div>
             </div>
-          </>
+          </div>
         ) : (
           <EmptyPane
             icon={UserRoundSearch}
@@ -245,6 +284,30 @@ export function BlamePanel() {
           />
         )}
       </div>
+
+      <Dialog
+        open={fullLine !== null}
+        onOpenChange={(open) => {
+          if (!open) setFullLine(null);
+        }}
+      >
+        <DialogContent className="flex max-h-[85vh] flex-col gap-3 sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>
+              {t("svnWorkspace.blame.fullLineTitle", {
+                line: (fullLine?.index ?? 0) + 1,
+                revision: fullLine?.line.revision ?? 0,
+              })}
+            </DialogTitle>
+            <DialogDescription>
+              {t("svnWorkspace.blame.author")}: {fullLine?.line.author || "—"}
+            </DialogDescription>
+          </DialogHeader>
+          <pre className="border-border bg-muted/40 min-h-0 flex-1 overflow-auto rounded-md border p-3 font-mono text-xs leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap select-text">
+            {fullLine?.line.line || " "}
+          </pre>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

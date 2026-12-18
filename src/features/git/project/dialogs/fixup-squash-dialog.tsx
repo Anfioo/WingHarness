@@ -5,7 +5,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { CommitInfo } from "@/lib/git-core";
@@ -29,7 +29,7 @@ export function FixupSquashDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {t(`projectGit.dialog.${mode}.title`, { summary: source.summary })}
@@ -52,11 +52,15 @@ export function FixupSquashDialog({
                 }}
                 className="hover:bg-muted flex h-8 items-center gap-2 rounded px-2 text-left text-xs transition-colors"
               >
-                <code className="text-faint shrink-0 font-mono text-[10px]">{commit.shortOid}</code>
+                <code className="text-muted-foreground shrink-0 font-mono text-[10px]">
+                  {commit.shortOid}
+                </code>
                 <span className="min-w-0 flex-1 truncate" title={commit.summary}>
                   {commit.summary}
                 </span>
-                <span className="text-faint shrink-0 text-[10px]">{commit.author.name}</span>
+                <span className="text-muted-foreground shrink-0 text-[10px]">
+                  {commit.author.name}
+                </span>
               </button>
             ))}
           </div>

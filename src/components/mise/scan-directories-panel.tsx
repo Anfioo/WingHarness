@@ -4,7 +4,7 @@
 // displayed value arrives through props; the hook owns the commands.
 
 import { homeDir } from "@tauri-apps/api/path";
-import { FolderOpen, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, FolderOpen, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import type { MiseProjectCoverage, MiseScanDirectory } from "@/commands";
@@ -21,14 +21,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { cn } from "@/lib/utils";
 
 /** The backend caps the stored roots; disabling the button keeps the user from
  *  discovering the cap through a rejected add. */
 const MAX_SCAN_ROOTS = 50;
 
 const BADGE =
-  "border-border bg-muted/40 text-muted-foreground inline-flex items-center rounded-full border px-2 py-0.5 text-[11px]";
+  "border-border bg-muted/40 text-foreground inline-flex items-center rounded-full border px-2 py-0.5 text-[11px]";
 
 const DRIVE_ROOT = /^[a-z]:$/;
 const UNC_ROOT = /^\/\/[^/]+\/[^/]+$/;
@@ -115,7 +114,12 @@ export function ScanDirectoriesPanel({
         </Button>
       </header>
 
-      {atLimit && <p className="text-xs text-amber-600">{t("mise.projects.scanRoot.limit")}</p>}
+      {atLimit && (
+        <p role="status" className="text-foreground flex items-start gap-1.5 text-xs">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          {t("mise.projects.scanRoot.limit")}
+        </p>
+      )}
 
       <div className="space-y-2">
         <h3 className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
@@ -155,14 +159,16 @@ export function ScanDirectoriesPanel({
               return (
                 <li
                   key={directory.path}
-                  className={cn(
-                    "border-border bg-background/40 rounded-lg border p-2.5",
-                    !directory.enabled && "opacity-60"
-                  )}
+                  className="border-border bg-background/40 rounded-lg border p-2.5"
                 >
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="font-mono text-xs break-all select-text">{directory.path}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-mono text-xs break-all select-text">{directory.path}</p>
+                        {!directory.enabled && (
+                          <span className={BADGE}>{t("mise.projects.scanRoot.disabled")}</span>
+                        )}
+                      </div>
                       <p className="text-muted-foreground text-xs">
                         {t("mise.projects.scanRoot.summary", {
                           count: stats.count,
@@ -180,8 +186,10 @@ export function ScanDirectoriesPanel({
                       variant="ghost"
                       size="icon-xs"
                       disabled={busy}
-                      aria-label={t("mise.projects.scanRoot.remove")}
-                      title={t("mise.projects.scanRoot.remove")}
+                      aria-label={t("mise.projects.scanRoot.removeNamed", {
+                        path: directory.path,
+                      })}
+                      title={t("mise.projects.scanRoot.removeNamed", { path: directory.path })}
                       onClick={() => void onRemoveRoot(directory.path)}
                     >
                       <Trash2 />

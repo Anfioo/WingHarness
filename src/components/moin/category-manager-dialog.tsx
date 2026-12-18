@@ -17,7 +17,7 @@ import {
   rectSortingStrategy,
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
-import { LoaderCircle, Plus } from "lucide-react";
+import { LoaderCircle, Plus, TriangleAlert } from "lucide-react";
 import type { MoinCategory, MoinTask } from "@/commands";
 import { CategoryCard } from "@/components/moin/category-card";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 
 /**
@@ -158,8 +158,9 @@ export function CategoryManagerDialog({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {error && (
-            <p role="alert" className="text-destructive mb-3 text-sm">
-              {t(error)}
+            <p role="alert" className="text-foreground mb-3 flex items-start gap-2 text-sm">
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <span className="min-w-0 break-words">{t(error)}</span>
             </p>
           )}
 
@@ -188,11 +189,17 @@ export function CategoryManagerDialog({
                         className="size-3 shrink-0 rounded-full"
                         style={{ backgroundColor: template.color }}
                       />
-                      <span className="truncate text-sm font-medium">
+                      <span
+                        className="truncate text-sm font-medium"
+                        title={t(`moin.category.defaults.${template.id}`)}
+                      >
                         {t(`moin.category.defaults.${template.id}`)}
                       </span>
                     </div>
-                    <p className="text-muted-foreground truncate font-mono text-xs">
+                    <p
+                      className="text-muted-foreground truncate font-mono text-xs"
+                      title={template.exts.map((ext) => `.${ext}`).join(", ")}
+                    >
                       {template.exts.map((ext) => `.${ext}`).join(", ")}
                     </p>
                     <Button
@@ -201,6 +208,9 @@ export function CategoryManagerDialog({
                       size="sm"
                       className="mt-auto"
                       disabled={saving}
+                      aria-label={t("moin.category.createNowNamed", {
+                        name: t(`moin.category.defaults.${template.id}`),
+                      })}
                       onClick={() =>
                         onCreateTemplate({
                           id: template.id,
@@ -216,7 +226,7 @@ export function CategoryManagerDialog({
                         })
                       }
                     >
-                      {t("moin.common.add")}
+                      {t("moin.category.createNow")}
                     </Button>
                   </div>
                 ))}

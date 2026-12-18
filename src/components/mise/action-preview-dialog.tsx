@@ -4,6 +4,7 @@
 // dismissed by the user.
 
 import { AlertTriangle, Copy, Loader2 } from "lucide-react";
+import { useRef } from "react";
 import { toast } from "sonner";
 
 import type { ActionPreviewDialogProps } from "@/components/mise/props";
@@ -16,7 +17,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 
 export function ActionPreviewDialog({
@@ -29,11 +30,13 @@ export function ActionPreviewDialog({
   impactScope,
   riskNotes,
   confirmLabel,
+  destructive = false,
   busy = false,
   onConfirm,
   onOpenChange,
 }: ActionPreviewDialogProps) {
   const { t } = useAppTranslation();
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const copyCommand = async () => {
     try {
@@ -51,7 +54,14 @@ export function ActionPreviewDialog({
         if (!busy) onOpenChange(next);
       }}
     >
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        className="max-h-[85vh] overflow-y-auto sm:max-w-2xl"
+        onOpenAutoFocus={(event) => {
+          if (!destructive) return;
+          event.preventDefault();
+          cancelRef.current?.focus();
+        }}
+      >
         <DialogHeader>
           <div className="flex min-w-0 flex-wrap items-center gap-2 pr-6">
             <StatusBadge level={level} />
@@ -113,9 +123,9 @@ export function ActionPreviewDialog({
                 {riskNotes.map((note) => (
                   <li
                     key={note}
-                    className="flex items-start gap-1.5 text-xs break-words text-amber-600"
+                    className="text-foreground flex items-start gap-1.5 text-xs break-words"
                   >
-                    <AlertTriangle className="mt-px size-3.5 shrink-0" />
+                    <AlertTriangle className="mt-px size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                     <span>{note}</span>
                   </li>
                 ))}
@@ -125,10 +135,19 @@ export function ActionPreviewDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+          <Button
+            ref={cancelRef}
+            variant="outline"
+            disabled={busy}
+            onClick={() => onOpenChange(false)}
+          >
             {t("mise.actions.cancel")}
           </Button>
-          <Button disabled={busy} onClick={onConfirm}>
+          <Button
+            variant={destructive ? "destructive" : "default"}
+            disabled={busy}
+            onClick={onConfirm}
+          >
             {busy && <Loader2 className="animate-spin" />}
             {confirmLabel}
           </Button>

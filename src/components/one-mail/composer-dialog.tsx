@@ -2,7 +2,7 @@
 // (https://github.com/zhihui-hu/one-mail), AGPL-3.0-only.
 // See `src-tauri/one-mail-core/UPSTREAM.md` for the porting record.
 
-import { Loader2, Paperclip, Plus, Send, Trash2, X } from "lucide-react";
+import { AlertCircle, Loader2, Paperclip, Plus, Send, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { oneMailErrorCode, type DraftAttachmentInput, type MailAddress } from "@/commands";
@@ -25,7 +25,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { withVaultUnlock } from "@/hooks/use-vault-unlock";
@@ -169,6 +169,9 @@ export default function ComposerDialog() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const formRef = useRef(form);
   formRef.current = form;
+  const attachmentListRef = useRef<HTMLUListElement>(null);
+  const addAttachmentRef = useRef<HTMLButtonElement>(null);
+  const pendingAttachmentFocus = useRef<number | null>(null);
 
   // Building the form only when the overlay opens (or the underlying draft
   // changes) keeps an in-progress edit from being reset by an account refresh.
@@ -364,7 +367,19 @@ export default function ComposerDialog() {
     }
   };
 
+  useEffect(() => {
+    if (pendingAttachmentFocus.current === null) return;
+    const index = pendingAttachmentFocus.current;
+    pendingAttachmentFocus.current = null;
+    const buttons = attachmentListRef.current?.querySelectorAll<HTMLButtonElement>(
+      "[data-remove-attachment]"
+    );
+    const target = buttons?.[index] ?? buttons?.[index - 1] ?? addAttachmentRef.current;
+    target?.focus();
+  }, [form.attachments]);
+
   const removeAttachment = (index: number) => {
+    pendingAttachmentFocus.current = index;
     setForm((current) => ({
       ...current,
       attachments: current.attachments.filter((_, position) => position !== index),
@@ -406,7 +421,10 @@ export default function ComposerDialog() {
               <span className="text-muted-foreground w-14 shrink-0 text-xs">
                 {t("oneMail.compose.from")}
               </span>
-              <span className="min-w-0 truncate">
+              <span
+                className="min-w-0 truncate"
+                title={account ? `${account.accountLabel} <${account.email}>` : "—"}
+              >
                 {account ? `${account.accountLabel} <${account.email}>` : "—"}
               </span>
             </div>
@@ -504,6 +522,7 @@ export default function ComposerDialog() {
                     </>
                   )}
                   <Button
+                    ref={addAttachmentRef}
                     type="button"
                     size="sm"
                     variant="outline"
@@ -528,7 +547,7 @@ export default function ComposerDialog() {
             {form.attachments.length > 0 && (
               <div className="space-y-1">
                 <p className="text-muted-foreground text-xs">{t("oneMail.compose.attachments")}</p>
-                <ul className="divide-y rounded-md border">
+                <ul ref={attachmentListRef} className="divide-y rounded-md border">
                   {form.attachments.map((attachment, index) => (
                     <li
                       key={`${attachmentKey(attachment)}:${index}`}
@@ -546,15 +565,20 @@ export default function ComposerDialog() {
                       </span>
                       <Button
                         type="button"
-                        size="sm"
+                        size="icon-xs"
                         variant="ghost"
-                        className="size-6 shrink-0 p-0"
+                        className="shrink-0"
+                        data-remove-attachment=""
                         disabled={disabled}
-                        aria-label={t("oneMail.compose.removeAttachment")}
-                        title={t("oneMail.compose.removeAttachment")}
+                        aria-label={t("oneMail.compose.removeAttachmentNamed", {
+                          name: attachment.filename,
+                        })}
+                        title={t("oneMail.compose.removeAttachmentNamed", {
+                          name: attachment.filename,
+                        })}
                         onClick={() => removeAttachment(index)}
                       >
-                        <X />
+                        <X className="size-3" aria-hidden />
                       </Button>
                     </li>
                   ))}
@@ -563,13 +587,21 @@ export default function ComposerDialog() {
             )}
 
             {noAccount && (
-              <p role="alert" className="text-destructive text-xs">
-                {t("oneMail.accounts.noAccounts")}
+              <p
+                role="alert"
+                className="text-foreground flex items-start gap-1.5 rounded-md border px-2.5 py-1.5 text-xs"
+              >
+                <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">{t("oneMail.accounts.noAccounts")}</span>
               </p>
             )}
             {formError && (
-              <p role="alert" className="text-destructive text-xs">
-                {formError}
+              <p
+                role="alert"
+                className="text-foreground flex items-start gap-1.5 rounded-md border px-2.5 py-1.5 text-xs"
+              >
+                <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">{formError}</span>
               </p>
             )}
           </div>
@@ -578,7 +610,7 @@ export default function ComposerDialog() {
             <Button
               type="button"
               variant="ghost"
-              className="text-destructive hover:text-destructive"
+              className="text-foreground hover:bg-destructive/10 hover:text-foreground"
               disabled={disabled}
               onClick={closeRequested}
             >
@@ -674,11 +706,28 @@ function AddressRow({ id, label, field, disabled, onChange }: AddressRowProps) {
     if (next !== field) onChange(next);
   };
 
-  const removeAddress = (email: string) => {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pendingFocus = useRef<{ group: "list" | "invalid"; index: number } | null>(null);
+
+  useEffect(() => {
+    const pending = pendingFocus.current;
+    if (!pending) return;
+    pendingFocus.current = null;
+    const buttons = groupRef.current?.querySelectorAll<HTMLButtonElement>(
+      `[data-remove-group="${pending.group}"]`
+    );
+    const target = buttons?.[pending.index] ?? buttons?.[pending.index - 1] ?? inputRef.current;
+    target?.focus();
+  }, [field.list, field.invalid]);
+
+  const removeAddress = (email: string, index: number) => {
+    pendingFocus.current = { group: "list", index };
     onChange({ ...field, list: field.list.filter((item) => item.email !== email) });
   };
 
   const removeInvalid = (index: number) => {
+    pendingFocus.current = { group: "invalid", index };
     onChange({ ...field, invalid: field.invalid.filter((_, position) => position !== index) });
   };
 
@@ -688,43 +737,61 @@ function AddressRow({ id, label, field, disabled, onChange }: AddressRowProps) {
         <label htmlFor={id} className="text-muted-foreground w-14 shrink-0 pt-1.5 text-xs">
           {label}
         </label>
-        <div className="focus-within:ring-ring flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md border px-2 py-1 focus-within:ring-1">
-          {field.list.map((address) => (
-            <span
-              key={address.email}
-              className="bg-muted flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-xs"
-              title={address.email}
-            >
-              <span className="truncate">{formatAddress(address)}</span>
-              <button
-                type="button"
-                className="text-muted-foreground hover:text-foreground"
-                disabled={disabled}
-                aria-label={t("oneMail.common.delete")}
-                onClick={() => removeAddress(address.email)}
+        <div
+          ref={groupRef}
+          className="focus-within:outline-foreground flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md border px-2 py-1 focus-within:outline-2 focus-within:outline-offset-2"
+        >
+          {field.list.map((address, index) => {
+            const label = formatAddress(address);
+            return (
+              <span
+                key={address.email}
+                className="bg-muted flex max-w-full items-center gap-0.5 rounded py-0 pr-0 pl-1.5 text-xs"
+                title={address.email}
               >
-                <X className="size-3" />
-              </button>
-            </span>
-          ))}
+                <span className="truncate">{label}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="shrink-0"
+                  data-remove-group="list"
+                  disabled={disabled}
+                  aria-label={t("oneMail.compose.removeRecipient", { address: label })}
+                  title={t("oneMail.compose.removeRecipient", { address: label })}
+                  onClick={() => removeAddress(address.email, index)}
+                >
+                  <X className="size-3" aria-hidden />
+                </Button>
+              </span>
+            );
+          })}
           {field.invalid.map((token, index) => (
             <span
               key={`${token}:${index}`}
-              className="border-destructive/50 text-destructive flex max-w-full items-center gap-1 rounded border px-1.5 py-0.5 text-xs"
+              className="border-border bg-muted/40 text-foreground flex max-w-full items-center gap-1 rounded border border-dashed py-0 pr-0 pl-1.5 text-xs"
             >
-              <span className="truncate">{token}</span>
-              <button
+              <AlertCircle aria-hidden className="size-3 shrink-0" />
+              <span className="truncate" title={token}>
+                {token}
+              </span>
+              <Button
                 type="button"
-                className="hover:text-foreground"
+                variant="ghost"
+                size="icon-xs"
+                className="shrink-0"
+                data-remove-group="invalid"
                 disabled={disabled}
-                aria-label={t("oneMail.common.delete")}
+                aria-label={t("oneMail.compose.removeInvalidRecipient", { address: token })}
+                title={t("oneMail.compose.removeInvalidRecipient", { address: token })}
                 onClick={() => removeInvalid(index)}
               >
-                <X className="size-3" />
-              </button>
+                <X className="size-3" aria-hidden />
+              </Button>
             </span>
           ))}
           <input
+            ref={inputRef}
             id={id}
             type="text"
             autoComplete="off"
@@ -739,15 +806,21 @@ function AddressRow({ id, label, field, disabled, onChange }: AddressRowProps) {
                 event.preventDefault();
                 commit();
               } else if (event.key === "Backspace" && field.raw === "" && field.list.length > 0) {
-                removeAddress(field.list[field.list.length - 1].email);
+                const last = field.list.length - 1;
+                pendingFocus.current = { group: "list", index: last };
+                onChange({
+                  ...field,
+                  list: field.list.filter((_, position) => position !== last),
+                });
               }
             }}
           />
         </div>
       </div>
       {field.invalid.length > 0 && (
-        <p role="alert" className="text-destructive pl-17 text-xs">
-          {t("oneMail.compose.invalidAddress")}
+        <p role="alert" className="text-foreground flex items-start gap-1.5 pl-17 text-xs">
+          <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{t("oneMail.compose.invalidAddress")}</span>
         </p>
       )}
     </div>

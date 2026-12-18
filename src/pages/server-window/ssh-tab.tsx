@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { Plus, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Loader2, Plus, RefreshCw } from "lucide-react";
 import {
   base64ToBytes,
   serverConnect,
@@ -24,6 +24,7 @@ import {
   type TerminalSize,
   type XtermHostHandle,
 } from "@/components/terminal/xterm-host";
+import { SessionTabStrip } from "@/components/terminal/session-tab-strip";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { withVaultUnlock } from "@/hooks/use-vault-unlock";
@@ -405,57 +406,93 @@ export function SshTab({
     return key ? t(key, { defaultValue: errorText(failure) }) : errorText(failure);
   };
 
+  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const [statusOpen, setStatusOpen] = useState(false);
+  useEffect(() => {
+    setStatusOpen(false);
+  }, [activeTabId, activeTab?.status]);
+  const statusEnded =
+    activeTab !== null && (activeTab.status === "exited" || activeTab.status === "failed");
+  const statusText = activeTab
+    ? activeTab.status === "failed"
+      ? describe(activeTab.error)
+      : activeTab.status === "exited"
+        ? activeTab.reason?.trim() || t("servers.window.disconnected")
+        : ""
+    : "";
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-border flex h-8 shrink-0 items-center gap-1 border-b px-2">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          {tabs.map((tab) => (
-            <div
-              key={tab.id}
-              className={cn(
-                "group flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded px-2 text-[11px]",
-                tab.id === activeTabId
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-              )}
-              onClick={() => setActiveTabId(tab.id)}
-            >
-              <span className="max-w-28 truncate">
-                {t("servers.window.shell", { defaultValue: "Shell" })} {tab.seq}
-              </span>
-              <button
-                type="button"
-                className="hover:bg-foreground/10 rounded p-0.5 opacity-0 group-hover:opacity-100"
-                aria-label={t("servers.window.closeShell", { defaultValue: "Close shell" })}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  closeTab(tab.id);
-                }}
-              >
-                <X className="size-3" />
-              </button>
-            </div>
-          ))}
-        </div>
+      <SessionTabStrip
+        items={tabs.map((tab) => ({
+          id: tab.id,
+          label: `${t("servers.window.shell", { defaultValue: "Shell" })} ${tab.seq}`,
+          closeLabel: t("servers.window.closeShell", {
+            number: tab.seq,
+            defaultValue: "Close Shell {{number}}",
+          }),
+          controlsId: `shell-pane-${tab.id}`,
+        }))}
+        activeId={activeTabId}
+        onSelect={setActiveTabId}
+        onClose={closeTab}
+        onAdd={addTab}
+        addLabel={t("servers.window.newShell", { defaultValue: "New shell" })}
+        heightClass="h-8"
+        tabHeightClass="h-6"
+      />
 
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-muted-foreground size-6"
-          title={t("servers.window.newShell", { defaultValue: "New shell" })}
-          aria-label={t("servers.window.newShell", { defaultValue: "New shell" })}
-          onClick={addTab}
-        >
-          <Plus className="size-3.5" />
-        </Button>
-      </div>
+      {statusEnded && activeTab && (
+        <div className="border-border bg-card flex shrink-0 items-start gap-2 border-b px-2 py-1 text-xs">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span role="status" aria-live="polite" className="sr-only">
+            {statusText}
+          </span>
+          <button
+            type="button"
+            className="focus-visible:outline-foreground min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+            aria-expanded={statusOpen}
+            aria-controls={`shell-status-${activeTab.id}`}
+            title={statusText}
+            onClick={() => setStatusOpen((open) => !open)}
+          >
+            {statusOpen ? (
+              <span
+                id={`shell-status-${activeTab.id}`}
+                className="block max-h-24 overflow-y-auto break-words whitespace-pre-wrap"
+              >
+                {statusText}
+              </span>
+            ) : (
+              <span className="block truncate">{statusText}</span>
+            )}
+          </button>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="shrink-0"
+            disabled={activeTab.status === "connecting"}
+            onClick={() => reconnectTab(activeTab.id)}
+          >
+            {activeTab.status === "connecting" ? (
+              <Loader2 className="animate-spin" />
+            ) : (
+              <RefreshCw />
+            )}
+            {t("servers.window.reconnect")}
+          </Button>
+        </div>
+      )}
 
       <div className="relative min-h-0 flex-1">
         {tabs.map((tab) => {
           const visible = tab.id === activeTabId;
-          const ended = tab.status === "exited" || tab.status === "failed";
           return (
-            <div key={tab.id} className={cn("absolute inset-0", !visible && "hidden")}>
+            <div
+              key={tab.id}
+              id={`shell-pane-${tab.id}`}
+              className={cn("absolute inset-0", !visible && "hidden")}
+            >
               <XtermHost
                 theme={theme}
                 fontFamily={prefs.fontFamily}
@@ -464,6 +501,7 @@ export function SshTab({
                 highlightCurrentLine={prefs.highlightCurrentLine}
                 active={active && visible}
                 autoFocus
+                focusOnActivate={false}
                 expose={(handle) => {
                   if (handle) {
                     panesRef.current.set(tab.id, handle);
@@ -475,20 +513,6 @@ export function SshTab({
                 onData={(data) => sendData(tab.id, data)}
                 onResize={(size) => sendResize(tab.id, size)}
               />
-
-              {ended && (
-                <div className="border-border bg-card/95 absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-md border px-3 py-2 text-xs shadow-sm">
-                  <span className="text-muted-foreground min-w-0 flex-1 truncate">
-                    {tab.status === "exited"
-                      ? (tab.reason ?? t("servers.window.disconnected"))
-                      : describe(tab.error)}
-                  </span>
-                  <Button size="sm" variant="secondary" onClick={() => reconnectTab(tab.id)}>
-                    <RefreshCw />
-                    {t("servers.window.reconnect")}
-                  </Button>
-                </div>
-              )}
             </div>
           );
         })}

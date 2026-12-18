@@ -125,7 +125,7 @@ export function protocolLabel(kind: string): string {
 
 /** Faster is better; a node nobody has probed, or one that is down, stays grey. */
 export function toneClass(node: { alive: boolean; delay: number | null }): string {
-  if (!node.alive || node.delay === null) return "text-muted-foreground/70";
+  if (!node.alive || node.delay === null) return "text-muted-foreground";
   if (node.delay < 200) return "text-emerald-600 dark:text-emerald-400";
   if (node.delay < 500) return "text-amber-600 dark:text-amber-400";
   return "text-red-600 dark:text-red-400";

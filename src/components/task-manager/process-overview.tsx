@@ -166,7 +166,7 @@ export function ProcessOverview() {
             type="button"
             title={t("taskManager.vitals.open", { device: part.name })}
             onClick={() => open(part.device)}
-            className="hover:bg-muted/60 focus-visible:ring-ring/50 flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="hover:bg-muted/60 focus-visible:outline-foreground flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
           >
             <span
               className="flex size-7 shrink-0 items-center justify-center rounded-md"

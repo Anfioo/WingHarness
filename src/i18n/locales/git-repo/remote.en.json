@@ -113,8 +113,8 @@
     "cancel": "Cancel"
   },
   "profile": {
-    "title": "Use a saved profile?",
-    "description": "Apply a saved identity profile to this repository.",
+    "title": "Use a saved profile for {{repo}}?",
+    "description": "Apply a saved identity profile to this repository. Cancel stops this action.",
     "notNow": "Not now"
   },
   "identity": {

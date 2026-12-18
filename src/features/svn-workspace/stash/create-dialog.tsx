@@ -13,7 +13,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/svn-workspace/status-badge";
 import { useSvnWorkspaceStore } from "@/features/svn-workspace/store";
@@ -269,241 +269,243 @@ export function StashCreateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] flex-col gap-3 sm:max-w-[min(56rem,calc(100%-2rem))]">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("svnWorkspace.stash.createTitle")}</DialogTitle>
           <DialogDescription>{t("svnWorkspace.stash.selectHunksHint")}</DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-medium">{t("svnWorkspace.stash.selectHunks")}</span>
-          <div className="flex items-center gap-2">
-            <span className="text-primary text-xs font-semibold">
-              {t("svnWorkspace.stash.selectedItems", { count: selectedItemCount })}
-            </span>
-            <Button variant="ghost" size="xs" onClick={selectAll}>
-              {t("svnWorkspace.stash.selectAll")}
-            </Button>
-            <Button variant="ghost" size="xs" onClick={clearSelection}>
-              {t("svnWorkspace.stash.clearSelection")}
-            </Button>
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-medium">{t("svnWorkspace.stash.selectHunks")}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-primary text-xs font-semibold">
+                {t("svnWorkspace.stash.selectedItems", { count: selectedItemCount })}
+              </span>
+              <Button variant="ghost" size="xs" onClick={selectAll}>
+                {t("svnWorkspace.stash.selectAll")}
+              </Button>
+              <Button variant="ghost" size="xs" onClick={clearSelection}>
+                {t("svnWorkspace.stash.clearSelection")}
+              </Button>
+            </div>
           </div>
-        </div>
 
-        <div className="max-h-[52vh] min-h-32 overflow-auto pr-1">
-          {loadingDiffs ? (
-            <div className="text-muted-foreground flex h-32 items-center justify-center gap-2 text-sm">
-              {t("svnWorkspace.stash.loadingDiffs")}
-            </div>
-          ) : empty ? (
-            <div className="text-muted-foreground flex h-32 items-center justify-center text-sm">
-              {t("svnWorkspace.stash.noDiffs")}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {unversionedPreview.length > 0 ? (
-                <section className="border-border overflow-hidden rounded-md border">
-                  <div className="border-border bg-muted/50 flex items-center justify-between gap-3 border-b px-3 py-2">
-                    <div>
-                      <strong className="block text-sm">
-                        {t("svnWorkspace.stash.unversionedTitle")}
-                      </strong>
-                      <span className="text-muted-foreground text-xs">
-                        {t("svnWorkspace.stash.unversionedHint")}
-                      </span>
-                    </div>
-                    <span className="text-muted-foreground shrink-0 text-xs">
-                      {t("svnWorkspace.stash.files", {
-                        count: unversionedRootsFromPreview(unversionedPreview).length,
-                      })}
-                    </span>
-                  </div>
-                  {unversionedRootsFromPreview(unversionedPreview).map((root) => {
-                    const selected = selectedUnversioned.has(root.path);
-                    return (
-                      <div
-                        key={root.path}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => toggleUnversioned(root.path, !selected)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            toggleUnversioned(root.path, !selected);
-                          }
-                        }}
-                        className={cn(
-                          "border-border cursor-pointer border-t transition-colors",
-                          selected ? "bg-primary/10" : "hover:bg-muted/50"
-                        )}
-                      >
-                        <div className="flex items-center gap-2.5 px-3 py-2.5">
-                          <Checkbox
-                            checked={selected}
-                            onChange={(checked) => toggleUnversioned(root.path, checked)}
-                            label={root.path}
-                          />
-                          {root.kind === "directory" ? (
-                            <Folder className="text-muted-foreground size-3.5" />
-                          ) : (
-                            <FileIcon className="text-muted-foreground size-3.5" />
-                          )}
-                          <span className="min-w-0 flex-1 truncate font-mono text-xs">
-                            {root.path}
-                          </span>
-                          <StatusBadge code="unversioned" />
-                        </div>
-                        <div
-                          className="border-border bg-background cursor-default border-t"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          {previewEntries(root.path).map((entry) => {
-                            if (entry.kind === "directory") {
-                              return (
-                                <div
-                                  key={entry.path}
-                                  className="text-muted-foreground px-3 py-1.5 font-mono text-xs"
-                                >
-                                  {entry.path}/ · {t("svnWorkspace.stash.directory")}
-                                </div>
-                              );
-                            }
-                            const decoded = decodePreview(entry);
-                            return (
-                              <div key={entry.path}>
-                                {previewEntries(root.path).length > 1 ? (
-                                  <div className="border-border/60 bg-muted/30 text-muted-foreground border-t px-3 py-1 font-mono text-xs">
-                                    {entry.path}
-                                  </div>
-                                ) : null}
-                                {decoded !== null ? (
-                                  <pre className="max-h-60 overflow-auto px-3 py-2 font-mono text-xs leading-relaxed">
-                                    {decoded.split("\n").map((line, index) => (
-                                      <span key={index} className="text-success block">
-                                        + {line}
-                                      </span>
-                                    ))}
-                                  </pre>
-                                ) : (
-                                  <div className="text-muted-foreground px-3 py-1.5 font-mono text-xs">
-                                    {t("svnWorkspace.stash.binaryFile")} ·{" "}
-                                    {formatContentSize(entry.contentBase64)}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
+          <div className="min-h-0 flex-1 overflow-auto">
+            {loadingDiffs ? (
+              <div className="text-muted-foreground flex h-32 items-center justify-center gap-2 text-sm">
+                {t("svnWorkspace.stash.loadingDiffs")}
+              </div>
+            ) : empty ? (
+              <div className="text-muted-foreground flex h-32 items-center justify-center text-sm">
+                {t("svnWorkspace.stash.noDiffs")}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {unversionedPreview.length > 0 ? (
+                  <section className="border-border overflow-hidden rounded-md border">
+                    <div className="border-border bg-muted/50 flex items-center justify-between gap-3 border-b px-3 py-2">
+                      <div>
+                        <strong className="block text-sm">
+                          {t("svnWorkspace.stash.unversionedTitle")}
+                        </strong>
+                        <span className="text-muted-foreground text-xs">
+                          {t("svnWorkspace.stash.unversionedHint")}
+                        </span>
                       </div>
-                    );
-                  })}
-                </section>
-              ) : null}
-
-              {diffFiles.map((file) => {
-                const allSelected = file.hunks.every((hunk) => selectedHunks.has(hunk.id));
-                const someSelected = file.hunks.some((hunk) => selectedHunks.has(hunk.id));
-                return (
-                  <section
-                    key={file.path}
-                    className="border-border overflow-hidden rounded-md border"
-                  >
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => toggleFile(file, !allSelected)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          toggleFile(file, !allSelected);
-                        }
-                      }}
-                      className={cn(
-                        "flex cursor-pointer items-center gap-2.5 px-3 py-2.5 transition-colors",
-                        someSelected ? "bg-primary/5" : "hover:bg-muted/50"
-                      )}
-                    >
-                      <Checkbox
-                        checked={allSelected}
-                        indeterminate={someSelected && !allSelected}
-                        onChange={(checked) => toggleFile(file, checked)}
-                        label={file.path}
-                      />
-                      <span className="min-w-0 flex-1 font-mono text-xs break-words">
-                        {file.path}
-                      </span>
                       <span className="text-muted-foreground shrink-0 text-xs">
-                        {t("svnWorkspace.stash.hunks", { count: file.hunks.length })}
+                        {t("svnWorkspace.stash.files", {
+                          count: unversionedRootsFromPreview(unversionedPreview).length,
+                        })}
                       </span>
                     </div>
-                    {file.hunks.map((hunk) => {
-                      const hunkSelected = selectedHunks.has(hunk.id);
+                    {unversionedRootsFromPreview(unversionedPreview).map((root) => {
+                      const selected = selectedUnversioned.has(root.path);
                       return (
                         <div
-                          key={hunk.id}
+                          key={root.path}
                           role="button"
                           tabIndex={0}
-                          onClick={() => toggleHunk(hunk.id, !hunkSelected)}
+                          onClick={() => toggleUnversioned(root.path, !selected)}
                           onKeyDown={(event) => {
                             if (event.key === "Enter" || event.key === " ") {
                               event.preventDefault();
-                              toggleHunk(hunk.id, !hunkSelected);
+                              toggleUnversioned(root.path, !selected);
                             }
                           }}
                           className={cn(
                             "border-border cursor-pointer border-t transition-colors",
-                            hunkSelected
-                              ? "bg-primary/10 shadow-[inset_3px_0_0_var(--color-primary)]"
-                              : "hover:bg-muted/40"
+                            selected ? "bg-primary/10" : "hover:bg-muted/50"
                           )}
                         >
-                          <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <Checkbox
-                                checked={hunkSelected}
-                                onChange={(checked) => toggleHunk(hunk.id, checked)}
-                                label={hunk.header}
-                              />
-                              <code className="min-w-0 font-mono text-xs break-words">
-                                {hunk.header}
-                              </code>
-                            </div>
-                            <span className="shrink-0 font-mono text-xs">
-                              <span className="text-success">+{hunk.added}</span>{" "}
-                              <span className="text-destructive">-{hunk.removed}</span>
+                          <div className="flex items-center gap-2.5 px-3 py-2.5">
+                            <Checkbox
+                              checked={selected}
+                              onChange={(checked) => toggleUnversioned(root.path, checked)}
+                              label={root.path}
+                            />
+                            {root.kind === "directory" ? (
+                              <Folder className="text-muted-foreground size-3.5" />
+                            ) : (
+                              <FileIcon className="text-muted-foreground size-3.5" />
+                            )}
+                            <span className="min-w-0 flex-1 truncate font-mono text-xs">
+                              {root.path}
                             </span>
+                            <StatusBadge code="unversioned" />
                           </div>
-                          <pre className="overflow-auto px-3 pb-2 pl-9 font-mono text-xs leading-relaxed">
-                            {hunk.lines.map((line, index) => (
-                              <span key={index} className={cn("block", lineClass(line))}>
-                                {line}
-                              </span>
-                            ))}
-                          </pre>
+                          <div
+                            className="border-border bg-background cursor-default border-t"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {previewEntries(root.path).map((entry) => {
+                              if (entry.kind === "directory") {
+                                return (
+                                  <div
+                                    key={entry.path}
+                                    className="text-muted-foreground px-3 py-1.5 font-mono text-xs"
+                                  >
+                                    {entry.path}/ · {t("svnWorkspace.stash.directory")}
+                                  </div>
+                                );
+                              }
+                              const decoded = decodePreview(entry);
+                              return (
+                                <div key={entry.path}>
+                                  {previewEntries(root.path).length > 1 ? (
+                                    <div className="border-border/60 bg-muted/30 text-muted-foreground border-t px-3 py-1 font-mono text-xs">
+                                      {entry.path}
+                                    </div>
+                                  ) : null}
+                                  {decoded !== null ? (
+                                    <pre className="max-h-60 overflow-auto px-3 py-2 font-mono text-xs leading-relaxed">
+                                      {decoded.split("\n").map((line, index) => (
+                                        <span key={index} className="text-success block">
+                                          + {line}
+                                        </span>
+                                      ))}
+                                    </pre>
+                                  ) : (
+                                    <div className="text-muted-foreground px-3 py-1.5 font-mono text-xs">
+                                      {t("svnWorkspace.stash.binaryFile")} ·{" "}
+                                      {formatContentSize(entry.contentBase64)}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
                       );
                     })}
                   </section>
-                );
-              })}
-            </div>
-          )}
+                ) : null}
+
+                {diffFiles.map((file) => {
+                  const allSelected = file.hunks.every((hunk) => selectedHunks.has(hunk.id));
+                  const someSelected = file.hunks.some((hunk) => selectedHunks.has(hunk.id));
+                  return (
+                    <section
+                      key={file.path}
+                      className="border-border overflow-hidden rounded-md border"
+                    >
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => toggleFile(file, !allSelected)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            toggleFile(file, !allSelected);
+                          }
+                        }}
+                        className={cn(
+                          "flex cursor-pointer items-center gap-2.5 px-3 py-2.5 transition-colors",
+                          someSelected ? "bg-primary/5" : "hover:bg-muted/50"
+                        )}
+                      >
+                        <Checkbox
+                          checked={allSelected}
+                          indeterminate={someSelected && !allSelected}
+                          onChange={(checked) => toggleFile(file, checked)}
+                          label={file.path}
+                        />
+                        <span className="min-w-0 flex-1 font-mono text-xs break-words">
+                          {file.path}
+                        </span>
+                        <span className="text-muted-foreground shrink-0 text-xs">
+                          {t("svnWorkspace.stash.hunks", { count: file.hunks.length })}
+                        </span>
+                      </div>
+                      {file.hunks.map((hunk) => {
+                        const hunkSelected = selectedHunks.has(hunk.id);
+                        return (
+                          <div
+                            key={hunk.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => toggleHunk(hunk.id, !hunkSelected)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                toggleHunk(hunk.id, !hunkSelected);
+                              }
+                            }}
+                            className={cn(
+                              "border-border cursor-pointer border-t transition-colors",
+                              hunkSelected
+                                ? "bg-primary/10 shadow-[inset_3px_0_0_var(--color-primary)]"
+                                : "hover:bg-muted/40"
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+                              <div className="flex min-w-0 items-center gap-2">
+                                <Checkbox
+                                  checked={hunkSelected}
+                                  onChange={(checked) => toggleHunk(hunk.id, checked)}
+                                  label={hunk.header}
+                                />
+                                <code className="min-w-0 font-mono text-xs break-words">
+                                  {hunk.header}
+                                </code>
+                              </div>
+                              <span className="shrink-0 font-mono text-xs">
+                                <span className="text-success">+{hunk.added}</span>{" "}
+                                <span className="text-foreground">-{hunk.removed}</span>
+                              </span>
+                            </div>
+                            <pre className="overflow-auto px-3 pb-2 pl-9 font-mono text-xs leading-relaxed">
+                              {hunk.lines.map((line, index) => (
+                                <span key={index} className={cn("block", lineClass(line))}>
+                                  {line}
+                                </span>
+                              ))}
+                            </pre>
+                          </div>
+                        );
+                      })}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="flex shrink-0 flex-col gap-1.5">
+            <label htmlFor="svn-stash-name" className="text-xs font-semibold">
+              {t("svnWorkspace.stash.name")}
+            </label>
+            <Input
+              id="svn-stash-name"
+              value={stashName}
+              onChange={(event) => setStashName(event.target.value)}
+              placeholder={t("svnWorkspace.stash.namePlaceholder")}
+              maxLength={120}
+            />
+          </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="svn-stash-name" className="text-xs font-semibold">
-            {t("svnWorkspace.stash.name")}
-          </label>
-          <Input
-            id="svn-stash-name"
-            value={stashName}
-            onChange={(event) => setStashName(event.target.value)}
-            placeholder={t("svnWorkspace.stash.namePlaceholder")}
-            maxLength={120}
-          />
-        </div>
-
-        <DialogFooter>
+        <DialogFooter className="shrink-0 flex-wrap">
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={creating}>
             {t("svnWorkspace.common.cancel")}
           </Button>

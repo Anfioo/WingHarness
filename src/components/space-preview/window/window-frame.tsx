@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ConfirmHost } from "@/components/confirm";
 import { Toaster } from "@/components/ui/sonner";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,7 @@ export function PreviewWindowFrame({ bar, onClose, children, className }: Previe
           </button>
         </div>
         <div className="min-h-0 flex-1">{children}</div>
+        <ConfirmHost />
         <Toaster />
       </div>
     </ThemeProvider>

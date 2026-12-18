@@ -2,7 +2,7 @@
 // It only renders the props it is given; loading, selection and actions belong
 // to the tab's hook.
 
-import { RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, Check, RefreshCw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import type { MiseErrorCode, MiseTool } from "@/commands";
@@ -88,8 +88,14 @@ export function ToolList({
             ))}
           </div>
         ) : showError && error ? (
-          <div className="text-destructive flex flex-col gap-2 rounded-lg px-2 py-3 text-xs">
-            <span className="break-words">{t(miseErrorKey(error))}</span>
+          <div
+            className="text-foreground flex flex-col gap-2 rounded-lg px-2 py-3 text-xs"
+            role="alert"
+          >
+            <span className="flex items-start gap-1.5 break-words">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+              {t(miseErrorKey(error))}
+            </span>
             <Button variant="outline" size="xs" className="w-fit" onClick={onRefresh}>
               {t("mise.tools.retry")}
             </Button>
@@ -114,17 +120,32 @@ export function ToolList({
                     aria-pressed={selected}
                     onClick={() => onSelect(tool.id)}
                     className={cn(
-                      "flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left transition-colors",
+                      "group flex w-full items-start gap-2 rounded-lg px-2 py-2 text-left transition-colors",
+                      "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
                       selected
                         ? "bg-accent text-accent-foreground"
-                        : "hover:bg-accent/50 focus-visible:bg-accent/50"
+                        : "hover:bg-accent hover:text-accent-foreground"
                     )}
                   >
+                    <span
+                      aria-hidden
+                      className="mt-0.5 flex size-4 shrink-0 items-center justify-center"
+                    >
+                      {selected && <Check className="size-3.5" />}
+                    </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                        <span className="truncate text-sm font-medium">{tool.name || tool.id}</span>
+                        <span
+                          title={tool.name || tool.id}
+                          className="truncate text-sm font-medium group-hover:break-all group-hover:whitespace-normal group-focus-visible:break-all group-focus-visible:whitespace-normal"
+                        >
+                          {tool.name || tool.id}
+                        </span>
                         {tool.name !== tool.id && (
-                          <span className="text-muted-foreground truncate font-mono text-[11px]">
+                          <span
+                            title={tool.id}
+                            className="text-muted-foreground truncate font-mono text-[11px] group-hover:break-all group-hover:whitespace-normal group-focus-visible:break-all group-focus-visible:whitespace-normal"
+                          >
                             {tool.id}
                           </span>
                         )}

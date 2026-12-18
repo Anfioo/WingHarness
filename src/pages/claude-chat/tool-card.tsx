@@ -5,9 +5,10 @@
  * which is also what MCP tools get.
  */
 
-import { useState, type ReactNode } from "react";
-import { Check, Copy, Loader2, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, Copy, Loader2, TriangleAlert, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/pages/mcp-hub/ui-bits";
 import type { TranscriptItem } from "@/lib/use-claude/types";
 import { parseMcpToolName } from "@/lib/use-claude/parser";
@@ -21,44 +22,62 @@ type ToolItem = Extract<TranscriptItem, { kind: "tool" }>;
 function CopyButton({ text }: { text: string }) {
   const { t } = useAppTranslation();
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    []
+  );
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => setCopied(false), 1500);
       toast.success(t("claudeChat.copied"));
-      window.setTimeout(() => setCopied(false), 1500);
     } catch {
+      setCopied(false);
       toast.error(t("claudeChat.copyFailed"));
     }
   };
 
+  const label = copied ? t("claudeChat.copied") : t("claudeChat.copy");
+
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="icon-xs"
       // Inside a <summary>, so keep the click from toggling the panel too.
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
         void handleCopy();
       }}
-      title={t("claudeChat.copy")}
-      className="text-muted-foreground hover:text-foreground shrink-0"
+      aria-label={label}
+      title={label}
+      className="focus-visible:outline-foreground -my-1 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-1"
     >
-      {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-    </button>
+      {copied ? <Check className="size-3" aria-hidden /> : <Copy className="size-3" aria-hidden />}
+    </Button>
   );
 }
 
 const MONO_HEADER =
-  "border-border text-muted-foreground flex items-center gap-2 border-b px-2 py-1 font-mono text-xs tracking-wider uppercase";
+  "border-border flex items-center gap-2 border-b px-2 py-1 font-mono text-xs tracking-wider uppercase";
+const SUMMARY_FOCUS =
+  "cursor-pointer list-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden";
 
 const MONO_BODY =
   "max-h-72 overflow-auto px-2 py-1.5 font-mono text-xs leading-relaxed whitespace-pre-wrap";
 
 /**
- * Collapsible tool output. Errors are shown expanded and tinted: a failure is
- * the one thing the user must not have to click to see.
+ * Collapsible tool output. Errors are shown expanded: a failure is the one
+ * thing the user must not have to click to see. Its text stays in the regular
+ * foreground color, with a warning icon and status word carrying the meaning.
  */
 function OutputBlock({ text, isError }: { text: string; isError: boolean }) {
   const { t } = useAppTranslation();
@@ -68,27 +87,32 @@ function OutputBlock({ text, isError }: { text: string; isError: boolean }) {
 
   if (isError) {
     return (
-      <div className="border-destructive/40 bg-destructive/5 mt-2 overflow-hidden rounded border">
-        <div className={cn(MONO_HEADER, "border-destructive/30 text-destructive")}>
-          <span>{label}</span>
-          <span className="ml-auto">
+      <div className="border-border mt-2 overflow-hidden rounded border">
+        <div className={cn(MONO_HEADER, "text-foreground")}>
+          <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+          <span>
+            {t("claudeChat.toolError")} · {label}
+          </span>
+          <span className="ml-auto flex shrink-0 items-center">
             <CopyButton text={text} />
           </span>
         </div>
-        <pre className={cn(MONO_BODY, "text-destructive")}>{text}</pre>
+        <pre className={cn(MONO_BODY, "text-foreground")}>{text}</pre>
       </div>
     );
   }
 
   return (
     <details className="border-border bg-background mt-2 overflow-hidden rounded border">
-      <summary className={cn(MONO_HEADER, "hover:text-foreground cursor-pointer")}>
+      <summary
+        className={cn(MONO_HEADER, SUMMARY_FOCUS, "text-muted-foreground hover:text-foreground")}
+      >
         <span>{label}</span>
-        <span className="ml-auto">
+        <span className="ml-auto flex shrink-0 items-center">
           <CopyButton text={text} />
         </span>
       </summary>
-      <pre className={MONO_BODY}>{text}</pre>
+      <pre className={cn(MONO_BODY, "text-foreground")}>{text}</pre>
     </details>
   );
 }
@@ -99,13 +123,15 @@ function InputBlock({ input }: { input: Record<string, unknown> }) {
   const json = prettyJson(input);
   return (
     <details className="border-border bg-background mt-2 overflow-hidden rounded border">
-      <summary className={cn(MONO_HEADER, "hover:text-foreground cursor-pointer")}>
+      <summary
+        className={cn(MONO_HEADER, SUMMARY_FOCUS, "text-muted-foreground hover:text-foreground")}
+      >
         <span>{t("claudeChat.input")}</span>
-        <span className="ml-auto">
+        <span className="ml-auto flex shrink-0 items-center">
           <CopyButton text={json} />
         </span>
       </summary>
-      <pre className={MONO_BODY}>{json}</pre>
+      <pre className={cn(MONO_BODY, "text-foreground")}>{json}</pre>
     </details>
   );
 }
@@ -123,7 +149,7 @@ function CommandLine({ text }: { text: string }) {
 function PathLine({ path }: { path: string }) {
   if (!path) return null;
   return (
-    <div className="text-muted-foreground mt-2 truncate font-mono text-xs" title={path}>
+    <div className="text-foreground mt-2 truncate font-mono text-xs" title={path}>
       {path}
     </div>
   );
@@ -146,16 +172,16 @@ function DiffBlock({ sign, text }: { sign: "-" | "+"; text: string }) {
         className={cn(
           MONO_HEADER,
           removal
-            ? "border-destructive/30 text-destructive"
-            : "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+            ? "border-destructive/30 text-foreground"
+            : "border-emerald-500/30 text-emerald-700 dark:text-emerald-400"
         )}
       >
         <span>{sign}</span>
-        <span className="ml-auto">
+        <span className="ml-auto flex shrink-0 items-center">
           <CopyButton text={text} />
         </span>
       </div>
-      <pre className={MONO_BODY}>{text}</pre>
+      <pre className={cn(MONO_BODY, "text-foreground")}>{text}</pre>
     </div>
   );
 }
@@ -182,7 +208,7 @@ function ToolCardShell({
   return (
     <div
       className={cn(
-        "rounded-lg border px-3 py-2.5 text-xs",
+        "text-foreground rounded-lg border px-3 py-2 text-xs",
         isError ? "border-destructive/40 bg-destructive/5" : "border-border bg-muted/40"
       )}
     >
@@ -190,10 +216,10 @@ function ToolCardShell({
         <span
           className={cn(
             "flex size-5 shrink-0 items-center justify-center rounded",
-            isError ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary"
+            isError ? "bg-destructive/15 text-foreground" : "bg-primary/15 text-primary"
           )}
         >
-          <Icon className="size-3.5" strokeWidth={2.25} />
+          <Icon className="size-3.5" strokeWidth={2.25} aria-hidden />
         </span>
         <span className="truncate font-mono text-xs font-semibold" title={title}>
           {title}
@@ -202,7 +228,7 @@ function ToolCardShell({
         <span className="ml-auto flex shrink-0 items-center gap-2">
           {isRunning ? (
             <>
-              <Loader2 className="text-primary size-3.5 animate-spin" />
+              <Loader2 className="text-primary size-3.5 animate-spin" aria-hidden />
               <span className="text-muted-foreground font-mono text-xs tracking-wider uppercase">
                 {t("claudeChat.toolRunning")}
               </span>
@@ -212,7 +238,10 @@ function ToolCardShell({
           ) : isError ? (
             <Badge tone="red">{t("claudeChat.toolError")}</Badge>
           ) : (
-            <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+            <>
+              <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
+              <span className="sr-only">{t("claudeChat.turnDone")}</span>
+            </>
           )}
         </span>
       </div>

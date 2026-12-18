@@ -9,9 +9,16 @@
 // frame, as on the Argus charts: the series' name and top above, the window's
 // span and zero below, and the legend under that.
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { chartFrameStyle } from "@/components/task-manager/chart-frame";
 import { formatBytes, formatPercent, formatRate } from "@/components/task-manager/format";
+import { useAppTranslation } from "@/hooks/use-app-translation";
 import { CHART_COLORS, resolveChartColor } from "@/lib/task-manager/chart-colors";
 import { cn } from "@/lib/utils";
 
@@ -202,10 +209,11 @@ export function TraceChart({
   label,
   className,
 }: TraceChartProps) {
+  const { t } = useAppTranslation();
   const frameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [hover, setHover] = useState<{ index: number; x: number } | null>(null);
+  const [hover, setHover] = useState<{ index: number; x: number | null } | null>(null);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -228,12 +236,13 @@ export function TraceChart({
 
   const format = formatValue ?? defaultFormatter(unit);
   const count = series.reduce((longest, entry) => Math.max(longest, entry.points.length), 0);
+  const hoverIndex = hover && count > 0 ? Math.max(0, Math.min(count - 1, hover.index)) : -1;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || size.width <= 0 || size.height <= 0) return;
-    drawTrace(canvas, size.width, size.height, series, max, hover?.index ?? -1);
-  }, [size, series, max, hover]);
+    drawTrace(canvas, size.width, size.height, series, max, hoverIndex);
+  }, [size, series, max, hoverIndex]);
 
   const trackHover = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (count === 0) return;
@@ -249,12 +258,60 @@ export function TraceChart({
   const ago = (index: number) =>
     count <= 1 ? 0 : Math.round(((count - 1 - index) * spanSeconds) / (count - 1));
 
+  const timeText = (index: number) =>
+    ago(index) === 0
+      ? t("taskManager.trace.now")
+      : t("taskManager.trace.ago", { seconds: ago(index) });
+
+  const valueAt = (points: readonly (number | null)[], index: number): number | null => {
+    const value = points[index];
+    return value === null || value === undefined || !Number.isFinite(value) ? null : value;
+  };
+
+  const pointText = (entry: TraceSeries, index: number): string => {
+    const value = valueAt(entry.points, index);
+    return value === null ? t("taskManager.trace.missing") : format(value);
+  };
+
+  const valueText = (index: number): string => {
+    const readings = series
+      .map((entry) =>
+        t("taskManager.trace.value", { label: entry.label, value: pointText(entry, index) })
+      )
+      .join(" · ");
+    return readings ? `${timeText(index)} · ${readings}` : timeText(index);
+  };
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (count === 0) return;
+    const current = hover ? Math.min(count - 1, Math.max(0, hover.index)) : count - 1;
+    let next: number;
+    if (event.key === "ArrowLeft") next = Math.max(0, current - 1);
+    else if (event.key === "ArrowRight") next = Math.min(count - 1, current + 1);
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = count - 1;
+    else if (event.key === "Escape") {
+      event.preventDefault();
+      setHover(null);
+      event.currentTarget.blur();
+      return;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    setHover({ index: next, x: null });
+  };
+
   const currentValue = (points: readonly (number | null)[]): string => {
     const index = lastValueIndex(points);
     return format(index < 0 ? Number.NaN : (points[index] ?? Number.NaN));
   };
 
   const swatch = series[0]?.color ?? CHART_COLORS.grid;
+  const sliderMax = Math.max(0, count - 1);
+  const sliderNow = hoverIndex >= 0 ? hoverIndex : sliderMax;
+  const overlayOnRight =
+    hover !== null && (hover.x !== null ? hover.x > size.width / 2 : hoverIndex > sliderMax / 2);
 
   return (
     <figure className={cn("m-0 flex flex-col", fill && "flex-1", className)}>
@@ -264,10 +321,24 @@ export function TraceChart({
       </div>
       <div
         ref={frameRef}
+        role="slider"
+        tabIndex={count > 0 ? 0 : -1}
+        aria-label={label}
+        aria-orientation="horizontal"
+        aria-valuemin={0}
+        aria-valuemax={sliderMax}
+        aria-valuenow={sliderNow}
+        aria-valuetext={valueText(sliderNow)}
+        aria-disabled={count === 0 ? true : undefined}
         onPointerMove={trackHover}
         onPointerLeave={() => setHover(null)}
+        onFocus={() => {
+          if (count > 0 && hover === null) setHover({ index: count - 1, x: null });
+        }}
+        onBlur={() => setHover(null)}
+        onKeyDown={onKeyDown}
         className={cn(
-          "relative mt-0.5 cursor-crosshair overflow-hidden rounded-[4px] border",
+          "focus-visible:outline-foreground relative mt-0.5 cursor-crosshair overflow-hidden rounded-[4px] border focus-visible:outline-2 focus-visible:outline-offset-2",
           fill && "flex-1"
         )}
         style={{
@@ -276,30 +347,27 @@ export function TraceChart({
           minHeight: fill ? fillMin : undefined,
         }}
       >
-        <canvas ref={canvasRef} role="img" aria-label={label} className="absolute inset-0" />
-        {hover !== null && count > 0 && (
+        <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0" />
+        {hoverIndex >= 0 && count > 0 && (
           <div
-            aria-hidden
             className={cn(
-              "bg-popover/95 pointer-events-none absolute top-1 z-10 max-w-[75%] rounded-md border px-2 py-1 text-[11px] shadow-sm",
-              hover.x > size.width / 2 ? "right-1" : "left-1"
+              "bg-popover/95 pointer-events-none absolute top-1 z-10 max-w-[min(22rem,calc(100%-0.5rem))] rounded-md border px-2 py-1 text-xs shadow-sm",
+              overlayOnRight ? "right-1" : "left-1"
             )}
           >
-            <div className="text-muted-foreground tabular-nums">
-              {ago(hover.index) === 0 ? "0s" : `-${ago(hover.index)}s`}
-            </div>
+            <div className="text-muted-foreground tabular-nums">{timeText(hoverIndex)}</div>
             {series.map((entry) => (
-              <div key={entry.label} className="flex items-center gap-1.5 whitespace-nowrap">
+              <div key={entry.label} className="flex items-start gap-1.5">
                 <span
-                  className="inline-block w-3 shrink-0 border-t-2"
+                  className="mt-1.5 inline-block w-3 shrink-0 border-t-2"
                   style={{
                     borderColor: entry.color,
                     borderTopStyle: entry.dashed ? "dashed" : "solid",
                   }}
                 />
-                <span className="text-muted-foreground">{entry.label}</span>
-                <span className="text-foreground ml-auto pl-2 font-medium tabular-nums">
-                  {format(entry.points[hover.index] ?? Number.NaN)}
+                <span className="text-muted-foreground min-w-0 break-words">{entry.label}</span>
+                <span className="text-foreground ml-auto shrink-0 pl-2 text-right font-medium whitespace-nowrap tabular-nums">
+                  {pointText(entry, hoverIndex)}
                 </span>
               </div>
             ))}

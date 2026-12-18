@@ -7,6 +7,7 @@ import type { DiffResult } from "@/lib/svn-core/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyPane } from "@/components/svn-workspace/empty-pane";
+import { SvnErrorBar } from "@/components/svn-workspace/error-bar";
 import { DiffViewer, type DiffStats } from "@/components/svn-workspace/diff-viewer";
 import { useSvnWorkspaceStore } from "@/features/svn-workspace/store";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -151,14 +152,14 @@ export function DiffPanel() {
             </span>
           </span>
           {rangeLabel ? (
-            <span className="border-border text-faint shrink-0 rounded border px-1.5 py-px text-xs tabular-nums">
+            <span className="border-border text-muted-foreground shrink-0 rounded border px-1.5 py-px text-xs tabular-nums">
               {rangeLabel}
             </span>
           ) : null}
           {stats ? (
-            <span className="text-faint shrink-0 text-xs tabular-nums">
+            <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
               <span className="text-success">+{stats.added}</span>{" "}
-              <span className="text-destructive">-{stats.removed}</span>
+              <span className="text-foreground">-{stats.removed}</span>
             </span>
           ) : null}
           <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -185,7 +186,7 @@ export function DiffPanel() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-faint">{t("svnWorkspace.diff.oldRevision")}</span>
+          <span className="text-muted-foreground">{t("svnWorkspace.diff.oldRevision")}</span>
           <Input
             value={oldInput}
             onChange={(event) => setOldInput(event.target.value)}
@@ -197,8 +198,8 @@ export function DiffPanel() {
             inputMode="numeric"
             className="h-8 w-24 text-xs tabular-nums"
           />
-          <span className="text-faint">→</span>
-          <span className="text-faint">{t("svnWorkspace.diff.newRevision")}</span>
+          <span className="text-muted-foreground">→</span>
+          <span className="text-muted-foreground">{t("svnWorkspace.diff.newRevision")}</span>
           <Input
             value={newInput}
             onChange={(event) => setNewInput(event.target.value)}
@@ -213,17 +214,11 @@ export function DiffPanel() {
           <Button size="sm" className="h-8" disabled={loading} onClick={compare}>
             {t("svnWorkspace.diff.compare")}
           </Button>
-          <span className="text-faint">{t("svnWorkspace.diff.betweenRevisions")}</span>
+          <span className="text-muted-foreground">{t("svnWorkspace.diff.betweenRevisions")}</span>
         </div>
       </div>
 
-      {error ? (
-        <div className="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-1.5 border-b px-3 py-1 text-xs">
-          <span className="truncate" title={error}>
-            {t("svnWorkspace.diff.error")} {error}
-          </span>
-        </div>
-      ) : null}
+      {error ? <SvnErrorBar message={error} prefix={t("svnWorkspace.diff.error")} /> : null}
 
       <div className="relative flex min-h-0 flex-1 flex-col" aria-busy={loading}>
         {loading && !result ? (

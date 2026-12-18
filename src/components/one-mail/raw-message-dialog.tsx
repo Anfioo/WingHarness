@@ -3,7 +3,7 @@
 // See `src-tauri/one-mail-core/UPSTREAM.md` for the porting record.
 
 import { useEffect, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { AlertCircle, Check, Copy } from "lucide-react";
 import { oneMailMessageRaw, type RawMessage } from "@/commands";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useOneMailPageContext } from "@/pages/one-mail/context";
 
@@ -95,9 +95,10 @@ export default function RawMessageDialog() {
           {state.status === "error" && (
             <div
               role="alert"
-              className="border-destructive/40 bg-destructive/5 text-destructive flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs"
+              className="text-foreground flex items-start gap-2 rounded-md border px-2 py-1.5 text-xs"
             >
-              <span className="min-w-0 flex-1">{t("oneMail.errors.internal")}</span>
+              <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 flex-1 break-words">{t("oneMail.errors.internal")}</span>
               <Button
                 type="button"
                 variant="ghost"

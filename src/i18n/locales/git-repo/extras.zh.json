@@ -205,7 +205,8 @@
     "allOpenTabs": "所有打开的标签页",
     "other": "其他",
     "openAnotherRepository": "打开另一个仓库",
-    "openAnotherHint": "打开另一个仓库（{{mod}}T）"
+    "openAnotherHint": "打开另一个仓库（{{mod}}T）",
+    "stripAria": "已打开的仓库"
   },
   "repoGroup": {
     "addedTo": "已将 {{name}} 加入 {{group}}",

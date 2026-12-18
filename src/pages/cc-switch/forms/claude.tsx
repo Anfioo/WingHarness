@@ -124,16 +124,22 @@ export function ClaudeForm(props: AppFormProps) {
   const {
     models,
     loading: modelsLoading,
+    error: modelsError,
+    empty: modelsEmpty,
     fetch: fetchModels,
-  } = useModelFetch("claude", () => ({
-    id: "temp",
-    name: props.name || "temp",
-    settingsConfig: config,
-  }));
+  } = useModelFetch(
+    "claude",
+    () => ({
+      id: "temp",
+      name: props.name || "temp",
+      settingsConfig: config,
+    }),
+    `${str(e.ANTHROPIC_BASE_URL)}|${apiKey}|${authKey}`
+  );
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <NameField
           value={props.name}
           onChange={props.onNameChange}
@@ -152,76 +158,87 @@ export function ClaudeForm(props: AppFormProps) {
         placeholder={t("cc-switch.form.websitePlaceholder")}
       />
 
-      <SecretField
-        value={apiKey}
-        onChange={(value) => setEnv(authKey, value)}
-        placeholder="•••••••"
-      />
+      {props.configSlot ?? (
+        <>
+          <SecretField
+            value={apiKey}
+            onChange={(value) => setEnv(authKey, value)}
+            placeholder="•••••••"
+          />
 
-      <TextField
-        label={t("cc-switch.form.baseUrl")}
-        value={str(e.ANTHROPIC_BASE_URL)}
-        onChange={(value) => setEnv("ANTHROPIC_BASE_URL", value)}
-        placeholder="https://..."
-        hint={t("cc-switch.form.baseUrlHint")}
-      />
+          <TextField
+            label={t("cc-switch.form.baseUrl")}
+            value={str(e.ANTHROPIC_BASE_URL)}
+            onChange={(value) => setEnv("ANTHROPIC_BASE_URL", value)}
+            placeholder="https://..."
+            hint={t("cc-switch.form.baseUrlHint")}
+          />
 
-      <SelectField
-        label={t("cc-switch.form.authField")}
-        value={authKey}
-        onChange={changeAuthField}
-        options={AUTH_FIELDS.map((opt) => ({
-          value: opt.value,
-          label: t(`cc-switch.${opt.labelKey}`),
-        }))}
-        hint={t("cc-switch.form.authFieldHint")}
-      />
+          <SelectField
+            label={t("cc-switch.form.authField")}
+            value={authKey}
+            onChange={changeAuthField}
+            options={AUTH_FIELDS.map((opt) => ({
+              value: opt.value,
+              label: t(`cc-switch.${opt.labelKey}`),
+            }))}
+            hint={t("cc-switch.form.authFieldHint")}
+          />
 
-      <div className="space-y-2">
-        <p className="text-sm font-medium">{t("cc-switch.form.modelRoles")}</p>
-        <p className="text-muted-foreground text-xs">{t("cc-switch.form.modelRolesHint")}</p>
-        <div className="space-y-2">
-          {MODEL_ROLES.map((role, index) => (
-            <div key={role.key} className="grid grid-cols-[88px_1fr] items-center gap-2">
-              <span className="text-muted-foreground text-sm">
-                {t(`cc-switch.${role.labelKey}`)}
-              </span>
-              <ModelField
-                value={str(e[role.key])}
-                onChange={(value) => setEnv(role.key, value)}
-                placeholder={role.placeholder}
-                models={models}
-                loading={modelsLoading}
-                onFetch={index === 0 ? fetchModels : undefined}
-              />
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{t("cc-switch.form.modelRoles")}</p>
+            <p className="text-muted-foreground text-xs">{t("cc-switch.form.modelRolesHint")}</p>
+            <div className="space-y-2">
+              {MODEL_ROLES.map((role, index) => (
+                <div
+                  key={role.key}
+                  className="grid grid-cols-1 gap-1.5 @md:grid-cols-[6rem_minmax(0,1fr)] @md:items-center @md:gap-2"
+                >
+                  <span className="text-muted-foreground text-sm">
+                    {t(`cc-switch.${role.labelKey}`)}
+                  </span>
+                  <ModelField
+                    value={str(e[role.key])}
+                    onChange={(value) => setEnv(role.key, value)}
+                    placeholder={role.placeholder}
+                    label={t(`cc-switch.${role.labelKey}`)}
+                    models={models}
+                    loading={modelsLoading}
+                    error={index === 0 ? modelsError : undefined}
+                    empty={index === 0 ? modelsEmpty : undefined}
+                    onFetch={index === 0 ? fetchModels : undefined}
+                  />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </div>
+          </div>
 
-      <RawJsonEditor
-        value={config}
-        onChange={onConfigChange}
-        hint={t("cc-switch.form.claudeRawHint")}
-      >
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-1">
-          {QUICK_TOGGLES.map((toggle) => (
-            <label
-              key={toggle.key}
-              className="inline-flex items-center gap-2 text-sm"
-              title={t(`cc-switch.${toggle.helpKey}`)}
-            >
-              <input
-                type="checkbox"
-                checked={toggleOn(config, toggle.key, toggle.on)}
-                onChange={(e) => toggleConfig(toggle.key, toggle.on, e.target.checked)}
-                className="accent-primary size-4"
-              />
-              {t(`cc-switch.${toggle.labelKey}`)}
-            </label>
-          ))}
-        </div>
-      </RawJsonEditor>
+          <RawJsonEditor
+            value={config}
+            onChange={onConfigChange}
+            onValidityChange={props.onConfigValidityChange}
+            hint={t("cc-switch.form.claudeRawHint")}
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-1">
+              {QUICK_TOGGLES.map((toggle) => (
+                <label
+                  key={toggle.key}
+                  className="inline-flex items-center gap-2 text-sm"
+                  title={t(`cc-switch.${toggle.helpKey}`)}
+                >
+                  <input
+                    type="checkbox"
+                    checked={toggleOn(config, toggle.key, toggle.on)}
+                    onChange={(e) => toggleConfig(toggle.key, toggle.on, e.target.checked)}
+                    className="accent-primary size-4"
+                  />
+                  {t(`cc-switch.${toggle.labelKey}`)}
+                </label>
+              ))}
+            </div>
+          </RawJsonEditor>
+        </>
+      )}
     </div>
   );
 }

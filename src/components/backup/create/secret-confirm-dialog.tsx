@@ -8,7 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -20,6 +20,7 @@ type SecretConfirmDialogProps = {
   busy: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
@@ -32,6 +33,7 @@ export function SecretConfirmDialog({
   busy,
   onOpenChange,
   onConfirm,
+  onCloseAutoFocus,
 }: SecretConfirmDialogProps) {
   const { t } = useAppTranslation();
   const [acknowledged, setAcknowledged] = useState(false);
@@ -48,17 +50,18 @@ export function SecretConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[85vh] flex-col" onCloseAutoFocus={onCloseAutoFocus}>
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("backup.confirm.title")}</DialogTitle>
           <DialogDescription>{t("backup.confirm.body")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
               className="accent-primary mt-0.5 size-4 shrink-0"
               checked={acknowledged}
+              disabled={busy}
               onChange={(event) => setAcknowledged(event.target.checked)}
             />
             {t("backup.confirm.acknowledge")}
@@ -70,11 +73,12 @@ export function SecretConfirmDialog({
               value={word}
               autoComplete="off"
               placeholder={SECRET_CONFIRM_WORD}
+              disabled={busy}
               onChange={(event) => setWord(event.target.value)}
             />
           </div>
         </div>
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <Button
             type="button"
             variant="outline"
@@ -84,7 +88,7 @@ export function SecretConfirmDialog({
             {t("backup.common.cancel")}
           </Button>
           <Button type="button" disabled={busy || !satisfied} onClick={onConfirm}>
-            {t("backup.common.confirm")}
+            {t("backup.confirm.action")}
           </Button>
         </DialogFooter>
       </DialogContent>

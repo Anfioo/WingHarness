@@ -41,6 +41,11 @@ import {
   type VolumeInfo,
 } from "@/lib/systools/large-files";
 import { formatBytes, formatCount } from "@/lib/systools/format";
+import {
+  DeleteOutcomeBanner,
+  type DeleteOutcomeFailure,
+} from "../components/common/delete-outcome-banner";
+import { DeletePreview, type DeletePreviewItem } from "../components/common/delete-preview";
 import { PermanentDeleteDialog } from "../components/common/permanent-delete-dialog";
 import { LargeFileList } from "../components/large-files/file-list";
 import { ScanProgressStrip, ScanProgressView } from "../components/common/scan-progress";
@@ -79,6 +84,14 @@ export function LargeFilesTab() {
   const [cancelling, setCancelling] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteOutcome, setDeleteOutcome] = useState<{
+    removed: number;
+    absent: number;
+    failed: DeleteOutcomeFailure[];
+    releasedBytes: number;
+  } | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [progress, setProgress] = useState<LargeFilesProgress | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -211,6 +224,9 @@ export function LargeFilesTab() {
     setCancelledNotice(false);
     setScanError(null);
     setProgress(null);
+    setDeleteError(null);
+    setDeleteOutcome(null);
+    setRefreshFailed(false);
     const requestedBytes = minimumBytes;
 
     try {
@@ -298,6 +314,7 @@ export function LargeFilesTab() {
 
   function requestDelete(entriesToDelete: LargeFileEntry[]) {
     if (!entriesToDelete.length || busy || scanning) return;
+    setDeleteError(null);
     setPendingDelete(entriesToDelete);
   }
 
@@ -310,19 +327,24 @@ export function LargeFilesTab() {
     ++filterVersion.current;
     setFiltering(false);
     setDeleting(true);
+    setDeleteError(null);
+    setRefreshFailed(false);
 
     try {
       const outcome = await deleteLargeFiles(scanId, removedPaths);
-      const removed = new Set([...outcome.removedPaths, ...(outcome.alreadyAbsentPaths ?? [])]);
+      const absentPaths = outcome.alreadyAbsentPaths ?? [];
+      const removed = new Set([...outcome.removedPaths, ...absentPaths]);
       const failedCount = outcome.failed.length;
 
       // Refresh from the scan snapshot first, then reconcile the removed paths
       // so a deleted row can never reappear while the session is alive.
       let refreshed: LargeFilesResult | null = null;
+      let refreshFailedNow = false;
       try {
         refreshed = await filterLargeFiles(scanId, sourceMinimum);
       } catch {
         refreshed = null;
+        refreshFailedNow = true;
       }
       requestedMinimum.current = sourceMinimum;
       setResult((current) => {
@@ -331,31 +353,34 @@ export function LargeFilesTab() {
       });
       setSelectedPaths((current) => setLargeFilesSelected(current, [...removed], false));
       setPendingDelete(null);
+      setRefreshFailed(refreshFailedNow);
 
-      if (outcome.removedPaths.length > 0 && failedCount === 0) {
+      const cleanSuccess =
+        outcome.removedPaths.length > 0 &&
+        failedCount === 0 &&
+        absentPaths.length === 0 &&
+        !refreshFailedNow;
+      if (cleanSuccess) {
         toast.success(
           t("systools.largeFiles.toast.deleteComplete", {
             files: formatCount(outcome.removedPaths.length, language),
             bytes: formatBytes(outcome.releasedBytes, language),
           })
         );
-      } else if (outcome.removedPaths.length > 0) {
-        toast.warning(
-          t("systools.largeFiles.toast.deletePartial", {
-            files: formatCount(outcome.removedPaths.length, language),
-            failed: formatCount(failedCount, language),
-            bytes: formatBytes(outcome.releasedBytes, language),
-          })
-        );
+        setDeleteOutcome(null);
       } else {
-        toast.error(
-          t("systools.largeFiles.toast.deleteFailed", {
-            failed: formatCount(failedCount, language),
-          })
-        );
+        setDeleteOutcome({
+          removed: outcome.removedPaths.length,
+          absent: absentPaths.length,
+          failed: outcome.failed.map((failure) => ({
+            path: failure.path,
+            reason: failure.reason,
+          })),
+          releasedBytes: outcome.releasedBytes,
+        });
       }
     } catch (error) {
-      toast.error(t(largeFilesErrorKey(error)));
+      setDeleteError(t(largeFilesErrorKey(error)));
     } finally {
       setDeleting(false);
     }
@@ -370,6 +395,15 @@ export function LargeFilesTab() {
   const scanPath = progress?.currentPath || t("systools.largeFiles.scanning.waiting");
   const pendingEntries = pendingDelete ?? EMPTY_ENTRIES;
   const pendingBytes = pendingEntries.reduce((total, entry) => total + entry.bytes, 0);
+  const pendingPreviewItems = useMemo<DeletePreviewItem[]>(
+    () =>
+      pendingEntries.map((entry) => ({
+        key: entry.path,
+        path: entry.path,
+        detail: formatBytes(entry.bytes, language),
+      })),
+    [pendingEntries, language]
+  );
   const scanStats = [
     {
       label: t("systools.largeFiles.scanning.scanned"),
@@ -449,8 +483,9 @@ export function LargeFilesTab() {
       {scanError && !scanning && (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/10 text-destructive mx-3 mt-2 flex items-center gap-2 rounded-md border px-3 py-2 text-xs"
+          className="border-destructive/40 bg-destructive/10 text-foreground mx-3 mt-2 flex items-center gap-2 rounded-md border px-3 py-2 text-xs"
         >
+          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">{scanError}</span>
           <Button variant="ghost" size="xs" onClick={() => void runScan()}>
             {t("systools.common.retry")}
@@ -541,6 +576,25 @@ export function LargeFilesTab() {
             </div>
           </div>
 
+          {deleteOutcome ? (
+            <DeleteOutcomeBanner
+              removedCount={deleteOutcome.removed}
+              absentCount={deleteOutcome.absent}
+              failed={deleteOutcome.failed}
+              releasedBytes={
+                deleteOutcome.releasedBytes > 0
+                  ? formatBytes(deleteOutcome.releasedBytes, language)
+                  : undefined
+              }
+              refreshFailed={refreshFailed}
+              onRescan={() => void runScan()}
+              onDismiss={() => {
+                setDeleteOutcome(null);
+                setRefreshFailed(false);
+              }}
+            />
+          ) : null}
+
           {sortedEntries.length > 0 ? (
             <LargeFileList
               entries={sortedEntries}
@@ -625,23 +679,18 @@ export function LargeFilesTab() {
             value: formatBytes(pendingBytes, language),
           },
         ]}
-        preview={
-          <p className="text-muted-foreground max-h-24 overflow-y-auto text-[11px] leading-relaxed break-all">
-            {pendingEntries.length === 1
-              ? pendingEntries[0]?.path
-              : t("systools.largeFiles.delete.previewPaths", {
-                  first: pendingEntries[0]?.path ?? "",
-                  count: Math.max(0, pendingEntries.length - 1),
-                })}
-          </p>
-        }
+        preview={<DeletePreview items={pendingPreviewItems} />}
+        error={deleteError}
         warning={t("systools.largeFiles.delete.note")}
         cancelLabel={t("systools.common.cancel")}
         busyLabel={t("systools.largeFiles.delete.deleting")}
         confirmLabel={t("systools.largeFiles.delete.confirm")}
         confirmDisabled={pendingEntries.length === 0}
         onOpenChange={(open) => {
-          if (!open && !deleting) setPendingDelete(null);
+          if (!open && !deleting) {
+            setPendingDelete(null);
+            setDeleteError(null);
+          }
         }}
         onConfirm={() => void confirmDelete()}
       />

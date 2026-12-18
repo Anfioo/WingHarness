@@ -113,8 +113,8 @@
     "cancel": "取消"
   },
   "profile": {
-    "title": "使用已保存的配置？",
-    "description": "将已保存的身份配置应用到该仓库。",
+    "title": "为 {{repo}} 使用已保存的配置？",
+    "description": "将已保存的身份配置应用到该仓库。取消会停止当前操作。",
     "notNow": "暂不"
   },
   "identity": {

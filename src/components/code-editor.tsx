@@ -251,7 +251,7 @@ export function CodeEditor({
           spellCheck={false}
           aria-label={ariaLabel}
           className={cn(
-            "caret-foreground selection:bg-primary/30 absolute inset-0 resize-none overflow-auto border-0 bg-transparent p-4 font-mono text-sm leading-6 outline-none",
+            "caret-foreground selection:bg-primary/30 focus-visible:outline-foreground absolute inset-0 resize-none overflow-auto border-0 bg-transparent p-4 font-mono text-sm leading-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
             huge ? "text-foreground" : "text-transparent"
           )}
           value={value}
@@ -273,7 +273,7 @@ export function CodeEditor({
               placeholder={t("spacePreview.editor.find", { defaultValue: "Find" })}
               aria-label={t("spacePreview.editor.find", { defaultValue: "Find" })}
               spellCheck={false}
-              className="w-40 bg-transparent text-xs outline-none"
+              className="focus-visible:outline-foreground w-40 rounded-sm bg-transparent text-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
             />
           </div>
         ) : null}

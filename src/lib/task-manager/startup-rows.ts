@@ -16,13 +16,18 @@ export function filterStartupItems(items: readonly StartupItem[], query: string)
 }
 
 /** A copied, sorted list; equal values keep the order they arrived in. */
-export function sortStartupItems(items: readonly StartupItem[], sort: StartupSort): StartupItem[] {
+export function sortStartupItems(
+  items: readonly StartupItem[],
+  sort: StartupSort,
+  desc = false
+): StartupItem[] {
   return [...items].sort((a, b) => {
     const left = sort === "enabled" ? Number(a.enabled) : (a[sort] ?? "");
     const right = sort === "enabled" ? Number(b.enabled) : (b[sort] ?? "");
-    return String(left).localeCompare(String(right), undefined, {
+    const compared = String(left).localeCompare(String(right), undefined, {
       numeric: true,
       sensitivity: "base",
     });
+    return desc ? -compared : compared;
   });
 }

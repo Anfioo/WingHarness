@@ -21,7 +21,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -54,6 +54,16 @@ type FieldName = "name" | "runtime" | "source";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 /** Maps the engine's `detail.field` onto this dialog's own fields. */
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 break-words">{message}</span>
+    </p>
+  );
+}
+
 function backendField(error: unknown): FieldName | null {
   if (!isFrpError(error) || !error.detail) return null;
   const field = error.detail.field;
@@ -118,6 +128,12 @@ export function ConfigImportDialog({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [runtimeMissing, setRuntimeMissing] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open || Object.keys(errors).length === 0) return;
+    bodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -287,13 +303,13 @@ export function ConfigImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !importing && onOpenChange(next)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] flex-col gap-4 overflow-hidden sm:max-w-2xl">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("frp.import.title")}</DialogTitle>
           <DialogDescription>{t("frp.import.description")}</DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
+        <div ref={bodyRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
           <Tabs value={sourceKind} onValueChange={changeSourceKind}>
             <TabsList>
               <TabsTrigger value="text">{t("frp.import.source.text")}</TabsTrigger>
@@ -312,6 +328,7 @@ export function ConfigImportDialog({
                 className="font-mono text-xs"
                 placeholder={t("frp.import.placeholder")}
                 aria-invalid={errors.source ? true : undefined}
+                aria-describedby={errors.source ? "frp-import-source-error" : undefined}
                 onChange={(event) => {
                   setText(event.target.value);
                   invalidatePreview();
@@ -328,12 +345,12 @@ export function ConfigImportDialog({
                   value={filePath ?? ""}
                   placeholder={t("frp.import.noFile")}
                   aria-invalid={errors.source ? true : undefined}
-                  className="font-mono text-xs"
+                  aria-describedby={errors.source ? "frp-import-source-error" : undefined}
+                  className="min-w-0 font-mono text-xs"
                 />
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   disabled={previewing || importing}
                   onClick={() => void chooseFile()}
                 >
@@ -357,7 +374,7 @@ export function ConfigImportDialog({
             </Button>
           </div>
 
-          {errors.source && <p className="text-destructive text-xs">{errors.source}</p>}
+          <FieldError id="frp-import-source-error" message={errors.source} />
 
           {preview && previewMatchesSource && (
             <div className="rounded-lg border p-3 text-sm">
@@ -455,12 +472,13 @@ export function ConfigImportDialog({
               id="frp-import-name"
               value={name}
               aria-invalid={errors.name ? true : undefined}
+              aria-describedby={errors.name ? "frp-import-name-error" : undefined}
               onChange={(event) => {
                 setName(event.target.value);
                 setNameEdited(event.target.value.trim().length > 0);
               }}
             />
-            {errors.name && <p className="text-destructive text-xs">{errors.name}</p>}
+            <FieldError id="frp-import-name-error" message={errors.name} />
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -490,6 +508,8 @@ export function ConfigImportDialog({
                 <Select value={runtimeId ?? ""} onValueChange={(value) => setRuntimeId(value)}>
                   <SelectTrigger
                     id="frp-import-runtime"
+                    aria-invalid={errors.runtime ? true : undefined}
+                    aria-describedby={errors.runtime ? "frp-import-runtime-error" : undefined}
                     className={cn("w-full", errors.runtime && "border-destructive")}
                   >
                     <SelectValue placeholder={t("frp.import.runtimePlaceholder")} />
@@ -503,7 +523,7 @@ export function ConfigImportDialog({
                   </SelectContent>
                 </Select>
               )}
-              {errors.runtime && <p className="text-destructive text-xs">{errors.runtime}</p>}
+              <FieldError id="frp-import-runtime-error" message={errors.runtime} />
             </div>
           )}
 
@@ -520,8 +540,8 @@ export function ConfigImportDialog({
           <p className="text-muted-foreground text-xs">{t("frp.import.notStarted")}</p>
 
           {error && (
-            <div className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs">
-              <AlertTriangle className="size-4 shrink-0" />
+            <div className="border-border bg-card text-foreground flex flex-wrap items-start gap-2 rounded-lg border px-3 py-2 text-xs">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1 break-words">{error}</span>
               {runtimeMissing && onOpenRuntime && (
                 <Button
@@ -540,7 +560,7 @@ export function ConfigImportDialog({
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <Button
             type="button"
             variant="ghost"

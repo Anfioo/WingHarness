@@ -112,7 +112,12 @@ export function ScoopDiagnosticsPanel({ page }: { page: ScoopPageController }) {
           </Button>
         </header>
 
-        {error && <p className="text-destructive px-4 py-2 text-xs">{error}</p>}
+        {error && (
+          <p role="alert" className="text-foreground flex items-start gap-1.5 px-4 py-2 text-xs">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+            <span className="min-w-0 break-words">{error}</span>
+          </p>
+        )}
 
         {loading && !items ? (
           <div className="space-y-2 px-4 py-3">
@@ -134,7 +139,9 @@ export function ScoopDiagnosticsPanel({ page }: { page: ScoopPageController }) {
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">
-                    {t(`scoop.diagnostics.check.${item.id}`, { value: item.value ?? "" })}
+                    {t(`scoop.diagnostics.${item.ok ? "check" : "checkFail"}.${item.id}`, {
+                      value: item.value ?? "",
+                    })}
                   </p>
                   {!item.ok && (
                     <p className="text-muted-foreground mt-0.5 text-xs">

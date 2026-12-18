@@ -40,8 +40,9 @@ body {
 
 .hero-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 h1 {
@@ -49,6 +50,7 @@ h1 {
   font-size: 22px;
   font-weight: 650;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 h2 {
@@ -64,13 +66,14 @@ h2 {
 
 .badge {
   display: inline-block;
+  flex: none;
   padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--muted);
-  color: var(--muted-foreground);
+  color: var(--foreground);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
@@ -107,7 +110,7 @@ h2 {
 
 .icon-button:focus-visible,
 .about-link:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }
 
@@ -167,21 +170,57 @@ input[type="text"] {
   font-size: 13px;
 }
 
-input:focus {
-  outline: none;
-  border-color: var(--ring);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
+input[type="number"]:focus,
+input[type="text"]:focus {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+  border-color: var(--foreground);
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+input[aria-invalid="true"] + .hint {
+  color: var(--foreground);
+  font-weight: 500;
 }
 
 .test-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   margin-top: 18px;
 }
 
+.test-row .btn {
+  flex: none;
+}
+
 .status {
+  flex: 1 1 12rem;
+  min-width: 0;
   font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.save-error {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--foreground);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .status.ok {
@@ -263,7 +302,7 @@ input:focus {
 }
 
 .switch:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }
 
@@ -301,11 +340,17 @@ input:focus {
 
 .about-name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   margin: 0 0 2px;
   font-size: 14px;
   font-weight: 600;
+}
+
+.about-name > span:not(.badge) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .about-copy .muted {
@@ -315,19 +360,27 @@ input:focus {
 
 .about-link {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
+  max-width: 100%;
   margin-top: 2px;
   color: var(--foreground);
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.55;
   text-decoration: none;
+}
+
+.about-link span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .about-link svg {
   width: 15px;
   height: 15px;
   flex: none;
+  margin-top: 3px;
 }
 
 .about-link:hover span {
@@ -341,4 +394,60 @@ input:focus {
   margin: 20px 0 0;
   font-size: 12.5px;
   text-align: center;
+}
+
+/* ---- Narrow pages and forced colors ------------------------------------ */
+
+@media (max-width: 360px) {
+  .page {
+    padding: 24px 16px 40px;
+  }
+
+  .hero {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .logo {
+    width: 48px;
+    height: 48px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+}
+
+@media (forced-colors: active) {
+  .icon-button:focus-visible,
+  .about-link:focus-visible,
+  .switch:focus-visible,
+  input[type="number"]:focus,
+  input[type="text"]:focus {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .switch {
+    appearance: auto;
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .switch::after {
+    content: none;
+    display: none;
+  }
+
+  .switch:checked {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .switch:checked::after {
+    transform: none;
+  }
 }

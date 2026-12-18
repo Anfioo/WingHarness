@@ -3,7 +3,6 @@
   "subtitle": "Local changes in this working copy",
   "loading": "Loading changes…",
   "cached": "Showing cached status; a fresh scan is pending.",
-  "error": "Could not read the working copy status.",
   "refresh": "Refresh",
   "searchPlaceholder": "Search files…",
   "clearSearch": "Clear search",

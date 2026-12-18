@@ -1,3 +1,4 @@
+import { AlertTriangle } from "lucide-react";
 import type { PlanItem, Sensitivity } from "@/commands";
 import { cn } from "@/lib/utils";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -5,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatBytes } from "../format";
 
 const SENSITIVITY_CLASS: Record<Sensitivity, string> = {
-  public: "border-transparent bg-muted text-muted-foreground",
+  public: "border-transparent bg-muted text-foreground",
   normal: "border-transparent bg-secondary text-secondary-foreground",
   private: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
   secret: "border-transparent bg-destructive text-white",
@@ -58,9 +59,17 @@ export function ItemRow({ item, checked, disabled, warning, onToggle }: ItemRowP
         </div>
         <p className="text-muted-foreground mt-0.5 text-xs">{note}</p>
         {item.warning && (
-          <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{item.warning}</p>
+          <p className="text-foreground mt-1 flex items-start gap-1.5 text-xs">
+            <AlertTriangle className="text-muted-foreground mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{item.warning}</span>
+          </p>
         )}
-        {warning && <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{warning}</p>}
+        {warning && (
+          <p className="text-foreground mt-1 flex items-start gap-1.5 text-xs">
+            <AlertTriangle className="text-muted-foreground mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{warning}</span>
+          </p>
+        )}
       </div>
       <div className="text-muted-foreground shrink-0 text-right text-xs">
         <div>{formatBytes(item.size)}</div>

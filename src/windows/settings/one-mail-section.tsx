@@ -2,7 +2,7 @@
 // (https://github.com/zhihui-hu/one-mail), AGPL-3.0-only.
 // See `src-tauri/one-mail-core/UPSTREAM.md` for the porting record.
 
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -125,8 +125,9 @@ export function OneMailSection() {
         </p>
       ) : !settings ? (
         <div className="space-y-2">
-          <p role="alert" className="text-destructive text-sm">
-            {error ?? t("oneMail.errors.internal")}
+          <p role="alert" className="text-foreground flex items-start gap-1.5 text-sm">
+            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0 break-words">{error ?? t("oneMail.errors.internal")}</span>
           </p>
           <Button type="button" size="sm" variant="outline" onClick={() => void reload()}>
             <RefreshCw />
@@ -136,8 +137,9 @@ export function OneMailSection() {
       ) : (
         <>
           {error && (
-            <p role="alert" className="text-destructive text-sm">
-              {error}
+            <p role="alert" className="text-foreground flex items-start gap-1.5 text-sm">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <span className="min-w-0 break-words">{error}</span>
             </p>
           )}
 
@@ -295,6 +297,7 @@ function NumberRow({
           value={value}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           className={cn("w-full sm:w-32", error && "border-destructive")}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
@@ -303,8 +306,13 @@ function NumberRow({
           }}
         />
         {error && (
-          <p role="alert" className="text-destructive text-xs">
-            {error}
+          <p
+            id={`${id}-error`}
+            role="alert"
+            className="text-foreground flex items-start gap-1.5 text-xs"
+          >
+            <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{error}</span>
           </p>
         )}
       </div>

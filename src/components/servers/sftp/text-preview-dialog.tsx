@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { basename } from "./paths";
 
 export type TextPreviewDialogProps = {
@@ -40,7 +40,7 @@ export function TextPreviewDialog({
             <Loader2 className="size-5 animate-spin" />
           </div>
         ) : error ? (
-          <p className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-2.5 py-2 text-xs break-words">
+          <p className="border-destructive/30 bg-destructive/5 text-foreground rounded-md border px-2.5 py-2 text-xs break-words">
             {error}
           </p>
         ) : (

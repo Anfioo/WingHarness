@@ -88,7 +88,8 @@
     "sideLabel": {
       "old": "Old side",
       "new": "New side"
-    }
+    },
+    "failed": "Could not copy to the clipboard. Try again."
   },
   "nav": {
     "previous": "Previous change",
@@ -133,7 +134,8 @@
     "showWholeFile": "Show the whole file"
   },
   "minimap": {
-    "label": "Diff minimap"
+    "label": "Diff minimap",
+    "value": "{{percent}}% through the diff"
   },
   "labels": {
     "moreCharacters": "… {{hidden}} more characters",

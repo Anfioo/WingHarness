@@ -16,7 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useUi, type DialogContext, type ScanRepositoriesPreset } from "@/features/git/ui-store";
 import { useRepo } from "@/features/git/repository-store";
 import { dirname, shortenHome } from "@/features/git/utils";
@@ -59,7 +59,7 @@ function ScanCheckbox({
       disabled={disabled}
       onCheckedChange={() => onToggle()}
       aria-label={ariaLabel}
-      className="border-input bg-background focus-visible:ring-ring data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground flex size-4 shrink-0 items-center justify-center rounded-[4px] border outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
+      className="border-input bg-background data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground focus-visible:outline-foreground flex size-4 shrink-0 items-center justify-center rounded-[4px] border outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-not-allowed disabled:opacity-50"
     >
       <CheckboxPrimitive.Indicator>
         <Check className="size-3" />
@@ -86,7 +86,7 @@ function ScanDirName({ path, className }: { path: string; className?: string }) 
   return (
     <span
       dir="rtl"
-      className={cn("text-muted-foreground/70 min-w-0 flex-1 truncate text-left", className)}
+      className={cn("text-muted-foreground min-w-0 flex-1 truncate text-left", className)}
     >
       <bdi>{dir}</bdi>
     </span>
@@ -192,7 +192,7 @@ export function ScanRepositoriesDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && closeDialog()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t("gitRepo.remote.scan.title")}</DialogTitle>
           <DialogDescription>{t("gitRepo.remote.scan.description")}</DialogDescription>
@@ -213,7 +213,7 @@ export function ScanRepositoriesDialog() {
         </div>
 
         {error ? (
-          <p className="text-destructive text-sm [overflow-wrap:anywhere]">{error}</p>
+          <p className="text-foreground text-sm [overflow-wrap:anywhere]">{error}</p>
         ) : !scan ? (
           <div
             className="text-muted-foreground flex items-center gap-2 py-6 text-sm"

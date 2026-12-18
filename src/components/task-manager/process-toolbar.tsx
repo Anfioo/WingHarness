@@ -4,7 +4,7 @@
 // The processes tab toolbar: the three views, search, sorting, pause and
 // refresh, plus the hint that some columns and actions need the service.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowUpDown,
@@ -13,11 +13,11 @@ import {
   LayoutGrid,
   List,
   ListTree,
+  Loader2,
+  MonitorCog,
   Pause,
   Play,
   RefreshCw,
-  Search,
-  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +30,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import {
   SORT_DESC_FIRST,
@@ -40,6 +39,7 @@ import {
   type ProcessView,
 } from "@/lib/task-manager/process-sections";
 import { cn } from "@/lib/utils";
+import { SearchField } from "./search-field";
 
 const VIEWS: { view: ProcessView; icon: typeof LayoutGrid; labelKey: string }[] = [
   { view: "apps", icon: LayoutGrid, labelKey: "taskManager.process.view.apps" },
@@ -48,44 +48,56 @@ const VIEWS: { view: ProcessView; icon: typeof LayoutGrid; labelKey: string }[] 
 ];
 
 export type ProcessToolbarProps = {
+  active: boolean;
   query: string;
   onQueryChange: (query: string) => void;
   view: ProcessView;
   onViewChange: (view: ProcessView) => void;
   sort: ProcessSort;
   onSortChange: (sort: ProcessSort) => void;
+  showNetwork: boolean;
   paused: boolean;
   onTogglePaused: () => void;
-  onRefresh: () => void;
+  onRefresh: () => Promise<void>;
+  overviewOpen: boolean;
+  onToggleOverview: () => void;
   processCount: number;
   serviceReady: boolean;
 };
 
 export function ProcessToolbar({
+  active,
   query,
   onQueryChange,
   view,
   onViewChange,
   sort,
   onSortChange,
+  showNetwork,
   paused,
   onTogglePaused,
   onRefresh,
+  overviewOpen,
+  onToggleOverview,
   processCount,
   serviceReady,
 }: ProcessToolbarProps) {
   const { t } = useAppTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // "/" focuses search from anywhere on the page, except while typing elsewhere.
+  // "/" focuses search only while this tab is active and no overlay owns keys.
   useEffect(() => {
+    if (!active) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
+      if (event.defaultPrevented) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (
-        target?.tagName === "INPUT" ||
-        target?.tagName === "TEXTAREA" ||
-        target?.isContentEditable
+        document.querySelector(
+          '[role="menu"][data-state="open"], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="listbox"][data-state="open"]'
+        )
       ) {
         return;
       }
@@ -94,69 +106,56 @@ export function ProcessToolbar({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [active]);
+
+  const sortKeys = SORT_KEYS.filter((key) => showNetwork || key !== "net");
+
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="group relative min-w-[12rem] flex-1">
-          <Search className="text-muted-foreground group-focus-within:text-foreground pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 transition-colors" />
-          <Input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape") return;
-              onQueryChange("");
-              inputRef.current?.blur();
-            }}
-            placeholder={t("taskManager.process.search.placeholder")}
-            aria-label={t("taskManager.process.search.aria")}
-            className="pr-10 pl-9"
-          />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => {
-                onQueryChange("");
-                inputRef.current?.focus();
-              }}
-              aria-label={t("taskManager.process.search.clear")}
-              className="text-muted-foreground hover:bg-accent hover:text-foreground absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : (
-            <kbd className="text-muted-foreground border-border pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border px-1.5 font-mono text-[10px] leading-4 transition-opacity group-focus-within:opacity-0">
-              /
-            </kbd>
-          )}
-        </div>
+        <SearchField
+          inputRef={inputRef}
+          value={query}
+          onChange={onQueryChange}
+          placeholder={t("taskManager.process.search.placeholder")}
+          ariaLabel={t("taskManager.process.search.aria")}
+          clearLabel={t("taskManager.process.search.clear")}
+          shortcutHint
+        />
 
         <div
           role="group"
           aria-label={t("taskManager.process.view.label")}
-          className="border-border bg-card flex h-9 shrink-0 items-center gap-0.5 rounded-lg border p-[3px]"
+          className="border-border bg-card flex h-8 shrink-0 items-center gap-0.5 rounded-lg border p-0.5"
         >
           {VIEWS.map((option) => {
             const Icon = option.icon;
-            const active = view === option.view;
+            const isActive = view === option.view;
             return (
               <button
                 key={option.view}
                 type="button"
-                aria-pressed={active}
+                aria-pressed={isActive}
                 title={t(option.labelKey)}
                 onClick={() => onViewChange(option.view)}
                 className={cn(
-                  "focus-visible:ring-ring/50 flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
-                  active
+                  "focus-visible:outline-foreground flex h-full items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+                  isActive
                     ? "bg-accent text-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Icon className="size-3.5" aria-hidden />
+                <Icon className="size-3.5 shrink-0" aria-hidden />
                 <span className="hidden sm:inline">{t(option.labelKey)}</span>
               </button>
             );
@@ -179,7 +178,7 @@ export function ProcessToolbar({
                 onSortChange({ key, desc: SORT_DESC_FIRST[key] });
               }}
             >
-              {SORT_KEYS.map((key) => (
+              {sortKeys.map((key) => (
                 <DropdownMenuRadioItem key={key} value={key}>
                   {t(`taskManager.process.sort.key.${key}`)}
                 </DropdownMenuRadioItem>
@@ -199,19 +198,47 @@ export function ProcessToolbar({
 
         <Button
           variant="outline"
-          size="icon"
-          aria-label={t(paused ? "taskManager.process.resume" : "taskManager.process.pause")}
-          title={t(paused ? "taskManager.process.resume" : "taskManager.process.pause")}
-          aria-pressed={paused}
-          onClick={onTogglePaused}
+          size="icon-sm"
+          aria-label={t("taskManager.process.overview")}
+          title={t("taskManager.process.overview")}
+          aria-pressed={overviewOpen}
+          onClick={onToggleOverview}
         >
-          {paused ? <Play /> : <Pause />}
+          <MonitorCog />
         </Button>
 
-        <Button variant="outline" size="sm" onClick={onRefresh}>
-          <RefreshCw />
-          {t("taskManager.actions.refresh")}
-        </Button>
+        {paused ? (
+          <Button variant="outline" size="sm" onClick={onTogglePaused}>
+            <Play />
+            {t("taskManager.actions.resume")}
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label={t("taskManager.process.pause")}
+              title={t("taskManager.process.pause")}
+              onClick={onTogglePaused}
+            >
+              <Pause />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={refreshing}
+              aria-busy={refreshing || undefined}
+              onClick={() => void handleRefresh()}
+            >
+              {refreshing ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <RefreshCw className="size-4" />
+              )}
+              {t(refreshing ? "taskManager.snapshot.refreshing" : "taskManager.actions.refresh")}
+            </Button>
+          </>
+        )}
 
         <span className="text-muted-foreground shrink-0 text-xs whitespace-nowrap tabular-nums">
           {t("taskManager.process.count", { count: processCount })}

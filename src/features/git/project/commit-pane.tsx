@@ -8,6 +8,7 @@ import {
   type MouseEvent,
 } from "react";
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronRight,
@@ -569,6 +570,11 @@ export function CommitPane({
   const openMenu = useCallback(
     (file: FileStatus, event: MouseEvent<HTMLElement>) => {
       event.preventDefault();
+      const origin =
+        event.target instanceof HTMLElement
+          ? (event.target.closest<HTMLElement>("button") ??
+            event.currentTarget.querySelector<HTMLElement>("button:not([role='checkbox'])"))
+          : null;
       setMenu({
         point: { x: event.clientX, y: event.clientY },
         row: {
@@ -578,6 +584,7 @@ export function CommitPane({
           staged: stagedFor(file),
           deleted: effectiveKind(file) === "deleted",
         },
+        origin,
       });
     },
     [stagedFor]
@@ -796,8 +803,11 @@ export function CommitPane({
         {repo === null ? (
           <p className="text-muted-foreground px-2 py-3 text-xs">{t("projectGit.noRepo")}</p>
         ) : error ? (
-          <p className="text-destructive px-2 py-2 text-[11px] [overflow-wrap:anywhere]">
-            {t("projectGit.statusFailed", { message: error })}
+          <p className="text-foreground flex items-start gap-1.5 px-2 py-2 text-[11px] [overflow-wrap:anywhere]">
+            <AlertTriangle className="mt-0.5 size-3 shrink-0 text-red-600 dark:text-red-400" />
+            <span className="min-w-0 break-words">
+              {t("projectGit.statusFailed", { message: error })}
+            </span>
           </p>
         ) : !ready ? (
           <div className="flex justify-center py-8">

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorNote } from "@/components/vault/error-note";
 
 /** The minimum the vault accepts; the backend rejects anything shorter too. */
 const MIN_PASSWORD_LENGTH = 12;
@@ -55,122 +56,148 @@ export function VaultMigrationDialog({
   const ready =
     password.length > 0 &&
     (!creating || (password.length >= MIN_PASSWORD_LENGTH && confirm === password));
+  const failed =
+    Boolean(report?.modules.some((module) => module.errors.length > 0)) || Boolean(error);
 
   const submit = () => void onSubmit(password, remember);
 
   return (
     <Dialog open onOpenChange={() => undefined}>
-      <DialogContent showCloseButton={false} className="max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent showCloseButton={false} className="flex max-h-[85vh] flex-col overflow-y-auto">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t("vault.migration.title")}</DialogTitle>
           <DialogDescription>{t("vault.migration.description")}</DialogDescription>
         </DialogHeader>
 
         {report ? (
-          <div className="space-y-3">
-            <p className="text-sm">{t("vault.migration.done")}</p>
-            <div className="space-y-2 text-sm">
-              {report.modules.map((module) => (
-                <div key={module.module} className="space-y-1">
-                  <p>
-                    {t("vault.migration.module", {
-                      module: t(`vault.module.${module.module}`),
-                      found: module.found,
-                      migrated: module.migrated,
-                      skipped: module.skipped,
-                    })}
-                  </p>
-                  {module.errors.map((message) => (
-                    <p key={message} className="text-destructive text-xs break-all">
-                      {message}
-                    </p>
-                  ))}
-                </div>
-              ))}
+          <>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+              {failed ? (
+                <ErrorNote alert={!running}>{t("vault.migration.failed")}</ErrorNote>
+              ) : (
+                <p className="text-sm font-medium">{t("vault.migration.done")}</p>
+              )}
+              {error && failed && (
+                <ErrorNote alert={!running} className="text-xs">
+                  {t(error)}
+                </ErrorNote>
+              )}
+              <div className="divide-border divide-y">
+                {report.modules.map((module) => (
+                  <div key={module.module} className="space-y-1 py-2 first:pt-0 last:pb-0">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <p className="text-sm font-medium">{t(`vault.module.${module.module}`)}</p>
+                      <p className="text-muted-foreground text-xs tabular-nums">
+                        {t("vault.migration.moduleCounts", {
+                          found: module.found,
+                          migrated: module.migrated,
+                          skipped: module.skipped,
+                        })}
+                      </p>
+                    </div>
+                    {module.errors.map((message) => (
+                      <ErrorNote key={message} className="text-xs">
+                        {message}
+                      </ErrorNote>
+                    ))}
+                  </div>
+                ))}
+              </div>
             </div>
-            {report.modules.some((module) => module.errors.length > 0) && (
-              <p className="text-destructive text-sm">{t("vault.migration.failed")}</p>
-            )}
-            {error && <p className="text-destructive text-sm">{t(error)}</p>}
-          </div>
+            <DialogFooter className="shrink-0">
+              {failed ? (
+                <Button type="button" disabled={running} onClick={submit}>
+                  {running && (
+                    <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
+                  )}
+                  {running ? t("vault.migration.running") : t("vault.migration.retry")}
+                </Button>
+              ) : (
+                <Button type="button" onClick={onClose}>
+                  {t("vault.migration.close")}
+                </Button>
+              )}
+            </DialogFooter>
+          </>
         ) : (
           <form
             onSubmit={(event) => {
               event.preventDefault();
               submit();
             }}
-            className="space-y-4"
+            className="flex min-h-0 flex-1 flex-col gap-4"
           >
-            <p className="text-sm">
-              {t("vault.migration.found", {
-                count: scan.modules.reduce((sum: number, item) => sum + item.count, 0),
-              })}
-            </p>
-            <div className="space-y-2">
-              <Label htmlFor="vault-migration-password">
-                {t(creating ? "vault.setup.password" : "vault.locked.password")}
-              </Label>
-              <Input
-                id="vault-migration-password"
-                autoFocus
-                type="password"
-                autoComplete={creating ? "new-password" : "current-password"}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                aria-invalid={tooShort || error ? true : undefined}
-              />
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+              <p className="text-sm">
+                {t("vault.migration.found", {
+                  count: scan.modules.reduce((sum: number, item) => sum + item.count, 0),
+                })}
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="vault-migration-password">
+                  {t(creating ? "vault.setup.password" : "vault.locked.password")}
+                </Label>
+                <Input
+                  id="vault-migration-password"
+                  type="password"
+                  autoComplete={creating ? "new-password" : "current-password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  aria-invalid={tooShort || undefined}
+                  aria-describedby={tooShort ? "vault-migration-password-error" : undefined}
+                />
+                {tooShort && (
+                  <ErrorNote id="vault-migration-password-error">
+                    {t("vault.error.invalidPassword")}
+                  </ErrorNote>
+                )}
+              </div>
+              {creating && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="vault-migration-confirm">{t("vault.setup.confirm")}</Label>
+                    <Input
+                      id="vault-migration-confirm"
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirm}
+                      onChange={(event) => setConfirm(event.target.value)}
+                      aria-invalid={mismatch || undefined}
+                      aria-describedby={mismatch ? "vault-migration-confirm-error" : undefined}
+                    />
+                    {mismatch && (
+                      <ErrorNote id="vault-migration-confirm-error">
+                        {t("vault.error.mismatch")}
+                      </ErrorNote>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="flex items-start gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="accent-primary mt-0.5 size-4 shrink-0"
+                        checked={remember}
+                        onChange={(event) => setRemember(event.target.checked)}
+                      />
+                      <span>{t("vault.setup.remember")}</span>
+                    </label>
+                    <p className="text-muted-foreground pl-6 text-xs">
+                      {t("vault.setup.rememberHint")}
+                    </p>
+                  </div>
+                </>
+              )}
+              {error && <ErrorNote alert>{t(error)}</ErrorNote>}
             </div>
-            {creating && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="vault-migration-confirm">{t("vault.setup.confirm")}</Label>
-                  <Input
-                    id="vault-migration-confirm"
-                    type="password"
-                    autoComplete="new-password"
-                    value={confirm}
-                    onChange={(event) => setConfirm(event.target.value)}
-                    aria-invalid={mismatch ? true : undefined}
-                  />
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="accent-primary size-4"
-                    checked={remember}
-                    onChange={(event) => setRemember(event.target.checked)}
-                  />
-                  {t("vault.setup.remember")}
-                </label>
-              </>
-            )}
-            {tooShort && (
-              <p className="text-destructive text-sm">{t("vault.error.invalidPassword")}</p>
-            )}
-            {mismatch && <p className="text-destructive text-sm">{t("vault.error.mismatch")}</p>}
-            {error && <p className="text-destructive text-sm">{t(error)}</p>}
-            <DialogFooter>
+            <DialogFooter className="shrink-0">
               <Button type="submit" disabled={running || !ready}>
-                {running && <Loader2 className="animate-spin" />}
+                {running && (
+                  <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
+                )}
                 {running ? t("vault.migration.running") : t("vault.migration.start")}
               </Button>
             </DialogFooter>
           </form>
-        )}
-
-        {report && (
-          <DialogFooter>
-            {report.modules.some((module) => module.errors.length > 0) ? (
-              <Button type="button" disabled={running} onClick={submit}>
-                {running && <Loader2 className="animate-spin" />}
-                {running ? t("vault.migration.running") : t("vault.migration.retry")}
-              </Button>
-            ) : (
-              <Button type="button" onClick={onClose}>
-                {t("vault.migration.close")}
-              </Button>
-            )}
-          </DialogFooter>
         )}
       </DialogContent>
     </Dialog>

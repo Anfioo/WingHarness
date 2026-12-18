@@ -16,6 +16,37 @@ function t(key, substitutions) {
 }
 
 /**
+ * Shortens a long file name for compact prompts, keeping the start and the tail
+ * (including the extension) so different files stay recognisable. The full name
+ * is always available through the native details disclosure.
+ */
+function shortenFileName(name, max = 44) {
+  const text = String(name || "");
+  const chars = Array.from(text);
+  if (chars.length <= max) return text;
+  let ext = "";
+  const dot = text.lastIndexOf(".");
+  if (dot > 0) {
+    const candidate = text.slice(dot);
+    if (Array.from(candidate).length <= 12) ext = candidate;
+  }
+  const extChars = Array.from(ext);
+  const baseChars = ext ? Array.from(text.slice(0, text.length - ext.length)) : chars;
+  const budget = max - extChars.length - 1;
+  if (budget < 8) {
+    const half = Math.max(1, Math.floor((max - 1) / 2));
+    return `${chars.slice(0, half).join("")}…${chars.slice(-half).join("")}`;
+  }
+  const tailLen = Math.max(
+    Math.ceil(budget * 0.45),
+    Math.min(extChars.length + 2, Math.floor(budget * 0.6))
+  );
+  const headLen = budget - tailLen;
+  const head = baseChars.slice(0, headLen).join("");
+  const tail = baseChars.slice(baseChars.length - tailLen).join("");
+  return `${head}…${tail}${ext}`;
+}
+/**
  * Fills static markup from the locale files:
  *   data-i18n             → textContent
  *   data-i18n-placeholder → placeholder

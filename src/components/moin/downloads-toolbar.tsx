@@ -152,18 +152,45 @@ export function SortMenu({ sort, onSortChange }: SortMenuProps) {
     onSortChange([...sort, { key, direction: key === "name" ? "asc" : "desc" }]);
   };
 
+  const primary = sort[0] ?? DEFAULT_SORT[0];
+  const primaryField = t(`moin.sort.${primary.key}`);
+  const primaryDirection = t(`moin.sort.direction.${primary.direction}`);
+  const activeLabel =
+    sort.length > 1
+      ? t("moin.sort.activeMultiple", {
+          field: primaryField,
+          direction: primaryDirection,
+          count: sort.length,
+        })
+      : t("moin.sort.active", { field: primaryField, direction: primaryDirection });
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
-          <ArrowUpDown />
-          {t("moin.common.sort")}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={activeLabel}
+          title={activeLabel}
+        >
+          <ArrowUpDown aria-hidden />
+          <span className="min-w-0 truncate">{primaryField}</span>
+          <span className="inline-flex w-3.5 shrink-0 justify-center" aria-hidden>
+            {primary.direction === "asc" ? (
+              <ArrowUp className="size-3.5" />
+            ) : (
+              <ArrowDown className="size-3.5" />
+            )}
+          </span>
           {sort.length > 1 && (
-            <span className="text-muted-foreground tabular-nums">{sort.length}</span>
+            <span className="text-muted-foreground text-xs tabular-nums" aria-hidden>
+              +{sort.length - 1}
+            </span>
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
+      <DropdownMenuContent align="start" className="w-60">
         <DropdownMenuLabel>{t("moin.common.sort")}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {SORT_KEYS.map((key) => {
@@ -178,18 +205,21 @@ export function SortMenu({ sort, onSortChange }: SortMenuProps) {
                 toggle(key);
               }}
             >
-              <span className="flex-1">{t(`moin.sort.${key}`)}</span>
+              <span className="min-w-0 flex-1 truncate">{t(`moin.sort.${key}`)}</span>
               {rule && (
                 <>
-                  <span className="text-muted-foreground text-xs tabular-nums">{index + 1}</span>
-                  <span
-                    title={t(
-                      rule.direction === "asc"
-                        ? "moin.sort.direction.asc"
-                        : "moin.sort.direction.desc"
+                  <span className="text-muted-foreground shrink-0 text-xs">
+                    {t(`moin.sort.direction.${rule.direction}`)}
+                  </span>
+                  <span className="text-muted-foreground w-4 shrink-0 text-right text-xs tabular-nums">
+                    {index + 1}
+                  </span>
+                  <span aria-hidden className="inline-flex w-3.5 shrink-0 justify-center">
+                    {rule.direction === "asc" ? (
+                      <ArrowUp className="size-3.5" />
+                    ) : (
+                      <ArrowDown className="size-3.5" />
                     )}
-                  >
-                    {rule.direction === "asc" ? <ArrowUp /> : <ArrowDown />}
                   </span>
                 </>
               )}
@@ -226,11 +256,13 @@ export function DownloadsActions({ loading, onRefresh, onAdd }: DownloadsActions
         type="button"
         variant="outline"
         size="icon-sm"
-        aria-label={t("moin.common.refresh")}
+        aria-label={loading ? t("moin.common.refreshing") : t("moin.common.refresh")}
+        title={loading ? t("moin.common.refreshing") : t("moin.common.refresh")}
+        aria-busy={loading}
         disabled={loading}
         onClick={onRefresh}
       >
-        <RefreshCw className={loading ? "animate-spin" : ""} />
+        <RefreshCw aria-hidden className={loading ? "animate-spin" : ""} />
       </Button>
       <Button type="button" size="sm" onClick={onAdd}>
         <Plus />

@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { FileSearch, FolderOpen, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AlertCircle, FileSearch, FolderOpen, Loader2 } from "lucide-react";
 import { open as pickPath } from "@tauri-apps/plugin-dialog";
 import { browser as browserCommands, type LocalApp } from "@/commands";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -44,9 +44,14 @@ function isExecutablePath(path: string): boolean {
   return EXECUTABLE_EXTENSIONS.includes(path.slice(dot + 1).toLowerCase());
 }
 
-function FieldError({ message }: { message?: string }) {
+function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
-  return <p className="text-destructive text-xs">{message}</p>;
+  return (
+    <p id={id} role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+      <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0 break-words">{message}</span>
+    </p>
+  );
 }
 
 /**
@@ -66,6 +71,8 @@ export function AppDialog({ open, app, onOpenChange, onSave }: AppDialogProps) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const labelRef = useRef<HTMLInputElement>(null);
+  const chooseFileRef = useRef<HTMLButtonElement>(null);
 
   // Refill only when the dialog opens or switches to another entry: a list
   // refresh while it stands must not wipe what the user is typing.
@@ -115,13 +122,22 @@ export function AppDialog({ open, app, onOpenChange, onSave }: AppDialogProps) {
 
   const validate = (): boolean => {
     const next: FieldErrors = {};
-    if (!label.trim()) next.label = t("browser.error.invalidInput");
+    if (!label.trim()) next.label = t("browser.apps.labelRequired");
     if (!path.trim() || !isExecutablePath(path.trim())) {
-      next.path = t("browser.error.invalidInput");
+      next.path = t("browser.apps.pathInvalid");
     }
 
     setErrors(next);
-    return Object.keys(next).length === 0;
+    if (next.label) {
+      labelRef.current?.focus();
+      return false;
+    }
+    if (next.path) {
+      // The path field is read-only; focus the picker that can fix it.
+      chooseFileRef.current?.focus();
+      return false;
+    }
+    return true;
   };
 
   const submit = async (event: FormEvent) => {
@@ -162,30 +178,44 @@ export function AppDialog({ open, app, onOpenChange, onSave }: AppDialogProps) {
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="browser-app-label">{t("browser.apps.label")}</Label>
             <Input
+              ref={labelRef}
               id="browser-app-label"
               value={label}
               aria-invalid={errors.label ? true : undefined}
-              onChange={(event) => setLabel(event.target.value)}
+              aria-describedby={errors.label ? "browser-app-label-error" : undefined}
+              onChange={(event) => {
+                setLabel(event.target.value);
+                if (errors.label) setErrors((current) => ({ ...current, label: undefined }));
+              }}
               autoFocus
             />
-            <FieldError message={errors.label} />
+            <FieldError id="browser-app-label-error" message={errors.label} />
           </div>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="browser-app-path">{t("browser.apps.path")}</Label>
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
               <Input
                 id="browser-app-path"
                 value={path}
                 readOnly
                 aria-invalid={errors.path ? true : undefined}
+                aria-describedby={errors.path ? "browser-app-path-error" : undefined}
               />
-              <Button type="button" variant="outline" size="sm" onClick={() => void chooseFile()}>
-                <FileSearch className="size-3.5" />
+              <Button
+                ref={chooseFileRef}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-36 shrink-0 justify-center"
+                aria-describedby={errors.path ? "browser-app-path-error" : undefined}
+                onClick={() => void chooseFile()}
+              >
+                <FileSearch className="size-3.5" aria-hidden />
                 {t("browser.apps.choose")}
               </Button>
             </div>
-            <FieldError message={errors.path} />
+            <FieldError id="browser-app-path-error" message={errors.path} />
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -199,7 +229,7 @@ export function AppDialog({ open, app, onOpenChange, onSave }: AppDialogProps) {
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="browser-app-workdir">{t("browser.apps.workdir")}</Label>
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
               <Input
                 id="browser-app-workdir"
                 value={workdir}
@@ -209,15 +239,21 @@ export function AppDialog({ open, app, onOpenChange, onSave }: AppDialogProps) {
                 type="button"
                 variant="outline"
                 size="sm"
+                className="w-36 shrink-0 justify-center"
                 onClick={() => void chooseWorkdir()}
               >
-                <FolderOpen className="size-3.5" />
-                {t("browser.apps.choose")}
+                <FolderOpen className="size-3.5" aria-hidden />
+                {t("browser.apps.chooseFolder")}
               </Button>
             </div>
           </div>
 
-          {error && <p className="text-destructive text-xs">{error}</p>}
+          {error && (
+            <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+              <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{error}</span>
+            </p>
+          )}
 
           <DialogFooter>
             <Button
@@ -229,7 +265,7 @@ export function AppDialog({ open, app, onOpenChange, onSave }: AppDialogProps) {
               {t("browser.bookmark.cancel")}
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving && <Loader2 className="size-3.5 animate-spin" />}
+              {saving && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
               {t("browser.bookmark.save")}
             </Button>
           </DialogFooter>

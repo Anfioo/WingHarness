@@ -1,12 +1,14 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Loader2, NotebookPen } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Loader2, TriangleAlert } from "lucide-react";
 import { FileSystem, Workbench } from "codelet/workbench";
 import { extensions as extensionsView } from "codelet/extensions/extensions";
 import { search } from "codelet/extensions/search";
 import { AppShell } from "@/components/app-shell";
+import { Button } from "@/components/ui/button";
 import { PreviewTab } from "@/components/file-preview/preview-tab";
 import { getConfig, notesWrite } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import i18n from "@/i18n";
 import { codeletStrings, createDomTranslator, localizeExtensions } from "@/lib/editor/codelet-i18n";
 import { WorkbenchSurface } from "@/lib/editor/workbench-surface";
 import { useEditorTabs } from "@/lib/editor/editor-tabs";
@@ -14,24 +16,49 @@ import { createMarkdownPreviewExtension } from "@/lib/editor/markdown-preview-ex
 import { createPreviewExtension } from "@/lib/editor/preview-extension";
 import { useEditorAppearance } from "@/lib/editor/use-editor-appearance";
 import { EDITOR_SURFACE_CLASS } from "@/lib/editor/typography";
-import { loadWorkspace, startSync } from "./store";
+import { loadWorkspace, startSync, useNotesSyncStore, type NotesSyncHandle } from "./store";
 
 /** Loaded on first preview, so marked, KaTeX and highlight.js stay off this page's first paint. */
 const MarkdownPreviewTab = lazy(() => import("@/lib/editor/markdown-preview-tab"));
 
 /** Opens with one note so the first run is not a blank rectangle. */
 const WELCOME_PATH = "/welcome.md";
-const WELCOME_CONTENT = `# 欢迎使用笔记
 
-这是一个 Markdown 笔记工作区，左侧是文件树，右侧是标签页编辑器，底部与右侧面板都可以拖拽调整。
+type LoadPhase = "loading" | "readFailed" | "welcomeFailed" | "ready";
 
-- 新建笔记：文件树顶部的「新建文件」
-- 重命名 / 删除：右键点文件
-- 命令面板：\`Ctrl/Cmd + Shift + P\`
-- 保存：\`Ctrl/Cmd + S\`
+function SyncBanner({ onRetry }: { onRetry(): void }): React.JSX.Element {
+  const { t } = useAppTranslation();
+  const failed = useNotesSyncStore((state) => state.failed);
+  const detail = useNotesSyncStore((state) => state.detail);
+  const retrying = useNotesSyncStore((state) => state.retrying);
+  const recovered = useNotesSyncStore((state) => state.recovered);
 
-内容会自动写入数据目录的 \`notes\` 文件夹，是普通的 \`.md\` 文件。
-`;
+  return (
+    <>
+      {failed && (
+        <div role="alert" className="flex shrink-0 items-start gap-2 border-b px-3 py-1.5 text-xs">
+          <TriangleAlert className="text-foreground mt-0.5 size-3.5 shrink-0" />
+          <p className="text-foreground min-w-0 flex-1 leading-4 [overflow-wrap:anywhere]">
+            {t("notes.saveFailed", { message: detail })}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={retrying}
+            onClick={onRetry}
+            className="shrink-0"
+          >
+            {retrying ? t("notes.retrying") : t("notes.retry")}
+          </Button>
+        </div>
+      )}
+      <div role="status" aria-live="polite" className="sr-only">
+        {recovered && !failed ? t("notes.syncRecovered") : ""}
+      </div>
+    </>
+  );
+}
 
 export default function NotesPage() {
   const { t, language } = useAppTranslation();
@@ -44,56 +71,141 @@ export default function NotesPage() {
   const openRef = useRef<string[]>([]);
   const activeRef = useRef<string | null>(null);
   const { theme, prefs } = useEditorAppearance();
-  const [ready, setReady] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [phase, setPhase] = useState<LoadPhase>("loading");
+  const [retrying, setRetrying] = useState(false);
   /** Absolute notes directory, for the preview's asset reads; empty until config loads. */
   const [notesRoot, setNotesRoot] = useState("");
   // Only one host-drawn tab is visible at a time, and the workbench says which.
   const surface = useEditorTabs((state) => state.surface);
 
+  const aliveRef = useRef(false);
+  const initIdRef = useRef(0);
+  const busyRef = useRef(false);
+  const welcomeRef = useRef("");
+  const syncRef = useRef<NotesSyncHandle | null>(null);
+  const focusedOnceRef = useRef(false);
+  const ready = phase === "ready";
+
   if (!fsRef.current) fsRef.current = new FileSystem();
+
+  const finishReady = useCallback(() => {
+    const fs = fsRef.current;
+    if (!fs) return;
+    openRef.current = fs.files().slice(0, 1);
+    activeRef.current = openRef.current[0] ?? null;
+    setPhase("ready");
+  }, []);
+
+  const initialize = useCallback(async () => {
+    const fs = fsRef.current;
+    if (!fs || busyRef.current) return;
+    const id = ++initIdRef.current;
+    busyRef.current = true;
+    setRetrying(true);
+    try {
+      const [, config] = await Promise.all([loadWorkspace(fs), getConfig()]);
+      if (!aliveRef.current || initIdRef.current !== id) return;
+      // `<dataDir>/notes` is what the backend reads a note's path against, and
+      // what the preview needs to turn a relative image into a readable path.
+      setNotesRoot(`${config.dataDir.replace(/[\\/]+$/, "")}/notes`);
+
+      const firstNote = fs.files()[0];
+      if (!firstNote) {
+        // First run: seed a welcome note before mounting so it opens as a tab
+        // rather than appearing only after a manual refresh. The template is
+        // taken once, at creation time; switching language later must not
+        // rewrite a note the user may have edited.
+        const welcome = i18n.t("notes.welcomeContent");
+        welcomeRef.current = welcome;
+        fs.write(WELCOME_PATH, welcome);
+        try {
+          await notesWrite(WELCOME_PATH, welcome);
+        } catch (error) {
+          console.error("notes welcome write:", error);
+          if (aliveRef.current && initIdRef.current === id) setPhase("welcomeFailed");
+          return;
+        }
+      }
+      if (!aliveRef.current || initIdRef.current !== id) return;
+      finishReady();
+    } catch (error) {
+      console.error("notes load:", error);
+      if (aliveRef.current && initIdRef.current === id) setPhase("readFailed");
+    } finally {
+      if (initIdRef.current === id) {
+        busyRef.current = false;
+        if (aliveRef.current) setRetrying(false);
+      }
+    }
+  }, [finishReady]);
+
+  const retryWelcome = useCallback(async () => {
+    const fs = fsRef.current;
+    if (!fs || busyRef.current) return;
+    const id = ++initIdRef.current;
+    busyRef.current = true;
+    setRetrying(true);
+    try {
+      // Only the failed write is retried. The in-memory draft already holds the
+      // welcome note; it only counts as ready once the disk write succeeds.
+      await notesWrite(WELCOME_PATH, welcomeRef.current);
+      if (!aliveRef.current || initIdRef.current !== id) return;
+      finishReady();
+    } catch (error) {
+      console.error("notes welcome write:", error);
+      if (aliveRef.current && initIdRef.current === id) setPhase("welcomeFailed");
+    } finally {
+      if (initIdRef.current === id) {
+        busyRef.current = false;
+        if (aliveRef.current) setRetrying(false);
+      }
+    }
+  }, [finishReady]);
+
+  const handleRetry = () => {
+    if (busyRef.current) return;
+    if (phase === "welcomeFailed") void retryWelcome();
+    else if (phase === "readFailed") void initialize();
+  };
 
   // Load once: a remount — from the Extensions toggle, or a language change —
   // must not re-read disk over the buffers in memory.
   useEffect(() => {
     const fs = fsRef.current;
     if (!fs) return;
-    let disposed = false;
-
-    const init = async () => {
-      try {
-        const [, config] = await Promise.all([loadWorkspace(fs), getConfig()]);
-        if (disposed) return;
-        // `<dataDir>/notes` is what the backend reads a note's path against, and
-        // what the preview needs to turn a relative image into a readable path.
-        setNotesRoot(`${config.dataDir.replace(/[\\/]+$/, "")}/notes`);
-      } catch (err) {
-        console.error("notes load:", err);
-        if (!disposed) setLoadFailed(true);
-        return;
-      }
-      if (disposed) return;
-
-      const firstNote = fs.files()[0];
-      if (!firstNote) {
-        // First run: seed a welcome note before mounting so it opens as a tab
-        // rather than appearing only after a manual refresh. Written to disk
-        // now too — the reconciler would only land it after an edit.
-        fs.write(WELCOME_PATH, WELCOME_CONTENT);
-        await notesWrite(WELCOME_PATH, WELCOME_CONTENT);
-      }
-      openRef.current = fs.files().slice(0, 1);
-      activeRef.current = openRef.current[0] ?? null;
-      setReady(true);
-    };
-
-    void init();
-    const unsubscribeSync = startSync(fs);
+    aliveRef.current = true;
+    void initialize();
     return () => {
-      disposed = true;
-      unsubscribeSync();
+      aliveRef.current = false;
+      initIdRef.current += 1;
+      busyRef.current = false;
     };
-  }, []);
+  }, [initialize]);
+
+  // Sync starts only once the workspace is ready: while the welcome note is
+  // still being written, a background reconcile would race that write and
+  // surface a second failure for the same draft. The subscription is owned by
+  // this effect alone, so retrying a failed init never stacks another.
+  useEffect(() => {
+    if (!ready) return;
+    const fs = fsRef.current;
+    if (!fs) return;
+    const sync = startSync(fs);
+    syncRef.current = sync;
+    return () => {
+      sync.dispose();
+      syncRef.current = null;
+    };
+  }, [ready]);
+
+  // Focus the workbench once the notes are actually ready, unless a modal
+  // (the first-run migration gate or the vault prompt) is holding focus.
+  useEffect(() => {
+    if (!ready || focusedOnceRef.current) return;
+    focusedOnceRef.current = true;
+    if (document.querySelector('[role="dialog"]:not([hidden]), [role="alertdialog"]')) return;
+    hostRef.current?.focus();
+  }, [ready]);
 
   // Mount the shell once the notes are loaded, and again whenever the extension
   // set or the language changes — mount-time options both, so a rebuild is the
@@ -148,34 +260,63 @@ export default function NotesPage() {
   return (
     <AppShell>
       <section className="border-border relative flex h-full min-h-[60vh] flex-1 flex-col overflow-hidden rounded-xl border">
+        <SyncBanner onRetry={() => syncRef.current?.retry()} />
         {/* Mounted always so the ref is set before init runs; the workbench
             fills it once the notes have loaded. `editor-surface` is what the
             typography override attaches to. */}
         <div className="relative min-h-0 flex-1">
-          <div ref={hostRef} className={`h-full ${EDITOR_SURFACE_CLASS}`} />
+          <div
+            ref={hostRef}
+            tabIndex={-1}
+            className={`h-full outline-none ${EDITOR_SURFACE_CLASS}`}
+          />
           <WorkbenchSurface selector="main.cl-editor iframe" active={surface !== null}>
             {surface?.kind === "preview" && (
               <PreviewTab path={surface.path} name={surface.name} root={notesRoot} />
             )}
             {surface?.kind === "markdown" && (
-              <Suspense fallback={null}>
+              <Suspense
+                fallback={
+                  <div
+                    role="status"
+                    className="text-muted-foreground flex h-full items-center justify-center gap-2 text-sm"
+                  >
+                    <Loader2 className="size-4 animate-spin" />
+                    <span>{t("notes.previewLoading")}</span>
+                  </div>
+                }
+              >
                 <MarkdownPreviewTab path={surface.path} root={notesRoot} />
               </Suspense>
             )}
           </WorkbenchSurface>
         </div>
-        {(!ready || loadFailed) && (
+        {!ready && (
           <div className="bg-background absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm">
-            {loadFailed ? (
-              <>
-                <NotebookPen className="text-muted-foreground size-6" />
-                <p className="text-destructive">{t("notes.loadFailed")}</p>
-              </>
+            {phase === "readFailed" || phase === "welcomeFailed" ? (
+              <div
+                role="alert"
+                className="flex max-w-sm flex-col items-center gap-2 px-4 text-center"
+              >
+                <TriangleAlert className="text-foreground size-6" />
+                <p className="text-foreground text-sm">
+                  {t(phase === "welcomeFailed" ? "notes.welcomeSaveFailed" : "notes.loadFailed")}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={retrying}
+                  onClick={handleRetry}
+                >
+                  {retrying ? t("notes.retrying") : t("notes.retry")}
+                </Button>
+              </div>
             ) : (
-              <>
+              <div role="status" className="flex flex-col items-center gap-2">
                 <Loader2 className="text-muted-foreground size-4 animate-spin" />
-                <span className="text-muted-foreground">{t("notes.loading")}</span>
-              </>
+                <span className="text-foreground text-sm">{t("notes.loading")}</span>
+              </div>
             )}
           </div>
         )}

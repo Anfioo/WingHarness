@@ -2,7 +2,7 @@
 // (https://github.com/zhihui-hu/one-mail), AGPL-3.0-only.
 // See `src-tauri/one-mail-core/UPSTREAM.md` for the porting record.
 
-import { Check, Eye, EyeOff, FolderSearch, Loader2, Trash2 } from "lucide-react";
+import { AlertCircle, Check, Eye, EyeOff, FolderSearch, Loader2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -46,7 +46,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -575,6 +575,7 @@ export default function AccountDialog() {
                   value={form.email}
                   disabled={disabled || editing !== null}
                   aria-invalid={errors.email ? true : undefined}
+                  aria-describedby={errors.email ? "one-mail-account-email-error" : undefined}
                   onChange={(event) => patch({ email: event.target.value })}
                 />
               </Field>
@@ -617,6 +618,13 @@ export default function AccountDialog() {
                   disabled={disabled}
                   placeholder={t("oneMail.accountForm.passwordPlaceholder")}
                   aria-invalid={errors.password ? true : undefined}
+                  aria-describedby={
+                    errors.password
+                      ? "one-mail-account-password-error"
+                      : editing
+                        ? "one-mail-account-password-hint"
+                        : undefined
+                  }
                   onChange={(event) => patch({ password: event.target.value })}
                 />
                 <Button
@@ -658,6 +666,9 @@ export default function AccountDialog() {
                   disabled={disabled}
                   spellCheck={false}
                   aria-invalid={errors.imapHost ? true : undefined}
+                  aria-describedby={
+                    errors.imapHost ? "one-mail-account-imap-host-error" : undefined
+                  }
                   onChange={(event) => patch({ imapHost: event.target.value })}
                 />
               </Field>
@@ -674,6 +685,9 @@ export default function AccountDialog() {
                   value={form.imapPort}
                   disabled={disabled}
                   aria-invalid={errors.imapPort ? true : undefined}
+                  aria-describedby={
+                    errors.imapPort ? "one-mail-account-imap-port-error" : undefined
+                  }
                   onChange={(event) => patch({ imapPort: event.target.value })}
                 />
               </Field>
@@ -719,6 +733,9 @@ export default function AccountDialog() {
                       disabled={disabled}
                       spellCheck={false}
                       aria-invalid={errors.smtpHost ? true : undefined}
+                      aria-describedby={
+                        errors.smtpHost ? "one-mail-account-smtp-host-error" : undefined
+                      }
                       onChange={(event) => patch({ smtpHost: event.target.value })}
                     />
                   </Field>
@@ -737,6 +754,9 @@ export default function AccountDialog() {
                       value={form.smtpPort}
                       disabled={disabled}
                       aria-invalid={errors.smtpPort ? true : undefined}
+                      aria-describedby={
+                        errors.smtpPort ? "one-mail-account-smtp-port-error" : undefined
+                      }
                       onChange={(event) => patch({ smtpPort: event.target.value })}
                     />
                   </Field>
@@ -847,8 +867,12 @@ export default function AccountDialog() {
             </div>
 
             {formError && (
-              <p role="alert" className="text-destructive text-xs">
-                {formError}
+              <p
+                role="alert"
+                className="text-foreground flex items-start gap-1.5 rounded-md border px-2.5 py-1.5 text-xs"
+              >
+                <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">{formError}</span>
               </p>
             )}
           </div>
@@ -858,7 +882,7 @@ export default function AccountDialog() {
               <Button
                 type="button"
                 variant="ghost"
-                className="text-destructive hover:text-destructive"
+                className="text-foreground hover:bg-destructive/10 hover:text-foreground"
                 disabled={disabled}
                 onClick={() => setDeleteOpen(true)}
               >
@@ -889,7 +913,7 @@ export default function AccountDialog() {
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("oneMail.accounts.remove")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("oneMail.accounts.removeTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("oneMail.accounts.removeConfirm", { email: editing?.email ?? "" })}
             </AlertDialogDescription>
@@ -940,11 +964,20 @@ function Field({
       </label>
       {children}
       {error ? (
-        <p role="alert" className="text-destructive text-[11px]">
-          {error}
+        <p
+          id={`${htmlFor}-error`}
+          role="alert"
+          className="text-foreground flex items-start gap-1.5 text-xs"
+        >
+          <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{error}</span>
         </p>
       ) : (
-        hint && <p className="text-muted-foreground text-[11px]">{hint}</p>
+        hint && (
+          <p id={`${htmlFor}-hint`} className="text-muted-foreground text-xs">
+            {hint}
+          </p>
+        )
       )}
     </div>
   );
@@ -996,11 +1029,9 @@ function TestLine({
       // The backend detail is English diagnostic text; it stays in the tooltip
       // so the visible copy is the localized ok / failed line.
       title={!ok && error ? error : undefined}
-      className={cn(
-        "flex flex-wrap items-center gap-1.5",
-        ok ? "text-foreground" : "text-destructive"
-      )}
+      className="text-foreground flex flex-wrap items-center gap-1.5"
     >
+      {!ok && <AlertCircle aria-hidden className="size-3.5 shrink-0" />}
       <span className="font-medium">{label}</span>
       <span>{ok ? okText : failedText}</span>
     </p>

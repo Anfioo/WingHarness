@@ -31,7 +31,7 @@ import {
 } from "@/lib/git-core/ai";
 import { cn } from "@/lib/utils";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/overlays";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -413,7 +413,7 @@ function CliAgentPicker() {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-muted-foreground/70 text-xs">{t("gitRepo.extras.ai.cli.title")}</span>
+        <span className="text-muted-foreground text-xs">{t("gitRepo.extras.ai.cli.title")}</span>
         <Button variant="ghost" size="sm" onClick={rescan} disabled={loading}>
           <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
           {t("gitRepo.extras.ai.cli.refresh")}
@@ -444,7 +444,7 @@ function CliAgentPicker() {
             <Terminal className="text-muted-foreground size-4" />
             <span className="min-w-0 flex-1">
               <span className="block truncate">{agent.label}</span>
-              <span className="text-muted-foreground/70 block truncate font-mono text-xs">
+              <span className="text-muted-foreground block truncate font-mono text-xs">
                 {shortenHome(agent.path)}
               </span>
             </span>
@@ -452,7 +452,7 @@ function CliAgentPicker() {
           </button>
         ))
       )}
-      {cliPath && <p className="text-muted-foreground/70 text-xs">{shortenHome(cliPath)}</p>}
+      {cliPath && <p className="text-muted-foreground text-xs">{shortenHome(cliPath)}</p>}
     </div>
   );
 }
@@ -560,7 +560,7 @@ function CommitStyleCard() {
               ))}
             </SelectContent>
           </Select>
-          <span className="text-muted-foreground/70 text-xs">
+          <span className="text-muted-foreground text-xs">
             {t(COMMIT_STYLE_PRESETS[commit.preset].descriptionKey)}
           </span>
         </Field>
@@ -598,7 +598,7 @@ function CommitStyleCard() {
               {t("gitRepo.extras.commitStyle.addRule")}
             </Button>
           </div>
-          <p className="text-muted-foreground/70 mt-1 text-xs">
+          <p className="text-muted-foreground mt-1 text-xs">
             {t("gitRepo.extras.commitStyle.prefixRulesHint")}
           </p>
           <div className="mt-2 flex flex-col gap-2">
@@ -611,7 +611,7 @@ function CommitStyleCard() {
                   className="h-8 font-mono text-xs"
                   aria-label={t("gitRepo.extras.commitStyle.pattern")}
                 />
-                <span className="text-muted-foreground/70">→</span>
+                <span className="text-muted-foreground">→</span>
                 <Input
                   value={rule.prefix}
                   onChange={(event) => updateRule(index, { prefix: event.target.value })}
@@ -630,13 +630,11 @@ function CommitStyleCard() {
               </div>
             ))}
           </div>
-          <p className="text-muted-foreground/70 mt-2 text-xs">
+          <p className="text-muted-foreground mt-2 text-xs">
             {t("gitRepo.extras.commitStyle.tokens")}
           </p>
           <div className="mt-2 flex items-center gap-2 text-xs">
-            <span className="text-muted-foreground/70">
-              {t("gitRepo.extras.commitStyle.preview")}
-            </span>
+            <span className="text-muted-foreground">{t("gitRepo.extras.commitStyle.preview")}</span>
             <span className="font-mono">
               {prefix ? `${prefix} ` : ""}
               {t("gitRepo.extras.commitStyle.previewSample")}
@@ -666,7 +664,7 @@ function ReviewStyleCard() {
           placeholder={t("gitRepo.extras.reviewStyle.placeholder")}
         />
       </Field>
-      <p className="text-muted-foreground/70 mt-2 text-xs">
+      <p className="text-muted-foreground mt-2 text-xs">
         {t("gitRepo.extras.reviewStyle.projectNote", { file: ".angkorgit/review.md" })}
       </p>
     </SettingCard>
@@ -739,12 +737,12 @@ function RepoInstructionsCard() {
               placeholder={t("gitRepo.extras.repoInstructions.placeholder")}
             />
           </Field>
-          <p className="text-muted-foreground/70 mt-2 text-xs">
+          <p className="text-muted-foreground mt-2 text-xs">
             {t("gitRepo.extras.repoInstructions.hint")}
           </p>
         </>
       ) : (
-        <p className="text-muted-foreground/70 text-xs">
+        <p className="text-muted-foreground text-xs">
           {t("gitRepo.extras.repoInstructions.noRepo")}
         </p>
       )}
@@ -853,19 +851,19 @@ function AiProviderCard() {
             )}
             {aiStatus === "fail" && (
               <>
-                <span className="bg-destructive size-1.5 rounded-full" />
-                <span className="text-destructive">{t("gitRepo.extras.ai.status.fail")}</span>
+                <span className="size-1.5 rounded-full bg-red-600 dark:bg-red-400" />
+                <span className="text-red-600 dark:text-red-400">
+                  {t("gitRepo.extras.ai.status.fail")}
+                </span>
               </>
             )}
             {aiStatus === "untested" && (
-              <span className="text-muted-foreground/70">
+              <span className="text-muted-foreground">
                 {t("gitRepo.extras.ai.status.untested")}
               </span>
             )}
             {aiStatus === "stale" && (
-              <span className="text-muted-foreground/70">
-                {t("gitRepo.extras.ai.status.stale")}
-              </span>
+              <span className="text-muted-foreground">{t("gitRepo.extras.ai.status.stale")}</span>
             )}
           </span>
           <Button variant="secondary" size="sm" onClick={() => void testAi()} disabled={testing}>
@@ -912,29 +910,43 @@ export function GitSettingsPanel() {
             <span className="text-muted-foreground px-3 pb-2 text-xs font-medium">
               {t("gitRepo.extras.settings.title")}
             </span>
-            {SECTIONS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSection(item.id)}
-                className={cn(
-                  "flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors",
-                  section === item.id
-                    ? "bg-muted text-foreground font-medium"
-                    : "text-muted-foreground hover:bg-muted/60"
-                )}
-              >
-                {item.icon}
-                {t(item.labelKey)}
-              </button>
-            ))}
+            {SECTIONS.map((item) => {
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setSection(item.id)}
+                  className={cn(
+                    "flex items-center gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors",
+                    "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid",
+                    active
+                      ? "bg-muted text-foreground font-medium"
+                      : "text-muted-foreground hover:bg-muted/60"
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "h-4 w-0.5 shrink-0 rounded-full",
+                      active ? "bg-primary" : "bg-transparent"
+                    )}
+                  />
+                  <span className="flex shrink-0 items-center" aria-hidden>
+                    {item.icon}
+                  </span>
+                  {t(item.labelKey)}
+                </button>
+              );
+            })}
           </nav>
           <div className="flex min-w-0 flex-1 flex-col">
             <header className="border-border shrink-0 border-b px-6 py-4">
               <h2 className="text-sm font-medium">
                 {t(`gitRepo.extras.settings.sections.${section}`)}
               </h2>
-              <p className="text-muted-foreground/70 mt-0.5 text-xs">
+              <p className="text-muted-foreground mt-0.5 text-xs">
                 {t(`gitRepo.extras.settings.sectionDesc.${section}`)}
               </p>
             </header>

@@ -11,6 +11,8 @@
   "usage": "被 {{count}} 个请求引用",
   "unused": "没有任何请求引用",
   "empty": "还没有环境",
+  "active": "当前环境",
+  "setActive": "设为当前环境",
   "create": "新建环境",
   "newName": "新环境",
   "delete": "删除环境",

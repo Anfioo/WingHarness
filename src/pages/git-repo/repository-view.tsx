@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ConfirmHost } from "@/components/confirm";
 import { CommandPalette } from "@/components/git/command-palette";
+import { ProfilePromptHost } from "@/components/git/profile-prompt";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { repoRefFingerprint, remoteFetch, watchRepo, watchStop } from "@/commands";
 import { useRepo } from "@/features/git/repository-store";
@@ -256,9 +257,10 @@ export function RepositoryView({ path }: { path: string }) {
       {
         combo: "mod+w",
         handler: (event: KeyboardEvent) => {
-          if ((event.target as HTMLElement | null)?.closest(".xterm")) return;
+          if ((event.target as HTMLElement | null)?.closest(".xterm")) return false;
           const current = useRepo.getState().repo?.path;
           if (current) closeRepoTabs([current]);
+          return true;
         },
       },
       { combo: "mod+,", handler: () => useUi.getState().openDialog("settings") },
@@ -266,10 +268,20 @@ export function RepositoryView({ path }: { path: string }) {
         combo: "escape",
         handler: () => {
           const ui = useUi.getState();
-          if (ui.conflictFile) return;
-          if (ui.centerEditor) ui.closeEditor();
-          else if (ui.centerDiff) closeCenterDiff();
-          else if (ui.centerFileHistory) ui.closeFileHistory();
+          if (ui.conflictFile || ui.paletteOpen || ui.dialog) return false;
+          if (ui.centerEditor) {
+            ui.closeEditor();
+            return true;
+          }
+          if (ui.centerDiff) {
+            closeCenterDiff();
+            return true;
+          }
+          if (ui.centerFileHistory) {
+            ui.closeFileHistory();
+            return true;
+          }
+          return false;
         },
       },
     ],
@@ -351,6 +363,7 @@ export function RepositoryView({ path }: { path: string }) {
         <InteractiveRebaseDialog />
         <RepoQuickOpen />
         <ConfirmHost />
+        <ProfilePromptHost />
         {conflictFile ? <ConflictResolver /> : null}
       </div>
     </TooltipProvider>

@@ -48,9 +48,12 @@ export function WorktreesView({ repo }: { repo: string | null }) {
   }
   if (error) {
     return (
-      <p className="text-destructive px-2 py-2 text-[11px] [overflow-wrap:anywhere]">
-        {t("projectGit.statusFailed", { message: error })}
-      </p>
+      <div className="text-foreground flex items-start gap-1.5 px-2 py-2 text-[11px] [overflow-wrap:anywhere]">
+        <TriangleAlert className="mt-0.5 size-3 shrink-0 text-red-600 dark:text-red-400" />
+        <span className="min-w-0 break-words">
+          {t("projectGit.statusFailed", { message: error })}
+        </span>
+      </div>
     );
   }
   if (!worktrees) {
@@ -95,13 +98,13 @@ function WorktreeRow({ worktree }: { worktree: WorktreeInfo }) {
         </span>
         {worktree.isMain && (
           <Home
-            className="text-muted-foreground/70 size-3 shrink-0"
+            className="text-muted-foreground size-3 shrink-0"
             aria-label={t("gitRepo.sidebar.worktreeRow.main")}
           />
         )}
         {worktree.isMissing && (
           <TriangleAlert
-            className="text-destructive size-3 shrink-0"
+            className="size-3 shrink-0 text-red-600 dark:text-red-400"
             aria-label={t("gitRepo.sidebar.worktreeRow.missingAria")}
           />
         )}
@@ -109,7 +112,9 @@ function WorktreeRow({ worktree }: { worktree: WorktreeInfo }) {
       <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-[11px]">
         <GitBranch className="size-3 shrink-0" />
         <span className="shrink-0">{branch}</span>
-        <span className="text-faint min-w-0 truncate font-mono">{worktree.path}</span>
+        <span className="text-muted-foreground min-w-0 truncate font-mono text-xs">
+          {worktree.path}
+        </span>
       </span>
     </div>
   );

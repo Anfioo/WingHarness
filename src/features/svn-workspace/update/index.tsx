@@ -1,19 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import {
-  AlertTriangle,
-  ArrowDownToLine,
-  CheckCircle2,
-  Eraser,
-  Loader2,
-  RefreshCw,
-} from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Eraser, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { svnCleanup, svnLog, svnRemoteInfo, svnUpdate } from "@/commands";
 import type { SvnLogEntry } from "@/lib/svn-core";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { confirmDialog } from "@/components/confirm";
+import { SvnErrorBar } from "@/components/svn-workspace/error-bar";
 import { StatusBadge } from "@/components/svn-workspace/status-badge";
 import { useSvnWorkspaceStore } from "@/features/svn-workspace/store";
 import { useSvnWorkspace } from "@/features/svn-workspace/use-workspace";
@@ -37,7 +31,6 @@ export function UpdatePanel() {
   const svnInfo = useSvnWorkspaceStore((s) => s.svnInfo);
   const statusList = useSvnWorkspaceStore((s) => s.statusList);
   const statusIsStale = useSvnWorkspaceStore((s) => s.statusIsStale);
-  const setError = useSvnWorkspaceStore((s) => s.setError);
   const openDiff = useSvnWorkspaceStore((s) => s.openDiff);
   const { settings } = useSvnSettings();
   const { refreshStatus, refreshStatusAfterMutation } = useSvnWorkspace();
@@ -91,13 +84,14 @@ export function UpdatePanel() {
         setLocalError(null);
       } catch (err) {
         if (!isCurrent()) return;
+        // The panel owns this failure and offers cleanup; avoid a second shell alert.
+        useSvnWorkspaceStore.getState().setError(null);
         setLocalError(String(err));
-        setError(String(err));
       } finally {
         if (run === generation.current) setChecking(false);
       }
     },
-    [workspacePath, refreshStatus, refreshStatusAfterMutation, settings.logLimit, setError]
+    [workspacePath, refreshStatus, refreshStatusAfterMutation, settings.logLimit]
   );
 
   // Load on mount and whenever the working copy changes.
@@ -126,15 +120,15 @@ export function UpdatePanel() {
         await loadState(true);
         toast.success(t("svnWorkspace.update.toast.success"));
       } catch (err) {
+        useSvnWorkspaceStore.getState().setError(null);
         setLocalError(String(err));
-        setError(String(err));
         setOutput(`${t("svnWorkspace.common.error")}: ${String(err)}`);
         toast.error(t("svnWorkspace.update.toast.failed", { error: String(err) }));
       } finally {
         setUpdating(false);
       }
     },
-    [workspacePath, busy, loadState, setError, t]
+    [workspacePath, busy, loadState, t]
   );
 
   const requestUpdate = useCallback(
@@ -169,6 +163,7 @@ export function UpdatePanel() {
       setLocalError(null);
       toast.success(t("svnWorkspace.update.cleanup.success"));
     } catch (err) {
+      useSvnWorkspaceStore.getState().setError(null);
       setLocalError(String(err));
       toast.error(t("svnWorkspace.update.cleanup.failed", { error: String(err) }));
     } finally {
@@ -237,16 +232,19 @@ export function UpdatePanel() {
       ) : null}
 
       {error ? (
-        <div className="border-destructive/30 bg-destructive/10 text-destructive flex flex-wrap items-center gap-2 border-b px-3 py-1.5 text-xs">
-          <AlertTriangle className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 break-words" title={error}>
-            {error}
-          </span>
-          <Button variant="outline" size="xs" disabled={busy} onClick={() => void runCleanup()}>
-            {cleaning ? <Loader2 className="size-3 animate-spin" /> : <Eraser className="size-3" />}
-            {t("svnWorkspace.update.cleanup.label")}
-          </Button>
-        </div>
+        <SvnErrorBar
+          message={error}
+          action={
+            <Button variant="outline" size="xs" disabled={busy} onClick={() => void runCleanup()}>
+              {cleaning ? (
+                <Loader2 className="size-3 animate-spin" />
+              ) : (
+                <Eraser className="size-3" />
+              )}
+              {t("svnWorkspace.update.cleanup.label")}
+            </Button>
+          }
+        />
       ) : null}
 
       {updating || cleaning ? (
@@ -276,8 +274,8 @@ export function UpdatePanel() {
       </div>
 
       {!checking && !behind ? (
-        <div className="border-border bg-success/5 text-success mx-3 mb-2 flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs">
-          <CheckCircle2 className="size-3.5 shrink-0" />
+        <div className="border-border bg-success/5 text-foreground mx-3 mb-2 flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs">
+          <CheckCircle2 className="text-success size-3.5 shrink-0" />
           {t("svnWorkspace.update.upToDate")}
         </div>
       ) : null}
@@ -292,7 +290,7 @@ export function UpdatePanel() {
         {incoming.length > 0 ? (
           <div className="border-border overflow-auto rounded-md border" style={{ maxHeight: 280 }}>
             <table className="w-full border-collapse text-xs">
-              <thead className="bg-muted text-muted-foreground sticky top-0">
+              <thead className="bg-muted text-foreground sticky top-0">
                 <tr>
                   <Th className="w-20 text-center">{t("svnWorkspace.update.table.revision")}</Th>
                   <Th className="w-36">{t("svnWorkspace.update.table.author")}</Th>
@@ -343,7 +341,7 @@ export function UpdatePanel() {
         {localChanges.length > 0 ? (
           <div className="border-border overflow-auto rounded-md border" style={{ maxHeight: 280 }}>
             <table className="w-full border-collapse text-xs">
-              <thead className="bg-muted text-muted-foreground sticky top-0">
+              <thead className="bg-muted text-foreground sticky top-0">
                 <tr>
                   <Th className="w-24 text-center">{t("svnWorkspace.update.table.status")}</Th>
                   <Th>{t("svnWorkspace.update.table.file")}</Th>

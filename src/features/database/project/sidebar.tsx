@@ -28,7 +28,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { openProjectHome } from "@/lib/project-routes";
 import { useProjectDb } from "@/features/database/project/view-store";
@@ -198,8 +198,8 @@ export function ProjectDatabaseSidebar(): ReactNode {
           </div>
         ) : status === "error" && sources.length === 0 ? (
           <div className="text-muted-foreground flex flex-col items-center gap-3 p-6 text-center text-xs">
-            <AlertTriangle className="text-destructive size-6" />
-            <p className="text-destructive break-words whitespace-pre-wrap">
+            <AlertTriangle className="text-foreground size-6" aria-hidden="true" />
+            <p className="text-foreground break-words whitespace-pre-wrap">
               {t("projectDb.error.loadSources", { error: error ?? "" })}
             </p>
             <Button variant="outline" size="sm" onClick={() => void loadSources()}>
@@ -235,8 +235,11 @@ export function ProjectDatabaseSidebar(): ReactNode {
               />
             ))}
             {error && (
-              <div className="border-destructive/40 bg-destructive/5 text-destructive m-2 flex flex-wrap items-start gap-2 rounded-md border px-2 py-1.5 text-[11px]">
-                <AlertTriangle className="mt-0.5 size-3 shrink-0" />
+              <div
+                role="alert"
+                className="border-destructive/40 bg-destructive/5 text-foreground m-2 flex flex-wrap items-start gap-2 rounded-md border px-2 py-1.5 text-[11px]"
+              >
+                <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1 break-words">{error}</span>
                 <Button variant="ghost" size="xs" onClick={() => void loadSources()}>
                   {t("database.action.retry")}
@@ -279,7 +282,7 @@ export function ProjectDatabaseSidebar(): ReactNode {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="text-destructive size-4 shrink-0" />
+              <AlertTriangle className="text-foreground size-4 shrink-0" aria-hidden="true" />
               {t("projectDb.source.deleteTitle")}
             </DialogTitle>
             <DialogDescription>

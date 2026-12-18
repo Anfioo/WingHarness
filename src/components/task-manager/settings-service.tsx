@@ -96,10 +96,12 @@ export function SettingsService({
           if (!open) setConfirming(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("taskManager.service.install.title")}</AlertDialogTitle>
-            <AlertDialogDescription className="whitespace-pre-line">
+            <AlertDialogTitle className="break-words">
+              {t("taskManager.service.install.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="break-words whitespace-pre-line">
               {t("taskManager.service.install.body")}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -123,17 +125,19 @@ export function SettingsService({
           if (!open) setConfirming(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("taskManager.service.uninstall.title")}</AlertDialogTitle>
-            <AlertDialogDescription className="whitespace-pre-line">
+            <AlertDialogTitle className="break-words">
+              {t("taskManager.service.uninstall.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="break-words whitespace-pre-line">
               {t("taskManager.service.uninstall.body")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("taskManager.actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive hover:bg-destructive/90 text-white"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 setConfirming(null);
                 onUninstall();

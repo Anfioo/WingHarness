@@ -3,11 +3,21 @@
 
 // The virtualized process table: one sticky header, then only the rows near
 // the viewport. The three views differ in their rows, never in this component.
+// The grid keeps one focus stop and tracks the active row by its stable key.
 
-import { useRef } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { processRowId } from "@/lib/task-manager/process-identity";
 import {
   SORT_DESC_FIRST,
   type ProcessSort,
@@ -54,6 +64,11 @@ function columnsFor(showNetwork: boolean): readonly Column[] {
   return [...COLUMNS.slice(0, gpuIndex + 1), NET_COLUMN, ...COLUMNS.slice(gpuIndex + 1)];
 }
 
+export type ProcessTableHandle = {
+  focusActive: () => void;
+  focusRow: (key: string) => void;
+};
+
 export type ProcessTableProps = {
   rows: ProcessTableRow[];
   selectedKey: string | null;
@@ -67,10 +82,12 @@ export type ProcessTableProps = {
 
 function HeaderCell({
   column,
+  columnIndex,
   sort,
   onSortChange,
 }: {
   column: Column;
+  columnIndex: number;
   sort: ProcessSort;
   onSortChange: (sort: ProcessSort) => void;
 }) {
@@ -79,12 +96,9 @@ function HeaderCell({
   const content = (
     <>
       <span className="truncate">{t(column.labelKey)}</span>
-      {active &&
-        (sort.desc ? (
-          <ArrowDown className="size-3 shrink-0" aria-hidden />
-        ) : (
-          <ArrowUp className="size-3 shrink-0" aria-hidden />
-        ))}
+      <span className="flex size-3 shrink-0 items-center justify-center" aria-hidden>
+        {active && (sort.desc ? <ArrowDown className="size-3" /> : <ArrowUp className="size-3" />)}
+      </span>
     </>
   );
   const className = cn(
@@ -94,7 +108,7 @@ function HeaderCell({
 
   if (column.key === null) {
     return (
-      <div role="columnheader" className={className}>
+      <div role="columnheader" aria-colindex={columnIndex} className={className}>
         {content}
       </div>
     );
@@ -105,13 +119,14 @@ function HeaderCell({
     <button
       type="button"
       role="columnheader"
+      aria-colindex={columnIndex}
       aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"}
       onClick={() =>
         onSortChange(active ? { key, desc: !sort.desc } : { key, desc: SORT_DESC_FIRST[key] })
       }
       className={cn(
         className,
-        "hover:text-foreground focus-visible:ring-ring/50 rounded transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        "hover:text-foreground focus-visible:outline-foreground rounded transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
       )}
     >
       {content}
@@ -119,18 +134,16 @@ function HeaderCell({
   );
 }
 
-export function ProcessTable({
-  rows,
-  selectedKey,
-  showNetwork,
-  sort,
-  actions,
-  onSortChange,
-  onSelect,
-  onToggle,
-}: ProcessTableProps) {
+export const ProcessTable = forwardRef<ProcessTableHandle, ProcessTableProps>(function ProcessTable(
+  { rows, selectedKey, showNetwork, sort, actions, onSortChange, onSelect, onToggle },
+  ref
+) {
   const { t } = useAppTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(() => rows[0]?.key ?? null);
+  const [gridFocused, setGridFocused] = useState(false);
+  const previousRows = useRef(rows);
   const columns = columnsFor(showNetwork);
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -142,29 +155,170 @@ export function ProcessTable({
     scrollMargin: HEADER_HEIGHT,
   });
 
+  const activeIndex = activeKey
+    ? rows.findIndex((row) => row.key === activeKey)
+    : rows.length > 0
+      ? 0
+      : -1;
+
+  // Keep the active row valid while snapshots, filters and sorting change it.
+  useEffect(() => {
+    if (rows.length === 0) {
+      if (activeKey !== null) setActiveKey(null);
+      return;
+    }
+    if (activeKey && rows.some((row) => row.key === activeKey)) {
+      previousRows.current = rows;
+      return;
+    }
+    const previousIndex = previousRows.current.findIndex((row) => row.key === activeKey);
+    const fallback = previousIndex >= 0 ? Math.min(previousIndex, rows.length - 1) : 0;
+    setActiveKey(rows[fallback]?.key ?? null);
+    previousRows.current = rows;
+  }, [rows, activeKey]);
+
+  /** Scroll so the row sits fully below the sticky header. */
+  const ensureVisible = useCallback((index: number) => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const upper = index * ROW_HEIGHT;
+    const lower = HEADER_HEIGHT + (index + 1) * ROW_HEIGHT - scroller.clientHeight;
+    if (scroller.scrollTop > upper) scroller.scrollTop = upper;
+    else if (scroller.scrollTop < lower) scroller.scrollTop = Math.max(0, lower);
+  }, []);
+
+  const activateRow = useCallback((row: ProcessTableRow) => {
+    setActiveKey(row.key);
+    gridRef.current?.focus();
+  }, []);
+
+  const restoreGridFocus = useCallback(() => {
+    gridRef.current?.focus();
+  }, []);
+
+  const moveTo = useCallback(
+    (index: number) => {
+      if (rows.length === 0) return;
+      const clamped = Math.max(0, Math.min(rows.length - 1, index));
+      const key = rows[clamped]?.key;
+      if (!key) return;
+      setActiveKey(key);
+      ensureVisible(clamped);
+    },
+    [rows, ensureVisible]
+  );
+
+  const openRowMenu = useCallback((key: string) => {
+    const attempt = (tries: number) => {
+      const element = document.getElementById(processRowId(key));
+      if (!element) {
+        if (tries < 5) requestAnimationFrame(() => attempt(tries + 1));
+        return;
+      }
+      const rect = element.getBoundingClientRect();
+      element.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: Math.min(window.innerWidth - 12, rect.left + 56),
+          clientY: Math.min(window.innerHeight - 12, rect.top + rect.height / 2),
+        })
+      );
+    };
+    attempt(0);
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      focusActive: () => {
+        if (activeIndex >= 0) ensureVisible(activeIndex);
+        gridRef.current?.focus();
+      },
+      focusRow: (key: string) => {
+        const index = rows.findIndex((row) => row.key === key);
+        if (index < 0) {
+          if (activeIndex >= 0) ensureVisible(activeIndex);
+          gridRef.current?.focus();
+          return;
+        }
+        setActiveKey(key);
+        ensureVisible(index);
+        gridRef.current?.focus();
+      },
+    }),
+    [rows, activeIndex, ensureVisible]
+  );
+
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (rows.length === 0 || activeIndex < 0) return;
+    const row = rows[activeIndex];
+    if (event.key === "ArrowDown") {
+      moveTo(activeIndex + 1);
+    } else if (event.key === "ArrowUp") {
+      moveTo(activeIndex - 1);
+    } else if (event.key === "Home") {
+      moveTo(0);
+    } else if (event.key === "End") {
+      moveTo(rows.length - 1);
+    } else if (event.key === "ArrowRight") {
+      if (row.expandable && !row.expanded) onToggle(row);
+    } else if (event.key === "ArrowLeft") {
+      if (row.expandable && row.expanded) onToggle(row);
+    } else if (event.key === "Enter" || event.key === " ") {
+      if (row.kind === "group") onToggle(row);
+      else onSelect(row);
+    } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      if (row.kind !== "process") return;
+      event.preventDefault();
+      ensureVisible(activeIndex);
+      openRowMenu(row.key);
+      return;
+    } else {
+      return;
+    }
+    event.preventDefault();
+  };
+
+  const virtualItems = virtualizer.getVirtualItems();
+  const activeMounted = activeIndex >= 0 && virtualItems.some((item) => item.index === activeIndex);
+
   return (
     <div
+      ref={gridRef}
       role="grid"
-      aria-rowcount={rows.length}
+      tabIndex={0}
+      aria-rowcount={rows.length + 1}
+      aria-colcount={columns.length}
       aria-label={t("taskManager.process.tableLabel")}
-      className="border-border bg-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border"
+      aria-activedescendant={activeMounted && activeKey ? processRowId(activeKey) : undefined}
+      onKeyDown={handleKeyDown}
+      onFocus={(event) => {
+        if (event.target === event.currentTarget) setGridFocused(true);
+      }}
+      onBlur={(event) => {
+        if (event.target === event.currentTarget) setGridFocused(false);
+      }}
+      className="border-border bg-card focus-visible:outline-foreground flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       {/* One scroller for both axes: the sticky header keeps the columns
-          aligned with the rows, and the vertical scrollbar stays at the
-          viewport edge even while the table is wider than the pane. */}
+            aligned with the rows, and the vertical scrollbar stays at the
+            viewport edge even while the table is wider than the pane. */}
       <div ref={scrollRef} role="rowgroup" className="min-h-0 flex-1 overflow-auto">
         <div className="min-w-[980px]">
           <div
             role="row"
+            aria-rowindex={1}
             className={cn(
-              "text-muted-foreground bg-muted sticky top-0 z-10 grid h-8 items-center border-b text-[11px] font-medium",
+              "text-foreground bg-muted sticky top-0 z-10 grid h-8 items-center border-b text-[11px] font-medium",
               processGridColumns(showNetwork)
             )}
           >
-            {columns.map((column) => (
+            {columns.map((column, index) => (
               <HeaderCell
                 key={column.labelKey}
                 column={column}
+                columnIndex={index + 1}
                 sort={sort}
                 onSortChange={onSortChange}
               />
@@ -172,7 +326,7 @@ export function ProcessTable({
           </div>
 
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-            {virtualizer.getVirtualItems().map((item) => {
+            {virtualItems.map((item) => {
               const row = rows[item.index];
               if (!row) return null;
               return (
@@ -188,11 +342,16 @@ export function ProcessTable({
                 >
                   <ProcessRowView
                     row={row}
+                    rowIndex={item.index}
+                    active={row.key === activeKey}
+                    gridFocused={gridFocused}
                     selected={row.kind === "process" && row.key === selectedKey}
                     showNetwork={showNetwork}
                     actions={actions}
+                    onActivate={activateRow}
                     onSelect={onSelect}
                     onToggle={onToggle}
+                    onMenuClose={restoreGridFocus}
                   />
                 </div>
               );
@@ -202,4 +361,4 @@ export function ProcessTable({
       </div>
     </div>
   );
-}
+});

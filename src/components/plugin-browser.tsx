@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ArrowLeft, ArrowRight, Code2, ExternalLink, RotateCw } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Code2,
+  ExternalLink,
+  Loader2,
+  RotateCw,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   pluginsBrowserBack,
@@ -17,6 +25,7 @@ import {
 } from "@/commands";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DEV_BUILD } from "@/lib/dev-flag";
 import { DOCUMENT_ID, newRunId } from "@/lib/document-id";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -67,13 +76,18 @@ export function PluginBrowser({
   const slot = useRef<HTMLDivElement>(null);
   const [address, setAddress] = useState(initialUrl);
   const [draft, setDraft] = useState(initialUrl);
-  // Nothing is polled until the webview actually exists, so a failed open does
-  // not turn into a stream of errors against a page that was never created.
-  const [opened, setOpened] = useState(false);
+  // The page is created asynchronously: until the backend answers there is
+  // nothing for the navigation controls or the address field to act on, and a
+  // failure needs to stay readable and retryable rather than leave an empty
+  // address bar that looks operable.
+  const [pageState, setPageState] = useState<"opening" | "open" | "error">("opening");
+  const [openError, setOpenError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   // Avoids clobbering a half-typed address when the poll returns.
   const editing = useRef(false);
 
   const visible = active;
+  const opened = pageState === "open";
 
   /** Sends the placeholder's current rectangle to the webview. */
   const syncBounds = useCallback(() => {
@@ -95,6 +109,8 @@ export function PluginBrowser({
   // Create the page once, and take it down when this pane goes away.
   useEffect(() => {
     let cancelled = false;
+    setPageState("opening");
+    setOpenError(null);
     const rect = slot.current?.getBoundingClientRect();
     // Identifies this run of the effect, and with it this page's ownership on
     // the backend. React can run the effect again without unmounting the pane —
@@ -112,22 +128,23 @@ export function PluginBrowser({
       height: rect?.height ?? 1,
     })
       .then(() => {
-        if (!cancelled) setOpened(true);
+        if (!cancelled) setPageState("open");
       })
       .catch((error: unknown) => {
         if (cancelled) return;
         console.error("Failed to open a plugin page:", error);
+        setOpenError(String(error));
+        setPageState("error");
         toast.error(t("pluginPanel.browserFailed", { name, message: String(error) }));
       });
 
     return () => {
       cancelled = true;
-      setOpened(false);
       void pluginsBrowserClose(hostLabel, DOCUMENT_ID, run, id).catch((error: unknown) =>
         console.error("Failed to close a plugin page:", error)
       );
     };
-  }, [hostLabel, id]); // eslint-disable-line react-hooks/exhaustive-deps -- open once per host+id
+  }, [hostLabel, id, attempt]); // eslint-disable-line react-hooks/exhaustive-deps -- open once per host+id+attempt
 
   // Keep the page where the placeholder is. The observer catches layout changes
   // (window resize, sidebar collapse); the scroll listener catches the pane
@@ -222,105 +239,160 @@ export function PluginBrowser({
     [address, draft, go, hostLabel, id, syncBounds]
   );
 
+  const controlsEnabled = visible && opened;
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <form
-        onSubmit={submit}
-        className="bg-muted/20 flex h-8 shrink-0 items-center gap-1 border-b px-2"
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-6 px-1.5"
-          title={t("pluginPanel.back")}
-          disabled={!visible}
-          onClick={() => void go(() => pluginsBrowserBack(hostLabel, id))}
+    <TooltipProvider delayDuration={200}>
+      <div className="flex h-full min-h-0 flex-col">
+        <form
+          onSubmit={submit}
+          className="bg-muted/20 flex h-8 shrink-0 items-center gap-1 border-b px-2"
         >
-          <ArrowLeft className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-6 px-1.5"
-          title={t("pluginPanel.forward")}
-          disabled={!visible}
-          onClick={() => void go(() => pluginsBrowserForward(hostLabel, id))}
-        >
-          <ArrowRight className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-6 px-1.5"
-          title={t("pluginPanel.reload")}
-          disabled={!visible}
-          onClick={() => void go(() => pluginsBrowserReload(hostLabel, id))}
-        >
-          <RotateCw className="size-3.5" />
-        </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t("pluginPanel.back")}
+                disabled={!controlsEnabled}
+                onClick={() => void go(() => pluginsBrowserBack(hostLabel, id))}
+              >
+                <ArrowLeft className="size-3.5" aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">{t("pluginPanel.back")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t("pluginPanel.forward")}
+                disabled={!controlsEnabled}
+                onClick={() => void go(() => pluginsBrowserForward(hostLabel, id))}
+              >
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">{t("pluginPanel.forward")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t("pluginPanel.reload")}
+                disabled={!controlsEnabled}
+                onClick={() => void go(() => pluginsBrowserReload(hostLabel, id))}
+              >
+                <RotateCw className="size-3.5" aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">{t("pluginPanel.reload")}</TooltipContent>
+          </Tooltip>
 
-        {/* Dev-only, like the window menu's entry: the inspector is not in a
-            release build unless it was packaged with BUILD_DEV=1. It is the
-            only way to see the page's cookies and web storage, because the
-            page is a native view with no DOM the app can read. */}
-        {DEV_BUILD && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 px-1.5"
-            title={t("pluginPanel.devtools")}
-            disabled={!visible}
-            onClick={() =>
-              void pluginsBrowserDevtools(hostLabel, id).catch((error: unknown) =>
-                toast.error(String(error))
-              )
-            }
-          >
-            <Code2 className="size-3.5" />
-          </Button>
-        )}
+          {/* Dev-only, like the window menu's entry: the inspector is not in a
+              release build unless it was packaged with BUILD_DEV=1. It is the
+              only way to see the page's cookies and web storage, because the
+              page is a native view with no DOM the app can read. */}
+          {DEV_BUILD && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t("pluginPanel.devtools")}
+                  disabled={!controlsEnabled}
+                  onClick={() =>
+                    void pluginsBrowserDevtools(hostLabel, id).catch((error: unknown) =>
+                      toast.error(String(error))
+                    )
+                  }
+                >
+                  <Code2 className="size-3.5" aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">{t("pluginPanel.devtools")}</TooltipContent>
+            </Tooltip>
+          )}
 
-        <Input
-          value={draft}
-          disabled={!visible}
-          className="h-6 flex-1 px-2 font-mono text-xs"
-          placeholder={t("pluginPanel.addressPlaceholder")}
-          onFocus={() => {
-            editing.current = true;
-          }}
-          onBlur={() => {
-            editing.current = false;
-            setDraft(address);
-          }}
-          onChange={(event) => setDraft(event.target.value)}
-        />
+          <Input
+            value={draft}
+            disabled={!controlsEnabled}
+            className="h-6 flex-1 px-2 font-mono text-xs"
+            aria-label={t("pluginPanel.address")}
+            placeholder={t("pluginPanel.addressPlaceholder")}
+            onFocus={() => {
+              editing.current = true;
+            }}
+            onBlur={() => {
+              editing.current = false;
+              setDraft(address);
+            }}
+            onChange={(event) => setDraft(event.target.value)}
+          />
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-6 px-1.5"
-          title={t("pluginPanel.openExternal")}
-          disabled={!address}
-          onClick={() => {
-            if (!address) return;
-            void openUrl(address).catch((error: unknown) =>
-              toast.error(t("pluginPanel.openFailed", { message: String(error) }))
-            );
-          }}
-        >
-          <ExternalLink className="size-3.5" />
-        </Button>
-      </form>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t("pluginPanel.openExternal")}
+                disabled={!address}
+                onClick={() => {
+                  if (!address) return;
+                  void openUrl(address).catch((error: unknown) =>
+                    toast.error(t("pluginPanel.openFailed", { message: String(error) }))
+                  );
+                }}
+              >
+                <ExternalLink className="size-3.5" aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">{t("pluginPanel.openExternal")}</TooltipContent>
+          </Tooltip>
+        </form>
 
-      {/* The space the webview is moved onto. The app draws nothing here — the
-          native view covers it — but its box is what the placement is measured
-          from, so it has to be laid out exactly like any other pane content. */}
-      <div ref={slot} className="min-h-0 flex-1" />
-    </div>
+        {/* The space the webview is moved onto. The app draws nothing here — the
+            native view covers it — but its box is what the placement is measured
+            from, so it has to be laid out exactly like any other pane content. */}
+        <div ref={slot} className="relative min-h-0 flex-1">
+          {pageState === "opening" && (
+            <div
+              role="status"
+              className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-sm"
+            >
+              <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+              <p>{t("pluginPanel.pageOpening")}</p>
+            </div>
+          )}
+          {pageState === "error" && (
+            <div
+              role="alert"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-auto p-6 text-center"
+            >
+              <AlertTriangle className="text-foreground size-5 shrink-0" aria-hidden="true" />
+              <p className="max-w-md text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">
+                {t("pluginPanel.browserFailed", { name, message: openError ?? "" })}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAttempt((count) => count + 1)}
+              >
+                <RotateCw className="size-3.5" aria-hidden="true" />
+                {t("pluginPanel.retry")}
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    </TooltipProvider>
   );
 }
