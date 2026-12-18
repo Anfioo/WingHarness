@@ -25,8 +25,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
+import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { isVaultLocked, withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
@@ -37,6 +38,7 @@ const CLOCK_TICK_MS = 60_000;
 
 export default function ServersPage() {
   const { t } = useAppTranslation();
+  useDialogFocusRestore();
 
   const [view, setView] = useState<ServerProfilesView | null>(null);
   const [loading, setLoading] = useState(true);

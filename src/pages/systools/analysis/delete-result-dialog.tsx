@@ -7,7 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { analysisFailureReasonKey, type AnalysisDeleteBatchResult } from "@/lib/systools/storage";
 import { formatBytes, formatCount } from "@/lib/systools/format";

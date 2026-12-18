@@ -5,7 +5,7 @@
 // deletion. Modified files are never removed without that choice.
 
 import { AlertTriangle, RefreshCw, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   agentSyncErrorKey,
@@ -27,7 +27,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 
 /** One target row: several source entries can share the same destination. */
@@ -73,6 +73,7 @@ export function UninstallDialog({
 }: UninstallDialogProps) {
   const { t } = useAppTranslation();
   const [busy, setBusy] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
   const [outcome, setOutcome] = useState<UninstallOutcome | null>(null);
   const [error, setError] = useState<AgentSyncActionError | null>(null);
   const [lastMode, setLastMode] = useState<UninstallMode | null>(null);
@@ -164,6 +165,10 @@ export function UninstallDialog({
         }}
         onInteractOutside={(event) => {
           if (busy) event.preventDefault();
+        }}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          cancelRef.current?.focus();
         }}
         className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-2xl"
       >
@@ -283,7 +288,12 @@ export function UninstallDialog({
         <DialogFooter className="shrink-0 flex-wrap">
           {outcome === null ? (
             <>
-              <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+              <Button
+                ref={cancelRef}
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={busy}
+              >
                 {t("agent-sync.common.cancel")}
               </Button>
               <Button
@@ -297,7 +307,12 @@ export function UninstallDialog({
             </>
           ) : canChooseExit ? (
             <>
-              <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+              <Button
+                ref={cancelRef}
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={busy}
+              >
                 {t("agent-sync.common.cancel")}
               </Button>
               <Button variant="outline" onClick={() => void runUninstall("keep")} disabled={busy}>
@@ -312,7 +327,12 @@ export function UninstallDialog({
               </Button>
             </>
           ) : (
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+            <Button
+              ref={cancelRef}
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={busy}
+            >
               {t("agent-sync.common.close")}
             </Button>
           )}

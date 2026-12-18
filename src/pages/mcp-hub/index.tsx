@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { ServersTab } from "./servers-tab";
@@ -53,6 +54,7 @@ function StatCell({ label, value, hint }: { label: string; value: string; hint?:
 
 export default function McpHubPage() {
   const { t } = useAppTranslation();
+  useDialogFocusRestore();
 
   const [status, setStatus] = useState<McpHubStatus | null>(null);
   const [endpoint, setEndpoint] = useState<EndpointInfo | null>(null);

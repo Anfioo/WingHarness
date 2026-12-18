@@ -20,7 +20,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import type { FrpWorkspace } from "@/hooks/use-frp-workspace";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { formatVersion, frpFailureKey } from "@/lib/frp/format";

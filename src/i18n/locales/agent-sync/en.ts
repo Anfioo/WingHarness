@@ -381,7 +381,6 @@ const agentSync = {
     actionMerge: "Merge",
     actionCommit: "Commit",
     generalCard: "Other commits",
-    emptyColumn: "No commits match the filters.",
     branchesLabel: "Branches",
     hideBranch: "Hide {{name}}",
     showBranch: "Show {{name}}",

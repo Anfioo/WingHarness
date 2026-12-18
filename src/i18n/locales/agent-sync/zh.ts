@@ -362,7 +362,6 @@ const agentSync = {
     actionMerge: "合并",
     actionCommit: "提交",
     generalCard: "其他提交",
-    emptyColumn: "没有符合筛选的提交。",
     branchesLabel: "分支",
     hideBranch: "隐藏 {{name}}",
     showBranch: "显示 {{name}}",

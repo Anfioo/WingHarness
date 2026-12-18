@@ -51,7 +51,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { errorText, formatBytes, formatPermissions } from "@/lib/servers/format";
@@ -182,6 +182,7 @@ export function FilePane({
   const [renameBusy, setRenameBusy] = useState(false);
 
   const [focusedPath, setFocusedPath] = useState<string | null>(null);
+  const [showPath, setShowPath] = useState(false);
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
   const toolbarRef = useRef<HTMLDivElement>(null);
   const gridHadFocusRef = useRef(false);
@@ -206,6 +207,7 @@ export function FilePane({
 
   useEffect(() => {
     setFocusedPath(null);
+    setShowPath(false);
   }, [pane.path]);
 
   // Leaving the grid by opening an empty folder moves focus to the toolbar.
@@ -226,6 +228,7 @@ export function FilePane({
     index: number
   ) => {
     if (event.target !== event.currentTarget) return;
+    if (event.key !== "Tab") setShowPath(true);
     const entries = pane.entries;
     const move = (target: SftpEntry | undefined) => {
       if (!target) return;
@@ -529,6 +532,7 @@ export function FilePane({
                 onFocus={(event) => {
                   if (event.target !== event.currentTarget) return;
                   setFocusedPath(entry.path);
+                  setShowPath(event.currentTarget.matches(":focus-visible"));
                   gridHadFocusRef.current = true;
                 }}
                 onKeyDown={(event) => handleRowKeyDown(event, entry, index)}
@@ -756,7 +760,13 @@ export function FilePane({
         </Button>
       </div>
 
-      <div className="border-border bg-background flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border">
+      <div
+        className="border-border bg-background flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border"
+        onBlur={(event) => {
+          // Keep the path mounted while focus moves from the row to the path itself.
+          if (!event.currentTarget.contains(event.relatedTarget)) setShowPath(false);
+        }}
+      >
         <ContextMenu>
           <ContextMenuTrigger asChild>
             <div
@@ -814,6 +824,15 @@ export function FilePane({
             <ContextMenuItem onSelect={onRefresh}>{t("servers.sftp.refresh")}</ContextMenuItem>
           </ContextMenuContent>
         </ContextMenu>
+        {showPath && rovingPath && (
+          <div
+            key={rovingPath}
+            tabIndex={0}
+            className="bg-muted/50 focus-visible:outline-foreground max-h-1/3 shrink-0 overflow-auto border-t px-2 py-1 font-mono text-xs wrap-anywhere whitespace-pre-wrap select-text focus-visible:outline-2 focus-visible:-outline-offset-2"
+          >
+            {rovingPath}
+          </div>
+        )}
       </div>
 
       <Dialog open={folderOpen} onOpenChange={(open) => !folderBusy && setFolderOpen(open)}>

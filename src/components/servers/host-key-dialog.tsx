@@ -15,7 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { isVaultLocked, withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";

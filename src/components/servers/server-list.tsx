@@ -109,21 +109,24 @@ export function ServerList({
             </span>
 
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="text-foreground truncate text-sm font-medium" title={profile.name}>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <span
+                  className="text-foreground max-w-full min-w-[8rem] truncate text-sm font-medium"
+                  title={profile.name}
+                >
                   {profile.name}
                 </span>
-                <Badge variant="secondary">
+                <Badge variant="secondary" className="shrink-0">
                   {profile.authKind === "password"
                     ? t("servers.form.authPassword", { defaultValue: "Password" })
                     : t("servers.form.authKey", { defaultValue: "Private key" })}
                 </Badge>
                 {(profile.hasPassword || profile.hasPrivateKey || profile.hasPassphrase) && (
-                  <VaultEntryBadge />
+                  <VaultEntryBadge className="shrink-0" />
                 )}
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1 text-xs font-medium",
+                    "inline-flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap",
                     STATE_TEXT[state]
                   )}
                 >
@@ -137,16 +140,13 @@ export function ServerList({
 
               <div className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
                 <span
-                  className="truncate font-mono"
+                  className="max-w-full min-w-0 truncate font-mono"
                   title={formatEndpoint(profile.host, profile.port, profile.username)}
                 >
                   {formatEndpoint(profile.host, profile.port, profile.username)}
                 </span>
-                <span className="text-muted-foreground/60" aria-hidden="true">
-                  ·
-                </span>
                 <span
-                  className="truncate"
+                  className="shrink-0 whitespace-nowrap"
                   title={
                     lastConnected ??
                     t("servers.list.neverConnected", { defaultValue: "Never connected" })

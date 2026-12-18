@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { isSystoolsTab, SYSTOOLS_TABS, type SystoolsTab } from "@/lib/systools-routes";
 import { openSystoolsWindow, SYSTOOLS_TAB_EVENT } from "@/lib/systools-windows";
@@ -24,6 +25,7 @@ const PANEL_ID_PREFIX = "systools-panel-";
 /** The shared five-tab systools surface, used by the page and the window. */
 export function SystoolsApp({ initialTab = "uninstall", inWindow }: SystoolsAppProps) {
   const { t } = useAppTranslation();
+  useDialogFocusRestore();
   const [activeTab, setActiveTab] = useState<SystoolsTab>(initialTab);
   const [standalone] = useState(() => inWindow ?? getCurrentWebviewWindow().label === "systools");
 

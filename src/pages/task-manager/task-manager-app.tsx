@@ -2,6 +2,7 @@ import { Pause, Play, Settings, TriangleAlert } from "lucide-react";
 import { argusErrorKey } from "@/commands";
 import { ServiceBadge } from "@/components/task-manager/service-badge";
 import { Button } from "@/components/ui/button";
+import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useTaskManager, type TaskManagerTab } from "@/hooks/use-task-manager";
 import { openSettingsSection } from "@/lib/window";
@@ -29,6 +30,7 @@ const TABS: TaskManagerTab[] = [
  */
 export function TaskManagerApp() {
   const { t } = useAppTranslation();
+  useDialogFocusRestore();
   const page = useTaskManager();
   const openTaskManagerSettings = () => {
     void openSettingsSection("taskManager");

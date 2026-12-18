@@ -9,6 +9,7 @@ import { TitleBar } from "@/components/title-bar";
 import { Button } from "@/components/ui/button";
 import { VaultUnlockDialog } from "@/components/vault/vault-unlock-dialog";
 import { WindowFrame } from "@/components/window-frame";
+import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { errorText } from "@/lib/servers/format";
 import { SERVER_OPEN_PROFILE_EVENT, type ServerOpenProfilePayload } from "@/lib/servers/windows";
@@ -32,6 +33,7 @@ const STATE_DOT: Record<ConnectionState, string> = {
  */
 export default function ServerWindow() {
   const { t } = useAppTranslation();
+  useDialogFocusRestore();
 
   const [profiles, setProfiles] = useState<Record<string, ServerProfile>>({});
   const [openIds, setOpenIds] = useState<string[]>([]);

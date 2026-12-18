@@ -744,11 +744,6 @@ function BranchColumnView({
           />
         ))}
       </div>
-      {column.cards.length === 0 && (
-        <p className="text-muted-foreground px-1 py-2 text-[11px]">
-          {t("agent-sync.history.emptyColumn")}
-        </p>
-      )}
     </section>
   );
 }

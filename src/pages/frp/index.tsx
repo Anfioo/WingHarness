@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useFrpWorkspace } from "@/hooks/use-frp-workspace";
 import { createFrpLogStore } from "@/lib/frp/log-store";
@@ -30,6 +31,7 @@ const ACTIVE_STATES = new Set(["starting", "running", "reconnecting", "stopping"
  */
 export default function FrpPage() {
   const { t } = useAppTranslation();
+  useDialogFocusRestore();
   const [tab, setTab] = useState<FrpTab>("overview");
   // Set when a "view logs" action jumps here from another tab; the logs tab
   // consumes it as its initial server filter.

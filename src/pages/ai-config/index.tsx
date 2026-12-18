@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { CheckTab } from "./check-tab";
 import { AgentSyncPageProvider, useAgentSyncPage } from "./context";
@@ -23,6 +24,7 @@ import { UninstallTab } from "./uninstall-tab";
  * (for example the workspace's Install button).
  */
 export default function AiConfigPage() {
+  useDialogFocusRestore();
   return (
     <AppShell>
       <AgentSyncPageProvider>
