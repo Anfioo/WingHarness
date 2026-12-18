@@ -17,6 +17,7 @@ import {
   type MiseErrorCode,
 } from "@/commands";
 import { ConfigDiffDialog } from "@/components/mise/config-diff-dialog";
+import { confirmDiscardDraft, sameConfigValues } from "@/components/mise/config-draft";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -64,13 +65,34 @@ export function ProxySettingsPanel({ settings, onPreview, onSave }: ProxySetting
     setOpen(true);
   };
 
-  const buildEdit = (): MiseConfigEdit => {
-    const values: Record<string, string | null> = {};
+  const buildValues = (values: Record<string, string>): Record<string, string | null> => {
+    const result: Record<string, string | null> = {};
     for (const setting of settings.settings) {
-      const raw = (draft[setting.key] ?? "").trim();
-      values[setting.key] = raw === "" ? null : raw;
+      const raw = (values[setting.key] ?? "").trim();
+      result[setting.key] = raw === "" ? null : raw;
     }
-    return { kind: "proxy", values };
+    return result;
+  };
+
+  const buildEditFrom = (values: Record<string, string>): MiseConfigEdit => ({
+    kind: "proxy",
+    values: buildValues(values),
+  });
+
+  const dirty = !sameConfigValues(buildValues(draft), buildValues(initialDraft(settings.settings)));
+
+  const requestClose = async () => {
+    if (previewBusy) return;
+    if (dirty) {
+      const discard = await confirmDiscardDraft({
+        title: t("mise.config.document.discardTitle"),
+        description: t("mise.config.document.discardDescription"),
+        confirmLabel: t("mise.config.discardConfirm"),
+      });
+      if (!discard) return;
+    }
+    setOpen(false);
+    setPreview(null);
   };
 
   const generatePreview = async () => {
@@ -79,7 +101,7 @@ export function ProxySettingsPanel({ settings, onPreview, onSave }: ProxySetting
     setPreviewBusy(true);
     setError(null);
     try {
-      const next = await onPreview(buildEdit());
+      const next = await onPreview(buildEditFrom(draft));
       if (!next.hasChanges) {
         toast.info(t("mise.config.diff.noChanges"));
         return;
@@ -131,9 +153,11 @@ export function ProxySettingsPanel({ settings, onPreview, onSave }: ProxySetting
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (previewBusy) return;
-          setOpen(next);
-          if (!next) setPreview(null);
+          if (next) {
+            setOpen(true);
+            return;
+          }
+          void requestClose();
         }}
       >
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
@@ -147,9 +171,9 @@ export function ProxySettingsPanel({ settings, onPreview, onSave }: ProxySetting
           {error && (
             <div
               role="alert"
-              className="border-destructive/40 bg-destructive/5 text-destructive flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+              className="border-destructive/40 bg-destructive/5 text-foreground flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
             >
-              <AlertTriangle className="size-4 shrink-0" />
+              <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
               <span className="min-w-0 break-words">{t(miseErrorKey(error))}</span>
             </div>
           )}
@@ -174,6 +198,7 @@ export function ProxySettingsPanel({ settings, onPreview, onSave }: ProxySetting
                     value={value}
                     placeholder={setting.placeholder}
                     aria-invalid={hint}
+                    aria-describedby={hint ? `${inputId}-hint` : undefined}
                     onChange={(event) =>
                       setDraft((current) => ({
                         ...current,
@@ -182,7 +207,11 @@ export function ProxySettingsPanel({ settings, onPreview, onSave }: ProxySetting
                     }
                   />
                   {hint && (
-                    <span className="text-destructive text-xs">
+                    <span
+                      id={`${inputId}-hint`}
+                      className="text-foreground flex items-start gap-1.5 text-xs"
+                    >
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
                       {t("mise.config.proxy.requiresUri")}
                     </span>
                   )}
@@ -192,14 +221,7 @@ export function ProxySettingsPanel({ settings, onPreview, onSave }: ProxySetting
           </div>
 
           <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={previewBusy}
-              onClick={() => {
-                setOpen(false);
-                setPreview(null);
-              }}
-            >
+            <Button variant="outline" disabled={previewBusy} onClick={() => void requestClose()}>
               {t("mise.actions.cancel")}
             </Button>
             <Button disabled={previewBusy} onClick={() => void generatePreview()}>
@@ -215,7 +237,10 @@ export function ProxySettingsPanel({ settings, onPreview, onSave }: ProxySetting
           open
           preview={preview}
           onSave={() => onSave(preview.path, preview.nextContent)}
-          onSaved={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false);
+            setPreview(null);
+          }}
           onBack={() => setPreview(null)}
           onOpenChange={(next) => {
             if (!next) setPreview(null);

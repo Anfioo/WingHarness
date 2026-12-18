@@ -27,10 +27,10 @@ const LEVEL_BORDER: Record<MiseHealthLevel, string> = {
 };
 
 const LEVEL_TEXT: Record<MiseHealthLevel, string> = {
-  healthy: "text-emerald-600",
-  info: "text-sky-600",
-  warning: "text-amber-600",
-  critical: "text-destructive",
+  healthy: "text-emerald-600 dark:text-emerald-400",
+  info: "text-sky-600 dark:text-sky-400",
+  warning: "text-amber-600 dark:text-amber-400",
+  critical: "text-destructive dark:text-red-400",
 };
 
 export function NoticeList({ notices }: NoticeListProps) {

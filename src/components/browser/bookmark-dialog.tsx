@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Loader2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { browser as browserCommands, type Link } from "@/commands";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +39,7 @@ export function BookmarkDialog({ open, link, onOpenChange, onSave }: BookmarkDia
   const [urlError, setUrlError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const urlRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) {
@@ -60,7 +61,8 @@ export function BookmarkDialog({ open, link, onOpenChange, onSave }: BookmarkDia
 
     const raw = url.trim();
     if (!raw) {
-      setUrlError(t("browser.address.invalid"));
+      setUrlError(t("browser.bookmark.urlRequired"));
+      urlRef.current?.focus();
       return;
     }
 
@@ -95,13 +97,27 @@ export function BookmarkDialog({ open, link, onOpenChange, onSave }: BookmarkDia
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="browser-bookmark-url">{t("browser.bookmark.url")}</Label>
             <Input
+              ref={urlRef}
               id="browser-bookmark-url"
               value={url}
               aria-invalid={urlError ? true : undefined}
-              onChange={(event) => setUrl(event.target.value)}
+              aria-describedby={urlError ? "browser-bookmark-url-error" : undefined}
+              onChange={(event) => {
+                setUrl(event.target.value);
+                if (urlError) setUrlError(null);
+              }}
               autoFocus
             />
-            {urlError && <p className="text-destructive text-xs">{urlError}</p>}
+            {urlError && (
+              <p
+                id="browser-bookmark-url-error"
+                role="alert"
+                className="text-foreground flex items-start gap-1.5 text-xs"
+              >
+                <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">{urlError}</span>
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -113,7 +129,12 @@ export function BookmarkDialog({ open, link, onOpenChange, onSave }: BookmarkDia
             />
           </div>
 
-          {error && <p className="text-destructive text-xs">{error}</p>}
+          {error && (
+            <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+              <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{error}</span>
+            </p>
+          )}
 
           <DialogFooter>
             <Button
@@ -125,7 +146,7 @@ export function BookmarkDialog({ open, link, onOpenChange, onSave }: BookmarkDia
               {t("browser.bookmark.cancel")}
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving && <Loader2 className="size-3.5 animate-spin" />}
+              {saving && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
               {t("browser.bookmark.save")}
             </Button>
           </DialogFooter>

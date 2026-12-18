@@ -15,10 +15,13 @@
     "message": "配对"
   },
   "pairingDesc": {
-    "message": "与 WingHarness 的「设置 → 浏览器集成」保持一致。把那里的访问令牌复制到下方。"
+    "message": "与 WingHarness 的「设置 → 下载 → 浏览器集成」保持一致。把那里的访问令牌复制到下方。在 WingHarness 中更改启用开关或端口后需要重启 WingHarness 才会生效；本页的修改会随改随存。"
   },
   "portLabel": {
     "message": "端口"
+  },
+  "portHint": {
+    "message": "请输入 1 到 65535 之间的端口。"
   },
   "tokenLabel": {
     "message": "访问令牌"
@@ -86,6 +89,9 @@
   "statusUnreachable": {
     "message": "无法连接 WingHarness —— 应用在运行吗？"
   },
+  "statusSaveFailed": {
+    "message": "无法保存设置——再次修改该值即可重试。"
+  },
   "promptWindowTitle": {
     "message": "启动 WingHarness？"
   },
@@ -103,6 +109,12 @@
   },
   "promptRetry": {
     "message": "我已启动"
+  },
+  "promptShowFullName": {
+    "message": "显示完整文件名"
+  },
+  "promptHideFullName": {
+    "message": "隐藏完整文件名"
   },
   "contextMenuDownload": {
     "message": "用 WingHarness 下载"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isMiseError, miseRuntimeInfo, type MiseError, type MiseRuntimeInfo } from "@/commands";
 
 export type MiseTab = "overview" | "tools" | "projects" | "config";
@@ -10,7 +10,7 @@ export type MisePageState = {
   runtimeError: MiseError | null;
   loading: boolean;
   refreshNonce: number;
-  reloadRuntime: () => Promise<void>;
+  reloadRuntime: () => Promise<boolean>;
   /** Reload the runtime and bump the nonce so the current tab remounts. */
   refresh: () => Promise<void>;
 };
@@ -35,14 +35,23 @@ export function useMisePage(): MisePageState {
   const [runtimeError, setRuntimeError] = useState<MiseError | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshNonce, setRefreshNonce] = useState(0);
+  const loadingRef = useRef(false);
 
-  const reloadRuntime = useCallback(async () => {
+  const reloadRuntime = useCallback(async (): Promise<boolean> => {
+    if (loadingRef.current) return false;
+    loadingRef.current = true;
+    setLoading(true);
     try {
       setRuntime(await miseRuntimeInfo());
       setRuntimeError(null);
+      return true;
     } catch (failure) {
+      // A failed probe keeps the previous runtime so it can be marked stale;
+      // the caller decides whether it is still safe to show tabs or the guide.
       setRuntimeError(toMiseError(failure));
+      return false;
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
   }, []);
@@ -52,8 +61,8 @@ export function useMisePage(): MisePageState {
   }, [reloadRuntime]);
 
   const refresh = useCallback(async () => {
-    await reloadRuntime();
-    setRefreshNonce((nonce) => nonce + 1);
+    const ok = await reloadRuntime();
+    if (ok) setRefreshNonce((nonce) => nonce + 1);
   }, [reloadRuntime]);
 
   return { tab, setTab, runtime, runtimeError, loading, refreshNonce, reloadRuntime, refresh };

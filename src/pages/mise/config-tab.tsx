@@ -65,12 +65,21 @@ function DocumentCard({ document, onEdit }: { document: MiseConfigDocument; onEd
           </span>
           <span
             className={cn(
-              "rounded-full border px-2 py-0.5 text-[11px]",
+              "text-foreground inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium",
               document.exists
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600"
-                : "border-amber-500/40 bg-amber-500/10 text-amber-600"
+                ? "border-emerald-500/40 bg-emerald-500/10"
+                : "border-amber-500/40 bg-amber-500/10"
             )}
           >
+            <span
+              aria-hidden
+              className={cn(
+                "size-1.5 rounded-full",
+                document.exists
+                  ? "bg-emerald-600 dark:bg-emerald-400"
+                  : "bg-amber-600 dark:bg-amber-400"
+              )}
+            />
             {document.exists ? t("mise.config.document.exists") : t("mise.config.document.missing")}
           </span>
         </div>
@@ -107,7 +116,7 @@ function ToolsPanel({ sections }: { sections: MiseConfigToolsSection[] }) {
               ) : (
                 <div className="border-border overflow-hidden rounded-lg border">
                   <table className="w-full text-sm">
-                    <thead className="bg-muted/50 text-muted-foreground text-xs">
+                    <thead className="bg-muted/50 text-foreground text-xs">
                       <tr>
                         <th className="px-3 py-1.5 text-left font-medium">
                           {t("mise.tools.fields.id")}
@@ -151,9 +160,9 @@ export default function ConfigTab() {
   const errorBanner = config.error && (
     <div
       role="alert"
-      className="border-destructive/40 bg-destructive/5 text-destructive flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+      className="border-destructive/40 bg-destructive/5 text-foreground flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
     >
-      <AlertTriangle className="size-4 shrink-0" />
+      <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
       <span className="min-w-0 flex-1 break-words">
         {t("mise.error.load")} {t(miseErrorKey(config.error))}
       </span>
@@ -179,7 +188,7 @@ export default function ConfigTab() {
           onClick={() => void config.reload()}
         >
           <RefreshCw className={config.loading ? "animate-spin" : undefined} />
-          {t("mise.actions.refresh")}
+          {t("mise.actions.refreshConfig")}
         </Button>
       </div>
 

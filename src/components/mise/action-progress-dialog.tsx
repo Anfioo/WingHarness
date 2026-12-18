@@ -2,7 +2,8 @@
 // the live output below. It cannot be dismissed while a command is running;
 // once the action ends the tab closes it or leaves the failure output open.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 
 import type { MiseErrorCode, MiseHealthLevel } from "@/commands";
 import { StatusBadge } from "@/components/mise/status-badge";
@@ -40,6 +41,8 @@ const STATUS_LEVEL: Record<MiseToolProgressStatus, MiseHealthLevel> = {
   failure: "critical",
 };
 
+const FOLLOW_THRESHOLD = 24;
+
 export function ActionProgressDialog({
   open,
   title,
@@ -55,11 +58,38 @@ export function ActionProgressDialog({
   const { t } = useAppTranslation();
   const running = status === "running";
   const logRef = useRef<HTMLDivElement>(null);
+  const followRef = useRef(true);
+  const [showJump, setShowJump] = useState(false);
+  const outputLabelId = useId();
+
+  useEffect(() => {
+    if (open) {
+      followRef.current = true;
+      setShowJump(false);
+    }
+  }, [open]);
 
   useEffect(() => {
     const element = logRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
+    if (!element || !followRef.current) return;
+    element.scrollTop = element.scrollHeight;
   }, [logs]);
+
+  const handleLogScroll = () => {
+    const element = logRef.current;
+    if (!element) return;
+    const atBottom =
+      element.scrollHeight - element.scrollTop - element.clientHeight <= FOLLOW_THRESHOLD;
+    followRef.current = atBottom;
+    setShowJump(!atBottom);
+  };
+
+  const jumpToLatest = () => {
+    const element = logRef.current;
+    followRef.current = true;
+    setShowJump(false);
+    if (element) element.scrollTop = element.scrollHeight;
+  };
 
   const statusLabel =
     status === "running"
@@ -68,11 +98,11 @@ export function ActionProgressDialog({
         ? t("mise.history.status.success")
         : t("mise.history.status.failure");
 
-  const runningFraction = running && commandIndex > completedCommands ? 0.4 : 0;
-  const percent =
-    totalCommands > 0
-      ? Math.min(100, ((completedCommands + runningFraction) / totalCommands) * 100)
-      : 0;
+  const knownTotal = totalCommands > 0;
+  const clampedCompleted = Math.min(completedCommands, Math.max(totalCommands, 0));
+  const percent = knownTotal
+    ? Math.max(0, Math.min(100, (clampedCompleted / totalCommands) * 100))
+    : 0;
 
   return (
     <Dialog
@@ -82,16 +112,21 @@ export function ActionProgressDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-2xl" showCloseButton={!running}>
-        <DialogHeader>
+      <DialogContent
+        className="flex max-h-[85vh] flex-col gap-4 sm:max-w-2xl"
+        showCloseButton={!running}
+      >
+        <DialogHeader className="shrink-0">
           <div className="flex min-w-0 flex-wrap items-center gap-2 pr-6">
-            <StatusBadge level={STATUS_LEVEL[status]} label={statusLabel} />
+            <span role="status">
+              <StatusBadge level={STATUS_LEVEL[status]} label={statusLabel} />
+            </span>
             <DialogTitle className="min-w-0 break-words">
               {title || t("mise.tools.progress.title")}
             </DialogTitle>
           </div>
           <DialogDescription>
-            {totalCommands > 0
+            {knownTotal
               ? t("mise.tools.progress.command", {
                   index: Math.max(commandIndex, 1),
                   total: totalCommands,
@@ -100,21 +135,64 @@ export function ActionProgressDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-3">
-          <Progress value={percent} />
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+          {knownTotal ? (
+            <div className="flex shrink-0 flex-col gap-1.5">
+              <div
+                role="progressbar"
+                aria-label={t("mise.tools.progress.title")}
+                aria-valuemin={0}
+                aria-valuemax={totalCommands}
+                aria-valuenow={clampedCompleted}
+                aria-valuetext={t("mise.tools.progress.completed", {
+                  completed: clampedCompleted,
+                  total: totalCommands,
+                })}
+              >
+                <Progress aria-hidden value={percent} />
+              </div>
+              <p role="status" className="text-muted-foreground text-xs tabular-nums">
+                {t("mise.tools.progress.completed", {
+                  completed: clampedCompleted,
+                  total: totalCommands,
+                })}
+              </p>
+            </div>
+          ) : (
+            <p
+              role="status"
+              className="text-muted-foreground flex shrink-0 items-center gap-2 text-xs"
+            >
+              <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+              {t("mise.tools.progress.starting")}
+            </p>
+          )}
 
           {currentCommand && (
-            <pre className="bg-muted max-h-24 overflow-auto rounded-md px-3 py-2 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap select-text">
+            <pre className="bg-muted max-h-24 shrink-0 overflow-auto rounded-md px-3 py-2 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap select-text">
               {currentCommand}
             </pre>
           )}
 
-          <div className="flex flex-col gap-1.5">
-            <span className="text-muted-foreground text-xs">{t("mise.tools.progress.output")}</span>
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+            <div className="flex shrink-0 items-center justify-between gap-2">
+              <span id={outputLabelId} className="text-muted-foreground text-xs">
+                {t("mise.tools.progress.output")}
+              </span>
+              {showJump && (
+                <Button variant="ghost" size="xs" onClick={jumpToLatest}>
+                  {t("mise.tools.progress.jumpToLatest")}
+                </Button>
+              )}
+            </div>
             <div
               ref={logRef}
               role="log"
-              className="bg-muted/40 h-64 overflow-y-auto rounded-md border p-3 font-mono text-xs leading-relaxed"
+              aria-live="off"
+              aria-labelledby={outputLabelId}
+              tabIndex={0}
+              onScroll={handleLogScroll}
+              className="bg-muted/40 focus-visible:outline-foreground min-h-24 flex-1 overflow-y-auto rounded-md border p-3 font-mono text-xs leading-relaxed focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               {logs.length === 0 ? (
                 <span className="text-muted-foreground">{t("mise.tools.progress.starting")}</span>
@@ -129,14 +207,17 @@ export function ActionProgressDialog({
           </div>
 
           {status === "failure" && (
-            <div className="text-destructive flex flex-col gap-1 text-xs" role="alert">
-              <span>{t("mise.tools.progress.failure")}</span>
-              {errorCode && <span className="break-words">{t(miseErrorKey(errorCode))}</span>}
+            <div className="text-foreground flex shrink-0 items-start gap-1.5 text-xs" role="alert">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+              <div className="flex min-w-0 flex-col gap-1">
+                <span>{t("mise.tools.progress.failure")}</span>
+                {errorCode && <span className="break-words">{t(miseErrorKey(errorCode))}</span>}
+              </div>
             </div>
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           {running ? (
             <span className="text-muted-foreground text-xs">{t("mise.tools.action.busy")}</span>
           ) : (

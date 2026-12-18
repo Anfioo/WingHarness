@@ -37,6 +37,8 @@ export type MiseActionRequest = {
   impactScope?: string[];
   riskNotes?: string[];
   confirmLabel: string;
+  /** Marks the final action as destructive so its dialog protects cancel. */
+  destructive?: boolean;
 };
 
 export type MiseToolProgressStatus = "running" | "success" | "failure";

@@ -3,7 +3,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { open as pickDirectory } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, Plus, X } from "lucide-react";
+import { Check, FolderOpen, Plus, TriangleAlert, X } from "lucide-react";
 import type { MoinAddMethod, MoinCategory, MoinTrigger } from "@/commands";
 import {
   CATEGORY_COLORS,
@@ -100,6 +100,15 @@ function Toggle({
       />
       {label}
     </label>
+  );
+}
+
+function FieldError({ id, message }: { id?: string; message: string }) {
+  return (
+    <p id={id} role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+      <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0 break-words">{message}</span>
+    </p>
   );
 }
 
@@ -249,17 +258,23 @@ export function CategoryEditor({
                 autoComplete="off"
                 disabled={saving}
                 aria-invalid={duplicateName}
+                aria-describedby={duplicateName ? "moin-category-name-error" : undefined}
                 onChange={(event) => setName(event.target.value)}
               />
               {duplicateName && (
-                <p role="alert" className="text-destructive text-xs">
-                  {t("moin.category.duplicateName")}
-                </p>
+                <FieldError
+                  id="moin-category-name-error"
+                  message={t("moin.category.duplicateName")}
+                />
               )}
             </Field>
 
             <Field label={t("moin.category.color")}>
-              <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label={t("moin.category.color")}
+                className="flex flex-wrap items-center gap-2"
+              >
                 {!CATEGORY_COLORS.some((entry) => entry.hex === color.toLowerCase()) && (
                   // The seeded and hand-edited colours are plain hex values that
                   // are not in the palette; showing the current one keeps the
@@ -267,61 +282,85 @@ export function CategoryEditor({
                   <span
                     aria-hidden
                     title={color}
-                    className="ring-ring ring-offset-background size-6 rounded-full ring-2 ring-offset-2"
+                    className="ring-foreground ring-offset-background size-6 rounded-full ring-2 ring-offset-2"
                     style={{ backgroundColor: color }}
                   />
                 )}
-                {CATEGORY_COLORS.map((entry) => (
-                  <button
-                    key={entry.token}
-                    type="button"
-                    aria-label={`${t("moin.category.color")} ${entry.token}`}
-                    aria-pressed={entry.hex === color.toLowerCase()}
-                    disabled={saving}
-                    onClick={() => setColor(entry.hex)}
-                    className={cn(
-                      "size-6 rounded-full border",
-                      entry.swatch,
-                      entry.hex === color.toLowerCase() &&
-                        "ring-ring ring-offset-background ring-2 ring-offset-2"
-                    )}
-                  />
-                ))}
+                {CATEGORY_COLORS.map((entry) => {
+                  const selected = entry.hex === color.toLowerCase();
+                  return (
+                    <button
+                      key={entry.token}
+                      type="button"
+                      aria-label={t(`moin.category.colorNames.${entry.token}`)}
+                      aria-pressed={selected}
+                      disabled={saving}
+                      onClick={() => setColor(entry.hex)}
+                      className={cn(
+                        "focus-visible:outline-foreground relative flex size-6 shrink-0 items-center justify-center rounded-full border focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2",
+                        entry.swatch,
+                        selected && "ring-foreground ring-offset-background ring-2 ring-offset-2"
+                      )}
+                    >
+                      {selected && (
+                        <Check
+                          aria-hidden
+                          className="size-3.5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </Field>
 
             <Field label={t("moin.category.icon")}>
-              <div className="flex flex-wrap gap-1.5">
+              <div
+                role="group"
+                aria-label={t("moin.category.icon")}
+                className="flex flex-wrap gap-1.5"
+              >
                 <button
                   type="button"
-                  aria-label={t("moin.common.clear")}
+                  aria-label={t("moin.category.noIcon")}
                   aria-pressed={icon === null}
                   disabled={saving}
                   onClick={() => setIcon(null)}
                   className={cn(
-                    "flex size-8 items-center justify-center rounded-md border",
-                    icon === null && "border-primary ring-ring/40 ring-2"
+                    "focus-visible:outline-foreground relative flex size-8 shrink-0 items-center justify-center rounded-md border focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2",
+                    icon === null && "border-foreground ring-foreground ring-2"
                   )}
                 >
                   <CategoryGlyph icon={null} color={color} className="size-3" />
+                  {icon === null && (
+                    <span className="bg-foreground text-background absolute -top-1 -right-1 flex size-3 items-center justify-center rounded-full">
+                      <Check aria-hidden className="size-2" />
+                    </span>
+                  )}
                 </button>
                 {CATEGORY_ICON_IDS.map((id) => {
                   const Icon = categoryIcon(id);
                   if (!Icon) return null;
+                  const selected = icon === id;
                   return (
                     <button
                       key={id}
                       type="button"
-                      aria-label={id}
-                      aria-pressed={icon === id}
+                      aria-label={t(`moin.category.iconNames.${id}`)}
+                      aria-pressed={selected}
                       disabled={saving}
                       onClick={() => setIcon(id)}
                       className={cn(
-                        "flex size-8 items-center justify-center rounded-md border",
-                        icon === id && "border-primary ring-ring/40 ring-2"
+                        "focus-visible:outline-foreground relative flex size-8 shrink-0 items-center justify-center rounded-md border focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2",
+                        selected && "border-foreground bg-accent ring-foreground ring-2"
                       )}
                     >
-                      <Icon className="size-4" />
+                      <Icon aria-hidden className="size-4" />
+                      {selected && (
+                        <span className="bg-foreground text-background absolute -top-1 -right-1 flex size-3 items-center justify-center rounded-full">
+                          <Check aria-hidden className="size-2" />
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -336,6 +375,7 @@ export function CategoryEditor({
                   value={saveDir}
                   disabled={saving}
                   aria-invalid={saveDirInvalid}
+                  aria-describedby={saveDirInvalid ? "moin-category-save-dir-error" : undefined}
                   onChange={(event) => setSaveDir(event.target.value)}
                 />
                 <Button
@@ -353,7 +393,7 @@ export function CategoryEditor({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={t("moin.common.clear")}
+                    aria-label={t("moin.category.clearSaveDir")}
                     disabled={saving}
                     onClick={() => setSaveDir("")}
                   >
@@ -362,9 +402,10 @@ export function CategoryEditor({
                 )}
               </div>
               {saveDirInvalid && (
-                <p role="alert" className="text-destructive text-xs">
-                  {t("moin.category.invalidDir")}
-                </p>
+                <FieldError
+                  id="moin-category-save-dir-error"
+                  message={t("moin.category.invalidDir")}
+                />
               )}
             </Field>
 
@@ -376,6 +417,9 @@ export function CategoryEditor({
                   value={incompleteDir}
                   disabled={saving}
                   aria-invalid={incompleteDirInvalid}
+                  aria-describedby={
+                    incompleteDirInvalid ? "moin-category-incomplete-dir-error" : undefined
+                  }
                   onChange={(event) => setIncompleteDir(event.target.value)}
                 />
                 <Button
@@ -393,7 +437,7 @@ export function CategoryEditor({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={t("moin.common.clear")}
+                    aria-label={t("moin.category.clearIncompleteDir")}
                     disabled={saving}
                     onClick={() => setIncompleteDir("")}
                   >
@@ -402,9 +446,10 @@ export function CategoryEditor({
                 )}
               </div>
               {incompleteDirInvalid && (
-                <p role="alert" className="text-destructive text-xs">
-                  {t("moin.category.invalidDir")}
-                </p>
+                <FieldError
+                  id="moin-category-incomplete-dir-error"
+                  message={t("moin.category.invalidDir")}
+                />
               )}
             </Field>
 
@@ -464,6 +509,7 @@ export function CategoryEditor({
                 triggers.map((trigger, index) => (
                   <TriggerEditor
                     key={`${index}-${trigger.type}`}
+                    index={index + 1}
                     trigger={trigger}
                     disabled={saving}
                     canMoveUp={index > 0}

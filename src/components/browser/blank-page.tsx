@@ -1,4 +1,4 @@
-import { Globe, Plus } from "lucide-react";
+import { AlertCircle, Globe, Plus } from "lucide-react";
 import type { Link } from "@/commands";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -10,6 +10,9 @@ export type BlankPageProps = {
   onAddBookmark: () => void;
   /** While true, the grid shows placeholders instead of the empty state. */
   loading: boolean;
+  /** The mapped copy of a failed bookmark read, or `null`. */
+  error: string | null;
+  onRetry: () => void;
 };
 
 /** The host of a bookmark URL, or an empty string when it cannot be read. */
@@ -28,7 +31,14 @@ function hostOf(url: string): string {
  * It is pure presentation — the caller owns the bookmark store and the tab
  * actions, so this page never fetches, subscribes or creates a webview.
  */
-export function BlankPage({ links, onOpen, onAddBookmark, loading }: BlankPageProps) {
+export function BlankPage({
+  links,
+  onOpen,
+  onAddBookmark,
+  loading,
+  error,
+  onRetry,
+}: BlankPageProps) {
   const { t } = useAppTranslation();
 
   return (
@@ -38,11 +48,44 @@ export function BlankPage({ links, onOpen, onAddBookmark, loading }: BlankPagePr
         <p className="text-muted-foreground mt-1 text-sm">{t("browser.blank.hint")}</p>
       </div>
 
-      {loading ? (
-        <div className="grid w-full max-w-3xl grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-          {Array.from({ length: 6 }, (_, index) => (
-            <div key={index} className="bg-muted h-[52px] animate-pulse rounded-md" />
-          ))}
+      {error && links.length > 0 && (
+        <div
+          role="alert"
+          className="text-foreground flex w-full max-w-3xl items-start gap-2 rounded-lg border px-2.5 py-2 text-xs"
+        >
+          <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 break-words">{error}</span>
+          <Button
+            variant="outline"
+            size="xs"
+            className="shrink-0"
+            disabled={loading}
+            onClick={onRetry}
+          >
+            {t("browser.common.retry")}
+          </Button>
+        </div>
+      )}
+
+      {error && links.length === 0 ? (
+        <div role="alert" className="flex max-w-72 flex-col items-center gap-2 text-center">
+          <AlertCircle aria-hidden className="text-foreground size-6" />
+          <p className="text-foreground text-xs break-words">{error}</p>
+          <Button variant="outline" size="sm" disabled={loading} onClick={onRetry}>
+            {t("browser.common.retry")}
+          </Button>
+        </div>
+      ) : loading && links.length === 0 ? (
+        <div role="status" className="flex w-full flex-col items-center gap-2">
+          <p className="text-muted-foreground text-xs">{t("browser.blank.loading")}</p>
+          <div
+            aria-hidden="true"
+            className="grid w-full max-w-3xl grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4"
+          >
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className="bg-muted h-[52px] animate-pulse rounded-md" />
+            ))}
+          </div>
         </div>
       ) : links.length > 0 ? (
         <div className="grid w-full max-w-3xl grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">

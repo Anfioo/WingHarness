@@ -14,9 +14,9 @@ import {
   type MiseConfigSaveResult,
   type MiseErrorCode,
 } from "@/commands";
-import { confirmDialog } from "@/components/confirm";
-import { CodeEditor } from "@/components/code-editor";
 import { ConfigDiffDialog } from "@/components/mise/config-diff-dialog";
+import { confirmDiscardDraft } from "@/components/mise/config-draft";
+import { CodeEditor } from "@/components/code-editor";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -62,11 +62,10 @@ export function ConfigDocumentEditorDialog({
   const requestClose = async () => {
     if (previewBusy) return;
     if (dirty) {
-      const discard = await confirmDialog({
+      const discard = await confirmDiscardDraft({
         title: t("mise.config.document.discardTitle"),
         description: t("mise.config.document.discardDescription"),
-        confirmLabel: t("mise.actions.close"),
-        destructive: true,
+        confirmLabel: t("mise.config.discardConfirm"),
       });
       if (!discard) return;
     }
@@ -114,12 +113,21 @@ export function ConfigDocumentEditorDialog({
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span
             className={cn(
-              "rounded-full border px-2 py-0.5",
+              "text-foreground inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium",
               document.exists
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600"
-                : "border-amber-500/40 bg-amber-500/10 text-amber-600"
+                ? "border-emerald-500/40 bg-emerald-500/10"
+                : "border-amber-500/40 bg-amber-500/10"
             )}
           >
+            <span
+              aria-hidden
+              className={cn(
+                "size-1.5 rounded-full",
+                document.exists
+                  ? "bg-emerald-600 dark:bg-emerald-400"
+                  : "bg-amber-600 dark:bg-amber-400"
+              )}
+            />
             {document.exists ? t("mise.config.document.exists") : t("mise.config.document.missing")}
           </span>
         </div>
@@ -127,9 +135,9 @@ export function ConfigDocumentEditorDialog({
         {error && (
           <div
             role="alert"
-            className="border-destructive/40 bg-destructive/5 text-destructive flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+            className="border-destructive/40 bg-destructive/5 text-foreground flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
           >
-            <AlertTriangle className="size-4 shrink-0" />
+            <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
             <span className="min-w-0 break-words">{t(miseErrorKey(error))}</span>
           </div>
         )}

@@ -20,7 +20,8 @@ export type MiseOverviewState = {
   /** The full history, empty until `openHistory` has run. */
   history: MiseHistoryEntry[];
   historyLoading: boolean;
-  /** Fetch the complete history, then let the caller open the dialog. */
+  historyError: MiseErrorCode | null;
+  /** Fetch the complete history; failures stay local to the history dialog. */
   openHistory: () => Promise<void>;
 };
 
@@ -30,7 +31,9 @@ export function useMiseOverview(): MiseOverviewState {
   const [error, setError] = useState<MiseErrorCode | null>(null);
   const [history, setHistory] = useState<MiseHistoryEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<MiseErrorCode | null>(null);
   const cancelled = useRef(false);
+  const historyLoadingRef = useRef(false);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -56,16 +59,30 @@ export function useMiseOverview(): MiseOverviewState {
   }, [reload]);
 
   const openHistory = useCallback(async () => {
+    if (historyLoadingRef.current) return;
+    historyLoadingRef.current = true;
     setHistoryLoading(true);
+    setHistoryError(null);
     try {
       const entries = await miseHistoryList();
       if (!cancelled.current) setHistory(entries);
     } catch (failure) {
-      if (!cancelled.current) setError(miseErrorCode(failure) ?? "internal");
+      // Keep any previously loaded entries; the dialog marks them as stale.
+      if (!cancelled.current) setHistoryError(miseErrorCode(failure) ?? "internal");
     } finally {
+      historyLoadingRef.current = false;
       if (!cancelled.current) setHistoryLoading(false);
     }
   }, []);
 
-  return { dashboard, loading, error, reload, history, historyLoading, openHistory };
+  return {
+    dashboard,
+    loading,
+    error,
+    reload,
+    history,
+    historyLoading,
+    historyError,
+    openHistory,
+  };
 }

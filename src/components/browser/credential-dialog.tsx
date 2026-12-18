@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import type { BrowserCredentialInput, BrowserCredentialView } from "@/commands";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,6 +60,7 @@ export function CredentialDialog({
   const [visible, setVisible] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) {
@@ -82,7 +83,8 @@ export function CredentialDialog({
     if (saving) return;
 
     if (!entry && password === "") {
-      setPasswordError(t("browser.error.invalidInput"));
+      setPasswordError(t("browser.credentials.passwordRequired"));
+      passwordRef.current?.focus();
       return;
     }
 
@@ -142,19 +144,29 @@ export function CredentialDialog({
             <Label htmlFor="browser-credential-password">{t("browser.credentials.password")}</Label>
             <div className="flex items-center gap-2">
               <Input
+                ref={passwordRef}
                 id="browser-credential-password"
                 type={visible ? "text" : "password"}
                 value={password}
                 placeholder={entry ? t("browser.credentials.passwordKeep") : undefined}
                 aria-invalid={passwordError ? true : undefined}
+                aria-describedby={
+                  passwordError
+                    ? "browser-credential-password-error"
+                    : entry
+                      ? "browser-credential-password-hint"
+                      : undefined
+                }
                 autoComplete={entry ? "off" : "new-password"}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  if (passwordError) setPasswordError(null);
+                }}
               />
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="h-8 px-2"
+                size="icon-sm"
                 aria-label={t(
                   visible ? "browser.credentials.hidePassword" : "browser.credentials.showPassword"
                 )}
@@ -164,13 +176,37 @@ export function CredentialDialog({
                 )}
                 onClick={() => setVisible((current) => !current)}
               >
-                {visible ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                {visible ? (
+                  <EyeOff className="size-3.5" aria-hidden />
+                ) : (
+                  <Eye className="size-3.5" aria-hidden />
+                )}
               </Button>
             </div>
-            {passwordError && <p className="text-destructive text-xs">{passwordError}</p>}
+            {passwordError ? (
+              <p
+                id="browser-credential-password-error"
+                role="alert"
+                className="text-foreground flex items-start gap-1.5 text-xs"
+              >
+                <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">{passwordError}</span>
+              </p>
+            ) : (
+              entry && (
+                <p id="browser-credential-password-hint" className="text-muted-foreground text-xs">
+                  {t("browser.credentials.passwordKeep")}
+                </p>
+              )
+            )}
           </div>
 
-          {error && <p className="text-destructive text-xs">{error}</p>}
+          {error && (
+            <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+              <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{error}</span>
+            </p>
+          )}
 
           <DialogFooter>
             <Button
@@ -182,7 +218,7 @@ export function CredentialDialog({
               {t("browser.credentials.cancel")}
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving && <Loader2 className="size-3.5 animate-spin" />}
+              {saving && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
               {t("browser.credentials.save")}
             </Button>
           </DialogFooter>

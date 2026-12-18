@@ -15,10 +15,13 @@
     "message": "Pairing"
   },
   "pairingDesc": {
-    "message": "Match these to WingHarness's Settings → Browser integration. Copy the access token from there and paste it below."
+    "message": "Match these to WingHarness's Settings → Download → Browser integration. Copy the access token from there and paste it below. Changing the enable switch or port in WingHarness takes effect after restarting WingHarness; settings on this page save as you change them."
   },
   "portLabel": {
     "message": "Port"
+  },
+  "portHint": {
+    "message": "Enter a port from 1 to 65535."
   },
   "tokenLabel": {
     "message": "Access token"
@@ -86,6 +89,9 @@
   "statusUnreachable": {
     "message": "Couldn't reach WingHarness — is it running?"
   },
+  "statusSaveFailed": {
+    "message": "Couldn't save settings — change the value again to retry."
+  },
   "promptWindowTitle": {
     "message": "Start WingHarness?"
   },
@@ -103,6 +109,12 @@
   },
   "promptRetry": {
     "message": "I started it"
+  },
+  "promptShowFullName": {
+    "message": "Show full name"
+  },
+  "promptHideFullName": {
+    "message": "Hide full name"
   },
   "contextMenuDownload": {
     "message": "Download with WingHarness"

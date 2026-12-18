@@ -10,9 +10,19 @@ import {
   type MoinSettings,
 } from "@/commands";
 import { Field, NumberField, Section, SwitchField } from "@/components/moin/settings-sections";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { cn } from "@/lib/utils";
 
 /**
  * The listener only binds once at start-up, so the badge polls instead of
@@ -47,6 +57,7 @@ export function RpcPanel({ settings, saving, onPatch, onReload }: RpcPanelProps)
   const [status, setStatus] = useState<MoinRpcStatus | null>(null);
   const [tokenVisible, setTokenVisible] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  const [regenerateConfirmOpen, setRegenerateConfirmOpen] = useState(false);
   // The values the user just asked for. Comparing them with the stored document
   // keeps the restart notice honest: a rejected patch never shows it.
   const [pending, setPending] = useState<{ enabled?: boolean; port?: number }>({});
@@ -87,11 +98,14 @@ export function RpcPanel({ settings, saving, onPatch, onReload }: RpcPanelProps)
   };
 
   const regenerate = async () => {
+    if (regenerating) return;
     setRegenerating(true);
     try {
       await moinRegenerateRpcToken();
       await onReload();
-      toast.success(t("moin.settings.saveSuccess"));
+      setTokenVisible(false);
+      setRegenerateConfirmOpen(false);
+      toast.success(t("moin.rpc.regenerated"));
     } catch {
       toast.error(t("moin.settings.saveFailed"));
     } finally {
@@ -124,37 +138,50 @@ export function RpcPanel({ settings, saving, onPatch, onReload }: RpcPanelProps)
       />
 
       <Field label={t("moin.settings.field.rpcToken")} hint={t("moin.settings.hint.rpcToken")}>
-        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          <code className="bg-muted min-w-0 truncate rounded-md px-2 py-1 font-mono text-xs sm:max-w-56">
+        <div className="flex min-w-0 flex-col gap-2 sm:items-end">
+          <code
+            tabIndex={tokenVisible ? 0 : undefined}
+            className={cn(
+              "bg-muted w-full max-w-full rounded-md px-2 py-1 font-mono text-xs sm:w-auto",
+              tokenVisible
+                ? "focus-visible:outline-foreground break-all whitespace-pre-wrap select-all focus-visible:outline-2 focus-visible:outline-offset-2"
+                : "truncate"
+            )}
+          >
             {tokenVisible ? settings.rpc_token : maskToken(settings.rpc_token)}
           </code>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => setTokenVisible((current) => !current)}
-          >
-            {tokenVisible ? t("moin.rpc.hideToken") : t("moin.rpc.showToken")}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={!settings.rpc_token}
-            onClick={() => void copyToken()}
-          >
-            {t("moin.rpc.copyToken")}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={regenerating}
-            onClick={() => void regenerate()}
-          >
-            {t("moin.rpc.regenerate")}
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setTokenVisible((current) => !current)}
+            >
+              {tokenVisible ? t("moin.rpc.hideToken") : t("moin.rpc.showToken")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="default"
+              disabled={!settings.rpc_token}
+              onClick={() => void copyToken()}
+            >
+              {t("moin.rpc.copyToken")}
+            </Button>
+          </div>
         </div>
+      </Field>
+
+      <Field label={t("moin.rpc.regenerateLabel")} hint={t("moin.rpc.pairingNote")}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={regenerating || !settings.rpc_token}
+          onClick={() => setRegenerateConfirmOpen(true)}
+        >
+          {regenerating ? t("moin.rpc.regenerating") : t("moin.rpc.regenerate")}
+        </Button>
       </Field>
 
       <div className="space-y-1.5 py-2.5">
@@ -162,7 +189,7 @@ export function RpcPanel({ settings, saving, onPatch, onReload }: RpcPanelProps)
           {status?.address && (
             <code className="text-muted-foreground font-mono text-xs">{status.address}</code>
           )}
-          <Badge variant={status?.bound ? "secondary" : "outline"}>
+          <Badge variant={status?.bound ? "secondary" : "outline"} className="text-foreground">
             <span
               aria-hidden
               className={
@@ -181,6 +208,35 @@ export function RpcPanel({ settings, saving, onPatch, onReload }: RpcPanelProps)
           </p>
         )}
       </div>
+
+      <AlertDialog
+        open={regenerateConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open && regenerating) return;
+          setRegenerateConfirmOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("moin.rpc.regenerateTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("moin.rpc.regenerateDescription")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel autoFocus disabled={regenerating}>
+              {t("moin.common.cancel")}
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={regenerating}
+              aria-busy={regenerating}
+              onClick={() => void regenerate()}
+            >
+              {regenerating ? t("moin.rpc.regenerating") : t("moin.rpc.regenerate")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Section>
   );
 }

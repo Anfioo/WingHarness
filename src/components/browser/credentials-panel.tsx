@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyRound, Loader2, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertCircle, KeyRound, Loader2, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import type { BrowserCredentialView } from "@/commands";
 import {
   AlertDialog,
@@ -22,6 +22,8 @@ export type CredentialsPanelProps = {
   insecure: boolean;
   entries: BrowserCredentialView[];
   loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   locked: boolean;
   initialized: boolean | null;
   onUnlock: () => void;
@@ -51,6 +53,8 @@ export function CredentialsPanel({
   insecure,
   entries,
   loading,
+  error,
+  onRetry,
   locked,
   initialized,
   onUnlock,
@@ -118,24 +122,23 @@ export function CredentialsPanel({
       onEscapeKeyDown={(event) => {
         if (pendingDelete) event.preventDefault();
       }}
-      className="w-80 gap-0 p-0"
+      className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,calc(100vw-1rem))] max-w-[var(--radix-popover-content-available-width)] flex-col gap-0 p-0"
     >
-      <div className="flex items-center gap-2 border-b px-3 py-2">
-        <KeyRound className="text-muted-foreground size-3.5 shrink-0" />
-        <span className="shrink-0 text-xs font-medium">{t("browser.credentials.title")}</span>
-        <span className="text-muted-foreground min-w-0 flex-1 truncate text-right font-mono text-[11px]">
-          {origin}
-        </span>
-      </div>
-
-      <div className="flex max-h-80 flex-col gap-2 overflow-y-auto px-3 py-2">
+      <div className="flex shrink-0 flex-col gap-1 border-b px-3 py-2">
+        <div className="flex items-center gap-2">
+          <KeyRound className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+          <span className="text-xs font-medium">{t("browser.credentials.title")}</span>
+        </div>
+        <p className="text-muted-foreground font-mono text-[11px] break-all">{origin}</p>
         {insecure && (
-          <p className="text-muted-foreground flex items-start gap-1.5 text-[11px]">
-            <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
-            {t("browser.credentials.insecure")}
+          <p className="text-foreground flex items-start gap-1.5 text-[11px]">
+            <ShieldAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{t("browser.credentials.insecure")}</span>
           </p>
         )}
+      </div>
 
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-2">
         {initialized === false ? (
           <div className="flex flex-col items-start gap-2 py-2">
             <p className="text-muted-foreground text-xs">
@@ -152,71 +155,131 @@ export function CredentialsPanel({
               {t("browser.credentials.unlock")}
             </Button>
           </div>
-        ) : loading ? (
-          <p className="text-muted-foreground flex items-center gap-1.5 py-2 text-xs">
-            <Loader2 className="size-3.5 animate-spin" />
+        ) : loading && entries.length === 0 ? (
+          <p role="status" className="text-muted-foreground flex items-center gap-1.5 py-2 text-xs">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            {t("browser.common.loading")}
           </p>
+        ) : error && entries.length === 0 ? (
+          <div role="alert" className="flex flex-col items-start gap-2 py-2">
+            <p className="text-foreground flex items-start gap-1.5 text-xs">
+              <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">{error}</span>
+            </p>
+            <Button variant="outline" size="xs" disabled={loading} onClick={onRetry}>
+              {t("browser.common.retry")}
+            </Button>
+          </div>
         ) : entries.length === 0 ? (
           <p className="text-muted-foreground py-2 text-xs">{t("browser.credentials.empty")}</p>
         ) : (
-          <ul className="flex flex-col">
-            {entries.map((entry) => (
-              <li
-                key={entry.id}
-                className="hover:bg-muted/50 flex items-start gap-2 rounded-md px-1 py-1.5"
+          <>
+            {error && (
+              <div
+                role="alert"
+                className="text-foreground flex items-start gap-2 rounded-md border px-2 py-1.5 text-[11px]"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium">
-                    {entry.username?.trim()
-                      ? entry.username
-                      : t("browser.credentials.usernamePlaceholder")}
-                  </p>
-                  <p className="text-muted-foreground truncate text-[11px]">
-                    {entry.label} · {formatUpdatedAt(entry.updatedAt, language)}
-                  </p>
-                </div>
+                <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 break-words">{error}</span>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  className="shrink-0"
+                  disabled={loading}
+                  onClick={onRetry}
+                >
+                  {t("browser.common.retry")}
+                </Button>
+              </div>
+            )}
+            {loading && (
+              <p
+                role="status"
+                className="text-muted-foreground flex items-center gap-1.5 text-[11px]"
+              >
+                <Loader2 className="size-3 animate-spin" aria-hidden />
+                {t("browser.common.loading")}
+              </p>
+            )}
+            <ul className="flex flex-col">
+              {entries.map((entry) => {
+                const username = entry.username?.trim();
+                const entryName = username || entry.label || origin;
+                const editLabel = t("browser.credentials.editNamed", { name: entryName });
+                const deleteLabel = t("browser.credentials.deleteNamed", { name: entryName });
+                return (
+                  <li
+                    key={entry.id}
+                    className="hover:bg-muted/50 flex flex-col gap-1.5 rounded-md px-1 py-1.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium break-all">
+                        {username ? (
+                          username
+                        ) : (
+                          <span className="text-muted-foreground">
+                            {t("browser.credentials.usernameUnset")}
+                          </span>
+                        )}
+                      </p>
+                      <p
+                        className="text-muted-foreground text-[11px] break-words"
+                        title={entry.label}
+                      >
+                        {entry.label}
+                      </p>
+                      <p className="text-muted-foreground text-[10px] tabular-nums">
+                        {formatUpdatedAt(entry.updatedAt, language)}
+                      </p>
+                    </div>
 
-                <div className="flex shrink-0 items-center gap-0.5">
-                  <Button
-                    size="sm"
-                    className="h-6 px-2 text-xs"
-                    disabled={fillingId !== null}
-                    onClick={() => void fill(entry)}
-                  >
-                    {fillingId === entry.id ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      t("browser.credentials.fill")
-                    )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1.5"
-                    aria-label={t("browser.credentials.edit")}
-                    title={t("browser.credentials.edit")}
-                    onClick={() => onEdit(entry)}
-                  >
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1.5"
-                    aria-label={t("browser.credentials.delete")}
-                    title={t("browser.credentials.delete")}
-                    onClick={() => setPendingDelete(entry)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
+                    <div className="flex flex-wrap items-center gap-0.5">
+                      <Button
+                        size="xs"
+                        className="shrink-0"
+                        disabled={fillingId !== null}
+                        aria-busy={fillingId === entry.id}
+                        onClick={() => void fill(entry)}
+                      >
+                        {fillingId === entry.id ? (
+                          <>
+                            <Loader2 className="size-3 animate-spin" aria-hidden />
+                            {t("browser.credentials.filling")}
+                          </>
+                        ) : (
+                          t("browser.credentials.fill")
+                        )}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={editLabel}
+                        title={editLabel}
+                        onClick={() => onEdit(entry)}
+                      >
+                        <Pencil className="size-3.5" aria-hidden />
+                      </Button>
+                      <span aria-hidden className="bg-border mx-1 h-4 w-px" />
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="hover:bg-destructive/10 hover:text-foreground"
+                        aria-label={deleteLabel}
+                        title={deleteLabel}
+                        onClick={() => setPendingDelete(entry)}
+                      >
+                        <Trash2 className="size-3.5" aria-hidden />
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </div>
 
-      <div className="flex items-center gap-1 border-t px-2 py-2">
+      <div className="flex shrink-0 items-center gap-1 border-t px-2 py-2">
         <Button size="sm" className="h-7 flex-1 text-xs" disabled={!canAdd} onClick={onAdd}>
           <Plus className="size-3.5" />
           {t("browser.credentials.add")}

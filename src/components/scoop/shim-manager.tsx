@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
-import { Eye, EyeOff, Loader2, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, Eye, EyeOff, Loader2, Plus, Trash2 } from "lucide-react";
 import type { ScoopShim } from "@/commands";
 import { scoopShimAdd, scoopShimRemove, scoopShimToggle, scoopShims } from "@/commands";
 import {
@@ -26,9 +26,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { messageOf } from "@/lib/scoop/diagnostics";
+import { cn } from "@/lib/utils";
 
 /**
  * The launchers in `shims`, local and global.
@@ -40,17 +42,22 @@ import { messageOf } from "@/lib/scoop/diagnostics";
 export function ScoopShimManager() {
   const { t } = useAppTranslation();
   const [shims, setShims] = useState<ScoopShim[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       setShims(await scoopShims());
-      setError(null);
+      setLoadError(null);
     } catch (failure) {
-      setError(messageOf(failure));
+      setLoadError(messageOf(failure));
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -60,11 +67,12 @@ export function ScoopShimManager() {
 
   const run = useCallback(async (action: () => Promise<ScoopShim[]>) => {
     setBusy(true);
+    setActionError(null);
     try {
       setShims(await action());
-      setError(null);
+      setLoadError(null);
     } catch (failure) {
-      setError(messageOf(failure));
+      setActionError(messageOf(failure));
     } finally {
       setBusy(false);
     }
@@ -79,14 +87,32 @@ export function ScoopShimManager() {
     );
   }, [shims, filter]);
 
+  const firstLoad = loading && shims === null;
+  const error = actionError ?? (shims === null ? null : loadError);
+
   return (
     <section className="border-border flex min-h-0 flex-col gap-3 rounded-xl border p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">{t("scoop.diagnostics.shims.title")}</h2>
-          <p className="text-muted-foreground mt-1 text-xs">
-            {t("scoop.diagnostics.shims.hint", { count: shims?.length ?? 0 })}
-          </p>
+          {shims === null ? (
+            firstLoad ? (
+              <div className="mt-1 flex items-center gap-2">
+                <Skeleton className="h-3 w-24" />
+                <span className="text-muted-foreground text-xs" role="status">
+                  {t("scoop.common.loading")}
+                </span>
+              </div>
+            ) : (
+              <p className="text-muted-foreground mt-1 text-xs" role="status">
+                {t("scoop.status.unknown")}
+              </p>
+            )
+          ) : (
+            <p className="text-muted-foreground mt-1 text-xs tabular-nums">
+              {t("scoop.diagnostics.shims.hint", { count: shims.length })}
+            </p>
+          )}
         </div>
         <Button variant="outline" size="sm" disabled={busy} onClick={() => setAdding(true)}>
           <Plus />
@@ -94,69 +120,74 @@ export function ScoopShimManager() {
         </Button>
       </div>
 
-      {error && <p className="text-destructive text-xs">{error}</p>}
+      {error && (
+        <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 break-words">{error}</span>
+          {shims !== null && loadError && (
+            <Button variant="outline" size="xs" disabled={loading} onClick={() => void load()}>
+              {t("scoop.common.retry")}
+            </Button>
+          )}
+        </p>
+      )}
 
       <Input
         value={filter}
         onChange={(event) => setFilter(event.target.value)}
         placeholder={t("scoop.diagnostics.shims.filter")}
+        aria-label={t("scoop.diagnostics.shims.filter")}
         className="h-8"
       />
 
       <div className="border-border max-h-96 min-h-0 overflow-auto rounded-lg border">
-        {rows.length === 0 ? (
-          <p className="text-muted-foreground px-3 py-6 text-center text-xs">
-            {shims?.length
-              ? t("scoop.diagnostics.shims.noMatches")
-              : t("scoop.diagnostics.shims.empty")}
-          </p>
+        {firstLoad ? (
+          <div aria-busy="true" className="space-y-2 p-3">
+            {[0, 1].map((row) => (
+              <div key={row} className="space-y-1.5">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3 w-3/4" />
+              </div>
+            ))}
+          </div>
+        ) : loadError && shims === null ? (
+          <div
+            role="alert"
+            className="text-foreground flex flex-col items-start gap-2 px-4 py-6 text-xs"
+          >
+            <span className="flex items-start gap-1.5 break-words">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+              {loadError}
+            </span>
+            <Button variant="outline" size="xs" disabled={loading} onClick={() => void load()}>
+              {t("scoop.common.retry")}
+            </Button>
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="text-muted-foreground flex flex-col items-center gap-2 px-3 py-6 text-center text-xs">
+            <p>
+              {shims && shims.length > 0
+                ? t("scoop.diagnostics.shims.noMatches")
+                : t("scoop.diagnostics.shims.empty")}
+            </p>
+            {shims && shims.length > 0 ? (
+              <Button variant="outline" size="xs" onClick={() => setFilter("")}>
+                {t("scoop.diagnostics.clearFilter")}
+              </Button>
+            ) : (
+              <p>{t("scoop.diagnostics.shims.emptyHint")}</p>
+            )}
+          </div>
         ) : (
           <ul className="divide-border divide-y">
             {rows.map((shim) => (
-              <li
+              <ShimRow
                 key={`${shim.global ? "g" : "s"}-${shim.name}`}
-                className="flex items-center gap-2 px-3 py-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-sm font-medium">{shim.name}</span>
-                    {shim.app ? (
-                      <Badge variant="secondary">{shim.app}</Badge>
-                    ) : (
-                      <Badge variant="outline">{t("scoop.diagnostics.shims.custom")}</Badge>
-                    )}
-                    {shim.global && (
-                      <Badge variant="outline">{t("scoop.diagnostics.shims.globalBadge")}</Badge>
-                    )}
-                    {shim.hidden && (
-                      <Badge variant="secondary">{t("scoop.diagnostics.shims.hiddenBadge")}</Badge>
-                    )}
-                  </div>
-                  <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11px]">
-                    {shim.target}
-                    {shim.args ? ` ${shim.args}` : ""}
-                  </p>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={busy}
-                  title={
-                    shim.hidden
-                      ? t("scoop.diagnostics.shims.showTitle", { name: shim.name })
-                      : t("scoop.diagnostics.shims.hideTitle", { name: shim.name })
-                  }
-                  aria-label={t("scoop.diagnostics.shims.hide")}
-                  onClick={() => void run(() => scoopShimToggle(shim.name))}
-                >
-                  {shim.hidden ? <EyeOff /> : <Eye />}
-                </Button>
-                <RemoveShimButton
-                  shim={shim.name}
-                  disabled={busy}
-                  onConfirm={() => run(() => scoopShimRemove(shim.name))}
-                />
-              </li>
+                shim={shim}
+                busy={busy}
+                onToggle={() => void run(() => scoopShimToggle(shim.name))}
+                onRemove={() => run(() => scoopShimRemove(shim.name))}
+              />
             ))}
           </ul>
         )}
@@ -167,11 +198,107 @@ export function ScoopShimManager() {
           onClose={() => setAdding(false)}
           onAdded={(next) => {
             setShims(next);
-            setError(null);
+            setLoadError(null);
+            setActionError(null);
           }}
         />
       )}
     </section>
+  );
+}
+
+/** One launcher, with its full target and arguments available on demand. */
+function ShimRow({
+  shim,
+  busy,
+  onToggle,
+  onRemove,
+}: {
+  shim: ScoopShim;
+  busy: boolean;
+  onToggle: () => void;
+  onRemove: () => Promise<void>;
+}) {
+  const { t } = useAppTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const visibilityLabel = shim.hidden
+    ? t("scoop.diagnostics.shims.showTitle", { name: shim.name })
+    : t("scoop.diagnostics.shims.hideTitle", { name: shim.name });
+
+  return (
+    <li className="flex items-start gap-2 px-3 py-2">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-sm font-medium">{shim.name}</span>
+          {shim.app ? (
+            <Badge variant="secondary">{shim.app}</Badge>
+          ) : (
+            <Badge variant="outline">{t("scoop.diagnostics.shims.custom")}</Badge>
+          )}
+          {shim.global && (
+            <Badge variant="outline">{t("scoop.diagnostics.shims.globalBadge")}</Badge>
+          )}
+          {shim.hidden && (
+            <Badge variant="secondary">{t("scoop.diagnostics.shims.hiddenBadge")}</Badge>
+          )}
+        </div>
+        <div className="mt-0.5 flex items-start gap-1">
+          <div className="text-muted-foreground min-w-0 flex-1 font-mono text-xs">
+            {expanded ? (
+              <div className="space-y-0.5">
+                <p className="break-all select-text">
+                  <span className="text-foreground/80 font-sans">
+                    {t("scoop.diagnostics.shims.target")}:
+                  </span>{" "}
+                  {shim.target}
+                </p>
+                {shim.args && (
+                  <p className="break-all select-text">
+                    <span className="text-foreground/80 font-sans">
+                      {t("scoop.diagnostics.shims.args")}:
+                    </span>{" "}
+                    {shim.args}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="truncate" title={`${shim.target}${shim.args ? ` ${shim.args}` : ""}`}>
+                {shim.target}
+                {shim.args ? ` ${shim.args}` : ""}
+              </p>
+            )}
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="shrink-0"
+            aria-expanded={expanded}
+            aria-label={
+              expanded ? t("scoop.diagnostics.shims.collapse") : t("scoop.diagnostics.shims.expand")
+            }
+            title={
+              expanded ? t("scoop.diagnostics.shims.collapse") : t("scoop.diagnostics.shims.expand")
+            }
+            onClick={() => setExpanded((value) => !value)}
+          >
+            <ChevronDown className={cn("transition-transform", expanded && "rotate-180")} />
+          </Button>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-start gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          disabled={busy}
+          title={visibilityLabel}
+          aria-label={visibilityLabel}
+          onClick={onToggle}
+        >
+          {shim.hidden ? <EyeOff /> : <Eye />}
+        </Button>
+        <RemoveShimButton shim={shim.name} disabled={busy} onConfirm={onRemove} />
+      </div>
+    </li>
   );
 }
 
@@ -196,7 +323,7 @@ function RemoveShimButton({
           disabled={disabled}
           title={t("scoop.diagnostics.shims.removeTitle", { name: shim })}
           aria-label={t("scoop.diagnostics.shims.removeTitle", { name: shim })}
-          className="hover:bg-destructive/10 hover:text-destructive"
+          className="hover:bg-destructive/10 hover:text-red-600 dark:hover:text-red-400"
         >
           <Trash2 />
         </Button>
@@ -312,15 +439,31 @@ function AddShimDialog({
 
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium">{t("scoop.diagnostics.shims.global")}</p>
-              <p className="text-muted-foreground text-xs">
+              <Label htmlFor="shim-global" className="text-sm font-medium">
+                {t("scoop.diagnostics.shims.global")}
+              </Label>
+              <p id="shim-global-hint" className="text-muted-foreground text-xs">
                 {t("scoop.diagnostics.shims.globalHint")}
               </p>
             </div>
-            <Switch checked={global} onCheckedChange={setGlobal} />
+            <Switch
+              id="shim-global"
+              checked={global}
+              aria-describedby="shim-global-hint"
+              onCheckedChange={setGlobal}
+            />
           </div>
 
-          {error && <p className="text-destructive text-xs">{error}</p>}
+          {error && (
+            <p
+              id="shim-add-error"
+              role="alert"
+              className="text-foreground flex items-start gap-1.5 text-xs"
+            >
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+              <span className="min-w-0 break-words">{error}</span>
+            </p>
+          )}
         </div>
 
         <DialogFooter>

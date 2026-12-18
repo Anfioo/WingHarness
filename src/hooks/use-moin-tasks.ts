@@ -30,19 +30,35 @@ export function useMoinTasks(): {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
+  const inFlight = useRef(false);
+  const rerun = useRef(false);
 
   const reload = useCallback(async () => {
-    setLoading(true);
+    // Coalesce overlapping refreshes: a second request while one is in flight
+    // is folded into one replay after the current snapshot settles.
+    if (inFlight.current) {
+      rerun.current = true;
+      return;
+    }
+    inFlight.current = true;
     try {
-      const tasks = await moinListDownloads();
-      if (!mounted.current) return;
-      setById(Object.fromEntries(tasks.map((task) => [task.id, task])));
-      setError(null);
-    } catch (failure) {
-      if (!mounted.current) return;
-      setError(isMoinError(failure) ? moinErrorKey(failure.code) : moinErrorKey(undefined));
+      do {
+        rerun.current = false;
+        setLoading(true);
+        try {
+          const tasks = await moinListDownloads();
+          if (!mounted.current) return;
+          setById(Object.fromEntries(tasks.map((task) => [task.id, task])));
+          setError(null);
+        } catch (failure) {
+          if (!mounted.current) return;
+          setError(isMoinError(failure) ? moinErrorKey(failure.code) : moinErrorKey(undefined));
+        } finally {
+          if (mounted.current) setLoading(false);
+        }
+      } while (rerun.current && mounted.current);
     } finally {
-      if (mounted.current) setLoading(false);
+      inFlight.current = false;
     }
   }, []);
 

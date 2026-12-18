@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { AlertTriangle, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -95,7 +95,12 @@ export function ScoopBucketsPanel({ page }: { page: ScoopPageController }) {
             {submitLabel}
           </Button>
         </div>
-        {error && <p className="text-destructive text-xs">{error}</p>}
+        {error && (
+          <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+            <span className="min-w-0 break-words">{error}</span>
+          </p>
+        )}
         <p className="text-muted-foreground text-xs">
           {t("scoop.buckets.hint", { buckets: knownNames })}
         </p>
@@ -136,7 +141,7 @@ export function ScoopBucketsPanel({ page }: { page: ScoopPageController }) {
                     type="button"
                     onClick={() => page.openBucketDetail(bucket.name)}
                     title={t("scoop.buckets.openDetail", { bucket: bucket.name })}
-                    className="hover:bg-muted/60 focus-visible:ring-ring min-w-0 flex-1 rounded-md text-start focus-visible:ring-2 focus-visible:outline-none"
+                    className="hover:bg-muted/60 focus-visible:outline-foreground min-w-0 flex-1 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">{bucket.name}</span>
@@ -183,7 +188,7 @@ function RemoveBucketButton({
           disabled={disabled}
           title={t("scoop.buckets.removeTitle", { bucket })}
           aria-label={t("scoop.buckets.removeTitle", { bucket })}
-          className="hover:bg-destructive/10 hover:text-destructive"
+          className="hover:bg-destructive/10 hover:text-red-600 dark:hover:text-red-400"
         >
           <Trash2 />
         </Button>

@@ -44,6 +44,8 @@ const MAX_LOG_LINES = 500;
 export type ArchiveTaskStore = {
   tasks: ArchiveTaskView[];
   logs: Record<string, ArchiveLogLine[]>;
+  logsLoading: Record<string, boolean>;
+  logErrors: Record<string, string | null>;
   loading: boolean;
   error: string | null;
   selectedId: string | null;
@@ -73,6 +75,8 @@ function upsertTask(tasks: ArchiveTaskView[], task: ArchiveTaskView): ArchiveTas
 export const useArchiveTaskStore = create<ArchiveTaskStore>((set, get) => ({
   tasks: [],
   logs: {},
+  logsLoading: {},
+  logErrors: {},
   loading: true,
   error: null,
   selectedId: null,
@@ -90,11 +94,21 @@ export const useArchiveTaskStore = create<ArchiveTaskStore>((set, get) => ({
   },
 
   loadLogs: async (id) => {
+    set((state) => ({
+      logsLoading: { ...state.logsLoading, [id]: true },
+      logErrors: { ...state.logErrors, [id]: null },
+    }));
     try {
       const lines = await archiveTaskLogs(id);
-      set((state) => ({ logs: { ...state.logs, [id]: lines.slice(-MAX_LOG_LINES) } }));
+      set((state) => ({
+        logs: { ...state.logs, [id]: lines.slice(-MAX_LOG_LINES) },
+        logsLoading: { ...state.logsLoading, [id]: false },
+      }));
     } catch (error) {
-      set({ error: archiveErrorKey(error) });
+      set((state) => ({
+        logsLoading: { ...state.logsLoading, [id]: false },
+        logErrors: { ...state.logErrors, [id]: archiveErrorKey(error) },
+      }));
     }
   },
 
@@ -160,9 +174,15 @@ export const useArchiveTaskStore = create<ArchiveTaskStore>((set, get) => ({
       set((state) => {
         const logs = { ...state.logs };
         delete logs[id];
+        const logsLoading = { ...state.logsLoading };
+        delete logsLoading[id];
+        const logErrors = { ...state.logErrors };
+        delete logErrors[id];
         return {
           tasks: state.tasks.filter((task) => task.id !== id),
           logs,
+          logsLoading,
+          logErrors,
           selectedId: state.selectedId === id ? null : state.selectedId,
           error: null,
         };

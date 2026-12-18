@@ -2,7 +2,7 @@
 // row. A bucket lists its own manifests, so a package opens on top of it and
 // the header grows a back button.
 
-import { ExternalLink, ChevronLeft } from "lucide-react";
+import { AlertTriangle, ExternalLink, ChevronLeft } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -288,10 +288,12 @@ function BucketBody({
                   onClick={() => onOpenPackage(name)}
                   className={cn(
                     "hover:bg-muted/60 flex w-full items-center justify-between gap-2 px-3 py-1.5 text-start",
-                    "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
+                    "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
                   )}
                 >
-                  <span className="truncate font-mono text-xs">{name}</span>
+                  <span className="truncate font-mono text-xs" title={name}>
+                    {name}
+                  </span>
                   <ChevronLeft className="text-muted-foreground size-3.5 shrink-0 rotate-180" />
                 </button>
               </li>
@@ -392,7 +394,9 @@ export function ScoopDetailSheet({ page }: { page: ScoopPageController }) {
                 <ChevronLeft />
               </Button>
             )}
-            <span className="truncate font-mono">{current?.name ?? ""}</span>
+            <span className="truncate font-mono" title={current?.name ?? ""}>
+              {current?.name ?? ""}
+            </span>
             {data?.kind === "package" && data.info.installed && (
               <Badge variant="outline" className="text-[10px]">
                 {t("scoop.detail.installed")}
@@ -412,9 +416,12 @@ export function ScoopDetailSheet({ page }: { page: ScoopPageController }) {
           ) : error !== null ? (
             <div
               role="alert"
-              className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm"
+              className="border-destructive/40 bg-destructive/5 text-foreground flex items-start gap-2 rounded-lg border px-3 py-2 text-sm"
             >
-              {t("scoop.detail.loadFailed")} {error}
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+              <span className="min-w-0 break-words">
+                {t("scoop.detail.loadFailed")} {error}
+              </span>
             </div>
           ) : data?.kind === "bucket" ? (
             <BucketBody info={data.info} onOpenPackage={openPackage} />

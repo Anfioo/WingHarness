@@ -17,8 +17,10 @@ export type TrayAppsPageController = {
   /** `null` until the first read lands. */
   view: TrayAppsView | null;
   loading: boolean;
-  /** The last failure, already translated for display. */
-  error: string | null;
+  /** The failure of the last list read, translated by the consumer. */
+  loadError: string | null;
+  /** The failure of the last save, translated by the consumer. */
+  saveError: string | null;
   query: string;
   setQuery: (value: string) => void;
   /** The list the page draws, filtered by `query`. */
@@ -93,15 +95,16 @@ export function useTrayAppsPage(): TrayAppsPageController {
   const { t } = useAppTranslation();
   const [view, setView] = useState<TrayAppsView | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
       setView(await trayAppsList());
-      setError(null);
+      setLoadError(null);
     } catch (cause) {
-      setError(String(cause));
+      setLoadError(String(cause));
     } finally {
       setLoading(false);
     }
@@ -113,12 +116,13 @@ export function useTrayAppsPage(): TrayAppsPageController {
 
   const save = useCallback(
     (pinned: string[], hidden: string[], order: string[], previous: TrayAppsView) => {
+      setSaveError(null);
       setView({ ...previous, pinned, hidden, order, apps: sortApps(previous.apps, pinned, order) });
       void trayAppsSave(pinned, hidden, order)
-        .then(() => setError(null))
+        .then(() => setSaveError(null))
         .catch((cause: unknown) => {
           setView(previous);
-          setError(String(cause));
+          setSaveError(String(cause));
           toast.error(t("trayApps.saveFailed"));
         });
     },
@@ -222,7 +226,8 @@ export function useTrayAppsPage(): TrayAppsPageController {
   return {
     view,
     loading,
-    error,
+    loadError,
+    saveError,
     query,
     setQuery,
     filtered,

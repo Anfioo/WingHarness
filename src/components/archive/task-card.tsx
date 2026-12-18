@@ -1,16 +1,24 @@
 // One archive task: status, progress, nesting depth, destination, per-task
 // actions and the password prompt of an encrypted archive.
 
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import {
   Archive,
   Ban,
   ChevronDown,
+  CircleAlert,
+  CircleCheck,
+  Clock,
   FileArchive,
   FolderOpen,
+  LoaderCircle,
   Lock,
   ScrollText,
+  Square,
+  SquareCheck,
   Trash2,
+  TriangleAlert,
+  type LucideIcon,
 } from "lucide-react";
 import { openPath, type ArchiveTaskStatus, type ArchiveTaskView } from "@/commands";
 import {
@@ -29,21 +37,21 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useArchiveTasks } from "@/hooks/use-archive-tasks";
-import { useArchiveUi } from "@/hooks/use-archive-ui";
+import { useArchiveUi, useBlockingOverlay } from "@/hooks/use-archive-ui";
 import { cn } from "@/lib/utils";
 
-const STATUS_STYLES: Record<ArchiveTaskStatus, string> = {
-  pending: "bg-muted text-muted-foreground",
-  running: "bg-primary/10 text-primary",
-  succeeded: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  failed: "bg-destructive/10 text-destructive",
-  cancelled: "bg-muted text-muted-foreground",
+const STATUS_ICONS: Record<ArchiveTaskStatus, LucideIcon> = {
+  pending: Clock,
+  running: LoaderCircle,
+  succeeded: CircleCheck,
+  failed: CircleAlert,
+  cancelled: Ban,
 };
 
 export interface ArchiveTaskCardProps {
   task: ArchiveTaskView;
   selected: boolean;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | null) => void;
 }
 
 export function ArchiveTaskCard({ task, selected, onSelect }: ArchiveTaskCardProps) {
@@ -52,10 +60,22 @@ export function ArchiveTaskCard({ task, selected, onSelect }: ArchiveTaskCardPro
   const { setConsoleOpen } = useArchiveUi();
   const [password, setPasswordValue] = useState("");
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [openError, setOpenError] = useState(false);
+  useBlockingOverlay(confirmRemove);
+
+  useEffect(() => {
+    setOpenError(false);
+  }, [task.destination]);
 
   const running = task.status === "running";
   const canCancel = task.status === "pending" || running;
   const canRemove = !running;
+  const progressValue = Math.min(
+    100,
+    Math.max(0, Math.round(Number.isFinite(task.progress) ? task.progress : 0))
+  );
+  const StatusIcon = STATUS_ICONS[task.status];
+  const statusLabel = t(`archive.tasks.status.${task.status}`);
 
   const stop = (event: MouseEvent) => event.stopPropagation();
 
@@ -82,18 +102,34 @@ export function ArchiveTaskCard({ task, selected, onSelect }: ArchiveTaskCardPro
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="max-w-full truncate text-sm font-medium" title={task.label}>
-              {task.label}
-            </span>
-            <Badge variant="secondary">{t(`archive.tasks.kind.${task.kind}`)}</Badge>
-            <span
-              className={cn(
-                "inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium",
-                STATUS_STYLES[task.status]
-              )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              aria-pressed={selected}
+              aria-label={t("archive.tasks.selectTask", { name: task.label })}
+              title={task.label}
+              className="focus-visible:outline-foreground h-auto max-w-full min-w-0 justify-start gap-1 px-1 py-0.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+              onClick={(event) => {
+                stop(event);
+                onSelect(selected ? null : task.id);
+              }}
             >
-              {t(`archive.tasks.status.${task.status}`)}
-            </span>
+              {selected ? (
+                <SquareCheck aria-hidden="true" className="size-3.5 shrink-0" />
+              ) : (
+                <Square aria-hidden="true" className="size-3.5 shrink-0" />
+              )}
+              <span className="min-w-0 truncate">{task.label}</span>
+            </Button>
+            <Badge variant="outline">{t(`archive.tasks.kind.${task.kind}`)}</Badge>
+            <Badge variant="outline" className="text-foreground">
+              <StatusIcon
+                aria-hidden="true"
+                className={cn(running && "motion-safe:animate-spin")}
+              />
+              {statusLabel}
+            </Badge>
             {task.depth > 0 && (
               <Badge variant="outline">{t("archive.tasks.depth", { depth: task.depth })}</Badge>
             )}
@@ -104,16 +140,30 @@ export function ArchiveTaskCard({ task, selected, onSelect }: ArchiveTaskCardPro
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <Progress value={task.progress} className="h-2 flex-1" />
-        <span className="text-muted-foreground w-12 shrink-0 text-right text-xs tabular-nums">
-          {t("archive.tasks.progress", { value: Math.round(task.progress) })}
+      <div
+        role="progressbar"
+        aria-label={t("archive.tasks.progressLabel", { name: task.label })}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={progressValue}
+        aria-valuetext={t("archive.tasks.progressValue", {
+          status: statusLabel,
+          value: progressValue,
+        })}
+        className="flex items-center gap-3"
+      >
+        <Progress value={progressValue} aria-hidden="true" className="h-2 flex-1" />
+        <span
+          aria-hidden="true"
+          className="text-muted-foreground w-12 shrink-0 text-right text-xs tabular-nums"
+        >
+          {t("archive.tasks.progress", { value: progressValue })}
         </span>
       </div>
 
       <div className="bg-muted/40 flex min-w-0 flex-wrap items-center gap-2 rounded-md px-2 py-1.5 text-xs">
         <span className="text-muted-foreground shrink-0">{t("archive.tasks.destination")}</span>
-        <span className="min-w-0 flex-1 truncate font-mono" title={task.destination}>
+        <span className="min-w-0 flex-1 truncate font-mono select-text" title={task.destination}>
           {task.destination || "—"}
         </span>
         {task.kind === "extract" && (
@@ -133,7 +183,10 @@ export function ArchiveTaskCard({ task, selected, onSelect }: ArchiveTaskCardPro
       </div>
 
       {task.status === "failed" && task.errorCode && (
-        <p className="text-destructive text-xs">{t(`archive.errors.${task.errorCode}`)}</p>
+        <p className="text-foreground flex items-start gap-1.5 text-xs">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{t(`archive.errors.${task.errorCode}`)}</span>
+        </p>
       )}
 
       {task.errorMessage && (
@@ -142,7 +195,7 @@ export function ArchiveTaskCard({ task, selected, onSelect }: ArchiveTaskCardPro
             <ChevronDown className="size-3" />
             {task.errorCode}
           </summary>
-          <pre className="text-muted-foreground mt-1 overflow-x-auto font-mono text-[11px] whitespace-pre-wrap">
+          <pre className="text-foreground mt-1 overflow-x-auto font-mono text-[11px] whitespace-pre-wrap">
             {task.errorMessage}
           </pre>
         </details>
@@ -197,7 +250,8 @@ export function ArchiveTaskCard({ task, selected, onSelect }: ArchiveTaskCardPro
             size="xs"
             onClick={(event) => {
               stop(event);
-              void openPath(task.destination).catch(() => undefined);
+              setOpenError(false);
+              void openPath(task.destination).catch(() => setOpenError(true));
             }}
           >
             <FolderOpen />
@@ -217,21 +271,29 @@ export function ArchiveTaskCard({ task, selected, onSelect }: ArchiveTaskCardPro
           <Ban />
           {t("archive.tasks.cancel")}
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          className="text-muted-foreground hover:text-destructive"
-          disabled={!canRemove}
-          onClick={(event) => {
-            stop(event);
-            setConfirmRemove(true);
-          }}
-        >
-          <Trash2 />
-          {t("archive.tasks.remove")}
-        </Button>
+        <div className="border-border ml-auto flex items-center border-l pl-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            disabled={!canRemove}
+            onClick={(event) => {
+              stop(event);
+              setConfirmRemove(true);
+            }}
+          >
+            <Trash2 />
+            {t("archive.tasks.remove")}
+          </Button>
+        </div>
       </div>
+
+      {openError && (
+        <p className="text-foreground flex items-start gap-1.5 text-xs" role="status">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{t("archive.tasks.openDestinationFailed")}</span>
+        </p>
+      )}
 
       <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
         <AlertDialogContent>
@@ -240,7 +302,7 @@ export function ArchiveTaskCard({ task, selected, onSelect }: ArchiveTaskCardPro
             <AlertDialogDescription>{t("archive.tasks.confirmRemove")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("archive.tasks.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel autoFocus>{t("archive.tasks.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={() => void remove(task.id)}>
               {t("archive.tasks.remove")}
             </AlertDialogAction>

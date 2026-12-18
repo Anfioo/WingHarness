@@ -7,7 +7,16 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Eye, EyeOff, GripVertical, Pin, RefreshCw, RotateCcw, Search } from "lucide-react";
+import {
+  AlertTriangle,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Pin,
+  RefreshCw,
+  RotateCcw,
+  Search,
+} from "lucide-react";
 import { toast } from "sonner";
 import { openPath, type TrayApp } from "@/commands";
 import { TrayAppIcon } from "@/components/tray-apps/app-icon";
@@ -34,6 +43,7 @@ export function ScoopTrayPanel() {
   const { t } = useAppTranslation();
   const page = useTrayAppsPage();
   const [launching, setLaunching] = useState<string | null>(null);
+  const firstLoad = page.loading && page.view === null;
 
   const launch = async (app: TrayApp) => {
     setLaunching(app.id);
@@ -80,15 +90,38 @@ export function ScoopTrayPanel() {
     <div className="flex min-h-0 w-full flex-1 flex-col gap-3">
       <div className="space-y-0.5">
         <p className="text-muted-foreground text-sm">{t("trayApps.subtitle")}</p>
-        <p className="text-muted-foreground/70 text-xs">{t("trayApps.dragHint")}</p>
+        <p className="text-muted-foreground text-xs">
+          {sortDisabled ? t("trayApps.action.dragDisabled") : t("trayApps.dragHint")}
+        </p>
       </div>
 
-      {page.error && (
+      {page.loadError && page.view !== null && (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border px-3 py-2 text-sm"
+          className="border-destructive/40 bg-destructive/5 text-foreground flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm"
         >
-          {t("trayApps.loadFailed")} {page.error}
+          <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <span className="min-w-0 flex-1 break-words">
+            {t("trayApps.loadFailed")} {page.loadError}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page.loading}
+            onClick={() => void page.refresh()}
+          >
+            {t("trayApps.refresh")}
+          </Button>
+        </div>
+      )}
+
+      {page.saveError && (
+        <div
+          role="alert"
+          className="text-foreground flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+        >
+          <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="min-w-0 flex-1 break-words">{t("trayApps.saveFailed")}</span>
         </div>
       )}
 
@@ -101,21 +134,32 @@ export function ScoopTrayPanel() {
                 value={page.query}
                 onChange={(event) => page.setQuery(event.target.value)}
                 placeholder={t("trayApps.search")}
+                aria-label={t("trayApps.search")}
                 className="pl-8"
               />
             </div>
-            <span className="text-muted-foreground text-xs">
-              {t("trayApps.summary", {
-                showing: page.counts.showing,
-                total: page.counts.total,
-                pinned: page.counts.pinned,
-                hidden: page.counts.hidden,
-              })}
-            </span>
+            {page.view === null ? (
+              firstLoad ? (
+                <Skeleton className="h-3 w-40" />
+              ) : (
+                <span className="text-muted-foreground text-xs" aria-hidden>
+                  —
+                </span>
+              )
+            ) : (
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {t("trayApps.summary", {
+                  showing: page.counts.showing,
+                  total: page.counts.total,
+                  pinned: page.counts.pinned,
+                  hidden: page.counts.hidden,
+                })}
+              </span>
+            )}
             <Button
               variant="ghost"
               size="sm"
-              disabled={nothingSaved}
+              disabled={nothingSaved || firstLoad}
               onClick={page.reset}
               title={t("trayApps.reset")}
             >
@@ -135,11 +179,29 @@ export function ScoopTrayPanel() {
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {page.loading && page.view === null ? (
-              <div className="space-y-1 p-2">
+            {firstLoad ? (
+              <div aria-busy="true" className="space-y-1 p-2">
                 {[0, 1, 2, 3, 4].map((row) => (
                   <Skeleton key={row} className="h-11 w-full rounded-md" />
                 ))}
+              </div>
+            ) : page.loadError && page.view === null ? (
+              <div
+                role="alert"
+                className="text-foreground flex flex-col items-start gap-2 px-4 py-8 text-xs"
+              >
+                <span className="flex items-start gap-1.5 break-words">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                  {t("trayApps.loadFailed")} {page.loadError}
+                </span>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={page.loading}
+                  onClick={() => void page.refresh()}
+                >
+                  {t("trayApps.refresh")}
+                </Button>
               </div>
             ) : page.filtered.length === 0 ? (
               <EmptyState query={page.query} folder={page.view?.folder ?? ""} />
@@ -177,7 +239,13 @@ export function ScoopTrayPanel() {
           </div>
 
           <footer className="border-border text-muted-foreground shrink-0 border-t px-3 py-2 text-[11px]">
-            {page.view?.folder ? (
+            {firstLoad ? (
+              <Skeleton className="h-3 w-48" />
+            ) : page.view === null ? (
+              <span className="block" aria-hidden>
+                —
+              </span>
+            ) : page.view.folder ? (
               <span className="block truncate" title={page.view.folder}>
                 {t("trayApps.folder", { folder: page.view.folder })}
               </span>
@@ -193,7 +261,41 @@ export function ScoopTrayPanel() {
             <p className="text-muted-foreground text-xs">{t("trayApps.preview.description")}</p>
           </header>
           <div className="min-h-0 flex-1 p-3">
-            <TrayMenuPreview curated={page.curated} onLaunch={(app) => void launch(app)} />
+            {firstLoad ? (
+              <div
+                aria-busy="true"
+                className="border-border flex h-full flex-col gap-2 rounded-md border p-3"
+              >
+                <Skeleton className="h-5 w-24" />
+                {[0, 1, 2, 3].map((row) => (
+                  <Skeleton key={row} className="h-8 w-full rounded-sm" />
+                ))}
+              </div>
+            ) : page.loadError && page.view === null ? (
+              <div
+                role="alert"
+                className="text-foreground flex h-full flex-col items-start gap-2 text-xs"
+              >
+                <span className="flex items-start gap-1.5 break-words">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                  {t("trayApps.loadFailed")} {page.loadError}
+                </span>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={page.loading}
+                  onClick={() => void page.refresh()}
+                >
+                  {t("trayApps.refresh")}
+                </Button>
+              </div>
+            ) : page.view ? (
+              <TrayMenuPreview
+                curated={page.curated}
+                totalApps={page.view.apps.length}
+                onLaunch={(app) => void launch(app)}
+              />
+            ) : null}
           </div>
         </section>
       </div>
@@ -226,6 +328,12 @@ function SettingsRow({
     id: app.id,
     disabled: sortDisabled,
   });
+  const pinLabel = pinned
+    ? t("trayApps.action.unpinNamed", { name: app.displayName })
+    : t("trayApps.action.pinNamed", { name: app.displayName });
+  const hideLabel = hidden
+    ? t("trayApps.action.showNamed", { name: app.displayName })
+    : t("trayApps.action.hideNamed", { name: app.displayName });
 
   return (
     <div
@@ -233,7 +341,6 @@ function SettingsRow({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         "border-border/60 bg-background flex items-center gap-2 border-b px-2 py-1.5 last:border-b-0",
-        hidden && "opacity-55",
         isDragging && "bg-card relative z-10 opacity-65"
       )}
     >
@@ -245,7 +352,7 @@ function SettingsRow({
         {...attributes}
         {...listeners}
         className={cn(
-          "text-muted-foreground/60 hover:text-foreground touch-none rounded p-0.5",
+          "text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-6 shrink-0 touch-none items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2",
           sortDisabled ? "cursor-not-allowed opacity-40" : "cursor-grab active:cursor-grabbing"
         )}
       >
@@ -257,7 +364,7 @@ function SettingsRow({
         onClick={onLaunch}
         title={t("trayApps.action.launch", { name: app.displayName })}
         disabled={launching}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-progress"
+        className="hover:bg-accent hover:text-accent-foreground active:bg-accent/80 focus-visible:outline-foreground flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-progress"
       >
         <TrayAppIcon app={app} size={28} />
         <span
@@ -274,16 +381,19 @@ function SettingsRow({
         variant="ghost"
         size="icon-sm"
         onClick={onTogglePin}
-        title={pinned ? t("trayApps.action.unpin") : t("trayApps.action.pin")}
-        className={cn(pinned && "text-amber-500")}
+        aria-pressed={pinned}
+        aria-label={pinLabel}
+        title={pinLabel}
+        className={cn(pinned && "text-amber-600 dark:text-amber-400")}
       >
-        <Pin className="size-4" />
+        <Pin className={cn("size-4", pinned && "fill-current")} aria-hidden />
       </Button>
       <Button
         variant="ghost"
         size="icon-sm"
         onClick={onToggleHide}
-        title={hidden ? t("trayApps.action.show") : t("trayApps.action.hide")}
+        aria-label={hideLabel}
+        title={hideLabel}
       >
         {hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </Button>
@@ -300,7 +410,7 @@ function EmptyState({ query, folder }: { query: string; folder: string }) {
         {query ? t("trayApps.empty.search", { query }) : t("trayApps.empty.none")}
       </p>
       {!query && (
-        <p className="text-muted-foreground/70 text-xs leading-relaxed">
+        <p className="text-muted-foreground text-xs leading-relaxed">
           {folder ? t("trayApps.empty.hint", { folder }) : t("trayApps.noFolder")}
         </p>
       )}

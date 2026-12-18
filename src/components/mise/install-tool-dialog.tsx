@@ -4,6 +4,7 @@
 // runs here.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 
 import { miseRemoteVersions, type MiseRemoteVersion } from "@/commands";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,12 @@ const MAX_VISIBLE_VERSIONS = 200;
  */
 const REMOTE_LIST_LIMIT = 10_000;
 
+type RemoteResult = {
+  tool: string;
+  status: "loading" | "ready" | "failed";
+  versions: MiseRemoteVersion[];
+};
+
 export function InstallToolDialog({
   open,
   onOpenChange,
@@ -49,10 +56,7 @@ export function InstallToolDialog({
   const [tool, setTool] = useState("");
   const [version, setVersion] = useState("");
   const [invalid, setInvalid] = useState(false);
-  const [remotes, setRemotes] = useState<MiseRemoteVersion[]>([]);
-  const [remoteTool, setRemoteTool] = useState<string | null>(null);
-  const [remoteLoading, setRemoteLoading] = useState(false);
-  const [remoteFailed, setRemoteFailed] = useState(false);
+  const [remoteResult, setRemoteResult] = useState<RemoteResult | null>(null);
   const [remoteFilter, setRemoteFilter] = useState("");
   const searchSeqRef = useRef(0);
 
@@ -77,25 +81,26 @@ export function InstallToolDialog({
   }, [suggestions]);
 
   // Results belong to the tool they were loaded for; a different tool name
-  // makes them stale, and a late response for the old name is dropped.
+  // invalidates an in-flight request and clears the old tool's result.
   useEffect(() => {
-    const current = tool.trim();
-    if (remoteTool === null || remoteTool === current) return;
-    searchSeqRef.current += 1;
-    setRemotes([]);
-    setRemoteTool(null);
-    setRemoteFailed(false);
-    setRemoteLoading(false);
-    setRemoteFilter("");
-  }, [tool, remoteTool]);
+    if (remoteResult && remoteResult.tool !== tool.trim()) {
+      searchSeqRef.current += 1;
+      setRemoteResult(null);
+      setRemoteFilter("");
+    }
+  }, [tool, remoteResult]);
+
+  const remote = remoteResult && remoteResult.tool === tool.trim() ? remoteResult : null;
+  const remoteLoading = remote?.status === "loading";
 
   const visibleVersions = useMemo(() => {
+    const list = remote?.status === "ready" ? remote.versions : [];
     const needle = remoteFilter.trim().toLowerCase();
     const matching = needle
-      ? remotes.filter((remote) => remote.version.toLowerCase().includes(needle))
-      : remotes;
+      ? list.filter((item) => item.version.toLowerCase().includes(needle))
+      : list;
     return matching.slice(0, MAX_VISIBLE_VERSIONS);
-  }, [remotes, remoteFilter]);
+  }, [remote, remoteFilter]);
 
   const searchVersions = async () => {
     const name = tool.trim();
@@ -106,29 +111,24 @@ export function InstallToolDialog({
 
     const seq = searchSeqRef.current + 1;
     searchSeqRef.current = seq;
-    setRemoteLoading(true);
-    setRemoteFailed(false);
+    setInvalid(false);
+    setRemoteFilter("");
+    setRemoteResult({ tool: name, status: "loading", versions: [] });
 
     try {
       const found = await miseRemoteVersions(name, undefined, REMOTE_LIST_LIMIT);
       if (seq !== searchSeqRef.current) return;
-      setRemotes(found);
-      setRemoteTool(name);
-      setRemoteFilter("");
+      setRemoteResult({ tool: name, status: "ready", versions: found });
     } catch {
       if (seq !== searchSeqRef.current) return;
-      setRemotes([]);
-      setRemoteTool(null);
-      setRemoteFailed(true);
-    } finally {
-      if (seq === searchSeqRef.current) setRemoteLoading(false);
+      setRemoteResult({ tool: name, status: "failed", versions: [] });
     }
   };
 
-  const pickVersion = (remote: MiseRemoteVersion) => {
+  const pickVersion = (remoteVersion: MiseRemoteVersion) => {
     if (!suggestions) return;
     setTool(suggestions.tool);
-    setVersion(remote.version);
+    setVersion(remoteVersion.version);
     setInvalid(false);
   };
 
@@ -166,9 +166,12 @@ export function InstallToolDialog({
               <Input
                 id="mise-install-tool"
                 value={tool}
+                aria-invalid={invalid}
+                aria-describedby={invalid ? "mise-install-invalid" : undefined}
                 onChange={(event) => {
                   setTool(event.target.value);
                   setInvalid(false);
+                  searchSeqRef.current += 1;
                 }}
                 placeholder={t("mise.tools.install.toolPlaceholder")}
                 autoComplete="off"
@@ -179,6 +182,8 @@ export function InstallToolDialog({
               <Input
                 id="mise-install-version"
                 value={version}
+                aria-invalid={invalid}
+                aria-describedby={invalid ? "mise-install-invalid" : undefined}
                 onChange={(event) => {
                   setVersion(event.target.value);
                   setInvalid(false);
@@ -197,6 +202,7 @@ export function InstallToolDialog({
               disabled={!tool.trim() || remoteLoading}
               onClick={() => void searchVersions()}
             >
+              {remoteLoading && <Loader2 className="animate-spin" />}
               {remoteLoading ? t("mise.tools.install.searching") : t("mise.tools.install.search")}
             </Button>
             <span className="text-muted-foreground text-xs">
@@ -204,41 +210,66 @@ export function InstallToolDialog({
             </span>
           </div>
 
-          {remoteFailed && (
-            <p className="text-destructive text-xs" role="alert">
-              {t("mise.tools.install.searchFailed")}
+          {remote?.status === "loading" && (
+            <p role="status" className="text-muted-foreground flex items-center gap-2 text-xs">
+              <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+              {t("mise.tools.install.searching")}
             </p>
           )}
 
-          {remotes.length > 0 && (
+          {remote?.status === "failed" && (
+            <div role="alert" className="text-foreground flex flex-wrap items-center gap-2 text-xs">
+              <AlertTriangle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+              <span className="min-w-0 flex-1 break-words">
+                {t("mise.tools.install.searchFailed")}
+              </span>
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={remoteLoading}
+                onClick={() => void searchVersions()}
+              >
+                {t("mise.actions.retry")}
+              </Button>
+            </div>
+          )}
+
+          {remote?.status === "ready" && remote.versions.length === 0 && (
+            <p className="text-muted-foreground text-xs">
+              {t("mise.tools.install.noVersions", { tool: remote.tool })}
+            </p>
+          )}
+
+          {remote?.status === "ready" && remote.versions.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <span className="text-muted-foreground text-xs">
                 {t("mise.tools.install.searchResult", {
                   shown: visibleVersions.length,
-                  total: remotes.length,
+                  total: remote.versions.length,
                 })}
               </span>
               <Input
                 value={remoteFilter}
                 onChange={(event) => setRemoteFilter(event.target.value)}
                 placeholder={t("mise.tools.install.filterPlaceholder")}
+                aria-label={t("mise.tools.install.filterLabel")}
                 autoComplete="off"
               />
               {visibleVersions.length > 0 ? (
                 <div className="max-h-48 overflow-y-auto rounded-md border">
                   <div className="divide-y">
-                    {visibleVersions.map((remote) => (
+                    {visibleVersions.map((item) => (
                       <button
-                        key={remote.version}
+                        key={item.version}
                         type="button"
-                        className="hover:bg-muted block w-full px-2.5 py-1.5 text-left font-mono text-xs"
+                        className="hover:bg-muted focus-visible:outline-foreground block w-full px-2.5 py-1.5 text-left font-mono text-xs focus-visible:outline-2 focus-visible:-outline-offset-2"
                         onClick={() => {
-                          setVersion(remote.version);
+                          setVersion(item.version);
                           setInvalid(false);
                         }}
                       >
-                        {remote.version}
-                        {remote.rolling && (
+                        {item.version}
+                        {item.rolling && (
                           <span className="text-muted-foreground ml-2 font-sans">
                             {t("mise.tools.channel.rolling")}
                           </span>
@@ -248,7 +279,14 @@ export function InstallToolDialog({
                   </div>
                 </div>
               ) : (
-                <p className="text-muted-foreground text-xs">{t("mise.tools.install.noMatches")}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-muted-foreground text-xs">
+                    {t("mise.tools.install.noMatches")}
+                  </p>
+                  <Button variant="outline" size="xs" onClick={() => setRemoteFilter("")}>
+                    {t("mise.tools.install.clearFilter")}
+                  </Button>
+                </div>
               )}
             </div>
           )}
@@ -259,15 +297,15 @@ export function InstallToolDialog({
                 {t("mise.tools.fields.remoteVersions")}
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {quickPicks.map((remote) => (
+                {quickPicks.map((item) => (
                   <Button
-                    key={remote.version}
+                    key={item.version}
                     type="button"
                     variant="outline"
                     size="xs"
-                    onClick={() => pickVersion(remote)}
+                    onClick={() => pickVersion(item)}
                   >
-                    {remote.version}
+                    {item.version}
                   </Button>
                 ))}
               </div>
@@ -286,7 +324,12 @@ export function InstallToolDialog({
           )}
 
           {invalid && (
-            <p className="text-destructive text-xs" role="alert">
+            <p
+              id="mise-install-invalid"
+              className="text-foreground flex items-start gap-1.5 text-xs"
+              role="alert"
+            >
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
               {t("mise.tools.install.invalid")}
             </p>
           )}

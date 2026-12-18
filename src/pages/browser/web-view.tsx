@@ -44,6 +44,8 @@ export type WebViewProps = {
   /** Bookmark bodies, for the blank tab's grid. */
   links: Link[];
   linksLoading: boolean;
+  linksError: string | null;
+  onRetryLinks: () => void;
   onAddBookmark: () => void;
 };
 
@@ -75,6 +77,8 @@ export default function WebView({
   onOpenRequestHandled,
   links,
   linksLoading,
+  linksError,
+  onRetryLinks,
   onAddBookmark,
 }: WebViewProps) {
   const { t } = useAppTranslation();
@@ -82,9 +86,12 @@ export default function WebView({
 
   const slot = useRef<HTMLDivElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
-  // Whether the address input has focus; the poll must not overwrite a draft.
+  // Whether focus is inside the address edit region; the poll must not
+  // overwrite a draft while the user is still editing or about to submit it.
   const editing = useRef(false);
   const [draft, setDraft] = useState("");
+  const tabRefs = useRef(new Map<string, HTMLButtonElement>());
+  const pendingFocusTab = useRef<string | null>(null);
 
   /** The rectangle the active tab's webview belongs on, in logical pixels. */
   const measure = useCallback((): Bounds => {
@@ -119,6 +126,37 @@ export default function WebView({
     .filter((tab) => tab.url !== null)
     .map((tab) => tab.id)
     .join(",");
+
+  const untitledLabel = t("browser.tabs.untitled");
+  const baseTitles = tabs.map((tab) => tabHost(tab.url) ?? untitledLabel);
+  const titleCounts = new Map<string, number>();
+  for (const base of baseTitles) titleCounts.set(base, (titleCounts.get(base) ?? 0) + 1);
+  const seenTitles = new Map<string, number>();
+  const tabLabels = baseTitles.map((base) => {
+    const total = titleCounts.get(base) ?? 1;
+    if (total <= 1) return base;
+    const ordinal = (seenTitles.get(base) ?? 0) + 1;
+    seenTitles.set(base, ordinal);
+    return `${base} (${ordinal})`;
+  });
+
+  // Tabbing activates a tab only when it changes; keep the active one in view
+  // without scrolling when it already is.
+  useEffect(() => {
+    tabRefs.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeId]);
+
+  // Closing the focused tab hands focus to the adjacent tab (or the fresh
+  // blank tab when the list became empty).
+  useEffect(() => {
+    const target = pendingFocusTab.current;
+    if (!target) return;
+    const nextId = target === "__active__" ? activeId : target;
+    const button = tabRefs.current.get(nextId);
+    if (!button) return;
+    pendingFocusTab.current = null;
+    button.focus();
+  }, [tabs, activeId]);
 
   // A tab switch or a fresh address replaces the draft, unless the user is
   // typing into it right now.
@@ -259,6 +297,28 @@ export default function WebView({
     navigate(activeId, target);
   };
 
+  const handleAddressEscape = () => {
+    editing.current = false;
+    setDraft(activeUrl ?? "");
+    addressRef.current?.blur();
+  };
+
+  const openBlankTab = () => {
+    editing.current = false;
+    setDraft("");
+    addBlank();
+    addressRef.current?.focus();
+    addressRef.current?.select();
+  };
+
+  const closeTabWithFocus = (id: string) => {
+    const index = tabs.findIndex((tab) => tab.id === id);
+    if (index < 0) return;
+    const neighbor = index > 0 ? tabs[index - 1].id : (tabs[index + 1]?.id ?? null);
+    pendingFocusTab.current = neighbor ?? "__active__";
+    closeTab(id);
+  };
+
   const handleOpenExternal = () => {
     const target = draft.trim() || activeUrl || "";
     if (!target) return;
@@ -350,13 +410,12 @@ export default function WebView({
     switch (event.key.toLowerCase()) {
       case "t":
         event.preventDefault();
-        addBlank();
-        addressRef.current?.focus();
-        addressRef.current?.select();
+        openBlankTab();
         break;
       case "w":
         event.preventDefault();
-        closeTab(activeId);
+        editing.current = false;
+        closeTabWithFocus(activeId);
         break;
       case "l":
         event.preventDefault();
@@ -377,36 +436,54 @@ export default function WebView({
       className="flex h-full min-h-0 flex-col outline-none"
     >
       <div className="bg-muted/20 flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b px-2">
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const isActive = tab.id === activeId;
+          const label = tabLabels[index];
+          const closeLabel = t("browser.tabs.closeNamed", { title: label });
           return (
             <div
               key={tab.id}
               className={cn(
-                "flex h-6 max-w-48 shrink-0 items-center rounded-md border text-xs",
+                "relative flex h-6 max-w-48 shrink-0 items-center rounded-md border text-xs",
                 isActive
                   ? "bg-background shadow-sm"
                   : "text-muted-foreground hover:text-foreground border-transparent"
               )}
             >
+              {isActive && (
+                <span
+                  aria-hidden
+                  className="bg-foreground pointer-events-none absolute top-1 bottom-1 left-1 w-0.5 rounded-full"
+                />
+              )}
               <button
                 type="button"
-                className="min-w-0 flex-1 truncate px-2 text-left"
+                ref={(node) => {
+                  if (node) tabRefs.current.set(tab.id, node);
+                  else tabRefs.current.delete(tab.id);
+                }}
+                className={cn(
+                  "focus-visible:outline-foreground h-full min-w-0 flex-1 truncate rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
+                  isActive ? "pr-1 pl-2.5" : "px-2"
+                )}
+                aria-current={isActive ? "page" : undefined}
+                title={label}
                 onClick={() => activate(tab.id)}
               >
-                {tabHost(tab.url) ?? t("browser.tabs.untitled")}
+                {label}
               </button>
               <button
                 type="button"
-                className="hover:bg-muted mr-0.5 rounded p-1"
-                title={t("browser.tabs.close")}
+                className="focus-visible:outline-foreground hover:bg-muted flex size-6 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+                aria-label={closeLabel}
+                title={closeLabel}
                 onClick={(event) => {
                   // Without this the click would also select the tab it closes.
                   event.stopPropagation();
-                  closeTab(tab.id);
+                  closeTabWithFocus(tab.id);
                 }}
               >
-                <X className="size-3" />
+                <X className="size-3" aria-hidden />
               </button>
             </div>
           );
@@ -414,14 +491,12 @@ export default function WebView({
 
         <button
           type="button"
-          className="hover:bg-muted flex size-6 shrink-0 items-center justify-center rounded-md"
+          className="focus-visible:outline-foreground hover:bg-muted flex size-6 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+          aria-label={t("browser.tabs.new")}
           title={t("browser.tabs.new")}
-          onClick={() => {
-            addBlank();
-            addressRef.current?.focus();
-          }}
+          onClick={openBlankTab}
         >
-          <Plus className="size-3.5" />
+          <Plus className="size-3.5" aria-hidden />
         </button>
       </div>
 
@@ -436,6 +511,7 @@ export default function WebView({
             onReload={() => run(() => browserCommands.reload(activeId))}
             onDevtools={() => run(() => browserCommands.devtools(activeId))}
             onOpenExternal={handleOpenExternal}
+            onEscape={handleAddressEscape}
             disabled={!activeLoaded}
             credentialsDisabled={!activeLoaded || !activeOrigin}
             credentialsActive={credentialsOpen}
@@ -458,6 +534,8 @@ export default function WebView({
           insecure={insecure}
           entries={credentials.entries}
           loading={credentials.loading}
+          error={credentials.error}
+          onRetry={() => void credentials.refresh()}
           locked={credentials.locked}
           initialized={credentials.initialized}
           onUnlock={handleUnlockVault}
@@ -489,6 +567,8 @@ export default function WebView({
             onOpen={openUrl}
             onAddBookmark={onAddBookmark}
             loading={linksLoading}
+            error={linksError}
+            onRetry={onRetryLinks}
           />
         )}
       </div>

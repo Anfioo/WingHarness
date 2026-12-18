@@ -16,6 +16,7 @@ import {
   type MiseErrorCode,
 } from "@/commands";
 import { ConfigDiffDialog } from "@/components/mise/config-diff-dialog";
+import { confirmDiscardDraft, sameConfigValues } from "@/components/mise/config-draft";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -82,15 +83,36 @@ export function JavaAliasPanel({ aliases, onPreview, onSave }: JavaAliasPanelPro
   const hasDuplicateAlias = new Set(aliasesInRows).size !== aliasesInRows.length;
   const invalid = hasEmptyAlias || hasDuplicateAlias;
 
-  const buildEdit = (): MiseConfigEdit => {
+  const buildValues = (source: AliasRow[]): Record<string, string | null> => {
     const values: Record<string, string | null> = {};
-    for (const row of rows) {
+    for (const row of source) {
       const alias = row.alias.trim();
       if (alias === "") continue;
       const target = row.target.trim();
       values[alias] = target === "" ? null : target;
     }
-    return { kind: "aliases", values };
+    return values;
+  };
+
+  const buildEditFrom = (source: AliasRow[]): MiseConfigEdit => ({
+    kind: "aliases",
+    values: buildValues(source),
+  });
+
+  const dirty = !sameConfigValues(buildValues(rows), buildValues(toRows(aliases)));
+
+  const requestClose = async () => {
+    if (previewBusy) return;
+    if (dirty) {
+      const discard = await confirmDiscardDraft({
+        title: t("mise.config.document.discardTitle"),
+        description: t("mise.config.document.discardDescription"),
+        confirmLabel: t("mise.config.discardConfirm"),
+      });
+      if (!discard) return;
+    }
+    setOpen(false);
+    setPreview(null);
   };
 
   const generatePreview = async () => {
@@ -99,7 +121,7 @@ export function JavaAliasPanel({ aliases, onPreview, onSave }: JavaAliasPanelPro
     setPreviewBusy(true);
     setError(null);
     try {
-      const next = await onPreview(buildEdit());
+      const next = await onPreview(buildEditFrom(rows));
       if (!next.hasChanges) {
         toast.info(t("mise.config.diff.noChanges"));
         return;
@@ -131,7 +153,7 @@ export function JavaAliasPanel({ aliases, onPreview, onSave }: JavaAliasPanelPro
         ) : (
           <div className="border-border overflow-hidden rounded-lg border">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-muted-foreground text-xs">
+              <thead className="bg-muted/50 text-foreground text-xs">
                 <tr>
                   <th className="px-3 py-1.5 text-left font-medium">
                     {t("mise.config.aliases.alias")}
@@ -157,9 +179,11 @@ export function JavaAliasPanel({ aliases, onPreview, onSave }: JavaAliasPanelPro
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (previewBusy) return;
-          setOpen(next);
-          if (!next) setPreview(null);
+          if (next) {
+            setOpen(true);
+            return;
+          }
+          void requestClose();
         }}
       >
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
@@ -171,9 +195,9 @@ export function JavaAliasPanel({ aliases, onPreview, onSave }: JavaAliasPanelPro
           {error && (
             <div
               role="alert"
-              className="border-destructive/40 bg-destructive/5 text-destructive flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+              className="border-destructive/40 bg-destructive/5 text-foreground flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
             >
-              <AlertTriangle className="size-4 shrink-0" />
+              <AlertTriangle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
               <span className="min-w-0 break-words">{t(miseErrorKey(error))}</span>
             </div>
           )}
@@ -212,10 +236,16 @@ export function JavaAliasPanel({ aliases, onPreview, onSave }: JavaAliasPanelPro
             })}
 
             {hasEmptyAlias && (
-              <p className="text-destructive text-xs">{t("mise.config.aliases.aliasRequired")}</p>
+              <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                {t("mise.config.aliases.aliasRequired")}
+              </p>
             )}
             {hasDuplicateAlias && (
-              <p className="text-destructive text-xs">{t("mise.config.aliases.aliasDuplicate")}</p>
+              <p role="alert" className="text-foreground flex items-start gap-1.5 text-xs">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-red-400" />
+                {t("mise.config.aliases.aliasDuplicate")}
+              </p>
             )}
 
             <Button variant="outline" size="sm" className="self-start" onClick={addRow}>
@@ -225,14 +255,7 @@ export function JavaAliasPanel({ aliases, onPreview, onSave }: JavaAliasPanelPro
           </div>
 
           <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={previewBusy}
-              onClick={() => {
-                setOpen(false);
-                setPreview(null);
-              }}
-            >
+            <Button variant="outline" disabled={previewBusy} onClick={() => void requestClose()}>
               {t("mise.actions.cancel")}
             </Button>
             <Button disabled={previewBusy || invalid} onClick={() => void generatePreview()}>
@@ -248,7 +271,10 @@ export function JavaAliasPanel({ aliases, onPreview, onSave }: JavaAliasPanelPro
           open
           preview={preview}
           onSave={() => onSave(preview.path, preview.nextContent)}
-          onSaved={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false);
+            setPreview(null);
+          }}
           onBack={() => setPreview(null)}
           onOpenChange={(next) => {
             if (!next) setPreview(null);

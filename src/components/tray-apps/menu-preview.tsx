@@ -11,9 +11,11 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
  */
 export function TrayMenuPreview({
   curated,
+  totalApps,
   onLaunch,
 }: {
   curated: CuratedApps;
+  totalApps: number;
   onLaunch: (app: TrayApp) => void;
 }) {
   const { t } = useAppTranslation();
@@ -31,12 +33,18 @@ export function TrayMenuPreview({
 
       <div className="min-h-0 flex-1 overflow-y-auto p-1">
         {shown === 0 ? (
-          <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-1 px-4 text-center">
-            <p className="text-xs">{t("tray.appsPanel.empty")}</p>
-            <p className="text-muted-foreground/70 text-[11px] leading-relaxed">
-              {t("tray.appsPanel.emptyHint")}
-            </p>
-          </div>
+          totalApps > 0 ? (
+            <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-1 px-4 text-center">
+              <p className="text-xs">{t("trayApps.preview.allHidden")}</p>
+            </div>
+          ) : (
+            <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-1 px-4 text-center">
+              <p className="text-xs">{t("tray.appsPanel.empty")}</p>
+              <p className="text-muted-foreground/70 text-[11px] leading-relaxed">
+                {t("tray.appsPanel.emptyHint")}
+              </p>
+            </div>
+          )
         ) : (
           <>
             {curated.pinned.map((app) => (
