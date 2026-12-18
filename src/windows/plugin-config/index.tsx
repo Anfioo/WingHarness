@@ -348,7 +348,7 @@ function ConfigFileBlock({
               title={file.path}
               className="focus-visible:outline-foreground flex min-w-0 flex-1 basis-40 items-baseline rounded-sm font-mono text-xs focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              <span className="text-muted-foreground min-w-0 flex-1 truncate">{dirPart}</span>
+              <span className="text-muted-foreground min-w-0 shrink truncate">{dirPart}</span>
               <span className="text-foreground max-w-full shrink-0 truncate">{basePart}</span>
             </span>
           </TooltipTrigger>

@@ -19,7 +19,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@/components/ui/sheet";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import type { CliLogDirection, CliLogEntry } from "@/lib/use-claude/types";
 import { cn } from "@/lib/utils";

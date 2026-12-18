@@ -171,7 +171,8 @@ export function HistoryNavigator({
         const open = expanded === project.slug;
         const entry = states[project.slug];
         const rows = entry?.rows;
-        const showLoading = open && (entry?.loading === true || rows === undefined);
+        const showLoading =
+          open && (entry?.loading === true || (rows === undefined && entry?.error === undefined));
         const showError = open && entry?.error !== undefined;
         return (
           <div key={project.slug}>

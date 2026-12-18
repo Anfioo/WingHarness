@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ChevronDown, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -276,6 +276,15 @@ export function PromptDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = state !== null;
+  // Controlled dialogs have no Radix trigger to return focus to; remember the
+  // control that opened this one while it is still the active element.
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const previousOpen = useRef(false);
+  if (open && !previousOpen.current && typeof document !== "undefined") {
+    triggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+  previousOpen.current = open;
 
   useEffect(() => {
     if (!open) {
@@ -306,7 +315,15 @@ export function PromptDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const trigger = triggerRef.current;
+          triggerRef.current = null;
+          if (trigger?.isConnected) trigger.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="pe-8">{state?.title ?? ""}</DialogTitle>
         </DialogHeader>

@@ -34,7 +34,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -85,6 +85,8 @@ export function TestTab({ running }: { running: boolean | null }) {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const mounted = useRef(true);
+  const draftTriggerRef = useRef<HTMLElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
   const nameId = useId();
   const urlId = useId();
   const hintId = useId();
@@ -223,7 +225,8 @@ export function TestTab({ running }: { running: boolean | null }) {
         </Button>
         <Button
           size="sm"
-          onClick={() => {
+          onClick={(event) => {
+            draftTriggerRef.current = event.currentTarget;
             setDraftError(null);
             setDraft({ id: null, name: "", url: "" });
           }}
@@ -258,10 +261,14 @@ export function TestTab({ running }: { running: boolean | null }) {
                 running={running}
                 onProbe={() => void probe(site)}
                 onEdit={() => {
+                  draftTriggerRef.current =
+                    document.activeElement instanceof HTMLElement ? document.activeElement : null;
                   setDraftError(null);
                   setDraft({ id: site.id, name: site.name, url: site.url });
                 }}
                 onDelete={() => {
+                  deleteTriggerRef.current =
+                    document.activeElement instanceof HTMLElement ? document.activeElement : null;
                   setDeleteError(null);
                   setPendingDelete(site);
                 }}
@@ -279,7 +286,15 @@ export function TestTab({ running }: { running: boolean | null }) {
           setDraftError(null);
         }}
       >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <DialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = draftTriggerRef.current;
+            draftTriggerRef.current = null;
+            if (trigger?.isConnected) trigger.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle className="pe-8">
               {draft?.id ? t("clash.tests.edit") : t("clash.tests.add")}
@@ -367,7 +382,15 @@ export function TestTab({ running }: { running: boolean | null }) {
           }
         }}
       >
-        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <AlertDialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = deleteTriggerRef.current;
+            deleteTriggerRef.current = null;
+            if (trigger?.isConnected) trigger.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t("clash.actions.delete")}</AlertDialogTitle>
             <AlertDialogDescription className="break-words">

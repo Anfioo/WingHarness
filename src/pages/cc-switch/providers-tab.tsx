@@ -82,6 +82,8 @@ export function ProvidersTab() {
   const triggerRef = useRef<HTMLElement | null>(null);
   const pendingFocusRef = useRef<{ app: AppId; target: string | null } | null>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  const providerDialogTriggerRef = useRef<HTMLElement | null>(null);
+  const importDialogTriggerRef = useRef<HTMLElement | null>(null);
 
   // Load the visible apps once, and again when the user retries after failure.
   useEffect(() => {
@@ -327,15 +329,43 @@ export function ProvidersTab() {
     });
   }, [deleteTarget, providers, currentApp, loading, loadedApp]);
 
-  const openAdd = () => {
+  const openAdd = (trigger?: HTMLElement | null) => {
+    providerDialogTriggerRef.current =
+      trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setEditing(null);
     setDialogOpen(true);
   };
 
   const openEdit = (provider: Provider) => {
+    providerDialogTriggerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setEditing(provider);
     setDialogOpen(true);
   };
+
+  // A controlled dialog has no Radix trigger to restore focus to; put it back
+  // on the control that opened it (or the add button if that card is gone).
+  useEffect(() => {
+    if (dialogOpen) return;
+    const trigger = providerDialogTriggerRef.current;
+    providerDialogTriggerRef.current = null;
+    if (!trigger) return;
+    requestAnimationFrame(() => {
+      if (trigger.isConnected) trigger.focus();
+      else addButtonRef.current?.focus();
+    });
+  }, [dialogOpen]);
+
+  useEffect(() => {
+    if (importOpen) return;
+    const trigger = importDialogTriggerRef.current;
+    importDialogTriggerRef.current = null;
+    if (!trigger) return;
+    requestAnimationFrame(() => {
+      if (trigger.isConnected) trigger.focus();
+      else addButtonRef.current?.focus();
+    });
+  }, [importOpen]);
 
   const refreshCurrent = () => {
     if (!currentApp || loading || busy !== null) return;
@@ -439,7 +469,10 @@ export function ProvidersTab() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setImportOpen(true)}
+              onClick={(event) => {
+                importDialogTriggerRef.current = event.currentTarget;
+                setImportOpen(true);
+              }}
               disabled={!currentApp || loading || actionsLocked}
             >
               <Upload className="size-4" aria-hidden="true" />
@@ -448,7 +481,7 @@ export function ProvidersTab() {
             <Button
               ref={addButtonRef}
               size="sm"
-              onClick={openAdd}
+              onClick={(event) => openAdd(event.currentTarget)}
               disabled={!currentApp || loading || actionsLocked}
             >
               <Plus className="size-4" aria-hidden="true" />
@@ -493,21 +526,6 @@ export function ProvidersTab() {
         ) : providers.length === 0 ? (
           <div className="border-border rounded-xl border border-dashed py-12 text-center">
             <p className="text-muted-foreground text-sm">{t("cc-switch.provider.empty")}</p>
-            <div className="mt-3 flex items-center justify-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setImportOpen(true)}
-                disabled={actionsLocked}
-              >
-                <Upload className="size-4" aria-hidden="true" />
-                {t("cc-switch.import.title")}
-              </Button>
-              <Button size="sm" onClick={openAdd} disabled={actionsLocked}>
-                <Plus className="size-4" aria-hidden="true" />
-                {t("cc-switch.provider.add")}
-              </Button>
-            </div>
           </div>
         ) : (
           // Fluid columns: the grid adds as many cards as the width allows.

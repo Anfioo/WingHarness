@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AppId, Provider } from "@/commands/services/ccs/types";
@@ -230,7 +230,7 @@ export function ProviderDialog({ app, editing, open, onOpenChange, onSaved }: Pr
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="flex max-h-[85vh] flex-col gap-4 overflow-hidden sm:max-w-4xl">
         <DialogHeader className="shrink-0 pr-8">
           <DialogTitle>
             {editing

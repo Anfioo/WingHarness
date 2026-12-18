@@ -117,8 +117,13 @@ export function TrafficChart({
 
   const timeLabels = [0, 0.25, 0.5, 0.75, 1].map((part) => start + rangeMs * part);
   const rangeValue = activeIndex ?? Math.max(0, visible.length - 1);
-  const valueText = active
-    ? labels.value(timeLabel(active.at, true), formatBytes(active.up), formatBytes(active.down))
+  const described = active ?? visible[rangeValue] ?? null;
+  const valueText = described
+    ? labels.value(
+        timeLabel(described.at, true),
+        formatBytes(described.up),
+        formatBytes(described.down)
+      )
     : undefined;
 
   return (

@@ -54,7 +54,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { languageFor } from "./languages";
@@ -103,6 +103,8 @@ export function SettingsTab({
   const [guardError, setGuardError] = useState<string | null>(null);
 
   const requestSeq = useRef(0);
+  const guardTriggerRef = useRef<HTMLElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
   const docRef = useRef<LoadedDoc | null>(doc);
   useEffect(() => {
     docRef.current = doc;
@@ -229,6 +231,8 @@ export function SettingsTab({
       }
       setGuardError(null);
       setGuardBusy(null);
+      guardTriggerRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setSwitchGuard(intent);
     },
     [doc]
@@ -534,6 +538,8 @@ export function SettingsTab({
             title={t("clash.actions.delete")}
             onClick={() => {
               if (!doc) return;
+              deleteTriggerRef.current =
+                document.activeElement instanceof HTMLElement ? document.activeElement : null;
               setDeleteError(null);
               setPendingDelete({ kind: doc.kind, id: doc.id });
             }}
@@ -624,7 +630,15 @@ export function SettingsTab({
           if (!open && guardBusy === null) setSwitchGuard(null);
         }}
       >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <DialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = guardTriggerRef.current;
+            guardTriggerRef.current = null;
+            if (trigger?.isConnected) trigger.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle className="pe-8">{t("clash.editor.unsavedSwitchTitle")}</DialogTitle>
             <DialogDescription>
@@ -678,7 +692,15 @@ export function SettingsTab({
           }
         }}
       >
-        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <AlertDialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = deleteTriggerRef.current;
+            deleteTriggerRef.current = null;
+            if (trigger?.isConnected) trigger.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t("clash.actions.delete")}</AlertDialogTitle>
             <AlertDialogDescription className="break-words">
@@ -764,7 +786,9 @@ function RuleRow({
         <span
           className={cn("min-w-0 flex-1 truncate", !file.enabled && "text-muted-foreground")}
           title={name}
-        ></span>
+        >
+          {name}
+        </span>
         <span className="text-muted-foreground shrink-0 text-right font-mono text-[11px] tabular-nums">
           {file.ruleCount}
         </span>

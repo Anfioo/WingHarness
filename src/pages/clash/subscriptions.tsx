@@ -28,7 +28,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -93,6 +93,8 @@ export function SubscriptionsTab({
   const [pendingDelete, setPendingDelete] = useState<ClashSubscription | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const addTriggerRef = useRef<HTMLElement | null>(null);
+  const deleteTriggerRef = useRef<HTMLElement | null>(null);
   const nameId = useId();
   const urlId = useId();
   const hintId = useId();
@@ -233,7 +235,8 @@ export function SubscriptionsTab({
         </Button>
         <Button
           size="sm"
-          onClick={() => {
+          onClick={(event) => {
+            addTriggerRef.current = event.currentTarget;
             setAddError(null);
             setAdding(true);
           }}
@@ -276,6 +279,10 @@ export function SubscriptionsTab({
                     onUpdate={() => void update(item)}
                     onActivate={() => void activateProfile(item.profile)}
                     onDelete={() => {
+                      deleteTriggerRef.current =
+                        document.activeElement instanceof HTMLElement
+                          ? document.activeElement
+                          : null;
                       setDeleteError(null);
                       setPendingDelete(item);
                     }}
@@ -319,7 +326,15 @@ export function SubscriptionsTab({
           setAddError(null);
         }}
       >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <DialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = addTriggerRef.current;
+            addTriggerRef.current = null;
+            if (trigger?.isConnected) trigger.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle className="pe-8">{t("clash.subs.add")}</DialogTitle>
             <DialogDescription id={hintId}>{t("clash.subs.addHint")}</DialogDescription>
@@ -406,7 +421,15 @@ export function SubscriptionsTab({
           }
         }}
       >
-        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <AlertDialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = deleteTriggerRef.current;
+            deleteTriggerRef.current = null;
+            if (trigger?.isConnected) trigger.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t("clash.actions.delete")}</AlertDialogTitle>
             <AlertDialogDescription className="break-words">

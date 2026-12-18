@@ -17,7 +17,6 @@ import type { TranscriptItem } from "@/lib/use-claude/types";
 import { cn } from "@/lib/utils";
 import { AgentPanel } from "./agent-panel";
 import { AnchorRail } from "./anchor-rail";
-import { scrollBehavior } from "./format";
 import { Transcript } from "./transcript";
 
 const INITIAL_VISIBLE_TURNS = 3;
@@ -80,10 +79,12 @@ export function TranscriptPane({
 
   const jumpToLatest = useCallback(() => {
     const el = scrollRef.current;
-    if (!el) return;
     pinnedRef.current = true;
     setPinned(true);
-    el.scrollTo({ top: el.scrollHeight, behavior: scrollBehavior() });
+    // Land immediately: an animated scroll emits intermediate scroll events
+    // while output keeps growing, and the at-bottom check would pause follow
+    // again before the animation ever reached the bottom.
+    if (el) el.scrollTop = el.scrollHeight;
   }, []);
 
   const showJump = live && !pinned && items.length > 0;

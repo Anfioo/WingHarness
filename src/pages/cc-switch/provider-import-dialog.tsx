@@ -11,7 +11,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { cn } from "@/lib/utils";
 import { APP_DISPLAY } from "./app-meta";
@@ -114,6 +114,11 @@ export function ProviderImportDialog({
       if (!path) {
         // Cancelling keeps the confirmed source and its selection. With no
         // confirmed preview yet, make the pending file choice explicit.
+        // Invalidate any preview still in flight so a late answer for the
+        // previous source cannot replace this choice (or mix its rows with the
+        // pending-file placeholder).
+        requestRef.current += 1;
+        setLoading(false);
         if (!hasSnapshotRef.current) {
           setSource("json");
           setPendingFile(true);
@@ -232,7 +237,7 @@ export function ProviderImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="flex max-h-[85vh] flex-col gap-4 overflow-hidden sm:max-w-2xl">
         <DialogHeader className="shrink-0 pr-8">
           <DialogTitle>{t("cc-switch.import.title")}</DialogTitle>
           <DialogDescription>
@@ -261,7 +266,7 @@ export function ProviderImportDialog({
               {t(`cc-switch.import.source.${src}`)}
             </button>
           ))}
-          {(source === "ccswitch" || source === "json") && (
+          {(source === "ccswitch" || (source === "json" && !pendingFile)) && (
             <Button
               type="button"
               variant="outline"

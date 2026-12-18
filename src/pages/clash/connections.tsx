@@ -47,6 +47,7 @@ export function ConnectionsTab({ running }: { running: boolean | null }) {
   const [closeError, setCloseError] = useState<string | null>(null);
   const mounted = useRef(true);
   const refreshRef = useRef<HTMLButtonElement>(null);
+  const closeAllTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -130,7 +131,8 @@ export function ConnectionsTab({ running }: { running: boolean | null }) {
             size="sm"
             variant="destructive"
             disabled={busy || !view || connections.length === 0}
-            onClick={() => {
+            onClick={(event) => {
+              closeAllTriggerRef.current = event.currentTarget;
               setCloseError(null);
               setConfirmCloseAll(true);
             }}
@@ -176,7 +178,15 @@ export function ConnectionsTab({ running }: { running: boolean | null }) {
           }
         }}
       >
-        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <AlertDialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const trigger = closeAllTriggerRef.current;
+            closeAllTriggerRef.current = null;
+            if (trigger?.isConnected && !trigger.disabled) trigger.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t("clash.conn.closeAll")}</AlertDialogTitle>
             <AlertDialogDescription>{t("clash.conn.confirmCloseAll")}</AlertDialogDescription>

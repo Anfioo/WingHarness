@@ -172,7 +172,7 @@ export function ModelPicker({
             aria-label={t("claudeChat.modelChoose")}
             className="max-h-64 overflow-y-auto p-1"
           >
-            {loading && models === null ? (
+            {loading ? (
               <p className="text-muted-foreground px-2 py-6 text-center text-sm">
                 {t("claudeChat.modelLoading")}
               </p>
