@@ -575,7 +575,11 @@
       "scope": "摘要",
       "notes": "备注",
       "nameHint": "留空则使用原本的名称。两种语言只需填写其中一种，另一种会沿用已填写的内容。",
-      "textHint": "留空则沿用原本的文案。两种语言只需填写其中一种，另一种会沿用已填写的内容。"
+      "textHint": "留空则沿用原本的文案。两种语言只需填写其中一种，另一种会沿用已填写的内容。",
+      "editTranslation": "编辑翻译",
+      "translationTitle": "语言映射",
+      "translationHint": "每行都会保存到 sidebar.json。留空的语言会自动沿用另一种语言的文字。",
+      "translationDone": "完成"
     },
     "routes": {
       "project": {

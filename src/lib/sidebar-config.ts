@@ -86,6 +86,74 @@ function displayName(
   return String(nav[key]);
 }
 
+type NavText = {
+  navLabel: string;
+  title: string;
+  scope: string;
+  description: string;
+  items: string[];
+};
+
+const navFor = (language: "zh" | "en") =>
+  (language === "zh" ? zhSidebarNav : enSidebarNav).routes as Record<string, NavText>;
+
+/**
+ * A blank field keeps the built-in wording. Mirrors `localizedText`: a value
+ * in one language is the answer for both when the other is empty.
+ */
+const oneText = (value: SidebarText | undefined, language: "zh" | "en") => {
+  const primary = value?.[language]?.trim();
+  if (primary) return primary;
+  const other = value?.[language === "zh" ? "en" : "zh"]?.trim();
+  return other || null;
+};
+
+/**
+ * Fills in the built-in labels for both languages in a saved layout, including
+ * second-level entries, so sidebar.json carries every mapping the manager
+ * shows. A custom override always wins; a blank field is left blank, which
+ * keeps the built-in wording live in the sidebar.
+ */
+export function ensureLocalizedDefaults(config: SidebarConfig): SidebarConfig {
+  const nav = { zh: navFor("zh"), en: navFor("en") };
+
+  const seedLeaf = (leaf: SidebarLeafItem) => {
+    if (leaf.kind !== "route") return;
+    const built = nav.zh[leaf.route];
+    if (!built) return;
+    const current = leaf.labelI18n;
+    if (oneText(current, "zh") || oneText(current, "en")) return;
+    leaf.labelI18n = { zh: built.navLabel, en: nav.en[leaf.route]?.navLabel ?? built.navLabel };
+    const scope = leaf.scopeI18n;
+    if (!oneText(scope, "zh") && !oneText(scope, "en"))
+      leaf.scopeI18n = { zh: built.scope, en: nav.en[leaf.route]?.scope ?? built.scope };
+    const notes = leaf.notesI18n;
+    if (!oneText(notes, "zh") && !oneText(notes, "en"))
+      leaf.notesI18n = {
+        zh: built.description,
+        en: nav.en[leaf.route]?.description ?? built.description,
+      };
+  };
+
+  for (const group of config.groups) {
+    if (!group.nameI18n?.zh?.trim() && !group.nameI18n?.en?.trim()) {
+      const id = DEFAULT_GROUP_IDS.find((group_id) => DEFAULT_GROUP_NAMES[group_id] === group.name);
+      if (id) {
+        const key = `group${id[0].toUpperCase()}${id.slice(1)}` as keyof typeof zhSidebarNav;
+        group.nameI18n = {
+          zh: String(zhSidebarNav[key]),
+          en: String(enSidebarNav[key]),
+        };
+      }
+    }
+    for (const item of group.items) {
+      if (item.kind === "parent") item.children.forEach(seedLeaf);
+      else seedLeaf(item);
+    }
+  }
+  return config;
+}
+
 /** Ids are stable per target, so writing the layout twice yields the same file. */
 export const routeItemId = (route: string) => `route:${route}`;
 export const pluginItemId = (plugin: string) => `plugin:${plugin}`;
@@ -125,7 +193,7 @@ export function buildDefaultConfig(routes: AppRoute[]): SidebarConfig {
       })),
   }));
 
-  return { version: 1, groups };
+  return ensureLocalizedDefaults({ version: 1, groups });
 }
 
 /** Names the built-in groups in the requested language, without saving them. */

@@ -10,7 +10,7 @@ import {
 import { emit, listen } from "@tauri-apps/api/event";
 import { sidebarGet, sidebarSet, type SidebarConfig } from "@/commands";
 import { appRoutes } from "@/lib/app-routes";
-import { buildDefaultConfig } from "@/lib/sidebar-config";
+import { buildDefaultConfig, ensureLocalizedDefaults } from "@/lib/sidebar-config";
 
 /**
  * The main window's sidebar layout, shared by every window.
@@ -55,7 +55,13 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
       if (request !== generation.current) return;
       setFailed(false);
       if (stored) {
-        setConfig(stored);
+        // Older layouts have no built-in translations in the file. Fill them in
+        // and write back once, so the manager can show every language mapping.
+        const seeded = ensureLocalizedDefaults(structuredClone(stored));
+        if (JSON.stringify(seeded) !== JSON.stringify(stored)) {
+          await sidebarSet(seeded);
+        }
+        setConfig(seeded);
         return;
       }
 

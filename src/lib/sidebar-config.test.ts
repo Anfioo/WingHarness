@@ -3,6 +3,7 @@ import type { SidebarConfig, SidebarLeafItem } from "@/commands";
 import { appRoutes, localizeRoute } from "./app-routes";
 import {
   buildDefaultConfig,
+  ensureLocalizedDefaults,
   localizedText,
   resolveSidebar,
   type ResolvedLeaf,
@@ -62,6 +63,43 @@ describe("sidebar localization", () => {
     const chineseNotes = leaves(chinese).find((item) => item.ref === "notes");
     expect(englishNotes?.label).toBe("Notes");
     expect(chineseNotes?.label).toBe("笔记");
+  });
+
+  it("seeds built-in translations into the layout, including second-level entries", () => {
+    const config: SidebarConfig = {
+      version: 1,
+      groups: [
+        {
+          id: "group:workspace",
+          name: "工作台",
+          items: [
+            {
+              kind: "parent",
+              id: "parent:1",
+              name: "父级",
+              defaultChild: "route:notes",
+              children: [routeItem(null)],
+            },
+          ],
+        },
+      ],
+    };
+
+    const seeded = ensureLocalizedDefaults(config);
+    expect(seeded.groups[0].nameI18n).toEqual({ zh: "工作台", en: "Workspace" });
+    const parent = seeded.groups[0].items[0];
+    expect(parent.kind).toBe("parent");
+    if (parent.kind !== "parent") return;
+    const child = parent.children[0];
+    expect(child.labelI18n).toEqual({ zh: "笔记", en: "Notes" });
+    expect(child.kind === "route" && child.scopeI18n?.en).toBeTruthy();
+    expect(child.kind === "route" && child.notesI18n?.en).toBeTruthy();
+
+    // A custom label is never overwritten by a built-in one.
+    const custom = configWith(routeItem(null, { zh: "我的笔记" }));
+    expect(ensureLocalizedDefaults(custom).groups[0].items[0].kind === "route").toBe(true);
+    const customItem = ensureLocalizedDefaults(custom).groups[0].items[0];
+    expect(customItem.kind === "route" && customItem.labelI18n).toEqual({ zh: "我的笔记" });
   });
 
   it("renders custom labels per language and keeps legacy labels", () => {

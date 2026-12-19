@@ -35,6 +35,7 @@ import {
   GitFork,
   Globe,
   GripVertical,
+  Languages,
   Layers,
   Package,
   Pencil,
@@ -533,14 +534,16 @@ function ManagerBody({
   const [scopeEn, setScopeEn] = useState("");
   const [notes, setNotes] = useState("");
   const [notesEn, setNotesEn] = useState("");
-  const [langTab, setLangTab] = useState<"zh" | "en">(sidebarNavLocale(language));
-  const fieldZh = langTab === "zh";
-  const nameValue = fieldZh ? text : textEn;
-  const scopeValue = fieldZh ? scope : scopeEn;
-  const notesValue = fieldZh ? notes : notesEn;
-  const setNameValue = fieldZh ? setText : setTextEn;
-  const setScopeValue = fieldZh ? setScope : setScopeEn;
-  const setNotesValue = fieldZh ? setNotes : setNotesEn;
+  // The main input always shows the current app language; the icon beside it
+  // opens a dialog with both languages' values written to sidebar.json.
+  const currentLang = sidebarNavLocale(language);
+  const [mappingField, setMappingField] = useState<"name" | "scope" | "notes" | null>(null);
+  const nameValue = currentLang === "zh" ? text : textEn;
+  const scopeValue = currentLang === "zh" ? scope : scopeEn;
+  const notesValue = currentLang === "zh" ? notes : notesEn;
+  const setNameValue = currentLang === "zh" ? setText : setTextEn;
+  const setScopeValue = currentLang === "zh" ? setScope : setScopeEn;
+  const setNotesValue = currentLang === "zh" ? setNotes : setNotesEn;
   const [drag, setDrag] = useState<DragState>({ kind: null, preview: null });
   const cacheId = useId();
   useEffect(() => {
@@ -750,8 +753,8 @@ function ManagerBody({
       item.kind === "parent"
         ? (item.nameI18n ?? item.name)
         : (("label" in item ? (item.labelI18n ?? item.label) : undefined) ?? "");
-    setText(localizedText(nameText, "zh") ?? "");
-    setTextEn(localizedText(nameText, "en") ?? "");
+    setText(nameText && typeof nameText === "object" ? (nameText.zh ?? "") : (nameText ?? ""));
+    setTextEn(nameText && typeof nameText === "object" ? (nameText.en ?? "") : "");
     setIcon(item.icon ?? null);
     setIconColor(item.iconColor ?? null);
     // Bookmark entries have no header text until W2 gives them a branch; the
@@ -761,10 +764,10 @@ function ManagerBody({
     const scopeI18n = "scopeI18n" in item ? item.scopeI18n : undefined;
     const rawNotes = "notes" in item ? item.notes : undefined;
     const notesI18n = "notesI18n" in item ? item.notesI18n : undefined;
-    setScope(hasHeader ? (localizedText(scopeI18n ?? rawScope, "zh") ?? "") : "");
-    setScopeEn(hasHeader ? (localizedText(scopeI18n ?? rawScope, "en") ?? "") : "");
-    setNotes(hasHeader ? (localizedText(notesI18n ?? rawNotes, "zh") ?? "") : "");
-    setNotesEn(hasHeader ? (localizedText(notesI18n ?? rawNotes, "en") ?? "") : "");
+    setScope(hasHeader ? (scopeI18n?.zh ?? (typeof rawScope === "string" ? rawScope : "")) : "");
+    setScopeEn(hasHeader ? (scopeI18n?.en ?? "") : "");
+    setNotes(hasHeader ? (notesI18n?.zh ?? (typeof rawNotes === "string" ? rawNotes : "")) : "");
+    setNotesEn(hasHeader ? (notesI18n?.en ?? "") : "");
     openDraft({ mode: "editItem", id, parent: item.kind === "parent" });
   };
 
@@ -1065,6 +1068,7 @@ function ManagerBody({
           if (!open && !locked.current) {
             setStatus(null);
             setDraft(null);
+            setMappingField(null);
           }
         }}
       >
@@ -1095,31 +1099,11 @@ function ManagerBody({
                 inert={busy}
                 className="min-h-0 space-y-3 overflow-y-auto p-1 [@media(max-height:22rem)]:shrink-0"
               >
-                {(draft?.mode === "newGroup" ||
-                  draft?.mode === "renameGroup" ||
-                  draft?.mode === "newParent" ||
-                  draft?.mode === "editItem") && (
-                  <div className="bg-muted flex items-center gap-2 rounded-md p-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={langTab === "zh" ? "secondary" : "ghost"}
-                      onClick={() => setLangTab("zh")}
-                    >
-                      {t("language.zh")}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={langTab === "en" ? "secondary" : "ghost"}
-                      onClick={() => setLangTab("en")}
-                    >
-                      {t("language.en")}
-                    </Button>
-                  </div>
-                )}
                 <div className="space-y-1.5">
-                  <Label htmlFor="sidebar-entry-name">{t("sidebarNav.labelFields.name")}</Label>
+                  <Label htmlFor="sidebar-entry-name" className="flex items-center gap-1.5">
+                    {t("sidebarNav.labelFields.name")}
+                    <LanguageButton current={currentLang} onOpen={() => setMappingField("name")} />
+                  </Label>
                   <Input
                     id="sidebar-entry-name"
                     autoFocus
@@ -1152,8 +1136,12 @@ function ManagerBody({
                 {draft?.mode === "editItem" && !draft.parent && editedItem?.kind !== "link" && (
                   <>
                     <div className="space-y-1.5">
-                      <Label htmlFor="sidebar-entry-scope">
+                      <Label htmlFor="sidebar-entry-scope" className="flex items-center gap-1.5">
                         {t("sidebarNav.labelFields.scope")}
+                        <LanguageButton
+                          current={currentLang}
+                          onOpen={() => setMappingField("scope")}
+                        />
                       </Label>
                       <Input
                         id="sidebar-entry-scope"
@@ -1164,8 +1152,12 @@ function ManagerBody({
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="sidebar-entry-notes">
+                      <Label htmlFor="sidebar-entry-notes" className="flex items-center gap-1.5">
                         {t("sidebarNav.labelFields.notes")}
+                        <LanguageButton
+                          current={currentLang}
+                          onOpen={() => setMappingField("notes")}
+                        />
                       </Label>
                       <Textarea
                         id="sidebar-entry-notes"
@@ -1213,7 +1205,78 @@ function ManagerBody({
           </form>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={mappingField !== null} onOpenChange={(open) => !open && setMappingField(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {t("sidebarNav.labelFields.translationTitle")}
+              {mappingField && (
+                <span className="text-muted-foreground ml-2 text-sm font-normal">
+                  {t(`sidebarNav.labelFields.${mappingField}`)}
+                </span>
+              )}
+            </DialogTitle>
+            <DialogDescription>{t("sidebarNav.labelFields.translationHint")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="sidebar-mapping-zh">{t("language.zh")}</Label>
+              <Input
+                id="sidebar-mapping-zh"
+                value={mappingField === "name" ? text : mappingField === "scope" ? scope : notes}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (mappingField === "name") setText(value);
+                  else if (mappingField === "scope") setScope(value);
+                  else setNotes(value);
+                }}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sidebar-mapping-en">{t("language.en")}</Label>
+              <Input
+                id="sidebar-mapping-en"
+                value={
+                  mappingField === "name" ? textEn : mappingField === "scope" ? scopeEn : notesEn
+                }
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (mappingField === "name") setTextEn(value);
+                  else if (mappingField === "scope") setScopeEn(value);
+                  else setNotesEn(value);
+                }}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" onClick={() => setMappingField(null)}>
+              {t("sidebarNav.labelFields.translationDone")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+/** The language icon next to a name field; opens both languages' mapping. */
+function LanguageButton({ current, onOpen }: { current: "zh" | "en"; onOpen: () => void }) {
+  const { t } = useAppTranslation();
+  const title = t("sidebarNav.labelFields.editTranslation");
+  return (
+    <button
+      type="button"
+      aria-label={`${title} (${t(`language.${current}`)})`}
+      title={title}
+      onClick={(event) => {
+        event.preventDefault();
+        onOpen();
+      }}
+      className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-5 shrink-0 items-center justify-center rounded focus-visible:outline-2"
+    >
+      <Languages className="size-3.5" />
+    </button>
   );
 }
 

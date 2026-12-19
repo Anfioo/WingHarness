@@ -577,7 +577,11 @@
       "scope": "Summary",
       "notes": "Note",
       "nameHint": "Leave empty to keep the original name. Fill in either language; the other falls back to what you entered.",
-      "textHint": "Leave empty to keep the original text. Fill in either language; the other falls back to what you entered."
+      "textHint": "Leave empty to keep the original text. Fill in either language; the other falls back to what you entered.",
+      "editTranslation": "Edit translations",
+      "translationTitle": "Translations",
+      "translationHint": "Each row is saved in sidebar.json. Leave one blank to fall back to the other language.",
+      "translationDone": "Done"
     },
     "routes": {
       "project": {
