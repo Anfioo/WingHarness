@@ -4,6 +4,9 @@ import {
   type AppRouteGroup,
   type AppRouteIcon,
   type AppRouteId,
+  enSidebarNav,
+  zhSidebarNav,
+  sidebarNavLocale,
 } from "@/lib/app-routes";
 import { resolveIcon } from "@/lib/icon-set";
 import type {
@@ -13,40 +16,75 @@ import type {
   SidebarGroup,
   SidebarItem,
   SidebarLeafItem,
+  SidebarLocalizedText,
   SidebarPluginItem,
   SidebarRouteItem,
+  SidebarText,
 } from "@/commands";
 
-/** Group labels the sidebar starts with, before anything is rearranged. */
+/** Group ids the sidebar starts with, before anything is rearranged. */
+const DEFAULT_GROUP_IDS: AppRouteGroup[] = ["workspace", "ecosystem", "agents", "plugins"];
+
+/** Group labels the sidebar starts with, keyed by the same ids. */
 export const DEFAULT_GROUP_NAMES: Record<AppRouteGroup, string> = {
-  workspace: "工作台",
-  ecosystem: "高级生态",
-  agents: "Agent",
-  plugins: "插件",
+  workspace: zhSidebarNav.groupWorkspace,
+  ecosystem: zhSidebarNav.groupEcosystem,
+  agents: zhSidebarNav.groupAgents,
+  plugins: zhSidebarNav.groupPlugins,
   // The servers group exists only so `AppRoute.group` stays exhaustive: it is
-  // deliberately absent from GROUP_ORDER, so the entry lands in 「其他」.
-  servers: "服务器",
+  // deliberately absent from DEFAULT_GROUP_IDS, so the entry lands in 「其他」.
+  servers: zhSidebarNav.groupServers,
   // Same deal as `servers`: named here for type completeness, kept out of
-  // GROUP_ORDER so the FRP console lands in 「其他」.
-  frp: "FRP",
+  // DEFAULT_GROUP_IDS so the FRP console lands in 「其他」.
+  frp: zhSidebarNav.groupFrp,
   // Same deal again: the Markdown editor is listed in 「其他」.
-  mdEditor: "Markdown",
+  mdEditor: zhSidebarNav.groupMdEditor,
   // Same deal again: the task manager is listed in 「其他」.
-  taskManager: "任务管理器",
+  taskManager: zhSidebarNav.groupTaskManager,
   // Same deal again: the mail page is listed in 「其他」.
-  oneMail: "邮件",
-  moin: "下载",
+  oneMail: zhSidebarNav.groupOneMail,
+  moin: zhSidebarNav.groupMoin,
   // Same deal again: the environment page is listed in 「其他」.
-  mise: "环境管理",
+  mise: zhSidebarNav.groupMise,
   // Same deal again: the Codeg page is listed in 「其他」.
-  codeg: "Codeg",
+  codeg: zhSidebarNav.groupCodeg,
 };
 
-/** Name of the group that collects entries no group refers to. */
-export const OTHER_GROUP_NAME = "其他";
-
-/** Id of the computed group above; never written to the layout file. */
+/** Id of the computed 「其他」 group; never written to the layout file. */
 export const OTHER_GROUP_ID = "__other__";
+
+/**
+ * Picks one language's custom text, falling back to the other language and then
+ * to the legacy single string. Blank values are treated as unset so a user can
+ * switch back to the built-in wording by clearing both fields.
+ */
+export function localizedText(
+  value: SidebarLocalizedText | SidebarText | null | undefined,
+  language: string | undefined
+): string | null {
+  if (typeof value === "string") return value.trim() || null;
+  if (!value || typeof value !== "object") return null;
+  const lang = sidebarNavLocale(language);
+  const primary = value[lang]?.trim();
+  if (primary) return primary;
+  const other = value[lang === "zh" ? "en" : "zh"]?.trim();
+  return other || null;
+}
+
+/** Custom text wins; built-in defaults are translated for the active language. */
+function displayName(
+  custom: SidebarText | undefined,
+  fallback: string,
+  language: string | undefined
+): string {
+  const own = localizedText(custom, language);
+  if (own) return own;
+  const defaultGroup = DEFAULT_GROUP_IDS.find((id) => DEFAULT_GROUP_NAMES[id] === fallback);
+  if (!defaultGroup) return fallback;
+  const nav = sidebarNavLocale(language) === "zh" ? zhSidebarNav : enSidebarNav;
+  const key = `group${defaultGroup[0].toUpperCase()}${defaultGroup.slice(1)}` as keyof typeof nav;
+  return String(nav[key]);
+}
 
 /** Ids are stable per target, so writing the layout twice yields the same file. */
 export const routeItemId = (route: string) => `route:${route}`;
@@ -62,8 +100,6 @@ export const PLUGIN_FOCUS_PATH = "/plugin-focus";
 export const pluginTagline = (plugin: PluginView) =>
   plugin.version ? `${plugin.name} ${plugin.version}` : plugin.name;
 
-const GROUP_ORDER: AppRouteGroup[] = ["workspace", "ecosystem", "agents", "plugins"];
-
 /** A plugin earns a sidebar entry only when it can actually show a page. */
 export function sidebarReady(plugin: PluginView): boolean {
   return plugin.error === null && plugin.enabled && (plugin.ui?.length ?? 0) > 0;
@@ -77,7 +113,7 @@ export function sidebarReady(plugin: PluginView): boolean {
  * plugin is dragged into the sidebar, so a new install has nothing to guess.
  */
 export function buildDefaultConfig(routes: AppRoute[]): SidebarConfig {
-  const groups: SidebarGroup[] = GROUP_ORDER.map((group) => ({
+  const groups: SidebarGroup[] = DEFAULT_GROUP_IDS.map((group) => ({
     id: `group:${group}`,
     name: DEFAULT_GROUP_NAMES[group],
     items: routes
@@ -92,6 +128,7 @@ export function buildDefaultConfig(routes: AppRoute[]): SidebarConfig {
   return { version: 1, groups };
 }
 
+/** Names the built-in groups in the requested language, without saving them. */
 /** One entry the sidebar can draw, with everything it needs already resolved. */
 export type ResolvedLeaf = {
   kind: "route" | "plugin" | "link";
@@ -168,12 +205,26 @@ export function placedLinkIds(config: SidebarConfig): Set<string> {
  */
 export function routeOverride(
   config: SidebarConfig | null,
-  routeId: string
-): SidebarRouteItem | null {
+  routeId: string,
+  language?: string,
+  defaults?: { scope?: string; notes?: string }
+): {
+  label: string | null;
+  scope: string | null;
+  notes: string | null;
+  item: SidebarRouteItem;
+} | null {
   if (!config) return null;
 
   for (const leaf of placedLeaves(config)) {
-    if (leaf.kind === "route" && leaf.route === routeId) return leaf;
+    if (leaf.kind === "route" && leaf.route === routeId) {
+      return {
+        label: localizedText(leaf.labelI18n ?? leaf.label, language),
+        scope: localizedText(leaf.scopeI18n ?? leaf.scope, language) ?? defaults?.scope ?? null,
+        notes: localizedText(leaf.notesI18n ?? leaf.notes, language) ?? defaults?.notes ?? null,
+        item: leaf,
+      };
+    }
   }
   return null;
 }
@@ -181,12 +232,26 @@ export function routeOverride(
 /** The layout entry for a plugin's page, holding the same overrides. */
 export function pluginOverride(
   config: SidebarConfig | null,
-  pluginId: string
-): SidebarPluginItem | null {
+  pluginId: string,
+  language?: string,
+  defaults?: { scope?: string; notes?: string }
+): {
+  label: string | null;
+  scope: string | null;
+  notes: string | null;
+  item: SidebarPluginItem;
+} | null {
   if (!config) return null;
 
   for (const leaf of placedLeaves(config)) {
-    if (leaf.kind === "plugin" && leaf.plugin === pluginId) return leaf;
+    if (leaf.kind === "plugin" && leaf.plugin === pluginId) {
+      return {
+        label: localizedText(leaf.labelI18n ?? leaf.label, language),
+        scope: localizedText(leaf.scopeI18n ?? leaf.scope, language) ?? defaults?.scope ?? null,
+        notes: localizedText(leaf.notesI18n ?? leaf.notes, language) ?? defaults?.notes ?? null,
+        item: leaf,
+      };
+    }
   }
   return null;
 }
@@ -219,7 +284,8 @@ export function resolveSidebar(
   plugins: PluginView[],
   customIcons?: Map<string, AppRouteIcon>,
   /** Bookmark bodies; with none, every link entry is dangling and skipped. */
-  links: Link[] = []
+  links: Link[] = [],
+  language?: string
 ): ResolvedGroup[] {
   const routeById = new Map(routes.map((route) => [route.id, route]));
   const pluginById = new Map(plugins.map((plugin) => [plugin.id, plugin]));
@@ -233,7 +299,7 @@ export function resolveSidebar(
         kind: "route",
         id: item.id,
         ref: route.id,
-        label: item.label ?? route.navLabel,
+        label: localizedText(item.labelI18n ?? item.label, language) ?? route.navLabel,
         icon: resolveIcon(item.icon, customIcons) ?? route.icon,
         iconColor: item.iconColor ?? null,
         href: route.path,
@@ -250,7 +316,7 @@ export function resolveSidebar(
         kind: "link",
         id: item.id,
         ref: link.id,
-        label: item.label ?? (link.label || link.url),
+        label: localizedText(item.labelI18n ?? item.label, language) ?? (link.label || link.url),
         icon: resolveIcon(item.icon, customIcons) ?? Globe,
         iconColor: item.iconColor ?? null,
         href: "/browser",
@@ -264,7 +330,7 @@ export function resolveSidebar(
       kind: "plugin",
       id: item.id,
       ref: plugin.id,
-      label: item.label ?? plugin.name,
+      label: localizedText(item.labelI18n ?? item.label, language) ?? plugin.name,
       icon: resolveIcon(item.icon, customIcons) ?? Package,
       iconColor: item.iconColor ?? null,
       href: `${PLUGIN_FOCUS_PATH}?id=${encodeURIComponent(plugin.id)}`,
@@ -287,7 +353,7 @@ export function resolveSidebar(
     return {
       kind: "parent",
       id: item.id,
-      name: item.name,
+      name: localizedText(item.nameI18n, language) ?? item.name,
       icon: resolveIcon(item.icon, customIcons) ?? defaultChild.icon,
       iconColor: item.iconColor ?? null,
       defaultChildId: defaultChild.id,
@@ -298,7 +364,7 @@ export function resolveSidebar(
   const groups: ResolvedGroup[] = config.groups
     .map((group) => ({
       id: group.id,
-      name: group.name,
+      name: displayName(group.nameI18n, group.name, language),
       items: group.items.map(resolveItem).filter((item): item is ResolvedItem => item !== null),
     }))
     .filter((group) => group.items.length > 0);
@@ -318,7 +384,11 @@ export function resolveSidebar(
     });
   }
   if (other.length > 0) {
-    groups.push({ id: OTHER_GROUP_ID, name: OTHER_GROUP_NAME, items: other });
+    groups.push({
+      id: OTHER_GROUP_ID,
+      name: sidebarNavLocale(language) === "zh" ? zhSidebarNav.groupOther : enSidebarNav.groupOther,
+      items: other,
+    });
   }
 
   return groups;

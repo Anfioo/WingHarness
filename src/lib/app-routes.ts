@@ -27,10 +27,19 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
-import type { TFunction } from "i18next";
 import type { ComponentType, CSSProperties } from "react";
 import { CcSwitchLogo } from "@/components/icons/cc-switch-logo";
 import { DEV_BUILD } from "@/lib/dev-flag";
+import en from "@/i18n/locales/en.json";
+import zh from "@/i18n/locales/zh.json";
+
+export const enSidebarNav = en.sidebarNav;
+export const zhSidebarNav = zh.sidebarNav;
+
+export type SidebarNavLocale = "en" | "zh";
+
+export const sidebarNavLocale = (language: string | undefined): SidebarNavLocale =>
+  language?.toLowerCase().startsWith("zh") ? "zh" : "en";
 
 export type AppRouteGroup =
   | "workspace"
@@ -485,25 +494,26 @@ export function getAppRouteByPath(pathname: string) {
   return routeTable.find((route) => route.path === pathname) ?? appRoutes[0];
 }
 
-/** Localize built-in defaults before applying any user-defined sidebar labels. */
-export function localizeRoute(route: AppRoute, t: TFunction): AppRoute {
-  if (route.id === "plugins") {
-    return {
-      ...route,
-      navLabel: t("plugins.title"),
-      title: t("pluginPanel.title"),
-      scope: t("pluginPanel.scope"),
-      description: t("pluginPanel.description"),
-    };
-  }
-  if (route.id === "codegDev") {
-    return {
-      ...route,
-      navLabel: t("codeg.settings.devTitle"),
-      title: t("codeg.settings.devTitle"),
-      scope: t("codeg.page.devScope"),
-      description: t("codeg.settings.devDescription"),
-    };
-  }
-  return route;
+/**
+ * Localize built-in defaults before applying any user-defined sidebar labels.
+ *
+ * The strings come from the two locale files, so every built-in route can be
+ * translated without carrying a second set of literals here.
+ */
+export function localizeRoute(route: AppRoute, language?: string): AppRoute {
+  // A custom layout may name a route id with no table entry; keep its wording.
+  const nav = (sidebarNavLocale(language) === "zh" ? zhSidebarNav : enSidebarNav).routes as Record<
+    string,
+    { navLabel: string; title: string; scope: string; description: string; items: string[] }
+  >;
+  const translation = nav[route.id];
+  if (!translation) return route;
+  return {
+    ...route,
+    navLabel: translation.navLabel,
+    title: translation.title,
+    scope: translation.scope,
+    description: translation.description,
+    items: translation.items,
+  };
 }

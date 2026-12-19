@@ -120,8 +120,8 @@ declared hidden and shown by the preview's space agent.
 
 1. Create `src/pages/<name>/index.tsx` and render it inside `<AppShell>`
 2. Add a `pageMap` entry in `src/main.tsx`
-3. Add an `appRoutes` row in `src/lib/app-routes.ts` (id, path, icon, and the
-   labels — they are literal strings in that file, not i18n keys)
+3. Add an `appRoutes` row in `src/lib/app-routes.ts` (id, path and icon) and its
+   `sidebarNav.routes.<id>` strings in both locale files
 
 ### A Tauri command
 
@@ -156,7 +156,7 @@ repository yet.
 
 | Guide                                                              | What it covers                                                                                                                                                         |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [AI_CONFIG.md](./docs/features/AI_CONFIG.md)                       | AI config sync: a git repository of skills, MCP servers and agents, with scan, secret check, two-commit publish, install and pull                                                                                            |
+| [AI_CONFIG.md](./docs/features/AI_CONFIG.md)                       | AI config sync: a git repository of skills, MCP servers and agents, with scan, secret check, two-commit publish, install and pull                                      |
 | [API_CLIENT.md](./docs/features/API_CLIENT.md)                     | Postman-like REST client driven by an OpenAPI or Swagger document                                                                                                      |
 | [ARCHIVE.md](./docs/features/ARCHIVE.md)                           | Task queue, nested and in-place extraction, six compression formats, Explorer context menu and open-with integration                                                   |
 | [AUTOSTART.md](./docs/features/AUTOSTART.md)                       | Startup section: sign-in registration, the administrator task, module startup order, and the known limits                                                              |

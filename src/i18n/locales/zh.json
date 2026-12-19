@@ -559,6 +559,245 @@
     "cancelled": "已取消移动。",
     "dropped": "已放下。"
   },
+  "sidebarNav": {
+    "groupWorkspace": "工作台",
+    "groupEcosystem": "高级生态",
+    "groupAgents": "Agent",
+    "groupPlugins": "插件",
+    "groupServers": "服务器",
+    "groupFrp": "FRP",
+    "groupMdEditor": "Markdown",
+    "groupTaskManager": "任务管理器",
+    "groupOneMail": "邮件",
+    "groupMoin": "下载",
+    "groupMise": "环境管理",
+    "groupCodeg": "Codeg",
+    "groupOther": "其他",
+    "labelFields": {
+      "name": "名称",
+      "scope": "摘要",
+      "notes": "备注",
+      "nameHint": "留空则使用原本的名称。两种语言只需填写其中一种，另一种会沿用已填写的内容。",
+      "textHint": "留空则沿用原本的文案。两种语言只需填写其中一种，另一种会沿用已填写的内容。"
+    },
+    "routes": {
+      "project": {
+        "navLabel": "项目",
+        "title": "项目",
+        "scope": "侧边栏页面 + 一窗口一项目",
+        "description": "打开本地项目：选择页列出打开与最近的项目，每个项目在自己的窗口里打开，重复打开只会聚焦已开的那个窗口。窗口里目录按需逐层加载，文件可直接查看与修改并写回磁盘。",
+        "items": ["打开 / 最近项目", "按需加载文件树", "标签页编辑器", "可拖拽面板"]
+      },
+      "svnWorkspace": {
+        "navLabel": "SVN 工作副本",
+        "title": "SVN 工作副本",
+        "scope": "侧边栏页面 + 一窗口一工作副本",
+        "description": "打开本地 SVN 工作副本：工作区状态筛选、按文件或目录部分提交、更新、检出、历史与 Diff、逐行 Blame，以及本地贮藏（含未跟踪文件）。这一页是侧边栏页面，列出打开与最近的工作副本；每个工作副本在自己的窗口里打开，重复打开只会聚焦已开的那个窗口。它直接调用本机的 svn 命令行。",
+        "items": ["打开 / 检出工作副本", "工作区状态与部分提交", "历史、Diff 与 Blame", "本地贮藏"]
+      },
+      "gitRepo": {
+        "navLabel": "Git 仓库",
+        "title": "Git 仓库",
+        "scope": "侧边栏页面 + 一窗口一仓库",
+        "description": "打开本地 Git 仓库：分支、提交图、工作区、Diff 与冲突解决。这一页是侧边栏页面，列出打开与最近的仓库；每个仓库在自己的窗口里打开，重复打开只会聚焦已开的那个窗口。",
+        "items": ["打开 / 克隆仓库", "分支与提交图", "工作区与 Diff", "冲突解决"]
+      },
+      "apiClient": {
+        "navLabel": "API 客户端",
+        "title": "API 客户端",
+        "scope": "侧边栏页面 + 一窗口一工作区",
+        "description": "导入 OpenAPI / Swagger 规范或从一个空工作区起步，在集合树、请求编辑器与响应查看三栏里收发 REST 请求。这一页是侧边栏页面，列出与最近使用的工作区；每个工作区在自己的窗口里打开，重复打开只会聚焦已开的那个窗口。",
+        "items": ["导入 OpenAPI / Swagger", "集合与请求树", "请求编辑与发送", "响应查看"]
+      },
+      "archive": {
+        "navLabel": "归档",
+        "title": "归档",
+        "scope": "本机归档",
+        "description": "解压与压缩本机归档：任务队列、嵌套解压、六种压缩格式，以及资源管理器右键与打开方式集成。",
+        "items": ["解压队列", "深度嵌套", "六种格式压缩", "资源管理器集成"]
+      },
+      "database": {
+        "navLabel": "数据库",
+        "title": "数据库",
+        "scope": "侧边栏页面 + 一窗口一数据源",
+        "description": "管理数据库数据源：SQLite、PostgreSQL、MySQL、SQL Server、ClickHouse 与 Oracle。这一页是侧边栏页面，列出数据源并试连；每个数据源在自己的窗口里打开 SQL 控制台、对象树与结果表格，重复打开只会聚焦已开的那个窗口。",
+        "items": ["数据源管理", "对象树", "SQL 控制台", "结果表格"]
+      },
+      "systools": {
+        "navLabel": "系统工具",
+        "title": "系统工具",
+        "scope": "Windows 系统工具 / 五个页签",
+        "description": "把 Windows 上常见的系统清理与维护集中到一页：卸载与残留、系统优化、磁盘分析、重复文件与大文件。每个页签独立扫描，扫描状态在切换页签时保留；也可以单独在新窗口打开，重复打开只会聚焦已开的那个窗口。",
+        "items": ["卸载与残留", "系统优化", "磁盘分析", "重复文件", "大文件"]
+      },
+      "browser": {
+        "navLabel": "浏览器",
+        "title": "浏览器",
+        "scope": "工具 / 浏览",
+        "description": "任意网址浏览与本地应用启动。",
+        "items": ["多标签", "收藏", "本地应用"]
+      },
+      "taskManager": {
+        "navLabel": "任务管理器",
+        "title": "任务管理器",
+        "scope": "侧栏单页 / 六个标签",
+        "description": "查看进程、CPU、内存、磁盘、网络与 GPU，管理服务、启动项与网络连接，并回看历史曲线；结束进程或调整优先级。",
+        "items": ["进程三视图", "性能图表", "服务", "启动项", "连接", "历史与后台监听"]
+      },
+      "oneMail": {
+        "navLabel": "邮件",
+        "title": "邮件",
+        "scope": "侧栏页面 / 账号 + 会话 + 对话",
+        "description": "按往来人聚合的邮箱：账号栏切换账号与文件夹，中间列出会话，右侧按话题展开收发记录。邮件只从服务器拉取到本机数据目录，正文进入视口后再取，HTML 正文净化后显示并默认阻断远程图片。",
+        "items": [
+          "账号与文件夹同步",
+          "按往来人聚合的会话",
+          "Markdown 写信与发件箱",
+          "FTS5 搜索与筛选"
+        ]
+      },
+      "mise": {
+        "navLabel": "环境管理",
+        "title": "环境管理",
+        "scope": "本机 mise 环境 / 工具 / 项目 / 配置",
+        "description": "查看本机 mise 运行时、已安装工具与版本、项目级版本覆盖，并编辑全局与项目 mise 配置。",
+        "items": ["工具版本与远端版本", "项目覆盖扫描", "全局与项目 TOML", "操作历史"]
+      },
+      "servers": {
+        "navLabel": "服务器管理",
+        "title": "服务器管理",
+        "scope": "SSH 终端 / XFTP 双栏",
+        "description": "管理 SSH 服务器档案：在唯一的服务器管理窗口里为每台服务器打开一个标签，标签内提供交互式终端与 XFTP 双栏文件管理。凭据保存在本机加密保险库中，列表只显示是否已保存，首次连接需要确认主机密钥指纹。",
+        "items": ["服务器档案", "交互式终端", "本地 / 远程双栏文件管理", "传输队列"]
+      },
+      "frp": {
+        "navLabel": "FRP 控制台",
+        "title": "FRP 控制台",
+        "scope": "frpc 进程 / 隧道",
+        "description": "管理 frpc 服务器档案、隧道与运行时：每个档案一个进程，生成并校验 frpc.toml，实时回显连接状态、延迟与日志。只需选择本机已有的 frpc，不需要联网下载。",
+        "items": ["概览", "服务器", "隧道", "日志", "运行时"]
+      },
+      "privateRegistry": {
+        "navLabel": "私有源仓库",
+        "title": "私有源仓库",
+        "scope": "尚未开放 / 后端示例",
+        "description": "私有源仓库尚未开放，本页仅有两个 Rust 后端能力示例，不管理仓库、认证或包索引。",
+        "items": ["尚未开放", "问候示例", "进度示例"]
+      },
+      "localTerminal": {
+        "navLabel": "终端",
+        "title": "终端",
+        "scope": "本地 PTY / cmd.exe",
+        "description": "在应用内打开一个本地命令行（Windows cmd），直接执行交互式命令。",
+        "items": ["本地命令行", "交互式输入", "实时输出"]
+      },
+      "scoop": {
+        "navLabel": "Scoop",
+        "title": "Scoop",
+        "scope": "本机 / Windows 包管理",
+        "description": "安装并使用 Scoop：安装目录、SCOOP / SCOOP_GLOBAL 环境变量与下载代理都在这一页设置。安装完成后可以查看版本、已装软件与桶，按名称搜索并安装新软件，并在「托盘菜单」tab 里决定托盘二级菜单显示哪些 Scoop 应用、以什么顺序显示；每次操作都会显示实际执行的命令、代理和终端输出。",
+        "items": ["一键安装", "目录与代理", "已装软件与桶", "搜索并安装", "托盘菜单排序"]
+      },
+      "clash": {
+        "navLabel": "Clash 规则引擎",
+        "title": "Clash 规则引擎",
+        "scope": "Prism 编译 / mihomo 核心",
+        "description": "用 Prism 把源配置和若干规则补丁编译成 mihomo 实际加载的配置：左侧管理 .prism.yaml 补丁，右侧编辑源配置，预览或应用后写入 run/config.yaml；应用时若核心在运行会通过 external-controller 热重载。核心二进制由用户自己放进数据目录的 clash 文件夹。",
+        "items": ["源配置与规则补丁", "预览与执行明细", "应用与热重载", "核心启动与校验"]
+      },
+      "plugins": {
+        "navLabel": "插件",
+        "title": "插件面板",
+        "scope": "插件页面 / 应用内嵌",
+        "description": "把插件自己打开的页面直接嵌进应用，每个声明的 ui 地址对应一个页签。已运行时直接显示；未运行时点「启动」启动，打开页签不会自行拉起进程。放到侧栏的插件不在此页重复显示。",
+        "items": ["插件页签", "手动启动与停止", "刷新与独立窗口"]
+      },
+      "mcpHub": {
+        "navLabel": "MCP Hub",
+        "title": "MCP Hub",
+        "scope": "Agent / MCP 网关",
+        "description": "把本地/远程 MCP server 聚合成一个端点，统一开关、日志与 token。",
+        "items": ["Server 管理", "工具开关", "调用日志", "Token"]
+      },
+      "ccSwitch": {
+        "navLabel": "CC Switch",
+        "title": "CC Switch",
+        "scope": "Agent / 供应商切换",
+        "description": "管理 Claude Code、Codex、Gemini、OpenCode 等 AI 编程 CLI 的供应商，一键切换路由并写入对应配置文件。应用开关与版本检测在「设置 - 应用配置」里。",
+        "items": ["供应商管理", "一键切换", "配置文件写入"]
+      },
+      "aiConfig": {
+        "navLabel": "AI 配置同步",
+        "title": "AI 配置同步",
+        "scope": "全局资产仓库 / 安装同步",
+        "description": "把本机的 skill、MCP server 与 agent 收进一个 git 仓库：初始化或克隆仓库、扫描归一化、检查后按「先元数据后资产」发布并推送；也可以按选择集安装到各 AI 工具的全局目录，并按计划跟随远端更新。",
+        "items": ["全局仓库与资产列表", "本机扫描与两段发布", "检查报告", "安装选择集与定时同步"]
+      },
+      "claudeChat": {
+        "navLabel": "Claude 对话",
+        "title": "Claude 对话",
+        "scope": "Agent / 本地 Claude CLI",
+        "description": "直接和本机安装的 Claude Code CLI 对话：消息以流式逐字返回，多条消息之间保留上下文，工作目录取最近打开的项目。",
+        "items": ["流式对话", "多轮上下文", "模型选择"]
+      },
+      "claudeHistory": {
+        "navLabel": "Claude 历史",
+        "title": "Claude 历史",
+        "scope": "Agent / 本地会话历史",
+        "description": "把 Claude Code 存在本机 .claude/projects 里的会话读出来按项目浏览：消息逐条展开成节点，中间的工具调用可以省略；整段会话能克隆成新会话，也能在某条回复处分支出一条新对话。只读浏览，不发起对话。",
+        "items": ["按项目浏览", "节点视图", "克隆会话", "回复处分支"]
+      },
+      "claudeWorkflow": {
+        "navLabel": "Claude 工作流",
+        "title": "Claude 工作流",
+        "scope": "Agent / 会话分叉关系",
+        "description": "把一段会话和从它派生出来的那些画成一张关系图：左栏按项目列出有派生关系的会话，选中后画布上每轮对话是一个节点（我的提问 + Claude 在那一轮的最后一条回复）。分叉出的会话与来源共用分叉点之前的节点，克隆则是单独一条线，克隆下再分叉就挂在克隆那条线上。这里只画关系，关系存在数据目录里，消息本身仍从本机的会话文件读取。",
+        "items": ["按项目选会话", "画布浏览", "分叉合并", "克隆独立成线"]
+      },
+      "notes": {
+        "navLabel": "笔记",
+        "title": "笔记",
+        "scope": "本地 Markdown 笔记",
+        "description": "把每条会议、任务或想法记成一个 Markdown 文件，左侧文件树、标签页编辑器与可拖拽面板构成的完整编辑体验，内容直接落盘到数据目录的 notes 文件夹。",
+        "items": ["文件树", "标签页编辑器", "可拖拽面板"]
+      },
+      "filePreview": {
+        "navLabel": "文件预览",
+        "title": "文件预览",
+        "scope": "所选项目 / 只读预览",
+        "description": "只读预览所选项目里的文件：Word、Excel、PPT、PDF、图片、压缩包、音视频与常见文本格式都在这里解析，左侧文件树按需展开，内容不写回磁盘。项目在页面顶部选择。",
+        "items": ["按需加载文件树", "Office / PDF / 图片", "压缩包与音视频"]
+      },
+      "mdEditor": {
+        "navLabel": "Markdown 编辑器",
+        "title": "Markdown 编辑器",
+        "scope": "文档 / 预览 / 导出",
+        "description": "打开与编辑本地 Markdown 文档：多标签页、可筛选层级的大纲，阅读 / 源码 / 分屏三种视图，以及导出 HTML、长图与 PDF。文档本身留在原位置，设置、最近文件与会话收在数据目录的 md-editor 文件夹里。",
+        "items": ["标签页", "大纲", "阅读", "源码", "分屏", "导出"]
+      },
+      "moin": {
+        "navLabel": "下载",
+        "title": "下载",
+        "scope": "HTTP/HTTPS 下载 / 队列 / 分类",
+        "description": "管理 HTTP/HTTPS 下载队列、进度与下载设置。",
+        "items": ["多连接分段下载", "队列与续传", "分类规则", "浏览器扩展"]
+      },
+      "codeg": {
+        "navLabel": "Codeg",
+        "title": "Codeg",
+        "scope": "嵌入 Codeg / 安装版",
+        "description": "把 Codeg 作为一个独立窗口嵌进应用：服务由应用自己启动与托管，页面是原生 webview，不是 iframe。codeg-server 与它的静态站点从 Codeg 发布包下载，校验 sha256 后解压到数据目录下的 codeg-server 文件夹，有新版本可在「设置 - Codeg」里更新。Codeg 内部切页（例如打开它自己的设置）会在页签栏多出一个页签，点回去就回到那个路由；同一个 Codeg 永远只有一个 webview。外观方向的明暗、配色预设与语言都跟随本应用，只单向同步。",
+        "items": ["下载与更新 codeg-server", "自动启动服务", "路由 → 页签", "外观与语言跟随"]
+      },
+      "codegDev": {
+        "navLabel": "Codeg 开发",
+        "title": "Codeg（开发）",
+        "scope": "嵌入 Codeg / 开发模式",
+        "description": "同一个 Codeg 页面，跑的是本机 Codeg 检出里自己编译的 codeg-server 与 next 导出的静态站点：改完 Codeg 代码不用等发布，重启服务就是新版本。仓库、静态导出与可执行文件的路径在「设置 - Codeg（开发）」里配置，端口与数据目录与安装版共用。打包构建里这一页与它的设置分区都不存在。",
+        "items": ["指向本地检出", "自编译 codeg-server", "路由 → 页签", "仅开发构建"]
+      }
+    }
+  },
   "sidebarManager": {
     "title": "侧边栏管理",
     "description": "分组是侧边栏最外层的一栏；分组内是一级菜单，一级菜单可以是页面，也可以带二级菜单。",
@@ -575,8 +814,6 @@
     "addParent": "新建父级菜单",
     "edit": "编辑",
     "editTitle": "编辑菜单",
-    "name": "名称",
-    "nameDefault": "留空则使用原本的名称。",
     "icon": "图标",
     "iconDefault": "默认图标",
     "iconSearch": "搜索图标",
@@ -590,9 +827,6 @@
     "iconColor": "颜色",
     "iconColorDefault": "使用默认颜色",
     "iconColorHint": "自定义 SVG 和品牌图标自带颜色，无法改色。",
-    "scope": "摘要",
-    "notes": "备注",
-    "pageDefaultHint": "留空则沿用原本的文案。",
     "deleteParent": "拆开父级菜单",
     "emptyParent": "把条目拖到这里成为二级菜单。",
     "defaultChild": "默认",

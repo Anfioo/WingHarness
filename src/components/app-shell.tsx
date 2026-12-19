@@ -79,7 +79,7 @@ function SidebarToggle() {
 }
 
 function AppShellFrame({ children }: AppShellProps) {
-  const { t } = useAppTranslation();
+  const { t, language } = useAppTranslation();
   const { pathname, search } = useRouter();
   const { config } = useSidebarStore();
   const { plugins } = usePluginsStore();
@@ -87,7 +87,7 @@ function AppShellFrame({ children }: AppShellProps) {
   const pluginPage = pathname === PLUGIN_FOCUS_PATH;
   const currentRoute = localizeRoute(
     pluginPage ? getAppRoute("plugins") : getAppRouteByPath(pathname),
-    t
+    language
   );
 
   const keepPages = config?.cachePages ?? false;
@@ -114,13 +114,13 @@ function AppShellFrame({ children }: AppShellProps) {
   // The sidebar manager can rename a page and rewrite its header, so the header
   // shows the layout entry's overrides on top of the page's own wording.
   const override = pluginPage
-    ? pluginOverride(config, pluginId ?? "")
-    : routeOverride(config, currentRoute.id);
+    ? pluginOverride(config, pluginId ?? "", language, { scope: own.scope, notes: own.notes })
+    : routeOverride(config, currentRoute.id, language, { scope: own.scope, notes: own.notes });
   const pageTitle = override?.label ?? own.title;
   const pageScope = override?.scope ?? own.scope;
   const pageNotes = override?.notes ?? own.notes;
-  const PageIcon = resolveIcon(override?.icon, customIcons) ?? own.icon;
-  const pageIconColor = override?.iconColor ?? null;
+  const PageIcon = resolveIcon(override?.item.icon, customIcons) ?? own.icon;
+  const pageIconColor = override?.item.iconColor ?? null;
 
   // The Git picker is one of this window's pages, so a repository window asking
   // for it is answered here.

@@ -56,8 +56,8 @@ frame instead of the shared `AppShell`.
 1. `src/pages/<name>/index.tsx` — the default export, wrapped in `<AppShell>`
 2. Add the lazy entry to `pageMap` in `src/main.tsx`
 3. Add a row to `appRoutes` in `src/lib/app-routes.ts` (id, path, icon, and the
-   `title` / `navLabel` / `description` / `scope` / `items` strings — these are
-   literal strings in that file, not i18n keys)
+   `title` / `navLabel` / `description` / `scope` / `items` strings), then put
+   those strings under `sidebarNav.routes.<id>` in both locale files
 
 ### Adding a window
 
@@ -149,8 +149,9 @@ function MyComponent() {
 - **Languages**: English (en), Chinese (zh)
 - **Files**: `i18n/locales/{en,zh}.json` — the two must stay key-for-key
   identical, and no key may exist without a caller
-- **Route strings** are the `title`, `navLabel` and `description` fields of the
-  `appRoutes` row, and the sidebar and the header both read them from there, so
+- **Route strings** are the `title`, `navLabel`, `description`, `scope` and
+  `items` fields under `sidebarNav.routes.<id>` in both locale files. The
+  sidebar and the header localize the same `appRoutes` row at render time, so
   the two can never disagree
 - See [docs/I18N.md](../docs/I18N.md)
 

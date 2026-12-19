@@ -20,6 +20,25 @@ const DIR_NAME: &str = "sidebar";
 const FILE_NAME: &str = "sidebar.json";
 const VERSION: u32 = 1;
 
+/// A custom label in one language. A missing language falls back to the other.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SidebarTexts {
+    #[serde(default)]
+    pub zh: Option<String>,
+    #[serde(default)]
+    pub en: Option<String>,
+}
+
+/// A saved label may still be the original single string; both shapes are
+/// accepted so layouts written before the language switch keep working.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum LocalizedText {
+    Text(String),
+    Languages(SidebarTexts),
+}
+
 /// Distinguishes the temp files of two saves racing each other: a fixed name
 /// would let one rename the other's half-written file into place.
 static WRITE_SEQ: AtomicU32 = AtomicU32::new(0);
@@ -48,6 +67,9 @@ pub struct SidebarGroup {
     pub id: String,
     #[serde(default)]
     pub name: String,
+    /// Custom group name in each language, layered over the legacy `name`.
+    #[serde(default)]
+    pub name_i18n: Option<SidebarTexts>,
     #[serde(default)]
     pub items: Vec<SidebarItem>,
 }
@@ -66,7 +88,9 @@ pub enum SidebarItem {
         id: String,
         route: String,
         #[serde(default)]
-        label: Option<String>,
+        label: Option<LocalizedText>,
+        #[serde(default, rename = "labelI18n")]
+        label_i18n: Option<SidebarTexts>,
         #[serde(default)]
         icon: Option<String>,
         /// CSS colour for the icon; the theme's own colour when unset.
@@ -74,17 +98,23 @@ pub enum SidebarItem {
         icon_color: Option<String>,
         /// The page header's subtitle.
         #[serde(default)]
-        scope: Option<String>,
+        scope: Option<LocalizedText>,
+        #[serde(default, rename = "scopeI18n")]
+        scope_i18n: Option<SidebarTexts>,
         /// The text shown by the page header's question mark.
         #[serde(default)]
-        notes: Option<String>,
+        notes: Option<LocalizedText>,
+        #[serde(default, rename = "notesI18n")]
+        notes_i18n: Option<SidebarTexts>,
     },
     /// A plugin's page, referenced by the plugin's id.
     Plugin {
         id: String,
         plugin: String,
         #[serde(default)]
-        label: Option<String>,
+        label: Option<LocalizedText>,
+        #[serde(default, rename = "labelI18n")]
+        label_i18n: Option<SidebarTexts>,
         #[serde(default)]
         icon: Option<String>,
         /// CSS colour for the icon; the theme's own colour when unset.
@@ -92,10 +122,14 @@ pub enum SidebarItem {
         icon_color: Option<String>,
         /// The page header's subtitle.
         #[serde(default)]
-        scope: Option<String>,
+        scope: Option<LocalizedText>,
+        #[serde(default, rename = "scopeI18n")]
+        scope_i18n: Option<SidebarTexts>,
         /// The text shown by the page header's question mark.
         #[serde(default)]
-        notes: Option<String>,
+        notes: Option<LocalizedText>,
+        #[serde(default, rename = "notesI18n")]
+        notes_i18n: Option<SidebarTexts>,
     },
     /// A bookmark entry, referenced by its id in `links.json`.
     ///
@@ -107,7 +141,9 @@ pub enum SidebarItem {
         id: String,
         link: String,
         #[serde(default)]
-        label: Option<String>,
+        label: Option<LocalizedText>,
+        #[serde(default, rename = "labelI18n")]
+        label_i18n: Option<SidebarTexts>,
         #[serde(default)]
         icon: Option<String>,
         /// CSS colour for the icon; the theme's own colour when unset.
@@ -119,6 +155,8 @@ pub enum SidebarItem {
     Parent {
         id: String,
         name: String,
+        #[serde(default, rename = "nameI18n")]
+        name_i18n: Option<SidebarTexts>,
         #[serde(default)]
         icon: Option<String>,
         /// CSS colour for the icon; the theme's own colour when unset.
@@ -204,6 +242,7 @@ fn validate(config: &SidebarConfig) -> Result<(), String> {
         if group.name.trim().is_empty() {
             return Err("A sidebar group has no name.".to_string());
         }
+        validate_localized_texts(&group.id, [("name", group.name_i18n.as_ref())])?;
         if !ids.insert(group.id.as_str()) {
             return Err(format!("Duplicate sidebar id: {}", group.id));
         }
@@ -217,15 +256,23 @@ fn validate(config: &SidebarConfig) -> Result<(), String> {
 }
 
 fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Result<(), String> {
+    let legacy = |text: Option<&'a LocalizedText>| match text {
+        Some(LocalizedText::Text(value)) => Some(value.as_str()),
+        _ => None,
+    };
+    let localized = |text: Option<&'a SidebarTexts>| text;
     let id = match item {
         SidebarItem::Route {
             id,
             route,
             label,
+            label_i18n,
             icon,
             icon_color,
             scope,
+            scope_i18n,
             notes,
+            notes_i18n,
         } => {
             if route.trim().is_empty() {
                 return Err(format!("Sidebar entry {id} names no route."));
@@ -233,11 +280,19 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             validate_texts(
                 id,
                 [
-                    ("name", label.as_deref()),
+                    ("name", legacy(label.as_ref())),
                     ("icon", icon.as_deref()),
                     ("colour", icon_color.as_deref()),
-                    ("summary", scope.as_deref()),
-                    ("note", notes.as_deref()),
+                    ("summary", legacy(scope.as_ref())),
+                    ("note", legacy(notes.as_ref())),
+                ],
+            )?;
+            validate_localized_texts(
+                id,
+                [
+                    ("name", localized(label_i18n.as_ref())),
+                    ("summary", localized(scope_i18n.as_ref())),
+                    ("note", localized(notes_i18n.as_ref())),
                 ],
             )?;
             id
@@ -246,10 +301,13 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             id,
             plugin,
             label,
+            label_i18n,
             icon,
             icon_color,
             scope,
+            scope_i18n,
             notes,
+            notes_i18n,
         } => {
             if plugin.trim().is_empty() {
                 return Err(format!("Sidebar entry {id} names no plugin."));
@@ -257,11 +315,19 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             validate_texts(
                 id,
                 [
-                    ("name", label.as_deref()),
+                    ("name", legacy(label.as_ref())),
                     ("icon", icon.as_deref()),
                     ("colour", icon_color.as_deref()),
-                    ("summary", scope.as_deref()),
-                    ("note", notes.as_deref()),
+                    ("summary", legacy(scope.as_ref())),
+                    ("note", legacy(notes.as_ref())),
+                ],
+            )?;
+            validate_localized_texts(
+                id,
+                [
+                    ("name", localized(label_i18n.as_ref())),
+                    ("summary", localized(scope_i18n.as_ref())),
+                    ("note", localized(notes_i18n.as_ref())),
                 ],
             )?;
             id
@@ -270,6 +336,7 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             id,
             link,
             label,
+            label_i18n,
             icon,
             icon_color,
         } => {
@@ -279,16 +346,18 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             validate_texts(
                 id,
                 [
-                    ("name", label.as_deref()),
+                    ("name", legacy(label.as_ref())),
                     ("icon", icon.as_deref()),
                     ("colour", icon_color.as_deref()),
                 ],
             )?;
+            validate_localized_texts(id, [("name", localized(label_i18n.as_ref()))])?;
             id
         }
         SidebarItem::Parent {
             id,
             name,
+            name_i18n,
             icon,
             icon_color,
             default_child,
@@ -301,6 +370,7 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
                 id,
                 [("icon", icon.as_deref()), ("colour", icon_color.as_deref())],
             )?;
+            validate_localized_texts(id, [("name", localized(name_i18n.as_ref()))])?;
 
             let mut child_ids: HashSet<&str> = HashSet::new();
             for child in children {
@@ -350,6 +420,22 @@ fn validate_texts<'v>(
     Ok(())
 }
 
+fn validate_localized_texts<'v>(
+    id: &str,
+    fields: impl IntoIterator<Item = (&'static str, Option<&'v SidebarTexts>)>,
+) -> Result<(), String> {
+    for (field, value) in fields {
+        if let Some(value) = value {
+            for text in [value.zh.as_deref(), value.en.as_deref()].into_iter().flatten() {
+                if text.trim().is_empty() {
+                    return Err(format!("Sidebar entry {id} has a blank {field}."));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 impl SidebarItem {
     fn id(&self) -> &str {
         match self {
@@ -372,6 +458,7 @@ mod tests {
             groups: vec![SidebarGroup {
                 id: "group:workspace".to_string(),
                 name: "Workspace".to_string(),
+                name_i18n: None,
                 items,
             }],
         }
@@ -382,10 +469,13 @@ mod tests {
             id: "route:overview".to_string(),
             route: "overview".to_string(),
             label: None,
+            label_i18n: None,
             icon: icon.map(str::to_string),
             icon_color: icon_color.map(str::to_string),
             scope: None,
+            scope_i18n: None,
             notes: None,
+            notes_i18n: None,
         }
     }
 
@@ -426,7 +516,8 @@ mod tests {
         let config = config_with(vec![SidebarItem::Link {
             id: "link:l_8f3a1c".to_string(),
             link: "l_8f3a1c".to_string(),
-            label: Some("Example".to_string()),
+            label: Some(LocalizedText::Text("Example".to_string())),
+            label_i18n: None,
             icon: None,
             icon_color: None,
         }]);
@@ -439,7 +530,7 @@ mod tests {
         match &parsed.groups[0].items[0] {
             SidebarItem::Link { link, label, .. } => {
                 assert_eq!(link, "l_8f3a1c");
-                assert_eq!(label.as_deref(), Some("Example"));
+                assert!(matches!(label, Some(LocalizedText::Text(value)) if value == "Example"));
             }
             other => panic!("unexpected item: {other:?}"),
         }
@@ -451,6 +542,7 @@ mod tests {
             id: "link:".to_string(),
             link: "  ".to_string(),
             label: None,
+            label_i18n: None,
             icon: None,
             icon_color: None,
         }]);
@@ -459,6 +551,48 @@ mod tests {
 
     /// A layout written before bookmarks existed carries no `link` entry and
     /// must still parse — the version stays 1 on purpose.
+    #[test]
+    fn bilingual_labels_round_trip_and_blank_values_are_rejected() {
+        let config = config_with(vec![SidebarItem::Route {
+            id: "route:notes".to_string(),
+            route: "notes".to_string(),
+            label: None,
+            label_i18n: Some(SidebarTexts {
+                zh: Some("中文名".to_string()),
+                en: None,
+            }),
+            icon: None,
+            icon_color: None,
+            scope: Some(LocalizedText::Languages(SidebarTexts {
+                zh: None,
+                en: Some("English summary".to_string()),
+            })),
+            scope_i18n: None,
+            notes: None,
+            notes_i18n: None,
+        }]);
+        assert!(validate(&config).is_ok());
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(json.contains("\"labelI18n\":{\"zh\":\"中文名\",\"en\":null}"), "{json}");
+
+        let blank = config_with(vec![SidebarItem::Route {
+            id: "route:notes".to_string(),
+            route: "notes".to_string(),
+            label: None,
+            label_i18n: Some(SidebarTexts {
+                zh: Some("   ".to_string()),
+                en: None,
+            }),
+            icon: None,
+            icon_color: None,
+            scope: None,
+            scope_i18n: None,
+            notes: None,
+            notes_i18n: None,
+        }]);
+        assert!(validate(&blank).is_err());
+    }
+
     #[test]
     fn a_layout_without_links_still_parses() {
         let json = r#"{

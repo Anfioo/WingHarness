@@ -65,7 +65,7 @@ function isPlainLeftClick(event: ReactMouseEvent<HTMLAnchorElement>) {
 }
 
 export function AppSidebar({ activePath, fallbackLabel }: AppSidebarProps) {
-  const { t } = useAppTranslation();
+  const { t, language } = useAppTranslation();
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
   const compact = !isMobile && state === "collapsed";
   const { search } = useRouter();
@@ -82,13 +82,14 @@ export function AppSidebar({ activePath, fallbackLabel }: AppSidebarProps) {
       config
         ? resolveSidebar(
             config,
-            appRoutes.map((route) => localizeRoute(route, t)),
+            appRoutes.map((route) => localizeRoute(route, language)),
             plugins,
             customIcons,
-            links
+            links,
+            language
           )
         : [],
-    [config, plugins, customIcons, links, t]
+    [config, plugins, customIcons, links, language]
   );
 
   const isLeafActive = (leaf: ResolvedLeaf) => {

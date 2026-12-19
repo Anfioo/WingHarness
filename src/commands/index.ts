@@ -244,9 +244,11 @@ export type {
   SidebarGroup,
   SidebarItem,
   SidebarLeafItem,
+  SidebarLocalizedText,
   SidebarParentItem,
   SidebarPluginItem,
   SidebarRouteItem,
+  SidebarText,
 } from "./services/sidebar/types";
 export {
   browseDirectory as ccsBrowseDirectory,
