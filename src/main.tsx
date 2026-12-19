@@ -5,7 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import React, { lazy, Suspense, useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
-import "./i18n";
+import { initI18n } from "./i18n";
 import { listen } from "@tauri-apps/api/event";
 import { AppShell } from "./components/app-shell";
 import { navigateApp, RouterProvider, useRouter } from "./lib/router";
@@ -263,6 +263,8 @@ function RoutedApp() {
 // with; a failure only logs, because the defaults are still usable.
 void applyRestoredUiSettings()
   .catch((error) => console.error("Failed to apply restored UI settings:", error))
+  .then(() => initI18n())
+  .catch((error) => console.error("Failed to initialize translations:", error))
   .finally(() => {
     ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
       <React.StrictMode>

@@ -35,6 +35,7 @@ import {
   GitFork,
   Globe,
   GripVertical,
+  Languages,
   Layers,
   Package,
   Pencil,
@@ -42,7 +43,14 @@ import {
   Trash2,
 } from "lucide-react";
 import { SidebarFeedback } from "@/components/sidebar-feedback";
-import type { Link, PluginView, SidebarConfig, SidebarItem, SidebarLeafItem } from "@/commands";
+import type {
+  Link,
+  PluginView,
+  SidebarConfig,
+  SidebarItem,
+  SidebarLeafItem,
+  SidebarText,
+} from "@/commands";
 import { IconPicker } from "@/components/icon-picker";
 import { TitleBar } from "@/components/title-bar";
 import { WindowFrame } from "@/components/window-frame";
@@ -58,6 +66,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,9 +81,24 @@ import { useCustomIcons } from "@/hooks/use-custom-icons";
 import { usePluginsStore } from "@/hooks/use-plugins-store";
 import { useSidebarStore } from "@/hooks/use-sidebar-store";
 import { useBrowserLinks } from "@/hooks/use-browser-links";
-import { appRoutes, localizeRoute, type AppRoute, type AppRouteIcon } from "@/lib/app-routes";
+import {
+  DEFAULT_LANGUAGE_PAIR,
+  LANGUAGES,
+  languageNativeName,
+  normalizeLanguage,
+  type LanguageCode,
+} from "@/i18n/languages";
+import {
+  appRoutes,
+  localizeRoute,
+  sidebarNavFor,
+  type AppRoute,
+  type AppRouteIcon,
+} from "@/lib/app-routes";
 import { resolveIcon } from "@/lib/icon-set";
 import {
+  ensureLocalizedDefaults,
+  localizedText,
   placedIds,
   placedLinkIds,
   pluginItemId,
@@ -338,27 +368,29 @@ function insertLeaf(
   return normalizeDefaults(config);
 }
 
-function labelOf(item: SidebarItem, catalog: Catalog): string {
-  if (item.kind === "parent") return item.name;
+function labelOf(item: SidebarItem, catalog: Catalog, language?: string): string {
+  if (item.kind === "parent") return localizedText(item.name, language) ?? item.id;
+  const label = localizedText(item.label, language);
   if (item.kind === "route") {
-    return item.label ?? catalog.routes.get(item.route)?.navLabel ?? item.route;
+    return label ?? catalog.routes.get(item.route)?.navLabel ?? item.route;
   }
   if (item.kind === "link") {
     const link = catalog.links.get(item.link);
-    return item.label ?? link?.label ?? link?.url ?? item.link;
+    return label ?? link?.label ?? link?.url ?? item.link;
   }
-  return item.label ?? catalog.plugins.get(item.plugin)?.name ?? item.plugin;
+  return label ?? catalog.plugins.get(item.plugin)?.name ?? item.plugin;
 }
 
 /**
  * The wording a leaf falls back to, which the dialog shows as placeholders: the
- * page's own name and header lines, or a plugin's manifest.
+ * page's own name and header lines in the requested language, or a plugin's
+ * manifest.
  */
-function leafDefaults(item: SidebarItem | null, catalog: Catalog) {
+function leafDefaults(item: SidebarItem | null, catalog: Catalog, language: string) {
   if (!item || item.kind === "parent") return { name: "", scope: "", notes: "" };
 
   if (item.kind === "route") {
-    const route = catalog.routes.get(item.route);
+    const route = sidebarNavFor(language).routes[item.route];
     return {
       name: route?.navLabel ?? "",
       scope: route?.scope ?? "",
@@ -477,13 +509,16 @@ function ManagerBody({
   onDragging: (active: boolean) => void;
   onEditing: (active: boolean) => void;
 }) {
-  const { t } = useAppTranslation();
+  const { t, language } = useAppTranslation();
   const { plugins: packages } = usePluginsStore();
   const { byName: customIcons } = useCustomIcons();
   const { links } = useBrowserLinks();
   const { save } = useSidebarStore();
 
-  const routes = useMemo(() => appRoutes.map((route) => localizeRoute(route, t)), [t]);
+  const routes = useMemo(
+    () => appRoutes.map((route) => localizeRoute(route, language)),
+    [language]
+  );
   const catalog = useMemo<Catalog>(
     () => ({
       routes: new Map(routes.map((route) => [route.id, route])),
@@ -512,11 +547,29 @@ function ManagerBody({
   );
 
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState<SidebarText>({});
   const [icon, setIcon] = useState<string | null>(null);
   const [iconColor, setIconColor] = useState<string | null>(null);
-  const [scope, setScope] = useState("");
-  const [notes, setNotes] = useState("");
+  const [scope, setScope] = useState<SidebarText>({});
+  const [notes, setNotes] = useState<SidebarText>({});
+  // The main input always shows the current app language; the icon beside it
+  // opens a dialog with the configured language pair written to sidebar.json.
+  const currentLang = normalizeLanguage(language);
+  const [mappingField, setMappingField] = useState<"name" | "scope" | "notes" | null>(null);
+  const pair = useMemo<[LanguageCode, LanguageCode]>(() => {
+    const stored = config.languagePair;
+    if (!stored || stored.length !== 2) return DEFAULT_LANGUAGE_PAIR;
+    return [normalizeLanguage(stored[0]), normalizeLanguage(stored[1])];
+  }, [config.languagePair]);
+  const nameValue = text[currentLang] ?? "";
+  const scopeValue = scope[currentLang] ?? "";
+  const notesValue = notes[currentLang] ?? "";
+  const setNameValue = (value: string) =>
+    setText((current) => ({ ...current, [currentLang]: value }));
+  const setScopeValue = (value: string) =>
+    setScope((current) => ({ ...current, [currentLang]: value }));
+  const setNotesValue = (value: string) =>
+    setNotes((current) => ({ ...current, [currentLang]: value }));
   const [drag, setDrag] = useState<DragState>({ kind: null, preview: null });
   const cacheId = useId();
   useEffect(() => {
@@ -539,6 +592,9 @@ function ManagerBody({
       if (locked.current) return false;
       const next = mutate(structuredClone(config));
       if (!next) return false;
+      // Missing language values fall back to the built-in wording, so a cleared
+      // field restores that language's default instead of blanking the row.
+      ensureLocalizedDefaults(next);
       const previous = document.activeElement;
       locked.current = true;
       setStatus("saving");
@@ -564,6 +620,24 @@ function ManagerBody({
     },
     [config, save]
   );
+  /** Switches which language one side of the translation dialog edits. */
+  const setPairLanguage = (slot: 0 | 1, code: LanguageCode) => {
+    const [first, second] = pair;
+    // Picking the other side's language swaps the pair instead of showing the
+    // same language twice.
+    const next: [LanguageCode, LanguageCode] =
+      slot === 0
+        ? code === second
+          ? [code, first]
+          : [code, second]
+        : code === first
+          ? [second, code]
+          : [first, code];
+    void commit((current) => {
+      current.languagePair = next;
+      return current;
+    });
+  };
   const feedback = (retryable = false) =>
     status ? (
       <div
@@ -682,40 +756,48 @@ function ManagerBody({
     }
   };
 
+  const resetFields = () => {
+    setText({});
+    setScope({});
+    setNotes({});
+  };
+
   const openNewGroup = () => {
-    setText("");
+    resetFields();
     setIcon(null);
     setIconColor(null);
     openDraft({ mode: "newGroup" });
   };
 
   const openNewParent = (groupId: string) => {
-    setText("");
+    resetFields();
     setIcon(null);
     setIconColor(null);
     openDraft({ mode: "newParent", groupId });
   };
 
-  const openRenameGroup = (id: string, name: string) => {
-    setText(name);
-    openDraft({ mode: "renameGroup", id, name });
+  const openRenameGroup = (id: string) => {
+    const group = config.groups.find((item) => item.id === id);
+    if (!group) return;
+    resetFields();
+    setText({ ...group.name });
+    openDraft({ mode: "renameGroup", id, name: localizedText(group.name, language) ?? group.id });
   };
 
   /** Any entry or parent: the dialog edits its name, icon, and header text. */
   const openEditItem = (id: string) => {
     const item = findItem(config, id);
     if (!item) return;
+    resetFields();
 
-    // A field opens blank when nothing is saved, so the page's own wording stays
-    // live: it shows as the placeholder, and an untouched field keeps it.
-    setText(item.kind === "parent" ? item.name : (item.label ?? ""));
+    setText(item.kind === "parent" ? { ...item.name } : { ...(item.label ?? {}) });
     setIcon(item.icon ?? null);
     setIconColor(item.iconColor ?? null);
-    // Bookmark entries have no header text until W2 gives them a branch; the
-    // dialog opens their name only.
+    // Bookmark entries carry only a name; route and plugin entries also edit
+    // the page header's two lines.
     const hasHeader = item.kind === "route" || item.kind === "plugin";
-    setScope(hasHeader ? (item.scope ?? "") : "");
-    setNotes(hasHeader ? (item.notes ?? "") : "");
+    setScope(hasHeader ? { ...(item.scope ?? {}) } : {});
+    setNotes(hasHeader ? { ...(item.notes ?? {}) } : {});
     openDraft({ mode: "editItem", id, parent: item.kind === "parent" });
   };
 
@@ -739,25 +821,33 @@ function ManagerBody({
       return;
     }
 
-    const name = text.trim();
+    const cleanMap = (map: SidebarText): SidebarText | null => {
+      const entries = Object.entries(map)
+        .map(([code, value]) => [code, value.trim()] as const)
+        .filter(([, value]) => value.length > 0);
+      return entries.length > 0 ? Object.fromEntries(entries) : null;
+    };
+    const nameMap = cleanMap(text);
+    const scopeMap = cleanMap(scope);
+    const notesMap = cleanMap(notes);
 
     const saved = await commit((current) => {
       if (draft.mode === "newGroup") {
-        if (!name) return null;
-        current.groups.push({ id: newId("group"), name, items: [] });
+        if (!nameMap) return null;
+        current.groups.push({ id: newId("group"), name: nameMap, items: [] });
       } else if (draft.mode === "renameGroup") {
-        if (!name) return null;
+        if (!nameMap) return null;
         const group = current.groups.find((item) => item.id === draft.id);
         if (!group) return null;
-        group.name = name;
+        group.name = nameMap;
       } else if (draft.mode === "newParent") {
-        if (!name) return null;
+        if (!nameMap) return null;
         const group = current.groups.find((item) => item.id === draft.groupId);
         if (!group) return null;
         group.items.push({
           kind: "parent",
           id: newId("parent"),
-          name,
+          name: nameMap,
           icon: null,
           iconColor: null,
           defaultChild: null,
@@ -768,16 +858,16 @@ function ManagerBody({
         if (!item) return null;
 
         if (item.kind === "parent") {
-          if (!name) return null;
-          item.name = name;
+          if (!nameMap) return null;
+          item.name = nameMap;
         } else if (item.kind === "link") {
-          // Bookmark entries only carry a label until W2 adds their defaults.
-          item.label = name || null;
+          item.label = nameMap;
         } else {
-          // An empty field is "no override", not a blank row or header line.
-          item.label = name || null;
-          item.scope = scope.trim() || null;
-          item.notes = notes.trim() || null;
+          // An empty map is "no override"; ensureLocalizedDefaults then restores
+          // the built-in wording for every language.
+          item.label = nameMap;
+          item.scope = scopeMap;
+          item.notes = notesMap;
         }
         item.icon = icon;
         item.iconColor = iconColor;
@@ -823,10 +913,11 @@ function ManagerBody({
   };
   const editedItem = draft?.mode === "editItem" ? findItem(config, draft.id) : null;
   const iconFallback = editedItem ? defaultIcon(editedItem, catalog) : Package;
-  const defaults = leafDefaults(editedItem, catalog);
+  const defaults = leafDefaults(editedItem, catalog, currentLang);
   // A parent needs a name; a leaf's name is an override and may be cleared.
   const requiresName =
     draft !== null && draft.mode !== "deleteGroup" && (draft.mode !== "editItem" || draft.parent);
+  const hasName = Object.values(text).some((value) => value.trim().length > 0);
 
   const preview = drag.preview;
   const describeTarget = () => {
@@ -843,7 +934,8 @@ function ManagerBody({
     const parent = box?.startsWith("parent:")
       ? findParent(config, box.slice("parent:".length))
       : null;
-    const name = group?.name ?? parent?.name;
+    const name =
+      localizedText(group?.name, language) ?? localizedText(parent?.name, language) ?? null;
     if (!name) return t("shell.dragKeys");
     const n = groupId ? config.groups.findIndex((g) => g.id === groupId) + 1 : preview.insertAt + 1;
     return t("shell.position", { name, n });
@@ -929,9 +1021,13 @@ function ManagerBody({
                     key={group.id}
                     group={group}
                     catalog={catalog}
-                    onRename={(name) => openRenameGroup(group.id, name)}
+                    onRename={() => openRenameGroup(group.id)}
                     onDelete={() =>
-                      openDraft({ mode: "deleteGroup", id: group.id, name: group.name })
+                      openDraft({
+                        mode: "deleteGroup",
+                        id: group.id,
+                        name: localizedText(group.name, language) ?? group.id,
+                      })
                     }
                     onAddParent={() => openNewParent(group.id)}
                     onEdit={openEditItem}
@@ -997,6 +1093,7 @@ function ManagerBody({
           if (!open && !locked.current) {
             setStatus(null);
             setDraft(null);
+            setMappingField(null);
           }
         }}
       >
@@ -1028,17 +1125,20 @@ function ManagerBody({
                 className="min-h-0 space-y-3 overflow-y-auto p-1 [@media(max-height:22rem)]:shrink-0"
               >
                 <div className="space-y-1.5">
-                  <Label htmlFor="sidebar-entry-name">{t("sidebarManager.name")}</Label>
+                  <Label htmlFor="sidebar-entry-name" className="flex items-center gap-1.5">
+                    {t("sidebarNav.labelFields.name")}
+                    <LanguageButton current={currentLang} onOpen={() => setMappingField("name")} />
+                  </Label>
                   <Input
                     id="sidebar-entry-name"
                     autoFocus
-                    value={text}
-                    onChange={(event) => setText(event.target.value)}
+                    value={nameValue}
+                    onChange={(event) => setNameValue(event.target.value)}
                     placeholder={defaults.name || t("sidebarManager.namePlaceholder")}
                   />
                   {draft?.mode === "editItem" && !draft.parent && (
                     <p className="text-muted-foreground text-xs">
-                      {t("sidebarManager.nameDefault")}
+                      {t("sidebarNav.labelFields.nameHint")}
                     </p>
                   )}
                 </div>
@@ -1061,26 +1161,38 @@ function ManagerBody({
                 {draft?.mode === "editItem" && !draft.parent && editedItem?.kind !== "link" && (
                   <>
                     <div className="space-y-1.5">
-                      <Label htmlFor="sidebar-entry-scope">{t("sidebarManager.scope")}</Label>
+                      <Label htmlFor="sidebar-entry-scope" className="flex items-center gap-1.5">
+                        {t("sidebarNav.labelFields.scope")}
+                        <LanguageButton
+                          current={currentLang}
+                          onOpen={() => setMappingField("scope")}
+                        />
+                      </Label>
                       <Input
                         id="sidebar-entry-scope"
-                        value={scope}
-                        onChange={(event) => setScope(event.target.value)}
+                        value={scopeValue}
+                        onChange={(event) => setScopeValue(event.target.value)}
                         placeholder={defaults.scope}
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="sidebar-entry-notes">{t("sidebarManager.notes")}</Label>
+                      <Label htmlFor="sidebar-entry-notes" className="flex items-center gap-1.5">
+                        {t("sidebarNav.labelFields.notes")}
+                        <LanguageButton
+                          current={currentLang}
+                          onOpen={() => setMappingField("notes")}
+                        />
+                      </Label>
                       <Textarea
                         id="sidebar-entry-notes"
                         rows={5}
-                        value={notes}
-                        onChange={(event) => setNotes(event.target.value)}
+                        value={notesValue}
+                        onChange={(event) => setNotesValue(event.target.value)}
                         placeholder={defaults.notes}
                       />
                       <p className="text-muted-foreground text-xs">
-                        {t("sidebarManager.pageDefaultHint")}
+                        {t("sidebarNav.labelFields.textHint")}
                       </p>
                     </div>
                   </>
@@ -1108,7 +1220,7 @@ function ManagerBody({
               ) : (
                 <Button
                   type="submit"
-                  disabled={busy || (requiresName && text.trim().length === 0)}
+                  disabled={busy || (requiresName && !hasName)}
                   className="min-w-24"
                 >
                   {busy ? t("shell.saving") : t("sidebarManager.save")}
@@ -1118,7 +1230,106 @@ function ManagerBody({
           </form>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={mappingField !== null} onOpenChange={(open) => !open && setMappingField(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {t("sidebarNav.labelFields.translationTitle")}
+              {mappingField && (
+                <span className="text-muted-foreground ml-2 text-sm font-normal">
+                  {t(`sidebarNav.labelFields.${mappingField}`)}
+                </span>
+              )}
+            </DialogTitle>
+            <DialogDescription>{t("sidebarNav.labelFields.translationHint")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {([0, 1] as const).map((slot) => {
+              const code = pair[slot];
+              const map = mappingField === "name" ? text : mappingField === "scope" ? scope : notes;
+              const slotDefaults = leafDefaults(editedItem, catalog, code);
+              const placeholder =
+                mappingField === "name"
+                  ? slotDefaults.name
+                  : mappingField === "scope"
+                    ? slotDefaults.scope
+                    : slotDefaults.notes;
+              const update = (value: string) => {
+                if (mappingField === "name") setText((current) => ({ ...current, [code]: value }));
+                else if (mappingField === "scope")
+                  setScope((current) => ({ ...current, [code]: value }));
+                else setNotes((current) => ({ ...current, [code]: value }));
+              };
+              return (
+                <div key={slot} className="space-y-1.5">
+                  <Select
+                    value={code}
+                    onValueChange={(value) => setPairLanguage(slot, normalizeLanguage(value))}
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      className="w-full"
+                      aria-label={t("settings.appearance.language")}
+                    >
+                      <SelectValue>{languageNativeName(code)}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LANGUAGES.map((language) => (
+                        <SelectItem key={language.code} value={language.code}>
+                          {language.nativeName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {mappingField === "notes" ? (
+                    <Textarea
+                      rows={3}
+                      value={map[code] ?? ""}
+                      onChange={(event) => update(event.target.value)}
+                      placeholder={placeholder}
+                      aria-label={languageNativeName(code)}
+                    />
+                  ) : (
+                    <Input
+                      value={map[code] ?? ""}
+                      onChange={(event) => update(event.target.value)}
+                      placeholder={placeholder}
+                      aria-label={languageNativeName(code)}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <DialogFooter>
+            <Button type="button" onClick={() => setMappingField(null)}>
+              {t("sidebarNav.labelFields.translationDone")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+/** The language icon next to a name field; opens the configured pair's mapping. */
+function LanguageButton({ current, onOpen }: { current: LanguageCode; onOpen: () => void }) {
+  const { t } = useAppTranslation();
+  const title = t("sidebarNav.labelFields.editTranslation");
+  return (
+    <button
+      type="button"
+      aria-label={`${title} (${languageNativeName(current)})`}
+      title={title}
+      onClick={(event) => {
+        event.preventDefault();
+        onOpen();
+      }}
+      className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-5 shrink-0 items-center justify-center rounded focus-visible:outline-2"
+    >
+      <Languages className="size-3.5" />
+    </button>
   );
 }
 
@@ -1194,14 +1405,14 @@ function GroupCard({
 }: {
   group: SidebarConfig["groups"][number];
   catalog: Catalog;
-  onRename: (name: string) => void;
+  onRename: () => void;
   onDelete: () => void;
   onAddParent: () => void;
   onEdit: (id: string) => void;
   onRemoveParent: (id: string) => void;
   onDefaultChild: (parentId: string, childId: string) => void;
 }) {
-  const { t } = useAppTranslation();
+  const { t, language } = useAppTranslation();
   const { setNodeRef, transform, transition, attributes, listeners, isDragging } = useSortable({
     id: sortGroupId(group.id),
   });
@@ -1243,16 +1454,22 @@ function GroupCard({
           className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded focus-visible:outline-2 active:cursor-grabbing"
           aria-label={t("shell.action", {
             action: t("sidebarManager.dragGroup"),
-            name: group.name,
+            name: localizedText(group.name, language) ?? group.id,
           })}
-          title={t("shell.action", { action: t("sidebarManager.dragGroup"), name: group.name })}
+          title={t("shell.action", {
+            action: t("sidebarManager.dragGroup"),
+            name: localizedText(group.name, language) ?? group.id,
+          })}
           {...attributes}
           {...listeners}
         >
           <GripVertical className="size-3.5" />
         </button>
-        <span title={group.name} className="truncate text-sm font-medium">
-          {group.name}
+        <span
+          title={localizedText(group.name, language) ?? group.id}
+          className="truncate text-sm font-medium"
+        >
+          {localizedText(group.name, language) ?? group.id}
         </span>
         <span className="bg-secondary text-secondary-foreground rounded-full px-1.5 text-xs">
           {group.items.length}
@@ -1264,10 +1481,13 @@ function GroupCard({
             size="icon-xs"
             aria-label={t("shell.action", {
               action: t("sidebarManager.renameGroup"),
-              name: group.name,
+              name: localizedText(group.name, language) ?? group.id,
             })}
-            title={t("shell.action", { action: t("sidebarManager.renameGroup"), name: group.name })}
-            onClick={() => onRename(group.name)}
+            title={t("shell.action", {
+              action: t("sidebarManager.renameGroup"),
+              name: localizedText(group.name, language) ?? group.id,
+            })}
+            onClick={() => onRename()}
           >
             <Pencil />
           </Button>
@@ -1277,9 +1497,12 @@ function GroupCard({
             size="icon-xs"
             aria-label={t("shell.action", {
               action: t("sidebarManager.deleteGroup"),
-              name: group.name,
+              name: localizedText(group.name, language) ?? group.id,
             })}
-            title={t("shell.action", { action: t("sidebarManager.deleteGroup"), name: group.name })}
+            title={t("shell.action", {
+              action: t("sidebarManager.deleteGroup"),
+              name: localizedText(group.name, language) ?? group.id,
+            })}
             onClick={onDelete}
           >
             <Trash2 />
@@ -1346,7 +1569,7 @@ function ParentCard({
   onDelete: () => void;
   onDefaultChild: (childId: string) => void;
 }) {
-  const { t } = useAppTranslation();
+  const { t, language } = useAppTranslation();
   const { setNodeRef, transform, transition, attributes, listeners, isDragging } = useSortable({
     id: sortItemId(parent.id),
   });
@@ -1382,9 +1605,12 @@ function ParentCard({
           className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded focus-visible:outline-2 active:cursor-grabbing"
           aria-label={t("shell.action", {
             action: t("sidebarManager.dragParent"),
-            name: parent.name,
+            name: localizedText(parent.name, language) ?? parent.id,
           })}
-          title={t("shell.action", { action: t("sidebarManager.dragParent"), name: parent.name })}
+          title={t("shell.action", {
+            action: t("sidebarManager.dragParent"),
+            name: localizedText(parent.name, language) ?? parent.id,
+          })}
           {...attributes}
           {...listeners}
         >
@@ -1394,16 +1620,26 @@ function ParentCard({
           className: "text-muted-foreground size-3.5 shrink-0",
           style: parent.iconColor ? { color: parent.iconColor } : undefined,
         })}
-        <span id={parentId} title={parent.name} className="truncate text-sm font-medium">
-          {parent.name}
+        <span
+          id={parentId}
+          title={localizedText(parent.name, language) ?? parent.id}
+          className="truncate text-sm font-medium"
+        >
+          {localizedText(parent.name, language) ?? parent.id}
         </span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={t("shell.action", { action: t("sidebarManager.edit"), name: parent.name })}
-            title={t("shell.action", { action: t("sidebarManager.edit"), name: parent.name })}
+            aria-label={t("shell.action", {
+              action: t("sidebarManager.edit"),
+              name: localizedText(parent.name, language) ?? parent.id,
+            })}
+            title={t("shell.action", {
+              action: t("sidebarManager.edit"),
+              name: localizedText(parent.name, language) ?? parent.id,
+            })}
             onClick={() => onEdit(parent.id)}
           >
             <Pencil />
@@ -1414,11 +1650,11 @@ function ParentCard({
             size="icon-xs"
             aria-label={t("shell.action", {
               action: t("sidebarManager.deleteParent"),
-              name: parent.name,
+              name: localizedText(parent.name, language) ?? parent.id,
             })}
             title={t("shell.action", {
               action: t("sidebarManager.deleteParent"),
-              name: parent.name,
+              name: localizedText(parent.name, language) ?? parent.id,
             })}
             onClick={onDelete}
           >
@@ -1484,7 +1720,7 @@ function ChildRow({
   catalog: Catalog;
   onEdit: () => void;
 }) {
-  const { t } = useAppTranslation();
+  const { t, language } = useAppTranslation();
   const radioId = useId();
   const { setNodeRef, transform, transition, attributes, listeners, isDragging } = useSortable({
     id: sortItemId(child.id),
@@ -1510,11 +1746,11 @@ function ChildRow({
         className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded focus-visible:outline-2 active:cursor-grabbing"
         aria-label={t("shell.action", {
           action: t("sidebarManager.dragEntry"),
-          name: labelOf(child, catalog),
+          name: labelOf(child, catalog, language),
         })}
         title={t("shell.action", {
           action: t("sidebarManager.dragEntry"),
-          name: labelOf(child, catalog),
+          name: labelOf(child, catalog, language),
         })}
         {...attributes}
         {...listeners}
@@ -1527,10 +1763,10 @@ function ChildRow({
       })}
       <span
         id={`${radioId}-name`}
-        title={labelOf(child, catalog)}
+        title={labelOf(child, catalog, language)}
         className={cn("truncate text-sm", selected && "font-medium")}
       >
-        {labelOf(child, catalog)}
+        {labelOf(child, catalog, language)}
       </span>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <RadioGroupItem
@@ -1552,11 +1788,11 @@ function ChildRow({
           size="icon-xs"
           aria-label={t("shell.action", {
             action: t("sidebarManager.edit"),
-            name: labelOf(child, catalog),
+            name: labelOf(child, catalog, language),
           })}
           title={t("shell.action", {
             action: t("sidebarManager.edit"),
-            name: labelOf(child, catalog),
+            name: labelOf(child, catalog, language),
           })}
           onClick={onEdit}
         >
@@ -1577,7 +1813,7 @@ function ItemRow({
   catalog: Catalog;
   onEdit: () => void;
 }) {
-  const { t } = useAppTranslation();
+  const { t, language } = useAppTranslation();
   const { setNodeRef, transform, transition, attributes, listeners, isDragging } = useSortable({
     id: sortItemId(item.id),
   });
@@ -1602,11 +1838,11 @@ function ItemRow({
         className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded focus-visible:outline-2 active:cursor-grabbing"
         aria-label={t("shell.action", {
           action: t("sidebarManager.dragEntry"),
-          name: labelOf(item, catalog),
+          name: labelOf(item, catalog, language),
         })}
         title={t("shell.action", {
           action: t("sidebarManager.dragEntry"),
-          name: labelOf(item, catalog),
+          name: labelOf(item, catalog, language),
         })}
         {...attributes}
         {...listeners}
@@ -1617,8 +1853,8 @@ function ItemRow({
         className: "text-muted-foreground size-3.5 shrink-0",
         style: item.iconColor ? { color: item.iconColor } : undefined,
       })}
-      <span title={labelOf(item, catalog)} className="truncate text-sm">
-        {labelOf(item, catalog)}
+      <span title={labelOf(item, catalog, language)} className="truncate text-sm">
+        {labelOf(item, catalog, language)}
       </span>
       <div className="ml-auto flex shrink-0 items-center">
         <Button
@@ -1627,11 +1863,11 @@ function ItemRow({
           size="icon-xs"
           aria-label={t("shell.action", {
             action: t("sidebarManager.edit"),
-            name: labelOf(item, catalog),
+            name: labelOf(item, catalog, language),
           })}
           title={t("shell.action", {
             action: t("sidebarManager.edit"),
-            name: labelOf(item, catalog),
+            name: labelOf(item, catalog, language),
           })}
           onClick={onEdit}
         >

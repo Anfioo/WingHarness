@@ -1,0 +1,411 @@
+{
+  "common": {
+    "actions": {
+      "create": "만들기",
+      "rename": "이름 바꾸기",
+      "delete": "삭제",
+      "save": "저장",
+      "cancel": "취소",
+      "confirm": "확인",
+      "search": "검색",
+      "refresh": "새로고침",
+      "close": "닫기",
+      "retry": "다시 시도",
+      "copy": "복사",
+      "copied": "복사됨",
+      "loading": "로딩 중…",
+      "empty": "아직 아무것도 없습니다",
+      "error": "오류",
+      "warning": "경고"
+    },
+    "labels": {
+      "request": "요청",
+      "response": "응답",
+      "collection": "컬렉션",
+      "folder": "폴더",
+      "workspace": "작업 공간",
+      "method": "메서드",
+      "url": "URL",
+      "headers": "헤더",
+      "params": "매개변수",
+      "body": "본문",
+      "auth": "인증",
+      "variables": "변수",
+      "none": "없음"
+    },
+    "validation": {
+      "methodRequired": "요청 메서드를 입력하세요",
+      "urlRequired": "URL을 입력하세요",
+      "urlInvalid": "유효한 http(s) URL을 입력하세요",
+      "urlUnresolved": "URL에 아직 해결되지 않은 변수가 있습니다",
+      "urlNeedsBase": "전체 URL을 입력하거나 먼저 기본 URL을 설정하세요",
+      "baseUrlInvalid": "기본 URL은 유효한 http(s) 주소여야 합니다"
+    }
+  },
+  "welcome": {
+    "header": {
+      "brand": "API 클라이언트",
+      "tagline": "스펙을 가져와 요청을 보내고 응답을 확인하세요."
+    },
+    "window": {
+      "title": "API 클라이언트",
+      "loading": "작업 공간 여는 중…"
+    },
+    "openFailed": {
+      "title": "작업 공간을 열 수 없습니다",
+      "description": "작업 공간이 삭제되었거나 이동되었을 수 있습니다. 목록으로 돌아가 다른 작업 공간을 선택하세요.",
+      "home": "작업 공간 목록 열기"
+    },
+    "list": {
+      "title": "작업 공간",
+      "loading": "작업 공간 로딩 중…",
+      "loadFailed": "작업 공간을 불러올 수 없습니다",
+      "refreshFailed": "작업 공간 목록을 새로고침할 수 없습니다.",
+      "searchLabel": "작업 공간 검색",
+      "searchPlaceholder": "작업 공간 검색",
+      "clearSearch": "검색 지우기",
+      "noMatch": "“{{query}}”와 일치하는 작업 공간이 없습니다."
+    },
+    "actions": {
+      "create": "새 작업 공간",
+      "import": "OpenAPI 가져오기"
+    },
+    "empty": {
+      "title": "아직 작업 공간이 없습니다",
+      "description": "OpenAPI / Swagger 스펙을 가져와 요청 모음을 만들거나, 빈 작업 공간에서 시작하여 요청을 직접 추가하세요."
+    },
+    "card": {
+      "requests_one": "요청 {{count}}개",
+      "requests_other": "요청 {{count}}개",
+      "alreadyOpen": "열림",
+      "menuAria": "{{name}} 작업",
+      "open": "새 창에서 열기",
+      "rename": "이름 바꾸기",
+      "remove": "삭제"
+    },
+    "delete": {
+      "title": "작업 공간 삭제",
+      "description": "“{{name}}”과 그 안의 모든 항목을 삭제할까요? 되돌릴 수 없습니다.",
+      "confirm": "삭제"
+    },
+    "nameDialog": {
+      "createTitle": "새 작업 공간",
+      "renameTitle": "작업 공간 이름 바꾸기",
+      "createDescription": "작업 공간의 이름을 입력하세요. 열린 후에 컬렉션과 요청을 추가할 수 있습니다.",
+      "renameDescription": "이 작업 공간의 새 이름을 입력하세요.",
+      "nameLabel": "이름",
+      "namePlaceholder": "작업 공간 이름",
+      "cancel": "취소",
+      "confirm": "확인"
+    },
+    "import": {
+      "title": "OpenAPI 가져오기",
+      "description": "파일이나 URL에서 OpenAPI / Swagger 스펙을 읽고 작업 공간을 만듭니다.",
+      "sourceFile": "파일에서",
+      "sourceUrl": "URL에서",
+      "pathLabel": "스펙 파일",
+      "pathPlaceholder": "OpenAPI / Swagger 파일 경로",
+      "urlLabel": "스펙 URL",
+      "urlPlaceholder": "https://example.com/openapi.json",
+      "nameLabel": "작업 공간 이름",
+      "namePlaceholder": "작업 공간 이름",
+      "browse": "찾아보기…",
+      "cancel": "취소",
+      "confirm": "가져오기",
+      "confirming": "읽는 중…",
+      "specFilter": "OpenAPI 스펙",
+      "defaultName": "가져온 스펙"
+    },
+    "guidance": {
+      "title": "아직 열린 항목이 없습니다",
+      "description": "작업 공간에는 컬렉션과 요청이 저장됩니다. 작업 공간 목록을 열어 하나를 만든 뒤 채워 넣으세요.",
+      "importTitle": "스펙 가져오기",
+      "importHint": "OpenAPI / Swagger 문서에서 시작하세요.",
+      "requestTitle": "요청 추가",
+      "requestHint": "컬렉션 안에서 요청을 직접 만드세요.",
+      "openList": "작업 공간 목록 열기"
+    },
+    "toast": {
+      "createFailed": "작업 공간을 만들 수 없습니다.",
+      "renameFailed": "작업 공간의 이름을 바꿀 수 없습니다.",
+      "deleteFailed": "작업 공간을 삭제할 수 없습니다.",
+      "deleted": "“{{name}}”을(를) 삭제했습니다.",
+      "importReady": "“{{name}}”을(를) 만들고 스펙 {{bytes}}바이트를 읽었습니다.",
+      "importFailed": "스펙을 읽을 수 없습니다."
+    }
+  },
+  "collection": {
+    "title": "컬렉션",
+    "newCollection": "새 컬렉션",
+    "searchLabel": "요청 검색",
+    "searchPlaceholder": "요청 검색",
+    "menu": {
+      "newRequest": "새 요청",
+      "newFolder": "새 폴더"
+    },
+    "defaults": {
+      "collection": "새 컬렉션",
+      "folder": "새 폴더",
+      "request": "새 요청"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "열린 작업 공간 없음",
+        "description": "컬렉션과 요청을 탐색하려면 작업 공간을 여세요."
+      },
+      "noCollections": {
+        "title": "아직 컬렉션이 없습니다",
+        "description": "컬렉션을 만들고 요청을 추가하거나 OpenAPI 스펙을 가져오세요."
+      },
+      "noMatch": {
+        "title": "일치하는 항목 없음",
+        "description": "이 작업 공간에 “{{query}}”와 일치하는 항목이 없습니다."
+      }
+    },
+    "nameDialog": {
+      "newCollectionTitle": "새 컬렉션",
+      "newFolderTitle": "새 폴더",
+      "renameTitle": "이름 바꾸기",
+      "newDescription": "이름을 입력하세요. 나중에 이름을 바꿀 수 있습니다.",
+      "renameDescription": "“{{name}}”의 새 이름을 입력하세요.",
+      "nameLabel": "이름",
+      "namePlaceholder": "이름",
+      "cancel": "취소",
+      "confirm": "확인"
+    },
+    "delete": {
+      "title": "삭제",
+      "nodeDescription": "“{{name}}”과 그 안의 모든 항목을 삭제할까요? 되돌릴 수 없습니다.",
+      "requestDescription": "“{{name}}”을(를) 삭제할까요? 되돌릴 수 없습니다.",
+      "cancel": "취소",
+      "confirm": "삭제"
+    },
+    "toast": {
+      "deleted": "“{{name}}”을(를) 삭제했습니다."
+    }
+  },
+  "request": {
+    "title": "요청",
+    "empty": {
+      "title": "선택한 요청 없음",
+      "description": "트리에서 요청을 선택하여 편집하고 보내세요."
+    },
+    "send": "보내기",
+    "sendShortcut": "보내기 (Ctrl+Enter)",
+    "cancelTarget": "{{method}} · {{name}} 취소",
+    "resolvedUrl": "전송 대상: {{url}}",
+    "urlMissing": "정의되지 않은 변수: {{names}}",
+    "urlPlaceholder": "https://api.example.com/v1/users",
+    "variables": {
+      "hint": "여기의 변수는 활성 환경의 변수보다 우선합니다. petId 같은 경로 매개변수에 사용하세요.",
+      "used": "이 요청에서 사용하는 변수",
+      "none": "이 요청은 변수를 사용하지 않습니다.",
+      "source": {
+        "request": "요청",
+        "environment": "환경",
+        "undefined": "정의되지 않음"
+      },
+      "addUndefined": "{{name}}을(를) 요청 변수로 추가"
+    },
+    "method": {
+      "label": "요청 메서드",
+      "search": "메서드 검색",
+      "custom": "“{{value}}” 사용",
+      "empty": "일치하는 메서드 없음"
+    },
+    "save": {
+      "dirty": "저장되지 않은 변경 사항",
+      "saving": "저장 중…",
+      "failed": "작업 공간을 저장할 수 없습니다."
+    },
+    "settings": {
+      "label": "요청 설정",
+      "timeout": "시간 제한 (ms)",
+      "timeoutPlaceholder": "30000",
+      "timeoutHint": "비워 두면 기본값인 30초를 사용합니다.",
+      "followRedirects": "리디렉션 따르기",
+      "followRedirectsHint": "끄면 3xx 응답을 그대로 반환합니다.",
+      "reset": "기본값으로 초기화"
+    },
+    "errors": {
+      "missingVariables": "다음 변수를 먼저 입력하세요: {{names}}"
+    },
+    "keyValue": {
+      "key": "키",
+      "value": "값",
+      "add": "행 추가",
+      "rowLabel": "{{column}}, {{row}}행",
+      "draftLabel": "새 행, {{column}}",
+      "empty": "아직 행이 없습니다",
+      "enable": "{{name}} 사용",
+      "remove": "{{name}} 제거"
+    },
+    "body": {
+      "label": "본문 유형",
+      "kind": {
+        "json": "JSON",
+        "form": "폼 (urlencoded)",
+        "multipart": "멀티파트",
+        "raw": "원시"
+      },
+      "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
+      "rawPlaceholder": "원시 요청 본문",
+      "contentType": "콘텐츠 유형",
+      "contentTypePlaceholder": "text/plain",
+      "keyPlaceholder": "필드",
+      "valuePlaceholder": "값",
+      "addField": "필드 추가",
+      "file": "파일 선택",
+      "fileHint": "먼저 필드 이름을 입력하세요",
+      "clearFile": "파일 지우기"
+    },
+    "auth": {
+      "label": "인증 유형",
+      "kind": {
+        "bearer": "Bearer 토큰",
+        "basic": "Basic 인증",
+        "apiKey": "API 키"
+      },
+      "token": "토큰",
+      "tokenPlaceholder": "토큰 붙여넣기",
+      "username": "사용자 이름",
+      "usernamePlaceholder": "사용자 이름",
+      "password": "비밀번호",
+      "passwordPlaceholder": "비밀번호",
+      "apiKeyName": "헤더 이름",
+      "apiKeyNamePlaceholder": "X-API-Key",
+      "apiKeyValue": "헤더 값",
+      "apiKeyValuePlaceholder": "키 값",
+      "apiKeyNote": "API 키는 요청 헤더로 전송됩니다.",
+      "warning": "여기에 입력한 값은 요청 JSON 안에 일반 텍스트로 저장됩니다. 공유 작업 공간에는 사용하지 마세요."
+    }
+  },
+  "response": {
+    "title": "응답",
+    "empty": {
+      "title": "아직 응답 없음",
+      "description": "요청을 보내면 서버의 응답이 여기에 표시됩니다."
+    },
+    "sending": {
+      "title": "요청 보내는 중…",
+      "originTitle": "{{method}} · {{name}} 보내는 중…",
+      "cancelTarget": "{{method}} · {{name}} 취소",
+      "description": "서버의 응답을 기다리는 중입니다."
+    },
+    "cancelled": {
+      "title": "요청 취소됨",
+      "description": "요청이 취소되어 응답을 받지 못했습니다."
+    },
+    "error": {
+      "title": "요청 실패",
+      "description": "요청을 완료할 수 없습니다."
+    },
+    "origin": {
+      "from": "{{method}} · {{name}}의 응답",
+      "environment": "환경: {{name}}",
+      "returnTo": "{{name}}(으)로 돌아가기",
+      "sendCurrent": "현재 요청 보내기"
+    },
+    "status": {
+      "label": "상태 코드",
+      "finalUrl": "최종 URL",
+      "truncated": "잘림",
+      "truncatedHint": "응답 본문이 크기 제한을 초과하여 잘렸습니다."
+    },
+    "tabs": {
+      "body": "본문",
+      "headers": "헤더",
+      "raw": "원시"
+    },
+    "copy": {
+      "body": "본문 복사",
+      "bodyTruncated": "받은 본문 복사 (잘림)",
+      "failed": "클립보드에 복사할 수 없습니다"
+    },
+    "body": {
+      "empty": "응답에 본문이 없습니다.",
+      "binary": {
+        "title": "바이너리 응답",
+        "description": "본문이 바이너리({{contentType}})여서 텍스트로 표시할 수 없습니다. 크기: {{size}}.",
+        "unknown": "알 수 없는 유형"
+      }
+    },
+    "headers": {
+      "name": "이름",
+      "value": "값",
+      "empty": "응답 헤더가 없습니다."
+    }
+  },
+  "environment": {
+    "label": "환경",
+    "baseUrl": "기본 URL",
+    "baseUrlPlaceholder": "https://api.example.com",
+    "baseUrlHint": "가져온 /pets처럼 상대 경로를 가진 요청은 이 기본 URL을 기준으로 전송됩니다.",
+    "manage": "환경 관리",
+    "title": "환경",
+    "description": "변수는 요청을 보내기 전에 요청의 자리 표시자를 치환합니다.",
+    "name": "환경 이름",
+    "variables": "변수",
+    "usage": "요청 {{count}}개에서 사용",
+    "unused": "어떤 요청에서도 사용되지 않음",
+    "empty": "아직 환경이 없습니다",
+    "active": "활성 환경",
+    "setActive": "현재 환경으로 설정",
+    "create": "새 환경",
+    "newName": "새 환경",
+    "delete": "환경 삭제",
+    "deleteHint": "이 변수 집합만 제거되며 요청은 작업 공간에 남아 있습니다."
+  },
+  "import": {
+    "title": "OpenAPI 가져오기",
+    "description": "파일이나 URL에서 OpenAPI 3.x 또는 Swagger 2.0 스펙을 읽어 요청 컬렉션으로 만듭니다.",
+    "source": {
+      "file": "파일에서",
+      "url": "URL에서"
+    },
+    "pathLabel": "스펙 파일",
+    "pathPlaceholder": "OpenAPI / Swagger 파일 경로",
+    "urlLabel": "스펙 URL",
+    "urlPlaceholder": "https://example.com/openapi.json",
+    "nameLabel": "작업 공간 이름",
+    "namePlaceholder": "작업 공간 이름",
+    "browse": "찾아보기…",
+    "specFilter": "OpenAPI 스펙",
+    "defaultName": "가져온 스펙",
+    "actions": {
+      "cancel": "취소",
+      "preview": "미리보기",
+      "reading": "읽는 중…",
+      "back": "뒤로",
+      "import": "가져오기",
+      "importing": "가져오는 중…"
+    },
+    "preview": {
+      "untitled": "가져온 API",
+      "folders_one": "폴더 {{count}}개",
+      "folders_other": "폴더 {{count}}개",
+      "requests_one": "요청 {{count}}개",
+      "requests_other": "요청 {{count}}개",
+      "endpoints": "포함된 엔드포인트",
+      "more_one": "+{{count}}개 더",
+      "more_other": "+{{count}}개 더",
+      "prefixLabel": "컬렉션 이름 접두사",
+      "prefixPlaceholder": "예: staging-",
+      "prefixHint": "가져온 컬렉션 이름 앞에 붙습니다.",
+      "baseUrlLabel": "기본 URL",
+      "baseUrlPlaceholder": "https://api.example.com",
+      "baseUrlHint": "작업 공간의 Default 환경에 저장됩니다. 비워 두면 나중에 설정하세요.",
+      "useBaseUrlVariable": "기본 URL 변수를 통해 요청 전송"
+    },
+    "warnings": {
+      "title_one": "참고 {{count}}개",
+      "title_other": "참고 {{count}}개"
+    },
+    "toast": {
+      "imported": "요청 {{count}}개를 “{{name}}”에 가져왔습니다.",
+      "readFailed": "스펙 파일이나 URL을 읽을 수 없습니다.",
+      "parseFailed": "스펙을 구문 분석할 수 없습니다. 유효한 OpenAPI 3.x 또는 Swagger 2.0 문서인지 확인하세요.",
+      "applyFailed": "가져온 내용을 작업 공간에 적용할 수 없습니다."
+    }
+  }
+}

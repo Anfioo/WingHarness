@@ -1,0 +1,758 @@
+{
+  "tabs": {
+    "processes": "處理程序",
+    "performance": "效能",
+    "services": "服務",
+    "startup": "啟動",
+    "connections": "連線",
+    "history": "歷程"
+  },
+  "actions": {
+    "refresh": "重新整理",
+    "settings": "設定",
+    "cancel": "取消",
+    "kill": "結束工作",
+    "killTree": "結束處理程序樹",
+    "priority": "優先順序",
+    "efficiencyOn": "開啟效率模式",
+    "efficiencyOff": "關閉效率模式",
+    "resume": "繼續"
+  },
+  "snapshot": {
+    "refreshing": "正在重新整理…"
+  },
+  "paused": {
+    "title": "即時取樣顯示已暫停",
+    "body": "在你繼續前數值會保持凍結；取樣仍會在背景持續進行。"
+  },
+  "trace": {
+    "now": "現在",
+    "ago": "{{seconds}} 秒前",
+    "missing": "沒有讀數",
+    "value": "{{label}} {{value}}"
+  },
+  "service": {
+    "label": "特殊權限服務",
+    "state": {
+      "notInstalled": "未安裝",
+      "stopped": "已停止",
+      "running": "執行中",
+      "startPending": "正在啟動",
+      "stopPending": "正在停止",
+      "unavailable": "無法使用",
+      "incompatible": "不相容",
+      "unknown": "未知"
+    },
+    "actions": {
+      "install": "安裝",
+      "uninstall": "解除安裝",
+      "update": "更新服務",
+      "recheck": "重新檢查"
+    },
+    "install": {
+      "title": "要安裝特殊權限服務嗎？",
+      "body": "安裝會要求 Windows 系統管理員權限 (UAC)。若取消提示，不會有任何變更。\n\n安裝後，此 Windows 帳戶可使用該服務結束任何使用者的處理程序（關鍵系統處理程序除外）、變更其優先順序與效率模式，並查看各處理程序的網路與磁碟流量。在此帳戶下執行的其他程式也能使用相同作業，因此請僅安裝在你自行使用的帳戶上。\n\n服務會隨 Windows 啟動。隨時可在此解除安裝。",
+      "action": "安裝"
+    },
+    "uninstall": {
+      "title": "要解除安裝特殊權限服務嗎？",
+      "body": "解除安裝會要求 Windows 系統管理員權限 (UAC)。若取消提示，服務會繼續執行。\n\n服務會被停止並移除。應用程式仍會繼續執行：對系統處理程序的動作會退回目前權限，而各處理程序的網路流量將無法取得。",
+      "action": "解除安裝"
+    }
+  },
+  "error": {
+    "not-found": "處理程序已結束或其 PID 已被重複使用。",
+    "invalid-input": "請求無效。",
+    "access-denied": "需要系統管理員權限或特殊權限服務。",
+    "service-unavailable": "特殊權限服務未安裝或未執行。",
+    "internal": "讀取系統資料時發生錯誤。"
+  },
+  "empty": {
+    "processes": "取樣開始後，處理程序資料會顯示在此。",
+    "performance": "取樣開始後，效能圖表會顯示在此。"
+  },
+  "settings": {
+    "title": "工作管理員設定",
+    "menuLabel": "工作管理員",
+    "description": "此頁面收集資料的頻率、連線中的最愛連接埠，以及選用的特殊權限服務。",
+    "save": "儲存",
+    "saveFailed": "無法儲存設定。",
+    "loadFailed": "無法讀取工作管理員設定。",
+    "retry": "重試",
+    "interval": {
+      "label": "取樣間隔",
+      "option": "{{ms}} ms",
+      "description": "收集新快照的頻率。間隔越短更新越快，但會消耗更多 CPU。",
+      "lifecycle": "僅在工作管理員頁面開啟時進行取樣。離開頁面即停止；再次開啟時會重新開始取樣。"
+    },
+    "background": {
+      "label": "背景監控",
+      "description": "在工作管理員頁面關閉時持續取樣並記錄歷程。系統匣功能表也可切換此項。",
+      "intervalLabel": "背景取樣間隔",
+      "intervalDescription": "頁面關閉時收集資料的頻率。",
+      "intervalOption": "{{seconds}} 秒"
+    },
+    "history": {
+      "title": "歷程儲存",
+      "usage": "已記錄的歷程",
+      "size": "磁碟上 {{size}}",
+      "first": "最舊的記錄：{{time}}",
+      "clear": "清除歷程",
+      "empty": "尚未記錄任何歷程。",
+      "clearTitle": "要清除已記錄的歷程嗎？",
+      "clearBody": "這會刪除過去七天內的每個已記錄影格。此操作無法復原。",
+      "clearAction": "清除",
+      "cleared": "歷程已清除。",
+      "clearFailed": "無法清除歷程。",
+      "loadFailed": "無法讀取歷程用量。"
+    },
+    "pinned": {
+      "title": "最愛連接埠",
+      "description": "在連線分頁的「最愛」下方顯示的本機連接埠。",
+      "add": "新增",
+      "addPlaceholder": "連接埠號碼",
+      "invalid": "請輸入 1 到 65535 之間的連接埠號碼。",
+      "duplicate": "該連接埠已在清單中。",
+      "full": "已達到 50 個最愛連接埠的上限。",
+      "empty": "尚無最愛連接埠。",
+      "reset": "重設為預設值",
+      "count": "{{count}}/{{max}}"
+    },
+    "service": {
+      "description": "安裝選用服務以操作系統處理程序並查看各處理程序的網路流量。"
+    }
+  },
+  "services": {
+    "title": "服務",
+    "filter": {
+      "all": "全部",
+      "running": "執行中",
+      "stopped": "已停止"
+    },
+    "search": {
+      "placeholder": "依名稱、描述或 PID 搜尋",
+      "aria": "搜尋服務",
+      "clear": "清除搜尋"
+    },
+    "column": {
+      "display": "服務",
+      "name": "服務名稱",
+      "pid": "PID",
+      "status": "狀態",
+      "startType": "啟動類型",
+      "description": "描述"
+    },
+    "state": {
+      "stopped": "已停止",
+      "startPending": "正在啟動",
+      "stopPending": "正在停止",
+      "running": "執行中",
+      "continuePending": "正在繼續",
+      "pausePending": "正在暫停",
+      "paused": "已暫停"
+    },
+    "startType": {
+      "boot": "開機",
+      "system": "系統",
+      "auto": "自動",
+      "autoDelayed": "自動（延遲啟動）",
+      "manual": "手動",
+      "disabled": "已停用"
+    },
+    "actions": {
+      "start": "啟動",
+      "stop": "停止",
+      "restart": "重新啟動",
+      "openConsole": "開啟服務",
+      "refresh": "重新整理"
+    },
+    "menu": {
+      "startType": "啟動類型",
+      "copyName": "複製服務名稱",
+      "openLocation": "開啟檔案位置"
+    },
+    "toast": {
+      "started": "已啟動「{{name}}」。",
+      "stopped": "已停止「{{name}}」。",
+      "restarted": "已重新啟動「{{name}}」。",
+      "startFailed": "無法啟動「{{name}}」。",
+      "stopFailed": "無法停止「{{name}}」。",
+      "restartFailed": "無法重新啟動「{{name}}」。",
+      "startTypeChanged": "已將「{{name}}」的啟動類型變更為 {{type}}。",
+      "startTypeFailed": "無法變更「{{name}}」的啟動類型。",
+      "nameCopied": "已複製服務名稱"
+    },
+    "summary": "{{total}} 個中 {{running}} 個執行中",
+    "target": "目標：{{display}} ({{name}})",
+    "manageHint": "啟動、停止或變更部分服務的啟動類型需要特殊權限服務或系統管理員權限。",
+    "empty": {
+      "loading": "正在讀取服務…",
+      "error": "無法讀取服務清單。",
+      "noMatch": "沒有服務符合目前的篩選。",
+      "clear": "清除篩選"
+    }
+  },
+  "startup": {
+    "search": {
+      "placeholder": "依名稱、發行者或指令搜尋",
+      "aria": "搜尋啟動項目",
+      "clear": "清除搜尋"
+    },
+    "column": {
+      "name": "名稱",
+      "publisher": "發行者",
+      "status": "狀態",
+      "location": "位置",
+      "command": "指令"
+    },
+    "status": {
+      "enabled": "已啟用",
+      "disabled": "已停用",
+      "missing": "檔案不存在"
+    },
+    "location": {
+      "hkcuRun": "目前使用者 Run 機碼",
+      "hklmRun": "所有使用者 Run 機碼",
+      "hklmRun32": "所有使用者 Run 機碼（32 位元）",
+      "userFolder": "啟動資料夾（目前使用者）",
+      "commonFolder": "啟動資料夾（所有使用者）",
+      "package": "封裝應用程式"
+    },
+    "blocked": {
+      "managed": "此項目由原則管理，無法變更。",
+      "unavailable": "此項目目前無法變更。"
+    },
+    "actions": {
+      "enable": "啟用",
+      "disable": "停用",
+      "openLocation": "開啟檔案位置",
+      "copyCommand": "複製指令"
+    },
+    "summary": "{{total}} 個中 {{enabled}} 個已啟用",
+    "stale": "無法重新整理啟動項目。顯示上次的清單。",
+    "unconfirmedHint": "無法確認變更。請重新整理以檢查目前狀態。",
+    "menu": {
+      "more": "{{name}} 的更多動作"
+    },
+    "empty": {
+      "loading": "正在讀取啟動項目…",
+      "error": "無法讀取啟動項目。",
+      "none": "找不到任何啟動項目。",
+      "noMatch": "沒有啟動項目符合目前的搜尋。",
+      "clear": "清除搜尋"
+    },
+    "toast": {
+      "enabled": "已啟用「{{name}}」。",
+      "disabled": "已停用「{{name}}」。",
+      "failed": "無法變更「{{name}}」。",
+      "commandCopied": "已複製指令"
+    }
+  },
+  "connections": {
+    "title": "連線",
+    "filter": {
+      "all": "全部",
+      "listen": "監聽中",
+      "established": "已建立",
+      "udp": "UDP",
+      "pinned": "我的最愛"
+    },
+    "search": {
+      "placeholder": "依位址、連接埠、PID 或程序搜尋",
+      "aria": "搜尋連線",
+      "clear": "清除搜尋"
+    },
+    "column": {
+      "process": "程序",
+      "protocol": "通訊協定",
+      "local": "本機位址",
+      "remote": "遠端位址",
+      "state": "狀態",
+      "pid": "PID"
+    },
+    "protocol": {
+      "tcp": "TCP",
+      "udp": "UDP",
+      "ipv6": "IPv6"
+    },
+    "state": {
+      "listen": "監聽中",
+      "established": "已建立",
+      "synSent": "已傳送 SYN",
+      "synReceived": "已接收 SYN",
+      "finWait1": "FIN 等待 1",
+      "finWait2": "FIN 等待 2",
+      "closeWait": "等待關閉",
+      "closing": "關閉中",
+      "lastAck": "最後 ACK",
+      "timeWait": "時間等待",
+      "closed": "已關閉",
+      "notListening": "未監聽"
+    },
+    "actions": {
+      "pin": "將本機連接埠 {{port}} 加入我的最愛",
+      "unpin": "將本機連接埠 {{port}} 從我的最愛移除",
+      "gotoProcess": "前往程序",
+      "killProcess": "結束程序",
+      "close": "關閉連線",
+      "copyLocal": "複製本機端點",
+      "copyRemote": "複製遠端端點"
+    },
+    "menu": {
+      "more": "{{name}} 的更多操作",
+      "port": "*:{{port}}"
+    },
+    "pinnedLabel": "在我的最愛中",
+    "summary": {
+      "listening": "{{count}} 個監聽中",
+      "established": "{{count}} 個已建立",
+      "udp": "{{count}} UDP",
+      "total": "總計 {{count}} 個"
+    },
+    "hints": {
+      "closeNeedsService": "關閉連線需要特權服務。",
+      "closeUnsupported": "只能關閉已建立的 IPv4 TCP 連線。",
+      "processExited": "程序已經結束。",
+      "notListening": "上次掃描時沒有程序正在監聽此連接埠。"
+    },
+    "empty": {
+      "loading": "正在讀取連線…",
+      "none": "找不到任何連線。",
+      "noMatch": "沒有連線符合目前的篩選條件。",
+      "pinned": "我的最愛中尚無連接埠。請在設定 > 工作管理員中新增。",
+      "pinnedHint": "您也可以用滑鼠右鍵點擊連線，將其本機連接埠加入我的最愛。",
+      "openSettings": "開啟設定",
+      "clear": "清除篩選"
+    },
+    "toast": {
+      "closed": "已關閉連線",
+      "closeFailed": "無法關閉連線。",
+      "endpointCopied": "已複製端點",
+      "copyFailed": "無法複製到剪貼簿。",
+      "pinned": "已將連接埠 {{port}} 加入我的最愛。",
+      "unpinned": "已將連接埠 {{port}} 從我的最愛移除。",
+      "pinFailed": "無法變更連接埠 {{port}} 的最愛設定。"
+    }
+  },
+  "history": {
+    "title": "歷史",
+    "range": {
+      "hour1": "1 小時",
+      "hour6": "6 小時",
+      "hour24": "24 小時",
+      "day7": "7 天"
+    },
+    "latest": "最新",
+    "chart": {
+      "label": "記錄的歷史",
+      "cursor": "時間游標",
+      "loading": "正在讀取歷史…"
+    },
+    "metric": {
+      "cpu": "CPU",
+      "cpuPeak": "CPU 尖峰",
+      "gpu": "GPU",
+      "memory": "記憶體",
+      "disk": "磁碟",
+      "network": "網路",
+      "battery": "電池"
+    },
+    "process": {
+      "title": "最忙碌的程序",
+      "column": {
+        "name": "名稱",
+        "pid": "PID",
+        "cpu": "CPU",
+        "mem": "記憶體",
+        "io": "I/O",
+        "gpu": "GPU",
+        "net": "網路"
+      },
+      "loading": "正在讀取程序…",
+      "updating": "更新中…",
+      "loadFailed": "無法讀取此時刻的程序。",
+      "empty": "此時刻未記錄任何程序資料。",
+      "exited": "此程序已經結束。"
+    },
+    "actions": {
+      "refresh": "重新整理",
+      "gotoProcess": "前往程序",
+      "enable": "開啟設定"
+    },
+    "empty": {
+      "disabled": "歷史記錄已關閉。",
+      "disabledHint": "開啟背景監控以記錄歷史。",
+      "none": "尚未記錄任何歷史。",
+      "error": "無法讀取已記錄的歷史。"
+    }
+  },
+  "performance": {
+    "devices": {
+      "label": "裝置"
+    },
+    "chart": {
+      "label": "最近 {{seconds}} 秒"
+    },
+    "cpu": {
+      "title": "CPU",
+      "utilization": "使用率",
+      "speed": "速度",
+      "pCoreSpeed": "P 核心速度",
+      "eCoreSpeed": "E 核心速度",
+      "cores": "邏輯處理器",
+      "total": "總計",
+      "kernel": "核心",
+      "mode": "CPU 圖表",
+      "overall": "整體",
+      "logical": "邏輯處理器",
+      "coreType": "核心類型",
+      "filter": {
+        "all": "全部",
+        "p": "P 核心",
+        "e": "E 核心"
+      },
+      "coreCount": "核心數",
+      "coresHybrid": "{{cores}} 個核心（{{performance}} 個 P + {{efficiency}} 個 E）",
+      "processes": "程序",
+      "threads": "執行緒",
+      "handles": "控制代碼",
+      "uptime": "運作時間",
+      "baseSpeed": "基礎速度",
+      "sockets": "插槽",
+      "logicalProcessors": "邏輯處理器",
+      "virtualization": "虛擬化",
+      "enabled": "已啟用",
+      "notEnabled": "未啟用",
+      "cache": "L{{level}} 快取"
+    },
+    "memory": {
+      "title": "記憶體",
+      "usage": "記憶體使用量",
+      "used": "使用中",
+      "available": "可用",
+      "commit": "已認可",
+      "cached": "已快取",
+      "pagedPool": "分頁集區",
+      "nonPagedPool": "非分頁集區",
+      "installed": "已安裝",
+      "speed": "速度",
+      "slots": "插槽",
+      "formFactor": "外型規格",
+      "type": "類型",
+      "onboard": "內建",
+      "reserved": "硬體保留",
+      "composition": "組成",
+      "segment": {
+        "used": "使用中",
+        "modified": "已修改",
+        "standby": "待命",
+        "free": "空閒"
+      }
+    },
+    "disk": {
+      "read": "讀取",
+      "write": "寫入",
+      "active": "作用中時間",
+      "transferRate": "傳輸速率",
+      "responseTime": "回應時間",
+      "temperature": "溫度",
+      "removed": "此磁碟已移除。",
+      "volume": "磁碟 {{index}}",
+      "capacity": "容量",
+      "type": "類型",
+      "volumes": "磁碟區",
+      "removable": "可卸除",
+      "removableMedia": "可卸除式",
+      "yes": "是",
+      "warningTemperature": "警告溫度"
+    },
+    "network": {
+      "received": "接收",
+      "sent": "傳送",
+      "throughput": "輸送量",
+      "connectionType": "連線類型",
+      "linkSpeed": "連結速度",
+      "ipv4": "IPv4",
+      "ipv6": "IPv6",
+      "mac": "MAC 位址",
+      "kind": {
+        "ethernet": "乙太網路",
+        "wifi": "Wi-Fi",
+        "virtual": "虛擬",
+        "other": "其他"
+      },
+      "disconnected": "此網路卡已不再連線。",
+      "showAll": "顯示全部 {{count}} 個",
+      "showFewer": "顯示較少"
+    },
+    "gpu": {
+      "utilization": "使用率",
+      "engineUtilization": "引擎使用率",
+      "utilizationHint": "整體使用率取最忙碌的引擎，並輔以程序引擎計數器與 NVIDIA GPU 核心使用率。",
+      "utilSource": {
+        "windows": "Windows 引擎",
+        "process": "程序引擎",
+        "nvml": "NVIDIA GPU 核心"
+      },
+      "engines": "引擎",
+      "engineCount": "顯示的引擎",
+      "engineCountOption_one": "{{count}} 個引擎",
+      "engineCountOption_other": "{{count}} 個引擎",
+      "engineCountAll": "全部 {{count}} 個引擎",
+      "engineType": "此圖表中的引擎",
+      "engineSmart": "智慧",
+      "engineSmartTitle": "僅顯示圖表範圍內忙碌的引擎",
+      "layout": "引擎圖表版面",
+      "layouts": {
+        "grid": "格線",
+        "focus": "焦點",
+        "rows": "清單"
+      },
+      "layoutTitles": {
+        "grid": "以均勻格線排列引擎圖表",
+        "focus": "第一個引擎放大，其餘排在旁側",
+        "rows": "每個引擎一列，便於比較隨時間的變化"
+      },
+      "resize": "調整引擎圖表大小",
+      "dedicatedMemory": "專用 GPU 記憶體",
+      "sharedMemory": "共用 GPU 記憶體",
+      "temperature": "GPU 溫度",
+      "fan": "風扇",
+      "coreClock": "核心時脈",
+      "memoryClock": "記憶體時脈",
+      "coreVoltage": "核心電壓",
+      "power": "功率",
+      "powerSource": "功率來源",
+      "powerLimit": "功率上限",
+      "maxTemperature": "最高溫度",
+      "maxCoreClock": "最高核心時脈",
+      "sources": {
+        "nvml": "NVML",
+        "adlBoard": "ADL（板卡）",
+        "adlChip": "ADL（晶片）",
+        "igcl": "IGCL"
+      },
+      "notFound": "此 GPU 已不存在。"
+    },
+    "battery": {
+      "title": "電池",
+      "titleNumbered": "電池 {{id}}",
+      "timeLeft": "剩餘 {{time}}",
+      "level": "充電量",
+      "status": "狀態",
+      "state": {
+        "charging": "充電中",
+        "discharging": "放電中",
+        "full": "已充滿",
+        "idle": "未充電"
+      },
+      "chargeRate": "充電速率",
+      "dischargeRate": "放電速率",
+      "voltage": "電壓",
+      "remaining": "剩餘時間",
+      "health": "健康度",
+      "cycles": "循環次數",
+      "temperature": "溫度",
+      "capacity": "剩餘容量",
+      "fullCapacity": "完全充電容量",
+      "designCapacity": "設計容量",
+      "chemistry": "化學成分",
+      "chemistries": {
+        "liIon": "鋰離子",
+        "liPoly": "鋰聚合物",
+        "leadAcid": "鉛酸",
+        "niCd": "鎳鎘",
+        "niMh": "鎳氫",
+        "alkaline": "鹼性"
+      },
+      "manufacturer": "製造商",
+      "model": "型號",
+      "serial": "序號",
+      "manufactured": "製造日期",
+      "removed": "此電池已移除。",
+      "wornNote": "此電池僅保有設計容量的 {{percent}}%。"
+    }
+  },
+  "process": {
+    "view": {
+      "label": "檢視",
+      "apps": "應用程式",
+      "tree": "處理程序樹",
+      "list": "清單"
+    },
+    "search": {
+      "placeholder": "依名稱、PID 或路徑搜尋",
+      "aria": "搜尋處理程序",
+      "clear": "清除搜尋"
+    },
+    "sort": {
+      "label": "排序依據",
+      "key": {
+        "name": "名稱",
+        "pid": "PID",
+        "cpu": "CPU",
+        "mem": "記憶體",
+        "diskRead": "磁碟讀取",
+        "diskWrite": "磁碟寫入",
+        "io": "I/O",
+        "net": "網路",
+        "gpu": "GPU",
+        "threads": "執行緒",
+        "handles": "控制代碼"
+      },
+      "ascending": "遞增",
+      "descending": "遞減"
+    },
+    "pause": "暫停",
+    "count": "{{count}} 個處理程序",
+    "tableLabel": "處理程序",
+    "overview": "硬體總覽",
+    "revealExited": "處理程序 (PID {{pid}}) 已結束。",
+    "revealedNotice": "顯示所有處理程序以找出 PID {{pid}}。",
+    "restoreFilter": "還原篩選",
+    "column": {
+      "name": "名稱",
+      "pid": "PID",
+      "cpu": "CPU",
+      "mem": "記憶體",
+      "diskRead": "磁碟讀取",
+      "diskWrite": "磁碟寫入",
+      "io": "I/O",
+      "net": "網路",
+      "gpu": "GPU",
+      "threads": "執行緒",
+      "handles": "控制代碼",
+      "diskUnavailable": "此處理程序尚無磁碟速率。"
+    },
+    "netRates": "傳送 {{sent}} · 接收 {{received}}",
+    "expand": "展開",
+    "collapse": "收合",
+    "efficiency": "效率模式",
+    "status": {
+      "suspended": "已暫停"
+    },
+    "serviceHint": "安裝特殊權限服務以查看各處理程序的網路流量並操作系統處理程序。",
+    "selfHint": "這是執行工作管理員的應用程式；無法從此處結束它。",
+    "systemNeedsService": "結束系統處理程序需要特殊權限服務。",
+    "empty": {
+      "title": "沒有處理程序資料"
+    },
+    "error": {
+      "title": "無法讀取處理程序"
+    },
+    "noMatch": {
+      "title": "沒有符合的處理程序",
+      "body": "沒有處理程序符合「{{query}}」。"
+    }
+  },
+  "vitals": {
+    "label": "系統重要指標",
+    "open": "在效能中開啟 {{device}}",
+    "disk": "磁碟",
+    "network": "網路",
+    "diskActive": "使用中 {{value}}%",
+    "netRates": "↓ {{received}} · ↑ {{sent}}"
+  },
+  "overview": {
+    "title": "這部電腦",
+    "hint": "選取處理程序以在此查看其詳細資料與歷程。",
+    "kind": {
+      "cpu": "處理器",
+      "memory": "記憶體",
+      "disk": "儲存空間",
+      "network": "網路",
+      "gpu": "圖形",
+      "battery": "電池"
+    },
+    "cpuDetail": "{{cores}} 個核心 · {{threads}} 個執行緒",
+    "slots": "{{total}} 個插槽中的 {{used}} 個",
+    "vram": "{{size}} GB VRAM",
+    "sharedMemory": "共用記憶體"
+  },
+  "details": {
+    "title": "處理程序詳細資料",
+    "section": {
+      "process": "處理程序",
+      "resources": "資源",
+      "version": "版本"
+    },
+    "pid": "PID",
+    "parent": "父 PID",
+    "started": "開始時間",
+    "cpuTime": "CPU 時間",
+    "session": "工作階段",
+    "user": "使用者",
+    "integrityLevel": "完整性層級",
+    "integrity": {
+      "untrusted": "不受信任",
+      "low": "低",
+      "medium": "中",
+      "mediumPlus": "中高",
+      "high": "高",
+      "system": "系統",
+      "protected": "受保護"
+    },
+    "architecture": "架構",
+    "arch": {
+      "x64": "64 位元 (x64)",
+      "x86": "32 位元 (x86)",
+      "arm64": "64 位元 (ARM64)",
+      "arm": "32 位元 (ARM)"
+    },
+    "priorityLabel": "優先順序",
+    "priority": {
+      "idle": "閒置",
+      "belowNormal": "低於正常",
+      "normal": "正常",
+      "aboveNormal": "高於正常",
+      "high": "高",
+      "realtime": "即時"
+    },
+    "efficiency": "效率模式",
+    "efficiencyOn": "開",
+    "efficiencyOff": "關",
+    "path": "路徑",
+    "commandLine": "命令列",
+    "privateWs": "私人工作集",
+    "workingSet": "工作集",
+    "commit": "認可大小",
+    "diskRead": "磁碟讀取",
+    "diskWrite": "磁碟寫入",
+    "gpu": "GPU",
+    "net": "網路",
+    "netUnavailable": "需要特殊權限服務",
+    "threads": "執行緒",
+    "handles": "控制代碼",
+    "noAccess": "此處理程序受保護。需要系統管理員權限才能讀取其命令列、使用者與版本。",
+    "unknown": "—",
+    "copyPid": "複製 PID",
+    "copyPath": "複製路徑",
+    "resize": "調整詳細資料面板大小",
+    "deselect": "關閉詳細資料",
+    "back": "返回清單",
+    "product": "產品",
+    "version": "版本",
+    "description": "描述",
+    "company": "公司"
+  },
+  "confirm": {
+    "killTitle": "要結束此處理程序嗎？",
+    "killBody": "{{name}} (PID {{pid}}) 將立即結束。未儲存的資料將會遺失。",
+    "treeTitle": "要結束此處理程序樹嗎？",
+    "treeBody": "{{name}} (PID {{pid}}) 及其 {{count}} 個子處理程序將立即結束。",
+    "priorityTitle": "要使用即時優先順序嗎？",
+    "priorityBody": "即時優先順序可能使系統無回應。仍要套用至 {{name}} 嗎？",
+    "priorityConfirm": "套用"
+  },
+  "toast": {
+    "killDone": "已結束 {{name}}",
+    "killTreeDone": "已結束 {{name}} 及 {{count}} 個子處理程序",
+    "killTreePartial": "已結束 {{name}} 及 {{count}} 個子處理程序；{{failed}} 個無法結束。",
+    "priorityDone": "{{name}} 的優先順序現為 {{priority}}",
+    "efficiencyOn": "已為 {{name}} 開啟效率模式",
+    "efficiencyOff": "已為 {{name}} 關閉效率模式",
+    "pidCopied": "已複製 PID",
+    "pathCopied": "已複製路徑",
+    "copyFailed": "無法複製到剪貼簿"
+  }
+}

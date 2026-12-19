@@ -33,7 +33,7 @@
 | `src/lib/codeg/theme.ts` | 把应用当前的调色板——以及正在使用的预设 id——变成 Codeg 的外观载荷 |
 | `src/windows/settings/codeg-section.tsx` | 设置窗口的 **Codeg** 与 **Codeg（开发）** 分区，同一个组件加一个 `mode` 属性 |
 | `src/commands/services/codeg/` | 命令的类型化封装、它们的 DTO，以及状态事件名 |
-| `src/i18n/locales/codeg/` | `codeg.*` 文案，中英各一份 |
+| `src/i18n/locales/<code>/codeg.json` | 所有内置语言的 `codeg.*` 文案 |
 
 侧边栏分组 `codeg` 有意不在 `src/lib/sidebar-config.ts` 的 `GROUP_ORDER` 里，因此条目落在
 **其他**。两条路由都没有 `standalonePaths` 条目，也没有窗口记录。

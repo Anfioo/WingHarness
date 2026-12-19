@@ -1,0 +1,411 @@
+{
+  "common": {
+    "actions": {
+      "create": "Erstellen",
+      "rename": "Umbenennen",
+      "delete": "Löschen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "confirm": "Bestätigen",
+      "search": "Suchen",
+      "refresh": "Aktualisieren",
+      "close": "Schließen",
+      "retry": "Erneut versuchen",
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "loading": "Wird geladen…",
+      "empty": "Noch nichts vorhanden",
+      "error": "Fehler",
+      "warning": "Warnung"
+    },
+    "labels": {
+      "request": "Anfrage",
+      "response": "Antwort",
+      "collection": "Sammlung",
+      "folder": "Ordner",
+      "workspace": "Arbeitsbereich",
+      "method": "Methode",
+      "url": "URL",
+      "headers": "Header",
+      "params": "Parameter",
+      "body": "Body",
+      "auth": "Authentifizierung",
+      "variables": "Variablen",
+      "none": "Keine"
+    },
+    "validation": {
+      "methodRequired": "Gib eine Anfragemethode ein",
+      "urlRequired": "Gib eine URL ein",
+      "urlInvalid": "Gib eine gültige http(s)-URL ein",
+      "urlUnresolved": "Die URL enthält noch nicht aufgelöste Variablen",
+      "urlNeedsBase": "Gib eine vollständige URL ein oder lege zuerst eine Basis-URL fest",
+      "baseUrlInvalid": "Die Basis-URL muss eine gültige http(s)-Adresse sein"
+    }
+  },
+  "welcome": {
+    "header": {
+      "brand": "API-Client",
+      "tagline": "Importiere eine Spezifikation, sende Anfragen und lies die Antwort."
+    },
+    "window": {
+      "title": "API-Client",
+      "loading": "Arbeitsbereich wird geöffnet…"
+    },
+    "openFailed": {
+      "title": "Der Arbeitsbereich konnte nicht geöffnet werden",
+      "description": "Der Arbeitsbereich wurde möglicherweise gelöscht oder verschoben. Gehe zurück zur Liste und wähle einen anderen aus.",
+      "home": "Arbeitsbereichsliste öffnen"
+    },
+    "list": {
+      "title": "Arbeitsbereiche",
+      "loading": "Arbeitsbereiche werden geladen…",
+      "loadFailed": "Arbeitsbereiche konnten nicht geladen werden",
+      "refreshFailed": "Die Arbeitsbereichsliste konnte nicht aktualisiert werden.",
+      "searchLabel": "Arbeitsbereiche durchsuchen",
+      "searchPlaceholder": "Arbeitsbereiche durchsuchen",
+      "clearSearch": "Suche leeren",
+      "noMatch": "Keine Arbeitsbereiche passen zu „{{query}}“."
+    },
+    "actions": {
+      "create": "Neuer Arbeitsbereich",
+      "import": "OpenAPI importieren"
+    },
+    "empty": {
+      "title": "Noch keine Arbeitsbereiche",
+      "description": "Importiere eine OpenAPI-/Swagger-Spezifikation, um eine Sammlung von Anfragen zu erhalten, oder starte mit einem leeren Arbeitsbereich und füge Anfragen selbst hinzu."
+    },
+    "card": {
+      "requests_one": "{{count}} Anfrage",
+      "requests_other": "{{count}} Anfragen",
+      "alreadyOpen": "Geöffnet",
+      "menuAria": "Aktionen für {{name}}",
+      "open": "In neuem Fenster öffnen",
+      "rename": "Umbenennen",
+      "remove": "Löschen"
+    },
+    "delete": {
+      "title": "Arbeitsbereich löschen",
+      "description": "„{{name}}“ und alle Inhalte darin löschen? Dies kann nicht rückgängig gemacht werden.",
+      "confirm": "Löschen"
+    },
+    "nameDialog": {
+      "createTitle": "Neuer Arbeitsbereich",
+      "renameTitle": "Arbeitsbereich umbenennen",
+      "createDescription": "Gib dem Arbeitsbereich einen Namen. Du kannst nach dem Öffnen Sammlungen und Anfragen hinzufügen.",
+      "renameDescription": "Gib einen neuen Namen für diesen Arbeitsbereich ein.",
+      "nameLabel": "Name",
+      "namePlaceholder": "Name des Arbeitsbereichs",
+      "cancel": "Abbrechen",
+      "confirm": "Bestätigen"
+    },
+    "import": {
+      "title": "OpenAPI importieren",
+      "description": "Lies eine OpenAPI-/Swagger-Spezifikation aus einer Datei oder URL und erstelle dafür einen Arbeitsbereich.",
+      "sourceFile": "Aus Datei",
+      "sourceUrl": "Aus URL",
+      "pathLabel": "Spezifikationsdatei",
+      "pathPlaceholder": "Pfad zu einer OpenAPI-/Swagger-Datei",
+      "urlLabel": "Spezifikations-URL",
+      "urlPlaceholder": "https://example.com/openapi.json",
+      "nameLabel": "Name des Arbeitsbereichs",
+      "namePlaceholder": "Name des Arbeitsbereichs",
+      "browse": "Durchsuchen…",
+      "cancel": "Abbrechen",
+      "confirm": "Importieren",
+      "confirming": "Wird gelesen…",
+      "specFilter": "OpenAPI-Spezifikation",
+      "defaultName": "Importierte Spezifikation"
+    },
+    "guidance": {
+      "title": "Noch nichts geöffnet",
+      "description": "Ein Arbeitsbereich enthält deine Sammlungen und Anfragen. Öffne die Arbeitsbereichsliste, um einen zu erstellen, und fülle ihn dann.",
+      "importTitle": "Spezifikation importieren",
+      "importHint": "Starte mit einem OpenAPI-/Swagger-Dokument.",
+      "requestTitle": "Anfrage hinzufügen",
+      "requestHint": "Erstelle eine Anfrage innerhalb einer Sammlung von Hand.",
+      "openList": "Arbeitsbereichsliste öffnen"
+    },
+    "toast": {
+      "createFailed": "Der Arbeitsbereich konnte nicht erstellt werden.",
+      "renameFailed": "Der Arbeitsbereich konnte nicht umbenannt werden.",
+      "deleteFailed": "Der Arbeitsbereich konnte nicht gelöscht werden.",
+      "deleted": "„{{name}}“ gelöscht.",
+      "importReady": "„{{name}}“ erstellt und {{bytes}} Bytes der Spezifikation gelesen.",
+      "importFailed": "Die Spezifikation konnte nicht gelesen werden."
+    }
+  },
+  "collection": {
+    "title": "Sammlungen",
+    "newCollection": "Neue Sammlung",
+    "searchLabel": "Anfragen durchsuchen",
+    "searchPlaceholder": "Anfragen durchsuchen",
+    "menu": {
+      "newRequest": "Neue Anfrage",
+      "newFolder": "Neuer Ordner"
+    },
+    "defaults": {
+      "collection": "Neue Sammlung",
+      "folder": "Neuer Ordner",
+      "request": "Neue Anfrage"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "Kein Arbeitsbereich geöffnet",
+        "description": "Öffne einen Arbeitsbereich, um seine Sammlungen und Anfragen zu durchsuchen."
+      },
+      "noCollections": {
+        "title": "Noch keine Sammlungen",
+        "description": "Erstelle eine Sammlung und füge Anfragen hinzu, oder importiere eine OpenAPI-Spezifikation."
+      },
+      "noMatch": {
+        "title": "Keine Treffer",
+        "description": "Nichts in diesem Arbeitsbereich passt zu „{{query}}“."
+      }
+    },
+    "nameDialog": {
+      "newCollectionTitle": "Neue Sammlung",
+      "newFolderTitle": "Neuer Ordner",
+      "renameTitle": "Umbenennen",
+      "newDescription": "Gib einen Namen ein. Du kannst ihn später umbenennen.",
+      "renameDescription": "Gib einen neuen Namen für „{{name}}“ ein.",
+      "nameLabel": "Name",
+      "namePlaceholder": "Name",
+      "cancel": "Abbrechen",
+      "confirm": "Bestätigen"
+    },
+    "delete": {
+      "title": "Löschen",
+      "nodeDescription": "„{{name}}“ und alles darin löschen? Dies kann nicht rückgängig gemacht werden.",
+      "requestDescription": "„{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden.",
+      "cancel": "Abbrechen",
+      "confirm": "Löschen"
+    },
+    "toast": {
+      "deleted": "„{{name}}“ gelöscht."
+    }
+  },
+  "request": {
+    "title": "Anfrage",
+    "empty": {
+      "title": "Keine Anfrage ausgewählt",
+      "description": "Wähle eine Anfrage aus dem Baum aus, um sie zu bearbeiten und zu senden."
+    },
+    "send": "Senden",
+    "sendShortcut": "Senden (Strg+Eingabe)",
+    "cancelTarget": "{{method}} · {{name}} abbrechen",
+    "resolvedUrl": "Wird gesendet an: {{url}}",
+    "urlMissing": "Nicht definierte Variablen: {{names}}",
+    "urlPlaceholder": "https://api.example.com/v1/users",
+    "variables": {
+      "hint": "Variablen hier überschreiben die der aktiven Umgebung; nutze sie für Pfadparameter wie petId.",
+      "used": "Von dieser Anfrage verwendete Variablen",
+      "none": "Diese Anfrage verwendet keine Variablen.",
+      "source": {
+        "request": "Anfrage",
+        "environment": "Umgebung",
+        "undefined": "nicht definiert"
+      },
+      "addUndefined": "{{name}} als Anfragevariable hinzufügen"
+    },
+    "method": {
+      "label": "Anfragemethode",
+      "search": "Methoden durchsuchen",
+      "custom": "„{{value}}“ verwenden",
+      "empty": "Keine passende Methode"
+    },
+    "save": {
+      "dirty": "Ungespeicherte Änderungen",
+      "saving": "Wird gespeichert…",
+      "failed": "Der Arbeitsbereich konnte nicht gespeichert werden."
+    },
+    "settings": {
+      "label": "Anfrageeinstellungen",
+      "timeout": "Zeitlimit (ms)",
+      "timeoutPlaceholder": "30000",
+      "timeoutHint": "Leer lassen, um den Standard von 30 Sekunden zu verwenden.",
+      "followRedirects": "Weiterleitungen folgen",
+      "followRedirectsHint": "Wenn deaktiviert, wird eine 3xx-Antwort unverändert zurückgegeben.",
+      "reset": "Auf Standard zurücksetzen"
+    },
+    "errors": {
+      "missingVariables": "Fülle zuerst diese Variablen aus: {{names}}"
+    },
+    "keyValue": {
+      "key": "Schlüssel",
+      "value": "Wert",
+      "add": "Zeile hinzufügen",
+      "rowLabel": "{{column}}, Zeile {{row}}",
+      "draftLabel": "Neue Zeile, {{column}}",
+      "empty": "Noch keine Zeilen",
+      "enable": "{{name}} aktivieren",
+      "remove": "{{name}} entfernen"
+    },
+    "body": {
+      "label": "Body-Typ",
+      "kind": {
+        "json": "JSON",
+        "form": "Formular (urlencoded)",
+        "multipart": "Multipart",
+        "raw": "Roh"
+      },
+      "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
+      "rawPlaceholder": "Roher Anfrage-Body",
+      "contentType": "Content-Type",
+      "contentTypePlaceholder": "text/plain",
+      "keyPlaceholder": "Feld",
+      "valuePlaceholder": "Wert",
+      "addField": "Feld hinzufügen",
+      "file": "Datei auswählen",
+      "fileHint": "Benenne zuerst das Feld",
+      "clearFile": "Datei entfernen"
+    },
+    "auth": {
+      "label": "Authentifizierungstyp",
+      "kind": {
+        "bearer": "Bearer-Token",
+        "basic": "Basic-Authentifizierung",
+        "apiKey": "API-Schlüssel"
+      },
+      "token": "Token",
+      "tokenPlaceholder": "Token einfügen",
+      "username": "Benutzername",
+      "usernamePlaceholder": "Benutzername",
+      "password": "Passwort",
+      "passwordPlaceholder": "Passwort",
+      "apiKeyName": "Header-Name",
+      "apiKeyNamePlaceholder": "X-API-Key",
+      "apiKeyValue": "Header-Wert",
+      "apiKeyValuePlaceholder": "Schlüsselwert",
+      "apiKeyNote": "Der API-Schlüssel wird als Anfrage-Header gesendet.",
+      "warning": "Die hier eingegebenen Werte werden im Klartext in der Anfrage-JSON gespeichert – verwende dies nicht für gemeinsam genutzte Arbeitsbereiche."
+    }
+  },
+  "response": {
+    "title": "Antwort",
+    "empty": {
+      "title": "Noch keine Antwort",
+      "description": "Sende die Anfrage, um die Antwort des Servers hier anzuzeigen."
+    },
+    "sending": {
+      "title": "Anfrage wird gesendet…",
+      "originTitle": "{{method}} · {{name}} wird gesendet…",
+      "cancelTarget": "{{method}} · {{name}} abbrechen",
+      "description": "Warten auf die Antwort des Servers."
+    },
+    "cancelled": {
+      "title": "Anfrage abgebrochen",
+      "description": "Es wurde keine Antwort empfangen, weil die Anfrage abgebrochen wurde."
+    },
+    "error": {
+      "title": "Anfrage fehlgeschlagen",
+      "description": "Die Anfrage konnte nicht abgeschlossen werden."
+    },
+    "origin": {
+      "from": "Antwort von {{method}} · {{name}}",
+      "environment": "Umgebung: {{name}}",
+      "returnTo": "Zurück zu {{name}}",
+      "sendCurrent": "Aktuelle Anfrage senden"
+    },
+    "status": {
+      "label": "Statuscode",
+      "finalUrl": "Endgültige URL",
+      "truncated": "Abgeschnitten",
+      "truncatedHint": "Der Antwort-Body hat das Größenlimit überschritten und wurde abgeschnitten."
+    },
+    "tabs": {
+      "body": "Body",
+      "headers": "Header",
+      "raw": "Roh"
+    },
+    "copy": {
+      "body": "Body kopieren",
+      "bodyTruncated": "Empfangenen Body kopieren (abgeschnitten)",
+      "failed": "Kopieren in die Zwischenablage fehlgeschlagen"
+    },
+    "body": {
+      "empty": "Die Antwort hat keinen Body.",
+      "binary": {
+        "title": "Binäre Antwort",
+        "description": "Der Body ist binär ({{contentType}}) und kann nicht als Text angezeigt werden. Größe: {{size}}.",
+        "unknown": "unbekannter Typ"
+      }
+    },
+    "headers": {
+      "name": "Name",
+      "value": "Wert",
+      "empty": "Keine Antwort-Header."
+    }
+  },
+  "environment": {
+    "label": "Umgebung",
+    "baseUrl": "Basis-URL",
+    "baseUrlPlaceholder": "https://api.example.com",
+    "baseUrlHint": "Anfragen mit relativem Pfad, etwa ein importiertes /pets, werden gegen diese Basis-URL gesendet.",
+    "manage": "Umgebungen verwalten",
+    "title": "Umgebungen",
+    "description": "Variablen lösen die Platzhalter in Anfragen auf, bevor sie gesendet werden.",
+    "name": "Name der Umgebung",
+    "variables": "Variablen",
+    "usage": "Von {{count}} Anfragen verwendet",
+    "unused": "Von keiner Anfrage verwendet",
+    "empty": "Noch keine Umgebungen",
+    "active": "Aktive Umgebung",
+    "setActive": "Als aktuelle Umgebung festlegen",
+    "create": "Neue Umgebung",
+    "newName": "Neue Umgebung",
+    "delete": "Umgebung löschen",
+    "deleteHint": "Nur dieser Variablensatz wird entfernt; die Anfragen bleiben im Arbeitsbereich."
+  },
+  "import": {
+    "title": "OpenAPI importieren",
+    "description": "Lies eine OpenAPI-3.x- oder Swagger-2.0-Spezifikation aus einer Datei oder URL und mache daraus eine Sammlung von Anfragen.",
+    "source": {
+      "file": "Aus Datei",
+      "url": "Aus URL"
+    },
+    "pathLabel": "Spezifikationsdatei",
+    "pathPlaceholder": "Pfad zu einer OpenAPI-/Swagger-Datei",
+    "urlLabel": "Spezifikations-URL",
+    "urlPlaceholder": "https://example.com/openapi.json",
+    "nameLabel": "Name des Arbeitsbereichs",
+    "namePlaceholder": "Name des Arbeitsbereichs",
+    "browse": "Durchsuchen…",
+    "specFilter": "OpenAPI-Spezifikation",
+    "defaultName": "Importierte Spezifikation",
+    "actions": {
+      "cancel": "Abbrechen",
+      "preview": "Vorschau",
+      "reading": "Wird gelesen…",
+      "back": "Zurück",
+      "import": "Importieren",
+      "importing": "Wird importiert…"
+    },
+    "preview": {
+      "untitled": "Importierte API",
+      "folders_one": "{{count}} Ordner",
+      "folders_other": "{{count}} Ordner",
+      "requests_one": "{{count}} Anfrage",
+      "requests_other": "{{count}} Anfragen",
+      "endpoints": "Enthaltene Endpunkte",
+      "more_one": "+{{count}} weitere",
+      "more_other": "+{{count}} weitere",
+      "prefixLabel": "Präfix des Sammlungsnamens",
+      "prefixPlaceholder": "z. B. staging-",
+      "prefixHint": "Wird dem Namen der importierten Sammlung vorangestellt.",
+      "baseUrlLabel": "Basis-URL",
+      "baseUrlPlaceholder": "https://api.example.com",
+      "baseUrlHint": "Wird in der Umgebung „Default“ des Arbeitsbereichs gespeichert. Leer lassen, um sie später festzulegen.",
+      "useBaseUrlVariable": "Anfragen über die Basis-URL-Variable senden"
+    },
+    "warnings": {
+      "title_one": "{{count}} Hinweis",
+      "title_other": "{{count}} Hinweise"
+    },
+    "toast": {
+      "imported": "{{count}} Anfragen in „{{name}}“ importiert.",
+      "readFailed": "Die Spezifikationsdatei oder -URL konnte nicht gelesen werden.",
+      "parseFailed": "Die Spezifikation konnte nicht verarbeitet werden. Prüfe, ob es sich um ein gültiges OpenAPI-3.x- oder Swagger-2.0-Dokument handelt.",
+      "applyFailed": "Der Import konnte nicht auf den Arbeitsbereich angewendet werden."
+    }
+  }
+}

@@ -1,0 +1,411 @@
+{
+  "common": {
+    "actions": {
+      "create": "Создать",
+      "rename": "Переименовать",
+      "delete": "Удалить",
+      "save": "Сохранить",
+      "cancel": "Отмена",
+      "confirm": "Подтвердить",
+      "search": "Поиск",
+      "refresh": "Обновить",
+      "close": "Закрыть",
+      "retry": "Повторить",
+      "copy": "Копировать",
+      "copied": "Скопировано",
+      "loading": "Загрузка…",
+      "empty": "Пока ничего нет",
+      "error": "Ошибка",
+      "warning": "Предупреждение"
+    },
+    "labels": {
+      "request": "Запрос",
+      "response": "Ответ",
+      "collection": "Коллекция",
+      "folder": "Папка",
+      "workspace": "Рабочая область",
+      "method": "Метод",
+      "url": "URL",
+      "headers": "Заголовки",
+      "params": "Параметры",
+      "body": "Тело",
+      "auth": "Авторизация",
+      "variables": "Переменные",
+      "none": "Нет"
+    },
+    "validation": {
+      "methodRequired": "Укажите метод запроса",
+      "urlRequired": "Укажите URL",
+      "urlInvalid": "Укажите корректный URL http(s)",
+      "urlUnresolved": "В URL остались неразрешённые переменные",
+      "urlNeedsBase": "Укажите полный URL или сначала задайте базовый URL",
+      "baseUrlInvalid": "Базовый URL должен быть корректным адресом http(s)"
+    }
+  },
+  "welcome": {
+    "header": {
+      "brand": "API-клиент",
+      "tagline": "Импортируйте спецификацию, отправляйте запросы и читайте ответы."
+    },
+    "window": {
+      "title": "API-клиент",
+      "loading": "Открытие рабочей области…"
+    },
+    "openFailed": {
+      "title": "Не удалось открыть рабочую область",
+      "description": "Возможно, рабочая область была удалена или перемещена. Вернитесь к списку и выберите другую.",
+      "home": "Открыть список рабочих областей"
+    },
+    "list": {
+      "title": "Рабочие области",
+      "loading": "Загрузка рабочих областей…",
+      "loadFailed": "Не удалось загрузить рабочие области",
+      "refreshFailed": "Не удалось обновить список рабочих областей.",
+      "searchLabel": "Поиск рабочих областей",
+      "searchPlaceholder": "Поиск рабочих областей",
+      "clearSearch": "Очистить поиск",
+      "noMatch": "Нет рабочих областей, соответствующих «{{query}}»."
+    },
+    "actions": {
+      "create": "Новая рабочая область",
+      "import": "Импорт OpenAPI"
+    },
+    "empty": {
+      "title": "Рабочих областей пока нет",
+      "description": "Импортируйте спецификацию OpenAPI / Swagger, чтобы получить коллекцию запросов, или начните с пустой рабочей области и добавьте запросы вручную."
+    },
+    "card": {
+      "requests_one": "{{count}} запрос",
+      "requests_other": "{{count}} запросов",
+      "alreadyOpen": "Открыто",
+      "menuAria": "Действия для {{name}}",
+      "open": "Открыть в новом окне",
+      "rename": "Переименовать",
+      "remove": "Удалить"
+    },
+    "delete": {
+      "title": "Удалить рабочую область",
+      "description": "Удалить «{{name}}» и всё её содержимое? Это действие необратимо.",
+      "confirm": "Удалить"
+    },
+    "nameDialog": {
+      "createTitle": "Новая рабочая область",
+      "renameTitle": "Переименовать рабочую область",
+      "createDescription": "Задайте имя рабочей области. Коллекции и запросы можно добавить после её открытия.",
+      "renameDescription": "Введите новое имя для этой рабочей области.",
+      "nameLabel": "Имя",
+      "namePlaceholder": "Имя рабочей области",
+      "cancel": "Отмена",
+      "confirm": "Подтвердить"
+    },
+    "import": {
+      "title": "Импорт OpenAPI",
+      "description": "Прочитайте спецификацию OpenAPI / Swagger из файла или по URL и создайте для неё рабочую область.",
+      "sourceFile": "Из файла",
+      "sourceUrl": "По URL",
+      "pathLabel": "Файл спецификации",
+      "pathPlaceholder": "Путь к файлу OpenAPI / Swagger",
+      "urlLabel": "URL спецификации",
+      "urlPlaceholder": "https://example.com/openapi.json",
+      "nameLabel": "Имя рабочей области",
+      "namePlaceholder": "Имя рабочей области",
+      "browse": "Обзор…",
+      "cancel": "Отмена",
+      "confirm": "Импортировать",
+      "confirming": "Чтение…",
+      "specFilter": "Спецификация OpenAPI",
+      "defaultName": "Импортированная спецификация"
+    },
+    "guidance": {
+      "title": "Пока ничего не открыто",
+      "description": "Рабочая область хранит коллекции и запросы. Откройте список рабочих областей, чтобы создать её, а затем заполните.",
+      "importTitle": "Импортировать спецификацию",
+      "importHint": "Начните с документа OpenAPI / Swagger.",
+      "requestTitle": "Добавить запрос",
+      "requestHint": "Соберите запрос вручную внутри коллекции.",
+      "openList": "Открыть список рабочих областей"
+    },
+    "toast": {
+      "createFailed": "Не удалось создать рабочую область.",
+      "renameFailed": "Не удалось переименовать рабочую область.",
+      "deleteFailed": "Не удалось удалить рабочую область.",
+      "deleted": "Удалено «{{name}}».",
+      "importReady": "Создано «{{name}}», прочитано {{bytes}} байт спецификации.",
+      "importFailed": "Не удалось прочитать спецификацию."
+    }
+  },
+  "collection": {
+    "title": "Коллекции",
+    "newCollection": "Новая коллекция",
+    "searchLabel": "Поиск запросов",
+    "searchPlaceholder": "Поиск запросов",
+    "menu": {
+      "newRequest": "Новый запрос",
+      "newFolder": "Новая папка"
+    },
+    "defaults": {
+      "collection": "Новая коллекция",
+      "folder": "Новая папка",
+      "request": "Новый запрос"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "Рабочая область не открыта",
+        "description": "Откройте рабочую область, чтобы просмотреть её коллекции и запросы."
+      },
+      "noCollections": {
+        "title": "Коллекций пока нет",
+        "description": "Создайте коллекцию, затем добавьте в неё запросы, или импортируйте спецификацию OpenAPI."
+      },
+      "noMatch": {
+        "title": "Нет совпадений",
+        "description": "В этой рабочей области нет ничего, соответствующего «{{query}}»."
+      }
+    },
+    "nameDialog": {
+      "newCollectionTitle": "Новая коллекция",
+      "newFolderTitle": "Новая папка",
+      "renameTitle": "Переименовать",
+      "newDescription": "Задайте имя. Позже его можно изменить.",
+      "renameDescription": "Введите новое имя для «{{name}}».",
+      "nameLabel": "Имя",
+      "namePlaceholder": "Имя",
+      "cancel": "Отмена",
+      "confirm": "Подтвердить"
+    },
+    "delete": {
+      "title": "Удалить",
+      "nodeDescription": "Удалить «{{name}}» и всё её содержимое? Это действие необратимо.",
+      "requestDescription": "Удалить «{{name}}»? Это действие необратимо.",
+      "cancel": "Отмена",
+      "confirm": "Удалить"
+    },
+    "toast": {
+      "deleted": "Удалено «{{name}}»."
+    }
+  },
+  "request": {
+    "title": "Запрос",
+    "empty": {
+      "title": "Запрос не выбран",
+      "description": "Выберите запрос в дереве, чтобы отредактировать и отправить его."
+    },
+    "send": "Отправить",
+    "sendShortcut": "Отправить (Ctrl+Enter)",
+    "cancelTarget": "Отменить {{method}} · {{name}}",
+    "resolvedUrl": "Отправка на: {{url}}",
+    "urlMissing": "Неопределённые переменные: {{names}}",
+    "urlPlaceholder": "https://api.example.com/v1/users",
+    "variables": {
+      "hint": "Переменные здесь переопределяют переменные активного окружения; используйте их для параметров пути, например petId.",
+      "used": "Переменные, используемые этим запросом",
+      "none": "Этот запрос не использует переменные.",
+      "source": {
+        "request": "запрос",
+        "environment": "окружение",
+        "undefined": "не определено"
+      },
+      "addUndefined": "Добавить {{name}} как переменную запроса"
+    },
+    "method": {
+      "label": "Метод запроса",
+      "search": "Поиск методов",
+      "custom": "Использовать «{{value}}»",
+      "empty": "Нет подходящего метода"
+    },
+    "save": {
+      "dirty": "Несохранённые изменения",
+      "saving": "Сохранение…",
+      "failed": "Не удалось сохранить рабочую область."
+    },
+    "settings": {
+      "label": "Настройки запроса",
+      "timeout": "Тайм-аут (мс)",
+      "timeoutPlaceholder": "30000",
+      "timeoutHint": "Оставьте пустым, чтобы использовать значение по умолчанию — 30 секунд.",
+      "followRedirects": "Следовать перенаправлениям",
+      "followRedirectsHint": "Если выключено, ответ 3xx возвращается как есть.",
+      "reset": "Сбросить по умолчанию"
+    },
+    "errors": {
+      "missingVariables": "Сначала заполните эти переменные: {{names}}"
+    },
+    "keyValue": {
+      "key": "Ключ",
+      "value": "Значение",
+      "add": "Добавить строку",
+      "rowLabel": "{{column}}, строка {{row}}",
+      "draftLabel": "Новая строка, {{column}}",
+      "empty": "Строк пока нет",
+      "enable": "Включить {{name}}",
+      "remove": "Удалить {{name}}"
+    },
+    "body": {
+      "label": "Тип тела",
+      "kind": {
+        "json": "JSON",
+        "form": "Форма (urlencoded)",
+        "multipart": "Multipart",
+        "raw": "Сырое"
+      },
+      "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
+      "rawPlaceholder": "Сырое тело запроса",
+      "contentType": "Тип содержимого",
+      "contentTypePlaceholder": "text/plain",
+      "keyPlaceholder": "Поле",
+      "valuePlaceholder": "Значение",
+      "addField": "Добавить поле",
+      "file": "Выбрать файл",
+      "fileHint": "Сначала укажите имя поля",
+      "clearFile": "Очистить файл"
+    },
+    "auth": {
+      "label": "Тип авторизации",
+      "kind": {
+        "bearer": "Токен Bearer",
+        "basic": "Базовая авторизация",
+        "apiKey": "API-ключ"
+      },
+      "token": "Токен",
+      "tokenPlaceholder": "Вставьте токен",
+      "username": "Имя пользователя",
+      "usernamePlaceholder": "Имя пользователя",
+      "password": "Пароль",
+      "passwordPlaceholder": "Пароль",
+      "apiKeyName": "Имя заголовка",
+      "apiKeyNamePlaceholder": "X-API-Key",
+      "apiKeyValue": "Значение заголовка",
+      "apiKeyValuePlaceholder": "Значение ключа",
+      "apiKeyNote": "API-ключ отправляется как заголовок запроса.",
+      "warning": "Введённые здесь значения хранятся в открытом виде в JSON запроса — не используйте это для общих рабочих областей."
+    }
+  },
+  "response": {
+    "title": "Ответ",
+    "empty": {
+      "title": "Ответа пока нет",
+      "description": "Отправьте запрос, чтобы увидеть здесь ответ сервера."
+    },
+    "sending": {
+      "title": "Отправка запроса…",
+      "originTitle": "Отправка {{method}} · {{name}}…",
+      "cancelTarget": "Отменить {{method}} · {{name}}",
+      "description": "Ожидание ответа сервера."
+    },
+    "cancelled": {
+      "title": "Запрос отменён",
+      "description": "Ответ не получен, потому что запрос был отменён."
+    },
+    "error": {
+      "title": "Запрос не выполнен",
+      "description": "Не удалось завершить запрос."
+    },
+    "origin": {
+      "from": "Ответ от {{method}} · {{name}}",
+      "environment": "Окружение: {{name}}",
+      "returnTo": "Вернуться к {{name}}",
+      "sendCurrent": "Отправить текущий запрос"
+    },
+    "status": {
+      "label": "Код состояния",
+      "finalUrl": "Итоговый URL",
+      "truncated": "Усечено",
+      "truncatedHint": "Тело ответа превысило ограничение размера и было обрезано."
+    },
+    "tabs": {
+      "body": "Тело",
+      "headers": "Заголовки",
+      "raw": "Сырые данные"
+    },
+    "copy": {
+      "body": "Копировать тело",
+      "bodyTruncated": "Копировать полученное тело (усечено)",
+      "failed": "Не удалось скопировать в буфер обмена"
+    },
+    "body": {
+      "empty": "У ответа нет тела.",
+      "binary": {
+        "title": "Бинарный ответ",
+        "description": "Тело является бинарным ({{contentType}}) и не может быть показано как текст. Размер: {{size}}.",
+        "unknown": "неизвестный тип"
+      }
+    },
+    "headers": {
+      "name": "Имя",
+      "value": "Значение",
+      "empty": "Заголовков ответа нет."
+    }
+  },
+  "environment": {
+    "label": "Окружение",
+    "baseUrl": "Базовый URL",
+    "baseUrlPlaceholder": "https://api.example.com",
+    "baseUrlHint": "Запросы с относительным путём, например импортированным /pets, отправляются относительно этого базового URL.",
+    "manage": "Управление окружениями",
+    "title": "Окружения",
+    "description": "Переменные разрешают плейсхолдеры в запросах перед их отправкой.",
+    "name": "Имя окружения",
+    "variables": "Переменные",
+    "usage": "Используется в {{count}} запросах",
+    "unused": "Не используется ни в одном запросе",
+    "empty": "Окружений пока нет",
+    "active": "Активное окружение",
+    "setActive": "Сделать текущим окружением",
+    "create": "Новое окружение",
+    "newName": "Новое окружение",
+    "delete": "Удалить окружение",
+    "deleteHint": "Удаляется только этот набор переменных; его запросы остаются в рабочей области."
+  },
+  "import": {
+    "title": "Импорт OpenAPI",
+    "description": "Прочитайте спецификацию OpenAPI 3.x или Swagger 2.0 из файла или по URL и превратите её в коллекцию запросов.",
+    "source": {
+      "file": "Из файла",
+      "url": "По URL"
+    },
+    "pathLabel": "Файл спецификации",
+    "pathPlaceholder": "Путь к файлу OpenAPI / Swagger",
+    "urlLabel": "URL спецификации",
+    "urlPlaceholder": "https://example.com/openapi.json",
+    "nameLabel": "Имя рабочей области",
+    "namePlaceholder": "Имя рабочей области",
+    "browse": "Обзор…",
+    "specFilter": "Спецификация OpenAPI",
+    "defaultName": "Импортированная спецификация",
+    "actions": {
+      "cancel": "Отмена",
+      "preview": "Предпросмотр",
+      "reading": "Чтение…",
+      "back": "Назад",
+      "import": "Импортировать",
+      "importing": "Импорт…"
+    },
+    "preview": {
+      "untitled": "Импортированный API",
+      "folders_one": "{{count}} папка",
+      "folders_other": "{{count}} папок",
+      "requests_one": "{{count}} запрос",
+      "requests_other": "{{count}} запросов",
+      "endpoints": "Включённые эндпоинты",
+      "more_one": "+{{count}} ещё",
+      "more_other": "+{{count}} ещё",
+      "prefixLabel": "Префикс имени коллекции",
+      "prefixPlaceholder": "напр. staging-",
+      "prefixHint": "Добавляется перед именем импортированной коллекции.",
+      "baseUrlLabel": "Базовый URL",
+      "baseUrlPlaceholder": "https://api.example.com",
+      "baseUrlHint": "Сохраняется в окружении «Default» рабочей области. Оставьте пустым, чтобы задать позже.",
+      "useBaseUrlVariable": "Отправлять запросы через переменную базового URL"
+    },
+    "warnings": {
+      "title_one": "{{count}} примечание",
+      "title_other": "{{count}} примечаний"
+    },
+    "toast": {
+      "imported": "Импортировано {{count}} запросов в «{{name}}».",
+      "readFailed": "Не удалось прочитать файл или URL спецификации.",
+      "parseFailed": "Не удалось разобрать спецификацию. Проверьте, что это корректный документ OpenAPI 3.x или Swagger 2.0.",
+      "applyFailed": "Не удалось применить импорт к рабочей области."
+    }
+  }
+}

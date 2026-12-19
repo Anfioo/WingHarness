@@ -1,0 +1,186 @@
+{
+  "title": "Éditeur Markdown",
+  "empty": {
+    "title": "Aucun document ouvert",
+    "description": "Ouvrez un fichier Markdown ou créez un nouveau document vierge.",
+    "open": "Ouvrir un fichier",
+    "new": "Nouveau document",
+    "recent": "Récemment ouverts",
+    "recentEmpty": "Aucun fichier récent",
+    "recentFailed": "Impossible de charger les fichiers récents.",
+    "retry": "Réessayer"
+  },
+  "tab": {
+    "untitled": "Sans titre",
+    "close": "Fermer",
+    "closeNamed": "Fermer {{name}}",
+    "listLabel": "Documents ouverts",
+    "unsavedSuffix": " (non enregistré)",
+    "closeOthers": "Fermer les autres",
+    "closeAll": "Tout fermer",
+    "unsavedTitle": "Modifications non enregistrées"
+  },
+  "recent": {
+    "missing": "Manquant",
+    "showPath": "Afficher le chemin complet de {{name}}"
+  },
+  "dialog": {
+    "save": "Enregistrer",
+    "discard": "Abandonner",
+    "cancel": "Annuler",
+    "saveAs": "Enregistrer sous…",
+    "overwrite": "Écraser",
+    "unsavedDescription": "« {{name}} » contient des modifications non enregistrées.",
+    "conflictDescription": "« {{name}} » a été modifié par un autre programme depuis son ouverture. Vos modifications locales sont toujours dans l'éditeur. Enregistrez-les dans un nouveau fichier ou écrasez le fichier sur le disque."
+  },
+  "view": {
+    "read": "Lecture",
+    "source": "Source",
+    "split": "Côte à côte",
+    "outline": "Plan"
+  },
+  "toolbar": {
+    "bold": "Gras",
+    "italic": "Italique",
+    "strike": "Barré",
+    "code": "Code en ligne",
+    "heading": "Titre",
+    "paragraph": "Paragraphe",
+    "quote": "Citation",
+    "ul": "Liste à puces",
+    "ol": "Liste numérotée",
+    "task": "Liste de tâches",
+    "codeBlock": "Bloc de code",
+    "table": "Tableau",
+    "hr": "Séparateur",
+    "link": "Lien",
+    "image": "Image",
+    "inlineMath": "Formule en ligne",
+    "blockMath": "Formule en bloc",
+    "mermaid": "Diagramme"
+  },
+  "context": {
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "cut": "Couper",
+    "copy": "Copier",
+    "paste": "Coller",
+    "selectAll": "Tout sélectionner",
+    "find": "Rechercher",
+    "format": "Format",
+    "list": "Liste",
+    "insert": "Insérer",
+    "copyAsHtml": "Copier en HTML"
+  },
+  "find": {
+    "placeholder": "Rechercher dans le document",
+    "replacePlaceholder": "Remplacer par",
+    "noResults": "Aucun résultat",
+    "invalid": "Motif invalide",
+    "caseSensitive": "Respecter la casse",
+    "wholeWord": "Mot entier",
+    "regexp": "Expression régulière",
+    "previous": "Correspondance précédente",
+    "next": "Correspondance suivante",
+    "close": "Fermer",
+    "replace": "Remplacer",
+    "replaceAll": "Tout remplacer"
+  },
+  "status": {
+    "line": "Ln {{line}}",
+    "column": "Col {{column}}",
+    "words": "{{count}} mots",
+    "encoding": "Encodage",
+    "eol": "Fins de ligne",
+    "details": "Détails du document",
+    "saved": "Enregistré",
+    "unsaved": "Modifications non enregistrées",
+    "saving": "Enregistrement…"
+  },
+  "outline": {
+    "title": "Plan",
+    "empty": "Ce document n'a pas encore de titres.",
+    "filterLevel": "Niveaux affichés",
+    "show": "Afficher le plan",
+    "hide": "Masquer le plan"
+  },
+  "export": {
+    "title": "Exporter",
+    "fileName": "Nom du fichier",
+    "html": "Exporter en HTML",
+    "image": "Exporter une image longue",
+    "pdf": "Exporter en PDF",
+    "exporting": "Export…",
+    "success": "Exporté vers {{path}}",
+    "failed": "Échec de l'export : {{message}}",
+    "scaleReduced": "Le document est long, il a donc été réduit à l'échelle {{scale}}×.",
+    "imageTooLarge": "Le document est trop long pour une image unique ; exportez-le plutôt en HTML.",
+    "imageRenderFailed": "L'image longue n'a pas pu être rendue ; exportez plutôt le document en HTML.",
+    "pdfFallback": "Choisissez « Enregistrer au format PDF » dans la boîte de dialogue d'impression.",
+    "includeStyles": "Inclure les styles",
+    "includeTitle": "Inclure le titre",
+    "pageSize": "Taille de page",
+    "margins": "Marges"
+  },
+  "preview": {
+    "tooLarge": "Le document est trop volumineux, l'aperçu est donc suspendu.",
+    "empty": "Rien à prévisualiser pour le moment.",
+    "imageMissing": "Image introuvable : {{src}}",
+    "linkUnsupported": "Seuls les liens http / https peuvent s'ouvrir dans le navigateur.",
+    "diagramError": "Le diagramme n'a pas pu être rendu : {{message}}",
+    "diagramTooLarge": "Ce diagramme est trop volumineux pour être rendu.",
+    "diagramTooMany": "Trop de diagrammes ; les autres sont affichés comme du code."
+  },
+  "settings": {
+    "title": "Markdown",
+    "loadFailed": "Impossible de charger les paramètres.",
+    "saveFailed": "Impossible d'enregistrer les paramètres.",
+    "retry": "Réessayer",
+    "pending": "Ces paramètres sont encore en cours de création.",
+    "appearance": {
+      "title": "Apparence",
+      "fontFamily": "Police du corps",
+      "fontFamilyHint": "Police du texte de l'éditeur et de l'aperçu.",
+      "fontFamilyDefault": "Par défaut de l'application",
+      "fontPreview": "Portez ce vieux whisky au juge blond qui fume.",
+      "fontSize": "Taille de police",
+      "lineHeight": "Hauteur de ligne",
+      "contentWidth": "Largeur du contenu",
+      "codeFontFamily": "Police du code",
+      "codeFontFamilyHint": "Police des blocs de code et du code en ligne.",
+      "codeFontFamilyDefault": "Par défaut de l'application"
+    },
+    "behavior": {
+      "title": "Édition",
+      "lineWrap": "Retour à la ligne",
+      "lineNumbers": "Afficher les numéros de ligne",
+      "tabSize": "Largeur des tabulations",
+      "autoSave": "Enregistrement automatique",
+      "autoSaveInterval": "Intervalle d'enregistrement automatique (secondes)"
+    },
+    "view": {
+      "title": "Affichage",
+      "defaultMode": "Vue par défaut",
+      "splitRatio": "Proportion du partage",
+      "outlineVisible": "Afficher le plan",
+      "outlineWidth": "Largeur du plan"
+    },
+    "export": {
+      "title": "Export",
+      "includeStyles": "Styles intégrés au HTML",
+      "includeTitle": "Inclure le titre dans le HTML",
+      "imageScale": "Échelle de l'image longue",
+      "includeOutline": "Inclure le plan dans l'image longue",
+      "pdfPage": "Taille de page PDF",
+      "pdfMargin": "Marge PDF (mm)"
+    }
+  },
+  "error": {
+    "notFound": "Fichier introuvable : {{path}}",
+    "notUtf8": "Le fichier n'est ni un UTF-8 valide ni un GB18030 valide.",
+    "binary": "Ce fichier est binaire ; il ne peut pas être ouvert en Markdown.",
+    "conflictExternalChange": "Le fichier a changé sur le disque après son ouverture. Vérifiez-le avant d'enregistrer.",
+    "unsupported": "Cette opération n'est pas prise en charge ici.",
+    "permissionDenied": "Le fichier est inaccessible pour des raisons d'autorisations."
+  }
+}

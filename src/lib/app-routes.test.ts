@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import i18next from "i18next";
-import en from "@/i18n/locales/en.json";
-import zh from "@/i18n/locales/zh.json";
+import enNav from "@/i18n/locales/en/sidebar-nav.json";
+import zhNav from "@/i18n/locales/zh-CN/sidebar-nav.json";
+import jaNav from "@/i18n/locales/ja/sidebar-nav.json";
 import { appRoutes, getAppRouteByPath, localizeRoute } from "./app-routes";
 
 vi.mock("./dev-flag", () => ({ DEV_BUILD: false }));
@@ -13,18 +13,27 @@ describe("built-in navigation defaults", () => {
     expect(getAppRouteByPath("/unknown").id).toBe("project");
   });
 
-  it("localizes the plugin header and sidebar without changing shared route data", async () => {
-    const i18n = i18next.createInstance();
-    await i18n.init({ resources: { en: { translation: en }, zh: { translation: zh } }, lng: "en" });
+  it("localizes the plugin header and sidebar without changing shared route data", () => {
     const route = getAppRouteByPath("/plugins");
     const original = { ...route };
-    const english = localizeRoute(route, i18n.getFixedT("en"));
-    const chinese = localizeRoute(route, i18n.getFixedT("zh"));
-    expect(english.navLabel).toBe(en.plugins.title);
-    expect(english.description).toBe(en.pluginPanel.description);
-    expect(chinese.title).toBe(zh.pluginPanel.title);
-    expect(chinese.scope).toBe(zh.pluginPanel.scope);
+    const english = localizeRoute(route, "en");
+    const chinese = localizeRoute(route, "zh-CN");
+    const japanese = localizeRoute(route, "ja");
+    expect(english.navLabel).toBe(enNav.routes.plugins.navLabel);
+    expect(english.description).toBe(enNav.routes.plugins.description);
+    expect(chinese.title).toBe(zhNav.routes.plugins.title);
+    expect(chinese.scope).toBe(zhNav.routes.plugins.scope);
+    expect(japanese.navLabel).toBe(jaNav.routes.plugins.navLabel);
     expect(route).toEqual(original);
     expect(english.path).toBe(route.path);
+  });
+
+  it("maps legacy and regional language tags onto shipped languages", () => {
+    expect(localizeRoute(getAppRouteByPath("/plugins"), "zh").title).toBe(
+      zhNav.routes.plugins.title
+    );
+    expect(localizeRoute(getAppRouteByPath("/plugins"), "ja-JP").navLabel).toBe(
+      jaNav.routes.plugins.navLabel
+    );
   });
 });

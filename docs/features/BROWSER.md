@@ -41,7 +41,7 @@ CSV export. See [Saved website passwords](#saved-website-passwords).
 | `src/hooks/use-browser-credentials.ts` | Origin matching, the account list's state machine and save / remove / fill |
 | `src/lib/browser-open.ts` | The module-level channel a sidebar bookmark uses to ask for a URL |
 | `src/commands/services/browser/` | Typed wrappers over the twenty-four `browser_*` commands and their DTOs |
-| `src/i18n/locales/browser/` | The `browser.*` namespace, English and Chinese, key-for-key identical |
+| `src/i18n/locales/<code>/browser.json` | The `browser.*` namespace for every shipped language, key-for-key identical |
 | `src/lib/sidebar-config.ts` | The `link` leaf kind and its resolution from `links.json` |
 | `src/components/app-sidebar.tsx` | Renders a `link` leaf; clicking it goes through `browser-open` |
 | `src/windows/sidebar-manager/index.tsx` | The `link` leaf in the manager: label, defaults, icon and drag |
@@ -153,7 +153,8 @@ returns once the request has been dispatched, not once the data is gone.
 - A sidebar bookmark is a `kind: "link"` leaf inside `sidebar.json`. The leaf
   stores only the bookmark id (plus an optional display name, icon and icon
   colour); the URL and body come from `links.json` when the sidebar resolves the
-  leaf. `sidebar.json` therefore keeps `VERSION = 1` and needs no migration.
+  leaf. The layout schema is version 2 and stores every text per language (see
+  [I18N.md](../I18N.md)); the bookmark leaf itself needed no migration.
 - A dangling leaf — one whose bookmark was removed from `links.json` — is
   silently skipped by the sidebar. The leaf is kept, not rewritten, so adding
   the same bookmark back makes it reappear.
@@ -441,7 +442,7 @@ back to the default layout: **rolling back to a version before this feature
 resets the whole sidebar**.
 
 Before rolling back, either remove the bookmark leaves from the layout in the
-sidebar manager, or back up `<data dir>/sidebar.json`. Restoring that file after
+sidebar manager, or back up `<data dir>/sidebar/sidebar.json`. Restoring that file after
 the rollback brings the layout back.
 
 Saved website passwords have a second, sharper rollback risk: an older build

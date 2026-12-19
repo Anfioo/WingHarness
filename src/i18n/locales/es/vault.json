@@ -1,0 +1,142 @@
+{
+  "title": "Bóveda",
+  "subtitle": "Las credenciales de servidores, correo, base de datos, FRP y navegador se cifran en esta máquina. Desbloquea la bóveda para verlas.",
+  "badge": {
+    "inVault": "En la bóveda",
+    "unlocked": "Desbloqueada",
+    "locked": "Bloqueada",
+    "openHint": "Abrir esta credencial en la ventana de la bóveda"
+  },
+  "action": {
+    "lock": "Bloquear",
+    "forgetDevice": "Olvidar este dispositivo y bloquear"
+  },
+  "locked": {
+    "title": "Desbloquear la bóveda",
+    "description": "Introduce la contraseña de la bóveda para ver las credenciales guardadas. El bloqueo manual, el bloqueo automático o cerrar esta ventana finaliza esta sesión de visualización.",
+    "password": "Contraseña de la bóveda",
+    "unlock": "Desbloquear"
+  },
+  "setup": {
+    "title": "Crear la bóveda",
+    "description": "Elige una contraseña que proteja todas las credenciales guardadas. Si la pierdes, la bóveda no se puede recuperar.",
+    "password": "Contraseña (al menos 12 caracteres)",
+    "confirm": "Confirmar contraseña",
+    "remember": "Recordar este dispositivo",
+    "rememberHint": "Guarda una clave de dispositivo para que este equipo pueda volver a desbloquear la bóveda. Usa \"Olvidar este dispositivo y bloquear\" para eliminarla.",
+    "warning": "Si olvidas la contraseña, la bóveda no se puede recuperar. Habrá que volver a introducir todas las credenciales guardadas.",
+    "submit": "Crear bóveda"
+  },
+  "unlock": {
+    "title": "Desbloquear la bóveda",
+    "description": "La bóveda está bloqueada. Introduce la contraseña para continuar.",
+    "password": "Contraseña",
+    "submit": "Desbloquear",
+    "cancel": "Cancelar",
+    "checkingTitle": "Comprobando la bóveda",
+    "checkingDescription": "Confirmando si la bóveda se ha configurado.",
+    "checking": "Comprobando el estado de la bóveda…",
+    "checkFailed": "No se pudo comprobar el estado de la bóveda.",
+    "checkFailedHint": "Reintenta la comprobación o cancela y empieza la acción de nuevo más tarde.",
+    "retry": "Reintentar",
+    "setupTitle": "Configura primero la bóveda",
+    "setupDescription": "Abre la ventana de la bóveda para crearla y luego vuelve a iniciar esta acción.",
+    "goToSetup": "Ir a la configuración de la bóveda",
+    "submitting": "Desbloqueando…"
+  },
+  "list": {
+    "empty": "Aún no hay nada guardado en la bóveda.",
+    "search": "Buscar credenciales",
+    "updatedAt": "Actualizado {{time}}",
+    "owner": "Propietario",
+    "noMatch": "Ninguna credencial coincide con la búsqueda.",
+    "actionHint": "Muestra una credencial para editarla o eliminarla.",
+    "clearSearch": "Borrar búsqueda",
+    "locateMissing": "La credencial solicitada no está en esta bóveda."
+  },
+  "module": {
+    "servers": "Servidores",
+    "mail": "Correo",
+    "database": "Base de datos",
+    "frp": "FRP",
+    "browser": "Navegador"
+  },
+  "kind": {
+    "password": "Contraseña",
+    "privateKey": "Clave privada",
+    "passphrase": "Frase de paso",
+    "token": "Token",
+    "secretKey": "Clave secreta"
+  },
+  "field": {
+    "password": "Contraseña",
+    "passphrase": "Frase de paso",
+    "privateKey": "Clave privada",
+    "token": "Token",
+    "secretKey": "Clave secreta"
+  },
+  "entry": {
+    "name": "Nombre",
+    "username": "Usuario",
+    "reveal": "Mostrar",
+    "hide": "Ocultar",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar el valor.",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "deleteConfirm": "¿Eliminar esta credencial? El módulo al que pertenece la tratará como no definida.",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "deleting": "Eliminando…"
+  },
+  "autoLock": {
+    "label": "Bloquear automáticamente",
+    "minutes_one": "{{count}} minuto",
+    "minutes_other": "{{count}} minutos",
+    "never": "Nunca",
+    "loading": "Leyendo ajuste…",
+    "unavailable": "El ajuste de bloqueo automático no está disponible.",
+    "saveFailed": "No se pudo guardar el ajuste de bloqueo automático."
+  },
+  "changePassword": {
+    "title": "Cambiar contraseña de la bóveda",
+    "old": "Contraseña actual",
+    "new": "Nueva contraseña",
+    "confirm": "Confirmar nueva contraseña",
+    "remember": "Recordar este dispositivo",
+    "submit": "Cambiar contraseña",
+    "success": "Se cambió la contraseña de la bóveda."
+  },
+  "migration": {
+    "title": "Mover credenciales a la bóveda",
+    "description": "Las credenciales guardadas en texto plano se mueven a la bóveda cifrada. Los archivos de los módulos solo conservan una marca de que el valor existe.",
+    "found": "Se encontraron {{count}} credenciales en texto plano.",
+    "start": "Iniciar migración",
+    "running": "Migrando…",
+    "done": "Migración finalizada.",
+    "failed": "La migración no pudo terminar. No se eliminó nada; inténtalo de nuevo.",
+    "moduleCounts": "{{found}} encontradas · {{migrated}} migradas · {{skipped}} omitidas",
+    "retry": "Reintentar",
+    "close": "Cerrar"
+  },
+  "import": {
+    "summary": "Importadas {{imported}} de {{total}}.",
+    "details": "Ya en la bóveda: {{present}} · Duplicadas en el archivo: {{duplicate}} · URL no válida: {{invalidUrl}} · Fila no válida: {{invalidRow}}"
+  },
+  "error": {
+    "retry": "Reintentar",
+    "locked": "La bóveda está bloqueada. Desbloquéala para continuar.",
+    "notInitialized": "La bóveda aún no se ha configurado.",
+    "alreadyInitialized": "La bóveda ya existe.",
+    "wrongPassword": "La contraseña no es correcta.",
+    "corrupt": "El archivo de la bóveda está dañado.",
+    "invalidPassword": "La contraseña debe tener al menos 12 caracteres.",
+    "mismatch": "Las contraseñas no coinciden.",
+    "notFound": "Esta credencial ya no existe.",
+    "unsupportedVersion": "Esta bóveda se escribió con una versión más reciente de la aplicación.",
+    "keychainUnavailable": "El llavero del sistema no está disponible en esta máquina.",
+    "io": "No se pudo leer o escribir el archivo de la bóveda.",
+    "internal": "Algo salió mal en la bóveda."
+  }
+}

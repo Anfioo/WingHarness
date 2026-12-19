@@ -1,0 +1,1496 @@
+{
+  "tabs": {
+    "uninstall": "解除安裝",
+    "optimize": "最佳化",
+    "analysis": "分析",
+    "duplicates": "重複項目",
+    "largeFiles": "大型檔案"
+  },
+  "common": {
+    "title": "系統工具",
+    "openInNewWindow": "在新視窗開啟",
+    "cancel": "取消",
+    "refresh": "重新整理",
+    "loading": "載入中…",
+    "empty": "尚無可顯示的內容。",
+    "notImplemented": "尚未實作。",
+    "retry": "重試",
+    "open": "開啟",
+    "showInFileManager": "在檔案管理員中顯示",
+    "deletePermanently": "永久刪除",
+    "toolsNav": "系統工具區段",
+    "deletePreview": {
+      "showAll": "顯示全部 {{count}} 個項目",
+      "showFewer": "顯示較少",
+      "more": "另有 {{count}} 個",
+      "kept": "保留",
+      "toDelete": "將刪除"
+    },
+    "deleteOutcome": {
+      "summary": "已刪除 {{removed}} 個，已不存在 {{absent}} 個，失敗 {{failed}} 個。",
+      "released": "已釋放 {{bytes}}。",
+      "refreshFailed": "刪除後無法重新整理清單。請再次掃描以查看目前的檔案。",
+      "showFailed": "顯示 {{count}} 個失敗項目",
+      "hideFailed": "隱藏失敗項目",
+      "rescan": "再次掃描",
+      "dismiss": "關閉",
+      "reasons": {
+        "accessDenied": "存取遭到拒絕。",
+        "resourceBusy": "此項目正在使用中或已鎖定。",
+        "itemChanged": "此項目在列出後已變更。",
+        "protected": "此項目受保護。",
+        "notFound": "此項目已不存在。",
+        "other": "無法刪除此項目。"
+      }
+    }
+  },
+  "errors": {
+    "notImplemented": "此功能尚未實作。",
+    "permissionDenied": "權限不足。",
+    "operationFailed": "操作失敗。",
+    "invalidInput": "輸入無效。",
+    "operationBusy": "已有另一個操作正在執行。",
+    "operationCancelled": "操作已取消。",
+    "persistenceFailed": "無法儲存結果。",
+    "taskJoinFailed": "無法完成操作。",
+    "unknown": "發生錯誤。"
+  },
+  "optimize": {
+    "title": "最佳化",
+    "subtitle": "調整影響速度、隱私與使用舒適度的 Windows 設定。",
+    "scan": "掃描設定",
+    "rescan": "再次掃描",
+    "cancelScan": "取消掃描",
+    "scanning": "正在讀取系統設定…",
+    "empty": "找不到任何系統設定。",
+    "error": "設定掃描失敗。",
+    "summary": {
+      "total": "{{count}} 項設定",
+      "recommended": "建議",
+      "optimized": "已最佳化",
+      "unavailable": "無法使用",
+      "selected": "已選取 {{count}} 項"
+    },
+    "categories": {
+      "appearance": "外觀",
+      "gaming": "遊戲",
+      "performance": "效能",
+      "privacy": "隱私",
+      "productivity": "生產力",
+      "storage": "儲存空間",
+      "other": "其他"
+    },
+    "items": {
+      "windows_explorer_show-file-extensions": {
+        "name": "顯示檔案副檔名",
+        "description": "辨識真正的檔案類型並減少錯誤"
+      },
+      "windows_explorer_show-hidden-files": {
+        "name": "顯示隱藏檔案",
+        "description": "在檔案總管中顯示一般隱藏項目"
+      },
+      "windows_explorer_launch-this-pc": {
+        "name": "將檔案總管開啟至「本機」",
+        "description": "以磁碟機與常用位置開啟新視窗"
+      },
+      "windows_explorer_compact-mode": {
+        "name": "使用精簡檔案間距",
+        "description": "在相同的檔案總管視窗中容納更多檔案"
+      },
+      "windows_explorer_show-full-path": {
+        "name": "在標題列顯示完整路徑",
+        "description": "更清楚地辨識目前資料夾的位置"
+      },
+      "windows_explorer_show-item-checkboxes": {
+        "name": "顯示項目核取方塊",
+        "description": "以可見的核取方塊選取多個檔案"
+      },
+      "windows_explorer_hide-recent-files": {
+        "name": "隱藏最近使用的檔案",
+        "description": "不在檔案總管首頁顯示最近開啟的檔案"
+      },
+      "windows_explorer_hide-frequent-folders": {
+        "name": "隱藏常用資料夾",
+        "description": "不在檔案總管首頁顯示經常造訪的資料夾"
+      },
+      "windows_taskbar_show-seconds": {
+        "name": "在工作列時鐘顯示秒數",
+        "description": "在系統時鐘中加入秒數"
+      },
+      "windows_taskbar_hide-task-view": {
+        "name": "隱藏「工作檢視」按鈕",
+        "description": "移除你可能用不到的工作列按鈕"
+      },
+      "windows_taskbar_hide-widgets": {
+        "name": "關閉 Windows 小工具",
+        "description": "移除工作列項目並防止開啟小工具面板"
+      },
+      "windows_taskbar_disable-widgets-board": {
+        "name": "關閉 Windows 小工具",
+        "description": "在較新的 Windows 11 組建中移除項目並停用小工具面板"
+      },
+      "windows_taskbar_enable-end-task": {
+        "name": "允許從工作列結束工作",
+        "description": "直接從應用程式圖示的內容選單結束行程"
+      },
+      "windows_taskbar_hide-search": {
+        "name": "隱藏工作列搜尋",
+        "description": "釋放工作列空間，同時保留開始功能表搜尋"
+      },
+      "windows_taskbar_align-left": {
+        "name": "將工作列圖示靠左對齊",
+        "description": "將開始與應用程式圖示移到左側"
+      },
+      "windows_taskbar_disable-animations": {
+        "name": "關閉工作列動畫",
+        "description": "減少工作列轉場以獲得更即時的回饋"
+      },
+      "windows_desktop_prefer-performance-effects": {
+        "name": "減少 Windows 視覺效果",
+        "description": "關閉部分動畫與透明效果以降低繪製負擔"
+      },
+      "windows_personalization_dark-apps": {
+        "name": "應用程式使用深色模式",
+        "description": "在支援的應用程式中使用深色介面"
+      },
+      "windows_personalization_dark-system": {
+        "name": "Windows 使用深色模式",
+        "description": "使用深色工作列與系統介面"
+      },
+      "windows_gaming_enable-game-mode": {
+        "name": "啟用遊戲模式",
+        "description": "遊戲執行時優先分配系統資源"
+      },
+      "windows_gaming_disable-capture": {
+        "name": "關閉背景遊戲錄製",
+        "description": "不需要錄製時降低擷取負擔"
+      },
+      "windows_gaming_optimize-windowed-games": {
+        "name": "最佳化視窗化遊戲",
+        "description": "為相容的遊戲啟用更低延遲的簡報模式"
+      },
+      "windows_performance_disable-background-store-apps": {
+        "name": "限制背景 Store 應用程式",
+        "description": "降低未使用之 Store 應用程式的 CPU 與記憶體用量"
+      },
+      "windows_privacy_disable-advertising-id": {
+        "name": "關閉廣告識別碼",
+        "description": "防止應用程式使用識別碼提供個人化廣告"
+      },
+      "windows_privacy_disable-tailored-experiences": {
+        "name": "關閉診斷資料個人化",
+        "description": "不使用診斷資料提供個人化提示與建議"
+      },
+      "windows_privacy_disable-activity-publishing": {
+        "name": "停止與其他裝置分享活動",
+        "description": "不將此使用者的活動歷史記錄發佈到其他裝置"
+      },
+      "windows_privacy_disable-activity-upload": {
+        "name": "停止上傳活動歷史記錄",
+        "description": "不將此使用者的活動歷史記錄上傳到雲端"
+      },
+      "windows_content_disable-silent-app-installs": {
+        "name": "封鎖自動建議的應用程式安裝",
+        "description": "防止 Windows 在背景為目前使用者新增建議的應用程式"
+      },
+      "windows_content_disable-suggestions": {
+        "name": "關閉系統建議",
+        "description": "減少開始與 Windows 中的促銷建議"
+      },
+      "windows_content_disable-lock-screen-tips": {
+        "name": "關閉鎖定畫面提示",
+        "description": "減少鎖定畫面上的提示與建議"
+      },
+      "windows_content_disable-welcome-experience": {
+        "name": "關閉更新後的歡迎體驗",
+        "description": "略過更新或登入後的功能宣傳頁面"
+      },
+      "windows_content_disable-usage-tips": {
+        "name": "關閉使用提示",
+        "description": "減少使用 Windows 時顯示的提示與建議"
+      },
+      "windows_content_disable-notification-suggestions": {
+        "name": "關閉通知建議",
+        "description": "不在通知中心顯示系統建議"
+      },
+      "windows_content_disable-device-setup-suggestions": {
+        "name": "關閉裝置設定建議",
+        "description": "停止提示你完成設定或啟用其他服務"
+      },
+      "windows_search_disable-web-suggestions": {
+        "name": "關閉開始中的網頁建議",
+        "description": "減少開始功能表搜尋中的網頁結果與建議"
+      },
+      "windows_storage_enable-storage-sense": {
+        "name": "啟用儲存空間感應",
+        "description": "讓 Windows 自動移除暫存檔案以釋放空間"
+      },
+      "windows_desktop_reduce-menu-delay": {
+        "name": "減少選單開啟延遲",
+        "description": "指標停留後更快開啟子選單"
+      },
+      "windows_explorer_enable-auto-suggest": {
+        "name": "啟用路徑與命令建議",
+        "description": "在檔案總管位址列與「執行」對話框中顯示符合的建議"
+      },
+      "windows_explorer_disable-aero-shake": {
+        "name": "關閉搖晃視窗最小化",
+        "description": "拖曳視窗時避免意外最小化其他視窗"
+      },
+      "windows_explorer_show-operation-details": {
+        "name": "展開檔案操作詳細資料",
+        "description": "在複製或移動檔案時顯示速度與剩餘時間"
+      },
+      "windows_explorer_hide-sync-notifications": {
+        "name": "關閉檔案總管同步促銷",
+        "description": "在檔案總管中隱藏雲端服務建議"
+      },
+      "windows_explorer_classic-context-menu": {
+        "name": "使用傳統內容選單",
+        "description": "在 Windows 11 上直接顯示完整內容選單"
+      },
+      "windows_explorer_remove-cast-to-device": {
+        "name": "移除「投射到裝置」",
+        "description": "從檔案內容選單隱藏舊版媒體投射項目"
+      },
+      "windows_taskbar_show-all-tray-icons": {
+        "name": "顯示所有系統匣圖示",
+        "description": "在通知區域保持應用程式圖示可見"
+      },
+      "windows_taskbar_hide-weather": {
+        "name": "隱藏工作列天氣",
+        "description": "在 Windows 10 移除天氣與新聞項目"
+      },
+      "windows_taskbar_hide-search-policy": {
+        "name": "隱藏工作列搜尋",
+        "description": "在 Windows 11 24H2 及更新版本隱藏工作列搜尋項目"
+      },
+      "windows_taskbar_hide-chat": {
+        "name": "隱藏工作列聊天按鈕",
+        "description": "移除未使用的聊天或會議捷徑"
+      },
+      "windows_taskbar_hide-copilot": {
+        "name": "隱藏工作列 Copilot",
+        "description": "從工作列移除 Copilot 項目"
+      },
+      "windows_windowing_disable-snap-assist": {
+        "name": "關閉貼齊輔助建議",
+        "description": "拖曳或停留視窗時不顯示貼齊版面"
+      },
+      "windows_gaming_disable-game-dvr": {
+        "name": "關閉 Game DVR",
+        "description": "不需要錄製時降低背景擷取活動"
+      },
+      "windows_privacy_disable-input-personalization": {
+        "name": "關閉輸入個人化",
+        "description": "不使用輸入的內容訓練個人化輸入"
+      },
+      "windows_privacy_disable-ink-personalization": {
+        "name": "關閉手寫個人化",
+        "description": "不使用手寫內容訓練個人化辨識"
+      },
+      "windows_privacy_disable-feedback-requests": {
+        "name": "減少 Windows 意見反應提示",
+        "description": "減少 Windows 顯示的體驗問卷與意見反應請求"
+      },
+      "windows_privacy_disable-nearby-sharing": {
+        "name": "關閉鄰近分享",
+        "description": "不需要時停用鄰近探索與分享"
+      },
+      "windows_privacy_disable-cross-device-experiences": {
+        "name": "關閉跨裝置體驗",
+        "description": "防止應用程式在其他裝置上接續活動"
+      },
+      "windows_privacy_disable-language-list-sharing": {
+        "name": "停止分享語言清單",
+        "description": "不將偏好的語言傳送給網站用於個人化"
+      },
+      "windows_clipboard_disable-history": {
+        "name": "關閉剪貼簿歷史記錄",
+        "description": "不在 Windows 中保留多個複製項目"
+      },
+      "windows_content_disable-spotlight": {
+        "name": "關閉鎖定畫面的 Windows 焦點",
+        "description": "停止在鎖定畫面輪換建議的圖片與內容"
+      },
+      "windows_content_disable-phone-link-suggestions": {
+        "name": "關閉 Phone Link 建議",
+        "description": "減少將手機連線到 Windows 的提示"
+      },
+      "windows_content_disable-service-suggestions": {
+        "name": "關閉 Microsoft 服務建議",
+        "description": "隱藏推廣 Microsoft 服務的系統通知"
+      },
+      "windows_content_disable-preinstalled-app-suggestions": {
+        "name": "關閉預先安裝應用程式的建議",
+        "description": "減少為目前使用者準備的建議應用程式"
+      },
+      "windows_edge_disable-sidebar": {
+        "name": "關閉 Edge 側邊欄",
+        "description": "隱藏 Microsoft Edge 中的側邊欄與 Discover 項目"
+      },
+      "windows_edge_disable-personalization": {
+        "name": "關閉 Edge 個人化",
+        "description": "不使用瀏覽資料來個人化 Microsoft 服務"
+      },
+      "windows_edge_disable-recommendations": {
+        "name": "關閉 Edge 建議",
+        "description": "減少 Edge 中的功能推廣與推薦體驗"
+      },
+      "windows_edge_disable-web-widget": {
+        "name": "關閉 Edge 網頁小工具",
+        "description": "防止 Edge 在桌面提供新聞與搜尋小工具"
+      },
+      "windows_office_disable-optional-telemetry": {
+        "name": "關閉選用的 Office 診斷",
+        "description": "不從 Microsoft 365 應用程式傳送選用的用戶端診斷資料"
+      },
+      "windows_firefox_disable-telemetry": {
+        "name": "關閉 Firefox 遙測",
+        "description": "防止 Firefox 上傳遙測資料並保留本機遙測封存"
+      },
+      "windows_ai_disable-recall-snapshots": {
+        "name": "關閉 Recall 快照",
+        "description": "防止 Recall 儲存與分析螢幕活動記錄"
+      },
+      "windows_ai_disable-copilot": {
+        "name": "關閉 Windows Copilot",
+        "description": "在未使用時停用系統 Copilot 項目"
+      },
+      "windows_typing_disable-autocorrect": {
+        "name": "關閉輸入自動更正",
+        "description": "防止 Windows 自動變更輸入的字詞"
+      },
+      "windows_typing_disable-spellcheck": {
+        "name": "關閉輸入拼字檢查",
+        "description": "不在 Windows 輸入介面標示拼字問題"
+      },
+      "windows_typing_disable-text-prediction": {
+        "name": "關閉文字預測",
+        "description": "輸入時不顯示預測文字建議"
+      },
+      "windows_typing_disable-double-space-period": {
+        "name": "關閉連按兩下空白鍵輸入句點",
+        "description": "按兩次空白鍵後不插入句點"
+      },
+      "windows_accessibility_disable-sticky-keys-shortcut": {
+        "name": "關閉相黏鍵快速鍵",
+        "description": "避免連續按 Shift 後開啟相黏鍵"
+      },
+      "windows_accessibility_disable-filter-keys-shortcut": {
+        "name": "關閉篩選鍵快速鍵",
+        "description": "避免按住 Shift 後啟用篩選鍵"
+      },
+      "windows_accessibility_disable-toggle-keys-shortcut": {
+        "name": "關閉切換鍵快速鍵",
+        "description": "避免按住 Num Lock 後啟用切換鍵"
+      },
+      "windows_desktop_reduce-hover-delay": {
+        "name": "縮短指標停留延遲",
+        "description": "讓使用指標停留觸發的系統控制項回應更快"
+      },
+      "windows_performance_reduce-crash-dump": {
+        "name": "使用較小的當機傾印",
+        "description": "以較少診斷細節為代價，使用 minidump 節省磁碟空間"
+      },
+      "windows_privacy_disable-remote-assistance": {
+        "name": "關閉遠端協助",
+        "description": "防止他人透過 Windows 遠端協助連線"
+      },
+      "windows_performance_reduce-service-shutdown-timeout": {
+        "name": "縮短關機時等待服務的時間",
+        "description": "關機時減少等待背景服務；無回應的服務可能會更早被終止"
+      },
+      "windows_performance_disable-network-throttling": {
+        "name": "移除多媒體網路輸送量限制",
+        "description": "減少 Windows 對多媒體網路流量的限制；效果取決於網路與應用程式"
+      },
+      "windows_performance_remove-reserved-bandwidth": {
+        "name": "將 QoS 保留頻寬設為零",
+        "description": "僅影響使用 QoS 的系統或應用程式流量，通常不會提升一般網際網路速度"
+      },
+      "windows_performance_multimedia-responsiveness": {
+        "name": "提高遊戲與多媒體優先順序",
+        "description": "為背景工作保留較少 CPU 時間，可能影響其他背景作業"
+      },
+      "windows_performance_multimedia-no-lazy-mode": {
+        "name": "更積極地排程多媒體工作",
+        "description": "減少多媒體工作的延遲排程，可能增加 CPU 使用量與耗電"
+      },
+      "windows_performance_multimedia-always-on": {
+        "name": "保持多媒體排程器作用中",
+        "description": "保持多媒體工作排程作用中，可能增加閒置時的資源使用"
+      },
+      "windows_gaming_enable-hardware-gpu-scheduling": {
+        "name": "啟用硬體加速 GPU 排程",
+        "description": "將更多排程移至 GPU；效果取決於顯示驅動程式，且需要重新啟動"
+      },
+      "windows_compatibility_disable-camera-frame-server": {
+        "name": "使用舊版相機相容模式",
+        "description": "可能修正某些較舊相機應用程式的預覽，但可能影響多個應用程式同時存取相機"
+      },
+      "windows_services_print-spooler-manual": {
+        "name": "將列印服務設為手動啟動",
+        "description": "避免服務持續執行；列印或使用虛擬印表機前可能需要先啟動"
+      },
+      "windows_services_disable-sysmain": {
+        "name": "停用 SysMain 預先載入",
+        "description": "減少背景預先載入與磁碟活動，但應用程式冷啟動可能較慢"
+      },
+      "windows_services_disable-compatibility-assistant": {
+        "name": "停用程式相容性助理",
+        "description": "停止對較舊應用程式的相容性偵測與提示"
+      },
+      "windows_services_disable-search-indexing": {
+        "name": "停用 Windows Search 索引",
+        "description": "減少背景編製索引，但檔案與郵件搜尋會慢很多"
+      },
+      "windows_services_disable-diagnostic-tracking": {
+        "name": "停用診斷追蹤",
+        "description": "減少 Windows 診斷資料收集，並減少部分疑難排解能力"
+      },
+      "windows_services_disable-error-reporting": {
+        "name": "停用 Windows 錯誤報告",
+        "description": "停止收集與傳送當機報告，減少可用的診斷資訊"
+      },
+      "windows_services_disable-sensors": {
+        "name": "停用感應器服務",
+        "description": "關閉位置與方向感應器；變形裝置的功能可能受影響"
+      },
+      "windows_services_disable-insider": {
+        "name": "停用 Windows Insider 服務",
+        "description": "未使用預覽組建時關閉 Insider 支援"
+      },
+      "windows_services_disable-xbox-auth": {
+        "name": "停用 Xbox Live 驗證",
+        "description": "減少 Xbox 背景服務；Game Pass 與 Xbox 登入可能停止運作"
+      },
+      "windows_services_disable-fax": {
+        "name": "停用傳真服務",
+        "description": "未使用 Windows 傳真時避免服務啟動"
+      },
+      "windows_services_disable-media-player-sharing": {
+        "name": "停用媒體播放程式共用",
+        "description": "未使用區域網路媒體共用時停止背景服務"
+      },
+      "windows_security_disable-system-restore": {
+        "name": "停用系統還原",
+        "description": "防止建立新的還原點；發生故障後將無法使用系統還原"
+      },
+      "windows_security_disable-defender": {
+        "name": "停用 Microsoft Defender 防毒原則",
+        "description": "大幅降低惡意軟體防護；僅在搭配其他安全解決方案時選用"
+      },
+      "windows_security_disable-smartscreen": {
+        "name": "停用 Windows SmartScreen",
+        "description": "停止對未知應用程式與下載項目的信譽檢查，降低對惡意檔案的防護"
+      },
+      "windows_network_disable-smb1": {
+        "name": "停用 SMB 1.0",
+        "description": "關閉舊版共用通訊協定；較舊的 NAS 裝置可能無法連線"
+      },
+      "windows_network_disable-smb2": {
+        "name": "停用 SMB 2/3",
+        "description": "會破壞現代 Windows 檔案與印表機共用；僅在不需要 SMB 時使用"
+      },
+      "windows_security_disable-vbs": {
+        "name": "停用虛擬化式安全性",
+        "description": "可能提升部分遊戲效能，但會降低認證與核心隔離"
+      },
+      "windows_storage_disable-ntfs-last-access": {
+        "name": "停用 NTFS 上次存取時間更新",
+        "description": "減少中繼資料寫入；依賴存取時間的軟體可能受影響"
+      },
+      "windows_update_notify-before-download": {
+        "name": "下載 Windows 更新前通知",
+        "description": "下載前需要手動操作；安全性更新必須手動處理"
+      },
+      "windows_update_disable-peer-sharing": {
+        "name": "關閉裝置間更新共用",
+        "description": "從更新伺服器下載，不與其他電腦交換 Windows 更新"
+      },
+      "windows_update_disable-preview-builds": {
+        "name": "關閉 Windows 預覽組建",
+        "description": "留在公開發行通道，而不接收 Insider 組建"
+      },
+      "windows_update_prevent-restart-when-logged-on": {
+        "name": "登入時不自動重新啟動",
+        "description": "防止排程更新在使用者登入時重新啟動電腦"
+      },
+      "windows_update_disable-automatic-updates": {
+        "name": "關閉 Windows 自動更新",
+        "description": "僅在手動檢查後擷取更新，可能會延誤重要的安全性修正"
+      },
+      "windows_privacy_limit-diagnostic-data": {
+        "name": "限制 Windows 診斷資料",
+        "description": "只傳送安全性、更新與可靠性所需的診斷資料"
+      },
+      "windows_update_exclude-driver-updates": {
+        "name": "從 Windows Update 排除驅動程式",
+        "description": "防止自動替換驅動程式，改為手動維護"
+      },
+      "windows_update_disable-store-auto-updates": {
+        "name": "停用 Microsoft Store 自動更新",
+        "description": "要求手動安裝應用程式更新與安全性修正"
+      },
+      "windows_cloud_disable-onedrive-sync": {
+        "name": "停用 OneDrive 檔案同步原則",
+        "description": "封鎖 OneDrive 同步，但不解除安裝用戶端或刪除現有檔案"
+      },
+      "windows_search_disable-cortana-policy": {
+        "name": "停用 Cortana 原則",
+        "description": "停用 Cortana；舊版 Windows 的部分搜尋功能可能受影響"
+      },
+      "windows_input_disable-windows-ink": {
+        "name": "停用 Windows Ink 工作區",
+        "description": "減少手寫筆功能；不建議觸控筆與手寫使用者使用"
+      },
+      "windows_clipboard_disable-cross-device-policy": {
+        "name": "停用跨裝置剪貼簿原則",
+        "description": "防止剪貼簿內容在 Microsoft 帳號裝置之間同步"
+      },
+      "windows_filesystem_enable-long-paths": {
+        "name": "啟用 Win32 長路徑",
+        "description": "讓相容的應用程式存取超過 260 個字元的路徑"
+      },
+      "windows_setup_bypass-hardware-checks": {
+        "name": "允許略過 Windows 11 硬體檢查",
+        "description": "允許在不支援的 CPU 或 TPM 硬體上升級，可能失去官方支援"
+      },
+      "windows_time_use-utc-hardware-clock": {
+        "name": "硬體時鐘使用 UTC",
+        "description": "適用於 Windows 與 Linux 雙系統開機；僅 Windows 系統通常不需要"
+      },
+      "windows_power_disable-modern-standby": {
+        "name": "停用新式待命",
+        "description": "嘗試使用舊版睡眠；不支援該功能的裝置可能無法正確睡眠"
+      },
+      "windows_power_disable-hibernation": {
+        "name": "停用休眠",
+        "description": "減少與休眠相關的磁碟使用，但休眠與快速啟動可能無法使用"
+      },
+      "windows_recovery_enable-registry-backups": {
+        "name": "啟用定期登錄備份",
+        "description": "讓 Windows 使用少量系統磁碟機空間建立登錄備份"
+      },
+      "windows_login_enable-verbose-status": {
+        "name": "顯示詳細登入狀態",
+        "description": "在登入與關機時顯示系統步驟，以協助診斷延遲"
+      },
+      "windows_explorer_show-status-bar": {
+        "name": "顯示檔案總管狀態列",
+        "description": "在底部顯示項目數與選取的檔案資訊"
+      },
+      "windows_explorer_separate-process": {
+        "name": "以獨立行程執行資料夾視窗",
+        "description": "以少量記憶體代價降低單一視窗當機的影響"
+      },
+      "windows_explorer_restore-folders-at-login": {
+        "name": "登入後還原資料夾視窗",
+        "description": "重新開啟登出前保持開啟的檔案總管視窗"
+      },
+      "windows_explorer_disable-sharing-wizard": {
+        "name": "使用進階共用設定",
+        "description": "關閉簡化的共用精靈，並透過進階權限管理共用"
+      },
+      "windows_taskbar_hide-badges": {
+        "name": "隱藏工作列應用程式標記",
+        "description": "不在應用程式圖示上顯示未讀計數或警示記號"
+      },
+      "windows_taskbar_disable-flashing": {
+        "name": "關閉工作列閃爍",
+        "description": "應用程式要求注意時不閃爍工作列圖示"
+      },
+      "windows_taskbar_hide-window-sharing": {
+        "name": "隱藏工作列視窗分享",
+        "description": "通話期間不從工作列提供直接視窗分享"
+      },
+      "windows_taskbar_show-desktop-corner": {
+        "name": "啟用工作列「顯示桌面」角落",
+        "description": "按一下最右側的工作列角落以快速顯示桌面"
+      },
+      "windows_personalization_disable-transparency": {
+        "name": "關閉透明效果",
+        "description": "減少開始、工作列與系統介面的半透明繪製"
+      },
+      "windows_search_disable-highlights": {
+        "name": "關閉搜尋醒目提示",
+        "description": "從 Windows 搜尋移除熱門內容與建議"
+      },
+      "windows_start_disable-recommendations": {
+        "name": "關閉開始功能表建議",
+        "description": "減少開始中的提示、捷徑與應用程式建議"
+      },
+      "windows_start_disable-account-notifications": {
+        "name": "關閉開始帳號通知",
+        "description": "從開始隱藏 Microsoft 帳號與同步建議"
+      },
+      "windows_explorer_confirm-file-delete": {
+        "name": "刪除檔案前先確認",
+        "description": "刪除檔案或移至資源回收筒前顯示確認"
+      },
+      "windows_explorer_use-manual-default-printer": {
+        "name": "保留選取的預設印表機",
+        "description": "阻止 Windows 依最近使用的印表機變更預設印表機"
+      },
+      "windows_taskbar_show-on-all-displays": {
+        "name": "在所有顯示器顯示工作列",
+        "description": "在多顯示器設定中讓每個螢幕都有工作列"
+      },
+      "windows_gaming_disable-game-bar-controller": {
+        "name": "不允許從控制器開啟 Game Bar",
+        "description": "防止控制器按鈕意外開啟 Game Bar"
+      },
+      "windows_gaming_disable-game-bar-tips": {
+        "name": "關閉 Game Bar 提示",
+        "description": "隱藏 Game Bar 功能與錄製建議"
+      },
+      "windows_gaming_disable-dynamic-lighting": {
+        "name": "關閉 Windows 動態光源",
+        "description": "不需要 RGB 時減少光源控制與背景活動"
+      },
+      "windows_gaming_disable-app-lighting-control": {
+        "name": "停止應用程式控制動態光源",
+        "description": "防止前景應用程式接管裝置光源"
+      },
+      "windows_start_hide-recently-added-apps": {
+        "name": "隱藏最近新增的應用程式",
+        "description": "不在開始中醒目提示新安裝的應用程式"
+      },
+      "windows_start_hide-most-used-apps": {
+        "name": "隱藏最常用的應用程式",
+        "description": "不在開始中顯示應用程式使用模式"
+      },
+      "windows_start_hide-recent-items": {
+        "name": "隱藏最近開啟的項目",
+        "description": "不在開始或跳躍清單中顯示最近的檔案"
+      },
+      "windows_edge_limit-diagnostic-data": {
+        "name": "只傳送必要的 Edge 診斷資料",
+        "description": "不傳送選用的瀏覽器使用與網站診斷資料"
+      },
+      "windows_security_disable-autorun": {
+        "name": "關閉所有磁碟機的 AutoRun",
+        "description": "防止插入媒體時程式自動執行"
+      },
+      "windows_network_disable-llmnr": {
+        "name": "關閉 LLMNR 本機名稱解析",
+        "description": "停用本機多播名稱解析，以降低偽造與憑證外洩風險"
+      },
+      "windows_update_enable-microsoft-product-updates": {
+        "name": "更新其他 Microsoft 產品",
+        "description": "透過 Windows Update 取得 Office 與其他產品的更新"
+      },
+      "windows_update_enable-restart-notifications": {
+        "name": "更新需要重新啟動時通知",
+        "description": "需要重新啟動以完成更新時顯示明確提醒"
+      },
+      "windows_explorer_remove-shortcut-suffix": {
+        "name": "不在新捷徑名稱中加入「捷徑」",
+        "description": "適用於目前使用者在檔案總管中建立的新捷徑。現有名稱保持不變。可還原原始設定。登出後重新登入或重新啟動以套用"
+      },
+      "windows_explorer_hide-shortcut-arrows": {
+        "name": "隱藏捷徑箭頭",
+        "description": "隱藏桌面與檔案總管中的捷徑箭頭，並提供還原選項。需要系統管理員核准、影響所有使用者，且在重新啟動 Windows 後生效。若有其他工具已設定箭頭則無法使用"
+      }
+    },
+    "status": {
+      "recommended": "可最佳化",
+      "optimized": "已最佳化",
+      "unavailable": "無法使用",
+      "unknown": "未知"
+    },
+    "risk": {
+      "standard": "標準",
+      "caution": "注意",
+      "high": "高風險"
+    },
+    "kind": {
+      "oneClick": "一鍵",
+      "custom": "自訂"
+    },
+    "badges": {
+      "requiresRestart": "需要重新啟動",
+      "requiresElevation": "需要系統管理員權限",
+      "restoreAvailable": "可還原"
+    },
+    "actions": {
+      "optimize": "最佳化",
+      "restore": "還原預設值",
+      "details": "詳細資料",
+      "selectAll": "選取全部",
+      "clear": "清除選取",
+      "apply": "檢閱變更"
+    },
+    "categorySummary": "已最佳化 {{optimized}} / {{total}}",
+    "queue": {
+      "title": "待處理的變更",
+      "empty": "沒有待處理的變更。",
+      "count": "{{count}} 個項目"
+    },
+    "plan": {
+      "title": "檢閱最佳化",
+      "description": "將變更 {{count}} 項設定。",
+      "confirm": "套用",
+      "cancel": "取消",
+      "requiresRestart": "部分變更需要重新啟動。",
+      "requiresElevation": "Windows 會要求系統管理員核准。",
+      "skipped": "已略過 {{count}} 項",
+      "applying": "正在套用變更…",
+      "applyingDescription": "請保持此視窗開啟直到變更完成。",
+      "recoveryTitle": "確認還原 ({{count}})",
+      "recoveryDescription": "下列設定將還原為上次變更前記錄的值。",
+      "recoveryConfirm": "還原列出的設定",
+      "recoveryPreparingDescription": "正在讀取上次變更前記錄的設定。",
+      "recovering": "正在還原…",
+      "recoveringDescription": "請保持此視窗開啟直到還原完成。",
+      "recordedTarget": "記錄值"
+    },
+    "skipReasons": {
+      "alreadyOptimized": "已是最佳化狀態。",
+      "alreadyDefault": "已是預設值。",
+      "catalogExpired": "掃描已過期；請再次掃描。",
+      "settingChanged": "設定在掃描後已變更。",
+      "settingMissing": "設定已不再可用。",
+      "stateUnavailable": "無法讀取目前的值。",
+      "unsupported": "此設定無法在此變更。"
+    },
+    "riskDialog": {
+      "title": "要套用高風險設定嗎？",
+      "description": "此設定可能影響系統行為。僅在你了解此變更時才繼續。",
+      "confirm": "繼續",
+      "cancel": "取消"
+    },
+    "result": {
+      "title": "最佳化完成",
+      "changed": "已變更 {{count}} 項",
+      "restored": "已還原 {{count}} 項",
+      "failed": "{{count}} 項失敗",
+      "restartRequired": "請重新啟動 Windows 以完成。",
+      "recoveryAvailable": "可還原先前的值。",
+      "recoveryTitle": "復原完成",
+      "recoveryDescription": "請檢閱下方已還原與失敗的設定。"
+    },
+    "failureReasons": {
+      "settingChanged": "設定已變更。",
+      "permissionDenied": "拒絕存取。",
+      "unsupported": "不支援的設定。",
+      "verificationFailed": "無法驗證變更。",
+      "platformFailure": "Windows 回報失敗。",
+      "userCancelled": "系統管理員核准已取消。"
+    },
+    "rollback": {
+      "title": "復原",
+      "description": "檢閱上次變更前記錄的值，然後將其還原。",
+      "restore": "還原先前的值",
+      "restoring": "正在還原…",
+      "restored": "已還原先前的值。",
+      "failed": "無法還原先前的值。",
+      "unavailable": "沒有可還原的記錄值。",
+      "review": "檢閱可復原的項目",
+      "preparing": "正在準備…"
+    },
+    "toast": {
+      "scanFailed": "無法掃描系統設定。",
+      "scanCancelled": "已取消掃描。",
+      "planFailed": "無法準備變更。",
+      "applied": "系統設定已更新。",
+      "applyFailed": "無法更新系統設定。",
+      "rollbackApplied": "已還原先前的值。",
+      "rollbackFailed": "無法還原先前的值。"
+    },
+    "detail": {
+      "title": "系統設定",
+      "settingId": "設定 ID",
+      "category": "類別",
+      "risk": "風險",
+      "status": "狀態",
+      "recommended": "建議",
+      "requiresRestart": "需要重新啟動",
+      "close": "關閉",
+      "yes": "是",
+      "no": "否"
+    }
+  },
+  "uninstall": {
+    "actions": {
+      "scan": "掃描已安裝的應用程式",
+      "rescan": "再次掃描",
+      "scanning": "正在掃描…",
+      "cancel": "取消",
+      "openWindowsApps": "開啟 Windows 已安裝的應用程式",
+      "clearFilters": "清除篩選",
+      "clearSelection": "清除選取",
+      "uninstall": "解除安裝",
+      "preview": "預覽",
+      "cancelExecution": "取消解除安裝",
+      "done": "完成",
+      "selectApplication": "選取 {{name}}",
+      "viewDetails": "查看 {{name}} 的詳細資料",
+      "close": "關閉"
+    },
+    "columns": {
+      "name": "應用程式",
+      "version": "v{{version}}",
+      "installed": "安裝日期",
+      "size": "大小",
+      "status": "狀態",
+      "unknownDate": "未知",
+      "unknownSize": "—"
+    },
+    "filters": {
+      "searchPlaceholder": "搜尋名稱、發行者或識別碼",
+      "publisher": "發行者",
+      "allPublishers": "所有發行者",
+      "source": "來源",
+      "sources": {
+        "all": "所有來源",
+        "registry": "登錄檔",
+        "store": "Microsoft Store",
+        "winget": "套件管理員"
+      },
+      "sort": "排序依據",
+      "sortName": "名稱",
+      "sortSize": "大小",
+      "sortInstallDate": "安裝日期",
+      "ascending": "遞增",
+      "descending": "遞減",
+      "ascendingShort": "遞增",
+      "descendingShort": "遞減"
+    },
+    "summary": {
+      "total": "{{count}} 個應用程式",
+      "ready": "{{count}} 個可解除安裝",
+      "blocked": "{{count}} 個受阻",
+      "estimatedSize": "磁碟佔用 {{bytes}}",
+      "selected": "已選取 {{count}} 個",
+      "selectedSize": "已選取 {{bytes}}"
+    },
+    "capabilities": {
+      "ready": "就緒",
+      "applicationRunning": "執行中",
+      "requiresElevation": "需要系統管理員權限",
+      "protectedApplication": "受保護",
+      "viewOnly": "僅檢視"
+    },
+    "sources": {
+      "windowsRegistry": "登錄檔",
+      "windowsMsi": "MSI",
+      "windowsAppx": "Microsoft Store",
+      "winget": "WinGet",
+      "steam": "Steam",
+      "scoop": "Scoop",
+      "chocolatey": "Chocolatey"
+    },
+    "systemKinds": {
+      "unclassified": "應用程式",
+      "windowsSystemPackage": "Windows 系統套件",
+      "windowsBuiltinApp": "Windows 內建應用程式",
+      "windowsSharedPackage": "Windows 共用套件",
+      "sharedRuntime": "共用執行階段"
+    },
+    "installerKinds": {
+      "windowsMsi": "Windows Installer",
+      "windowsAppx": "Microsoft Store 應用程式",
+      "windowsScoop": "Scoop",
+      "windowsChocolatey": "Chocolatey",
+      "windowsRegistered": "已註冊應用程式",
+      "unknown": "未知安裝程式"
+    },
+    "executionModes": {
+      "silent": "無聲",
+      "interactive": "互動式",
+      "externalClient": "外部解除安裝程式"
+    },
+    "recordStates": {
+      "installed": "已安裝",
+      "orphanedRegistration": "孤立登錄"
+    },
+    "componentKinds": {
+      "applicationBinary": "應用程式檔案",
+      "nativeInstaller": "安裝程式",
+      "cache": "快取",
+      "applicationSupport": "應用程式支援資料",
+      "preferences": "偏好設定",
+      "logs": "記錄",
+      "savedState": "已儲存狀態",
+      "sandboxContainer": "沙箱容器",
+      "webData": "網頁資料"
+    },
+    "componentRisks": {
+      "required": "必要",
+      "rebuildable": "可重建",
+      "userData": "使用者資料"
+    },
+    "diagnostics": {
+      "commandMissing": "缺少解除安裝指令。",
+      "commandUnreadable": "無法讀取解除安裝指令。",
+      "invalidCommand": "解除安裝指令無效。",
+      "relativeExecutable": "解除安裝程式路徑為相對路徑。",
+      "unresolvedEnvironment": "解除安裝程式路徑包含未解析的環境變數。",
+      "executableMissing": "缺少解除安裝程式執行檔。",
+      "executableAccessDenied": "存取解除安裝程式遭拒。",
+      "executableProbeFailed": "無法檢查解除安裝程式。",
+      "invalidExecutable": "解除安裝程式執行檔無效。",
+      "unsupportedCommandHost": "解除安裝程式使用不支援的命令主機。",
+      "registrationConflict": "另一個登錄與此應用程式衝突。"
+    },
+    "reasons": {
+      "applicationUnavailable": "應用程式已不再可用。",
+      "applicationRunning": "應用程式仍在執行中。",
+      "processStateUnavailable": "無法讀取行程狀態。",
+      "catalogChanged": "目錄在建立計畫後已變更。",
+      "componentUnavailable": "元件已不存在。",
+      "componentChanged": "元件在建立計畫後已變更。",
+      "unsupportedExecutor": "執行器無法移除此項目。",
+      "executionAborted": "解除安裝已停止。",
+      "externalUninstallerContinuing": "應用程式的解除安裝程式仍在執行中。",
+      "permanentDeleteFailed": "無法刪除檔案或資料夾。",
+      "recoveryRequired": "需要手動清理。",
+      "nativeInstallerFailed": "應用程式的解除安裝程式失敗。",
+      "removalUnconfirmed": "無法確認移除結果。",
+      "nativeInstallerFailedAfterRemoval": "解除安裝程式在檔案移除後失敗。",
+      "verificationFailed": "無法驗證結果。"
+    },
+    "scanning": {
+      "title": "正在掃描已安裝的應用程式",
+      "description": "正在讀取 Windows 清查、元件與執行中的行程。",
+      "cancelling": "正在取消…",
+      "stages": {
+        "discoveringApplications": "探索應用程式",
+        "checkingProcesses": "檢查執行中的行程",
+        "validatingApplications": "驗證登錄"
+      }
+    },
+    "notices": {
+      "catalogUnavailableTitle": "無法使用解除安裝",
+      "catalogUnavailable": "此目錄為唯讀。請再次掃描以重新整理應用程式清單。",
+      "executionUnsupportedTitle": "不支援解除安裝",
+      "executionUnsupported": "此系統無法解除安裝應用程式。",
+      "inventoryIncompleteTitle": "清查不完整",
+      "inventoryIncomplete": "部分已安裝的應用程式無法讀取；清單可能缺少項目。",
+      "protectedApplication": "Windows 保護此應用程式，不允許解除安裝。",
+      "viewOnly": "無法從此處解除安裝此應用程式。",
+      "noComponents": "找不到此應用程式的可移除元件。"
+    },
+    "empty": {
+      "title": "找不到應用程式",
+      "description": "掃描以列出已安裝的應用程式並移除它們留下的殘留物。"
+    },
+    "emptyFiltered": {
+      "title": "沒有符合的應用程式",
+      "description": "請嘗試其他搜尋詞或清除篩選。"
+    },
+    "plan": {
+      "title": "檢閱解除安裝 ({{count}})",
+      "description": "選取的應用程式及其元件將被移除。",
+      "preparing": "正在準備解除安裝計畫…",
+      "preparingDescription": "正在檢查元件並建立可檢閱的計畫。",
+      "authorizationPrompt": "解除安裝選取的應用程式",
+      "applications": "應用程式",
+      "expectedBytes": "計畫大小",
+      "estimatedLeftover": "殘留估計",
+      "perApplication": "各應用程式",
+      "files": "{{count}} 個檔案",
+      "processes": "要關閉的行程",
+      "processIdsUnavailable": "無法取得行程 ID；受影響的行程會依名稱比對。",
+      "processesNone": "未偵測到執行中的行程。",
+      "risks": "風險",
+      "riskNativeInstaller": "此應用程式使用自己的解除安裝程式；Windows 可能會顯示額外提示。",
+      "riskUserData": "選取的元件包含使用者資料。",
+      "riskIncompleteData": "無法完整檢查相關資料；可能仍有殘留物。",
+      "riskRelatedPaths": "{{count}} 個可能的相關路徑不在此計畫中且會保留。",
+      "risksNone": "未偵測到額外的風險。",
+      "riskSummary": "{{count}} 個風險標記",
+      "previewNotRun": "尚未預覽",
+      "previewRunning": "正在預覽…",
+      "previewPassed": "預覽通過",
+      "previewFailedSummary": "預覽失敗：{{count}} 個項目",
+      "viewRisks": "查看風險",
+      "viewFailures": "查看失敗項目",
+      "previewSummary": "已預覽 {{applications}} 個應用程式，共 {{items}} 個項目。",
+      "previewBytes": "可釋放約 {{bytes}}。",
+      "previewFailed": "{{count}} 個項目無法移除。",
+      "executingTitle": "正在解除安裝 {{name}}…",
+      "executingTitleGeneric": "正在解除安裝應用程式…",
+      "executingDescription": "請保持此視窗開啟直到解除安裝完成。",
+      "doneTitle": "解除安裝完成",
+      "doneDescription": "請檢閱下方各應用程式的結果。",
+      "progress": "已完成 {{total}} 個應用程式中的 {{completed}} 個",
+      "doneStage": "完成",
+      "released": "已釋放",
+      "failedApplications": "失敗",
+      "skippedApplications": "已略過",
+      "restartRequired": "請重新啟動 Windows 以完成移除部分元件。",
+      "cancelling": "正在取消…",
+      "pending": "等待中",
+      "executingStageItem": "正在解除安裝…",
+      "resultCompleted": "已完成",
+      "resultCancelled": "已取消",
+      "resultFailed": "失敗",
+      "unknownApplication": "未知應用程式",
+      "states": {
+        "pending": "等待中",
+        "active": "執行中",
+        "completed": "已完成",
+        "cancelled": "已取消",
+        "failed": "失敗"
+      },
+      "stages": {
+        "validating": "驗證中",
+        "uninstalling": "解除安裝中",
+        "finalizing": "收尾中"
+      }
+    },
+    "details": {
+      "identity": "身分證據",
+      "productName": "產品名稱",
+      "fileDescription": "檔案描述",
+      "companyName": "公司",
+      "packageIdentity": "套件身分",
+      "identityFailed": "無法讀取身分詳細資料。",
+      "identityUnavailable": "沒有可用的身分詳細資料。",
+      "catalog": "目錄",
+      "primaryIdentifier": "識別碼",
+      "systemKind": "類型",
+      "executionMode": "執行方式",
+      "applicationPath": "應用程式路徑",
+      "installed": "安裝日期",
+      "lastUsed": "上次使用",
+      "estimatedSize": "估計大小",
+      "totalSize": "測量大小",
+      "sources": "來源",
+      "components": "元件",
+      "componentsEmpty": "未偵測到任何元件。",
+      "fileCount": "{{count}} 個檔案",
+      "runningProcesses": "執行中的行程",
+      "runningProcessesEmpty": "未偵測到執行中的行程。",
+      "possibleRelatedPaths": "可能的相關路徑",
+      "possibleRelatedPathsDescription": "這些路徑可能屬於此應用程式，且不包含在解除安裝計畫中。"
+    },
+    "leftovers": {
+      "title": "殘留物",
+      "summary": "{{count}} 個項目 · {{bytes}}",
+      "scan": "掃描殘留物",
+      "rescan": "再次掃描",
+      "scanning": "正在掃描…",
+      "cancelling": "正在取消…",
+      "cancelScan": "取消掃描",
+      "cancelDelete": "取消刪除",
+      "empty": "掃描已移除應用程式留下的檔案與設定。",
+      "counts": "{{count}} 個殘留物 · {{files}} 個檔案 · {{bytes}}",
+      "skipped": "已略過 {{count}} 個",
+      "accessLimited": "部分位置無法讀取。",
+      "resultSummary": "已刪除 {{affected}} 個項目，釋放 {{bytes}}；{{failed}} 個失敗。",
+      "deleteFailed": "刪除失敗。",
+      "emptyGroups": "找不到任何殘留物。",
+      "stages": {
+        "preparing": "準備中",
+        "uninstallRegistry": "正在讀取解除安裝登錄",
+        "orphanRegistryGroups": "正在檢查孤立登錄群組",
+        "dataDirectories": "正在掃描資料目錄",
+        "shortcuts": "正在檢查捷徑"
+      },
+      "groupSummary": "{{count}} · {{bytes}}",
+      "groups": {
+        "files": "檔案",
+        "settings": "設定",
+        "logs": "記錄"
+      },
+      "sources": {
+        "sandboxContainer": "容器",
+        "applicationSupport": "應用程式支援資料",
+        "preferences": "登錄檔 / 偏好設定",
+        "logs": "記錄",
+        "savedState": "已儲存狀態",
+        "webData": "網頁資料",
+        "applicationScripts": "捷徑 / 指令碼"
+      },
+      "reasons": {
+        "candidateChanged": "項目在掃描後已變更。",
+        "ownerReappeared": "應用程式已再次安裝。",
+        "applicationRunning": "應用程式正在執行中。",
+        "permanentDeleteFailed": "部分檔案無法刪除。"
+      },
+      "selected": "已選取 {{count}} 個 · {{bytes}}",
+      "deleteSelected": "刪除選取的項目 ({{count}})",
+      "confirmTitle": "要永久刪除殘留物嗎？",
+      "confirmDescription": "{{count}} 個項目 ({{bytes}}) 將被永久刪除。此操作無法復原。",
+      "confirmWarning": "此操作無法復原。",
+      "confirmAction": "永久刪除",
+      "scanningLabel": "正在掃描殘留物",
+      "deleting": "正在刪除…"
+    },
+    "errors": {
+      "unknown": "發生錯誤。",
+      "cancelled": "作業已取消。",
+      "invalidInput": "請求無效。",
+      "operationBusy": "另一個作業已在執行中。",
+      "operationCancelled": "作業已取消。",
+      "operationFailed": "作業失敗。",
+      "permissionDenied": "系統管理員權限遭到拒絕。",
+      "persistenceFailed": "無法儲存結果。",
+      "taskJoinFailed": "背景工作失敗。",
+      "notImplemented": "此功能尚未實作。"
+    }
+  },
+  "duplicates": {
+    "actions": {
+      "addDrive": "磁碟機",
+      "addFolder": "選擇資料夾…",
+      "addLocation": "新增位置",
+      "cancelling": "取消中…",
+      "cancelScan": "取消掃描",
+      "loadMore": "載入更多（剩餘 {{count}} 個）",
+      "rescan": "重新掃描",
+      "scan": "掃描重複項目"
+    },
+    "cancelledBanner": "掃描已取消。下方結果不完整且無法刪除。",
+    "delete": {
+      "confirm": "刪除所選項目",
+      "deleting": "刪除中…",
+      "description": "永久刪除所選的 {{count}} 個複本並釋放 {{bytes}}。此操作無法復原。",
+      "safety": "已刪除的檔案不會進入資源回收筒。每組至少保留一個複本，但所選的複本無法復原。",
+      "title": "要永久刪除 {{count}} 個檔案嗎？"
+    },
+    "directoryGroupSummary": "{{count}} 個重複資料夾 · 各有 {{files}} 個檔案 · 可釋放 {{reclaimable}}",
+    "emptyIdle": {
+      "title": "尋找重複檔案",
+      "description": "選擇要比較的資料夾或磁碟機，然後開始掃描。"
+    },
+    "emptyResult": {
+      "title": "找不到重複項目",
+      "description": "在所選位置中找不到大小至少為 {{size}} 的相同檔案。"
+    },
+    "entry": {
+      "keepLast": "每組至少保留一個複本。",
+      "protected": "此複本位於受保護的位置。",
+      "protectedReason": "受保護位置中的複本無法刪除。",
+      "reveal": "在檔案總管中顯示",
+      "revealPath": "在檔案總管中顯示 {{path}}"
+    },
+    "group": {
+      "clearHint": "清除此群的選取。",
+      "kinds": {
+        "file": "檔案",
+        "directory": "資料夾"
+      },
+      "protected": "全部受保護",
+      "protectedHint": "每個複本都位於受保護的位置。",
+      "select": "選取 {{count}} 個",
+      "selected": "已選取 {{count}} 個",
+      "selectHint": "選取此群中建議的複本。"
+    },
+    "groupSummary": "{{count}} 個複本 · 各 {{size}} · 可釋放 {{reclaimable}}",
+    "locations": {
+      "empty": "請新增至少一個要掃描的資料夾或磁碟機。",
+      "exclusions": "偏好設定排除了 {{paths}} 個路徑與 {{names}} 個名稱。",
+      "exclusionsNone": "未設定排除項目。",
+      "modeHints": {
+        "cleanable": "此處的複本可選取以刪除。",
+        "protected": "此處的複本會保留且絕不會被選取。"
+      },
+      "modes": {
+        "cleanable": "可清理",
+        "protected": "受保護"
+      },
+      "remove": "移除 {{path}}",
+      "toggleMode": "切換 {{path}} 的保護狀態"
+    },
+    "minimumSize": "最小大小",
+    "minimumUnit": "大小單位",
+    "scanning": {
+      "stages": {
+        "analyzing": "分析資料夾中…",
+        "hashingFiles": "計算檔案雜湊中…",
+        "validatingFiles": "驗證檔案中…"
+      },
+      "stats": "{{files}} 個檔案 · 已讀取 {{read}} · {{groups}} 組",
+      "title": "掃描中",
+      "waiting": "準備中…"
+    },
+    "selection": {
+      "bytes": "可釋放 {{bytes}}",
+      "count": "已選取 {{count}} 個",
+      "incomplete": "掃描不完整：已停用刪除。"
+    },
+    "smartSelect": {
+      "clear": "清除選取",
+      "hint": "每組選取一個複本，其餘標記為刪除。",
+      "menuLabel": "保留哪一個複本？",
+      "rules": {
+        "newestModified": "保留最新的複本",
+        "oldestModified": "保留最舊的複本",
+        "shortestPath": "保留路徑最短的複本"
+      },
+      "safety": "每組至少保留一個複本；受保護的位置絕不會被選取。",
+      "select": "智慧選取"
+    },
+    "summary": {
+      "files": "{{count}} 個重複檔案",
+      "groups": "{{count}} 組",
+      "reclaimable": "可釋放 {{bytes}}",
+      "reclaimableScanning": "目前可釋放 {{bytes}}",
+      "skipped": "已略過 {{count}} 個",
+      "truncated": "結果已截斷；僅列出前幾組。"
+    },
+    "toast": {
+      "cancelFailed": "無法取消掃描。",
+      "deleted": "已刪除 {{count}} 個檔案並釋放 {{bytes}}。",
+      "folderPickerFailed": "無法新增資料夾。",
+      "openFailed": "無法在檔案總管中顯示檔案。",
+      "pageFailed": "無法載入更多組。",
+      "scanCancelled": "掃描已取消。",
+      "scanFailed": "掃描失敗。"
+    },
+    "units": {
+      "kb": "KB",
+      "mb": "MB",
+      "gb": "GB"
+    }
+  },
+  "analysis": {
+    "scanMode": {
+      "standard": "標準",
+      "fast": "快速",
+      "standardHint": "使用配置大小，與磁碟使用量相符。",
+      "fastHint": "使用邏輯大小並略過配置查詢。"
+    },
+    "toolbar": {
+      "pathLabel": "要分析的資料夾",
+      "pathPlaceholder": "選擇要分析的資料夾…",
+      "browse": "選擇資料夾…",
+      "browseTitle": "選擇要分析的資料夾",
+      "scan": "分析",
+      "rescan": "重新分析",
+      "cancel": "取消",
+      "cancelling": "取消中…",
+      "refresh": "重新整理快取",
+      "refreshLabel": "忽略快取的掃描結果",
+      "export": "匯出…",
+      "scanModeLabel": "掃描模式"
+    },
+    "stage": {
+      "analyzing": "分析資料夾內容",
+      "validatingFiles": "驗證檔案",
+      "hashingFiles": "計算大型檔案雜湊"
+    },
+    "progress": {
+      "steps": "第 {{completed}} 步，共 {{total}} 步",
+      "indeterminate": "準備中…",
+      "scanned": "已掃描",
+      "found": "已找到",
+      "items": "{{count}} 個項目"
+    },
+    "coverage": {
+      "summary": "有 {{count}} 個項目未計入",
+      "complete": "所有項目都已計入",
+      "elevationHint": "此行程是否能讀取受保護的系統位置。",
+      "title": "掃描涵蓋範圍",
+      "description": "部分項目無法計入。此結果中缺少它們的大小。",
+      "permissionDenied": "權限不足",
+      "readErrors": "讀取錯誤",
+      "excluded": "依原則排除",
+      "linkOrMount": "連結與掛接點",
+      "other": "其他",
+      "countHint": "計數指略過的項目，而非其未知的內容。",
+      "administrator": "以系統管理員身分執行",
+      "administratorHint": "此次掃描期間可讀取受保護的位置。",
+      "standardUser": "以標準使用者身分執行",
+      "standardUserHint": "請以系統管理員身分重新啟動應用程式，以計入受保護的系統位置。",
+      "unavailable": "提權狀態不明"
+    },
+    "treemap": "矩形樹狀圖",
+    "sunburst": "放射環狀圖",
+    "treemapLabel": "{{path}} 的矩形樹狀圖",
+    "sunburstLabel": "{{path}} 的放射環狀圖",
+    "depthLabel": "圖表深度",
+    "depth": "{{count}} 層",
+    "other": "其他",
+    "remainderBytes": "省略項目中 {{bytes}}",
+    "totalSummary": "{{size}} · {{count}} 個項目",
+    "entryCount": "{{count}} 個項目",
+    "folderSpaceSummary": "{{size}} · {{count}} 個項目",
+    "folderTruncated": "顯示 {{visible}} 個，共 {{total}} 個項目",
+    "folderFileSummary": "{{count}} 個檔案",
+    "fileCount": "{{count}} 個檔案",
+    "shareOfCurrentFolder": "佔目前資料夾",
+    "shareOfParentFolder": "佔上層資料夾",
+    "emptyFolder": "此資料夾沒有可測量的項目。",
+    "back": "上一層",
+    "home": "返回分析的資料夾",
+    "open": "開啟",
+    "reveal": "在檔案總管中顯示",
+    "delete": {
+      "action": "刪除",
+      "title": "要永久刪除嗎？",
+      "description": "永久刪除這些檔案。此操作無法復原。",
+      "items": "項目",
+      "size": "總大小",
+      "protectedWarning": "所選的 {{count}} 個項目受保護；Windows 可能拒絕刪除它們。",
+      "note": "檔案會立即從磁碟移除。繼續前請先檢閱清單。",
+      "confirm": "永久刪除",
+      "deleting": "刪除中…"
+    },
+    "deleteResult": {
+      "title": "刪除完成",
+      "description": "檢閱已移除、失敗或未嘗試的項目。",
+      "removed": "已移除",
+      "failed": "失敗",
+      "notAttempted": "已略過",
+      "released": "已從掃描結果移除 {{size}}",
+      "notAttemptedHint": "{{count}} 個項目未嘗試。",
+      "rescanHint": "部分路徑已變更；此資料夾將會重新分析。",
+      "unknownReason": "未知原因"
+    },
+    "export": {
+      "title": "匯出分析",
+      "description": "將目前的掃描寫成 JSON 或 Markdown 報告。",
+      "depthLabel": "深度",
+      "entryLimitLabel": "項目上限",
+      "entryLimitAll": "所有項目",
+      "entryLimit": "{{count}} 個項目",
+      "formatLabel": "格式",
+      "formatJson": "JSON",
+      "formatMarkdown": "Markdown",
+      "includeFullPaths": "包含完整路徑",
+      "includeFullPathsHint": "包含路徑時，報告可能含有個人資料夾名稱。",
+      "note": "報告反映的是掃描快照，而非即時的磁碟使用量。",
+      "saveTitle": "儲存分析報告",
+      "nativeTitle": "儲存分析報告",
+      "cancelled": "報告未儲存。",
+      "success": "已將 {{count}} 個項目儲存至 {{path}}",
+      "confirm": "匯出…",
+      "exporting": "匯出中…"
+    },
+    "remainder": {
+      "title": "省略的項目",
+      "description": "{{path}} 中未包含在圖表內的直接子項目。",
+      "total": "{{count}} 個項目 · {{size}}",
+      "loaded": "已載入 {{count}} 個",
+      "loading": "載入項目中…",
+      "retry": "重試",
+      "retryPage": "重試此頁",
+      "reloadFromStart": "從頭重新載入",
+      "restarted": "清單已從頭重新整理。",
+      "empty": "找不到省略的項目。",
+      "loadMore": "載入更多"
+    },
+    "errors": {
+      "unknown": "發生錯誤。",
+      "cancelled": "操作已取消。",
+      "invalidInput": "請求無效。",
+      "busy": "已有另一個操作正在執行。",
+      "operationFailed": "操作失敗。",
+      "permissionDenied": "存取遭到拒絕。",
+      "persistenceFailed": "無法儲存結果。",
+      "notImplemented": "此功能尚未實作。",
+      "openFailed": "無法開啟此項目。",
+      "dialogFailed": "無法開啟資料夾對話框。"
+    },
+    "emptyTitle": "分析磁碟使用量",
+    "emptyDescription": "選擇資料夾以查看哪些檔案與子資料夾佔用最多空間。",
+    "cancelled": "掃描已取消。",
+    "close": "關閉"
+  },
+  "largeFiles": {
+    "actions": {
+      "scan": "掃描",
+      "rescan": "重新掃描",
+      "cancelScan": "取消掃描",
+      "cancelling": "取消中…",
+      "deleteSelected": "刪除所選項目"
+    },
+    "roots": {
+      "empty": "未選擇任何資料夾或磁碟機。",
+      "addDrive": "新增磁碟機",
+      "noDrives": "找不到磁碟機。",
+      "browse": "瀏覽…",
+      "pickTitle": "選擇要掃描的資料夾",
+      "remove": "移除 {{path}}"
+    },
+    "minimumSize": "最小大小",
+    "minimumUnit": "大小單位",
+    "units": {
+      "mb": "MB",
+      "gb": "GB"
+    },
+    "scanMode": {
+      "label": "掃描模式",
+      "quick": "快速",
+      "complete": "完整",
+      "quickHint": "快速模式會略過預存的中繼資料與無法讀取的資料夾，速度較快。",
+      "completeHint": "完整模式會走訪每個資料夾，以取得最精確的結果。"
+    },
+    "scanning": {
+      "label": "掃描檔案中",
+      "title": "掃描大型檔案中",
+      "waiting": "等待第一個結果…",
+      "scanned": "已掃描",
+      "found": "已找到",
+      "elapsed": "已用時間",
+      "seconds": "{{seconds}} 秒",
+      "description": "你可以隨時取消；目前找到的結果會保留。"
+    },
+    "summary": {
+      "count": "{{files}} 個大於 {{size}} 的檔案",
+      "totalSize": "總計 {{bytes}}",
+      "truncated": "顯示前 {{shown}} 個檔案。",
+      "returned": "顯示 {{shown}} 個，共 {{total}} 個檔案。",
+      "skipped": "已略過 {{files}} 個項目",
+      "filtering": "更新中…"
+    },
+    "list": {
+      "selectAll": "全選",
+      "name": "名稱",
+      "location": "位置",
+      "size": "大小",
+      "modified": "修改時間",
+      "revealEntry": "在檔案總管中顯示 {{name}}",
+      "deleteEntry": "刪除 {{name}}",
+      "revealLocation": "在檔案總管中顯示位置 {{path}}"
+    },
+    "sort": {
+      "label": "排序依",
+      "keys": {
+        "size": "大小",
+        "name": "名稱",
+        "modified": "修改時間"
+      },
+      "ascending": "遞增",
+      "descending": "遞減"
+    },
+    "selection": {
+      "count": "已選取 {{files}} 個",
+      "size": "{{bytes}}",
+      "clear": "清除選取"
+    },
+    "delete": {
+      "title": "要永久刪除檔案嗎？",
+      "description": "這些檔案會立即移除，且無法從資源回收筒還原。",
+      "filesLabel": "檔案",
+      "sizeLabel": "總大小",
+      "note": "此操作是永久且不可逆的。",
+      "confirm": "永久刪除",
+      "deleting": "刪除中…"
+    },
+    "empty": {
+      "title": "尋找最大的檔案",
+      "description": "選擇要掃描的資料夾或磁碟機，然後開始掃描以列出大於最小大小的檔案。",
+      "resultTitle": "找不到大型檔案",
+      "resultDescription": "在掃描的資料夾中找不到大於 {{size}} 的項目。"
+    },
+    "notices": {
+      "cancelled": "掃描已取消。",
+      "cancelledWithResults": "掃描已取消；仍顯示先前的結果。",
+      "dismiss": "關閉"
+    },
+    "toast": {
+      "scanComplete": "找到 {{files}} 個檔案 · {{bytes}}",
+      "deleteComplete": "已刪除 {{files}} 個檔案 · {{bytes}}"
+    },
+    "errors": {
+      "invalidRoots": "選取的資料夾都不存在。"
+    }
+  }
+}

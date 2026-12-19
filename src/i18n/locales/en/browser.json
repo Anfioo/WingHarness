@@ -1,0 +1,123 @@
+{
+  "title": "Browser",
+  "common": {
+    "retry": "Retry",
+    "loading": "Loading…"
+  },
+  "subtitle": "Browse any address and launch local apps.",
+  "views": {
+    "web": "Web",
+    "apps": "Apps"
+  },
+  "tabs": {
+    "new": "New tab",
+    "closeNamed": "Close {{title}}",
+    "untitled": "New tab"
+  },
+  "address": {
+    "label": "Address",
+    "placeholder": "Enter an address",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "devtools": "Open developer tools",
+    "openExternal": "Open in the system browser",
+    "invalid": "That address cannot be opened."
+  },
+  "blank": {
+    "title": "Start browsing",
+    "hint": "Type an address above, or pick a bookmark below.",
+    "addBookmark": "Add bookmark",
+    "loading": "Loading bookmarks…"
+  },
+  "bookmark": {
+    "title": "Bookmark",
+    "url": "Address",
+    "label": "Name",
+    "save": "Save",
+    "cancel": "Cancel",
+    "added": "Bookmark added",
+    "updated": "Bookmark updated",
+    "urlRequired": "Enter an address."
+  },
+  "apps": {
+    "add": "Add app",
+    "search": "Search apps",
+    "empty": "No local apps yet.",
+    "loading": "Loading apps…",
+    "missingBadge": "Missing",
+    "missingSummary": "{{count}} app(s) have a missing path.",
+    "noResults": "No apps match your search.",
+    "clearSearch": "Clear search",
+    "label": "Name",
+    "labelRequired": "Enter a name.",
+    "path": "Path",
+    "pathInvalid": "Choose an .exe or .lnk file.",
+    "args": "Arguments",
+    "workdir": "Working directory",
+    "choose": "Choose file",
+    "chooseFolder": "Choose folder",
+    "launch": "Open",
+    "edit": "Edit",
+    "delete": "Delete app",
+    "deleteConfirm": "Remove “{{label}}” from the list?"
+  },
+  "credentials": {
+    "title": "Saved passwords",
+    "locked": "Unlock the vault to use saved passwords.",
+    "unlock": "Unlock",
+    "notInitialized": "The vault has not been set up yet.",
+    "openVault": "Open the vault",
+    "empty": "No accounts are saved for this site.",
+    "add": "Save account",
+    "manage": "Manage in vault",
+    "insecure": "This page is not served over HTTPS. Filling here sends the password in clear text.",
+    "fill": "Fill",
+    "filling": "Filling…",
+    "fillRequested": "Fill requested.",
+    "edit": "Edit",
+    "delete": "Delete",
+    "editNamed": "Edit {{name}}",
+    "deleteNamed": "Delete {{name}}",
+    "deleteConfirm": "Delete “{{label}}” from the vault?",
+    "username": "Username",
+    "usernameUnset": "No username",
+    "usernamePlaceholder": "name@example.com",
+    "password": "Password",
+    "passwordRequired": "Enter a password.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "passwordKeep": "Leave empty to keep the current password",
+    "label": "Name",
+    "labelPlaceholder": "e.g. Work account",
+    "save": "Save",
+    "saved": "Saved to the vault.",
+    "cancel": "Cancel",
+    "close": "Close",
+    "import": "Import CSV",
+    "importTitle": "Import passwords from CSV",
+    "importDescription": "Passwords exported by Chrome, Edge or Firefox are imported into the vault. Existing entries are kept, and the CSV file is not copied. The CSV is plaintext, so delete the source file after importing.",
+    "importPick": "Choose CSV file",
+    "importTruncated": "The file was larger than the import limit; only the first records were read."
+  },
+  "clear": {
+    "action": "Clear browsing data",
+    "title": "Clear browsing data?",
+    "description": "Cookies, site storage and the cache are cleared for every browser tab. The request takes effect after the app restarts.",
+    "confirm": "Request clear",
+    "clearing": "Requesting…",
+    "requested": "Clear requested. Restart the app to finish.",
+    "empty": "There is nothing to clear."
+  },
+  "error": {
+    "notFound": "That item no longer exists.",
+    "blockedNavigation": "This address is not allowed here.",
+    "unsupportedVersion": "This file was written by a newer version.",
+    "appMissing": "The app file no longer exists.",
+    "spawnFailed": "The app could not be started.",
+    "webviewUnavailable": "The page could not be opened.",
+    "vaultLocked": "The vault is locked. Unlock it to continue.",
+    "originMismatch": "The tab has left the saved site, so the password was not filled.",
+    "internal": "Something went wrong."
+  }
+}

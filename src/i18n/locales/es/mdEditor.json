@@ -1,0 +1,186 @@
+{
+  "title": "Editor de Markdown",
+  "empty": {
+    "title": "Ningún documento abierto",
+    "description": "Abre un archivo Markdown o empieza un documento nuevo en blanco.",
+    "open": "Abrir archivo",
+    "new": "Nuevo documento",
+    "recent": "Abiertos recientemente",
+    "recentEmpty": "No hay archivos recientes",
+    "recentFailed": "No se pudieron cargar los archivos recientes.",
+    "retry": "Reintentar"
+  },
+  "tab": {
+    "untitled": "Sin título",
+    "close": "Cerrar",
+    "closeNamed": "Cerrar {{name}}",
+    "listLabel": "Documentos abiertos",
+    "unsavedSuffix": " (sin guardar)",
+    "closeOthers": "Cerrar otros",
+    "closeAll": "Cerrar todo",
+    "unsavedTitle": "Cambios sin guardar"
+  },
+  "recent": {
+    "missing": "Falta",
+    "showPath": "Mostrar ruta completa de {{name}}"
+  },
+  "dialog": {
+    "save": "Guardar",
+    "discard": "Descartar",
+    "cancel": "Cancelar",
+    "saveAs": "Guardar como…",
+    "overwrite": "Sobrescribir",
+    "unsavedDescription": "«{{name}}» tiene cambios sin guardar.",
+    "conflictDescription": "«{{name}}» fue modificado por otro programa desde que se abrió. Tus cambios locales siguen en el editor. Guárdalos en un archivo nuevo o sobrescribe el archivo en disco."
+  },
+  "view": {
+    "read": "Lectura",
+    "source": "Código fuente",
+    "split": "Dividida",
+    "outline": "Esquema"
+  },
+  "toolbar": {
+    "bold": "Negrita",
+    "italic": "Cursiva",
+    "strike": "Tachado",
+    "code": "Código en línea",
+    "heading": "Encabezado",
+    "paragraph": "Párrafo",
+    "quote": "Cita",
+    "ul": "Lista con viñetas",
+    "ol": "Lista numerada",
+    "task": "Lista de tareas",
+    "codeBlock": "Bloque de código",
+    "table": "Tabla",
+    "hr": "Separador",
+    "link": "Enlace",
+    "image": "Imagen",
+    "inlineMath": "Fórmula en línea",
+    "blockMath": "Fórmula en bloque",
+    "mermaid": "Diagrama"
+  },
+  "context": {
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "cut": "Cortar",
+    "copy": "Copiar",
+    "paste": "Pegar",
+    "selectAll": "Seleccionar todo",
+    "find": "Buscar",
+    "format": "Formato",
+    "list": "Lista",
+    "insert": "Insertar",
+    "copyAsHtml": "Copiar como HTML"
+  },
+  "find": {
+    "placeholder": "Buscar en el documento",
+    "replacePlaceholder": "Reemplazar por",
+    "noResults": "Sin resultados",
+    "invalid": "Patrón no válido",
+    "caseSensitive": "Distinguir mayúsculas",
+    "wholeWord": "Palabra completa",
+    "regexp": "Expresión regular",
+    "previous": "Coincidencia anterior",
+    "next": "Siguiente coincidencia",
+    "close": "Cerrar",
+    "replace": "Reemplazar",
+    "replaceAll": "Reemplazar todo"
+  },
+  "status": {
+    "line": "Lín. {{line}}",
+    "column": "Col. {{column}}",
+    "words": "{{count}} palabras",
+    "encoding": "Codificación",
+    "eol": "Finales de línea",
+    "details": "Detalles del documento",
+    "saved": "Guardado",
+    "unsaved": "Cambios sin guardar",
+    "saving": "Guardando…"
+  },
+  "outline": {
+    "title": "Esquema",
+    "empty": "Este documento aún no tiene encabezados.",
+    "filterLevel": "Mostrar niveles",
+    "show": "Mostrar esquema",
+    "hide": "Ocultar esquema"
+  },
+  "export": {
+    "title": "Exportar",
+    "fileName": "Nombre de archivo",
+    "html": "Exportar HTML",
+    "image": "Exportar imagen larga",
+    "pdf": "Exportar PDF",
+    "exporting": "Exportando…",
+    "success": "Exportado a {{path}}",
+    "failed": "Error al exportar: {{message}}",
+    "scaleReduced": "El documento es largo, así que se escaló a {{scale}}×.",
+    "imageTooLarge": "El documento es demasiado largo para una sola imagen; expórtalo como HTML.",
+    "imageRenderFailed": "No se pudo renderizar la imagen larga; exporta el documento como HTML.",
+    "pdfFallback": "Elige «Guardar como PDF» en el diálogo de impresión.",
+    "includeStyles": "Incluir estilos",
+    "includeTitle": "Incluir título",
+    "pageSize": "Tamaño de página",
+    "margins": "Márgenes"
+  },
+  "preview": {
+    "tooLarge": "El documento es demasiado grande, así que la vista previa está en pausa.",
+    "empty": "Aún no hay nada que previsualizar.",
+    "imageMissing": "Imagen no encontrada: {{src}}",
+    "linkUnsupported": "Solo los enlaces http / https pueden abrirse en el navegador.",
+    "diagramError": "No se pudo renderizar el diagrama: {{message}}",
+    "diagramTooLarge": "Este diagrama es demasiado grande para renderizarlo.",
+    "diagramTooMany": "Demasiados diagramas; el resto se muestran como código."
+  },
+  "settings": {
+    "title": "Markdown",
+    "loadFailed": "No se pudo cargar la configuración.",
+    "saveFailed": "No se pudo guardar la configuración.",
+    "retry": "Reintentar",
+    "pending": "Esta configuración aún se está construyendo.",
+    "appearance": {
+      "title": "Apariencia",
+      "fontFamily": "Fuente del texto",
+      "fontFamilyHint": "Fuente para el texto del editor y de la vista previa.",
+      "fontFamilyDefault": "Predeterminada de la app",
+      "fontPreview": "El veloz murciélago hindú comía feliz cardillo y kiwi.",
+      "fontSize": "Tamaño de fuente",
+      "lineHeight": "Altura de línea",
+      "contentWidth": "Ancho del contenido",
+      "codeFontFamily": "Fuente de código",
+      "codeFontFamilyHint": "Fuente para los bloques de código y el código en línea.",
+      "codeFontFamilyDefault": "Predeterminada de la app"
+    },
+    "behavior": {
+      "title": "Edición",
+      "lineWrap": "Ajustar líneas",
+      "lineNumbers": "Mostrar números de línea",
+      "tabSize": "Ancho de tabulación",
+      "autoSave": "Autoguardado",
+      "autoSaveInterval": "Intervalo de autoguardado (segundos)"
+    },
+    "view": {
+      "title": "Vista",
+      "defaultMode": "Vista predeterminada",
+      "splitRatio": "Proporción de división",
+      "outlineVisible": "Mostrar esquema",
+      "outlineWidth": "Ancho del esquema"
+    },
+    "export": {
+      "title": "Exportar",
+      "includeStyles": "Estilos en línea en HTML",
+      "includeTitle": "Incluir título en HTML",
+      "imageScale": "Escala de la imagen larga",
+      "includeOutline": "Incluir esquema en la imagen larga",
+      "pdfPage": "Tamaño de página PDF",
+      "pdfMargin": "Margen PDF (mm)"
+    }
+  },
+  "error": {
+    "notFound": "Archivo no encontrado: {{path}}",
+    "notUtf8": "El archivo no es UTF-8 válido ni GB18030 válido.",
+    "binary": "Este es un archivo binario; no se puede abrir como Markdown.",
+    "conflictExternalChange": "El archivo cambió en disco después de abrirse. Revísalo antes de guardar.",
+    "unsupported": "Esta operación no es compatible aquí.",
+    "permissionDenied": "No se puede acceder al archivo por permisos."
+  }
+}

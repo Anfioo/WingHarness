@@ -6,7 +6,7 @@
 //! by its id — never a path — so renaming a page or moving its URL does not
 //! invalidate a saved layout.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -18,7 +18,10 @@ pub mod icons;
 
 const DIR_NAME: &str = "sidebar";
 const FILE_NAME: &str = "sidebar.json";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
+
+/// A user-written text keyed by language code, e.g. `{"zh-CN": "项目", "en": "Projects"}`.
+pub type LocalizedText = BTreeMap<String, String>;
 
 /// Distinguishes the temp files of two saves racing each other: a fixed name
 /// would let one rename the other's half-written file into place.
@@ -34,6 +37,9 @@ pub struct SidebarConfig {
     /// so coming back finds it as they left it instead of rebuilt.
     #[serde(default)]
     pub cache_pages: bool,
+    /// The two languages the manager's translation dialog shows, in order.
+    #[serde(default, rename = "languagePair")]
+    pub language_pair: Option<[String; 2]>,
     #[serde(default)]
     pub groups: Vec<SidebarGroup>,
 }
@@ -47,7 +53,7 @@ fn version() -> u32 {
 pub struct SidebarGroup {
     pub id: String,
     #[serde(default)]
-    pub name: String,
+    pub name: LocalizedText,
     #[serde(default)]
     pub items: Vec<SidebarItem>,
 }
@@ -66,7 +72,7 @@ pub enum SidebarItem {
         id: String,
         route: String,
         #[serde(default)]
-        label: Option<String>,
+        label: Option<LocalizedText>,
         #[serde(default)]
         icon: Option<String>,
         /// CSS colour for the icon; the theme's own colour when unset.
@@ -74,17 +80,17 @@ pub enum SidebarItem {
         icon_color: Option<String>,
         /// The page header's subtitle.
         #[serde(default)]
-        scope: Option<String>,
+        scope: Option<LocalizedText>,
         /// The text shown by the page header's question mark.
         #[serde(default)]
-        notes: Option<String>,
+        notes: Option<LocalizedText>,
     },
     /// A plugin's page, referenced by the plugin's id.
     Plugin {
         id: String,
         plugin: String,
         #[serde(default)]
-        label: Option<String>,
+        label: Option<LocalizedText>,
         #[serde(default)]
         icon: Option<String>,
         /// CSS colour for the icon; the theme's own colour when unset.
@@ -92,10 +98,10 @@ pub enum SidebarItem {
         icon_color: Option<String>,
         /// The page header's subtitle.
         #[serde(default)]
-        scope: Option<String>,
+        scope: Option<LocalizedText>,
         /// The text shown by the page header's question mark.
         #[serde(default)]
-        notes: Option<String>,
+        notes: Option<LocalizedText>,
     },
     /// A bookmark entry, referenced by its id in `links.json`.
     ///
@@ -107,7 +113,7 @@ pub enum SidebarItem {
         id: String,
         link: String,
         #[serde(default)]
-        label: Option<String>,
+        label: Option<LocalizedText>,
         #[serde(default)]
         icon: Option<String>,
         /// CSS colour for the icon; the theme's own colour when unset.
@@ -118,7 +124,8 @@ pub enum SidebarItem {
     #[serde(rename_all = "camelCase")]
     Parent {
         id: String,
-        name: String,
+        #[serde(default)]
+        name: LocalizedText,
         #[serde(default)]
         icon: Option<String>,
         /// CSS colour for the icon; the theme's own colour when unset.
@@ -195,15 +202,22 @@ fn temp_path(target: &Path) -> PathBuf {
 /// Rejects the layouts the renderer could not draw: blank or duplicate ids, a
 /// parent nested in a parent, and a default child that is not one of its own.
 fn validate(config: &SidebarConfig) -> Result<(), String> {
+    if let Some(pair) = &config.language_pair {
+        if pair.iter().any(|language| language.trim().is_empty()) {
+            return Err("A sidebar language pair has a blank language.".to_string());
+        }
+    }
+
     let mut ids: HashSet<&str> = HashSet::new();
 
     for group in &config.groups {
         if group.id.trim().is_empty() {
             return Err("A sidebar group has no id.".to_string());
         }
-        if group.name.trim().is_empty() {
+        if group.name.is_empty() {
             return Err("A sidebar group has no name.".to_string());
         }
+        validate_localized_text(&group.id, "name", &group.name)?;
         if !ids.insert(group.id.as_str()) {
             return Err(format!("Duplicate sidebar id: {}", group.id));
         }
@@ -230,16 +244,10 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             if route.trim().is_empty() {
                 return Err(format!("Sidebar entry {id} names no route."));
             }
-            validate_texts(
-                id,
-                [
-                    ("name", label.as_deref()),
-                    ("icon", icon.as_deref()),
-                    ("colour", icon_color.as_deref()),
-                    ("summary", scope.as_deref()),
-                    ("note", notes.as_deref()),
-                ],
-            )?;
+            validate_texts(id, [("icon", icon.as_deref()), ("colour", icon_color.as_deref())])?;
+            validate_optional_text(id, "name", label.as_ref())?;
+            validate_optional_text(id, "summary", scope.as_ref())?;
+            validate_optional_text(id, "note", notes.as_ref())?;
             id
         }
         SidebarItem::Plugin {
@@ -254,16 +262,10 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             if plugin.trim().is_empty() {
                 return Err(format!("Sidebar entry {id} names no plugin."));
             }
-            validate_texts(
-                id,
-                [
-                    ("name", label.as_deref()),
-                    ("icon", icon.as_deref()),
-                    ("colour", icon_color.as_deref()),
-                    ("summary", scope.as_deref()),
-                    ("note", notes.as_deref()),
-                ],
-            )?;
+            validate_texts(id, [("icon", icon.as_deref()), ("colour", icon_color.as_deref())])?;
+            validate_optional_text(id, "name", label.as_ref())?;
+            validate_optional_text(id, "summary", scope.as_ref())?;
+            validate_optional_text(id, "note", notes.as_ref())?;
             id
         }
         SidebarItem::Link {
@@ -276,14 +278,8 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             if link.trim().is_empty() {
                 return Err(format!("Sidebar entry {id} names no bookmark."));
             }
-            validate_texts(
-                id,
-                [
-                    ("name", label.as_deref()),
-                    ("icon", icon.as_deref()),
-                    ("colour", icon_color.as_deref()),
-                ],
-            )?;
+            validate_texts(id, [("icon", icon.as_deref()), ("colour", icon_color.as_deref())])?;
+            validate_optional_text(id, "name", label.as_ref())?;
             id
         }
         SidebarItem::Parent {
@@ -294,13 +290,11 @@ fn validate_item<'a>(item: &'a SidebarItem, ids: &mut HashSet<&'a str>) -> Resul
             default_child,
             children,
         } => {
-            if name.trim().is_empty() {
+            if name.is_empty() {
                 return Err(format!("Sidebar menu {id} has no name."));
             }
-            validate_texts(
-                id,
-                [("icon", icon.as_deref()), ("colour", icon_color.as_deref())],
-            )?;
+            validate_texts(id, [("icon", icon.as_deref()), ("colour", icon_color.as_deref())])?;
+            validate_localized_text(id, "name", name)?;
 
             let mut child_ids: HashSet<&str> = HashSet::new();
             for child in children {
@@ -350,6 +344,26 @@ fn validate_texts<'v>(
     Ok(())
 }
 
+fn validate_localized_text(id: &str, field: &str, text: &LocalizedText) -> Result<(), String> {
+    for value in text.values() {
+        if value.trim().is_empty() {
+            return Err(format!("Sidebar entry {id} has a blank {field}."));
+        }
+    }
+    Ok(())
+}
+
+fn validate_optional_text(
+    id: &str,
+    field: &str,
+    text: Option<&LocalizedText>,
+) -> Result<(), String> {
+    match text {
+        Some(text) => validate_localized_text(id, field, text),
+        None => Ok(()),
+    }
+}
+
 impl SidebarItem {
     fn id(&self) -> &str {
         match self {
@@ -365,13 +379,21 @@ impl SidebarItem {
 mod tests {
     use super::*;
 
+    fn text(pairs: &[(&str, &str)]) -> LocalizedText {
+        pairs
+            .iter()
+            .map(|(language, value)| (language.to_string(), value.to_string()))
+            .collect()
+    }
+
     fn config_with(items: Vec<SidebarItem>) -> SidebarConfig {
         SidebarConfig {
             version: VERSION,
             cache_pages: false,
+            language_pair: None,
             groups: vec![SidebarGroup {
                 id: "group:workspace".to_string(),
-                name: "Workspace".to_string(),
+                name: text(&[("en", "Workspace"), ("zh-CN", "工作台")]),
                 items,
             }],
         }
@@ -426,7 +448,7 @@ mod tests {
         let config = config_with(vec![SidebarItem::Link {
             id: "link:l_8f3a1c".to_string(),
             link: "l_8f3a1c".to_string(),
-            label: Some("Example".to_string()),
+            label: Some(text(&[("en", "Example")])),
             icon: None,
             icon_color: None,
         }]);
@@ -439,7 +461,7 @@ mod tests {
         match &parsed.groups[0].items[0] {
             SidebarItem::Link { link, label, .. } => {
                 assert_eq!(link, "l_8f3a1c");
-                assert_eq!(label.as_deref(), Some("Example"));
+                assert_eq!(label.as_ref().and_then(|map| map.get("en")).map(String::as_str), Some("Example"));
             }
             other => panic!("unexpected item: {other:?}"),
         }
@@ -457,10 +479,61 @@ mod tests {
         assert!(validate(&config).is_err());
     }
 
-    /// A layout written before bookmarks existed carries no `link` entry and
-    /// must still parse — the version stays 1 on purpose.
     #[test]
-    fn a_layout_without_links_still_parses() {
+    fn multilingual_labels_round_trip_and_blank_values_are_rejected() {
+        let config = config_with(vec![SidebarItem::Route {
+            id: "route:notes".to_string(),
+            route: "notes".to_string(),
+            label: Some(text(&[("zh-CN", "中文名"), ("ja", "メモ")])),
+            icon: None,
+            icon_color: None,
+            scope: Some(text(&[("en", "English summary")])),
+            notes: None,
+        }]);
+        assert!(validate(&config).is_ok());
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(
+            json.contains("\"label\":{\"ja\":\"メモ\",\"zh-CN\":\"中文名\"}"),
+            "{json}"
+        );
+
+        let blank = config_with(vec![SidebarItem::Route {
+            id: "route:notes".to_string(),
+            route: "notes".to_string(),
+            label: Some(text(&[("zh-CN", "   ")])),
+            icon: None,
+            icon_color: None,
+            scope: None,
+            notes: None,
+        }]);
+        assert!(validate(&blank).is_err());
+    }
+
+    #[test]
+    fn a_required_name_needs_at_least_one_language() {
+        let mut config = config_with(vec![]);
+        config.groups[0].name = LocalizedText::new();
+        assert!(validate(&config).is_err());
+    }
+
+    #[test]
+    fn a_language_pair_round_trips_and_blank_entries_are_rejected() {
+        let mut config = config_with(vec![]);
+        config.language_pair = Some(["zh-CN".to_string(), "en".to_string()]);
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(json.contains("\"languagePair\":[\"zh-CN\",\"en\"]"), "{json}");
+        let parsed: SidebarConfig = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.language_pair.unwrap(), ["zh-CN", "en"]);
+        assert!(validate(&config).is_ok());
+
+        config.language_pair = Some(["".to_string(), "en".to_string()]);
+        assert!(validate(&config).is_err());
+    }
+
+    /// The old single-language shape is not migrated: it fails to parse, so
+    /// the frontend writes a fresh default layout instead.
+    #[test]
+    fn an_old_single_language_layout_is_not_accepted() {
         let json = r#"{
             "version": 1,
             "cachePages": false,
@@ -471,8 +544,6 @@ mod tests {
             }]
         }"#;
 
-        let parsed: SidebarConfig = serde_json::from_str(json).unwrap();
-        assert_eq!(parsed.version, 1);
-        assert!(matches!(parsed.groups[0].items[0], SidebarItem::Route { .. }));
+        assert!(serde_json::from_str::<SidebarConfig>(json).is_err());
     }
 }

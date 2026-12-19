@@ -1,0 +1,161 @@
+{
+  "tool": {
+    "ready": "7-Zip ist bereit",
+    "missing": "7-Zip wurde nicht gefunden",
+    "version": "Version {{version}}",
+    "path": "Pfad",
+    "installGuide": "Installiere 7-Zip von 7-zip.org und erkenne es dann erneut.",
+    "source": {
+      "configured": "Aus Einstellungen",
+      "path": "Auf PATH gefunden",
+      "registry": "In der Registry gefunden",
+      "common": "In einem üblichen Installationsordner gefunden"
+    }
+  },
+  "tasks": {
+    "listTitle": "Aufgaben",
+    "empty": {
+      "title": "Keine Archivaufgaben",
+      "description": "Lege Archive hier ab oder verwende Dateien hinzufügen / Ordner hinzufügen. Hier abgelegte Archive werden zum Entpacken in die Warteschlange gestellt."
+    },
+    "addFiles": "Dateien hinzufügen",
+    "addFolder": "Ordner hinzufügen",
+    "startSelected": "Ausgewählt starten",
+    "startAll": "Alle starten ({{count}})",
+    "startSelectedRunning": "Die ausgewählte Aufgabe läuft bereits.",
+    "startSelectedFinished": "Die ausgewählte Aufgabe ist bereits abgeschlossen.",
+    "startSelectedNeedsPassword": "Gib zuerst das Passwort für die ausgewählte Aufgabe ein.",
+    "startNothing": "Keine wartenden Aufgaben zum Starten.",
+    "loadingReason": "Warte, bis die Aufgabenwarteschlange geladen ist.",
+    "cancel": "Abbrechen",
+    "remove": "Entfernen",
+    "retry": "Erneut versuchen",
+    "selectTask": "{{name}} auswählen",
+    "openDestination": "Ziel öffnen",
+    "openDestinationFailed": "Der Zielordner konnte nicht geöffnet werden. Kopiere den Pfad oben, um ihn manuell zu öffnen.",
+    "changeDestination": "Ziel ändern",
+    "destination": "Ziel",
+    "needsPassword": "Dieses Archiv ist verschlüsselt. Gib sein Passwort ein, um fortzufahren.",
+    "password": "Passwort",
+    "unlock": "Entsperren",
+    "viewLogs": "Protokolle anzeigen",
+    "cancelRunning": "Laufende abbrechen ({{count}})",
+    "clearFinished": "Beendete Einträge löschen",
+    "status": {
+      "pending": "Ausstehend",
+      "running": "Läuft",
+      "succeeded": "Erfolgreich",
+      "failed": "Fehlgeschlagen",
+      "cancelled": "Abgebrochen"
+    },
+    "kind": {
+      "extract": "Entpacken",
+      "compress": "Komprimieren"
+    },
+    "progress": "{{value}}%",
+    "progressLabel": "Fortschritt von {{name}}",
+    "progressValue": "{{status}}, {{value}}%",
+    "depth": "Verschachtelungsebene {{depth}}",
+    "confirmRemove": "Diese Aufgabe aus der Warteschlange entfernen? Ihre Dateien bleiben unberührt.",
+    "confirmClear": "{{succeeded}} erfolgreiche, {{failed}} fehlgeschlagene und {{cancelled}} abgebrochene Einträge aus der Warteschlange entfernen? Dateien auf dem Datenträger bleiben unberührt."
+  },
+  "compress": {
+    "title": "Komprimieren",
+    "format": "Format",
+    "formatHint": "GZ, BZ2 und XZ akzeptieren eine Quelle; 7Z, ZIP und TAR akzeptieren mehrere.",
+    "streamSingle": "Single-Stream-Formate akzeptieren nur eine Quelle. Entferne überzählige Quellen oder wähle ein anderes Format.",
+    "level": "Stufe",
+    "threads": "Threads",
+    "password": "Passwort",
+    "passwordHint": "Optional. Nur 7Z und ZIP unterstützen Verschlüsselung.",
+    "confirmPassword": "Passwort bestätigen",
+    "passwordMismatch": "Die Passwörter stimmen nicht überein.",
+    "threadsHint": "Leer lassen, um einen Thread pro CPU-Kern zu verwenden.",
+    "output": "Ausgabe",
+    "outputHint": "Erwartete Endung: {{suffix}}",
+    "outputExpected": "Der Ausgabename muss mit {{suffix}} enden.",
+    "outputCompound": "Verwende eine einzelne Archiv-Endung. Die Ausgabe darf nicht mit {{suffixes}} enden.",
+    "submit": "Komprimieren",
+    "submitting": "Wird zur Warteschlange hinzugefügt…",
+    "addFiles": "Dateien hinzufügen",
+    "addFolder": "Ordner hinzufügen",
+    "noSources": "Füge zuerst Dateien oder Ordner hinzu.",
+    "removeSource": "{{name}} entfernen",
+    "formats": {
+      "7z": "7Z",
+      "zip": "ZIP",
+      "tar": "TAR",
+      "gzip": "GZ",
+      "bzip2": "BZ2",
+      "xz": "XZ"
+    }
+  },
+  "console": {
+    "title": "Konsole",
+    "empty": "Protokolle erscheinen hier, wenn eine Aufgabe startet.",
+    "loading": "Protokolle werden geladen…",
+    "cleared": "Die Ansicht wurde geleert. Neue Ausgabe erscheint hier.",
+    "clear": "Ansicht leeren",
+    "follow": "Ausgabe folgen",
+    "levels": {
+      "info": "INFO",
+      "success": "OK",
+      "error": "ERR"
+    }
+  },
+  "drop": {
+    "title": "Zum Hinzufügen von Dateien ablegen",
+    "extract": "{{count}} Archiv(e) werden zum Entpacken in die Warteschlange gestellt",
+    "compress": "{{count}} Element(e) öffnen das Komprimierungsformular",
+    "mixed": "{{archives}} Archiv(e) werden zum Entpacken in die Warteschlange gestellt und {{others}} Element(e) öffnen das Komprimierungsformular",
+    "hint": "Archive werden zum Entpacken in die Warteschlange gestellt; andere Dateien öffnen das Komprimierungsformular.",
+    "busy": "Eine Aufgabe läuft. Warte, bis sie beendet ist, bevor du Dateien hinzufügst.",
+    "busyHint": "Während eine Aufgabe läuft, wird nichts hinzugefügt."
+  },
+  "settings": {
+    "title": "Archiveinstellungen",
+    "toolPath": "7-Zip-Pfad",
+    "toolPathPending": "Noch nicht übernommen. Speichere, um diesen Pfad zu verwenden.",
+    "browse": "Durchsuchen",
+    "autoDetect": "Automatisch erkennen",
+    "doubleClickMode": "Aktion bei Doppelklick",
+    "modes": {
+      "extractSibling": "In einen Nachbarordner entpacken",
+      "extractTo": "In einen gewählten Ordner entpacken",
+      "enqueue": "Nur zur Warteschlange hinzufügen"
+    },
+    "extractToDirectory": "Standard-Ziel beim Entpacken",
+    "extractToDirectoryHint": "Wird vorausgefüllt, wenn du ein Archiv doppelklickst. Du kannst es jedes Mal ändern; die letzte Wahl wird gespeichert.",
+    "nested": "Verschachtelte Archive entpacken",
+    "flatten": "Einzelnen Unterordner auflösen",
+    "concurrency": "Gleichzeitige Aufgaben",
+    "compressionLevel": "Standard-Komprimierungsstufe",
+    "integration": "Explorer-Integration",
+    "integrationHint": "Fügt klassische Kontextmenü-Einträge und einen „Öffnen mit“-Eintrag hinzu. Schalte es aus, um sie zu entfernen.",
+    "associate": "Archivdateien zuordnen",
+    "saved": "Einstellungen gespeichert.",
+    "save": "Speichern",
+    "saving": "Wird gespeichert…",
+    "saveAndReprobe": "Alles speichern und erneut erkennen",
+    "reprobing": "Wird gespeichert und erkannt…",
+    "openDefaultApps": "Standard-Apps öffnen"
+  },
+  "errors": {
+    "tool-missing": "7-Zip wurde nicht gefunden. Installiere es und erkenne es dann in den Einstellungen erneut.",
+    "tool-unavailable": "Das erkannte 7-Zip kann nicht ausgeführt werden oder ist älter als Version 18.",
+    "invalid-input": "Die Anfrage wurde als ungültig abgelehnt.",
+    "not-found": "Die Aufgabe oder Datei existiert nicht mehr.",
+    "busy": "Die Aufgabe läuft bereits.",
+    "password-required": "Dieses Archiv ist verschlüsselt; gib sein Passwort ein.",
+    "wrong-password": "Das Passwort ist falsch.",
+    "cancelled": "Die Aufgabe wurde abgebrochen.",
+    "io": "Ein Datei- oder Registry-Vorgang ist fehlgeschlagen.",
+    "internal": "In der Archiv-Engine ist etwas schiefgelaufen."
+  },
+  "toast": {
+    "added": "{{count}} Aufgabe(n) hinzugefügt.",
+    "integrationOn": "Explorer-Integration ist aktiviert.",
+    "integrationOff": "Explorer-Integration ist deaktiviert.",
+    "associated": "Archivformate sind jetzt mit WingHarness verknüpft."
+  }
+}

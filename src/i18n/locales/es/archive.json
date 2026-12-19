@@ -1,0 +1,161 @@
+{
+  "tool": {
+    "ready": "7-Zip está listo",
+    "missing": "No se encontró 7-Zip",
+    "version": "Versión {{version}}",
+    "path": "Ruta",
+    "installGuide": "Instala 7-Zip desde 7-zip.org y vuelve a detectarlo.",
+    "source": {
+      "configured": "Desde la configuración",
+      "path": "Encontrado en PATH",
+      "registry": "Encontrado en el registro",
+      "common": "Encontrado en una carpeta de instalación común"
+    }
+  },
+  "tasks": {
+    "listTitle": "Tareas",
+    "empty": {
+      "title": "No hay tareas de archivo",
+      "description": "Suelta archivos aquí o usa Añadir archivos / Añadir carpeta. Los archivos comprimidos que sueltes aquí se encolan para extraerlos."
+    },
+    "addFiles": "Añadir archivos",
+    "addFolder": "Añadir carpeta",
+    "startSelected": "Iniciar seleccionadas",
+    "startAll": "Iniciar todo ({{count}})",
+    "startSelectedRunning": "La tarea seleccionada ya está en ejecución.",
+    "startSelectedFinished": "La tarea seleccionada ya ha finalizado.",
+    "startSelectedNeedsPassword": "Introduce primero la contraseña de la tarea seleccionada.",
+    "startNothing": "No hay tareas en espera para iniciar.",
+    "loadingReason": "Espera a que termine de cargarse la cola de tareas.",
+    "cancel": "Cancelar",
+    "remove": "Quitar",
+    "retry": "Reintentar",
+    "selectTask": "Seleccionar {{name}}",
+    "openDestination": "Abrir destino",
+    "openDestinationFailed": "No se pudo abrir la carpeta de destino. Copia la ruta de arriba para abrirla manualmente.",
+    "changeDestination": "Cambiar destino",
+    "destination": "Destino",
+    "needsPassword": "Este archivo está cifrado. Introduce su contraseña para continuar.",
+    "password": "Contraseña",
+    "unlock": "Desbloquear",
+    "viewLogs": "Ver registros",
+    "cancelRunning": "Cancelar en ejecución ({{count}})",
+    "clearFinished": "Borrar registros finalizados",
+    "status": {
+      "pending": "Pendiente",
+      "running": "En ejecución",
+      "succeeded": "Completada",
+      "failed": "Fallida",
+      "cancelled": "Cancelada"
+    },
+    "kind": {
+      "extract": "Extraer",
+      "compress": "Comprimir"
+    },
+    "progress": "{{value}}%",
+    "progressLabel": "Progreso de {{name}}",
+    "progressValue": "{{status}}, {{value}}%",
+    "depth": "Nivel de anidamiento {{depth}}",
+    "confirmRemove": "¿Quitar esta tarea de la cola? Sus archivos no se tocan.",
+    "confirmClear": "¿Quitar de la cola los registros de {{succeeded}} correctos, {{failed}} fallidos y {{cancelled}} cancelados? Los archivos en disco no se tocan."
+  },
+  "compress": {
+    "title": "Comprimir",
+    "format": "Formato",
+    "formatHint": "GZ, BZ2 y XZ aceptan un solo origen; 7Z, ZIP y TAR aceptan varios.",
+    "streamSingle": "Los formatos de flujo único solo aceptan un origen. Quita orígenes adicionales o elige otro formato.",
+    "level": "Nivel",
+    "threads": "Hilos",
+    "password": "Contraseña",
+    "passwordHint": "Opcional. Solo 7Z y ZIP admiten cifrado.",
+    "confirmPassword": "Confirmar contraseña",
+    "passwordMismatch": "Las contraseñas no coinciden.",
+    "threadsHint": "Déjalo vacío para usar un hilo por núcleo de CPU.",
+    "output": "Salida",
+    "outputHint": "Sufijo esperado: {{suffix}}",
+    "outputExpected": "El nombre de salida debe terminar en {{suffix}}.",
+    "outputCompound": "Usa un único sufijo de archivo. La salida no puede terminar en {{suffixes}}.",
+    "submit": "Comprimir",
+    "submitting": "Añadiendo a la cola…",
+    "addFiles": "Añadir archivos",
+    "addFolder": "Añadir carpeta",
+    "noSources": "Añade primero archivos o carpetas.",
+    "removeSource": "Quitar {{name}}",
+    "formats": {
+      "7z": "7Z",
+      "zip": "ZIP",
+      "tar": "TAR",
+      "gzip": "GZ",
+      "bzip2": "BZ2",
+      "xz": "XZ"
+    }
+  },
+  "console": {
+    "title": "Consola",
+    "empty": "Los registros aparecen aquí cuando se inicia una tarea.",
+    "loading": "Cargando registros…",
+    "cleared": "La vista se borró. La nueva salida aparecerá aquí.",
+    "clear": "Borrar vista",
+    "follow": "Seguir salida",
+    "levels": {
+      "info": "INFO",
+      "success": "OK",
+      "error": "ERR"
+    }
+  },
+  "drop": {
+    "title": "Soltar para añadir archivos",
+    "extract": "{{count}} archivo(s) se encolarán para extraer",
+    "compress": "{{count}} elemento(s) abrirán el formulario de compresión",
+    "mixed": "{{archives}} archivo(s) se encolarán para extraer y {{others}} elemento(s) abrirán el formulario de compresión",
+    "hint": "Los archivos comprimidos se encolan para extraer; otros archivos abren el formulario de compresión.",
+    "busy": "Hay una tarea en ejecución. Espera a que termine antes de añadir archivos.",
+    "busyHint": "No se añade nada mientras hay una tarea en ejecución."
+  },
+  "settings": {
+    "title": "Configuración de archivos",
+    "toolPath": "Ruta de 7-Zip",
+    "toolPathPending": "Aún no aplicada. Guarda para usar esta ruta.",
+    "browse": "Examinar",
+    "autoDetect": "Detectar automáticamente",
+    "doubleClickMode": "Acción al hacer doble clic",
+    "modes": {
+      "extractSibling": "Extraer en una carpeta hermana",
+      "extractTo": "Extraer en una carpeta elegida",
+      "enqueue": "Solo añadir a la cola"
+    },
+    "extractToDirectory": "Destino de extracción predeterminado",
+    "extractToDirectoryHint": "Se rellena al hacer doble clic en un archivo comprimido. Puedes cambiarlo cada vez; se recuerda la última elección.",
+    "nested": "Extraer archivos anidados",
+    "flatten": "Aplanar una única subcarpeta",
+    "concurrency": "Tareas simultáneas",
+    "compressionLevel": "Nivel de compresión predeterminado",
+    "integration": "Integración con el Explorador",
+    "integrationHint": "Añade entradas clásicas al menú contextual y una entrada Abrir con. Desactívala para quitarlas.",
+    "associate": "Asociar archivos comprimidos",
+    "saved": "Configuración guardada.",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saveAndReprobe": "Guardar todo y detectar de nuevo",
+    "reprobing": "Guardando y detectando…",
+    "openDefaultApps": "Abrir aplicaciones predeterminadas"
+  },
+  "errors": {
+    "tool-missing": "No se encontró 7-Zip. Instálalo y vuelve a detectarlo en la configuración.",
+    "tool-unavailable": "El 7-Zip detectado no puede ejecutarse o es anterior a la versión 18.",
+    "invalid-input": "La solicitud se rechazó por no ser válida.",
+    "not-found": "La tarea o el archivo ya no existe.",
+    "busy": "La tarea ya está en ejecución.",
+    "password-required": "Este archivo está cifrado; introduce su contraseña.",
+    "wrong-password": "La contraseña es incorrecta.",
+    "cancelled": "La tarea se canceló.",
+    "io": "Falló una operación de archivo o del registro.",
+    "internal": "Algo salió mal en el motor de archivos."
+  },
+  "toast": {
+    "added": "Se añadieron {{count}} tarea(s).",
+    "integrationOn": "La integración con el Explorador está activada.",
+    "integrationOff": "La integración con el Explorador está desactivada.",
+    "associated": "Los formatos de archivo comprimido ya están asociados con WingHarness."
+  }
+}

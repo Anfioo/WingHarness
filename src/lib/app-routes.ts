@@ -27,10 +27,78 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
-import type { TFunction } from "i18next";
 import type { ComponentType, CSSProperties } from "react";
 import { CcSwitchLogo } from "@/components/icons/cc-switch-logo";
 import { DEV_BUILD } from "@/lib/dev-flag";
+import enNavJson from "@/i18n/locales/en/sidebar-nav.json";
+import zhCNNavJson from "@/i18n/locales/zh-CN/sidebar-nav.json";
+import zhTWNavJson from "@/i18n/locales/zh-TW/sidebar-nav.json";
+import jaNavJson from "@/i18n/locales/ja/sidebar-nav.json";
+import koNavJson from "@/i18n/locales/ko/sidebar-nav.json";
+import frNavJson from "@/i18n/locales/fr/sidebar-nav.json";
+import deNavJson from "@/i18n/locales/de/sidebar-nav.json";
+import esNavJson from "@/i18n/locales/es/sidebar-nav.json";
+import ruNavJson from "@/i18n/locales/ru/sidebar-nav.json";
+import arNavJson from "@/i18n/locales/ar/sidebar-nav.json";
+import ptNavJson from "@/i18n/locales/pt/sidebar-nav.json";
+import itNavJson from "@/i18n/locales/it/sidebar-nav.json";
+import { normalizeLanguage, type LanguageCode } from "@/i18n/languages";
+
+export type SidebarNavRoute = {
+  navLabel: string;
+  title: string;
+  scope: string;
+  description: string;
+  items: string[];
+};
+
+export type SidebarNav = {
+  groupWorkspace: string;
+  groupEcosystem: string;
+  groupAgents: string;
+  groupPlugins: string;
+  groupServers: string;
+  groupFrp: string;
+  groupMdEditor: string;
+  groupTaskManager: string;
+  groupOneMail: string;
+  groupMoin: string;
+  groupMise: string;
+  groupCodeg: string;
+  groupOther: string;
+  labelFields: {
+    name: string;
+    scope: string;
+    notes: string;
+    nameHint: string;
+    textHint: string;
+    editTranslation: string;
+    translationTitle: string;
+    translationHint: string;
+    translationDone: string;
+  };
+  routes: Record<string, SidebarNavRoute>;
+};
+
+/** Built-in sidebar wording, one table per shipped language. */
+export const sidebarNavByLanguage: Record<LanguageCode, SidebarNav> = {
+  "zh-CN": zhCNNavJson as SidebarNav,
+  "zh-TW": zhTWNavJson as SidebarNav,
+  en: enNavJson as SidebarNav,
+  ja: jaNavJson as SidebarNav,
+  ko: koNavJson as SidebarNav,
+  fr: frNavJson as SidebarNav,
+  de: deNavJson as SidebarNav,
+  es: esNavJson as SidebarNav,
+  ru: ruNavJson as SidebarNav,
+  ar: arNavJson as SidebarNav,
+  pt: ptNavJson as SidebarNav,
+  it: itNavJson as SidebarNav,
+};
+
+export function sidebarNavFor(language: string | undefined): SidebarNav {
+  return sidebarNavByLanguage[normalizeLanguage(language)] ?? sidebarNavByLanguage.en;
+}
 
 export type AppRouteGroup =
   | "workspace"
@@ -485,25 +553,23 @@ export function getAppRouteByPath(pathname: string) {
   return routeTable.find((route) => route.path === pathname) ?? appRoutes[0];
 }
 
-/** Localize built-in defaults before applying any user-defined sidebar labels. */
-export function localizeRoute(route: AppRoute, t: TFunction): AppRoute {
-  if (route.id === "plugins") {
-    return {
-      ...route,
-      navLabel: t("plugins.title"),
-      title: t("pluginPanel.title"),
-      scope: t("pluginPanel.scope"),
-      description: t("pluginPanel.description"),
-    };
-  }
-  if (route.id === "codegDev") {
-    return {
-      ...route,
-      navLabel: t("codeg.settings.devTitle"),
-      title: t("codeg.settings.devTitle"),
-      scope: t("codeg.page.devScope"),
-      description: t("codeg.settings.devDescription"),
-    };
-  }
-  return route;
+/**
+ * Localize built-in defaults before applying any user-defined sidebar labels.
+ *
+ * The strings come from the per-language sidebar-nav tables, so every built-in
+ * route can be translated without carrying a second set of literals here.
+ */
+export function localizeRoute(route: AppRoute, language?: string): AppRoute {
+  // A custom layout may name a route id with no table entry; keep its wording.
+  const nav = sidebarNavFor(language).routes;
+  const translation = nav[route.id];
+  if (!translation) return route;
+  return {
+    ...route,
+    navLabel: translation.navLabel,
+    title: translation.title,
+    scope: translation.scope,
+    description: translation.description,
+    items: translation.items,
+  };
 }

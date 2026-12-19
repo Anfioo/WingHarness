@@ -1,0 +1,579 @@
+{
+  "common": {
+    "tabs": {
+      "changes": "التغييرات",
+      "commit": "تثبيت",
+      "update": "تحديث",
+      "checkout": "استخراج",
+      "log": "السجل",
+      "diff": "الفرق",
+      "blame": "Blame",
+      "stash": "تخزين",
+      "settings": "الإعدادات"
+    },
+    "groups": {
+      "workingCopy": "نسخة العمل",
+      "repository": "المستودع",
+      "application": "التطبيق"
+    },
+    "status": {
+      "added": "مضاف",
+      "modified": "معدّل",
+      "deleted": "محذوف",
+      "unversioned": "غير مُدَمَج",
+      "missing": "مفقود",
+      "conflicted": "متعارض",
+      "replaced": "مستبدل",
+      "obstructed": "معيق",
+      "ignored": "متجاهل",
+      "external": "خارجي",
+      "incomplete": "غير مكتمل",
+      "normal": "عادي"
+    },
+    "refresh": "تحديث",
+    "cancel": "إلغاء",
+    "confirm": "تأكيد",
+    "loading": "جارٍ التحميل...",
+    "error": "خطأ",
+    "all": "الكل",
+    "open": "فتح",
+    "remove": "إزالة",
+    "checkout": "استخراج",
+    "commit": "تثبيت",
+    "update": "تحديث",
+    "diff": "الفرق",
+    "blame": "Blame",
+    "back": "رجوع",
+    "revision": "المراجعة",
+    "selected": "{{count}} محدّد",
+    "noWorkspace": "لا توجد نسخة عمل مفتوحة",
+    "staleStatus": "يُعرض الحالة السابقة؛ جارٍ التحديث",
+    "closeWorkspace": "إغلاق نسخة العمل",
+    "copyError": "نسخ نص الخطأ",
+    "errorCopied": "نُسخ نص الخطأ",
+    "errorCopyFailed": "تعذّر نسخ الخطأ",
+    "expandError": "إظهار الخطأ كاملًا",
+    "collapseError": "طي الخطأ",
+    "openIn": "فتح في",
+    "openInExplorer": "مستكشف الملفات",
+    "openInVscode": "VS Code",
+    "openInTerminal": "الطرفية",
+    "panelPending": "هذه اللوحة قيد البناء بعد.",
+    "changesCount_one": "{{count}} تغيير",
+    "changesCount_other": "{{count}} تغييرات"
+  },
+  "welcome": {
+    "header": {
+      "brand": "نسخ SVN العاملة",
+      "tagline": "افتح نسخة عمل SVN محلية، أو استخرج واحدة جديدة."
+    },
+    "actions": {
+      "open": "فتح نسخة عمل",
+      "openHint": "أشر إلى مجلد هو بالفعل نسخة عمل SVN.",
+      "checkout": "استخراج",
+      "checkoutHint": "اجلب المستودع إلى نسخة عمل جديدة."
+    },
+    "openCard": {
+      "pathPlaceholder": "مسار مجلد نسخة العمل",
+      "pathLabel": "مسار نسخة العمل",
+      "browse": "استعراض",
+      "open": "فتح",
+      "opening": "جارٍ الفتح",
+      "dialogTitle": "اختر دليل نسخة عمل SVN"
+    },
+    "checkoutCard": {
+      "urlPlaceholder": "https://svn.example.com/repo/trunk",
+      "urlLabel": "عنوان URL للمستودع",
+      "intoPlaceholder": "الدليل الهدف",
+      "intoLabel": "الدليل الهدف",
+      "browse": "استعراض",
+      "revisionPlaceholder": "الأحدث",
+      "revisionLabel": "المراجعة",
+      "checkout": "استخراج",
+      "checkingOut": "جارٍ الاستخراج"
+    },
+    "recent": {
+      "title": "نسخ العمل الأخيرة",
+      "searchPlaceholder": "بحث",
+      "searchLabel": "البحث في نسخ العمل الأخيرة",
+      "emptyTitle": "لا توجد نسخ عمل بعد",
+      "emptyDescription": "افتح نسخة عمل SVN موجودة، أو استخرج واحدة للبدء.",
+      "loading": "جارٍ تحميل نسخ العمل الأخيرة…",
+      "loadFailedTitle": "تعذّر تحميل نسخ العمل الأخيرة",
+      "loadFailedDescription": "فشلت قراءة القائمة الأخيرة. لا يزال بإمكانك الاستعراض أو كتابة مسار لفتح نسخة عمل.",
+      "retry": "إعادة المحاولة",
+      "noMatch": "لا توجد نسخة عمل تطابق \"{{query}}\".",
+      "open": "فتح",
+      "focus": "التركيز على النافذة",
+      "remove": "إزالة من القائمة",
+      "menuAria": "إجراءات لـ {{name}}",
+      "alreadyOpen": "مفتوحة",
+      "missing": "مفقودة",
+      "removeFailed": "تعذّر إزالة نسخة العمل من القائمة.",
+      "reveal": "فتح المجلد",
+      "revealFailed": "تعذّر فتح المجلد."
+    },
+    "svnMissing": {
+      "title": "لم يُعثر على أمر SVN",
+      "description": "تعذّر العثور على الملف التنفيذي svn. ثبّت Subversion وتأكد من وجود svn على PATH، أو عيّن مساره في إعدادات مساحة عمل SVN.",
+      "retry": "افحص مرة أخرى"
+    },
+    "noWorkspace": {
+      "title": "لا توجد نسخة عمل مفتوحة",
+      "description": "تعرض هذه النافذة نسخة عمل SVN واحدة. افتح واحدة من المنتقي في النافذة الرئيسية لرؤية حالتها وسجلها وتخزيناتها هنا.",
+      "openList": "اذهب إلى قائمة نسخ العمل"
+    },
+    "window": {
+      "title": "SVN"
+    },
+    "toast": {
+      "notAWorkingCopy": "ذلك المجلد ليس نسخة عمل SVN.",
+      "openFailed": "تعذّر فتح نسخة العمل.",
+      "missingFolder": "ذلك المجلد لم يعد موجودًا.",
+      "checkoutDone": "تم استخراج {{name}}.",
+      "checkoutFailed": "تعذّر استخراج المستودع."
+    }
+  },
+  "changes": {
+    "title": "التغييرات",
+    "subtitle": "التغييرات المحلية في نسخة العمل هذه",
+    "loading": "جارٍ تحميل التغييرات…",
+    "cached": "تُعرض حالة مخزّنة مؤقتًا؛ الفحص الجديد معلّق.",
+    "refresh": "تحديث",
+    "searchPlaceholder": "البحث في الملفات…",
+    "clearSearch": "مسح البحث",
+    "selectAll": "تحديد الكل",
+    "deselectAll": "إلغاء تحديد الكل",
+    "selected": "{{count}} محدّد",
+    "selectedWithHidden": "{{count}} محدّد، {{hidden}} مخفي",
+    "expandAll": "توسيع الكل",
+    "collapseAll": "طي الكل",
+    "empty": {
+      "noChanges": "لا توجد تغييرات في نسخة العمل هذه",
+      "noChangesHint": "تطابق نسخة العمل مراجعة أساسها.",
+      "noMatches": "لا توجد ملفات تطابق عامل التصفية الحالي",
+      "noMatchesHint": "جرّب عامل تصفية آخر أو امسح البحث."
+    },
+    "filter": {
+      "all": "الكل",
+      "modified": "التغييرات",
+      "added": "مضاف",
+      "deleted": "محذوف",
+      "unversioned": "غير مُدَمَج",
+      "conflicted": "متعارض",
+      "missing": "مفقود"
+    },
+    "status": {
+      "added": "مضاف",
+      "modified": "معدّل",
+      "deleted": "محذوف",
+      "replaced": "مستبدل",
+      "unversioned": "غير مُدَمَج",
+      "missing": "مفقود",
+      "conflicted": "متعارض",
+      "obstructed": "معيق"
+    },
+    "actions": {
+      "diff": "عرض الفرق",
+      "blame": "Blame",
+      "add": "إضافة إلى التحكم بالإصدارات",
+      "delete": "حذف",
+      "revert": "تراجع",
+      "resolve": "حل التعارض",
+      "reveal": "إظهار في مستكشف الملفات",
+      "copyPath": "نسخ المسار",
+      "copyAbsolutePath": "نسخ المسار المطلق",
+      "more": "إجراءات أخرى"
+    },
+    "resolve": {
+      "working": "الاحتفاظ بنسخة العمل",
+      "mine": "الاحتفاظ بنسختي",
+      "theirs": "الاحتفاظ بنسختهم"
+    },
+    "confirm": {
+      "addTitle": "إضافة إلى التحكم بالإصدارات",
+      "addDescription": "إضافة هذا الملف إلى التحكم بالإصدارات؟",
+      "revertTitle": "التراجع عن التغييرات",
+      "revertDescription": "التراجع عن تغييرات SVN لهذا الملف؟ قد يُفقد محتوى غير مثبّت أو تغييرات خصائص ولا يمكن استعادتها عبر SVN.",
+      "deleteTitle": "حذف ملف غير مُدَمَج",
+      "deleteDescription": "حذف هذا الملف أو الدليل غير المُدَمَج نهائيًا؟ تُحذف محتويات الدليل أيضًا متجاوزةً سلة المهملات؛ لا يمكن التراجع عن ذلك."
+    },
+    "toast": {
+      "added": "أُضيف إلى التحكم بالإصدارات",
+      "deleted": "حُذف الملف غير المُدَمَج",
+      "reverted": "تم التراجع",
+      "resolved": "حُلّ التعارض",
+      "pathCopied": "نُسخ المسار",
+      "copyFailed": "تعذّر نسخ المسار",
+      "failed": "فشل الإجراء: {{error}}"
+    }
+  },
+  "commit": {
+    "title": "تثبيت",
+    "selectedCount": "{{count}} محدّد",
+    "selectedWithHidden": "{{count}} محدّد، {{hidden}} مخفي",
+    "searchPlaceholder": "البحث في الملفات…",
+    "clearSearch": "مسح البحث",
+    "selectAll": "تحديد الكل",
+    "deselectAll": "إلغاء تحديد الكل",
+    "author": "المؤلف",
+    "partial": "المسارات المحدّدة فقط",
+    "messageLabel": "رسالة التثبيت",
+    "messagePlaceholder": "صف التغيير…",
+    "output": "المخرجات",
+    "noWorkspaceHint": "افتح نسخة عمل لتثبيت تغييراتها.",
+    "filter": {
+      "all": "الكل",
+      "committable": "قابل للتثبيت",
+      "unversioned": "غير مُدَمَج"
+    },
+    "actions": {
+      "commit": "تثبيت",
+      "commitCount": "تثبيت {{count}}",
+      "commitWhole": "تثبيت نسخة العمل كاملة",
+      "addAndReview": "إضافة ومراجعة",
+      "reset": "إعادة تعيين",
+      "diff": "عرض الفرق",
+      "discard": "تجاهل",
+      "resolve": "حل التعارض"
+    },
+    "resolve": {
+      "working": "الاحتفاظ بنسخة العمل",
+      "mine": "الاحتفاظ بنسختي",
+      "theirs": "الاحتفاظ بنسختهم"
+    },
+    "conflicts": {
+      "hint": "احلل كل تعارض قبل التثبيت؛ لا يمكن تسجيل المسارات المتعارضة.",
+      "title_one": "{{count}} مسار متعارض يمنع التثبيت",
+      "title_other": "{{count}} مسارات متعارضة تمنع التثبيت"
+    },
+    "confirm": {
+      "title": "تثبيت التغييرات",
+      "descriptionWhole": "تثبيت نسخة العمل كاملة؟",
+      "discardTitle": "تجاهل الملف غير المُدَمَج",
+      "discardDescription": "حذف هذا الملف أو الدليل غير المُدَمَج نهائيًا؟ تُحذف محتويات الدليل أيضًا متجاوزةً سلة المهملات؛ لا يمكن التراجع عن ذلك.",
+      "descriptionSelected_one": "تثبيت {{count}} المسار المحدّد؟",
+      "descriptionSelected_other": "تثبيت {{count}} المسارات المحدّدة؟",
+      "descriptionAdd_one": "إضافة {{count}} المسار غير المُدَمَج المحدّد إلى التحكم بالإصدارات أولًا، ثم المراجعة؟",
+      "descriptionAdd_other": "إضافة {{count}} المسارات غير المُدَمَجة المحدّدة إلى التحكم بالإصدارات أولًا، ثم المراجعة؟"
+    },
+    "empty": {
+      "noChanges": "لا شيء لتثبيته",
+      "noChangesHint": "ليس في نسخة العمل أي مسارات متغيّرة لتسجيلها.",
+      "noMatches": "لا توجد ملفات تطابق عامل التصفية الحالي",
+      "noMatchesHint": "جرّب عامل تصفية آخر أو امسح البحث."
+    },
+    "toast": {
+      "success": "تم التثبيت",
+      "discarded": "حُذف الملف غير المُدَمَج",
+      "resolved": "حُلّ التعارض",
+      "failed": "فشل التثبيت: {{error}}",
+      "added_one": "أُضيف {{count}} مسار إلى التحكم بالإصدارات",
+      "added_other": "أُضيفت {{count}} مسارات إلى التحكم بالإصدارات"
+    },
+    "reviewAdded_one": "أُضيف {{count}} مسار غير مُدَمَج. راجع القائمة ثم ثبّت مجددًا.",
+    "reviewAdded_other": "أُضيفت {{count}} مسارات غير مُدَمَجة. راجع القائمة ثم ثبّت مجددًا."
+  },
+  "update": {
+    "title": "تحديث",
+    "check": "تحقق",
+    "revisionPlaceholder": "المراجعة",
+    "updateToRevision": "التحديث إلى المراجعة",
+    "updateLatest": "التحديث إلى الأحدث",
+    "invalidRevision": "أدخل رقم مراجعة صالحًا.",
+    "localRevision": "المراجعة المحلية",
+    "remoteRevision": "المراجعة البعيدة",
+    "incomingCount": "الواردة",
+    "localChangeCount": "التغييرات المحلية",
+    "upToDate": "نسخة العمل محدّثة بالفعل.",
+    "incomingTitle": "المراجعات الواردة",
+    "incomingHint": "المراجعات التي يملكها المستودع ولا تملكها نسخة العمل",
+    "noIncoming": "لا مراجعات واردة.",
+    "localTitle": "التغييرات المحلية",
+    "localHint": "المسارات التي ستُدمج مع المراجعات الواردة",
+    "noLocalChanges": "لا تغييرات محلية.",
+    "output": "الإخراج",
+    "table": {
+      "revision": "المراجعة",
+      "author": "المؤلف",
+      "date": "التاريخ",
+      "message": "الرسالة",
+      "changedFiles": "الملفات",
+      "status": "الحالة",
+      "file": "الملف",
+      "action": "الإجراء"
+    },
+    "confirm": {
+      "title": "تحديث نسخة العمل",
+      "description": "تحديث نسخة العمل هذه إلى أحدث مراجعة؟",
+      "descriptionRevision": "تحديث نسخة العمل هذه إلى المراجعة r{{revision}}؟"
+    },
+    "cleanup": {
+      "label": "تنظيف",
+      "success": "تم تنظيف نسخة العمل",
+      "failed": "فشل التنظيف: {{error}}"
+    },
+    "toast": {
+      "success": "اكتمل التحديث",
+      "failed": "فشل التحديث: {{error}}"
+    }
+  },
+  "checkout": {
+    "title": "سحب نسخة",
+    "url": {
+      "label": "عنوان URL للمستودع",
+      "placeholder": "https://svn.example.com/repo/trunk",
+      "required": "أدخل عنوان URL للمستودع.",
+      "invalid": "هذا لا يبدو عنوان URL لمستودع."
+    },
+    "target": {
+      "label": "المجلد الهدف",
+      "placeholder": "اختر أو اكتب مجلد الهدف",
+      "browse": "استعراض",
+      "dialogTitle": "اختر المجلد الهدف",
+      "required": "أدخل مجلد الهدف.",
+      "probeFailed": "تعذر التحقق من وجود المجلد الهدف؛ لم يُسحب شيء."
+    },
+    "revision": {
+      "label": "المراجعة",
+      "placeholder": "الأحدث",
+      "hint": "اتركه فارغًا لسحب أحدث مراجعة."
+    },
+    "invalidRevision": "أدخل رقم مراجعة صالحًا.",
+    "destination": {
+      "label": "الوجهة",
+      "none": "سيُستخدم اسم المستودع"
+    },
+    "start": "سحب",
+    "checkingOut": "جارٍ السحب…",
+    "reset": "إعادة تعيين",
+    "output": "الإخراج",
+    "confirm": {
+      "title": "سحب المستودع",
+      "description": "سحب هذا المستودع إلى المجلد الهدف؟",
+      "descriptionRevision": "سحب المراجعة r{{revision}} إلى المجلد الهدف؟"
+    },
+    "confirmExisting": {
+      "title": "المجلد الهدف موجود بالفعل",
+      "description": "يحتوي ذلك المجلد على ملفات بالفعل. سيكتب SVN المستودع فيه؛ قد يُستبدل المحتوى الموجود أو يفشل السحب. هل تريد المتابعة؟"
+    },
+    "toast": {
+      "success": "تم سحب {{name}}.",
+      "failed": "فشل السحب: {{error}}"
+    }
+  },
+  "log": {
+    "title": "السجل",
+    "subtitle": "سجل مراجعات نسخة العمل هذه",
+    "loading": "جارٍ تحميل المراجعات…",
+    "error": "تعذرت قراءة السجل.",
+    "authorPlaceholder": "تصفية حسب المؤلف",
+    "keywordPlaceholder": "البحث في رسائل الالتزام…",
+    "dateRangePlaceholder": "نطاق التاريخ",
+    "query": "استعلام",
+    "reset": "إعادة تعيين",
+    "filtered": "مُرشّح",
+    "revision": "المراجعة",
+    "author": "المؤلف",
+    "date": "التاريخ",
+    "message": "الرسالة",
+    "changedFiles": "الملفات",
+    "close": "إغلاق",
+    "empty": {
+      "noLogs": "لا مراجعات",
+      "noLogsHint": "ليس لنسخة العمل هذه سجل لعرضه.",
+      "noMatches": "لا مراجعات تطابق الفلاتر",
+      "noMatchesHint": "عدّل الفلاتر واستعلم مجددًا."
+    },
+    "previousPage": "السابق",
+    "nextPage": "التالي",
+    "pageNumber": "الصفحة {{page}}",
+    "pageSize": "لكل صفحة",
+    "detail": {
+      "title": "المراجعة r{{revision}}",
+      "copyRevision": "نسخ المراجعة",
+      "copyMessage": "نسخ الرسالة",
+      "copyRevisionOf": "نسخ المراجعة r{{revision}}",
+      "copyMessageOf": "نسخ رسالة التزام r{{revision}}",
+      "changedPaths": "المسارات المتغيرة",
+      "noChangedPaths": "لا تسرد هذه المراجعة أي مسارات متغيرة.",
+      "openDiff": "عرض الفرق",
+      "openBlame": "Blame",
+      "reveal": "إظهار في File Explorer",
+      "openDiffFailed": "تعذر فتح نافذة الفرق.",
+      "revealFailed": "تعذر إظهار المسار في File Explorer.",
+      "retry": "إعادة المحاولة"
+    },
+    "toast": {
+      "revisionCopied": "تم نسخ المراجعة",
+      "messageCopied": "تم نسخ الرسالة",
+      "copyFailed": "تعذر النسخ"
+    },
+    "loadedCount_one": "{{count}} مراجعة",
+    "loadedCount_other": "{{count}} مراجعات",
+    "matchedCount_one": "{{count}} مراجعة مطابقة",
+    "matchedCount_other": "{{count}} مراجعات مطابقة"
+  },
+  "diff": {
+    "title": "الفرق",
+    "loading": "جارٍ تحميل الفرق…",
+    "error": "تعذر حساب الفرق.",
+    "noTarget": "لم يُحدد ملف",
+    "noTargetHint": "اختر ملفًا في لوحة التغييرات أو السجل لرؤية فرقه.",
+    "empty": "لا اختلافات",
+    "emptyHint": "هذا الملف يطابق المقارنة المحددة.",
+    "file": "الملف",
+    "revisionRange": "المراجعة {{old}} → {{new}}",
+    "workingCopy": "نسخة العمل",
+    "betweenRevisions": "بين المراجعات",
+    "oldRevision": "المراجعة القديمة",
+    "newRevision": "المراجعة الجديدة",
+    "compare": "مقارنة",
+    "invalidRevision": "أدخل مراجعتين صالحتين غير سالبتين.",
+    "copyPath": "نسخ المسار",
+    "reveal": "إظهار في File Explorer",
+    "findText": "بحث في الفرق",
+    "previousMatch": "المطابقة السابقة",
+    "nextMatch": "المطابقة التالية",
+    "noMatch": "لا مطابقة",
+    "copyAll": "نسخ الفرق",
+    "added": "{{count}} مضاف",
+    "removed": "{{count}} محذوف",
+    "toast": {
+      "pathCopied": "تم نسخ المسار",
+      "copied": "تم نسخ الفرق",
+      "copyFailed": "تعذر النسخ"
+    }
+  },
+  "blame": {
+    "title": "Blame",
+    "loading": "جارٍ تحميل blame…",
+    "error": "تعذرت قراءة blame.",
+    "noTarget": "لم يُحدد ملف",
+    "noTargetHint": "اختر ملفًا في لوحة التغييرات أو السجل لرؤية نسبة أسطره.",
+    "line": "السطر",
+    "revision": "المراجعة",
+    "author": "المؤلف",
+    "content": "المحتوى",
+    "empty": "لا شيء لنسبته",
+    "emptyHint": "ليس لهذا الملف أسطر لعرضها.",
+    "copyPath": "نسخ المسار",
+    "reveal": "إظهار في File Explorer",
+    "copyRevisionOf": "نسخ المراجعة r{{revision}}",
+    "copyAuthor": "نسخ المؤلف",
+    "openDiff": "عرض فرق هذه المراجعة",
+    "viewFullLine": "عرض السطر كاملًا",
+    "fullLineTitle": "السطر {{line}} · r{{revision}}",
+    "toast": {
+      "pathCopied": "تم نسخ المسار",
+      "revisionCopied": "تم نسخ المراجعة",
+      "authorCopied": "تم نسخ المؤلف",
+      "copyFailed": "تعذر النسخ"
+    },
+    "lines_one": "{{count}} سطر",
+    "lines_other": "{{count}} أسطر"
+  },
+  "stash": {
+    "title": "المخبأ",
+    "subtitle": "ضع التغييرات المحلية جانبًا واستعدها لاحقًا",
+    "create": "إنشاء مخبأ",
+    "openWorkspaceFirst": "افتح نسخة عمل أولًا",
+    "cachedStatus": "تُعرض حالة مخزنة مؤقتًا؛ والفحص الجديد معلّق.",
+    "unsupportedChanges": "يمكن تخزين المسارات المعدّلة والمضافة والمحذوفة وغير المتحكم بإصداراتها فقط.",
+    "empty": "لا مخابئ لنسخة العمل هذه",
+    "emptyHint": "أنشئ مخبأًا لوضع التغييرات المحددة جانبًا.",
+    "unversionedFiles": "{{count}} غير متحكم بإصداره",
+    "actions": {
+      "apply": "تطبيق",
+      "pop": "استرجاع",
+      "more": "إجراءات أخرى",
+      "copy": "نسخ الرقعة",
+      "export": "تصدير الرقعة…",
+      "delete": "حذف المخبأ",
+      "clear": "مسح القائمة"
+    },
+    "createTitle": "إنشاء مخبأ",
+    "selectHunks": "اختر التغييرات المراد تخزينها",
+    "selectHunksHint": "تبقى الكتل والملفات غير المحددة في نسخة العمل.",
+    "selectedItems": "{{count}} محدد",
+    "selectAll": "تحديد الكل",
+    "clearSelection": "مسح التحديد",
+    "loadingDiffs": "جارٍ تحميل الفروق…",
+    "noDiffs": "لا شيء لتخزينه",
+    "unversionedTitle": "ملفات غير متحكم بإصداراتها",
+    "unversionedHint": "تُلتقط هذه الملفات ثم تُزال من نسخة العمل.",
+    "directory": "الدليل",
+    "binaryFile": "ملف ثنائي",
+    "name": "اسم المخبأ",
+    "namePlaceholder": "صف هذا المخبأ",
+    "defaultName": "WIP",
+    "saveAndHide": "تخزين التغييرات",
+    "noSelection": "اختر تغييرًا واحدًا على الأقل لتخزينه.",
+    "created": "تم إنشاء المخبأ",
+    "createFailed": "تعذر إنشاء المخبأ",
+    "savedButNotHidden": "حُفظ المخبأ، لكن تعذر إرجاع نسخة العمل",
+    "toast": {
+      "applied": "تم تطبيق المخبأ",
+      "popped": "طُبّق المخبأ وأُزيل",
+      "applyFailed": "تعذر تطبيق المخبأ",
+      "copied": "تم نسخ الرقعة",
+      "copyFailed": "تعذر نسخ الرقعة",
+      "exported": "تم تصدير الرقعة",
+      "exportFailed": "تعذر تصدير الرقعة",
+      "cleared": "مُسحت المخابئ"
+    },
+    "confirm": {
+      "applyTitle": "تطبيق المخبأ",
+      "applyDescription": "تطبيق \"{{name}}\" على نسخة العمل؟ قد تتعارض التغييرات المحلية الموجودة.",
+      "popTitle": "تطبيق وإزالة المخبأ",
+      "popDescription": "تطبيق \"{{name}}\" وإزالته من القائمة؟ قد تتعارض التغييرات المحلية الموجودة.",
+      "deleteTitle": "حذف المخبأ",
+      "deleteDescription": "حذف المخبأ \"{{name}}\"؟ لا يمكن التراجع عن ذلك.",
+      "clearTitle": "مسح المخابئ",
+      "clearDescription": "إزالة كل مخابئ نسخة العمل هذه؟ لا يمكن التراجع عن ذلك."
+    },
+    "files_one": "{{count}} ملف",
+    "files_other": "{{count}} ملفات",
+    "hunks_one": "{{count}} كتلة",
+    "hunks_other": "{{count}} كتل",
+    "workingCopyHint_one": "يمكن تخزين {{count}} مسار متغير أو غير متحكم بإصداره.",
+    "workingCopyHint_other": "يمكن تخزين {{count}} مسارات متغيرة أو غير متحكم بإصداراتها."
+  },
+  "settings": {
+    "svnSection": "SVN",
+    "svnSectionHint": "كيف يعثر المحرك على عميل سطر أوامر svn ويشغّله.",
+    "svnPath": "ملف svn التنفيذي",
+    "svnPathPlaceholder": "اتركه فارغًا لاستخدام svn من PATH",
+    "browse": "استعراض…",
+    "test": "اختبار",
+    "svnPathApplied": "svn {{version}} جاهز",
+    "svnPathInvalid": "تعذر استخدام svn هذا: {{error}}",
+    "encoding": "الترميز",
+    "encodingHint": "الترميز الذي يفترضه المحرك لخرج الأوامر.",
+    "logLimit": "حجم صفحة السجل",
+    "logLimitHint": "كم مراجعة تُحمّل لوحة السجل في كل دفعة.",
+    "gitignore": "تطبيق قواعد .gitignore",
+    "gitignoreHint": "رشّح الملفات غير المتحكم بإصداراتها في قائمة التغييرات عبر .gitignore في نسخة العمل.",
+    "workspaceSection": "نسخة العمل",
+    "path": "المسار",
+    "url": "URL",
+    "repositoryRoot": "جذر المستودع",
+    "revision": "المراجعة",
+    "nodeKind": "النوع",
+    "schedule": "الجدولة",
+    "user": "المستخدم",
+    "userHint": "بيانات الاعتماد التي سيستخدمها svn لنسخة العمل هذه، عندما يعرفها.",
+    "noUser": "لا بيانات اعتماد مخزنة",
+    "maintenance": "الصيانة",
+    "maintenanceHint": "إجراءات الاسترداد لنسخة العمل وإعدادات هذه الميزة.",
+    "cleanup": "تنظيف نسخة العمل",
+    "cleanupHint": "امسح قفلًا قديمًا لتصبح نسخة العمل قابلة للاستخدام مرة أخرى.",
+    "cleanupDone": "تم تنظيف نسخة العمل",
+    "cleanupFailed": "فشل التنظيف: {{error}}",
+    "reset": "إعادة التعيين إلى الافتراضيات",
+    "resetHint": "استعد مسار svn والترميز وحجم السجل وفلتر gitignore إلى افتراضياتها.",
+    "resetConfirm": "إعادة تعيين كل إعدادات SVN إلى افتراضياتها؟",
+    "resetDone": "أُعيد تعيين الإعدادات إلى الافتراضيات",
+    "footer": "إعدادات SVN مشتركة عبر كل نسخة عمل في هذا التطبيق."
+  }
+}

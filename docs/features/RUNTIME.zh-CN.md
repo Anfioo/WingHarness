@@ -105,4 +105,4 @@ FRP 安装完成后会通过 `frp_runtime_import` 登记解压出的二进制，
 
 需要四处：`src-tauri/src/commands/runtime.rs` 的 `RuntimeKind` 增加一个分支（目录、二进制名、
 受保护条目），`OFFICIAL_RUNTIME_URLS` 增加地址，`runtimeBinaryName` 增加二进制名，以及
-`src/i18n/locales/runtime/` 中两种语言的标题。卡片本身是通用的。
+`src/i18n/locales/<code>/runtime.json` 中各语言的标题。卡片本身是通用的。

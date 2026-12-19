@@ -1,0 +1,142 @@
+{
+  "title": "Vault",
+  "subtitle": "Le credenziali di server, posta, database, FRP e browser sono cifrate su questa macchina. Sblocca il vault per vederle.",
+  "badge": {
+    "inVault": "Nel vault",
+    "unlocked": "Sbloccato",
+    "locked": "Bloccato",
+    "openHint": "Apri questa credenziale nella finestra del vault"
+  },
+  "action": {
+    "lock": "Blocca",
+    "forgetDevice": "Dimentica questo dispositivo e blocca"
+  },
+  "locked": {
+    "title": "Sblocca il vault",
+    "description": "Inserisci la password del vault per vedere le credenziali salvate. Il blocco manuale, il blocco automatico o la chiusura di questa finestra terminano la sessione di visualizzazione.",
+    "password": "Password del vault",
+    "unlock": "Sblocca"
+  },
+  "setup": {
+    "title": "Crea il vault",
+    "description": "Scegli una password che protegga ogni credenziale salvata. Se la perdi, il vault non può essere recuperato.",
+    "password": "Password (almeno 12 caratteri)",
+    "confirm": "Conferma password",
+    "remember": "Ricorda questo dispositivo",
+    "rememberHint": "Memorizza una chiave del dispositivo così questo computer può sbloccare di nuovo il vault. Usa \"Dimentica questo dispositivo e blocca\" per rimuoverla.",
+    "warning": "Se dimentichi la password, il vault non può essere recuperato. Ogni credenziale salvata dovrà essere reinserita.",
+    "submit": "Crea vault"
+  },
+  "unlock": {
+    "title": "Sblocca il vault",
+    "description": "Il vault è bloccato. Inserisci la password per continuare.",
+    "password": "Password",
+    "submit": "Sblocca",
+    "cancel": "Annulla",
+    "checkingTitle": "Controllo del vault",
+    "checkingDescription": "Verifica se il vault è stato configurato.",
+    "checking": "Controllo dello stato del vault…",
+    "checkFailed": "Impossibile controllare lo stato del vault.",
+    "checkFailedHint": "Riprova il controllo oppure annulla e avvia di nuovo l'azione più tardi.",
+    "retry": "Riprova",
+    "setupTitle": "Configura prima il vault",
+    "setupDescription": "Apri la finestra del vault per crearlo, poi avvia di nuovo questa azione.",
+    "goToSetup": "Vai alla configurazione del vault",
+    "submitting": "Sblocco…"
+  },
+  "list": {
+    "empty": "Ancora nulla è memorizzato nel vault.",
+    "search": "Cerca credenziali",
+    "updatedAt": "Aggiornato {{time}}",
+    "owner": "Proprietario",
+    "noMatch": "Nessuna credenziale corrisponde alla ricerca.",
+    "actionHint": "Rivela una credenziale per modificarla o eliminarla.",
+    "clearSearch": "Cancella ricerca",
+    "locateMissing": "La credenziale richiesta non è in questo vault."
+  },
+  "module": {
+    "servers": "Server",
+    "mail": "Posta",
+    "database": "Database",
+    "frp": "FRP",
+    "browser": "Browser"
+  },
+  "kind": {
+    "password": "Password",
+    "privateKey": "Chiave privata",
+    "passphrase": "Passphrase",
+    "token": "Token",
+    "secretKey": "Chiave segreta"
+  },
+  "field": {
+    "password": "Password",
+    "passphrase": "Passphrase",
+    "privateKey": "Chiave privata",
+    "token": "Token",
+    "secretKey": "Chiave segreta"
+  },
+  "entry": {
+    "name": "Nome",
+    "username": "Nome utente",
+    "reveal": "Mostra",
+    "hide": "Nascondi",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "copyFailed": "Impossibile copiare il valore.",
+    "edit": "Modifica",
+    "delete": "Elimina",
+    "deleteConfirm": "Eliminare questa credenziale? Il modulo che la possiede la considererà non impostata.",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "deleting": "Eliminazione…"
+  },
+  "autoLock": {
+    "label": "Blocco automatico",
+    "minutes_one": "{{count}} minuto",
+    "minutes_other": "{{count}} minuti",
+    "never": "Mai",
+    "loading": "Lettura impostazione…",
+    "unavailable": "L'impostazione di blocco automatico non è disponibile.",
+    "saveFailed": "Impossibile salvare l'impostazione di blocco automatico."
+  },
+  "changePassword": {
+    "title": "Cambia password del vault",
+    "old": "Password attuale",
+    "new": "Nuova password",
+    "confirm": "Conferma nuova password",
+    "remember": "Ricorda questo dispositivo",
+    "submit": "Cambia password",
+    "success": "La password del vault è stata cambiata."
+  },
+  "migration": {
+    "title": "Sposta le credenziali nel vault",
+    "description": "Le credenziali memorizzate in chiaro vengono spostate nel vault cifrato. I file dei moduli conservano solo un indicatore che un valore esiste.",
+    "found": "Trovate {{count}} credenziali in chiaro.",
+    "start": "Avvia migrazione",
+    "running": "Migrazione…",
+    "done": "Migrazione terminata.",
+    "failed": "La migrazione non è riuscita. Nulla è stato eliminato; riprova.",
+    "moduleCounts": "{{found}} trovate · {{migrated}} migrate · {{skipped}} ignorate",
+    "retry": "Riprova",
+    "close": "Chiudi"
+  },
+  "import": {
+    "summary": "Importati {{imported}} di {{total}}.",
+    "details": "Già nel vault: {{present}} · Duplicati nel file: {{duplicate}} · URL non valido: {{invalidUrl}} · Riga non valida: {{invalidRow}}"
+  },
+  "error": {
+    "retry": "Riprova",
+    "locked": "Il vault è bloccato. Sbloccalo per continuare.",
+    "notInitialized": "Il vault non è ancora stato configurato.",
+    "alreadyInitialized": "Il vault esiste già.",
+    "wrongPassword": "La password non è corretta.",
+    "corrupt": "Il file del vault è danneggiato.",
+    "invalidPassword": "La password deve avere almeno 12 caratteri.",
+    "mismatch": "Le password non corrispondono.",
+    "notFound": "Questa credenziale non esiste più.",
+    "unsupportedVersion": "Questo vault è stato scritto da una versione più recente dell'app.",
+    "keychainUnavailable": "Il portachiavi di sistema non è disponibile su questa macchina.",
+    "io": "Impossibile leggere o scrivere il file del vault.",
+    "internal": "Qualcosa è andato storto nel vault."
+  }
+}

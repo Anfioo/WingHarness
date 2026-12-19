@@ -1,0 +1,142 @@
+{
+  "title": "ボールト",
+  "subtitle": "サーバー、メール、データベース、FRP、ブラウザーの認証情報はこのマシン上で暗号化されます。表示するにはボールトのロックを解除してください。",
+  "badge": {
+    "inVault": "ボールトに保存済み",
+    "unlocked": "ロック解除済み",
+    "locked": "ロック中",
+    "openHint": "この認証情報をボールトウィンドウで開く"
+  },
+  "action": {
+    "lock": "ロック",
+    "forgetDevice": "このデバイスを忘れてロック"
+  },
+  "locked": {
+    "title": "ボールトのロックを解除",
+    "description": "保存された認証情報を表示するにはボールトのパスワードを入力してください。手動ロック、自動ロック、またはこのウィンドウを閉じるとこの閲覧セッションが終了します。",
+    "password": "ボールトのパスワード",
+    "unlock": "ロック解除"
+  },
+  "setup": {
+    "title": "ボールトを作成",
+    "description": "保存するすべての認証情報を保護するパスワードを選択してください。パスワードを失うと、ボールトは復元できません。",
+    "password": "パスワード (12 文字以上)",
+    "confirm": "パスワードの確認",
+    "remember": "このデバイスを記憶",
+    "rememberHint": "このコンピューターで再びボールトのロックを解除できるようデバイスキーを保存します。「このデバイスを忘れてロック」で削除できます。",
+    "warning": "パスワードを忘れた場合、ボールトは復元できません。保存したすべての認証情報を再入力する必要があります。",
+    "submit": "ボールトを作成"
+  },
+  "unlock": {
+    "title": "ボールトのロックを解除",
+    "description": "ボールトはロックされています。続行するにはパスワードを入力してください。",
+    "password": "パスワード",
+    "submit": "ロック解除",
+    "cancel": "キャンセル",
+    "checkingTitle": "ボールトを確認中",
+    "checkingDescription": "ボールトがセットアップされているかを確認しています。",
+    "checking": "ボールトの状態を確認中…",
+    "checkFailed": "ボールトの状態を確認できませんでした。",
+    "checkFailedHint": "確認を再試行するか、キャンセルして後で操作をやり直してください。",
+    "retry": "再試行",
+    "setupTitle": "先にボールトをセットアップしてください",
+    "setupDescription": "ボールトウィンドウを開いて作成し、この操作をやり直してください。",
+    "goToSetup": "ボールトのセットアップへ",
+    "submitting": "ロック解除中…"
+  },
+  "list": {
+    "empty": "ボールトにはまだ何も保存されていません。",
+    "search": "認証情報を検索",
+    "updatedAt": "{{time}} に更新",
+    "owner": "所有者",
+    "noMatch": "検索に一致する認証情報はありません。",
+    "actionHint": "編集または削除するには認証情報を表示してください。",
+    "clearSearch": "検索をクリア",
+    "locateMissing": "要求された認証情報はこのボールトにありません。"
+  },
+  "module": {
+    "servers": "サーバー",
+    "mail": "メール",
+    "database": "データベース",
+    "frp": "FRP",
+    "browser": "ブラウザー"
+  },
+  "kind": {
+    "password": "パスワード",
+    "privateKey": "秘密キー",
+    "passphrase": "パスフレーズ",
+    "token": "トークン",
+    "secretKey": "シークレットキー"
+  },
+  "field": {
+    "password": "パスワード",
+    "passphrase": "パスフレーズ",
+    "privateKey": "秘密キー",
+    "token": "トークン",
+    "secretKey": "シークレットキー"
+  },
+  "entry": {
+    "name": "名前",
+    "username": "ユーザー名",
+    "reveal": "表示",
+    "hide": "隠す",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "copyFailed": "値をコピーできませんでした。",
+    "edit": "編集",
+    "delete": "削除",
+    "deleteConfirm": "この認証情報を削除しますか？所有するモジュールはこれを未設定として扱います。",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "deleting": "削除中…"
+  },
+  "autoLock": {
+    "label": "自動ロック",
+    "minutes_one": "{{count}} 分",
+    "minutes_other": "{{count}} 分",
+    "never": "なし",
+    "loading": "設定を読み込み中…",
+    "unavailable": "自動ロック設定は利用できません。",
+    "saveFailed": "自動ロック設定を保存できませんでした。"
+  },
+  "changePassword": {
+    "title": "ボールトのパスワードを変更",
+    "old": "現在のパスワード",
+    "new": "新しいパスワード",
+    "confirm": "新しいパスワードの確認",
+    "remember": "このデバイスを記憶",
+    "submit": "パスワードを変更",
+    "success": "ボールトのパスワードを変更しました。"
+  },
+  "migration": {
+    "title": "認証情報をボールトに移動",
+    "description": "平文で保存された認証情報が暗号化されたボールトに移動されます。モジュールのファイルには値が存在するというフラグのみが残ります。",
+    "found": "平文の認証情報が {{count}} 件見つかりました。",
+    "start": "移行を開始",
+    "running": "移行中…",
+    "done": "移行が完了しました。",
+    "failed": "移行を完了できませんでした。何も削除されていません。再試行してください。",
+    "moduleCounts": "{{found}} 件検出 · {{migrated}} 件移行 · {{skipped}} 件スキップ",
+    "retry": "再試行",
+    "close": "閉じる"
+  },
+  "import": {
+    "summary": "{{total}} 件中 {{imported}} 件をインポートしました。",
+    "details": "ボールトに既に存在: {{present}} · ファイル内の重複: {{duplicate}} · 無効な URL: {{invalidUrl}} · 無効な行: {{invalidRow}}"
+  },
+  "error": {
+    "retry": "再試行",
+    "locked": "ボールトはロックされています。続行するにはロック解除してください。",
+    "notInitialized": "ボールトはまだセットアップされていません。",
+    "alreadyInitialized": "ボールトは既に存在します。",
+    "wrongPassword": "パスワードが正しくありません。",
+    "corrupt": "ボールトファイルが破損しています。",
+    "invalidPassword": "パスワードは 12 文字以上にしてください。",
+    "mismatch": "パスワードが一致しません。",
+    "notFound": "この認証情報はもう存在しません。",
+    "unsupportedVersion": "このボールトは新しいバージョンのアプリで書き込まれました。",
+    "keychainUnavailable": "システムのキーチェーンはこのマシンで利用できません。",
+    "io": "ボールトファイルを読み込めないか書き込めませんでした。",
+    "internal": "ボールトで問題が発生しました。"
+  }
+}

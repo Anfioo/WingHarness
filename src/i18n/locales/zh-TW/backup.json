@@ -1,0 +1,516 @@
+{
+  "title": "備份與還原",
+  "loading": "載入中…",
+  "tabs": {
+    "backup": "備份",
+    "restore": "還原",
+    "project": "專案"
+  },
+  "common": {
+    "cancel": "取消",
+    "back": "返回",
+    "close": "關閉",
+    "browse": "瀏覽…",
+    "cancelTask": "取消工作",
+    "restart": "重新啟動",
+    "restartNow": "立即重新啟動",
+    "confirm": "確認",
+    "done": "完成",
+    "dismiss": "關閉",
+    "busyClose": "備份工作仍在執行中。請先取消再關閉視窗。",
+    "busyHint": "備份執行期間無法使用分頁。",
+    "archivePath": "封存檔：{{path}}"
+  },
+  "steps": {
+    "completed": "已完成"
+  },
+  "tier": {
+    "label": "備份層級",
+    "light": "輕量",
+    "standard": "標準",
+    "full": "完整",
+    "lightHint": "僅設定與 UI 偏好設定。",
+    "standardHint": "設定、筆記、郵件、下載與工作區資料。不包含密碼與 API 金鑰。",
+    "fullHint": "所有內容，包括憑證保險庫與其他已儲存的密鑰。需要二次確認。"
+  },
+  "sensitivity": {
+    "public": "公開",
+    "normal": "一般",
+    "private": "私人",
+    "secret": "密鑰"
+  },
+  "group": {
+    "core": "核心",
+    "content": "內容",
+    "workspace": "工作區",
+    "dev": "開發",
+    "connection": "連線",
+    "platform": "平台",
+    "ai": "AI",
+    "external": "外部"
+  },
+  "item": {
+    "core": {
+      "config": {
+        "title": "全域設定",
+        "note": "自訂的 Codeg/CCS 路徑與自訂代理會在還原時重設；標準層級會移除代理憑證。"
+      },
+      "projects": {
+        "title": "最近專案",
+        "note": "還原時會捨棄此電腦上不存在的專案路徑。"
+      },
+      "sidebar": {
+        "title": "側邊欄配置",
+        "note": "與自訂圖示一起保留。"
+      },
+      "icons": {
+        "title": "自訂圖示",
+        "note": "與側邊欄配置一起保留。"
+      },
+      "tray": {
+        "title": "系統匣選單",
+        "note": "精心整理的系統匣選單。"
+      },
+      "plugins": {
+        "title": "外掛狀態",
+        "note": "僅外掛 ID 與開關；外掛資料為獨立項目。"
+      },
+      "uiSettings": {
+        "title": "UI 偏好設定",
+        "note": "主題、語言與編輯器偏好設定。還原後套用一次。"
+      },
+      "preview": {
+        "title": "檔案預覽偏好設定",
+        "note": "預覽與空白鍵偏好設定。"
+      },
+      "systools": {
+        "title": "系統工具偏好設定",
+        "note": "掃描排除項目與類似偏好設定。"
+      },
+      "mdSettings": {
+        "title": "Markdown 編輯器設定",
+        "note": "僅編輯器偏好設定；文件位於您自己的資料夾。"
+      }
+    },
+    "content": {
+      "notes": {
+        "title": "筆記",
+        "note": "所有筆記與附件。還原時舊的筆記資料夾會移至 .whbak。"
+      },
+      "mailDb": {
+        "title": "郵件資料庫",
+        "note": "帳號、快取訊息與寄件匣。帳號密碼位於保險庫，不在此處。"
+      },
+      "mailSettings": {
+        "title": "郵件設定",
+        "note": "郵件偏好設定。"
+      },
+      "moinDb": {
+        "title": "下載資料庫",
+        "note": "工作與歷史記錄。標準層級會清除請求標頭。"
+      },
+      "moinSettings": {
+        "title": "下載設定",
+        "note": "aria2 RPC token 永遠不會打包。"
+      },
+      "moinCategories": {
+        "title": "下載分類",
+        "note": "分類的資料夾若在此電腦上不存在則會清除。"
+      },
+      "claudeHistory": {
+        "title": "Claude 工作流程歷史",
+        "note": "工作流程系列及其分岔。"
+      },
+      "mdRecent": {
+        "title": "最近開啟的文件",
+        "note": "還原時會過濾不存在的檔案。"
+      },
+      "mdSession": {
+        "title": "編輯器工作階段",
+        "note": "開啟的分頁與目前文件。"
+      }
+    },
+    "workspace": {
+      "db": {
+        "title": "資料庫工作區",
+        "note": "資料來源、已儲存的查詢、歷史與視窗分頁。"
+      },
+      "git": {
+        "title": "Git 工作區",
+        "note": "儲存庫、帳號與草稿。Token 保存在 Windows 鑰匙圈。"
+      },
+      "svn": {
+        "title": "SVN 工作區",
+        "note": "最近的複本、暫存與提交草稿。"
+      },
+      "api": {
+        "title": "API 用戶端工作區",
+        "note": "集合與請求歷史。標準層級會清除驗證資訊。"
+      }
+    },
+    "dev": {
+      "mise": {
+        "title": "mise 歷史與掃描資料夾",
+        "note": "工具版本與掃描的資料夾。"
+      },
+      "miseGlobal": {
+        "title": "全域 mise 設定",
+        "note": "~/.config/mise/config.toml。可能含有 token 或代理憑證。"
+      },
+      "scoopInventory": {
+        "title": "Scoop bucket 與應用程式清單",
+        "note": "還原報告提供重新加入 bucket 與重新安裝應用程式的指令。"
+      },
+      "scoopPersist": {
+        "title": "Scoop 應用程式資料",
+        "note": "整個 persist 資料夾。檔案較大，且可能包含 cookie 與 token。"
+      },
+      "scoopPersistGlobal": {
+        "title": "Scoop 應用程式資料（全域）",
+        "note": "整個全域 persist 資料夾。"
+      },
+      "pluginsPersist": {
+        "title": "外掛資料",
+        "note": "Scoop persist 下的外掛資料夾。可能包含 API 金鑰。"
+      },
+      "scoopConfig": {
+        "title": "全域 Scoop 設定",
+        "note": "~/.config/scoop/config.json。可能含有帶憑證的代理。"
+      }
+    },
+    "conn": {
+      "servers": {
+        "title": "伺服器設定檔",
+        "note": "SSH/SFTP 設定檔。密碼與金鑰保存在保險庫。"
+      },
+      "hostKeys": {
+        "title": "SSH 主機金鑰",
+        "note": "已知主機指紋。"
+      },
+      "frp": {
+        "title": "FRP 設定檔",
+        "note": "通道設定檔。Token 保存在保險庫；執行階段路徑會清除。"
+      }
+    },
+    "platform": {
+      "argus": {
+        "title": "工作管理員設定",
+        "note": "還原後背景監控預設為關閉。"
+      },
+      "clash": {
+        "title": "Clash 設定",
+        "note": "核心設定與測試。"
+      },
+      "clashProfiles": {
+        "title": "Clash 設定檔與訂閱",
+        "note": "可能含有節點憑證與訂閱 token。"
+      },
+      "codeg": {
+        "title": "Codeg 資料",
+        "note": "資料庫、token 與工作階段。複製期間 Codeg 伺服器會停止。"
+      }
+    },
+    "ai": {
+      "ccs": {
+        "title": "CC Switch 程式庫",
+        "note": "包含純文字 API 金鑰；僅完整層級會包含。"
+      },
+      "mcphub": {
+        "title": "MCP Hub 設定",
+        "note": "包含環境值與 token。"
+      }
+    },
+    "vault": {
+      "file": {
+        "title": "憑證保險庫",
+        "note": "加密的保險庫檔案。其密碼分開保存，永遠不會在此封存檔中。"
+      }
+    },
+    "project": {
+      "db": {
+        "title": "專案資料庫工作區",
+        "note": "專案的 .wh/db 工作區：資料來源、查詢、歷史與視窗分頁。"
+      }
+    }
+  },
+  "external": {
+    "system": {
+      "gitKeychain": {
+        "title": "Git 憑證",
+        "detail": "儲存於 Windows 鑰匙圈且無法匯出。請重新連線每個 Git 帳號。"
+      },
+      "serverKeychain": {
+        "title": "伺服器憑證（v1）",
+        "detail": "儲存於 Windows 鑰匙圈且無法匯出。請在保險庫中重新輸入。"
+      },
+      "argusService": {
+        "title": "工作管理員服務",
+        "detail": "請從工作管理員頁面重新安裝選用服務。"
+      },
+      "argusStartup": {
+        "title": "工作管理員啟動",
+        "detail": "不會還原。若有使用請重新啟用。"
+      },
+      "scoopLinks": {
+        "title": "Scoop 連結與環境",
+        "detail": "Scoop 頁面會重建固定連結與 SCOOP 變數。"
+      },
+      "scoopApps": {
+        "title": "Scoop 應用程式",
+        "detail": "請使用還原報告中的 bucket 與應用程式清單重新安裝。"
+      },
+      "clashSysProxy": {
+        "title": "系統代理",
+        "detail": "請從 Clash 頁面重新套用系統代理。"
+      },
+      "miseTools": {
+        "title": "mise 工具",
+        "detail": "還原後執行 'mise install' 與 'mise reshim'。"
+      },
+      "ccsProjection": {
+        "title": "CLI 設定投射",
+        "detail": "請在 CC Switch 中重新切換目前的供應商。"
+      },
+      "browserExtension": {
+        "title": "瀏覽器擴充功能配對",
+        "detail": "請重新將擴充功能與應用程式配對。"
+      },
+      "codegServer": {
+        "title": "Codeg 伺服器",
+        "detail": "請從 Codeg 頁面下載或重新安裝 Codeg 伺服器。"
+      },
+      "frpRuntime": {
+        "title": "FRP 執行階段",
+        "detail": "請重新下載 frpc；通道設定檔會還原。"
+      },
+      "vaultUnlock": {
+        "title": "保險庫解鎖",
+        "detail": "請以密碼解鎖保險庫；金鑰不在封存檔中。"
+      },
+      "dataDirPointer": {
+        "title": "資料目錄指標",
+        "detail": "下次啟動時會自動重建。"
+      },
+      "windowState": {
+        "title": "視窗幾何資訊",
+        "detail": "不會還原；視窗會以預設大小重新開啟。"
+      },
+      "sshKeys": {
+        "title": "SSH 私密金鑰",
+        "detail": "不包含。如有需要請自行複製。"
+      },
+      "webviewProfile": {
+        "title": "WebView 設定檔",
+        "detail": "不會還原；快取會依需求重建。"
+      },
+      "machineState": {
+        "title": "機器設定",
+        "detail": "登錄機碼、服務與排程工作永遠不會變更。"
+      },
+      "claudeSessions": {
+        "title": "Claude 工作階段",
+        "detail": "依設計不包含。請使用 CLI 本身的匯出功能。"
+      },
+      "mcphubTokens": {
+        "title": "MCP Hub token",
+        "detail": "永遠不會打包。請重新授權已連線的服務。"
+      },
+      "logs": {
+        "title": "記錄檔",
+        "detail": "不會還原；它們屬於舊電腦。"
+      },
+      "runtimeCaches": {
+        "title": "執行階段與快取",
+        "detail": "各功能需要時會重新下載。"
+      }
+    },
+    "dev": {
+      "scoopInventory": {
+        "title": "Scoop bucket 與應用程式清單",
+        "detail": "還原後請用 Scoop 重新安裝這些 bucket 與應用程式。"
+      }
+    }
+  },
+  "plan": {
+    "title": "備份內容",
+    "size": "大小",
+    "files": "檔案",
+    "scanning": "掃描中…",
+    "empty": "沒有可備份的內容。",
+    "selected": "已選取 {{count}} 項",
+    "warning": "警告"
+  },
+  "warning": {
+    "scoopPersistReplacesPlugins": "Scoop 應用程式資料會取代整個 persist 資料夾，包括外掛資料。請一併選取外掛資料，否則其檔案只會留在 .whbak 複本中。",
+    "too-many-files": "某個項目包含的檔案數超過備份上限。",
+    "file-too-large": "某個檔案大於備份上限。",
+    "item-missing": "本機上找不到此資料。",
+    "scan-failed": "無法讀取某個資料夾；其部分內容可能遺漏。",
+    "scoop-not-installed": "未安裝 Scoop，因此略過此項目。",
+    "data-dir-differs": "此封存檔是在不同的資料目錄中建立。其項目會還原到目前的資料目錄。",
+    "scoop-unavailable": "未安裝 Scoop，因此略過此項目。",
+    "scoop-global-unavailable": "Scoop 的全域根目錄無法使用，因此略過此項目。",
+    "target-unavailable": "目標位置無法使用，因此略過此項目。",
+    "space-unknown": "無法判定磁碟可用空間。"
+  },
+  "password": {
+    "label": "備份密碼（至少 12 個字元）",
+    "confirm": "確認密碼",
+    "mismatch": "密碼不相符。",
+    "tooShort": "請至少使用 12 個字元。",
+    "show": "顯示",
+    "hide": "隱藏",
+    "deriving": "正在衍生金鑰…"
+  },
+  "create": {
+    "output": "儲存至",
+    "choose": "選擇檔案",
+    "outputRequired": "開始前請先選擇目的地。",
+    "start": "建立備份",
+    "progress": "進度",
+    "cancel": "取消",
+    "cancelling": "取消中…",
+    "done": "備份已建立。"
+  },
+  "confirm": {
+    "title": "要包含已儲存的憑證嗎？",
+    "body": "此封存檔將包含憑證保險庫與其他已儲存的密鑰。任何同時擁有封存檔與密碼的人都能讀取它們。",
+    "acknowledge": "我了解此封存檔包含已儲存的憑證，且遺失密碼就會遺失它們。",
+    "typeInclude": "輸入 INCLUDE 以確認",
+    "missing": "請勾選核取方塊並輸入 INCLUDE。",
+    "action": "包含敏感項目並備份"
+  },
+  "history": {
+    "title": "最近的備份",
+    "empty": "尚無備份。",
+    "loadFailed": "無法載入備份歷史記錄。",
+    "retry": "重試",
+    "tier": "等級",
+    "verify": "驗證",
+    "restore": "還原",
+    "forget": "移除記錄",
+    "confirmForget": "要從清單移除此項目嗎？封存檔案本身不會被刪除。"
+  },
+  "verify": {
+    "title": "驗證備份",
+    "headerOnly": "不輸入密碼讀取標頭",
+    "decrypt": "使用密碼驗證",
+    "summary": "封存檔",
+    "items": "項目",
+    "files": "檔案",
+    "bytes": "大小",
+    "created": "建立時間",
+    "version": "應用程式版本",
+    "identifier": "應用程式識別碼",
+    "ok": "封存檔有效。"
+  },
+  "restore": {
+    "title": "還原",
+    "pickPackage": "選擇備份檔案",
+    "schedule": "重新啟動後還原",
+    "scheduleAction": "排程還原",
+    "scheduled": "還原會在應用程式重新啟動後執行。",
+    "restartRequired": "重新啟動應用程式以還原。",
+    "noPending": "沒有排程的還原。",
+    "cancelRestore": "取消還原",
+    "cancelScheduled": "取消排程",
+    "cancelRestoreAction": "取消排程並重新啟動",
+    "confirmCancel": "要取消排程的還原並正常重新啟動嗎？",
+    "selectedSummary": "要還原的項目：{{items}}"
+  },
+  "preflight": {
+    "title": "還原預覽",
+    "create": "建立",
+    "replace": "取代",
+    "skip": "略過",
+    "conflict": "現有資料",
+    "conflictCount": "現有資料 ({{count}})",
+    "moreConflicts": "再顯示 {{count}} 項",
+    "required": "必要",
+    "spaceRequired": "所需空間",
+    "spaceFree": "可用空間",
+    "noSpace": "目標磁碟機的可用空間不足。",
+    "warning": "警告",
+    "nothingSelected": "未選取任何可還原的項目，因此沒有需要確認的內容。"
+  },
+  "apply": {
+    "confirm": "要取代所選的資料嗎？",
+    "action": "取代所選資料",
+    "replaceNote": "現有的檔案與資料夾會重新命名為 .whbak-<timestamp>；封存檔會取代它們。",
+    "applying": "還原中…",
+    "cancelling": "取消中…"
+  },
+  "report": {
+    "applied": "已還原",
+    "skipped": "已略過",
+    "backups": "先前的資料 (.whbak)",
+    "external": "接下來要做什麼",
+    "restart": "重新啟動應用程式"
+  },
+  "cleanup": {
+    "title": "清理",
+    "preRestore": ".whbak 複本",
+    "tmp": "暫存檔案",
+    "history": "歷史記錄",
+    "all": "全部",
+    "confirm": "要刪除所選的檔案嗎？此操作無法復原。",
+    "preRestoreAction": "刪除 .whbak 複本",
+    "tmpAction": "刪除暫存檔案",
+    "historyAction": "移除歷史記錄",
+    "allAction": "刪除所有列出的項目",
+    "preRestoreHint": "只會刪除上次還原報告中列名的 .whbak 複本；備份封存檔絕不會被更動。",
+    "done": "清理完成。",
+    "deleted": "清理完成。已移除 {{count}} 個項目。",
+    "failedCount": "{{count}} 個項目無法移除。"
+  },
+  "project": {
+    "title": "專案資料庫工作區",
+    "root": "專案資料夾",
+    "choose": "選擇資料夾",
+    "empty": "未選擇專案。",
+    "onlyWorkspace": "只會備份專案的 .wh/db 工作區，不會備份其原始檔案。",
+    "noWorkspace": "此專案尚無 .wh/db 工作區。",
+    "vaultNote": "資料庫密碼存放在資料目錄中，而非專案備份中。"
+  },
+  "status": {
+    "done": "完成",
+    "failed": "失敗",
+    "cancelled": "已取消",
+    "phase": {
+      "idle": "閒置",
+      "plan": "規劃中",
+      "prepare": "準備中",
+      "collect": "收集檔案",
+      "write": "寫入封存檔",
+      "finalize": "完成中",
+      "read": "讀取封存檔",
+      "preflight": "檢查中",
+      "apply": "還原中",
+      "rewrite": "調整路徑",
+      "report": "寫入報告",
+      "cleanup": "清理中"
+    }
+  },
+  "error": {
+    "not-found": "找不到封存檔或目標資料夾。",
+    "invalid-input": "請求遺漏或包含無效的值。",
+    "already-running": "已有另一個備份工作正在執行。",
+    "weak-password": "請使用至少 12 個字元的密碼。",
+    "confirmation-required": "請確認封存檔將包含已儲存的憑證。",
+    "wrong-password": "密碼錯誤，或封存檔已損毀。",
+    "corrupt": "封存檔已損毀或不完整。",
+    "unsupported-version": "此封存檔由較新版本的應用程式建立。",
+    "identifier-mismatch": "此封存檔屬於不同的應用程式組建。",
+    "app-too-new": "此封存檔由較新的應用程式版本建立。",
+    "too-large": "備份超出大小或檔案數上限。",
+    "unsafe-path": "封存檔包含不安全的路徑。",
+    "no-space": "目標磁碟機的可用空間不足。",
+    "credential-in-standard": "此標準備份包含憑證。請改用完整等級。",
+    "unsafe-sqlite-sidecar": "封存檔包含不可還原的 SQLite 日誌檔案。",
+    "busy": "資料庫忙碌中。請關閉正在使用它的程式後再試一次。",
+    "cancelled": "工作已取消。",
+    "not-implemented": "此備份功能尚不可用。",
+    "io": "檔案操作失敗。",
+    "internal": "發生非預期的錯誤。"
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "tool": {
+    "ready": "7-Zip est prêt",
+    "missing": "7-Zip est introuvable",
+    "version": "Version {{version}}",
+    "path": "Chemin",
+    "installGuide": "Installez 7-Zip depuis 7-zip.org, puis détectez-le à nouveau.",
+    "source": {
+      "configured": "Depuis les paramètres",
+      "path": "Trouvé dans le PATH",
+      "registry": "Trouvé dans le registre",
+      "common": "Trouvé dans un dossier d'installation courant"
+    }
+  },
+  "tasks": {
+    "listTitle": "Tâches",
+    "empty": {
+      "title": "Aucune tâche d'archive",
+      "description": "Déposez des archives ici, ou utilisez Ajouter des fichiers / Ajouter un dossier. Les archives déposées ici sont mises en file pour extraction."
+    },
+    "addFiles": "Ajouter des fichiers",
+    "addFolder": "Ajouter un dossier",
+    "startSelected": "Démarrer la sélection",
+    "startAll": "Tout démarrer ({{count}})",
+    "startSelectedRunning": "La tâche sélectionnée est déjà en cours.",
+    "startSelectedFinished": "La tâche sélectionnée est déjà terminée.",
+    "startSelectedNeedsPassword": "Saisissez d'abord le mot de passe de la tâche sélectionnée.",
+    "startNothing": "Aucune tâche en attente à démarrer.",
+    "loadingReason": "Attendez que la file des tâches finisse de charger.",
+    "cancel": "Annuler",
+    "remove": "Retirer",
+    "retry": "Réessayer",
+    "selectTask": "Sélectionner {{name}}",
+    "openDestination": "Ouvrir la destination",
+    "openDestinationFailed": "Impossible d'ouvrir le dossier de destination. Copiez le chemin ci-dessus pour l'ouvrir manuellement.",
+    "changeDestination": "Changer la destination",
+    "destination": "Destination",
+    "needsPassword": "Cette archive est chiffrée. Saisissez son mot de passe pour continuer.",
+    "password": "Mot de passe",
+    "unlock": "Déverrouiller",
+    "viewLogs": "Voir les journaux",
+    "cancelRunning": "Annuler les tâches en cours ({{count}})",
+    "clearFinished": "Effacer les enregistrements terminés",
+    "status": {
+      "pending": "En attente",
+      "running": "En cours",
+      "succeeded": "Réussie",
+      "failed": "Échouée",
+      "cancelled": "Annulée"
+    },
+    "kind": {
+      "extract": "Extraire",
+      "compress": "Compresser"
+    },
+    "progress": "{{value}}%",
+    "progressLabel": "Progression de {{name}}",
+    "progressValue": "{{status}}, {{value}}%",
+    "depth": "Niveau d'imbrication {{depth}}",
+    "confirmRemove": "Retirer cette tâche de la file ? Ses fichiers restent intacts.",
+    "confirmClear": "Retirer {{succeeded}} réussies, {{failed}} échouées et {{cancelled}} annulées de la file ? Les fichiers sur le disque restent intacts."
+  },
+  "compress": {
+    "title": "Compresser",
+    "format": "Format",
+    "formatHint": "GZ, BZ2 et XZ acceptent une source ; 7Z, ZIP et TAR en acceptent plusieurs.",
+    "streamSingle": "Les formats à flux unique n'acceptent qu'une source. Retirez les sources supplémentaires ou choisissez un autre format.",
+    "level": "Niveau",
+    "threads": "Threads",
+    "password": "Mot de passe",
+    "passwordHint": "Facultatif. Seuls 7Z et ZIP prennent en charge le chiffrement.",
+    "confirmPassword": "Confirmer le mot de passe",
+    "passwordMismatch": "Les mots de passe ne correspondent pas.",
+    "threadsHint": "Laissez vide pour utiliser un thread par cœur de processeur.",
+    "output": "Sortie",
+    "outputHint": "Suffixe attendu : {{suffix}}",
+    "outputExpected": "Le nom de sortie doit se terminer par {{suffix}}.",
+    "outputCompound": "Utilisez un seul suffixe d'archive. La sortie ne peut pas se terminer par {{suffixes}}.",
+    "submit": "Compresser",
+    "submitting": "Ajout à la file…",
+    "addFiles": "Ajouter des fichiers",
+    "addFolder": "Ajouter un dossier",
+    "noSources": "Ajoutez d'abord des fichiers ou des dossiers.",
+    "removeSource": "Retirer {{name}}",
+    "formats": {
+      "7z": "7Z",
+      "zip": "ZIP",
+      "tar": "TAR",
+      "gzip": "GZ",
+      "bzip2": "BZ2",
+      "xz": "XZ"
+    }
+  },
+  "console": {
+    "title": "Console",
+    "empty": "Les journaux s'affichent ici lorsqu'une tâche démarre.",
+    "loading": "Chargement des journaux…",
+    "cleared": "La vue a été effacée. La nouvelle sortie s'affiche ici.",
+    "clear": "Effacer la vue",
+    "follow": "Suivre la sortie",
+    "levels": {
+      "info": "INFO",
+      "success": "OK",
+      "error": "ERR"
+    }
+  },
+  "drop": {
+    "title": "Déposer pour ajouter des fichiers",
+    "extract": "{{count}} archive(s) seront mises en file pour extraction",
+    "compress": "{{count}} élément(s) ouvriront le formulaire de compression",
+    "mixed": "{{archives}} archive(s) seront mises en file pour extraction et {{others}} élément(s) ouvriront le formulaire de compression",
+    "hint": "Les archives sont mises en file pour extraction ; les autres fichiers ouvrent le formulaire de compression.",
+    "busy": "Une tâche est en cours. Attendez qu'elle se termine avant d'ajouter des fichiers.",
+    "busyHint": "Rien n'est ajouté tant qu'une tâche est en cours."
+  },
+  "settings": {
+    "title": "Paramètres d'archive",
+    "toolPath": "Chemin de 7-Zip",
+    "toolPathPending": "Pas encore appliqué. Enregistrez pour utiliser ce chemin.",
+    "browse": "Parcourir",
+    "autoDetect": "Détecter automatiquement",
+    "doubleClickMode": "Action du double-clic",
+    "modes": {
+      "extractSibling": "Extraire dans un dossier voisin",
+      "extractTo": "Extraire dans un dossier choisi",
+      "enqueue": "Ajouter uniquement à la file"
+    },
+    "extractToDirectory": "Destination d'extraction par défaut",
+    "extractToDirectoryHint": "Préremplie lorsque vous double-cliquez sur une archive. Vous pouvez la modifier à chaque fois ; le dernier choix est mémorisé.",
+    "nested": "Extraire les archives imbriquées",
+    "flatten": "Aplatir un sous-dossier unique",
+    "concurrency": "Tâches simultanées",
+    "compressionLevel": "Niveau de compression par défaut",
+    "integration": "Intégration à l'Explorateur",
+    "integrationHint": "Ajoute des entrées de menu contextuel classique et une entrée Ouvrir avec. Désactivez-la pour les retirer.",
+    "associate": "Associer les fichiers d'archive",
+    "saved": "Paramètres enregistrés.",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "saveAndReprobe": "Tout enregistrer et détecter à nouveau",
+    "reprobing": "Enregistrement et détection…",
+    "openDefaultApps": "Ouvrir les applications par défaut"
+  },
+  "errors": {
+    "tool-missing": "7-Zip est introuvable. Installez-le, puis détectez-le à nouveau dans les paramètres.",
+    "tool-unavailable": "Le 7-Zip détecté ne peut pas s'exécuter ou est antérieur à la version 18.",
+    "invalid-input": "La demande a été rejetée comme invalide.",
+    "not-found": "La tâche ou le fichier n'existe plus.",
+    "busy": "La tâche est déjà en cours.",
+    "password-required": "Cette archive est chiffrée ; saisissez son mot de passe.",
+    "wrong-password": "Le mot de passe est incorrect.",
+    "cancelled": "La tâche a été annulée.",
+    "io": "Une opération de fichier ou de registre a échoué.",
+    "internal": "Un problème est survenu dans le moteur d'archive."
+  },
+  "toast": {
+    "added": "{{count}} tâche(s) ajoutée(s).",
+    "integrationOn": "L'intégration à l'Explorateur est activée.",
+    "integrationOff": "L'intégration à l'Explorateur est désactivée.",
+    "associated": "Les formats d'archive sont désormais associés à WingHarness."
+  }
+}

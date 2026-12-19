@@ -1,0 +1,483 @@
+{
+  "title": "環境",
+  "subtitle": "檢查 mise 執行階段、已安裝的工具、專案版本覆寫，以及全域或專案的 mise 設定。",
+  "tabs": {
+    "overview": "總覽",
+    "tools": "工具",
+    "projects": "專案",
+    "config": "設定"
+  },
+  "actions": {
+    "refresh": "重新整理",
+    "recheck": "重新檢查環境",
+    "refreshOverview": "重新整理總覽",
+    "refreshTools": "重新整理工具",
+    "refreshConfig": "重新整理設定",
+    "retry": "重試",
+    "close": "關閉",
+    "cancel": "取消",
+    "save": "儲存",
+    "preview": "預覽變更",
+    "edit": "編輯",
+    "copy": "複製",
+    "openScoop": "開啟 Scoop"
+  },
+  "actionPreview": {
+    "affectedFiles": "受影響的檔案",
+    "impactScope": "影響範圍",
+    "riskNotes": "風險"
+  },
+  "level": {
+    "healthy": "正常",
+    "info": "資訊",
+    "warning": "警告",
+    "critical": "嚴重"
+  },
+  "common": {
+    "unknown": "未知",
+    "loading": "載入中…",
+    "empty": "沒有可顯示的內容",
+    "notSet": "未設定",
+    "inherit": "繼承",
+    "on": "開",
+    "off": "關",
+    "count": "{{count}}"
+  },
+  "shell": {
+    "runtimeBadge": "mise {{version}}",
+    "runtimeMissing": "找不到 mise",
+    "runtimeUnknown": "mise 狀態未知",
+    "runtimeStale": "{{label}}（上次已知）",
+    "guideTitle": "mise 尚未安裝",
+    "guideBody": "使用下方指令安裝 mise，然後再次檢查。此頁面只使用此機器上已安裝的 mise。",
+    "guideCopy": "複製指令",
+    "guideCopied": "已複製指令",
+    "guideRetry": "再次檢查"
+  },
+  "runtime": {
+    "title": "mise 執行階段",
+    "available": "可用",
+    "missing": "找不到",
+    "version": "版本",
+    "path": "可執行檔",
+    "source": "來源",
+    "detail": "詳細資料",
+    "sources": {
+      "path": "PATH",
+      "scoop": "Scoop",
+      "direct": "直接安裝",
+      "unknown": "未知"
+    },
+    "shims": {
+      "present": "PATH 中的 shim",
+      "missing": "PATH 中缺少 shim",
+      "unsupported": "shim 僅支援 Windows",
+      "directory": "shim 目錄",
+      "detail": "shim 詳細資料"
+    },
+    "install": {
+      "title": "安裝 mise",
+      "hint": "安裝指令",
+      "command": "指令",
+      "scoopNote": "此機器上的 mise 由 Scoop 管理；請從 Scoop 頁面安裝或升級。"
+    }
+  },
+  "error": {
+    "miseNotFound": "此機器上找不到 mise。",
+    "notFound": "要求的項目不存在。",
+    "invalidInput": "請求因無效而遭拒絕。",
+    "unsafeCommand": "指令遭到拒絕，因為它不是純 mise 指令。",
+    "busy": "另一個 mise 動作已在執行中。",
+    "timeout": "mise 指令逾時。",
+    "io": "無法讀取或寫入檔案。",
+    "cancelled": "請求已取消。",
+    "notImplemented": "環境頁面的此部分尚無法使用。",
+    "internal": "操作 mise 時發生錯誤。",
+    "load": "無法載入環境資訊。"
+  },
+  "overview": {
+    "title": "總覽",
+    "metrics": {
+      "system": {
+        "label": "系統",
+        "caption": "{{os}} / {{arch}}"
+      },
+      "tools": {
+        "label": "已安裝工具",
+        "caption": "{{active}} 個使用中"
+      },
+      "projects": {
+        "label": "專案涵蓋範圍",
+        "caption": "{{count}} 個專案中有 {{overrides}} 個覆寫"
+      },
+      "version": {
+        "label": "mise",
+        "caption": "{{source}}"
+      }
+    },
+    "version": {
+      "title": "mise 版本",
+      "installed": "已安裝",
+      "executable": "可執行檔",
+      "source": "來源",
+      "upgrade": "升級 mise",
+      "upgradeUnavailable": "尚無法從此頁面升級 mise。",
+      "openScoop": "在 Scoop 中升級"
+    },
+    "signals": {
+      "title": "環境訊號",
+      "empty": "未回報任何環境訊號。"
+    },
+    "history": {
+      "title": "最近動作",
+      "empty": "尚未執行任何動作。",
+      "viewAll": "檢視全部",
+      "count": "{{count}} 個動作"
+    },
+    "system": {
+      "title": "系統資訊",
+      "os": "作業系統",
+      "osVersion": "作業系統版本",
+      "kernel": "核心",
+      "host": "主機名稱",
+      "arch": "架構",
+      "cpu": "CPU",
+      "cpuCount": "{{count}} 個核心",
+      "memory": "記憶體",
+      "memoryValue": "可用 {{available}} / 共 {{total}}",
+      "disk": "磁碟",
+      "diskValue": "可用 {{available}} / 共 {{total}}",
+      "diskMount": "掛載點"
+    }
+  },
+  "signal": {
+    "runtime": {
+      "title": "執行階段",
+      "detail": "mise 的來源以及執行中的版本。"
+    },
+    "activeTools": {
+      "title": "使用中的工具",
+      "detail": "目前依全域設定使用中的工具。"
+    },
+    "pathExport": {
+      "title": "PATH 匯出",
+      "detail": "mise shim 目錄是否在 PATH 中。"
+    },
+    "javaHome": {
+      "title": "JAVA_HOME",
+      "detail": "Java 執行階段是否來自 mise。"
+    },
+    "configSource": {
+      "title": "設定來源",
+      "detail": "目前生效的 mise 設定檔。"
+    }
+  },
+  "history": {
+    "title": "動作歷程",
+    "recent": "最近動作",
+    "viewAll": "檢視全部",
+    "empty": "尚未執行任何動作。",
+    "loading": "正在載入歷程…",
+    "loadFailed": "無法載入動作歷程。",
+    "stale": "顯示上次載入的歷程。",
+    "close": "關閉",
+    "noOutput": "沒有輸出",
+    "truncated": "輸出已截斷。",
+    "recordCanceled": "已取消的請求已記錄在歷程中。",
+    "durationMs": "{{value}} ms",
+    "status": {
+      "success": "成功",
+      "failure": "失敗",
+      "canceled": "已取消"
+    },
+    "field": {
+      "command": "指令",
+      "detail": "詳細資料",
+      "time": "時間",
+      "duration": "持續時間",
+      "exitCode": "結束碼",
+      "stdout": "標準輸出",
+      "stderr": "標準錯誤",
+      "level": "層級"
+    }
+  },
+  "tools": {
+    "title": "工具",
+    "subtitle": "已安裝的工具、其設定的版本，以及可切換的遠端版本。",
+    "searchPlaceholder": "搜尋工具",
+    "empty": "尚未透過 mise 安裝任何工具。",
+    "emptyHint": "安裝工具後即可在此查看。",
+    "noMatch": "沒有符合搜尋的工具。",
+    "loading": "正在載入工具…",
+    "cancel": "取消載入",
+    "retry": "重試",
+    "listTitle": "已安裝工具",
+    "detailTitle": "工具詳細資料",
+    "selectHint": "選擇工具以查看其版本與動作。",
+    "activeVersion": "使用中版本",
+    "requestedVersion": "要求的版本",
+    "commandPreview": "指令",
+    "source": {
+      "title": "來源",
+      "global": "全域",
+      "project": "專案",
+      "unknown": "未知",
+      "path": "來源檔案"
+    },
+    "state": {
+      "installed": "已安裝",
+      "active": "使用中",
+      "remotePending": "正在載入遠端版本…",
+      "remoteReady": "遠端版本已載入",
+      "remoteUnavailable": "遠端版本無法使用"
+    },
+    "channel": {
+      "stable": "穩定",
+      "preview": "預覽",
+      "rolling": "滾動",
+      "createdAt": "建立於 {{date}}"
+    },
+    "action": {
+      "title": "動作",
+      "install": "安裝版本",
+      "use": "切換版本",
+      "upgrade": "升級",
+      "uninstallVersion": "解除安裝版本",
+      "uninstallTool": "解除安裝工具",
+      "inspectSource": "檢查來源",
+      "showCurrent": "顯示目前",
+      "busy": "執行中…",
+      "preview": "預覽指令"
+    },
+    "impact": {
+      "title": "專案影響",
+      "empty": "沒有專案覆寫此工具。",
+      "count": "{{count}} 個專案",
+      "project": "專案",
+      "path": "路徑",
+      "requested": "要求",
+      "resolved": "解析結果",
+      "reason": {
+        "global": "全域",
+        "project": "專案覆寫"
+      }
+    },
+    "notice": {
+      "title": "備註",
+      "windowsShimMissing": "mise shim 目錄不在 PATH 中，因此工具可能無法在你的終端機中解析。",
+      "remoteUnavailable": "無法載入遠端版本。改為顯示上次已知的更新資訊。",
+      "projectTrust": "部分專案檔案未被掃描，因為該資料夾不受信任。",
+      "other": "mise 回報了此工具的備註。"
+    },
+    "install": {
+      "title": "安裝工具",
+      "description": "安裝工具並將其設為全域版本。",
+      "tool": "工具",
+      "toolPlaceholder": "node",
+      "version": "版本",
+      "versionPlaceholder": "22",
+      "command": "要執行的指令",
+      "confirm": "安裝",
+      "invalid": "請輸入工具名稱與版本。",
+      "search": "載入版本",
+      "searching": "正在載入版本…",
+      "searchHint": "使用 mise ls-remote 讀取登錄；工具不需已安裝。",
+      "searchFailed": "無法載入版本清單。",
+      "searchResult": "{{total}} 個版本中的 {{shown}} 個",
+      "filterPlaceholder": "篩選，例如 8 或 temurin",
+      "filterLabel": "篩選版本",
+      "clearFilter": "清除篩選",
+      "noMatches": "沒有符合的版本。",
+      "noVersions": "找不到 {{tool}} 的遠端版本。請手動輸入版本。"
+    },
+    "progress": {
+      "title": "正在執行 mise",
+      "command": "指令 {{index}} / {{total}}",
+      "starting": "正在啟動…",
+      "running": "執行中",
+      "finished": "已結束，結束碼為 {{code}}",
+      "output": "輸出",
+      "completed": "已完成 {{total}} 個指令中的 {{completed}} 個",
+      "jumpToLatest": "跳至最新",
+      "lockfileCleanup": "已移除 mise 鎖定檔",
+      "lockfileRemoved": "已移除 {{count}} 個鎖定檔",
+      "lockfileFailed": "無法移除 {{count}} 個鎖定檔",
+      "close": "關閉",
+      "success": "mise 動作已完成。",
+      "failure": "mise 動作失敗。請檢閱下方輸出。"
+    },
+    "uninstall": {
+      "title": "解除安裝",
+      "versionDescription": "移除 {{tool}} 的 {{version}}。",
+      "toolDescription": "移除 {{tool}} 及其所有已安裝版本。"
+    },
+    "fields": {
+      "id": "工具",
+      "name": "名稱",
+      "installedVersions": "已安裝版本",
+      "remoteVersions": "遠端版本",
+      "requested": "要求",
+      "installPath": "安裝路徑",
+      "notInstalled": "未安裝",
+      "updateAvailable": "有可用更新：{{version}}",
+      "upToDate": "已是最新"
+    }
+  },
+  "projects": {
+    "title": "專案",
+    "subtitle": "其 mise 設定會覆寫工具版本的專案，來自已開啟的專案視窗與自訂掃描根目錄。",
+    "opened": "已開啟的專案",
+    "openedHint": "目前開啟的所有專案視窗皆包含在內。",
+    "openedEmpty": "沒有開啟的專案視窗。",
+    "empty": "找不到專案設定。",
+    "emptyHint": "開啟專案或新增掃描根目錄。",
+    "emptyScanHint": "在掃描根目錄下找不到專案設定。請檢查設定檔名稱。",
+    "loading": "掃描專案中…",
+    "scan": "立即掃描",
+    "table": {
+      "title": "專案涵蓋範圍",
+      "project": "專案",
+      "path": "路徑",
+      "tools": "工具",
+      "declared": "已宣告",
+      "overrides": "覆寫",
+      "modified": "上次變更",
+      "status": "狀態",
+      "expand": "顯示 {{project}} 的繫結",
+      "collapse": "隱藏 {{project}} 的繫結",
+      "copyPath": "複製 {{project}} 的路徑"
+    },
+    "notes": {
+      "overrides": "覆寫全域版本",
+      "projectOnly": "僅限專案的工具",
+      "none": "沒有 mise 設定",
+      "consistent": "與全域版本相符"
+    },
+    "issue": {
+      "notTrusted": "專案資料夾不受信任",
+      "unavailable": "無法讀取工作區版本"
+    },
+    "source": {
+      "opened": "已開啟的專案視窗",
+      "scanRoot": "自訂掃描根目錄",
+      "global": "全域",
+      "project": "專案設定",
+      "projectFile": "專案版本檔案",
+      "inherited": "繼承自全域",
+      "resolved": "由 mise 解析"
+    },
+    "scanRoot": {
+      "title": "掃描根目錄",
+      "hint": "只會掃描這些資料夾與已開啟的專案。",
+      "add": "新增資料夾",
+      "removeNamed": "移除 {{path}}",
+      "disabled": "已停用",
+      "empty": "沒有自訂掃描根目錄。",
+      "limit": "最多可新增 50 個掃描根目錄。",
+      "summary": "{{count}} 個專案中共 {{overrides}} 項覆寫",
+      "toggleAria": "啟用或停用 {{path}}"
+    },
+    "bindings": {
+      "title": "版本繫結",
+      "tool": "工具",
+      "projectVersion": "專案版本",
+      "globalVersion": "全域版本",
+      "source": "來源",
+      "sourceFile": "來源檔案",
+      "declaredInProject": "在專案中宣告",
+      "declaredInGlobal": "在全域中宣告",
+      "overridesGlobal": "覆寫全域",
+      "empty": "此專案未宣告任何工具。"
+    },
+    "risk": {
+      "title": "要新增此資料夾嗎？",
+      "body": "{{path}} 是檔案系統根目錄。掃描它可能很慢，且可能讀取許多不相關的目錄。",
+      "confirm": "仍要新增"
+    }
+  },
+  "config": {
+    "title": "設定",
+    "subtitle": "編輯全域 mise 設定與所選專案的 TOML，寫入前會先顯示差異。",
+    "document": {
+      "title": "文件",
+      "global": "全域",
+      "project": "專案",
+      "projectSelect": "專案",
+      "projectPlaceholder": "選擇專案",
+      "noProject": "未選擇專案。",
+      "exists": "存在",
+      "missing": "不存在",
+      "path": "路徑",
+      "content": "內容",
+      "edit": "編輯文件",
+      "hint": "分頁開啟時會讀取檔案；不會監視外部變更。",
+      "discardTitle": "要捨棄未儲存的變更嗎？",
+      "discardDescription": "你的編輯不會寫入設定檔。請選擇取消以繼續編輯。"
+    },
+    "discardConfirm": "捨棄變更",
+    "runtime": {
+      "title": "執行環境設定",
+      "subtitle": "寫入全域設定的值。",
+      "key": "設定",
+      "value": "值",
+      "default": "預設",
+      "set": "已設定",
+      "notSet": "未設定",
+      "edit": "編輯執行環境設定",
+      "httpTimeout": "遠端取得逾時",
+      "fetchRemoteVersionsTimeout": "遠端版本逾時",
+      "httpRetries": "HTTP 重試次數",
+      "offline": "離線模式",
+      "terminalProgress": "終端機進度"
+    },
+    "proxy": {
+      "title": "代理伺服器",
+      "subtitle": "寫入全域設定的代理環境變數。",
+      "key": "變數",
+      "value": "值",
+      "placeholder": "值",
+      "set": "已設定",
+      "notSet": "未設定",
+      "edit": "編輯代理伺服器",
+      "httpProxy": "HTTP 代理",
+      "httpsProxy": "HTTPS 代理",
+      "allProxy": "全協定代理",
+      "noProxy": "不使用代理",
+      "requiresUri": "請輸入代理伺服器 URL。"
+    },
+    "aliases": {
+      "title": "Java 別名",
+      "subtitle": "來自 [tool_alias.java.versions] 的別名。",
+      "alias": "別名",
+      "target": "目標版本",
+      "empty": "未設定任何 Java 別名。",
+      "edit": "編輯 Java 別名",
+      "add": "新增別名",
+      "remove": "移除別名",
+      "aliasRequired": "請輸入別名。",
+      "aliasDuplicate": "此別名已存在。"
+    },
+    "diff": {
+      "title": "檢閱變更",
+      "description": "儲存前不會寫入任何內容。",
+      "noChanges": "沒有可儲存的變更。",
+      "createsFile": "此次儲存會建立檔案。",
+      "path": "檔案",
+      "backupPath": "備份",
+      "back": "返回編輯"
+    },
+    "save": {
+      "confirm": "儲存",
+      "saving": "儲存中…",
+      "saved": "設定已儲存。",
+      "savedWithBackup": "設定已儲存。備份保留在 {{path}}。",
+      "failed": "無法儲存設定。",
+      "previewFirst": "請先預覽變更。"
+    },
+    "create": {
+      "title": "要建立此文件嗎？",
+      "body": "{{path}} 尚不存在。儲存會建立它。",
+      "confirm": "建立並儲存"
+    }
+  }
+}

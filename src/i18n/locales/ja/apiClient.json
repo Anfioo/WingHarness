@@ -1,0 +1,411 @@
+{
+  "common": {
+    "actions": {
+      "create": "作成",
+      "rename": "名前を変更",
+      "delete": "削除",
+      "save": "保存",
+      "cancel": "キャンセル",
+      "confirm": "確認",
+      "search": "検索",
+      "refresh": "更新",
+      "close": "閉じる",
+      "retry": "再試行",
+      "copy": "コピー",
+      "copied": "コピーしました",
+      "loading": "読み込み中…",
+      "empty": "まだ何もありません",
+      "error": "エラー",
+      "warning": "警告"
+    },
+    "labels": {
+      "request": "リクエスト",
+      "response": "レスポンス",
+      "collection": "コレクション",
+      "folder": "フォルダー",
+      "workspace": "ワークスペース",
+      "method": "メソッド",
+      "url": "URL",
+      "headers": "ヘッダー",
+      "params": "パラメーター",
+      "body": "ボディ",
+      "auth": "認証",
+      "variables": "変数",
+      "none": "なし"
+    },
+    "validation": {
+      "methodRequired": "リクエストメソッドを入力してください",
+      "urlRequired": "URL を入力してください",
+      "urlInvalid": "有効な http(s) URL を入力してください",
+      "urlUnresolved": "URL に未解決の変数が残っています",
+      "urlNeedsBase": "完全な URL を入力するか、先にベース URL を設定してください",
+      "baseUrlInvalid": "ベース URL は有効な http(s) アドレスにしてください"
+    }
+  },
+  "welcome": {
+    "header": {
+      "brand": "API Client",
+      "tagline": "仕様をインポートし、リクエストを送信し、レスポンスを確認します。"
+    },
+    "window": {
+      "title": "API Client",
+      "loading": "ワークスペースを開いています…"
+    },
+    "openFailed": {
+      "title": "ワークスペースを開けませんでした",
+      "description": "ワークスペースが削除または移動された可能性があります。一覧に戻って別のものを選択してください。",
+      "home": "ワークスペース一覧を開く"
+    },
+    "list": {
+      "title": "ワークスペース",
+      "loading": "ワークスペースを読み込み中…",
+      "loadFailed": "ワークスペースを読み込めませんでした",
+      "refreshFailed": "ワークスペース一覧を更新できませんでした。",
+      "searchLabel": "ワークスペースを検索",
+      "searchPlaceholder": "ワークスペースを検索",
+      "clearSearch": "検索をクリア",
+      "noMatch": "「{{query}}」に一致するワークスペースはありません。"
+    },
+    "actions": {
+      "create": "新しいワークスペース",
+      "import": "OpenAPI をインポート"
+    },
+    "empty": {
+      "title": "ワークスペースはまだありません",
+      "description": "OpenAPI / Swagger 仕様をインポートしてリクエストのコレクションを作成するか、空のワークスペースから始めてリクエストを自分で追加してください。"
+    },
+    "card": {
+      "requests_one": "{{count}} 件のリクエスト",
+      "requests_other": "{{count}} 件のリクエスト",
+      "alreadyOpen": "開いています",
+      "menuAria": "{{name}} の操作",
+      "open": "新しいウィンドウで開く",
+      "rename": "名前を変更",
+      "remove": "削除"
+    },
+    "delete": {
+      "title": "ワークスペースを削除",
+      "description": "「{{name}}」とその中のすべてを削除しますか？この操作は元に戻せません。",
+      "confirm": "削除"
+    },
+    "nameDialog": {
+      "createTitle": "新しいワークスペース",
+      "renameTitle": "ワークスペース名を変更",
+      "createDescription": "ワークスペースに名前を付けてください。開いた後にコレクションやリクエストを追加できます。",
+      "renameDescription": "このワークスペースの新しい名前を入力してください。",
+      "nameLabel": "名前",
+      "namePlaceholder": "ワークスペース名",
+      "cancel": "キャンセル",
+      "confirm": "確認"
+    },
+    "import": {
+      "title": "OpenAPI をインポート",
+      "description": "ファイルまたは URL から OpenAPI / Swagger 仕様を読み込み、そのためのワークスペースを作成します。",
+      "sourceFile": "ファイルから",
+      "sourceUrl": "URL から",
+      "pathLabel": "仕様ファイル",
+      "pathPlaceholder": "OpenAPI / Swagger ファイルのパス",
+      "urlLabel": "仕様 URL",
+      "urlPlaceholder": "https://example.com/openapi.json",
+      "nameLabel": "ワークスペース名",
+      "namePlaceholder": "ワークスペース名",
+      "browse": "参照…",
+      "cancel": "キャンセル",
+      "confirm": "インポート",
+      "confirming": "読み込み中…",
+      "specFilter": "OpenAPI 仕様",
+      "defaultName": "インポートした仕様"
+    },
+    "guidance": {
+      "title": "まだ何も開いていません",
+      "description": "ワークスペースにはコレクションとリクエストが保存されます。ワークスペース一覧を開いて作成し、内容を追加してください。",
+      "importTitle": "仕様をインポート",
+      "importHint": "OpenAPI / Swagger ドキュメントから始めます。",
+      "requestTitle": "リクエストを追加",
+      "requestHint": "コレクション内でリクエストを手動で作成します。",
+      "openList": "ワークスペース一覧を開く"
+    },
+    "toast": {
+      "createFailed": "ワークスペースを作成できませんでした。",
+      "renameFailed": "ワークスペースの名前を変更できませんでした。",
+      "deleteFailed": "ワークスペースを削除できませんでした。",
+      "deleted": "「{{name}}」を削除しました。",
+      "importReady": "「{{name}}」を作成し、仕様から {{bytes}} バイトを読み込みました。",
+      "importFailed": "仕様を読み込めませんでした。"
+    }
+  },
+  "collection": {
+    "title": "コレクション",
+    "newCollection": "新しいコレクション",
+    "searchLabel": "リクエストを検索",
+    "searchPlaceholder": "リクエストを検索",
+    "menu": {
+      "newRequest": "新しいリクエスト",
+      "newFolder": "新しいフォルダー"
+    },
+    "defaults": {
+      "collection": "新しいコレクション",
+      "folder": "新しいフォルダー",
+      "request": "新しいリクエスト"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "ワークスペースが開かれていません",
+        "description": "ワークスペースを開いて、そのコレクションとリクエストを表示します。"
+      },
+      "noCollections": {
+        "title": "コレクションはまだありません",
+        "description": "コレクションを作成してリクエストを追加するか、OpenAPI 仕様をインポートしてください。"
+      },
+      "noMatch": {
+        "title": "一致するものはありません",
+        "description": "このワークスペースには「{{query}}」に一致するものがありません。"
+      }
+    },
+    "nameDialog": {
+      "newCollectionTitle": "新しいコレクション",
+      "newFolderTitle": "新しいフォルダー",
+      "renameTitle": "名前を変更",
+      "newDescription": "名前を付けてください。後から変更できます。",
+      "renameDescription": "「{{name}}」の新しい名前を入力してください。",
+      "nameLabel": "名前",
+      "namePlaceholder": "名前",
+      "cancel": "キャンセル",
+      "confirm": "確認"
+    },
+    "delete": {
+      "title": "削除",
+      "nodeDescription": "「{{name}}」とその中身をすべて削除しますか？この操作は元に戻せません。",
+      "requestDescription": "「{{name}}」を削除しますか？この操作は元に戻せません。",
+      "cancel": "キャンセル",
+      "confirm": "削除"
+    },
+    "toast": {
+      "deleted": "「{{name}}」を削除しました。"
+    }
+  },
+  "request": {
+    "title": "リクエスト",
+    "empty": {
+      "title": "リクエストが選択されていません",
+      "description": "ツリーからリクエストを選択して編集・送信してください。"
+    },
+    "send": "送信",
+    "sendShortcut": "送信 (Ctrl+Enter)",
+    "cancelTarget": "{{method}} · {{name}} をキャンセル",
+    "resolvedUrl": "送信先: {{url}}",
+    "urlMissing": "未定義の変数: {{names}}",
+    "urlPlaceholder": "https://api.example.com/v1/users",
+    "variables": {
+      "hint": "ここで定義した変数はアクティブな環境の変数より優先されます。petId のようなパスパラメーターに使用します。",
+      "used": "このリクエストで使われている変数",
+      "none": "このリクエストは変数を使用していません。",
+      "source": {
+        "request": "リクエスト",
+        "environment": "環境",
+        "undefined": "未定義"
+      },
+      "addUndefined": "{{name}} をリクエスト変数として追加"
+    },
+    "method": {
+      "label": "リクエストメソッド",
+      "search": "メソッドを検索",
+      "custom": "「{{value}}」を使用",
+      "empty": "一致するメソッドはありません"
+    },
+    "save": {
+      "dirty": "未保存の変更",
+      "saving": "保存中…",
+      "failed": "ワークスペースを保存できませんでした。"
+    },
+    "settings": {
+      "label": "リクエスト設定",
+      "timeout": "タイムアウト (ms)",
+      "timeoutPlaceholder": "30000",
+      "timeoutHint": "空のままにするとデフォルトの 30 秒を使用します。",
+      "followRedirects": "リダイレクトを追う",
+      "followRedirectsHint": "オフにすると、3xx レスポンスはそのまま返されます。",
+      "reset": "デフォルトに戻す"
+    },
+    "errors": {
+      "missingVariables": "先に次の変数を入力してください: {{names}}"
+    },
+    "keyValue": {
+      "key": "キー",
+      "value": "値",
+      "add": "行を追加",
+      "rowLabel": "{{column}}、{{row}} 行目",
+      "draftLabel": "新しい行、{{column}}",
+      "empty": "行はまだありません",
+      "enable": "{{name}} を有効にする",
+      "remove": "{{name}} を削除"
+    },
+    "body": {
+      "label": "ボディの種類",
+      "kind": {
+        "json": "JSON",
+        "form": "フォーム (urlencoded)",
+        "multipart": "マルチパート",
+        "raw": "生データ"
+      },
+      "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
+      "rawPlaceholder": "生のリクエストボディ",
+      "contentType": "Content type",
+      "contentTypePlaceholder": "text/plain",
+      "keyPlaceholder": "フィールド",
+      "valuePlaceholder": "値",
+      "addField": "フィールドを追加",
+      "file": "ファイルを選択",
+      "fileHint": "先にフィールド名を入力してください",
+      "clearFile": "ファイルをクリア"
+    },
+    "auth": {
+      "label": "認証の種類",
+      "kind": {
+        "bearer": "Bearer トークン",
+        "basic": "Basic 認証",
+        "apiKey": "API キー"
+      },
+      "token": "トークン",
+      "tokenPlaceholder": "トークンを貼り付け",
+      "username": "ユーザー名",
+      "usernamePlaceholder": "ユーザー名",
+      "password": "パスワード",
+      "passwordPlaceholder": "パスワード",
+      "apiKeyName": "ヘッダー名",
+      "apiKeyNamePlaceholder": "X-API-Key",
+      "apiKeyValue": "ヘッダー値",
+      "apiKeyValuePlaceholder": "キーの値",
+      "apiKeyNote": "API キーはリクエストヘッダーとして送信されます。",
+      "warning": "ここで入力した値はリクエストの JSON 内にプレーンテキストで保存されます。共有ワークスペースでは使用しないでください。"
+    }
+  },
+  "response": {
+    "title": "レスポンス",
+    "empty": {
+      "title": "まだレスポンスがありません",
+      "description": "リクエストを送信すると、サーバーのレスポンスがここに表示されます。"
+    },
+    "sending": {
+      "title": "リクエストを送信中…",
+      "originTitle": "{{method}} · {{name}} を送信中…",
+      "cancelTarget": "{{method}} · {{name}} をキャンセル",
+      "description": "サーバーの応答を待っています。"
+    },
+    "cancelled": {
+      "title": "リクエストはキャンセルされました",
+      "description": "リクエストがキャンセルされたため、レスポンスを受信しませんでした。"
+    },
+    "error": {
+      "title": "リクエストに失敗しました",
+      "description": "リクエストを完了できませんでした。"
+    },
+    "origin": {
+      "from": "{{method}} · {{name}} からのレスポンス",
+      "environment": "環境: {{name}}",
+      "returnTo": "{{name}} に戻る",
+      "sendCurrent": "現在のリクエストを送信"
+    },
+    "status": {
+      "label": "ステータスコード",
+      "finalUrl": "最終 URL",
+      "truncated": "切り詰められました",
+      "truncatedHint": "レスポンスボディがサイズ上限を超えたため切り詰められました。"
+    },
+    "tabs": {
+      "body": "ボディ",
+      "headers": "ヘッダー",
+      "raw": "生データ"
+    },
+    "copy": {
+      "body": "ボディをコピー",
+      "bodyTruncated": "受信したボディをコピー (切り詰め済み)",
+      "failed": "クリップボードにコピーできませんでした"
+    },
+    "body": {
+      "empty": "レスポンスにボディはありません。",
+      "binary": {
+        "title": "バイナリレスポンス",
+        "description": "ボディはバイナリ ({{contentType}}) のためテキストとして表示できません。サイズ: {{size}}。",
+        "unknown": "不明なタイプ"
+      }
+    },
+    "headers": {
+      "name": "名前",
+      "value": "値",
+      "empty": "レスポンスヘッダーはありません。"
+    }
+  },
+  "environment": {
+    "label": "環境",
+    "baseUrl": "ベース URL",
+    "baseUrlPlaceholder": "https://api.example.com",
+    "baseUrlHint": "インポートした /pets のような相対パスのリクエストは、このベース URL に対して送信されます。",
+    "manage": "環境を管理",
+    "title": "環境",
+    "description": "変数は送信前にリクエストのプレースホルダーを解決します。",
+    "name": "環境名",
+    "variables": "変数",
+    "usage": "{{count}} 件のリクエストで使用",
+    "unused": "どのリクエストでも使用されていません",
+    "empty": "環境はまだありません",
+    "active": "アクティブな環境",
+    "setActive": "現在の環境に設定",
+    "create": "新しい環境",
+    "newName": "新しい環境",
+    "delete": "環境を削除",
+    "deleteHint": "この変数セットだけが削除されます。リクエストはワークスペースに残ります。"
+  },
+  "import": {
+    "title": "OpenAPI をインポート",
+    "description": "ファイルまたは URL から OpenAPI 3.x または Swagger 2.0 仕様を読み込み、リクエストのコレクションに変換します。",
+    "source": {
+      "file": "ファイルから",
+      "url": "URL から"
+    },
+    "pathLabel": "仕様ファイル",
+    "pathPlaceholder": "OpenAPI / Swagger ファイルのパス",
+    "urlLabel": "仕様 URL",
+    "urlPlaceholder": "https://example.com/openapi.json",
+    "nameLabel": "ワークスペース名",
+    "namePlaceholder": "ワークスペース名",
+    "browse": "参照…",
+    "specFilter": "OpenAPI 仕様",
+    "defaultName": "インポートした仕様",
+    "actions": {
+      "cancel": "キャンセル",
+      "preview": "プレビュー",
+      "reading": "読み込み中…",
+      "back": "戻る",
+      "import": "インポート",
+      "importing": "インポート中…"
+    },
+    "preview": {
+      "untitled": "インポートした API",
+      "folders_one": "{{count}} 個のフォルダー",
+      "folders_other": "{{count}} 個のフォルダー",
+      "requests_one": "{{count}} 件のリクエスト",
+      "requests_other": "{{count}} 件のリクエスト",
+      "endpoints": "含まれるエンドポイント",
+      "more_one": "他に +{{count}} 件",
+      "more_other": "他に +{{count}} 件",
+      "prefixLabel": "コレクション名の接頭辞",
+      "prefixPlaceholder": "例: staging-",
+      "prefixHint": "インポートしたコレクション名の先頭に付加されます。",
+      "baseUrlLabel": "ベース URL",
+      "baseUrlPlaceholder": "https://api.example.com",
+      "baseUrlHint": "ワークスペースの既定の環境に保存されます。後で設定する場合は空のままにしてください。",
+      "useBaseUrlVariable": "ベース URL 変数を通じてリクエストを送信"
+    },
+    "warnings": {
+      "title_one": "{{count}} 件のメモ",
+      "title_other": "{{count}} 件のメモ"
+    },
+    "toast": {
+      "imported": "{{count}} 件のリクエストを「{{name}}」にインポートしました。",
+      "readFailed": "仕様ファイルまたは URL を読み込めませんでした。",
+      "parseFailed": "仕様を解析できませんでした。有効な OpenAPI 3.x または Swagger 2.0 ドキュメントか確認してください。",
+      "applyFailed": "インポートをワークスペースに適用できませんでした。"
+    }
+  }
+}

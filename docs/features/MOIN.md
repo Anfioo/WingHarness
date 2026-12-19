@@ -183,7 +183,7 @@ cargo check --manifest-path src-tauri/Cargo.toml -p moin-core
 cargo test --manifest-path src-tauri/Cargo.toml -p moin-core
 pnpm build
 pnpm exec eslint src/pages/moin src/components/moin src/hooks/use-moin-tasks.ts src/hooks/use-moin-settings.ts src/hooks/use-moin-categories.ts src/commands/services/moin src/lib/moin
-pnpm exec prettier --check src/pages/moin src/components/moin src/lib/moin src/commands/services/moin src/i18n/locales/moin
+pnpm exec prettier --check src/pages/moin src/components/moin src/lib/moin src/commands/services/moin src/i18n/locales/*/moin.json
 ```
 
 Tests that require a real aria2c binary are marked `#[ignore]`. The loopback RPC

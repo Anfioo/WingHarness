@@ -1,0 +1,579 @@
+{
+  "common": {
+    "tabs": {
+      "changes": "Changes",
+      "commit": "Commit",
+      "update": "Update",
+      "checkout": "Checkout",
+      "log": "Log",
+      "diff": "Diff",
+      "blame": "Blame",
+      "stash": "Stash",
+      "settings": "Settings"
+    },
+    "groups": {
+      "workingCopy": "Working Copy",
+      "repository": "Repository",
+      "application": "Application"
+    },
+    "status": {
+      "added": "Added",
+      "modified": "Modified",
+      "deleted": "Deleted",
+      "unversioned": "Unversioned",
+      "missing": "Missing",
+      "conflicted": "Conflicted",
+      "replaced": "Replaced",
+      "obstructed": "Obstructed",
+      "ignored": "Ignored",
+      "external": "External",
+      "incomplete": "Incomplete",
+      "normal": "Normal"
+    },
+    "refresh": "Refresh",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "loading": "Loading...",
+    "error": "Error",
+    "all": "All",
+    "open": "Open",
+    "remove": "Remove",
+    "checkout": "Checkout",
+    "commit": "Commit",
+    "update": "Update",
+    "diff": "Diff",
+    "blame": "Blame",
+    "back": "Back",
+    "revision": "Revision",
+    "selected": "{{count}} selected",
+    "noWorkspace": "No working copy opened",
+    "staleStatus": "Showing the previous status; refreshing",
+    "closeWorkspace": "Close working copy",
+    "copyError": "Copy error text",
+    "errorCopied": "Error text copied",
+    "errorCopyFailed": "Could not copy the error",
+    "expandError": "Show full error",
+    "collapseError": "Collapse error",
+    "openIn": "Open in",
+    "openInExplorer": "File Explorer",
+    "openInVscode": "VS Code",
+    "openInTerminal": "Terminal",
+    "panelPending": "This panel is still being built.",
+    "changesCount_one": "{{count}} change",
+    "changesCount_other": "{{count}} changes"
+  },
+  "welcome": {
+    "header": {
+      "brand": "SVN Working Copies",
+      "tagline": "Open a local SVN working copy, or check out a new one."
+    },
+    "actions": {
+      "open": "Open working copy",
+      "openHint": "Point at a folder that is already an SVN working copy.",
+      "checkout": "Check out",
+      "checkoutHint": "Pull a repository down into a new working copy."
+    },
+    "openCard": {
+      "pathPlaceholder": "Path to a working copy folder",
+      "pathLabel": "Working copy path",
+      "browse": "Browse",
+      "open": "Open",
+      "opening": "Opening",
+      "dialogTitle": "Select SVN Working Copy Directory"
+    },
+    "checkoutCard": {
+      "urlPlaceholder": "https://svn.example.com/repo/trunk",
+      "urlLabel": "Repository URL",
+      "intoPlaceholder": "Target directory",
+      "intoLabel": "Target directory",
+      "browse": "Browse",
+      "revisionPlaceholder": "Latest",
+      "revisionLabel": "Revision",
+      "checkout": "Check out",
+      "checkingOut": "Checking out"
+    },
+    "recent": {
+      "title": "Recent working copies",
+      "searchPlaceholder": "Search",
+      "searchLabel": "Search recent working copies",
+      "emptyTitle": "No working copies yet",
+      "emptyDescription": "Open an existing SVN working copy, or check one out to get started.",
+      "loading": "Loading recent working copies…",
+      "loadFailedTitle": "Could not load recent working copies",
+      "loadFailedDescription": "Reading the recent list failed. You can still browse for or type a path to open a working copy.",
+      "retry": "Retry",
+      "noMatch": "No working copy matches \"{{query}}\".",
+      "open": "Open",
+      "focus": "Focus window",
+      "remove": "Remove from list",
+      "menuAria": "Actions for {{name}}",
+      "alreadyOpen": "Open",
+      "missing": "Missing",
+      "removeFailed": "Could not remove the working copy from the list.",
+      "reveal": "Open folder",
+      "revealFailed": "Could not open the folder."
+    },
+    "svnMissing": {
+      "title": "SVN command line not found",
+      "description": "The svn executable could not be located. Install Subversion and make sure svn is on your PATH, or set its path in the SVN workspace settings.",
+      "retry": "Check again"
+    },
+    "noWorkspace": {
+      "title": "No working copy opened",
+      "description": "This window shows one SVN working copy. Open one from the picker in the main window to see its status, history and stashes here.",
+      "openList": "Go to the working copies list"
+    },
+    "window": {
+      "title": "SVN"
+    },
+    "toast": {
+      "notAWorkingCopy": "That folder is not an SVN working copy.",
+      "openFailed": "Could not open the working copy.",
+      "missingFolder": "That folder no longer exists.",
+      "checkoutDone": "Checked out {{name}}.",
+      "checkoutFailed": "Could not check out the repository."
+    }
+  },
+  "changes": {
+    "title": "Changes",
+    "subtitle": "Local changes in this working copy",
+    "loading": "Loading changes…",
+    "cached": "Showing cached status; a fresh scan is pending.",
+    "refresh": "Refresh",
+    "searchPlaceholder": "Search files…",
+    "clearSearch": "Clear search",
+    "selectAll": "Select all",
+    "deselectAll": "Deselect all",
+    "selected": "{{count}} selected",
+    "selectedWithHidden": "{{count}} selected, {{hidden}} hidden",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "empty": {
+      "noChanges": "No changes in this working copy",
+      "noChangesHint": "The working copy matches its base revision.",
+      "noMatches": "No files match the current filter",
+      "noMatchesHint": "Try another filter or clear the search."
+    },
+    "filter": {
+      "all": "All",
+      "modified": "Changes",
+      "added": "Added",
+      "deleted": "Deleted",
+      "unversioned": "Unversioned",
+      "conflicted": "Conflicted",
+      "missing": "Missing"
+    },
+    "status": {
+      "added": "Added",
+      "modified": "Modified",
+      "deleted": "Deleted",
+      "replaced": "Replaced",
+      "unversioned": "Unversioned",
+      "missing": "Missing",
+      "conflicted": "Conflicted",
+      "obstructed": "Obstructed"
+    },
+    "actions": {
+      "diff": "View diff",
+      "blame": "Blame",
+      "add": "Add to version control",
+      "delete": "Delete",
+      "revert": "Revert",
+      "resolve": "Resolve conflict",
+      "reveal": "Reveal in File Explorer",
+      "copyPath": "Copy path",
+      "copyAbsolutePath": "Copy absolute path",
+      "more": "More actions"
+    },
+    "resolve": {
+      "working": "Keep working version",
+      "mine": "Keep my version",
+      "theirs": "Keep their version"
+    },
+    "confirm": {
+      "addTitle": "Add to version control",
+      "addDescription": "Add this file to version control?",
+      "revertTitle": "Revert changes",
+      "revertDescription": "Revert SVN changes to this file? Uncommitted content or property changes may be lost and cannot be recovered through SVN.",
+      "deleteTitle": "Delete unversioned file",
+      "deleteDescription": "Permanently delete this unversioned file or directory? Directory contents are deleted too, bypassing the trash; this cannot be undone."
+    },
+    "toast": {
+      "added": "Added to version control",
+      "deleted": "Unversioned file deleted",
+      "reverted": "Reverted",
+      "resolved": "Conflict resolved",
+      "pathCopied": "Path copied",
+      "copyFailed": "Unable to copy path",
+      "failed": "Action failed: {{error}}"
+    }
+  },
+  "commit": {
+    "title": "Commit",
+    "selectedCount": "{{count}} selected",
+    "selectedWithHidden": "{{count}} selected, {{hidden}} hidden",
+    "searchPlaceholder": "Search files…",
+    "clearSearch": "Clear search",
+    "selectAll": "Select all",
+    "deselectAll": "Deselect all",
+    "author": "Author",
+    "partial": "Only the selected paths",
+    "messageLabel": "Commit message",
+    "messagePlaceholder": "Describe the change…",
+    "output": "Output",
+    "noWorkspaceHint": "Open a working copy to commit its changes.",
+    "filter": {
+      "all": "All",
+      "committable": "Committable",
+      "unversioned": "Unversioned"
+    },
+    "actions": {
+      "commit": "Commit",
+      "commitCount": "Commit {{count}}",
+      "commitWhole": "Commit whole working copy",
+      "addAndReview": "Add and review",
+      "reset": "Reset",
+      "diff": "View diff",
+      "discard": "Discard",
+      "resolve": "Resolve conflict"
+    },
+    "resolve": {
+      "working": "Keep working version",
+      "mine": "Keep my version",
+      "theirs": "Keep their version"
+    },
+    "conflicts": {
+      "hint": "Resolve each conflict before committing; conflicted paths cannot be recorded.",
+      "title_one": "{{count}} conflicted path blocks the commit",
+      "title_other": "{{count}} conflicted paths block the commit"
+    },
+    "confirm": {
+      "title": "Commit changes",
+      "descriptionWhole": "Commit the whole working copy?",
+      "discardTitle": "Discard unversioned file",
+      "discardDescription": "Permanently delete this unversioned file or directory? Directory contents are deleted too, bypassing the trash; this cannot be undone.",
+      "descriptionSelected_one": "Commit the {{count}} selected path?",
+      "descriptionSelected_other": "Commit the {{count}} selected paths?",
+      "descriptionAdd_one": "Add the {{count}} selected unversioned path to version control first, then review?",
+      "descriptionAdd_other": "Add the {{count}} selected unversioned paths to version control first, then review?"
+    },
+    "empty": {
+      "noChanges": "Nothing to commit",
+      "noChangesHint": "The working copy has no changed paths to record.",
+      "noMatches": "No files match the current filter",
+      "noMatchesHint": "Try another filter or clear the search."
+    },
+    "toast": {
+      "success": "Committed",
+      "discarded": "Unversioned file deleted",
+      "resolved": "Conflict resolved",
+      "failed": "Commit failed: {{error}}",
+      "added_one": "Added {{count}} path to version control",
+      "added_other": "Added {{count}} paths to version control"
+    },
+    "reviewAdded_one": "Added {{count}} unversioned path. Review the list and commit again.",
+    "reviewAdded_other": "Added {{count}} unversioned paths. Review the list and commit again."
+  },
+  "update": {
+    "title": "Update",
+    "check": "Check",
+    "revisionPlaceholder": "Revision",
+    "updateToRevision": "Update to revision",
+    "updateLatest": "Update to latest",
+    "invalidRevision": "Enter a valid revision number.",
+    "localRevision": "Local revision",
+    "remoteRevision": "Remote revision",
+    "incomingCount": "Incoming",
+    "localChangeCount": "Local changes",
+    "upToDate": "The working copy is up to date.",
+    "incomingTitle": "Incoming revisions",
+    "incomingHint": "Revisions the repository has that the working copy does not",
+    "noIncoming": "No incoming revisions.",
+    "localTitle": "Local changes",
+    "localHint": "Paths that will be merged with the incoming revisions",
+    "noLocalChanges": "No local changes.",
+    "output": "Output",
+    "table": {
+      "revision": "Revision",
+      "author": "Author",
+      "date": "Date",
+      "message": "Message",
+      "changedFiles": "Files",
+      "status": "Status",
+      "file": "File",
+      "action": "Action"
+    },
+    "confirm": {
+      "title": "Update working copy",
+      "description": "Update this working copy to the latest revision?",
+      "descriptionRevision": "Update this working copy to revision r{{revision}}?"
+    },
+    "cleanup": {
+      "label": "Cleanup",
+      "success": "Working copy cleaned up",
+      "failed": "Cleanup failed: {{error}}"
+    },
+    "toast": {
+      "success": "Update complete",
+      "failed": "Update failed: {{error}}"
+    }
+  },
+  "checkout": {
+    "title": "Checkout",
+    "url": {
+      "label": "Repository URL",
+      "placeholder": "https://svn.example.com/repo/trunk",
+      "required": "Enter a repository URL.",
+      "invalid": "That does not look like a repository URL."
+    },
+    "target": {
+      "label": "Target directory",
+      "placeholder": "Select or type a target directory",
+      "browse": "Browse",
+      "dialogTitle": "Select target directory",
+      "required": "Enter a target directory.",
+      "probeFailed": "Could not check whether the target directory exists; nothing was checked out."
+    },
+    "revision": {
+      "label": "Revision",
+      "placeholder": "Latest",
+      "hint": "Leave empty to check out the latest revision."
+    },
+    "invalidRevision": "Enter a valid revision number.",
+    "destination": {
+      "label": "Destination",
+      "none": "The repository name will be used"
+    },
+    "start": "Check out",
+    "checkingOut": "Checking out…",
+    "reset": "Reset",
+    "output": "Output",
+    "confirm": {
+      "title": "Check out repository",
+      "description": "Check out this repository into the target directory?",
+      "descriptionRevision": "Check out revision r{{revision}} into the target directory?"
+    },
+    "confirmExisting": {
+      "title": "Target directory already exists",
+      "description": "That directory already contains files. SVN will write the repository into it; existing content may be overwritten or cause the checkout to fail. Continue?"
+    },
+    "toast": {
+      "success": "Checked out {{name}}.",
+      "failed": "Checkout failed: {{error}}"
+    }
+  },
+  "log": {
+    "title": "Log",
+    "subtitle": "Revision history of this working copy",
+    "loading": "Loading revisions…",
+    "error": "Could not read the log.",
+    "authorPlaceholder": "Filter by author",
+    "keywordPlaceholder": "Search commit messages…",
+    "dateRangePlaceholder": "Date range",
+    "query": "Query",
+    "reset": "Reset",
+    "filtered": "Filtered",
+    "revision": "Revision",
+    "author": "Author",
+    "date": "Date",
+    "message": "Message",
+    "changedFiles": "Files",
+    "close": "Close",
+    "empty": {
+      "noLogs": "No revisions",
+      "noLogsHint": "This working copy has no history to show.",
+      "noMatches": "No revisions match the filters",
+      "noMatchesHint": "Adjust the filters and query again."
+    },
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "pageNumber": "Page {{page}}",
+    "pageSize": "Per page",
+    "detail": {
+      "title": "Revision r{{revision}}",
+      "copyRevision": "Copy revision",
+      "copyMessage": "Copy message",
+      "copyRevisionOf": "Copy revision r{{revision}}",
+      "copyMessageOf": "Copy the r{{revision}} commit message",
+      "changedPaths": "Changed paths",
+      "noChangedPaths": "This revision lists no changed paths.",
+      "openDiff": "View diff",
+      "openBlame": "Blame",
+      "reveal": "Reveal in File Explorer",
+      "openDiffFailed": "Could not open the diff window.",
+      "revealFailed": "Could not reveal the path in File Explorer.",
+      "retry": "Retry"
+    },
+    "toast": {
+      "revisionCopied": "Revision copied",
+      "messageCopied": "Message copied",
+      "copyFailed": "Could not copy"
+    },
+    "loadedCount_one": "{{count}} revision",
+    "loadedCount_other": "{{count}} revisions",
+    "matchedCount_one": "{{count}} matched revision",
+    "matchedCount_other": "{{count}} matched revisions"
+  },
+  "diff": {
+    "title": "Diff",
+    "loading": "Loading diff…",
+    "error": "Could not compute the diff.",
+    "noTarget": "No file selected",
+    "noTargetHint": "Pick a file in the changes or log panel to see its diff.",
+    "empty": "No differences",
+    "emptyHint": "This file matches the selected comparison.",
+    "file": "File",
+    "revisionRange": "Revision {{old}} → {{new}}",
+    "workingCopy": "Working copy",
+    "betweenRevisions": "Between revisions",
+    "oldRevision": "Old revision",
+    "newRevision": "New revision",
+    "compare": "Compare",
+    "invalidRevision": "Enter two valid, non-negative revisions.",
+    "copyPath": "Copy path",
+    "reveal": "Reveal in File Explorer",
+    "findText": "Find in diff",
+    "previousMatch": "Previous match",
+    "nextMatch": "Next match",
+    "noMatch": "No match",
+    "copyAll": "Copy diff",
+    "added": "{{count}} added",
+    "removed": "{{count}} removed",
+    "toast": {
+      "pathCopied": "Path copied",
+      "copied": "Diff copied",
+      "copyFailed": "Could not copy"
+    }
+  },
+  "blame": {
+    "title": "Blame",
+    "loading": "Loading blame…",
+    "error": "Could not read the blame.",
+    "noTarget": "No file selected",
+    "noTargetHint": "Pick a file in the changes or log panel to see its line attribution.",
+    "line": "Line",
+    "revision": "Revision",
+    "author": "Author",
+    "content": "Content",
+    "empty": "Nothing to attribute",
+    "emptyHint": "This file has no lines to show.",
+    "copyPath": "Copy path",
+    "reveal": "Reveal in File Explorer",
+    "copyRevisionOf": "Copy revision r{{revision}}",
+    "copyAuthor": "Copy author",
+    "openDiff": "View this revision's diff",
+    "viewFullLine": "View full line",
+    "fullLineTitle": "Line {{line}} · r{{revision}}",
+    "toast": {
+      "pathCopied": "Path copied",
+      "revisionCopied": "Revision copied",
+      "authorCopied": "Author copied",
+      "copyFailed": "Could not copy"
+    },
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines"
+  },
+  "stash": {
+    "title": "Stash",
+    "subtitle": "Set local changes aside and restore them later",
+    "create": "Create stash",
+    "openWorkspaceFirst": "Open a working copy first",
+    "cachedStatus": "Showing cached status; a fresh scan is pending.",
+    "unsupportedChanges": "Only modified, added, deleted and unversioned paths can be stashed.",
+    "empty": "No stashes for this working copy",
+    "emptyHint": "Create a stash to set the selected changes aside.",
+    "unversionedFiles": "{{count}} unversioned",
+    "actions": {
+      "apply": "Apply",
+      "pop": "Pop",
+      "more": "More actions",
+      "copy": "Copy patch",
+      "export": "Export patch…",
+      "delete": "Delete stash",
+      "clear": "Clear list"
+    },
+    "createTitle": "Create a stash",
+    "selectHunks": "Select the changes to stash",
+    "selectHunksHint": "Unchecked hunks and files stay in the working copy.",
+    "selectedItems": "{{count}} selected",
+    "selectAll": "Select all",
+    "clearSelection": "Clear selection",
+    "loadingDiffs": "Loading diffs…",
+    "noDiffs": "Nothing to stash",
+    "unversionedTitle": "Unversioned files",
+    "unversionedHint": "These files are captured and then removed from the working copy.",
+    "directory": "Directory",
+    "binaryFile": "Binary file",
+    "name": "Stash name",
+    "namePlaceholder": "Describe this stash",
+    "defaultName": "WIP",
+    "saveAndHide": "Stash changes",
+    "noSelection": "Select at least one change to stash.",
+    "created": "Stash created",
+    "createFailed": "Could not create the stash",
+    "savedButNotHidden": "Stash saved, but the working copy could not be reverted",
+    "toast": {
+      "applied": "Stash applied",
+      "popped": "Stash applied and removed",
+      "applyFailed": "Could not apply the stash",
+      "copied": "Patch copied",
+      "copyFailed": "Unable to copy the patch",
+      "exported": "Patch exported",
+      "exportFailed": "Could not export the patch",
+      "cleared": "Stashes cleared"
+    },
+    "confirm": {
+      "applyTitle": "Apply stash",
+      "applyDescription": "Apply \"{{name}}\" to the working copy? Existing local changes may conflict.",
+      "popTitle": "Apply and remove stash",
+      "popDescription": "Apply \"{{name}}\" and remove it from the list? Existing local changes may conflict.",
+      "deleteTitle": "Delete stash",
+      "deleteDescription": "Delete the stash \"{{name}}\"? This cannot be undone.",
+      "clearTitle": "Clear stashes",
+      "clearDescription": "Remove every stash for this working copy? This cannot be undone."
+    },
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "hunks_one": "{{count}} hunk",
+    "hunks_other": "{{count}} hunks",
+    "workingCopyHint_one": "{{count}} changed or unversioned path can be stashed.",
+    "workingCopyHint_other": "{{count}} changed or unversioned paths can be stashed."
+  },
+  "settings": {
+    "svnSection": "SVN",
+    "svnSectionHint": "How the engine finds and runs the svn command-line client.",
+    "svnPath": "svn executable",
+    "svnPathPlaceholder": "Leave empty to use svn from PATH",
+    "browse": "Browse…",
+    "test": "Test",
+    "svnPathApplied": "svn {{version}} is ready",
+    "svnPathInvalid": "Could not use this svn: {{error}}",
+    "encoding": "Encoding",
+    "encodingHint": "Encoding the engine assumes for command output.",
+    "logLimit": "Log page size",
+    "logLimitHint": "How many revisions the log panel loads per batch.",
+    "gitignore": "Apply .gitignore rules",
+    "gitignoreHint": "Filter unversioned files in the changes list through the working copy's .gitignore.",
+    "workspaceSection": "Working copy",
+    "path": "Path",
+    "url": "URL",
+    "repositoryRoot": "Repository root",
+    "revision": "Revision",
+    "nodeKind": "Kind",
+    "schedule": "Schedule",
+    "user": "User",
+    "userHint": "The credential svn would use for this working copy, when it knows one.",
+    "noUser": "No cached credential",
+    "maintenance": "Maintenance",
+    "maintenanceHint": "Recovery actions for the working copy and this feature's settings.",
+    "cleanup": "Clean up working copy",
+    "cleanupHint": "Clear a stale lock so the working copy is usable again.",
+    "cleanupDone": "Working copy cleaned up",
+    "cleanupFailed": "Cleanup failed: {{error}}",
+    "reset": "Reset to defaults",
+    "resetHint": "Restore the svn path, encoding, log size and gitignore filter to their defaults.",
+    "resetConfirm": "Reset all SVN settings to their defaults?",
+    "resetDone": "Settings reset to defaults",
+    "footer": "SVN settings are shared across every working copy in this app."
+  }
+}

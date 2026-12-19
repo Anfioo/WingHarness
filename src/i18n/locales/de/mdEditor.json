@@ -1,0 +1,186 @@
+{
+  "title": "Markdown-Editor",
+  "empty": {
+    "title": "Kein Dokument geöffnet",
+    "description": "Öffne eine Markdown-Datei oder beginne ein neues leeres Dokument.",
+    "open": "Datei öffnen",
+    "new": "Neues Dokument",
+    "recent": "Zuletzt geöffnet",
+    "recentEmpty": "Keine zuletzt geöffneten Dateien",
+    "recentFailed": "Zuletzt geöffnete Dateien konnten nicht geladen werden.",
+    "retry": "Erneut versuchen"
+  },
+  "tab": {
+    "untitled": "Unbenannt",
+    "close": "Schließen",
+    "closeNamed": "{{name}} schließen",
+    "listLabel": "Geöffnete Dokumente",
+    "unsavedSuffix": " (ungespeichert)",
+    "closeOthers": "Andere schließen",
+    "closeAll": "Alle schließen",
+    "unsavedTitle": "Ungespeicherte Änderungen"
+  },
+  "recent": {
+    "missing": "Fehlt",
+    "showPath": "Vollen Pfad für {{name}} anzeigen"
+  },
+  "dialog": {
+    "save": "Speichern",
+    "discard": "Verwerfen",
+    "cancel": "Abbrechen",
+    "saveAs": "Speichern unter…",
+    "overwrite": "Überschreiben",
+    "unsavedDescription": "„{{name}}“ hat ungespeicherte Änderungen.",
+    "conflictDescription": "„{{name}}“ wurde von einem anderen Programm geändert, seit es geöffnet wurde. Deine lokalen Änderungen sind noch im Editor. Speichere sie in eine neue Datei oder überschreibe die Datei auf der Festplatte."
+  },
+  "view": {
+    "read": "Lesen",
+    "source": "Quelltext",
+    "split": "Geteilt",
+    "outline": "Gliederung"
+  },
+  "toolbar": {
+    "bold": "Fett",
+    "italic": "Kursiv",
+    "strike": "Durchgestrichen",
+    "code": "Inline-Code",
+    "heading": "Überschrift",
+    "paragraph": "Absatz",
+    "quote": "Zitat",
+    "ul": "Aufzählung",
+    "ol": "Nummerierte Liste",
+    "task": "Aufgabenliste",
+    "codeBlock": "Codeblock",
+    "table": "Tabelle",
+    "hr": "Trennlinie",
+    "link": "Link",
+    "image": "Bild",
+    "inlineMath": "Inline-Formel",
+    "blockMath": "Anzeigeformel",
+    "mermaid": "Diagramm"
+  },
+  "context": {
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "cut": "Ausschneiden",
+    "copy": "Kopieren",
+    "paste": "Einfügen",
+    "selectAll": "Alles auswählen",
+    "find": "Suchen",
+    "format": "Formatieren",
+    "list": "Liste",
+    "insert": "Einfügen",
+    "copyAsHtml": "Als HTML kopieren"
+  },
+  "find": {
+    "placeholder": "Im Dokument suchen",
+    "replacePlaceholder": "Ersetzen durch",
+    "noResults": "Keine Ergebnisse",
+    "invalid": "Ungültiges Muster",
+    "caseSensitive": "Groß-/Kleinschreibung beachten",
+    "wholeWord": "Ganzes Wort",
+    "regexp": "Regulärer Ausdruck",
+    "previous": "Vorheriger Treffer",
+    "next": "Nächster Treffer",
+    "close": "Schließen",
+    "replace": "Ersetzen",
+    "replaceAll": "Alle ersetzen"
+  },
+  "status": {
+    "line": "Z. {{line}}",
+    "column": "Sp. {{column}}",
+    "words": "{{count}} Wörter",
+    "encoding": "Kodierung",
+    "eol": "Zeilenenden",
+    "details": "Dokumentdetails",
+    "saved": "Gespeichert",
+    "unsaved": "Ungespeicherte Änderungen",
+    "saving": "Wird gespeichert…"
+  },
+  "outline": {
+    "title": "Gliederung",
+    "empty": "Dieses Dokument hat noch keine Überschriften.",
+    "filterLevel": "Ebenen anzeigen",
+    "show": "Gliederung anzeigen",
+    "hide": "Gliederung ausblenden"
+  },
+  "export": {
+    "title": "Exportieren",
+    "fileName": "Dateiname",
+    "html": "HTML exportieren",
+    "image": "Langes Bild exportieren",
+    "pdf": "PDF exportieren",
+    "exporting": "Wird exportiert…",
+    "success": "Exportiert nach {{path}}",
+    "failed": "Export fehlgeschlagen: {{message}}",
+    "scaleReduced": "Das Dokument ist lang, daher wurde es auf {{scale}}× skaliert.",
+    "imageTooLarge": "Das Dokument ist zu lang für ein einzelnes Bild; exportiere es stattdessen als HTML.",
+    "imageRenderFailed": "Das lange Bild konnte nicht gerendert werden; exportiere das Dokument stattdessen als HTML.",
+    "pdfFallback": "Wähle im Druckdialog „Als PDF speichern“.",
+    "includeStyles": "Stile einschließen",
+    "includeTitle": "Titel einschließen",
+    "pageSize": "Seitengröße",
+    "margins": "Ränder"
+  },
+  "preview": {
+    "tooLarge": "Das Dokument ist zu groß, daher ist die Vorschau pausiert.",
+    "empty": "Noch nichts in der Vorschau.",
+    "imageMissing": "Bild nicht gefunden: {{src}}",
+    "linkUnsupported": "Nur http-/https-Links können im Browser geöffnet werden.",
+    "diagramError": "Diagramm konnte nicht gerendert werden: {{message}}",
+    "diagramTooLarge": "Dieses Diagramm ist zu groß zum Rendern.",
+    "diagramTooMany": "Zu viele Diagramme; die restlichen werden als Code angezeigt."
+  },
+  "settings": {
+    "title": "Markdown",
+    "loadFailed": "Die Einstellungen konnten nicht geladen werden.",
+    "saveFailed": "Die Einstellungen konnten nicht gespeichert werden.",
+    "retry": "Erneut versuchen",
+    "pending": "Diese Einstellungen werden noch umgesetzt.",
+    "appearance": {
+      "title": "Erscheinungsbild",
+      "fontFamily": "Textschriftart",
+      "fontFamilyHint": "Schriftart für Editor- und Vorschau-Text.",
+      "fontFamilyDefault": "App-Standard",
+      "fontPreview": "Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich.",
+      "fontSize": "Schriftgröße",
+      "lineHeight": "Zeilenhöhe",
+      "contentWidth": "Inhaltsbreite",
+      "codeFontFamily": "Code-Schriftart",
+      "codeFontFamilyHint": "Schriftart für Codeblöcke und Inline-Code.",
+      "codeFontFamilyDefault": "App-Standard"
+    },
+    "behavior": {
+      "title": "Bearbeiten",
+      "lineWrap": "Zeilen umbrechen",
+      "lineNumbers": "Zeilennummern anzeigen",
+      "tabSize": "Tab-Breite",
+      "autoSave": "Automatisch speichern",
+      "autoSaveInterval": "Intervall für automatisches Speichern (Sekunden)"
+    },
+    "view": {
+      "title": "Ansicht",
+      "defaultMode": "Standardansicht",
+      "splitRatio": "Teilungsverhältnis",
+      "outlineVisible": "Gliederung anzeigen",
+      "outlineWidth": "Breite der Gliederung"
+    },
+    "export": {
+      "title": "Export",
+      "includeStyles": "Stile in HTML einbetten",
+      "includeTitle": "Titel in HTML einschließen",
+      "imageScale": "Skalierung für langes Bild",
+      "includeOutline": "Gliederung in langes Bild einschließen",
+      "pdfPage": "PDF-Seitengröße",
+      "pdfMargin": "PDF-Rand (mm)"
+    }
+  },
+  "error": {
+    "notFound": "Datei nicht gefunden: {{path}}",
+    "notUtf8": "Die Datei ist weder gültiges UTF-8 noch gültiges GB18030.",
+    "binary": "Dies ist eine Binärdatei; sie kann nicht als Markdown geöffnet werden.",
+    "conflictExternalChange": "Die Datei wurde auf der Festplatte geändert, nachdem sie geöffnet wurde. Prüfe sie, bevor du speicherst.",
+    "unsupported": "Dieser Vorgang wird hier nicht unterstützt.",
+    "permissionDenied": "Auf die Datei kann aufgrund von Berechtigungen nicht zugegriffen werden."
+  }
+}

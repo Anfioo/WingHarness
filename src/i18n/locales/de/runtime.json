@@ -1,0 +1,56 @@
+{
+  "title": "Runtimes",
+  "description": "Lade die ausführbaren Dateien herunter und entpacke sie, die die Clash- und FRP-Funktionen ausführen. Die offiziellen Archive werden von diesem Projekt veröffentlicht.",
+  "clash": {
+    "title": "Clash-Runtime",
+    "description": "Der mihomo-Kern und seine Geo-Datenbanken."
+  },
+  "frp": {
+    "title": "FRP-Runtime",
+    "description": "Die offizielle frpc-Datei. Andere Builds können weiterhin aus einer Datei importiert werden."
+  },
+  "official": "Offiziell",
+  "status": {
+    "installed": "Installiert",
+    "missing": "Nicht installiert",
+    "checking": "Wird geprüft…",
+    "unknown": "Status unbekannt"
+  },
+  "version": "Version {{version}}",
+  "action": {
+    "official": "Offizielle Version installieren",
+    "reinstall": "Offizielle Version neu installieren",
+    "url": "Aus URL installieren",
+    "archive": "Aus Archiv installieren",
+    "openDir": "Ordner öffnen",
+    "refresh": "Aktualisieren"
+  },
+  "hint": {
+    "archive": "Unterstützt .7z- und .zip-Archive."
+  },
+  "dialog": {
+    "urlTitle": "Aus URL installieren",
+    "urlDescription": "Die URL muss ein .7z- oder .zip-Archiv liefern, dessen Stamm {{binary}} enthält.",
+    "urlLabel": "Archiv-URL",
+    "urlPlaceholder": "https://example.com/runtime.7z",
+    "install": "Herunterladen und installieren",
+    "cancel": "Abbrechen"
+  },
+  "progress": {
+    "download": "Wird heruntergeladen…",
+    "extract": "Wird entpackt…",
+    "write": "Dateien werden geschrieben…",
+    "bytes": "{{received}} / {{total}}",
+    "bytesUnknown": "{{received}} empfangen"
+  },
+  "messages": {
+    "installed": "Die {{name}} ist installiert."
+  },
+  "errors": {
+    "invalidUrl": "Gib eine http(s)-URL ein.",
+    "statusFailed": "Der Runtime-Status kann nicht gelesen werden: {{detail}}",
+    "installFailed": "Installation fehlgeschlagen: {{detail}}",
+    "binaryMissing": "Das Archiv enthält {{binary}} nicht im Stammverzeichnis."
+  },
+  "frpHint": "Dieser Eintrag kann nicht gelöscht werden. Er zeigt nur an, ob die offizielle frpc vorhanden ist."
+}

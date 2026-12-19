@@ -1,0 +1,1496 @@
+{
+  "tabs": {
+    "uninstall": "アンインストール",
+    "optimize": "最適化",
+    "analysis": "分析",
+    "duplicates": "重複ファイル",
+    "largeFiles": "大きいファイル"
+  },
+  "common": {
+    "title": "システムツール",
+    "openInNewWindow": "新しいウィンドウで開く",
+    "cancel": "キャンセル",
+    "refresh": "更新",
+    "loading": "読み込み中…",
+    "empty": "まだ表示する項目はありません。",
+    "notImplemented": "まだ実装されていません。",
+    "retry": "再試行",
+    "open": "開く",
+    "showInFileManager": "ファイルマネージャーで表示",
+    "deletePermanently": "完全に削除",
+    "toolsNav": "システムツールのセクション",
+    "deletePreview": {
+      "showAll": "{{count}} 件すべてを表示",
+      "showFewer": "表示を減らす",
+      "more": "他 {{count}} 件",
+      "kept": "保持",
+      "toDelete": "削除予定"
+    },
+    "deleteOutcome": {
+      "summary": "{{removed}} 件を削除、{{absent}} 件は既に存在せず、{{failed}} 件は失敗しました。",
+      "released": "{{bytes}} を解放しました。",
+      "refreshFailed": "削除後に一覧を更新できませんでした。現在のファイルを確認するには再スキャンしてください。",
+      "showFailed": "失敗した {{count}} 件を表示",
+      "hideFailed": "失敗した項目を隠す",
+      "rescan": "再スキャン",
+      "dismiss": "閉じる",
+      "reasons": {
+        "accessDenied": "アクセスが拒否されました。",
+        "resourceBusy": "項目が使用中またはロックされています。",
+        "itemChanged": "項目は一覧取得後に変更されました。",
+        "protected": "項目は保護されています。",
+        "notFound": "項目は既に存在しません。",
+        "other": "項目を削除できませんでした。"
+      }
+    }
+  },
+  "errors": {
+    "notImplemented": "この機能はまだ実装されていません。",
+    "permissionDenied": "権限がありません。",
+    "operationFailed": "操作に失敗しました。",
+    "invalidInput": "入力が無効です。",
+    "operationBusy": "別の操作が実行中です。",
+    "operationCancelled": "操作がキャンセルされました。",
+    "persistenceFailed": "結果を保存できませんでした。",
+    "taskJoinFailed": "操作を完了できませんでした。",
+    "unknown": "問題が発生しました。"
+  },
+  "optimize": {
+    "title": "最適化",
+    "subtitle": "速度、プライバシー、快適さに影響する Windows 設定を調整します。",
+    "scan": "設定をスキャン",
+    "rescan": "再スキャン",
+    "cancelScan": "スキャンをキャンセル",
+    "scanning": "システム設定を読み込み中…",
+    "empty": "システム設定が見つかりませんでした。",
+    "error": "設定のスキャンに失敗しました。",
+    "summary": {
+      "total": "{{count}} 件の設定",
+      "recommended": "推奨",
+      "optimized": "最適化済み",
+      "unavailable": "利用不可",
+      "selected": "{{count}} 件選択中"
+    },
+    "categories": {
+      "appearance": "外観",
+      "gaming": "ゲーム",
+      "performance": "パフォーマンス",
+      "privacy": "プライバシー",
+      "productivity": "生産性",
+      "storage": "ストレージ",
+      "other": "その他"
+    },
+    "items": {
+      "windows_explorer_show-file-extensions": {
+        "name": "ファイル拡張子を表示",
+        "description": "実際のファイルの種類を識別し、間違いを減らします"
+      },
+      "windows_explorer_show-hidden-files": {
+        "name": "隠しファイルを表示",
+        "description": "エクスプローラーで通常の隠し項目を表示します"
+      },
+      "windows_explorer_launch-this-pc": {
+        "name": "エクスプローラーを PC で開く",
+        "description": "ドライブと共通の場所から新しいウィンドウを開始します"
+      },
+      "windows_explorer_compact-mode": {
+        "name": "コンパクトなファイル間隔を使用",
+        "description": "同じエクスプローラーウィンドウにより多くのファイルを収めます"
+      },
+      "windows_explorer_show-full-path": {
+        "name": "タイトルバーにフルパスを表示",
+        "description": "現在のフォルダーの場所をより明確に識別します"
+      },
+      "windows_explorer_show-item-checkboxes": {
+        "name": "項目のチェックボックスを表示",
+        "description": "見やすいチェックボックスで複数ファイルを選択します"
+      },
+      "windows_explorer_hide-recent-files": {
+        "name": "最近のファイルを隠す",
+        "description": "エクスプローラーのホームに最近開いたファイルを表示しません"
+      },
+      "windows_explorer_hide-frequent-folders": {
+        "name": "よく使うフォルダーを隠す",
+        "description": "エクスプローラーのホームによく訪問するフォルダーを表示しません"
+      },
+      "windows_taskbar_show-seconds": {
+        "name": "タスクバーの時計に秒を表示",
+        "description": "システム時計に秒を追加します"
+      },
+      "windows_taskbar_hide-task-view": {
+        "name": "タスクビューボタンを隠す",
+        "description": "使用しないかもしれないタスクバーボタンを削除します"
+      },
+      "windows_taskbar_hide-widgets": {
+        "name": "Windows ウィジェットをオフにする",
+        "description": "タスクバーのエントリを削除し、ウィジェットボードが開かないようにします"
+      },
+      "windows_taskbar_disable-widgets-board": {
+        "name": "Windows ウィジェットをオフにする",
+        "description": "新しい Windows 11 ビルドでエントリを削除し、ウィジェットボードを無効にします"
+      },
+      "windows_taskbar_enable-end-task": {
+        "name": "タスクバーからのタスク終了を許可",
+        "description": "アプリアイコンのコンテキストメニューから直接プロセスを終了します"
+      },
+      "windows_taskbar_hide-search": {
+        "name": "タスクバーの検索を隠す",
+        "description": "スタートメニューの検索は利用可能なまま、タスクバーのスペースを空けます"
+      },
+      "windows_taskbar_align-left": {
+        "name": "タスクバーのアイコンを左揃え",
+        "description": "スタートとアプリケーションのアイコンを左に移動します"
+      },
+      "windows_taskbar_disable-animations": {
+        "name": "タスクバーのアニメーションをオフにする",
+        "description": "タスクバーの遷移を減らしてフィードバックをより即時にします"
+      },
+      "windows_desktop_prefer-performance-effects": {
+        "name": "Windows の視覚効果を減らす",
+        "description": "一部のアニメーションと透明効果をオフにして描画の負荷を減らします"
+      },
+      "windows_personalization_dark-apps": {
+        "name": "アプリにダークモードを使用",
+        "description": "対応アプリケーションで暗いサーフェスを使用します"
+      },
+      "windows_personalization_dark-system": {
+        "name": "Windows にダークモードを使用",
+        "description": "暗いタスクバーとシステムインターフェースを使用します"
+      },
+      "windows_gaming_enable-game-mode": {
+        "name": "ゲームモードを有効にする",
+        "description": "ゲーム実行中にシステムリソースを優先します"
+      },
+      "windows_gaming_disable-capture": {
+        "name": "バックグラウンドのゲームキャプチャをオフにする",
+        "description": "録画が不要なときのキャプチャ負荷を減らします"
+      },
+      "windows_gaming_optimize-windowed-games": {
+        "name": "ウィンドウモードのゲームを最適化",
+        "description": "対応ゲームで低遅延の表示モードを有効にします"
+      },
+      "windows_performance_disable-background-store-apps": {
+        "name": "バックグラウンドの Store アプリを制限",
+        "description": "使用していない Store アプリの CPU とメモリ使用量を減らします"
+      },
+      "windows_privacy_disable-advertising-id": {
+        "name": "広告 ID をオフにする",
+        "description": "アプリが個人化広告用の ID を使用するのを防ぎます"
+      },
+      "windows_privacy_disable-tailored-experiences": {
+        "name": "診断データの個人化をオフにする",
+        "description": "診断データを個人化されたヒントや推奨に使用しません"
+      },
+      "windows_privacy_disable-activity-publishing": {
+        "name": "他のデバイスとのアクティビティ共有を停止",
+        "description": "このユーザーのアクティビティ履歴を他のデバイスに公開しません"
+      },
+      "windows_privacy_disable-activity-upload": {
+        "name": "アクティビティ履歴のアップロードを停止",
+        "description": "このユーザーのアクティビティ履歴をクラウドにアップロードしません"
+      },
+      "windows_content_disable-silent-app-installs": {
+        "name": "推奨アプリの自動インストールをブロック",
+        "description": "Windows が現在のユーザー向けに推奨アプリをバックグラウンドで追加するのを防ぎます"
+      },
+      "windows_content_disable-suggestions": {
+        "name": "システムの提案をオフにする",
+        "description": "スタートや Windows のプロモーション提案を減らします"
+      },
+      "windows_content_disable-lock-screen-tips": {
+        "name": "ロック画面のヒントをオフにする",
+        "description": "ロック画面のヒントや推奨を減らします"
+      },
+      "windows_content_disable-welcome-experience": {
+        "name": "更新後のウェルカム体験をオフにする",
+        "description": "更新やサインイン後の機能紹介ページをスキップします"
+      },
+      "windows_content_disable-usage-tips": {
+        "name": "使用方法のヒントをオフにする",
+        "description": "Windows 使用中に表示されるヒントや推奨を減らします"
+      },
+      "windows_content_disable-notification-suggestions": {
+        "name": "通知の提案をオフにする",
+        "description": "通知センターにシステムの推奨を表示しません"
+      },
+      "windows_content_disable-device-setup-suggestions": {
+        "name": "デバイスセットアップの提案をオフにする",
+        "description": "セットアップ完了や追加サービスの有効化を促すプロンプトを停止します"
+      },
+      "windows_search_disable-web-suggestions": {
+        "name": "スタートの Web 提案をオフにする",
+        "description": "スタートメニューの検索結果と提案を減らします"
+      },
+      "windows_storage_enable-storage-sense": {
+        "name": "記憶域センサーを有効にする",
+        "description": "Windows が一時ファイルを自動削除して容量を解放できるようにします"
+      },
+      "windows_desktop_reduce-menu-delay": {
+        "name": "メニューの表示遅延を短縮",
+        "description": "ポインターをホバーした後にサブメニューをより早く開きます"
+      },
+      "windows_explorer_enable-auto-suggest": {
+        "name": "パスとコマンドの候補を有効にする",
+        "description": "エクスプローラーのアドレスバーとファイル名を指定して実行で一致する候補を表示します"
+      },
+      "windows_explorer_disable-aero-shake": {
+        "name": "ウィンドウを揺らして最小化する機能をオフにする",
+        "description": "ウィンドウをドラッグ中に他のウィンドウを誤って最小化するのを防ぎます"
+      },
+      "windows_explorer_show-operation-details": {
+        "name": "ファイル操作の詳細を展開",
+        "description": "コピーや移動時に速度と残り時間を表示します"
+      },
+      "windows_explorer_hide-sync-notifications": {
+        "name": "エクスプローラーの同期プロモーションをオフにする",
+        "description": "エクスプローラーでクラウドサービスの推奨を隠します"
+      },
+      "windows_explorer_classic-context-menu": {
+        "name": "クラシックコンテキストメニューを使用",
+        "description": "Windows 11 で完全なコンテキストメニューを直接表示します"
+      },
+      "windows_explorer_remove-cast-to-device": {
+        "name": "デバイスにキャストを削除",
+        "description": "ファイルのコンテキストメニューからレガシーなメディアキャスト項目を隠します"
+      },
+      "windows_taskbar_show-all-tray-icons": {
+        "name": "すべてのトレイアイコンを表示",
+        "description": "通知領域にアプリアイコンを常に表示します"
+      },
+      "windows_taskbar_hide-weather": {
+        "name": "タスクバーの天気を隠す",
+        "description": "Windows 10 の天気とニュースのエントリを削除します"
+      },
+      "windows_taskbar_hide-search-policy": {
+        "name": "タスクバーの検索を隠す",
+        "description": "Windows 11 24H2 以降でタスクバーの検索エントリを隠します"
+      },
+      "windows_taskbar_hide-chat": {
+        "name": "タスクバーのチャットボタンを隠す",
+        "description": "未使用のチャットや会議のショートカットを削除します"
+      },
+      "windows_taskbar_hide-copilot": {
+        "name": "タスクバーの Copilot を隠す",
+        "description": "タスクバーから Copilot エントリを削除します"
+      },
+      "windows_windowing_disable-snap-assist": {
+        "name": "スナップ アシストの候補をオフにする",
+        "description": "ウィンドウのドラッグやホバー時にスナップレイアウトを表示しません"
+      },
+      "windows_gaming_disable-game-dvr": {
+        "name": "Game DVR をオフにする",
+        "description": "録画が不要なときのバックグラウンドキャプチャ活動を減らします"
+      },
+      "windows_privacy_disable-input-personalization": {
+        "name": "入力の個人化をオフにする",
+        "description": "入力内容を個人化された入力の学習に使用しません"
+      },
+      "windows_privacy_disable-ink-personalization": {
+        "name": "手書きの個人化をオフにする",
+        "description": "手書きを個人化された認識の学習に使用しません"
+      },
+      "windows_privacy_disable-feedback-requests": {
+        "name": "Windows のフィードバック依頼を減らす",
+        "description": "Windows が表示するエクスペリエンス調査やフィードバック依頼を減らします"
+      },
+      "windows_privacy_disable-nearby-sharing": {
+        "name": "近くの共有をオフにする",
+        "description": "不要なときに近隣の検出と共有を無効にします"
+      },
+      "windows_privacy_disable-cross-device-experiences": {
+        "name": "クロスデバイス体験をオフにする",
+        "description": "アプリが他のデバイスでアクティビティを続行するのを防ぎます"
+      },
+      "windows_privacy_disable-language-list-sharing": {
+        "name": "言語リストの共有を停止",
+        "description": "優先言語を個人化のために Web サイトへ送信しません"
+      },
+      "windows_clipboard_disable-history": {
+        "name": "クリップボード履歴をオフにする",
+        "description": "Windows に複数のコピー項目を保持しません"
+      },
+      "windows_content_disable-spotlight": {
+        "name": "ロック画面の Windows スポットライトをオフにする",
+        "description": "ロック画面で推奨画像とコンテンツの切り替えを停止します"
+      },
+      "windows_content_disable-phone-link-suggestions": {
+        "name": "Phone Link の提案をオフにする",
+        "description": "スマートフォンを Windows に接続するよう促す表示を減らします"
+      },
+      "windows_content_disable-service-suggestions": {
+        "name": "Microsoft サービス提案をオフにする",
+        "description": "Microsoft サービスを宣伝するシステム通知を非表示にします"
+      },
+      "windows_content_disable-preinstalled-app-suggestions": {
+        "name": "プリインストールアプリの提案をオフにする",
+        "description": "現在のユーザー向けに用意された推奨アプリを減らします"
+      },
+      "windows_edge_disable-sidebar": {
+        "name": "Edge サイドバーをオフにする",
+        "description": "Microsoft Edge のサイドバーと Discover エントリを非表示にします"
+      },
+      "windows_edge_disable-personalization": {
+        "name": "Edge のパーソナライズをオフにする",
+        "description": "閲覧データを Microsoft サービスのパーソナライズに使用させません"
+      },
+      "windows_edge_disable-recommendations": {
+        "name": "Edge のレコメンデーションをオフにする",
+        "description": "Edge の機能プロモーションと推奨エクスペリエンスを減らします"
+      },
+      "windows_edge_disable-web-widget": {
+        "name": "Edge の Web ウィジェットをオフにする",
+        "description": "Edge がデスクトップにニュースや検索ウィジェットを提供するのを防ぎます"
+      },
+      "windows_office_disable-optional-telemetry": {
+        "name": "Office の任意診断をオフにする",
+        "description": "Microsoft 365 アプリから任意のクライアント診断データを送信しません"
+      },
+      "windows_firefox_disable-telemetry": {
+        "name": "Firefox のテレメトリーをオフにする",
+        "description": "Firefox がテレメトリーをアップロードしローカルアーカイブを保持するのを防ぎます"
+      },
+      "windows_ai_disable-recall-snapshots": {
+        "name": "Recall スナップショットをオフにする",
+        "description": "Recall が画面操作の記録を保存・分析するのを防ぎます"
+      },
+      "windows_ai_disable-copilot": {
+        "name": "Windows Copilot をオフにする",
+        "description": "使用しない場合はシステムの Copilot エントリを無効にします"
+      },
+      "windows_typing_disable-autocorrect": {
+        "name": "入力の自動修正をオフにする",
+        "description": "Windows が入力した単語を自動的に変更するのを防ぎます"
+      },
+      "windows_typing_disable-spellcheck": {
+        "name": "入力のスペルチェックをオフにする",
+        "description": "Windows の入力欄でスペルミスをマークしません"
+      },
+      "windows_typing_disable-text-prediction": {
+        "name": "テキスト予測をオフにする",
+        "description": "入力中に予測テキストの候補を表示しません"
+      },
+      "windows_typing_disable-double-space-period": {
+        "name": "スペース2回でのピリオド入力をオフにする",
+        "description": "Space を2回押してもピリオドを挿入しません"
+      },
+      "windows_accessibility_disable-sticky-keys-shortcut": {
+        "name": "固定キーのショートカットをオフにする",
+        "description": "Shift を連続して押しても固定キーが開かないようにします"
+      },
+      "windows_accessibility_disable-filter-keys-shortcut": {
+        "name": "フィルターキーのショートカットをオフにする",
+        "description": "Shift を長押ししてもフィルターキーが有効にならないようにします"
+      },
+      "windows_accessibility_disable-toggle-keys-shortcut": {
+        "name": "トグルキーのショートカットをオフにする",
+        "description": "Num Lock を長押ししてもトグルキーが有効にならないようにします"
+      },
+      "windows_desktop_reduce-hover-delay": {
+        "name": "ポインターのホバー遅延を短縮",
+        "description": "ポインターのホバーを使うシステムコントロールの反応を速くします"
+      },
+      "windows_performance_reduce-crash-dump": {
+        "name": "クラッシュダンプを小さくする",
+        "description": "診断情報の詳細は減りますが、ミニダンプでディスク容量を節約します"
+      },
+      "windows_privacy_disable-remote-assistance": {
+        "name": "リモートアシスタンスをオフにする",
+        "description": "他人が Windows リモートアシスタンスで接続するのを防ぎます"
+      },
+      "windows_performance_reduce-service-shutdown-timeout": {
+        "name": "シャットダウン時のサービス待機時間を短縮",
+        "description": "シャットダウン時にバックグラウンドサービスを待つ時間を短くします。応答しないサービスは早めに終了される場合があります"
+      },
+      "windows_performance_disable-network-throttling": {
+        "name": "マルチメディアのネットワーク帯域制限を解除",
+        "description": "マルチメディアのネットワーク通信に対する Windows の制限を緩和します。結果はネットワークやアプリによって異なります"
+      },
+      "windows_performance_remove-reserved-bandwidth": {
+        "name": "QoS 予約帯域幅をゼロに設定",
+        "description": "QoS を使用するシステムまたはアプリの通信にのみ影響し、通常はインターネット速度の向上にはつながりません"
+      },
+      "windows_performance_multimedia-responsiveness": {
+        "name": "ゲームとマルチメディアの優先度を上げる",
+        "description": "バックグラウンドタスクに割り当てる CPU 時間を減らします。他のバックグラウンド処理に影響する場合があります"
+      },
+      "windows_performance_multimedia-no-lazy-mode": {
+        "name": "マルチメディアタスクをより積極的にスケジュール",
+        "description": "マルチメディアタスクの遅延スケジュールを減らします。CPU 使用量と消費電力が増える場合があります"
+      },
+      "windows_performance_multimedia-always-on": {
+        "name": "マルチメディアスケジューラーを常に有効にする",
+        "description": "マルチメディアタスクのスケジュールを常に有効にします。アイドル時のリソース使用量が増える場合があります"
+      },
+      "windows_gaming_enable-hardware-gpu-scheduling": {
+        "name": "ハードウェアアクセラレーション GPU スケジューリングを有効にする",
+        "description": "スケジューリングの多くを GPU に移します。結果はグラフィックスドライバーに依存し、再起動が必要です"
+      },
+      "windows_compatibility_disable-camera-frame-server": {
+        "name": "従来のカメラ互換モードを使用",
+        "description": "一部の古いカメラアプリのプレビューを修正できる場合がありますが、複数アプリの同時カメラアクセスに影響する場合があります"
+      },
+      "windows_services_print-spooler-manual": {
+        "name": "印刷サービスを手動起動に設定",
+        "description": "サービスが常時実行されないようにします。印刷や仮想プリンターの使用前に開始が必要な場合があります"
+      },
+      "windows_services_disable-sysmain": {
+        "name": "SysMain の先読みを無効にする",
+        "description": "バックグラウンドの先読みとディスクアクセスを減らしますが、アプリのコールド起動が遅くなる場合があります"
+      },
+      "windows_services_disable-compatibility-assistant": {
+        "name": "プログラム互換性アシスタントを無効にする",
+        "description": "古いアプリに対する互換性の検出とプロンプトを停止します"
+      },
+      "windows_services_disable-search-indexing": {
+        "name": "Windows Search のインデックス作成を無効にする",
+        "description": "バックグラウンドのインデックス作成を減らしますが、ファイルとメールの検索が非常に遅くなります"
+      },
+      "windows_services_disable-diagnostic-tracking": {
+        "name": "診断追跡を無効にする",
+        "description": "Windows の診断データ収集と一部のトラブルシューティング機能を減らします"
+      },
+      "windows_services_disable-error-reporting": {
+        "name": "Windows エラー報告を無効にする",
+        "description": "クラッシュレポートの収集と送信を停止し、利用可能な診断情報を減らします"
+      },
+      "windows_services_disable-sensors": {
+        "name": "センサーサービスを無効にする",
+        "description": "位置情報と向きセンサーをオフにします。コンバーチブルデバイスの機能に影響する場合があります"
+      },
+      "windows_services_disable-insider": {
+        "name": "Windows Insider サービスを無効にする",
+        "description": "プレビュービルドを使用しない場合は Insider サポートをオフにします"
+      },
+      "windows_services_disable-xbox-auth": {
+        "name": "Xbox Live 認証を無効にする",
+        "description": "Xbox のバックグラウンドサービスを減らします。Game Pass と Xbox サインインが機能しなくなる場合があります"
+      },
+      "windows_services_disable-fax": {
+        "name": "FAX サービスを無効にする",
+        "description": "Windows FAX を使用しない場合はサービスが開始されないようにします"
+      },
+      "windows_services_disable-media-player-sharing": {
+        "name": "メディアプレイヤーの共有を無効にする",
+        "description": "ローカルネットワークのメディア共有を使用しない場合はバックグラウンドサービスを停止します"
+      },
+      "windows_security_disable-system-restore": {
+        "name": "システムの復元を無効にする",
+        "description": "新しい復元ポイントを作成しません。障害後にシステムの復元を使用できなくなります"
+      },
+      "windows_security_disable-defender": {
+        "name": "Microsoft Defender のウイルス対策ポリシーを無効にする",
+        "description": "マルウェア対策が大幅に弱くなります。別のセキュリティソリューションがある場合にのみ選択してください"
+      },
+      "windows_security_disable-smartscreen": {
+        "name": "Windows SmartScreen を無効にする",
+        "description": "不明なアプリとダウンロードの評判チェックを停止し、悪意あるファイルへの保護を弱めます"
+      },
+      "windows_network_disable-smb1": {
+        "name": "SMB 1.0 を無効にする",
+        "description": "旧式の共有プロトコルをオフにします。古い NAS デバイスが接続できなくなる場合があります"
+      },
+      "windows_network_disable-smb2": {
+        "name": "SMB 2/3 を無効にする",
+        "description": "現代の Windows のファイル共有とプリンター共有が壊れます。SMB が不要な場合のみ使用してください"
+      },
+      "windows_security_disable-vbs": {
+        "name": "仮想化ベースのセキュリティを無効にする",
+        "description": "一部のゲーム性能が向上する場合がありますが、認証情報とカーネルの分離が弱まります"
+      },
+      "windows_storage_disable-ntfs-last-access": {
+        "name": "NTFS の最終アクセス更新を無効にする",
+        "description": "メタデータの書き込みを減らします。アクセス時刻に依存するソフトウェアに影響する場合があります"
+      },
+      "windows_update_notify-before-download": {
+        "name": "Windows 更新のダウンロード前に通知",
+        "description": "ダウンロード前に操作を求めます。セキュリティ更新は手動で処理する必要があります"
+      },
+      "windows_update_disable-peer-sharing": {
+        "name": "デバイス間の更新共有をオフにする",
+        "description": "他の PC と Windows 更新をやり取りせずに更新サーバーからダウンロードします"
+      },
+      "windows_update_disable-preview-builds": {
+        "name": "Windows プレビュービルドをオフにする",
+        "description": "Insider ビルドを受け取らず、公開リリースチャネルに留まります"
+      },
+      "windows_update_prevent-restart-when-logged-on": {
+        "name": "サインイン中は自動再起動しない",
+        "description": "ユーザーのサインイン中に予定された更新が PC を再起動するのを防ぎます"
+      },
+      "windows_update_disable-automatic-updates": {
+        "name": "Windows の自動更新をオフにする",
+        "description": "手動で確認したときのみ更新を取得します。重要なセキュリティ修正が遅れる場合があります"
+      },
+      "windows_privacy_limit-diagnostic-data": {
+        "name": "Windows 診断データを制限",
+        "description": "セキュリティ、更新、信頼性に必要な診断データのみ送信します"
+      },
+      "windows_update_exclude-driver-updates": {
+        "name": "Windows Update からドライバーを除外",
+        "description": "ドライバーの自動置換を防ぎ、手動で管理します"
+      },
+      "windows_update_disable-store-auto-updates": {
+        "name": "Microsoft Store の自動更新を無効にする",
+        "description": "アプリの更新とセキュリティ修正の手動インストールを必須にします"
+      },
+      "windows_cloud_disable-onedrive-sync": {
+        "name": "OneDrive ファイル同期ポリシーを無効にする",
+        "description": "クライアントをアンインストールしたり既存ファイルを削除したりせずに OneDrive 同期をブロックします"
+      },
+      "windows_search_disable-cortana-policy": {
+        "name": "Cortana ポリシーを無効にする",
+        "description": "Cortana を無効にします。古い Windows バージョンの一部の検索機能に影響する場合があります"
+      },
+      "windows_input_disable-windows-ink": {
+        "name": "Windows Ink ワークスペースを無効にする",
+        "description": "ペン機能を減らします。スタイラスや手書きのユーザーにはお勧めしません"
+      },
+      "windows_clipboard_disable-cross-device-policy": {
+        "name": "クロスデバイス クリップボード ポリシーを無効にする",
+        "description": "Microsoft アカウントのデバイス間でクリップボード内容が同期されるのを防ぎます"
+      },
+      "windows_filesystem_enable-long-paths": {
+        "name": "Win32 の長いパスを有効にする",
+        "description": "対応アプリケーションが 260 文字を超えるパスにアクセスできるようにします"
+      },
+      "windows_setup_bypass-hardware-checks": {
+        "name": "Windows 11 のハードウェアチェックの回避を許可",
+        "description": "未対応の CPU や TPM ハードウェアでのアップグレードを許可します。公式サポートを失う可能性があります"
+      },
+      "windows_time_use-utc-hardware-clock": {
+        "name": "ハードウェア時計に UTC を使用",
+        "description": "Windows と Linux のデュアルブートに便利です。Windows 専用システムでは通常不要です"
+      },
+      "windows_power_disable-modern-standby": {
+        "name": "Modern Standby を無効にする",
+        "description": "レガシーなスリープを使用しようとします。非対応デバイスでは正しくスリープしない場合があります"
+      },
+      "windows_power_disable-hibernation": {
+        "name": "休止状態を無効にする",
+        "description": "休止状態に関連するディスク使用を減らしますが、休止状態と高速スタートアップが利用できなくなる場合があります"
+      },
+      "windows_recovery_enable-registry-backups": {
+        "name": "定期的なレジストリ バックアップを有効にする",
+        "description": "Windows が少量のシステムドライブ容量を使ってレジストリ バックアップを作成できるようにします"
+      },
+      "windows_login_enable-verbose-status": {
+        "name": "詳細なサインイン状態を表示",
+        "description": "サインインやシャットダウン中のシステム手順を表示して遅延の診断に役立てます"
+      },
+      "windows_explorer_show-status-bar": {
+        "name": "エクスプローラーのステータスバーを表示",
+        "description": "下部に項目数と選択したファイルの情報を表示します"
+      },
+      "windows_explorer_separate-process": {
+        "name": "フォルダーウィンドウを別プロセスで実行",
+        "description": "わずかなメモリ消費で 1 つのウィンドウのクラッシュの影響を限定します"
+      },
+      "windows_explorer_restore-folders-at-login": {
+        "name": "サインイン後にフォルダーウィンドウを復元",
+        "description": "サインアウト前に開いていたエクスプローラーのウィンドウを再度開きます"
+      },
+      "windows_explorer_disable-sharing-wizard": {
+        "name": "詳細な共有設定を使用",
+        "description": "簡易共有ウィザードをオフにし、詳細なアクセス許可で共有を管理します"
+      },
+      "windows_taskbar_hide-badges": {
+        "name": "タスクバーのアプリバッジを隠す",
+        "description": "アプリアイコンに未読数や通知マークを表示しません"
+      },
+      "windows_taskbar_disable-flashing": {
+        "name": "タスクバーの点滅をオフにする",
+        "description": "アプリが注意を求めたときにタスクバーのアイコンを点滅させません"
+      },
+      "windows_taskbar_hide-window-sharing": {
+        "name": "タスクバーのウィンドウ共有を隠す",
+        "description": "通話中にタスクバーから直接ウィンドウを共有する機能を提供しません"
+      },
+      "windows_taskbar_show-desktop-corner": {
+        "name": "タスクバーの「デスクトップを表示」コーナーを有効にする",
+        "description": "タスクバー右端のコーナーをクリックするとすぐにデスクトップを表示します"
+      },
+      "windows_personalization_disable-transparency": {
+        "name": "透明効果をオフにする",
+        "description": "スタート、タスクバー、システムサーフェスの半透明描画を減らします"
+      },
+      "windows_search_disable-highlights": {
+        "name": "検索ハイライトをオフにする",
+        "description": "Windows Search からトレンドコンテンツと提案を削除します"
+      },
+      "windows_start_disable-recommendations": {
+        "name": "スタートメニューの推奨をオフにする",
+        "description": "スタートのヒント、ショートカット、アプリの提案を減らします"
+      },
+      "windows_start_disable-account-notifications": {
+        "name": "スタートのアカウント通知をオフにする",
+        "description": "スタートから Microsoft アカウントと同期の提案を隠します"
+      },
+      "windows_explorer_confirm-file-delete": {
+        "name": "ファイル削除前に確認",
+        "description": "ファイルを削除したりごみ箱に移動したりする前に確認を表示します"
+      },
+      "windows_explorer_use-manual-default-printer": {
+        "name": "選択した既定のプリンターを維持",
+        "description": "最近使用したプリンターに基づいて Windows が変更するのを停止します"
+      },
+      "windows_taskbar_show-on-all-displays": {
+        "name": "すべてのディスプレイにタスクバーを表示",
+        "description": "マルチディスプレイ構成のすべての画面でタスクバーを利用可能にします"
+      },
+      "windows_gaming_disable-game-bar-controller": {
+        "name": "コントローラーからゲームバーを開かない",
+        "description": "コントローラーのボタンで誤ってゲームバーが開くのを防ぎます"
+      },
+      "windows_gaming_disable-game-bar-tips": {
+        "name": "ゲームバーのヒントをオフにする",
+        "description": "ゲームバーの機能や録画の提案を隠します"
+      },
+      "windows_gaming_disable-dynamic-lighting": {
+        "name": "Windows ダイナミック ライティングをオフにする",
+        "description": "RGB が不要なときのライティング制御とバックグラウンド活動を減らします"
+      },
+      "windows_gaming_disable-app-lighting-control": {
+        "name": "アプリによるダイナミック ライティング制御を停止",
+        "description": "前面のアプリがデバイスのライティングを引き継ぐのを防ぎます"
+      },
+      "windows_start_hide-recently-added-apps": {
+        "name": "最近追加されたアプリを隠す",
+        "description": "新しくインストールしたアプリをスタートで強調しません"
+      },
+      "windows_start_hide-most-used-apps": {
+        "name": "よく使うアプリを隠す",
+        "description": "スタートでアプリの使用傾向を露出しません"
+      },
+      "windows_start_hide-recent-items": {
+        "name": "最近開いた項目を隠す",
+        "description": "スタートやジャンプリストに最近のファイルを表示しません"
+      },
+      "windows_edge_limit-diagnostic-data": {
+        "name": "Edge に必要な診断データのみ送信",
+        "description": "オプションのブラウザー使用状況と Web サイト診断データを送信しません"
+      },
+      "windows_security_disable-autorun": {
+        "name": "すべてのドライブで自動実行をオフにする",
+        "description": "メディアが挿入されたときにプログラムが自動実行されるのを防ぎます"
+      },
+      "windows_network_disable-llmnr": {
+        "name": "LLMNR のローカル名前解決をオフにする",
+        "description": "ローカルのマルチキャスト名前解決を無効にし、なりすましや資格情報露出のリスクを減らします"
+      },
+      "windows_update_enable-microsoft-product-updates": {
+        "name": "他の Microsoft 製品を更新",
+        "description": "Windows Update 経由で Office やその他の製品の更新を取得します"
+      },
+      "windows_update_enable-restart-notifications": {
+        "name": "更新に再起動が必要なときに通知",
+        "description": "更新完了に再起動が必要なときに明確なリマインダーを表示します"
+      },
+      "windows_explorer_remove-shortcut-suffix": {
+        "name": "新しいショートカット名に「ショートカット」を付けない",
+        "description": "現在のユーザーがエクスプローラーで作成する新しいショートカットに適用されます。既存の名前は変わりません。元の設定は復元できます。適用するにはサインアウトして再サインインするか再起動してください"
+      },
+      "windows_explorer_hide-shortcut-arrows": {
+        "name": "ショートカットの矢印を隠す",
+        "description": "デスクトップとエクスプローラーでショートカットの矢印を隠します。復元するオプションもあります。管理者の承認が必要で、すべてのユーザーに影響し、Windows の再起動後に有効になります。別のツールが矢印を設定している場合は利用できません"
+      }
+    },
+    "status": {
+      "recommended": "最適化可能",
+      "optimized": "最適化済み",
+      "unavailable": "利用不可",
+      "unknown": "不明"
+    },
+    "risk": {
+      "standard": "標準",
+      "caution": "注意",
+      "high": "高リスク"
+    },
+    "kind": {
+      "oneClick": "ワンクリック",
+      "custom": "カスタム"
+    },
+    "badges": {
+      "requiresRestart": "再起動が必要",
+      "requiresElevation": "管理者権限が必要",
+      "restoreAvailable": "復元可能"
+    },
+    "actions": {
+      "optimize": "最適化",
+      "restore": "デフォルトに戻す",
+      "details": "詳細",
+      "selectAll": "すべて選択",
+      "clear": "選択をクリア",
+      "apply": "変更を確認"
+    },
+    "categorySummary": "{{total}} 件中 {{optimized}} 件最適化済み",
+    "queue": {
+      "title": "保留中の変更",
+      "empty": "保留中の変更はありません。",
+      "count": "{{count}} 件"
+    },
+    "plan": {
+      "title": "最適化を確認",
+      "description": "{{count}} 件の設定が変更されます。",
+      "confirm": "適用",
+      "cancel": "キャンセル",
+      "requiresRestart": "一部の変更には再起動が必要です。",
+      "requiresElevation": "Windows が管理者の承認を求めます。",
+      "skipped": "{{count}} 件スキップ",
+      "applying": "変更を適用中…",
+      "applyingDescription": "変更が完了するまでこのウィンドウを開いたままにしてください。",
+      "recoveryTitle": "復元を確認 ({{count}})",
+      "recoveryDescription": "下の設定は前回の変更前に記録された値に復元されます。",
+      "recoveryConfirm": "一覧の設定を復元",
+      "recoveryPreparingDescription": "前回の変更前に記録された設定を読み込み中。",
+      "recovering": "復元中…",
+      "recoveringDescription": "復元が完了するまでこのウィンドウを開いたままにしてください。",
+      "recordedTarget": "記録された値"
+    },
+    "skipReasons": {
+      "alreadyOptimized": "既に最適化されています。",
+      "alreadyDefault": "既にデフォルト値です。",
+      "catalogExpired": "スキャン結果が古くなっています。再スキャンしてください。",
+      "settingChanged": "スキャン後に設定が変更されました。",
+      "settingMissing": "設定はもう利用できません。",
+      "stateUnavailable": "現在の値を読み込めませんでした。",
+      "unsupported": "この設定はここでは変更できません。"
+    },
+    "riskDialog": {
+      "title": "高リスクの設定を適用しますか？",
+      "description": "この設定はシステムの動作に影響する可能性があります。変更内容を理解している場合のみ続行してください。",
+      "confirm": "続行",
+      "cancel": "キャンセル"
+    },
+    "result": {
+      "title": "最適化が完了しました",
+      "changed": "{{count}} 件変更",
+      "restored": "{{count}} 件復元",
+      "failed": "{{count}} 件失敗",
+      "restartRequired": "完了するには Windows を再起動してください。",
+      "recoveryAvailable": "以前の値を復元できます。",
+      "recoveryTitle": "復元が完了しました",
+      "recoveryDescription": "下の復元された設定と失敗した設定を確認してください。"
+    },
+    "failureReasons": {
+      "settingChanged": "設定が変更されました。",
+      "permissionDenied": "権限が拒否されました。",
+      "unsupported": "サポートされていない設定です。",
+      "verificationFailed": "変更を検証できませんでした。",
+      "platformFailure": "Windows が失敗を報告しました。",
+      "userCancelled": "管理者の承認がキャンセルされました。"
+    },
+    "rollback": {
+      "title": "復元",
+      "description": "前回の変更前に記録された値を確認してから復元します。",
+      "restore": "以前の値を復元",
+      "restoring": "復元中…",
+      "restored": "以前の値を復元しました。",
+      "failed": "以前の値を復元できませんでした。",
+      "unavailable": "復元できる記録済みの値はありません。",
+      "review": "復元可能な項目を確認",
+      "preparing": "準備中…"
+    },
+    "toast": {
+      "scanFailed": "システム設定をスキャンできませんでした。",
+      "scanCancelled": "スキャンをキャンセルしました。",
+      "planFailed": "変更を準備できませんでした。",
+      "applied": "システム設定を更新しました。",
+      "applyFailed": "システム設定を更新できませんでした。",
+      "rollbackApplied": "以前の値を復元しました。",
+      "rollbackFailed": "以前の値を復元できませんでした。"
+    },
+    "detail": {
+      "title": "システム設定",
+      "settingId": "設定 ID",
+      "category": "カテゴリ",
+      "risk": "リスク",
+      "status": "状態",
+      "recommended": "推奨",
+      "requiresRestart": "再起動が必要",
+      "close": "閉じる",
+      "yes": "はい",
+      "no": "いいえ"
+    }
+  },
+  "uninstall": {
+    "actions": {
+      "scan": "インストール済みアプリをスキャン",
+      "rescan": "再スキャン",
+      "scanning": "スキャン中…",
+      "cancel": "キャンセル",
+      "openWindowsApps": "Windows のインストール済みアプリを開く",
+      "clearFilters": "絞り込みをクリア",
+      "clearSelection": "選択をクリア",
+      "uninstall": "アンインストール",
+      "preview": "プレビュー",
+      "cancelExecution": "アンインストールをキャンセル",
+      "done": "完了",
+      "selectApplication": "{{name}} を選択",
+      "viewDetails": "{{name}} の詳細を表示",
+      "close": "閉じる"
+    },
+    "columns": {
+      "name": "アプリケーション",
+      "version": "v{{version}}",
+      "installed": "インストール日",
+      "size": "サイズ",
+      "status": "状態",
+      "unknownDate": "不明",
+      "unknownSize": "—"
+    },
+    "filters": {
+      "searchPlaceholder": "名前、発行者、識別子で検索",
+      "publisher": "発行者",
+      "allPublishers": "すべての発行者",
+      "source": "ソース",
+      "sources": {
+        "all": "すべてのソース",
+        "registry": "レジストリ",
+        "store": "Microsoft Store",
+        "winget": "パッケージマネージャー"
+      },
+      "sort": "並び替え",
+      "sortName": "名前",
+      "sortSize": "サイズ",
+      "sortInstallDate": "インストール日",
+      "ascending": "昇順",
+      "descending": "降順",
+      "ascendingShort": "昇",
+      "descendingShort": "降"
+    },
+    "summary": {
+      "total": "{{count}} 個のアプリケーション",
+      "ready": "{{count}} 件準備完了",
+      "blocked": "{{count}} 件ブロック",
+      "estimatedSize": "ディスク上 {{bytes}}",
+      "selected": "{{count}} 件選択中",
+      "selectedSize": "{{bytes}} 選択中"
+    },
+    "capabilities": {
+      "ready": "準備完了",
+      "applicationRunning": "実行中",
+      "requiresElevation": "管理者権限が必要",
+      "protectedApplication": "保護対象",
+      "viewOnly": "閲覧のみ"
+    },
+    "sources": {
+      "windowsRegistry": "レジストリ",
+      "windowsMsi": "MSI",
+      "windowsAppx": "Microsoft Store",
+      "winget": "WinGet",
+      "steam": "Steam",
+      "scoop": "Scoop",
+      "chocolatey": "Chocolatey"
+    },
+    "systemKinds": {
+      "unclassified": "アプリケーション",
+      "windowsSystemPackage": "Windows システムパッケージ",
+      "windowsBuiltinApp": "Windows 組み込みアプリ",
+      "windowsSharedPackage": "Windows 共有パッケージ",
+      "sharedRuntime": "共有ランタイム"
+    },
+    "installerKinds": {
+      "windowsMsi": "Windows Installer",
+      "windowsAppx": "Microsoft Store アプリ",
+      "windowsScoop": "Scoop",
+      "windowsChocolatey": "Chocolatey",
+      "windowsRegistered": "登録済みアプリケーション",
+      "unknown": "不明なインストーラー"
+    },
+    "executionModes": {
+      "silent": "サイレント",
+      "interactive": "対話式",
+      "externalClient": "外部アンインストーラー"
+    },
+    "recordStates": {
+      "installed": "インストール済み",
+      "orphanedRegistration": "孤立した登録"
+    },
+    "componentKinds": {
+      "applicationBinary": "アプリケーションファイル",
+      "nativeInstaller": "インストーラー",
+      "cache": "キャッシュ",
+      "applicationSupport": "アプリケーションサポート",
+      "preferences": "設定",
+      "logs": "ログ",
+      "savedState": "保存状態",
+      "sandboxContainer": "サンドボックスコンテナー",
+      "webData": "Web データ"
+    },
+    "componentRisks": {
+      "required": "必須",
+      "rebuildable": "再構築可能",
+      "userData": "ユーザーデータ"
+    },
+    "diagnostics": {
+      "commandMissing": "アンインストールコマンドがありません。",
+      "commandUnreadable": "アンインストールコマンドを読み込めませんでした。",
+      "invalidCommand": "アンインストールコマンドが無効です。",
+      "relativeExecutable": "アンインストーラーのパスが相対パスです。",
+      "unresolvedEnvironment": "アンインストーラーのパスに未解決の環境変数が含まれています。",
+      "executableMissing": "アンインストーラーの実行ファイルがありません。",
+      "executableAccessDenied": "アンインストーラーへのアクセスが拒否されました。",
+      "executableProbeFailed": "アンインストーラーを確認できませんでした。",
+      "invalidExecutable": "アンインストーラーの実行ファイルが無効です。",
+      "unsupportedCommandHost": "アンインストーラーがサポートされていないコマンドホストを使用しています。",
+      "registrationConflict": "別の登録がこのアプリケーションと競合しています。"
+    },
+    "reasons": {
+      "applicationUnavailable": "アプリケーションはもう利用できません。",
+      "applicationRunning": "アプリケーションはまだ実行中です。",
+      "processStateUnavailable": "プロセスの状態を読み込めませんでした。",
+      "catalogChanged": "プラン作成後にカタログが変更されました。",
+      "componentUnavailable": "コンポーネントはもう存在しません。",
+      "componentChanged": "プラン作成後にコンポーネントが変更されました。",
+      "unsupportedExecutor": "この項目はエグゼキューターでは削除できません。",
+      "executionAborted": "アンインストールが停止されました。",
+      "externalUninstallerContinuing": "アプリケーションのアンインストーラーはまだ実行中です。",
+      "permanentDeleteFailed": "ファイルまたはフォルダーを削除できませんでした。",
+      "recoveryRequired": "手動のクリーンアップが必要です。",
+      "nativeInstallerFailed": "アプリケーションのアンインストーラーに失敗しました。",
+      "removalUnconfirmed": "削除を確認できませんでした。",
+      "nativeInstallerFailedAfterRemoval": "ファイルの削除後にアンインストーラーが失敗しました。",
+      "verificationFailed": "結果を検証できませんでした。"
+    },
+    "scanning": {
+      "title": "インストール済みアプリケーションをスキャン中",
+      "description": "Windows のインベントリ、コンポーネント、実行中のプロセスを読み込んでいます。",
+      "cancelling": "キャンセル中…",
+      "stages": {
+        "discoveringApplications": "アプリケーションを検出",
+        "checkingProcesses": "実行中のプロセスを確認",
+        "validatingApplications": "登録を検証"
+      }
+    },
+    "notices": {
+      "catalogUnavailableTitle": "アンインストールは利用できません",
+      "catalogUnavailable": "このカタログは読み取り専用です。アプリケーション一覧を更新するには再スキャンしてください。",
+      "executionUnsupportedTitle": "アンインストールはサポートされていません",
+      "executionUnsupported": "このシステムではアプリケーションのアンインストールは利用できません。",
+      "inventoryIncompleteTitle": "不完全なインベントリ",
+      "inventoryIncomplete": "一部のインストール済みアプリケーションを読み込めませんでした。一覧に項目が欠けている可能性があります。",
+      "protectedApplication": "Windows はこのアプリケーションを保護しており、アンインストールを許可しません。",
+      "viewOnly": "このアプリケーションはここからアンインストールできません。",
+      "noComponents": "このアプリケーションに削除可能なコンポーネントは見つかりませんでした。"
+    },
+    "empty": {
+      "title": "アプリケーションが見つかりません",
+      "description": "スキャンしてインストール済みアプリケーションを一覧表示し、残された残留物を削除します。"
+    },
+    "emptyFiltered": {
+      "title": "一致するアプリケーションはありません",
+      "description": "別の検索語を試すか、絞り込みをクリアしてください。"
+    },
+    "plan": {
+      "title": "アンインストールを確認 ({{count}})",
+      "description": "選択したアプリケーションとそのコンポーネントが削除されます。",
+      "preparing": "アンインストールプランを準備中…",
+      "preparingDescription": "コンポーネントを確認して、レビュー可能なプランを作成しています。",
+      "authorizationPrompt": "選択したアプリケーションをアンインストール",
+      "applications": "アプリケーション",
+      "expectedBytes": "プランサイズ",
+      "estimatedLeftover": "残留物の推定",
+      "perApplication": "アプリケーションごと",
+      "files": "{{count}} ファイル",
+      "processes": "終了するプロセス",
+      "processIdsUnavailable": "プロセス ID を取得できないため、影響を受けるプロセスは名前で照合されます。",
+      "processesNone": "実行中のプロセスは検出されませんでした。",
+      "risks": "リスク",
+      "riskNativeInstaller": "このアプリケーションは独自のアンインストーラーを使用します。Windows が追加のプロンプトを表示する場合があります。",
+      "riskUserData": "選択したコンポーネントにユーザーデータが含まれています。",
+      "riskIncompleteData": "関連データを完全に検査できませんでした。残留物が残る可能性があります。",
+      "riskRelatedPaths": "{{count}} 個の関連の可能性があるパスはこのプラン外にあり、残ります。",
+      "risksNone": "追加のリスクは検出されませんでした。",
+      "riskSummary": "{{count}} 件のリスクフラグ",
+      "previewNotRun": "まだプレビューしていません",
+      "previewRunning": "プレビュー中…",
+      "previewPassed": "プレビュー成功",
+      "previewFailedSummary": "プレビュー失敗: {{count}} 件",
+      "viewRisks": "リスクを表示",
+      "viewFailures": "失敗した項目を表示",
+      "previewSummary": "{{applications}} 個のアプリケーション、{{items}} 個の項目をプレビューしました。",
+      "previewBytes": "約 {{bytes}} を解放できます。",
+      "previewFailed": "{{count}} 個の項目は削除できません。",
+      "executingTitle": "{{name}} をアンインストール中…",
+      "executingTitleGeneric": "アプリケーションをアンインストール中…",
+      "executingDescription": "アンインストールが完了するまでこのウィンドウを開いたままにしてください。",
+      "doneTitle": "アンインストールが完了しました",
+      "doneDescription": "下のアプリケーションごとの結果を確認してください。",
+      "progress": "{{total}} 個中 {{completed}} 個のアプリケーション",
+      "doneStage": "完了",
+      "released": "解放済み",
+      "failedApplications": "失敗",
+      "skippedApplications": "スキップ",
+      "restartRequired": "一部のコンポーネントの削除を完了するには Windows を再起動してください。",
+      "cancelling": "キャンセル中…",
+      "pending": "待機中",
+      "executingStageItem": "アンインストール中…",
+      "resultCompleted": "完了",
+      "resultCancelled": "キャンセル済み",
+      "resultFailed": "失敗",
+      "unknownApplication": "不明なアプリケーション",
+      "states": {
+        "pending": "待機中",
+        "active": "実行中",
+        "completed": "完了",
+        "cancelled": "キャンセル済み",
+        "failed": "失敗"
+      },
+      "stages": {
+        "validating": "検証中",
+        "uninstalling": "アンインストール中",
+        "finalizing": "完了処理中"
+      }
+    },
+    "details": {
+      "identity": "ID の根拠",
+      "productName": "製品名",
+      "fileDescription": "ファイルの説明",
+      "companyName": "会社名",
+      "packageIdentity": "パッケージ ID",
+      "identityFailed": "ID の詳細を読み込めませんでした。",
+      "identityUnavailable": "ID の詳細は利用できません。",
+      "catalog": "カタログ",
+      "primaryIdentifier": "識別子",
+      "systemKind": "種類",
+      "executionMode": "実行",
+      "applicationPath": "アプリケーションパス",
+      "installed": "インストール日",
+      "lastUsed": "最終使用",
+      "estimatedSize": "推定サイズ",
+      "totalSize": "計測サイズ",
+      "sources": "ソース",
+      "components": "コンポーネント",
+      "componentsEmpty": "コンポーネントは検出されませんでした。",
+      "fileCount": "{{count}} ファイル",
+      "runningProcesses": "実行中のプロセス",
+      "runningProcessesEmpty": "実行中のプロセスは検出されませんでした。",
+      "possibleRelatedPaths": "関連の可能性があるパス",
+      "possibleRelatedPathsDescription": "これらのパスはアプリケーションに属している可能性があり、アンインストールプランには含まれていません。"
+    },
+    "leftovers": {
+      "title": "残留物",
+      "summary": "{{count}} 項目 · {{bytes}}",
+      "scan": "残留物をスキャン",
+      "rescan": "再スキャン",
+      "scanning": "スキャン中…",
+      "cancelling": "キャンセル中…",
+      "cancelScan": "スキャンをキャンセル",
+      "cancelDelete": "削除をキャンセル",
+      "empty": "削除されたアプリケーションが残したファイルと設定をスキャンします。",
+      "counts": "{{count}} 個の残留物 · {{files}} ファイル · {{bytes}}",
+      "skipped": "{{count}} 件スキップ",
+      "accessLimited": "一部の場所を読み込めませんでした。",
+      "resultSummary": "{{affected}} 個の項目を削除し、{{bytes}} を解放しました。{{failed}} 件失敗。",
+      "deleteFailed": "削除に失敗しました。",
+      "emptyGroups": "残留物は見つかりませんでした。",
+      "stages": {
+        "preparing": "準備中",
+        "uninstallRegistry": "アンインストールレジストリを読み込み中",
+        "orphanRegistryGroups": "孤立したレジストリグループを確認中",
+        "dataDirectories": "データディレクトリをスキャン中",
+        "shortcuts": "ショートカットを確認中"
+      },
+      "groupSummary": "{{count}} · {{bytes}}",
+      "groups": {
+        "files": "ファイル",
+        "settings": "設定",
+        "logs": "ログ"
+      },
+      "sources": {
+        "sandboxContainer": "コンテナー",
+        "applicationSupport": "アプリサポート",
+        "preferences": "レジストリ / 設定",
+        "logs": "ログ",
+        "savedState": "保存状態",
+        "webData": "Web データ",
+        "applicationScripts": "ショートカット / スクリプト"
+      },
+      "reasons": {
+        "candidateChanged": "スキャン後に項目が変更されました。",
+        "ownerReappeared": "アプリケーションが再びインストールされています。",
+        "applicationRunning": "アプリケーションが実行されています。",
+        "permanentDeleteFailed": "一部のファイルを削除できませんでした。"
+      },
+      "selected": "{{count}} 件選択中 · {{bytes}}",
+      "deleteSelected": "選択項目を削除 ({{count}})",
+      "confirmTitle": "残留物を完全に削除しますか？",
+      "confirmDescription": "{{count}} 個の項目 ({{bytes}}) が完全に削除されます。この操作は元に戻せません。",
+      "confirmWarning": "この操作は元に戻せません。",
+      "confirmAction": "完全に削除",
+      "scanningLabel": "残留物をスキャン中",
+      "deleting": "削除中…"
+    },
+    "errors": {
+      "unknown": "問題が発生しました。",
+      "cancelled": "操作がキャンセルされました。",
+      "invalidInput": "要求が無効でした。",
+      "operationBusy": "別の操作が既に実行中です。",
+      "operationCancelled": "操作がキャンセルされました。",
+      "operationFailed": "操作に失敗しました。",
+      "permissionDenied": "管理者権限が拒否されました。",
+      "persistenceFailed": "結果を保存できませんでした。",
+      "taskJoinFailed": "バックグラウンドタスクに失敗しました。",
+      "notImplemented": "この機能はまだ実装されていません。"
+    }
+  },
+  "duplicates": {
+    "actions": {
+      "addDrive": "ドライブ",
+      "addFolder": "フォルダーを選択…",
+      "addLocation": "場所を追加",
+      "cancelling": "キャンセル中…",
+      "cancelScan": "スキャンをキャンセル",
+      "loadMore": "さらに読み込む（残り {{count}}）",
+      "rescan": "再スキャン",
+      "scan": "重複をスキャン"
+    },
+    "cancelledBanner": "スキャンはキャンセルされました。以下の結果は不完全なため削除できません。",
+    "delete": {
+      "confirm": "選択項目を削除",
+      "deleting": "削除中…",
+      "description": "選択した {{count}} 件のコピーを完全に削除し、{{bytes}} を解放します。この操作は元に戻せません。",
+      "safety": "削除したファイルはごみ箱に入りません。各グループには少なくとも 1 つのコピーが残りますが、選択したコピーは復元できません。",
+      "title": "{{count}} 件のファイルを完全に削除しますか？"
+    },
+    "directoryGroupSummary": "{{count}} 件の重複フォルダー · 各 {{files}} ファイル · {{reclaimable}} 解放可能",
+    "emptyIdle": {
+      "title": "重複ファイルを検索",
+      "description": "比較するフォルダーまたはドライブを選択してからスキャンを開始してください。"
+    },
+    "emptyResult": {
+      "title": "重複は見つかりませんでした",
+      "description": "選択した場所に {{size}} 以上の同一ファイルは見つかりませんでした。"
+    },
+    "entry": {
+      "keepLast": "各グループには少なくとも 1 つのコピーが残ります。",
+      "protected": "このコピーは保護された場所にあります。",
+      "protectedReason": "保護された場所のコピーは削除できません。",
+      "reveal": "エクスプローラーで表示",
+      "revealPath": "{{path}} をエクスプローラーで表示"
+    },
+    "group": {
+      "clearHint": "このグループの選択を解除します。",
+      "kinds": {
+        "file": "ファイル",
+        "directory": "フォルダー"
+      },
+      "protected": "すべて保護",
+      "protectedHint": "すべてのコピーが保護された場所にあります。",
+      "select": "{{count}} 件を選択",
+      "selected": "{{count}} 件選択中",
+      "selectHint": "このグループの推奨コピーを選択します。"
+    },
+    "groupSummary": "{{count}} コピー · 各 {{size}} · {{reclaimable}} 解放可能",
+    "locations": {
+      "empty": "スキャンするフォルダーまたはドライブを少なくとも 1 つ追加してください。",
+      "exclusions": "設定により {{paths}} 個のパスと {{names}} 個の名前が除外されています。",
+      "exclusionsNone": "除外は設定されていません。",
+      "modeHints": {
+        "cleanable": "ここのコピーは削除対象として選択できます。",
+        "protected": "ここのコピーは保持され、選択されません。"
+      },
+      "modes": {
+        "cleanable": "削除可能",
+        "protected": "保護"
+      },
+      "remove": "{{path}} を削除",
+      "toggleMode": "{{path}} の保護を切り替え"
+    },
+    "minimumSize": "最小サイズ",
+    "minimumUnit": "サイズ単位",
+    "scanning": {
+      "stages": {
+        "analyzing": "フォルダーを分析中…",
+        "hashingFiles": "ファイルをハッシュ中…",
+        "validatingFiles": "ファイルを検証中…"
+      },
+      "stats": "{{files}} ファイル · {{read}} 読み取り · {{groups}} グループ",
+      "title": "スキャン中",
+      "waiting": "準備中…"
+    },
+    "selection": {
+      "bytes": "{{bytes}} 解放可能",
+      "count": "{{count}} 件選択中",
+      "incomplete": "不完全なスキャン: 削除は無効です。"
+    },
+    "smartSelect": {
+      "clear": "選択を解除",
+      "hint": "各グループから 1 つのコピーを選択し、残りを削除対象にします。",
+      "menuLabel": "どのコピーを保持しますか？",
+      "rules": {
+        "newestModified": "最新のコピーを保持",
+        "oldestModified": "最も古いコピーを保持",
+        "shortestPath": "最短パスのコピーを保持"
+      },
+      "safety": "各グループには少なくとも 1 つのコピーが残ります。保護された場所は選択されません。",
+      "select": "スマート選択"
+    },
+    "summary": {
+      "files": "{{count}} 件の重複ファイル",
+      "groups": "{{count}} グループ",
+      "reclaimable": "{{bytes}} 解放可能",
+      "reclaimableScanning": "これまでに {{bytes}} 解放可能",
+      "skipped": "{{count}} 件スキップ",
+      "truncated": "結果は切り詰められました。最初のグループのみ表示しています。"
+    },
+    "toast": {
+      "cancelFailed": "スキャンをキャンセルできませんでした。",
+      "deleted": "{{count}} 件のファイルを削除し、{{bytes}} を解放しました。",
+      "folderPickerFailed": "フォルダーを追加できませんでした。",
+      "openFailed": "ファイルをエクスプローラーで表示できませんでした。",
+      "pageFailed": "追加のグループを読み込めませんでした。",
+      "scanCancelled": "スキャンをキャンセルしました。",
+      "scanFailed": "スキャンに失敗しました。"
+    },
+    "units": {
+      "kb": "KB",
+      "mb": "MB",
+      "gb": "GB"
+    }
+  },
+  "analysis": {
+    "scanMode": {
+      "standard": "標準",
+      "fast": "高速",
+      "standardHint": "割り当てサイズを使用し、ディスク使用量と一致させます。",
+      "fastHint": "論理サイズを使用し、割り当ての取得をスキップします。"
+    },
+    "toolbar": {
+      "pathLabel": "分析するフォルダー",
+      "pathPlaceholder": "分析するフォルダーを選択…",
+      "browse": "フォルダーを選択…",
+      "browseTitle": "分析するフォルダーを選択",
+      "scan": "分析",
+      "rescan": "再分析",
+      "cancel": "キャンセル",
+      "cancelling": "キャンセル中…",
+      "refresh": "キャッシュを更新",
+      "refreshLabel": "キャッシュされたスキャン結果を無視",
+      "export": "エクスポート…",
+      "scanModeLabel": "スキャンモード"
+    },
+    "stage": {
+      "analyzing": "フォルダー内容を分析中",
+      "validatingFiles": "ファイルを検証中",
+      "hashingFiles": "大きいファイルをハッシュ中"
+    },
+    "progress": {
+      "steps": "{{total}} ステップ中 {{completed}}",
+      "indeterminate": "準備中…",
+      "scanned": "スキャン済み",
+      "found": "検出",
+      "items": "{{count}} 項目"
+    },
+    "coverage": {
+      "summary": "{{count}} 件のエントリはカウントされませんでした",
+      "complete": "すべてのエントリがカウントされました",
+      "elevationHint": "このプロセスが保護されたシステムの場所を読み取れるかどうか。",
+      "title": "スキャンのカバレッジ",
+      "description": "一部のエントリをカウントできませんでした。この結果にはそのサイズが含まれていません。",
+      "permissionDenied": "権限が拒否されました",
+      "readErrors": "読み取りエラー",
+      "excluded": "ポリシーにより除外",
+      "linkOrMount": "リンクとマウントポイント",
+      "other": "その他",
+      "countHint": "カウントはスキップされたエントリの数であり、その不明な内容の数ではありません。",
+      "administrator": "管理者として実行中",
+      "administratorHint": "このスキャン中、保護された場所を読み取れました。",
+      "standardUser": "標準ユーザーとして実行中",
+      "standardUserHint": "保護されたシステムの場所をカウントするには、アプリを管理者として再起動してください。",
+      "unavailable": "昇格状態は不明"
+    },
+    "treemap": "ツリーマップ",
+    "sunburst": "サンバースト",
+    "treemapLabel": "{{path}} のツリーマップ",
+    "sunburstLabel": "{{path}} のサンバースト",
+    "depthLabel": "チャートの深さ",
+    "depth": "{{count}} 階層",
+    "other": "その他",
+    "remainderBytes": "省略されたエントリに {{bytes}}",
+    "totalSummary": "{{size}} · {{count}} エントリ",
+    "entryCount": "{{count}} エントリ",
+    "folderSpaceSummary": "{{size}} · {{count}} エントリ",
+    "folderTruncated": "{{total}} エントリ中 {{visible}} を表示",
+    "folderFileSummary": "{{count}} ファイル",
+    "fileCount": "{{count}} ファイル",
+    "shareOfCurrentFolder": "現在のフォルダー全体に占める割合",
+    "shareOfParentFolder": "親フォルダーに占める割合",
+    "emptyFolder": "このフォルダーには測定可能なエントリがありません。",
+    "back": "1 つ上の階層へ",
+    "home": "分析したフォルダーへ戻る",
+    "open": "開く",
+    "reveal": "エクスプローラーで表示",
+    "delete": {
+      "action": "削除",
+      "title": "完全に削除しますか？",
+      "description": "これらのファイルを完全に削除します。この操作は元に戻せません。",
+      "items": "エントリ",
+      "size": "合計サイズ",
+      "protectedWarning": "選択した {{count}} 件のエントリは保護されています。Windows が削除を拒否する場合があります。",
+      "note": "ファイルはディスクから即座に削除されます。続行する前に一覧を確認してください。",
+      "confirm": "完全に削除",
+      "deleting": "削除中…"
+    },
+    "deleteResult": {
+      "title": "削除が完了しました",
+      "description": "削除されたもの、失敗したもの、試行されなかったものを確認してください。",
+      "removed": "削除済み",
+      "failed": "失敗",
+      "notAttempted": "スキップ",
+      "released": "スキャン結果から {{size}} を削除しました",
+      "notAttemptedHint": "{{count}} 件のエントリは試行されませんでした。",
+      "rescanHint": "一部のパスが変更されました。フォルダーを再分析します。",
+      "unknownReason": "不明な理由"
+    },
+    "export": {
+      "title": "分析をエクスポート",
+      "description": "現在のスキャンを JSON または Markdown レポートに書き出します。",
+      "depthLabel": "深さ",
+      "entryLimitLabel": "エントリ上限",
+      "entryLimitAll": "すべてのエントリ",
+      "entryLimit": "{{count}} エントリ",
+      "formatLabel": "形式",
+      "formatJson": "JSON",
+      "formatMarkdown": "Markdown",
+      "includeFullPaths": "フルパスを含める",
+      "includeFullPathsHint": "パスを含めると、レポートに個人的なフォルダー名が含まれる場合があります。",
+      "note": "レポートはスキャン時のスナップショットを反映しており、現在のディスク使用量ではありません。",
+      "saveTitle": "分析レポートを保存",
+      "nativeTitle": "分析レポートを保存",
+      "cancelled": "レポートは保存されませんでした。",
+      "success": "{{count}} エントリを {{path}} に保存しました",
+      "confirm": "エクスポート…",
+      "exporting": "エクスポート中…"
+    },
+    "remainder": {
+      "title": "省略されたエントリ",
+      "description": "{{path}} のチャートに含まれていない直接の子。",
+      "total": "{{count}} エントリ · {{size}}",
+      "loaded": "{{count}} 件読み込み済み",
+      "loading": "エントリを読み込み中…",
+      "retry": "再試行",
+      "retryPage": "このページを再試行",
+      "reloadFromStart": "最初から再読み込み",
+      "restarted": "一覧を最初から更新しました。",
+      "empty": "省略されたエントリは見つかりませんでした。",
+      "loadMore": "さらに読み込む"
+    },
+    "errors": {
+      "unknown": "問題が発生しました。",
+      "cancelled": "操作がキャンセルされました。",
+      "invalidInput": "リクエストが無効です。",
+      "busy": "別の操作が既に実行中です。",
+      "operationFailed": "操作に失敗しました。",
+      "permissionDenied": "アクセスが拒否されました。",
+      "persistenceFailed": "結果を保存できませんでした。",
+      "notImplemented": "この機能はまだ実装されていません。",
+      "openFailed": "このエントリを開けませんでした。",
+      "dialogFailed": "フォルダーダイアログを開けませんでした。"
+    },
+    "emptyTitle": "ディスク使用量を分析",
+    "emptyDescription": "フォルダーを選択すると、どのファイルやサブフォルダーが最も容量を使用しているか確認できます。",
+    "cancelled": "スキャンをキャンセルしました。",
+    "close": "閉じる"
+  },
+  "largeFiles": {
+    "actions": {
+      "scan": "スキャン",
+      "rescan": "再スキャン",
+      "cancelScan": "スキャンをキャンセル",
+      "cancelling": "キャンセル中…",
+      "deleteSelected": "選択項目を削除"
+    },
+    "roots": {
+      "empty": "フォルダーまたはドライブが選択されていません。",
+      "addDrive": "ドライブを追加",
+      "noDrives": "ドライブが見つかりません。",
+      "browse": "参照…",
+      "pickTitle": "スキャンするフォルダーを選択",
+      "remove": "{{path}} を削除"
+    },
+    "minimumSize": "最小サイズ",
+    "minimumUnit": "サイズ単位",
+    "units": {
+      "mb": "MB",
+      "gb": "GB"
+    },
+    "scanMode": {
+      "label": "スキャンモード",
+      "quick": "クイック",
+      "complete": "完全",
+      "quickHint": "クイックは保存されたメタデータと読み取れないフォルダーをより速くスキップします。",
+      "completeHint": "完全はすべてのフォルダーを走査して最も正確な結果を返します。"
+    },
+    "scanning": {
+      "label": "ファイルをスキャン中",
+      "title": "大きいファイルをスキャン中",
+      "waiting": "最初の結果を待機中…",
+      "scanned": "スキャン済み",
+      "found": "検出",
+      "elapsed": "経過時間",
+      "seconds": "{{seconds}} 秒",
+      "description": "いつでもキャンセルできます。それまでに見つかった結果は保持されます。"
+    },
+    "summary": {
+      "count": "{{size}} を超えるファイル {{files}} 件",
+      "totalSize": "合計 {{bytes}}",
+      "truncated": "最初の {{shown}} 件のファイルを表示しています。",
+      "returned": "{{total}} 件中 {{shown}} 件のファイルを表示しています。",
+      "skipped": "{{files}} 件をスキップ",
+      "filtering": "更新中…"
+    },
+    "list": {
+      "selectAll": "すべて選択",
+      "name": "名前",
+      "location": "場所",
+      "size": "サイズ",
+      "modified": "更新日時",
+      "revealEntry": "{{name}} をエクスプローラーで表示",
+      "deleteEntry": "{{name}} を削除",
+      "revealLocation": "場所 {{path}} をエクスプローラーで表示"
+    },
+    "sort": {
+      "label": "並び替え",
+      "keys": {
+        "size": "サイズ",
+        "name": "名前",
+        "modified": "更新日時"
+      },
+      "ascending": "昇順",
+      "descending": "降順"
+    },
+    "selection": {
+      "count": "{{files}} 件選択中",
+      "size": "{{bytes}}",
+      "clear": "選択を解除"
+    },
+    "delete": {
+      "title": "ファイルを完全に削除しますか？",
+      "description": "これらのファイルは即座に削除され、ごみ箱から復元できません。",
+      "filesLabel": "ファイル",
+      "sizeLabel": "合計サイズ",
+      "note": "この操作は完全かつ元に戻せません。",
+      "confirm": "完全に削除",
+      "deleting": "削除中…"
+    },
+    "empty": {
+      "title": "最大のファイルを見つける",
+      "description": "スキャンするフォルダーまたはドライブを選択し、スキャンを開始して最小サイズ以上のファイルを一覧表示します。",
+      "resultTitle": "大きいファイルは見つかりませんでした",
+      "resultDescription": "スキャンしたフォルダーに {{size}} 以上のファイルは見つかりませんでした。"
+    },
+    "notices": {
+      "cancelled": "スキャンをキャンセルしました。",
+      "cancelledWithResults": "スキャンをキャンセルしました。前回の結果を引き続き表示しています。",
+      "dismiss": "閉じる"
+    },
+    "toast": {
+      "scanComplete": "{{files}} 件のファイルを検出 · {{bytes}}",
+      "deleteComplete": "{{files}} 件のファイルを削除 · {{bytes}}"
+    },
+    "errors": {
+      "invalidRoots": "選択したフォルダーはいずれも存在しません。"
+    }
+  }
+}

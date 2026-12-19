@@ -42,8 +42,8 @@ When an upstream is ported or its licence changes:
 ## Strings
 
 All copy lives under `about.thirdParty` and `about.licenses*` in
-[`src/i18n/locales/en.json`](../../src/i18n/locales/en.json) and
-[`src/i18n/locales/zh.json`](../../src/i18n/locales/zh.json). Upstream names,
+[`src/i18n/locales/en/app.json`](../../src/i18n/locales/en/app.json) and
+[`src/i18n/locales/zh-CN/app.json`](../../src/i18n/locales/zh-CN/app.json) (every shipped language has a copy). Upstream names,
 licence identifiers and module paths are not translated.
 
 ## Limits

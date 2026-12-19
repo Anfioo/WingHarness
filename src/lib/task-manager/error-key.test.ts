@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import en from "@/i18n/locales/task-manager/en";
-import zh from "@/i18n/locales/task-manager/zh";
+import en from "@/i18n/locales/en/taskManager.json";
+import zh from "@/i18n/locales/zh-CN/taskManager.json";
 import { argusErrorKey, isArgusError, type ArgusErrorCode } from "@/commands/services/task-manager";
 
 const CODES: ArgusErrorCode[] = [

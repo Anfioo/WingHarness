@@ -260,7 +260,7 @@ pnpm exec eslint src/pages/mise src/components/mise src/hooks/use-mise-*.ts \
   src/commands/services/mise src/lib/mise
 pnpm exec prettier --check src/pages/mise src/components/mise \
   src/hooks/use-mise-*.ts src/commands/services/mise src/lib/mise \
-  src/i18n/locales/mise
+  src/i18n/locales/<code>/mise.json
 ```
 
 The tests that need a real machine are `#[ignore]`d. Run them with `--ignored`

@@ -1,0 +1,516 @@
+{
+  "title": "백업 및 복원",
+  "loading": "불러오는 중…",
+  "tabs": {
+    "backup": "백업",
+    "restore": "복원",
+    "project": "프로젝트"
+  },
+  "common": {
+    "cancel": "취소",
+    "back": "뒤로",
+    "close": "닫기",
+    "browse": "찾아보기…",
+    "cancelTask": "작업 취소",
+    "restart": "다시 시작",
+    "restartNow": "지금 다시 시작",
+    "confirm": "확인",
+    "done": "완료",
+    "dismiss": "닫기",
+    "busyClose": "백업 작업이 아직 실행 중입니다. 창을 닫기 전에 작업을 취소하세요.",
+    "busyHint": "백업이 실행 중인 동안에는 탭을 사용할 수 없습니다.",
+    "archivePath": "보관 파일: {{path}}"
+  },
+  "steps": {
+    "completed": "완료됨"
+  },
+  "tier": {
+    "label": "백업 수준",
+    "light": "라이트",
+    "standard": "표준",
+    "full": "전체",
+    "lightHint": "설정 및 UI 기본 설정만 해당합니다.",
+    "standardHint": "설정, 노트, 메일, 다운로드 및 작업 공간 데이터. 비밀번호와 API 키는 포함되지 않습니다.",
+    "fullHint": "자격 증명 보관함 및 기타 저장된 비밀을 포함한 모든 항목. 이중 확인이 필요합니다."
+  },
+  "sensitivity": {
+    "public": "공개",
+    "normal": "일반",
+    "private": "비공개",
+    "secret": "비밀"
+  },
+  "group": {
+    "core": "핵심",
+    "content": "콘텐츠",
+    "workspace": "작업 공간",
+    "dev": "개발",
+    "connection": "연결",
+    "platform": "플랫폼",
+    "ai": "AI",
+    "external": "외부"
+  },
+  "item": {
+    "core": {
+      "config": {
+        "title": "전역 설정",
+        "note": "사용자 지정 Codeg/CCS 경로와 사용자 지정 프록시는 복원 시 재설정됩니다. 표준 등급은 프록시 자격 증명을 제거합니다."
+      },
+      "projects": {
+        "title": "최근 프로젝트",
+        "note": "이 컴퓨터에 없는 프로젝트 경로는 복원 시 제거됩니다."
+      },
+      "sidebar": {
+        "title": "사이드바 레이아웃",
+        "note": "사용자 지정 아이콘과 함께 유지됩니다."
+      },
+      "icons": {
+        "title": "사용자 지정 아이콘",
+        "note": "사이드바 레이아웃과 함께 유지됩니다."
+      },
+      "tray": {
+        "title": "트레이 메뉴",
+        "note": "큐레이션된 트레이 메뉴입니다."
+      },
+      "plugins": {
+        "title": "플러그인 상태",
+        "note": "플러그인 ID와 스위치만 포함되며, 플러그인 데이터는 별도 항목입니다."
+      },
+      "uiSettings": {
+        "title": "UI 기본 설정",
+        "note": "테마, 언어 및 편집기 기본 설정. 복원 후 한 번 적용됩니다."
+      },
+      "preview": {
+        "title": "파일 미리 보기 기본 설정",
+        "note": "미리 보기 및 Space 키 기본 설정."
+      },
+      "systools": {
+        "title": "시스템 도구 기본 설정",
+        "note": "스캔 제외 및 유사한 기본 설정."
+      },
+      "mdSettings": {
+        "title": "Markdown 편집기 설정",
+        "note": "편집기 기본 설정만 해당하며 문서는 자체 폴더에 있습니다."
+      }
+    },
+    "content": {
+      "notes": {
+        "title": "노트",
+        "note": "모든 노트 및 첨부 파일. 복원 시 이전 노트 폴더가 .whbak로 이동됩니다."
+      },
+      "mailDb": {
+        "title": "메일 데이터베이스",
+        "note": "계정, 캐시된 메시지 및 발신함. 계정 비밀번호는 여기가 아닌 보관함에 있습니다."
+      },
+      "mailSettings": {
+        "title": "메일 설정",
+        "note": "메일 기본 설정."
+      },
+      "moinDb": {
+        "title": "다운로드 데이터베이스",
+        "note": "작업 및 기록. 표준 등급에서는 요청 헤더가 지워집니다."
+      },
+      "moinSettings": {
+        "title": "다운로드 설정",
+        "note": "aria2 RPC 토큰은 절대 압축되지 않습니다."
+      },
+      "moinCategories": {
+        "title": "다운로드 카테고리",
+        "note": "이 컴퓨터에 폴더가 없는 카테고리는 지워집니다."
+      },
+      "claudeHistory": {
+        "title": "Claude 워크플로 기록",
+        "note": "워크플로 패밀리 및 해당 포크."
+      },
+      "mdRecent": {
+        "title": "최근에 연 문서",
+        "note": "복원 시 누락된 파일은 필터링됩니다."
+      },
+      "mdSession": {
+        "title": "편집기 세션",
+        "note": "열린 탭 및 활성 문서."
+      }
+    },
+    "workspace": {
+      "db": {
+        "title": "데이터베이스 작업 공간",
+        "note": "데이터 소스, 저장된 쿼리, 기록 및 창 탭."
+      },
+      "git": {
+        "title": "Git 작업 공간",
+        "note": "저장소, 계정 및 초안. 토큰은 Windows 키체인에 남습니다."
+      },
+      "svn": {
+        "title": "SVN 작업 공간",
+        "note": "최근 사본, 스태시 및 커밋 초안."
+      },
+      "api": {
+        "title": "API 클라이언트 작업 공간",
+        "note": "컬렉션 및 요청 기록. 표준 등급은 인증을 지웁니다."
+      }
+    },
+    "dev": {
+      "mise": {
+        "title": "mise 기록 및 스캔 폴더",
+        "note": "도구 버전 및 스캔되는 폴더."
+      },
+      "miseGlobal": {
+        "title": "전역 mise 구성",
+        "note": "~/.config/mise/config.toml. 토큰 또는 프록시 자격 증명이 포함될 수 있습니다."
+      },
+      "scoopInventory": {
+        "title": "Scoop 버킷 및 앱 목록",
+        "note": "복원 보고서에서 버킷을 다시 추가하고 앱을 다시 설치하는 명령을 제공합니다."
+      },
+      "scoopPersist": {
+        "title": "Scoop 앱 데이터",
+        "note": "전체 persist 폴더. 크기가 크며 쿠키와 토큰이 포함될 수 있습니다."
+      },
+      "scoopPersistGlobal": {
+        "title": "Scoop 앱 데이터 (전역)",
+        "note": "전체 전역 persist 폴더."
+      },
+      "pluginsPersist": {
+        "title": "플러그인 데이터",
+        "note": "Scoop persist 아래의 플러그인 폴더. API 키가 포함될 수 있습니다."
+      },
+      "scoopConfig": {
+        "title": "전역 Scoop 구성",
+        "note": "~/.config/scoop/config.json. 자격 증명이 포함된 프록시가 있을 수 있습니다."
+      }
+    },
+    "conn": {
+      "servers": {
+        "title": "서버 프로필",
+        "note": "SSH/SFTP 프로필. 비밀번호와 키는 보관함에 남습니다."
+      },
+      "hostKeys": {
+        "title": "SSH 호스트 키",
+        "note": "알려진 호스트 지문."
+      },
+      "frp": {
+        "title": "FRP 프로필",
+        "note": "터널 프로필. 토큰은 보관함에 남으며 런타임 경로는 지워집니다."
+      }
+    },
+    "platform": {
+      "argus": {
+        "title": "작업 관리자 설정",
+        "note": "복원 후 백그라운드 모니터링은 꺼진 상태로 시작됩니다."
+      },
+      "clash": {
+        "title": "Clash 설정",
+        "note": "코어 설정 및 테스트."
+      },
+      "clashProfiles": {
+        "title": "Clash 프로필 및 구독",
+        "note": "노드 자격 증명 및 구독 토큰이 포함될 수 있습니다."
+      },
+      "codeg": {
+        "title": "Codeg 데이터",
+        "note": "데이터베이스, 토큰 및 세션. 복사하는 동안 Codeg 서버가 중지됩니다."
+      }
+    },
+    "ai": {
+      "ccs": {
+        "title": "CC Switch 라이브러리",
+        "note": "평문 API 키가 포함되어 있으며 전체 등급에만 포함됩니다."
+      },
+      "mcphub": {
+        "title": "MCP Hub 구성",
+        "note": "환경 값 및 토큰이 포함되어 있습니다."
+      }
+    },
+    "vault": {
+      "file": {
+        "title": "자격 증명 보관함",
+        "note": "암호화된 보관함 파일. 비밀번호는 별도이며 이 보관 파일에 절대 포함되지 않습니다."
+      }
+    },
+    "project": {
+      "db": {
+        "title": "프로젝트 데이터베이스 작업 공간",
+        "note": "프로젝트의 .wh/db 작업 공간: 데이터 소스, 쿼리, 기록 및 창 탭."
+      }
+    }
+  },
+  "external": {
+    "system": {
+      "gitKeychain": {
+        "title": "Git 자격 증명",
+        "detail": "Windows 키체인에 저장되어 내보낼 수 없습니다. 각 Git 계정을 다시 연결하세요."
+      },
+      "serverKeychain": {
+        "title": "서버 자격 증명 (v1)",
+        "detail": "Windows 키체인에 저장되어 내보낼 수 없습니다. 보관함에 다시 입력하세요."
+      },
+      "argusService": {
+        "title": "작업 관리자 서비스",
+        "detail": "작업 관리자 페이지에서 선택적 서비스를 다시 설치하세요."
+      },
+      "argusStartup": {
+        "title": "작업 관리자 시작",
+        "detail": "복원되지 않습니다. 사용하는 경우 다시 활성화하세요."
+      },
+      "scoopLinks": {
+        "title": "Scoop 링크 및 환경",
+        "detail": "Scoop 페이지에서 고정 링크와 SCOOP 변수를 다시 만듭니다."
+      },
+      "scoopApps": {
+        "title": "Scoop 앱",
+        "detail": "복원 보고서의 버킷 및 앱 목록으로 다시 설치하세요."
+      },
+      "clashSysProxy": {
+        "title": "시스템 프록시",
+        "detail": "Clash 페이지에서 시스템 프록시를 다시 적용하세요."
+      },
+      "miseTools": {
+        "title": "mise 도구",
+        "detail": "복원 후 'mise install' 및 'mise reshim'을 실행하세요."
+      },
+      "ccsProjection": {
+        "title": "CLI 구성 프로젝션",
+        "detail": "CC Switch에서 활성 공급자를 다시 전환하세요."
+      },
+      "browserExtension": {
+        "title": "브라우저 확장 페어링",
+        "detail": "확장을 앱과 다시 페어링하세요."
+      },
+      "codegServer": {
+        "title": "Codeg 서버",
+        "detail": "해당 페이지에서 Codeg 서버를 다운로드하거나 다시 설치하세요."
+      },
+      "frpRuntime": {
+        "title": "FRP 런타임",
+        "detail": "frpc를 다시 다운로드하세요. 터널 프로필은 복원됩니다."
+      },
+      "vaultUnlock": {
+        "title": "보관함 잠금 해제",
+        "detail": "비밀번호로 보관함을 잠금 해제하세요. 키는 보관 파일에 없습니다."
+      },
+      "dataDirPointer": {
+        "title": "데이터 디렉터리 포인터",
+        "detail": "다음 시작 시 자동으로 다시 생성됩니다."
+      },
+      "windowState": {
+        "title": "창 크기 및 위치",
+        "detail": "복원되지 않으며 창은 기본 크기로 다시 열립니다."
+      },
+      "sshKeys": {
+        "title": "SSH 개인 키",
+        "detail": "포함되지 않습니다. 필요하면 직접 복사하세요."
+      },
+      "webviewProfile": {
+        "title": "WebView 프로필",
+        "detail": "복원되지 않으며 캐시는 필요 시 다시 생성됩니다."
+      },
+      "machineState": {
+        "title": "머신 설정",
+        "detail": "레지스트리, 서비스 및 예약된 작업은 절대 변경되지 않습니다."
+      },
+      "claudeSessions": {
+        "title": "Claude 세션",
+        "detail": "설계상 포함되지 않습니다. CLI 자체 내보내기를 사용하세요."
+      },
+      "mcphubTokens": {
+        "title": "MCP Hub 토큰",
+        "detail": "절대 압축되지 않습니다. 연결된 서비스를 다시 인증하세요."
+      },
+      "logs": {
+        "title": "로그",
+        "detail": "복원되지 않으며 이전 머신에 속합니다."
+      },
+      "runtimeCaches": {
+        "title": "런타임 및 캐시",
+        "detail": "각 기능이 필요할 때 다시 다운로드합니다."
+      }
+    },
+    "dev": {
+      "scoopInventory": {
+        "title": "Scoop 버킷 및 앱 목록",
+        "detail": "복원 후 Scoop으로 이 버킷과 앱을 다시 설치하세요."
+      }
+    }
+  },
+  "plan": {
+    "title": "백업할 항목",
+    "size": "크기",
+    "files": "파일",
+    "scanning": "스캔 중…",
+    "empty": "백업할 항목이 없습니다.",
+    "selected": "{{count}}개 선택됨",
+    "warning": "경고"
+  },
+  "warning": {
+    "scoopPersistReplacesPlugins": "Scoop 앱 데이터는 플러그인 데이터를 포함하여 전체 persist 폴더를 대체합니다. 플러그인 데이터도 함께 선택하세요. 그렇지 않으면 해당 파일은 .whbak 사본에만 남습니다.",
+    "too-many-files": "항목에 백업 제한보다 많은 파일이 있습니다.",
+    "file-too-large": "파일이 백업 제한보다 큽니다.",
+    "item-missing": "이 데이터를 이 컴퓨터에서 찾지 못했습니다.",
+    "scan-failed": "폴더를 읽지 못했습니다. 내용 일부가 누락되었을 수 있습니다.",
+    "scoop-not-installed": "Scoop이 설치되어 있지 않아 이 항목을 건너뜁니다.",
+    "data-dir-differs": "아카이브가 다른 데이터 디렉터리에서 생성되었습니다. 항목은 현재 디렉터리로 복원됩니다.",
+    "scoop-unavailable": "Scoop이 설치되어 있지 않아 이 항목을 건너뜁니다.",
+    "scoop-global-unavailable": "Scoop 전역 루트를 사용할 수 없어 이 항목을 건너뜁니다.",
+    "target-unavailable": "대상 위치를 사용할 수 없어 이 항목을 건너뜁니다.",
+    "space-unknown": "여유 디스크 공간을 확인할 수 없습니다."
+  },
+  "password": {
+    "label": "백업 비밀번호 (12자 이상)",
+    "confirm": "비밀번호 확인",
+    "mismatch": "비밀번호가 일치하지 않습니다.",
+    "tooShort": "최소 12자 이상 입력하세요.",
+    "show": "표시",
+    "hide": "숨기기",
+    "deriving": "키 생성 중…"
+  },
+  "create": {
+    "output": "저장 위치",
+    "choose": "파일 선택",
+    "outputRequired": "시작하기 전에 대상을 선택하세요.",
+    "start": "백업 만들기",
+    "progress": "진행률",
+    "cancel": "취소",
+    "cancelling": "취소 중…",
+    "done": "백업을 생성했습니다."
+  },
+  "confirm": {
+    "title": "저장된 자격 증명을 포함할까요?",
+    "body": "이 아카이브에는 자격 증명 보관소와 기타 저장된 비밀 정보가 포함됩니다. 아카이브와 비밀번호를 가진 사람은 누구나 이를 읽을 수 있습니다.",
+    "acknowledge": "이 아카이브에 저장된 자격 증명이 포함되며, 비밀번호를 잃으면 해당 자격 증명도 잃는다는 점을 이해합니다.",
+    "typeInclude": "확인하려면 INCLUDE 입력",
+    "missing": "체크박스를 선택하고 INCLUDE를 입력하세요.",
+    "action": "민감한 항목을 포함하여 백업"
+  },
+  "history": {
+    "title": "최근 백업",
+    "empty": "아직 백업이 없습니다.",
+    "loadFailed": "백업 기록을 불러오지 못했습니다.",
+    "retry": "다시 시도",
+    "tier": "레벨",
+    "verify": "검증",
+    "restore": "복원",
+    "forget": "기록 제거",
+    "confirmForget": "이 항목을 목록에서 제거할까요? 아카이브 파일은 삭제되지 않습니다."
+  },
+  "verify": {
+    "title": "백업 검증",
+    "headerOnly": "비밀번호 없이 헤더 읽기",
+    "decrypt": "비밀번호로 검증",
+    "summary": "아카이브",
+    "items": "항목",
+    "files": "파일",
+    "bytes": "크기",
+    "created": "생성됨",
+    "version": "앱 버전",
+    "identifier": "앱 식별자",
+    "ok": "아카이브가 유효합니다."
+  },
+  "restore": {
+    "title": "복원",
+    "pickPackage": "백업 파일 선택",
+    "schedule": "재시작 후 복원",
+    "scheduleAction": "복원 예약",
+    "scheduled": "앱이 재시작된 후 복원이 실행됩니다.",
+    "restartRequired": "복원하려면 앱을 재시작하세요.",
+    "noPending": "예약된 복원이 없습니다.",
+    "cancelRestore": "복원 취소",
+    "cancelScheduled": "예약 취소",
+    "cancelRestoreAction": "예약 취소 및 재시작",
+    "confirmCancel": "예약된 복원을 취소하고 정상적으로 재시작할까요?",
+    "selectedSummary": "복원할 항목: {{items}}"
+  },
+  "preflight": {
+    "title": "복원 미리보기",
+    "create": "생성",
+    "replace": "교체",
+    "skip": "건너뛰기",
+    "conflict": "기존 데이터",
+    "conflictCount": "기존 데이터 ({{count}})",
+    "moreConflicts": "{{count}}개 더 보기",
+    "required": "필수",
+    "spaceRequired": "필요한 공간",
+    "spaceFree": "사용 가능한 공간",
+    "noSpace": "대상 드라이브에 여유 공간이 부족합니다.",
+    "warning": "경고",
+    "nothingSelected": "복원 가능한 항목이 선택되지 않아 확인할 내용이 없습니다."
+  },
+  "apply": {
+    "confirm": "선택한 데이터를 교체할까요?",
+    "action": "선택한 데이터 교체",
+    "replaceNote": "기존 파일과 폴더는 .whbak-<timestamp>로 이름이 바뀌고 아카이브가 이를 대체합니다.",
+    "applying": "복원 중…",
+    "cancelling": "취소 중…"
+  },
+  "report": {
+    "applied": "복원됨",
+    "skipped": "건너뜀",
+    "backups": "이전 데이터 (.whbak)",
+    "external": "다음 할 일",
+    "restart": "앱 재시작"
+  },
+  "cleanup": {
+    "title": "정리",
+    "preRestore": ".whbak 사본",
+    "tmp": "임시 파일",
+    "history": "기록",
+    "all": "전체",
+    "confirm": "선택한 파일을 삭제할까요? 이 작업은 되돌릴 수 없습니다.",
+    "preRestoreAction": ".whbak 사본 삭제",
+    "tmpAction": "임시 파일 삭제",
+    "historyAction": "기록 항목 제거",
+    "allAction": "나열된 항목 모두 삭제",
+    "preRestoreHint": "마지막 복원 보고서에 명시된 .whbak 사본만 삭제되며, 백업 아카이브는 절대 건드리지 않습니다.",
+    "done": "정리가 완료되었습니다.",
+    "deleted": "정리가 완료되었습니다. {{count}}개 항목을 제거했습니다.",
+    "failedCount": "{{count}}개 항목을 제거하지 못했습니다."
+  },
+  "project": {
+    "title": "프로젝트 데이터베이스 작업 공간",
+    "root": "프로젝트 폴더",
+    "choose": "폴더 선택",
+    "empty": "선택한 프로젝트가 없습니다.",
+    "onlyWorkspace": "프로젝트의 .wh/db 작업 공간만 백업되며 소스 파일은 백업되지 않습니다.",
+    "noWorkspace": "이 프로젝트에는 아직 .wh/db 작업 공간이 없습니다.",
+    "vaultNote": "데이터베이스 비밀번호는 프로젝트 백업이 아니라 데이터 디렉터리에 보관됩니다."
+  },
+  "status": {
+    "done": "완료",
+    "failed": "실패",
+    "cancelled": "취소됨",
+    "phase": {
+      "idle": "대기",
+      "plan": "계획 중",
+      "prepare": "준비 중",
+      "collect": "파일 수집 중",
+      "write": "아카이브 작성 중",
+      "finalize": "마무리 중",
+      "read": "아카이브 읽는 중",
+      "preflight": "확인 중",
+      "apply": "복원 중",
+      "rewrite": "경로 조정 중",
+      "report": "보고서 작성 중",
+      "cleanup": "정리 중"
+    }
+  },
+  "error": {
+    "not-found": "아카이브 또는 대상 폴더를 찾지 못했습니다.",
+    "invalid-input": "요청이 누락되었거나 값이 유효하지 않습니다.",
+    "already-running": "다른 백업 작업이 이미 실행 중입니다.",
+    "weak-password": "최소 12자 이상의 비밀번호를 사용하세요.",
+    "confirmation-required": "아카이브에 저장된 자격 증명이 포함됨을 확인하세요.",
+    "wrong-password": "비밀번호가 틀렸거나 아카이브가 손상되었습니다.",
+    "corrupt": "아카이브가 손상되었거나 불완전합니다.",
+    "unsupported-version": "아카이브가 더 최신 버전의 앱에서 생성되었습니다.",
+    "identifier-mismatch": "아카이브가 다른 앱 빌드에 속합니다.",
+    "app-too-new": "아카이브가 더 최신 앱 버전에서 생성되었습니다.",
+    "too-large": "백업이 크기 또는 파일 수 제한을 초과했습니다.",
+    "unsafe-path": "아카이브에 안전하지 않은 경로가 포함되어 있습니다.",
+    "no-space": "대상 드라이브에 여유 공간이 부족합니다.",
+    "credential-in-standard": "이 표준 백업에는 자격 증명이 포함되어 있습니다. 대신 전체 레벨을 사용하세요.",
+    "unsafe-sqlite-sidecar": "아카이브에 복원하면 안 되는 SQLite 저널 파일이 포함되어 있습니다.",
+    "busy": "데이터베이스가 사용 중입니다. 사용 중인 항목을 닫고 다시 시도하세요.",
+    "cancelled": "작업이 취소되었습니다.",
+    "not-implemented": "이 백업 기능은 아직 사용할 수 없습니다.",
+    "io": "파일 작업에 실패했습니다.",
+    "internal": "예기치 않은 오류가 발생했습니다."
+  }
+}

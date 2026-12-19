@@ -1,0 +1,56 @@
+{
+  "title": "Runtimes",
+  "description": "Téléchargez et décompressez les exécutables utilisés par les fonctions Clash et FRP. Les archives officielles sont publiées par ce projet.",
+  "clash": {
+    "title": "Runtime Clash",
+    "description": "Le cœur mihomo et ses bases de données Geo."
+  },
+  "frp": {
+    "title": "Runtime FRP",
+    "description": "L'exécutable officiel frpc. D'autres builds peuvent toujours être importés depuis un fichier."
+  },
+  "official": "Officiel",
+  "status": {
+    "installed": "Installé",
+    "missing": "Non installé",
+    "checking": "Vérification…",
+    "unknown": "Statut inconnu"
+  },
+  "version": "Version {{version}}",
+  "action": {
+    "official": "Installer l'officiel",
+    "reinstall": "Réinstaller l'officiel",
+    "url": "Installer depuis une URL",
+    "archive": "Installer depuis une archive",
+    "openDir": "Ouvrir le dossier",
+    "refresh": "Actualiser"
+  },
+  "hint": {
+    "archive": "Accepte les archives .7z et .zip."
+  },
+  "dialog": {
+    "urlTitle": "Installer depuis une URL",
+    "urlDescription": "L'URL doit renvoyer une archive .7z ou .zip dont la racine contient {{binary}}.",
+    "urlLabel": "URL de l'archive",
+    "urlPlaceholder": "https://example.com/runtime.7z",
+    "install": "Télécharger et installer",
+    "cancel": "Annuler"
+  },
+  "progress": {
+    "download": "Téléchargement…",
+    "extract": "Extraction…",
+    "write": "Écriture des fichiers…",
+    "bytes": "{{received}} / {{total}}",
+    "bytesUnknown": "{{received}} reçus"
+  },
+  "messages": {
+    "installed": "{{name}} est installé."
+  },
+  "errors": {
+    "invalidUrl": "Saisissez une URL http(s).",
+    "statusFailed": "Impossible de lire l'état du runtime : {{detail}}",
+    "installFailed": "Échec de l'installation : {{detail}}",
+    "binaryMissing": "L'archive ne contient pas {{binary}} à sa racine."
+  },
+  "frpHint": "Cette entrée ne peut pas être supprimée. Elle indique seulement si le frpc officiel est présent."
+}

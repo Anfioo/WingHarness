@@ -5,6 +5,9 @@
  * parent whose children are the second level. A parent has no target — a click
  * opens its `defaultChild`. Order is the array order; nothing carries a sort
  * index.
+ *
+ * Every user-written text is a map keyed by language code (see
+ * `@/i18n/languages`), e.g. `{ "zh-CN": "项目", "en": "Projects" }`.
  */
 export interface SidebarConfig {
   /** Schema version, so a later shape change can migrate instead of guess. */
@@ -14,12 +17,21 @@ export interface SidebarConfig {
    * they left it. Absent means off.
    */
   cachePages?: boolean;
+  /**
+   * The two languages the sidebar manager's translation dialog shows, in order.
+   * Absent means the built-in default pair (Simplified Chinese and English).
+   */
+  languagePair?: [string, string];
   groups: SidebarGroup[];
 }
 
+/** A text stored per language; missing languages fall back to English. */
+export type SidebarText = Record<string, string>;
+
 export interface SidebarGroup {
   id: string;
-  name: string;
+  /** Custom group name in each language. */
+  name: SidebarText;
   items: SidebarItem[];
 }
 
@@ -29,16 +41,16 @@ export interface SidebarRouteItem {
   id: string;
   /** An `AppRouteId`. */
   route: string;
-  /** Custom name; the page's own name is used when unset. */
-  label?: string | null;
+  /** Custom name per language; the page's own name is used when unset. */
+  label?: SidebarText | null;
   /** Icon name from the picker's catalog; the page's own icon is used when unset. */
   icon?: string | null;
   /** CSS colour for the icon; the theme's own colour is used when unset. */
   iconColor?: string | null;
-  /** Custom subtitle for the page header; the page's own summary is used when unset. */
-  scope?: string | null;
-  /** Custom text for the header's question mark; the page's own note is used when unset. */
-  notes?: string | null;
+  /** Custom subtitle for the page header, per language. */
+  scope?: SidebarText | null;
+  /** Custom text for the header's question mark, per language. */
+  notes?: SidebarText | null;
 }
 
 /** A plugin's page, referenced by the plugin's id. */
@@ -46,16 +58,16 @@ export interface SidebarPluginItem {
   kind: "plugin";
   id: string;
   plugin: string;
-  /** Custom name; the plugin's own name is used when unset. */
-  label?: string | null;
+  /** Custom name per language; the plugin's own name is used when unset. */
+  label?: SidebarText | null;
   /** Icon name from the picker's catalog; the plugin is drawn with a package when unset. */
   icon?: string | null;
   /** CSS colour for the icon; the theme's own colour is used when unset. */
   iconColor?: string | null;
-  /** Custom subtitle for the page header; the plugin's name and version are used when unset. */
-  scope?: string | null;
-  /** Custom text for the header's question mark; the plugin's own description is used when unset. */
-  notes?: string | null;
+  /** Custom subtitle for the page header, per language. */
+  scope?: SidebarText | null;
+  /** Custom text for the header's question mark, per language. */
+  notes?: SidebarText | null;
 }
 
 /**
@@ -70,8 +82,8 @@ export interface SidebarLinkItem {
   id: string;
   /** The bookmark id in `links.json`. */
   link: string;
-  /** Custom name; the bookmark's own label is used when unset. */
-  label?: string | null;
+  /** Custom name per language; the bookmark's own label is used when unset. */
+  label?: SidebarText | null;
   /** Icon name from the picker's catalog; the bookmark is drawn with a globe when unset. */
   icon?: string | null;
   /** CSS colour for the icon; the theme's own colour is used when unset. */
@@ -82,7 +94,8 @@ export interface SidebarLinkItem {
 export interface SidebarParentItem {
   kind: "parent";
   id: string;
-  name: string;
+  /** Custom parent name in each language. */
+  name: SidebarText;
   /** Custom icon; the default child's icon is used when unset. */
   icon?: string | null;
   /** CSS colour for the icon; the theme's own colour is used when unset. */

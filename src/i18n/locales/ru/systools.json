@@ -1,0 +1,1496 @@
+{
+  "tabs": {
+    "uninstall": "Удаление программ",
+    "optimize": "Оптимизация",
+    "analysis": "Анализ",
+    "duplicates": "Дубликаты",
+    "largeFiles": "Большие файлы"
+  },
+  "common": {
+    "title": "Системные инструменты",
+    "openInNewWindow": "Открыть в новом окне",
+    "cancel": "Отмена",
+    "refresh": "Обновить",
+    "loading": "Загрузка…",
+    "empty": "Пока нечего показать.",
+    "notImplemented": "Ещё не реализовано.",
+    "retry": "Повторить",
+    "open": "Открыть",
+    "showInFileManager": "Показать в Проводнике",
+    "deletePermanently": "Удалить навсегда",
+    "toolsNav": "Разделы системных инструментов",
+    "deletePreview": {
+      "showAll": "Показать все элементы ({{count}})",
+      "showFewer": "Показать меньше",
+      "more": "Ещё {{count}}",
+      "kept": "Оставлено",
+      "toDelete": "К удалению"
+    },
+    "deleteOutcome": {
+      "summary": "Удалено {{removed}}, уже отсутствовало {{absent}}, ошибок {{failed}}.",
+      "released": "Освобождено {{bytes}}.",
+      "refreshFailed": "Не удалось обновить список после удаления. Просканируйте снова, чтобы увидеть текущие файлы.",
+      "showFailed": "Показать неудачные элементы ({{count}})",
+      "hideFailed": "Скрыть неудачные элементы",
+      "rescan": "Сканировать снова",
+      "dismiss": "Закрыть",
+      "reasons": {
+        "accessDenied": "Отказано в доступе.",
+        "resourceBusy": "Элемент используется или заблокирован.",
+        "itemChanged": "Элемент изменился после составления списка.",
+        "protected": "Элемент защищён.",
+        "notFound": "Элемент больше не существует.",
+        "other": "Элемент не удалось удалить."
+      }
+    }
+  },
+  "errors": {
+    "notImplemented": "Эта функция ещё не реализована.",
+    "permissionDenied": "Доступ запрещён.",
+    "operationFailed": "Операция не удалась.",
+    "invalidInput": "Недопустимый ввод.",
+    "operationBusy": "Другая операция уже выполняется.",
+    "operationCancelled": "Операция отменена.",
+    "persistenceFailed": "Не удалось сохранить результат.",
+    "taskJoinFailed": "Не удалось завершить операцию.",
+    "unknown": "Что-то пошло не так."
+  },
+  "optimize": {
+    "title": "Оптимизация",
+    "subtitle": "Настройте параметры Windows, влияющие на скорость, конфиденциальность и удобство.",
+    "scan": "Сканировать настройки",
+    "rescan": "Сканировать снова",
+    "cancelScan": "Отменить сканирование",
+    "scanning": "Чтение системных настроек…",
+    "empty": "Системные настройки не найдены.",
+    "error": "Сканирование настроек не удалось.",
+    "summary": {
+      "total": "Настроек: {{count}}",
+      "recommended": "Рекомендуется",
+      "optimized": "Оптимизировано",
+      "unavailable": "Недоступно",
+      "selected": "Выбрано: {{count}}"
+    },
+    "categories": {
+      "appearance": "Внешний вид",
+      "gaming": "Игры",
+      "performance": "Производительность",
+      "privacy": "Конфиденциальность",
+      "productivity": "Продуктивность",
+      "storage": "Хранилище",
+      "other": "Прочее"
+    },
+    "items": {
+      "windows_explorer_show-file-extensions": {
+        "name": "Показывать расширения файлов",
+        "description": "Определять настоящие типы файлов и уменьшать ошибки"
+      },
+      "windows_explorer_show-hidden-files": {
+        "name": "Показывать скрытые файлы",
+        "description": "Отображать обычные скрытые элементы в Проводнике"
+      },
+      "windows_explorer_launch-this-pc": {
+        "name": "Открывать Проводник на «Этот компьютер»",
+        "description": "Запускать новые окна с дисками и частыми расположениями"
+      },
+      "windows_explorer_compact-mode": {
+        "name": "Компактный интервал между файлами",
+        "description": "Помещать больше файлов в то же окно Проводника"
+      },
+      "windows_explorer_show-full-path": {
+        "name": "Показывать полные пути в заголовках окон",
+        "description": "Яснее видеть расположение текущей папки"
+      },
+      "windows_explorer_show-item-checkboxes": {
+        "name": "Показывать флажки элементов",
+        "description": "Выбирать несколько файлов с помощью видимых флажков"
+      },
+      "windows_explorer_hide-recent-files": {
+        "name": "Скрывать недавние файлы",
+        "description": "Не показывать недавно открытые файлы на главной странице Проводника"
+      },
+      "windows_explorer_hide-frequent-folders": {
+        "name": "Скрывать частые папки",
+        "description": "Не показывать часто посещаемые папки на главной странице Проводника"
+      },
+      "windows_taskbar_show-seconds": {
+        "name": "Показывать секунды в часах панели задач",
+        "description": "Добавлять секунды в системные часы"
+      },
+      "windows_taskbar_hide-task-view": {
+        "name": "Скрывать кнопку «Представление задач»",
+        "description": "Убрать кнопку панели задач, которой вы можете не пользоваться"
+      },
+      "windows_taskbar_hide-widgets": {
+        "name": "Отключить виджеты Windows",
+        "description": "Убрать пункт панели задач и не открывать панель виджетов"
+      },
+      "windows_taskbar_disable-widgets-board": {
+        "name": "Отключить виджеты Windows",
+        "description": "Убрать пункт и отключить панель виджетов в новых сборках Windows 11"
+      },
+      "windows_taskbar_enable-end-task": {
+        "name": "Разрешить завершение задач с панели задач",
+        "description": "Завершать процесс прямо из контекстного меню значка приложения"
+      },
+      "windows_taskbar_hide-search": {
+        "name": "Скрывать поиск на панели задач",
+        "description": "Освободить место на панели задач, сохраняя поиск в меню «Пуск»"
+      },
+      "windows_taskbar_align-left": {
+        "name": "Выровнять значки панели задач по левому краю",
+        "description": "Переместить «Пуск» и значки приложений влево"
+      },
+      "windows_taskbar_disable-animations": {
+        "name": "Отключить анимацию панели задач",
+        "description": "Уменьшить переходы панели задач для более мгновенной реакции"
+      },
+      "windows_desktop_prefer-performance-effects": {
+        "name": "Уменьшить визуальные эффекты Windows",
+        "description": "Отключить часть анимаций и прозрачности, чтобы снизить нагрузку на отрисовку"
+      },
+      "windows_personalization_dark-apps": {
+        "name": "Тёмный режим для приложений",
+        "description": "Использовать тёмные поверхности в поддерживаемых приложениях"
+      },
+      "windows_personalization_dark-system": {
+        "name": "Тёмный режим для Windows",
+        "description": "Использовать тёмную панель задач и системный интерфейс"
+      },
+      "windows_gaming_enable-game-mode": {
+        "name": "Включить игровой режим",
+        "description": "Отдавать приоритет системным ресурсам во время игры"
+      },
+      "windows_gaming_disable-capture": {
+        "name": "Отключить фоновую запись игры",
+        "description": "Снизить накладные расходы записи, когда она не нужна"
+      },
+      "windows_gaming_optimize-windowed-games": {
+        "name": "Оптимизировать игры в окне",
+        "description": "Включить режим вывода с меньшей задержкой для совместимых игр"
+      },
+      "windows_performance_disable-background-store-apps": {
+        "name": "Ограничить фоновые приложения Магазина",
+        "description": "Снизить использование CPU и памяти приложениями Магазина, которые не используются"
+      },
+      "windows_privacy_disable-advertising-id": {
+        "name": "Отключить рекламный идентификатор",
+        "description": "Не позволять приложениям использовать идентификатор для персонализированной рекламы"
+      },
+      "windows_privacy_disable-tailored-experiences": {
+        "name": "Отключить персонализацию диагностических данных",
+        "description": "Не использовать диагностические данные для персональных советов и рекомендаций"
+      },
+      "windows_privacy_disable-activity-publishing": {
+        "name": "Прекратить публикацию действий на других устройствах",
+        "description": "Не публиковать историю действий пользователя на других устройствах"
+      },
+      "windows_privacy_disable-activity-upload": {
+        "name": "Прекратить загрузку истории действий",
+        "description": "Не загружать историю действий пользователя в облако"
+      },
+      "windows_content_disable-silent-app-installs": {
+        "name": "Блокировать автоматическую установку рекомендуемых приложений",
+        "description": "Не позволять Windows добавлять рекомендуемые приложения для текущего пользователя в фоне"
+      },
+      "windows_content_disable-suggestions": {
+        "name": "Отключить системные предложения",
+        "description": "Сократить рекламные предложения в «Пуске» и Windows"
+      },
+      "windows_content_disable-lock-screen-tips": {
+        "name": "Отключить советы на экране блокировки",
+        "description": "Сократить советы и рекомендации на экране блокировки"
+      },
+      "windows_content_disable-welcome-experience": {
+        "name": "Отключить приветственное окно после обновления",
+        "description": "Пропускать страницы знакомства с функциями после обновлений или входа"
+      },
+      "windows_content_disable-usage-tips": {
+        "name": "Отключить советы по использованию",
+        "description": "Сократить советы и рекомендации при работе с Windows"
+      },
+      "windows_content_disable-notification-suggestions": {
+        "name": "Отключить подсказки в уведомлениях",
+        "description": "Не показывать системные рекомендации в Центре уведомлений"
+      },
+      "windows_content_disable-device-setup-suggestions": {
+        "name": "Отключить предложения по настройке устройства",
+        "description": "Прекратить запросы завершить настройку или включить дополнительные службы"
+      },
+      "windows_search_disable-web-suggestions": {
+        "name": "Отключить веб-предложения в «Пуске»",
+        "description": "Сократить веб-результаты и предложения в поиске меню «Пуск»"
+      },
+      "windows_storage_enable-storage-sense": {
+        "name": "Включить «Контроль памяти»",
+        "description": "Позволить Windows автоматически удалять временные файлы для освобождения места"
+      },
+      "windows_desktop_reduce-menu-delay": {
+        "name": "Уменьшить задержку открытия меню",
+        "description": "Быстрее открывать подменю при наведении указателя"
+      },
+      "windows_explorer_enable-auto-suggest": {
+        "name": "Включить подсказки путей и команд",
+        "description": "Показывать подходящие подсказки в адресной строке Проводника и диалоге «Выполнить»"
+      },
+      "windows_explorer_disable-aero-shake": {
+        "name": "Отключить сворачивание окон встряхиванием",
+        "description": "Не сворачивать другие окна случайно при перетаскивании окна"
+      },
+      "windows_explorer_show-operation-details": {
+        "name": "Развернуть подробности файловых операций",
+        "description": "Показывать скорость и оставшееся время при копировании или перемещении файлов"
+      },
+      "windows_explorer_hide-sync-notifications": {
+        "name": "Отключить рекламу синхронизации в Проводнике",
+        "description": "Скрыть рекомендации облачных служб в Проводнике"
+      },
+      "windows_explorer_classic-context-menu": {
+        "name": "Использовать классическое контекстное меню",
+        "description": "Показывать полное контекстное меню сразу в Windows 11"
+      },
+      "windows_explorer_remove-cast-to-device": {
+        "name": "Удалить «Передать на устройство»",
+        "description": "Скрыть устаревший пункт трансляции медиа в контекстных меню файлов"
+      },
+      "windows_taskbar_show-all-tray-icons": {
+        "name": "Показывать все значки в области уведомлений",
+        "description": "Держать значки приложений видимыми в области уведомлений"
+      },
+      "windows_taskbar_hide-weather": {
+        "name": "Скрывать погоду на панели задач",
+        "description": "Убрать пункт погоды и новостей в Windows 10"
+      },
+      "windows_taskbar_hide-search-policy": {
+        "name": "Скрывать поиск на панели задач",
+        "description": "Скрыть пункт поиска на панели задач в Windows 11 24H2 и новее"
+      },
+      "windows_taskbar_hide-chat": {
+        "name": "Скрывать кнопку чата на панели задач",
+        "description": "Убрать неиспользуемые ярлыки чата или встреч"
+      },
+      "windows_taskbar_hide-copilot": {
+        "name": "Скрывать Copilot на панели задач",
+        "description": "Убрать пункт Copilot с панели задач"
+      },
+      "windows_windowing_disable-snap-assist": {
+        "name": "Отключить подсказки прикрепления окон",
+        "description": "Не показывать макеты прикрепления при перетаскивании или наведении на окна"
+      },
+      "windows_gaming_disable-game-dvr": {
+        "name": "Отключить Game DVR",
+        "description": "Снизить фоновую активность записи, когда она не нужна"
+      },
+      "windows_privacy_disable-input-personalization": {
+        "name": "Отключить персонализацию ввода",
+        "description": "Не использовать набираемый текст для обучения персонализированного ввода"
+      },
+      "windows_privacy_disable-ink-personalization": {
+        "name": "Отключить персонализацию рукописного ввода",
+        "description": "Не использовать почерк для обучения персонализированного распознавания"
+      },
+      "windows_privacy_disable-feedback-requests": {
+        "name": "Сократить запросы отзывов Windows",
+        "description": "Сократить опросы и запросы отзывов, которые показывает Windows"
+      },
+      "windows_privacy_disable-nearby-sharing": {
+        "name": "Отключить общий доступ поблизости",
+        "description": "Отключить обнаружение и общий доступ поблизости, когда они не нужны"
+      },
+      "windows_privacy_disable-cross-device-experiences": {
+        "name": "Отключить взаимодействие между устройствами",
+        "description": "Не позволять приложениям продолжать действия на других устройствах"
+      },
+      "windows_privacy_disable-language-list-sharing": {
+        "name": "Прекратить передачу списка языков",
+        "description": "Не отправлять предпочтительные языки на веб-сайты для персонализации"
+      },
+      "windows_clipboard_disable-history": {
+        "name": "Отключить историю буфера обмена",
+        "description": "Не сохранять несколько скопированных элементов в Windows"
+      },
+      "windows_content_disable-spotlight": {
+        "name": "Отключить Windows Spotlight на экране блокировки",
+        "description": "Прекратить смену рекомендуемых изображений и содержимого на экране блокировки"
+      },
+      "windows_content_disable-phone-link-suggestions": {
+        "name": "Отключить предложения «Связь с телефоном»",
+        "description": "Сократить запросы подключить телефон к Windows"
+      },
+      "windows_content_disable-service-suggestions": {
+        "name": "Отключить предложения служб Microsoft",
+        "description": "Скрывать системные уведомления, рекламирующие службы Microsoft"
+      },
+      "windows_content_disable-preinstalled-app-suggestions": {
+        "name": "Отключить предложения предустановленных приложений",
+        "description": "Уменьшить подбор рекомендуемых приложений, подготовленных для текущего пользователя"
+      },
+      "windows_edge_disable-sidebar": {
+        "name": "Отключить боковую панель Edge",
+        "description": "Скрывать боковую панель и раздел Discover в Microsoft Edge"
+      },
+      "windows_edge_disable-personalization": {
+        "name": "Отключить персонализацию Edge",
+        "description": "Не использовать данные просмотра для персонализации служб Microsoft"
+      },
+      "windows_edge_disable-recommendations": {
+        "name": "Отключить рекомендации Edge",
+        "description": "Уменьшить рекламные продвижения функций и рекомендованные возможности в Edge"
+      },
+      "windows_edge_disable-web-widget": {
+        "name": "Отключить веб-виджеты Edge",
+        "description": "Запретить Edge показывать виджеты новостей и поиска на рабочем столе"
+      },
+      "windows_office_disable-optional-telemetry": {
+        "name": "Отключить необязательную диагностику Office",
+        "description": "Не отправлять необязательные диагностические данные клиента из приложений Microsoft 365"
+      },
+      "windows_firefox_disable-telemetry": {
+        "name": "Отключить телеметрию Firefox",
+        "description": "Запретить Firefox отправлять телеметрию и хранить локальные архивы телеметрии"
+      },
+      "windows_ai_disable-recall-snapshots": {
+        "name": "Отключить снимки Recall",
+        "description": "Запретить Recall сохранять и анализировать записи активности экрана"
+      },
+      "windows_ai_disable-copilot": {
+        "name": "Отключить Windows Copilot",
+        "description": "Отключить системную запись Copilot, если она не используется"
+      },
+      "windows_typing_disable-autocorrect": {
+        "name": "Отключить автозамену при вводе",
+        "description": "Запретить Windows автоматически изменять набранные слова"
+      },
+      "windows_typing_disable-spellcheck": {
+        "name": "Отключить проверку орфографии при вводе",
+        "description": "Не отмечать орфографические ошибки в полях ввода Windows"
+      },
+      "windows_typing_disable-text-prediction": {
+        "name": "Отключить предсказание текста",
+        "description": "Не показывать подсказки предсказываемого текста при вводе"
+      },
+      "windows_typing_disable-double-space-period": {
+        "name": "Отключить точку при двойном пробеле",
+        "description": "Не вставлять точку после нажатия пробела дважды"
+      },
+      "windows_accessibility_disable-sticky-keys-shortcut": {
+        "name": "Отключить сочетание клавиш залипания",
+        "description": "Не открывать залипание клавиш после многократного нажатия Shift"
+      },
+      "windows_accessibility_disable-filter-keys-shortcut": {
+        "name": "Отключить сочетание клавиш фильтрации ввода",
+        "description": "Не включать фильтрацию ввода после удержания Shift"
+      },
+      "windows_accessibility_disable-toggle-keys-shortcut": {
+        "name": "Отключить сочетание клавиш переключения клавиш",
+        "description": "Не включать режим переключения клавиш после удержания Num Lock"
+      },
+      "windows_desktop_reduce-hover-delay": {
+        "name": "Уменьшить задержку наведения указателя",
+        "description": "Ускорить отклик системных элементов управления на наведение указателя"
+      },
+      "windows_performance_reduce-crash-dump": {
+        "name": "Использовать уменьшенные дампы сбоев",
+        "description": "Экономить место на диске с помощью minidamp, ценой меньшей детализации диагностики"
+      },
+      "windows_privacy_disable-remote-assistance": {
+        "name": "Отключить удалённый помощник",
+        "description": "Запретить другим людям подключаться через удалённый помощник Windows"
+      },
+      "windows_performance_reduce-service-shutdown-timeout": {
+        "name": "Уменьшить ожидание служб при завершении работы",
+        "description": "Меньше ждать фоновые службы при завершении работы; неотвечающие службы могут быть остановлены раньше"
+      },
+      "windows_performance_disable-network-throttling": {
+        "name": "Снять ограничения пропускной способности для мультимедиа",
+        "description": "Уменьшить ограничения Windows на мультимедийный сетевой трафик; результат зависит от сети и приложения"
+      },
+      "windows_performance_remove-reserved-bandwidth": {
+        "name": "Обнулить резервируемую пропускную способность QoS",
+        "description": "Влияет только на системный или прикладной трафик с QoS и обычно не ускоряет интернет в целом"
+      },
+      "windows_performance_multimedia-responsiveness": {
+        "name": "Повысить приоритет игр и мультимедиа",
+        "description": "Резервировать меньше процессорного времени для фоновых задач, что может повлиять на другую фоновую работу"
+      },
+      "windows_performance_multimedia-no-lazy-mode": {
+        "name": "Планировать мультимедийные задачи агрессивнее",
+        "description": "Уменьшить отложенное планирование мультимедийных задач, что может увеличить нагрузку на ЦП и энергопотребление"
+      },
+      "windows_performance_multimedia-always-on": {
+        "name": "Держать планировщик мультимедиа активным",
+        "description": "Поддерживать активное планирование мультимедийных задач, что может увеличить расход ресурсов в простое"
+      },
+      "windows_gaming_enable-hardware-gpu-scheduling": {
+        "name": "Включить аппаратное планирование ГП",
+        "description": "Перенести больше планирования на ГП; результат зависит от драйвера графики и требует перезапуска"
+      },
+      "windows_compatibility_disable-camera-frame-server": {
+        "name": "Использовать режим совместимости для старых камер",
+        "description": "Может исправить предпросмотр в некоторых старых приложениях камер, но может повлиять на одновременный доступ нескольких приложений к камере"
+      },
+      "windows_services_print-spooler-manual": {
+        "name": "Перевести службу печати в ручной запуск",
+        "description": "Не давать службе работать постоянно; её может потребоваться запустить перед печатью или использованием виртуального принтера"
+      },
+      "windows_services_disable-sysmain": {
+        "name": "Отключить предзагрузку SysMain",
+        "description": "Уменьшить фоновую предзагрузку и активность диска, но холодный запуск приложений может замедлиться"
+      },
+      "windows_services_disable-compatibility-assistant": {
+        "name": "Отключить помощник по совместимости программ",
+        "description": "Остановить проверку совместимости и запросы для старых приложений"
+      },
+      "windows_services_disable-search-indexing": {
+        "name": "Отключить индексирование поиска Windows",
+        "description": "Уменьшить фоновую индексацию, но поиск по файлам и почте станет значительно медленнее"
+      },
+      "windows_services_disable-diagnostic-tracking": {
+        "name": "Отключить отслеживание диагностики",
+        "description": "Уменьшить сбор диагностических данных Windows и часть возможностей устранения неполадок"
+      },
+      "windows_services_disable-error-reporting": {
+        "name": "Отключить отчёты об ошибках Windows",
+        "description": "Остановить сбор и отправку отчётов о сбоях, уменьшив доступную диагностику"
+      },
+      "windows_services_disable-sensors": {
+        "name": "Отключить службы датчиков",
+        "description": "Отключить датчики положения и ориентации; могут пострадать функции устройств-трансформеров"
+      },
+      "windows_services_disable-insider": {
+        "name": "Отключить службу Windows Insider",
+        "description": "Отключить поддержку Insider, если предварительные сборки не используются"
+      },
+      "windows_services_disable-xbox-auth": {
+        "name": "Отключить аутентификацию Xbox Live",
+        "description": "Уменьшить фоновые службы Xbox; вход в Game Pass и Xbox может перестать работать"
+      },
+      "windows_services_disable-fax": {
+        "name": "Отключить службу факсов",
+        "description": "Не запускать службу, если факс Windows не используется"
+      },
+      "windows_services_disable-media-player-sharing": {
+        "name": "Отключить общий доступ к медиаплееру",
+        "description": "Остановить фоновую службу, если общий доступ к мультимедиа по локальной сети не используется"
+      },
+      "windows_security_disable-system-restore": {
+        "name": "Отключить восстановление системы",
+        "description": "Не создавать новые точки восстановления; после сбоя восстановление системы будет недоступно"
+      },
+      "windows_security_disable-defender": {
+        "name": "Отключить политику антивируса Microsoft Defender",
+        "description": "Существенно снизить защиту от вредоносных программ; выбирайте только при наличии другого средства защиты"
+      },
+      "windows_security_disable-smartscreen": {
+        "name": "Отключить Windows SmartScreen",
+        "description": "Остановить проверку репутации неизвестных приложений и загрузок, снизив защиту от вредоносных файлов"
+      },
+      "windows_network_disable-smb1": {
+        "name": "Отключить SMB 1.0",
+        "description": "Отключить устаревший протокол общего доступа; старые NAS-устройства могут перестать подключаться"
+      },
+      "windows_network_disable-smb2": {
+        "name": "Отключить SMB 2/3",
+        "description": "Нарушает современный общий доступ к файлам и принтерам Windows; используйте только когда SMB не нужен"
+      },
+      "windows_security_disable-vbs": {
+        "name": "Отключить безопасность на основе виртуализации",
+        "description": "Может повысить производительность некоторых игр, но снижает изоляцию учётных данных и ядра"
+      },
+      "windows_storage_disable-ntfs-last-access": {
+        "name": "Отключить обновление времени последнего доступа NTFS",
+        "description": "Уменьшить записи метаданных; ПО, зависящее от времени доступа, может пострадать"
+      },
+      "windows_update_notify-before-download": {
+        "name": "Уведомлять перед загрузкой обновлений Windows",
+        "description": "Требовать действия перед загрузкой; обновления безопасности придётся устанавливать вручную"
+      },
+      "windows_update_disable-peer-sharing": {
+        "name": "Отключить обмен обновлениями между устройствами",
+        "description": "Загружать с серверов обновлений, не обмениваясь обновлениями Windows с другими ПК"
+      },
+      "windows_update_disable-preview-builds": {
+        "name": "Отключить предварительные сборки Windows",
+        "description": "Оставаться на общедоступном канале выпусков вместо получения сборок Insider"
+      },
+      "windows_update_prevent-restart-when-logged-on": {
+        "name": "Не перезагружаться автоматически при входе в систему",
+        "description": "Не допускать перезапуска ПК запланированными обновлениями, пока пользователь вошёл в систему"
+      },
+      "windows_update_disable-automatic-updates": {
+        "name": "Отключить автоматические обновления Windows",
+        "description": "Загружать обновления только после ручной проверки, что может задержать важные исправления безопасности"
+      },
+      "windows_privacy_limit-diagnostic-data": {
+        "name": "Ограничить диагностические данные Windows",
+        "description": "Отправлять только диагностические данные, необходимые для безопасности, обновлений и надёжности"
+      },
+      "windows_update_exclude-driver-updates": {
+        "name": "Исключить драйверы из Центра обновления Windows",
+        "description": "Запретить автоматическую замену драйверов и поддерживать драйверы вручную"
+      },
+      "windows_update_disable-store-auto-updates": {
+        "name": "Отключить автообновление Microsoft Store",
+        "description": "Требовать ручной установки обновлений приложений и исправлений безопасности"
+      },
+      "windows_cloud_disable-onedrive-sync": {
+        "name": "Отключить политику синхронизации OneDrive",
+        "description": "Блокировать синхронизацию OneDrive без удаления клиента и существующих файлов"
+      },
+      "windows_search_disable-cortana-policy": {
+        "name": "Отключить политику Cortana",
+        "description": "Отключить Cortana; некоторые функции поиска в старых версиях Windows могут пострадать"
+      },
+      "windows_input_disable-windows-ink": {
+        "name": "Отключить рабочую область Windows Ink",
+        "description": "Сократить функции пера; не рекомендуется пользователям стилуса и рукописного ввода"
+      },
+      "windows_clipboard_disable-cross-device-policy": {
+        "name": "Отключить политику буфера обмена между устройствами",
+        "description": "Не допускать синхронизации содержимого буфера обмена между устройствами учётной записи Microsoft"
+      },
+      "windows_filesystem_enable-long-paths": {
+        "name": "Включить длинные пути Win32",
+        "description": "Разрешить совместимым приложениям доступ к путям длиннее 260 символов"
+      },
+      "windows_setup_bypass-hardware-checks": {
+        "name": "Разрешить обход проверок оборудования Windows 11",
+        "description": "Разрешить обновление на неподдерживаемых CPU или TPM, с возможной потерей официальной поддержки"
+      },
+      "windows_time_use-utc-hardware-clock": {
+        "name": "Использовать UTC для аппаратных часов",
+        "description": "Полезно при двойной загрузке Windows и Linux; обычно не нужно в системах только с Windows"
+      },
+      "windows_power_disable-modern-standby": {
+        "name": "Отключить Modern Standby",
+        "description": "Попытаться использовать устаревший режим сна; устройства без его поддержки могут не засыпать корректно"
+      },
+      "windows_power_disable-hibernation": {
+        "name": "Отключить гибернацию",
+        "description": "Сократить дисковое использование, связанное с гибернацией, но гибернация и быстрый запуск могут стать недоступны"
+      },
+      "windows_recovery_enable-registry-backups": {
+        "name": "Включить периодическое резервное копирование реестра",
+        "description": "Позволить Windows создавать резервные копии реестра с небольшим расходом места системного диска"
+      },
+      "windows_login_enable-verbose-status": {
+        "name": "Показывать подробный статус входа",
+        "description": "Показывать системные этапы при входе и завершении работы для диагностики задержек"
+      },
+      "windows_explorer_show-status-bar": {
+        "name": "Показывать строку состояния Проводника",
+        "description": "Отображать количество элементов и сведения о выбранных файлах внизу"
+      },
+      "windows_explorer_separate-process": {
+        "name": "Запускать окна папок в отдельном процессе",
+        "description": "Ограничить последствия сбоя одного окна ценой небольшого расхода памяти"
+      },
+      "windows_explorer_restore-folders-at-login": {
+        "name": "Восстанавливать окна папок после входа",
+        "description": "Снова открывать окна Проводника, оставленные открытыми перед выходом"
+      },
+      "windows_explorer_disable-sharing-wizard": {
+        "name": "Использовать расширенные настройки общего доступа",
+        "description": "Отключить упрощённый мастер общего доступа и управлять доступом через расширенные разрешения"
+      },
+      "windows_taskbar_hide-badges": {
+        "name": "Скрывать значки-счётчики на панели задач",
+        "description": "Не показывать счётчики непрочитанного и метки оповещений на значках приложений"
+      },
+      "windows_taskbar_disable-flashing": {
+        "name": "Отключить мигание панели задач",
+        "description": "Не мигать значками панели задач при запросе внимания приложения"
+      },
+      "windows_taskbar_hide-window-sharing": {
+        "name": "Скрывать общий доступ к окнам на панели задач",
+        "description": "Не предлагать прямой общий доступ к окнам с панели задач во время звонков"
+      },
+      "windows_taskbar_show-desktop-corner": {
+        "name": "Включить кнопку «Показать рабочий стол»",
+        "description": "Нажмите на правый край панели задач, чтобы быстро показать рабочий стол"
+      },
+      "windows_personalization_disable-transparency": {
+        "name": "Отключить эффекты прозрачности",
+        "description": "Уменьшить полупрозрачную отрисовку в «Пуске», панели задач и системных поверхностях"
+      },
+      "windows_search_disable-highlights": {
+        "name": "Отключить поисковые подборки",
+        "description": "Убрать популярный контент и предложения из поиска Windows"
+      },
+      "windows_start_disable-recommendations": {
+        "name": "Отключить рекомендации в меню «Пуск»",
+        "description": "Сократить советы, ярлыки и предложения приложений в «Пуске»"
+      },
+      "windows_start_disable-account-notifications": {
+        "name": "Отключить уведомления учётной записи в «Пуске»",
+        "description": "Скрыть предложения Microsoft и синхронизации в «Пуске»"
+      },
+      "windows_explorer_confirm-file-delete": {
+        "name": "Подтверждать перед удалением файлов",
+        "description": "Показывать подтверждение перед удалением файлов или перемещением в корзину"
+      },
+      "windows_explorer_use-manual-default-printer": {
+        "name": "Сохранять выбранный принтер по умолчанию",
+        "description": "Не позволять Windows менять его на основе последнего использованного принтера"
+      },
+      "windows_taskbar_show-on-all-displays": {
+        "name": "Показывать панель задач на всех дисплеях",
+        "description": "Держать панель задач доступной на каждом экране в конфигурациях с несколькими дисплеями"
+      },
+      "windows_gaming_disable-game-bar-controller": {
+        "name": "Не открывать Game Bar с геймпада",
+        "description": "Не допускать случайного открытия Game Bar кнопками геймпада"
+      },
+      "windows_gaming_disable-game-bar-tips": {
+        "name": "Отключить советы Game Bar",
+        "description": "Скрыть предложения функций и записи Game Bar"
+      },
+      "windows_gaming_disable-dynamic-lighting": {
+        "name": "Отключить динамическое освещение Windows",
+        "description": "Сократить управление подсветкой и фоновую активность, когда RGB не нужна"
+      },
+      "windows_gaming_disable-app-lighting-control": {
+        "name": "Запретить приложениям управлять динамическим освещением",
+        "description": "Не позволять приложениям переднего плана перехватывать подсветку устройства"
+      },
+      "windows_start_hide-recently-added-apps": {
+        "name": "Скрывать недавно добавленные приложения",
+        "description": "Не выделять недавно установленные приложения в «Пуске»"
+      },
+      "windows_start_hide-most-used-apps": {
+        "name": "Скрывать часто используемые приложения",
+        "description": "Не раскрывать шаблоны использования приложений в «Пуске»"
+      },
+      "windows_start_hide-recent-items": {
+        "name": "Скрывать недавно открытые элементы",
+        "description": "Не показывать недавние файлы в «Пуске» или списках переходов"
+      },
+      "windows_edge_limit-diagnostic-data": {
+        "name": "Отправлять только необходимые диагностические данные Edge",
+        "description": "Не отправлять необязательные данные об использовании браузера и веб-сайтах"
+      },
+      "windows_security_disable-autorun": {
+        "name": "Отключить автозапуск для всех дисков",
+        "description": "Не допускать автоматического запуска программ при вставке носителя"
+      },
+      "windows_network_disable-llmnr": {
+        "name": "Отключить локальное разрешение имён LLMNR",
+        "description": "Отключить локальное многоадресное разрешение имён для снижения рисков подмены и раскрытия учётных данных"
+      },
+      "windows_update_enable-microsoft-product-updates": {
+        "name": "Обновлять другие продукты Microsoft",
+        "description": "Получать обновления для Office и других продуктов через Центр обновления Windows"
+      },
+      "windows_update_enable-restart-notifications": {
+        "name": "Уведомлять о необходимости перезагрузки",
+        "description": "Показывать чёткое напоминание, когда для завершения обновления нужна перезагрузка"
+      },
+      "windows_explorer_remove-shortcut-suffix": {
+        "name": "Не добавлять «Ярлык» к именам новых ярлыков",
+        "description": "Применяется к новым ярлыкам, созданным в Проводнике для текущего пользователя. Существующие имена остаются без изменений. Исходную настройку можно восстановить. Для применения выйдите из системы и войдите снова или перезагрузите компьютер"
+      },
+      "windows_explorer_hide-shortcut-arrows": {
+        "name": "Скрыть стрелки ярлыков",
+        "description": "Скрыть стрелки ярлыков на рабочем столе и в Проводнике с возможностью восстановления. Требуется подтверждение администратора, затрагивает всех пользователей и вступает в силу после перезагрузки Windows. Недоступно, если стрелки уже настроены другим инструментом"
+      }
+    },
+    "status": {
+      "recommended": "Можно оптимизировать",
+      "optimized": "Оптимизировано",
+      "unavailable": "Недоступно",
+      "unknown": "Неизвестно"
+    },
+    "risk": {
+      "standard": "Стандартный",
+      "caution": "Осторожно",
+      "high": "Высокий риск"
+    },
+    "kind": {
+      "oneClick": "В один клик",
+      "custom": "Пользовательская"
+    },
+    "badges": {
+      "requiresRestart": "Требуется перезапуск",
+      "requiresElevation": "Нужны права администратора",
+      "restoreAvailable": "Доступно восстановление"
+    },
+    "actions": {
+      "optimize": "Оптимизировать",
+      "restore": "Восстановить по умолчанию",
+      "details": "Подробнее",
+      "selectAll": "Выделить все",
+      "clear": "Снять выделение",
+      "apply": "Проверить изменения"
+    },
+    "categorySummary": "Оптимизировано {{optimized}} / {{total}}",
+    "queue": {
+      "title": "Ожидающие изменения",
+      "empty": "Нет ожидающих изменений.",
+      "count": "Элементов: {{count}}"
+    },
+    "plan": {
+      "title": "Проверка оптимизации",
+      "description": "Будет изменено настроек: {{count}}.",
+      "confirm": "Применить",
+      "cancel": "Отмена",
+      "requiresRestart": "Некоторые изменения требуют перезапуска.",
+      "requiresElevation": "Windows запросит подтверждение администратора.",
+      "skipped": "Пропущено: {{count}}",
+      "applying": "Применение изменений…",
+      "applyingDescription": "Держите это окно открытым, пока изменения не завершатся.",
+      "recoveryTitle": "Подтвердить восстановление ({{count}})",
+      "recoveryDescription": "Указанные ниже настройки будут восстановлены до значений, записанных перед последним изменением.",
+      "recoveryConfirm": "Восстановить перечисленные настройки",
+      "recoveryPreparingDescription": "Чтение настроек, записанных перед последним изменением.",
+      "recovering": "Восстановление…",
+      "recoveringDescription": "Держите это окно открытым, пока восстановление не завершится.",
+      "recordedTarget": "Записанное значение"
+    },
+    "skipReasons": {
+      "alreadyOptimized": "Уже оптимизировано.",
+      "alreadyDefault": "Уже имеет значение по умолчанию.",
+      "catalogExpired": "Сканирование устарело; просканируйте снова.",
+      "settingChanged": "Настройка изменилась после сканирования.",
+      "settingMissing": "Настройка больше недоступна.",
+      "stateUnavailable": "Не удалось прочитать текущее значение.",
+      "unsupported": "Эту настройку нельзя изменить здесь."
+    },
+    "riskDialog": {
+      "title": "Применить настройку с высоким риском?",
+      "description": "Эта настройка может повлиять на поведение системы. Продолжайте, только если понимаете изменение.",
+      "confirm": "Продолжить",
+      "cancel": "Отмена"
+    },
+    "result": {
+      "title": "Оптимизация завершена",
+      "changed": "Изменено: {{count}}",
+      "restored": "Восстановлено: {{count}}",
+      "failed": "Ошибок: {{count}}",
+      "restartRequired": "Перезапустите Windows, чтобы завершить.",
+      "recoveryAvailable": "Предыдущие значения доступны для восстановления.",
+      "recoveryTitle": "Восстановление завершено",
+      "recoveryDescription": "Просмотрите восстановленные и неудачные настройки ниже."
+    },
+    "failureReasons": {
+      "settingChanged": "Настройка изменилась.",
+      "permissionDenied": "Отказано в доступе.",
+      "unsupported": "Неподдерживаемая настройка.",
+      "verificationFailed": "Не удалось проверить изменение.",
+      "platformFailure": "Windows сообщил об ошибке.",
+      "userCancelled": "Подтверждение администратора отменено."
+    },
+    "rollback": {
+      "title": "Восстановление",
+      "description": "Просмотрите значения, записанные перед последним изменением, затем восстановите их.",
+      "restore": "Восстановить предыдущие значения",
+      "restoring": "Восстановление…",
+      "restored": "Предыдущие значения восстановлены.",
+      "failed": "Не удалось восстановить предыдущие значения.",
+      "unavailable": "Нет записанных значений для восстановления.",
+      "review": "Просмотреть восстанавливаемые элементы",
+      "preparing": "Подготовка…"
+    },
+    "toast": {
+      "scanFailed": "Не удалось просканировать системные настройки.",
+      "scanCancelled": "Сканирование отменено.",
+      "planFailed": "Не удалось подготовить изменение.",
+      "applied": "Системные настройки обновлены.",
+      "applyFailed": "Не удалось обновить системные настройки.",
+      "rollbackApplied": "Предыдущие значения восстановлены.",
+      "rollbackFailed": "Не удалось восстановить предыдущие значения."
+    },
+    "detail": {
+      "title": "Системная настройка",
+      "settingId": "ID настройки",
+      "category": "Категория",
+      "risk": "Риск",
+      "status": "Состояние",
+      "recommended": "Рекомендуется",
+      "requiresRestart": "Требуется перезапуск",
+      "close": "Закрыть",
+      "yes": "Да",
+      "no": "Нет"
+    }
+  },
+  "uninstall": {
+    "actions": {
+      "scan": "Сканировать установленные приложения",
+      "rescan": "Сканировать снова",
+      "scanning": "Сканирование…",
+      "cancel": "Отмена",
+      "openWindowsApps": "Открыть «Установленные приложения» Windows",
+      "clearFilters": "Очистить фильтры",
+      "clearSelection": "Снять выделение",
+      "uninstall": "Удалить",
+      "preview": "Предпросмотр",
+      "cancelExecution": "Отменить удаление",
+      "done": "Готово",
+      "selectApplication": "Выбрать {{name}}",
+      "viewDetails": "Подробнее о {{name}}",
+      "close": "Закрыть"
+    },
+    "columns": {
+      "name": "Приложение",
+      "version": "v{{version}}",
+      "installed": "Установлено",
+      "size": "Размер",
+      "status": "Состояние",
+      "unknownDate": "Неизвестно",
+      "unknownSize": "—"
+    },
+    "filters": {
+      "searchPlaceholder": "Поиск по имени, издателю или идентификатору",
+      "publisher": "Издатель",
+      "allPublishers": "Все издатели",
+      "source": "Источник",
+      "sources": {
+        "all": "Все источники",
+        "registry": "Реестр",
+        "store": "Microsoft Store",
+        "winget": "Пакетные менеджеры"
+      },
+      "sort": "Сортировать по",
+      "sortName": "Имени",
+      "sortSize": "Размеру",
+      "sortInstallDate": "Дате установки",
+      "ascending": "По возрастанию",
+      "descending": "По убыванию",
+      "ascendingShort": "По возр.",
+      "descendingShort": "По убыв."
+    },
+    "summary": {
+      "total": "Приложений: {{count}}",
+      "ready": "Готово: {{count}}",
+      "blocked": "Заблокировано: {{count}}",
+      "estimatedSize": "{{bytes}} на диске",
+      "selected": "Выбрано: {{count}}",
+      "selectedSize": "Выбрано: {{bytes}}"
+    },
+    "capabilities": {
+      "ready": "Готово",
+      "applicationRunning": "Запущено",
+      "requiresElevation": "Нужны права администратора",
+      "protectedApplication": "Защищено",
+      "viewOnly": "Только просмотр"
+    },
+    "sources": {
+      "windowsRegistry": "Реестр",
+      "windowsMsi": "MSI",
+      "windowsAppx": "Microsoft Store",
+      "winget": "WinGet",
+      "steam": "Steam",
+      "scoop": "Scoop",
+      "chocolatey": "Chocolatey"
+    },
+    "systemKinds": {
+      "unclassified": "Приложение",
+      "windowsSystemPackage": "Системный пакет Windows",
+      "windowsBuiltinApp": "Встроенное приложение Windows",
+      "windowsSharedPackage": "Общий пакет Windows",
+      "sharedRuntime": "Общая среда выполнения"
+    },
+    "installerKinds": {
+      "windowsMsi": "Windows Installer",
+      "windowsAppx": "Приложение Microsoft Store",
+      "windowsScoop": "Scoop",
+      "windowsChocolatey": "Chocolatey",
+      "windowsRegistered": "Зарегистрированное приложение",
+      "unknown": "Неизвестный установщик"
+    },
+    "executionModes": {
+      "silent": "Тихий",
+      "interactive": "Интерактивный",
+      "externalClient": "Внешний деинсталлятор"
+    },
+    "recordStates": {
+      "installed": "Установлено",
+      "orphanedRegistration": "Осиротевшая регистрация"
+    },
+    "componentKinds": {
+      "applicationBinary": "Файлы приложения",
+      "nativeInstaller": "Установщик",
+      "cache": "Кэш",
+      "applicationSupport": "Поддержка приложения",
+      "preferences": "Настройки",
+      "logs": "Журналы",
+      "savedState": "Сохранённое состояние",
+      "sandboxContainer": "Контейнер песочницы",
+      "webData": "Веб-данные"
+    },
+    "componentRisks": {
+      "required": "Обязательно",
+      "rebuildable": "Пересоздаваемое",
+      "userData": "Пользовательские данные"
+    },
+    "diagnostics": {
+      "commandMissing": "Команда удаления отсутствует.",
+      "commandUnreadable": "Не удалось прочитать команду удаления.",
+      "invalidCommand": "Команда удаления некорректна.",
+      "relativeExecutable": "Путь к деинсталлятору относительный.",
+      "unresolvedEnvironment": "Путь к деинсталлятору содержит неразрешённую переменную среды.",
+      "executableMissing": "Исполняемый файл деинсталлятора отсутствует.",
+      "executableAccessDenied": "Отказано в доступе к деинсталлятору.",
+      "executableProbeFailed": "Не удалось проверить деинсталлятор.",
+      "invalidExecutable": "Исполняемый файл деинсталлятора некорректен.",
+      "unsupportedCommandHost": "Деинсталлятор использует неподдерживаемый хост команд.",
+      "registrationConflict": "С этим приложением конфликтует другая регистрация."
+    },
+    "reasons": {
+      "applicationUnavailable": "Приложение больше недоступно.",
+      "applicationRunning": "Приложение всё ещё запущено.",
+      "processStateUnavailable": "Не удалось прочитать состояние процесса.",
+      "catalogChanged": "Каталог изменился после создания плана.",
+      "componentUnavailable": "Компонент больше не существует.",
+      "componentChanged": "Компонент изменился после создания плана.",
+      "unsupportedExecutor": "Этот элемент нельзя удалить исполнителем.",
+      "executionAborted": "Удаление было остановлено.",
+      "externalUninstallerContinuing": "Деинсталлятор приложения всё ещё работает.",
+      "permanentDeleteFailed": "Не удалось удалить файл или папку.",
+      "recoveryRequired": "Требуется ручная очистка.",
+      "nativeInstallerFailed": "Деинсталлятор приложения завершился с ошибкой.",
+      "removalUnconfirmed": "Не удалось подтвердить удаление.",
+      "nativeInstallerFailedAfterRemoval": "Деинсталлятор завершился с ошибкой после удаления файлов.",
+      "verificationFailed": "Не удалось проверить результат."
+    },
+    "scanning": {
+      "title": "Сканирование установленных приложений",
+      "description": "Чтение инвентаря Windows, компонентов и запущенных процессов.",
+      "cancelling": "Отмена…",
+      "stages": {
+        "discoveringApplications": "Обнаружение приложений",
+        "checkingProcesses": "Проверка запущенных процессов",
+        "validatingApplications": "Проверка регистраций"
+      }
+    },
+    "notices": {
+      "catalogUnavailableTitle": "Удаление недоступно",
+      "catalogUnavailable": "Этот каталог доступен только для чтения. Просканируйте снова, чтобы обновить список приложений.",
+      "executionUnsupportedTitle": "Удаление не поддерживается",
+      "executionUnsupported": "Удаление приложений недоступно в этой системе.",
+      "inventoryIncompleteTitle": "Неполный инвентарь",
+      "inventoryIncomplete": "Некоторые установленные приложения не удалось прочитать; в списке могут отсутствовать записи.",
+      "protectedApplication": "Windows защищает это приложение и не позволит его удалить.",
+      "viewOnly": "Это приложение нельзя удалить отсюда.",
+      "noComponents": "Для этого приложения не найдено удаляемых компонентов."
+    },
+    "empty": {
+      "title": "Приложения не найдены",
+      "description": "Просканируйте, чтобы показать установленные приложения и удалить оставшиеся после них файлы."
+    },
+    "emptyFiltered": {
+      "title": "Нет подходящих приложений",
+      "description": "Попробуйте другой запрос или очистите фильтры."
+    },
+    "plan": {
+      "title": "Проверка удаления ({{count}})",
+      "description": "Выбранные приложения и их компоненты будут удалены.",
+      "preparing": "Подготовка плана удаления…",
+      "preparingDescription": "Проверка компонентов и построение плана для просмотра.",
+      "authorizationPrompt": "Удалить выбранные приложения",
+      "applications": "Приложения",
+      "expectedBytes": "Размер плана",
+      "estimatedLeftover": "Оценка остатков",
+      "perApplication": "По приложениям",
+      "files": "Файлов: {{count}}",
+      "processes": "Процессы для закрытия",
+      "processIdsUnavailable": "ID процессов недоступны; затронутые процессы сопоставляются по имени.",
+      "processesNone": "Запущенные процессы не обнаружены.",
+      "risks": "Риски",
+      "riskNativeInstaller": "Это приложение использует собственный деинсталлятор; Windows может показать дополнительные запросы.",
+      "riskUserData": "Выбранные компоненты включают пользовательские данные.",
+      "riskIncompleteData": "Связанные данные не удалось полностью проверить; остатки могут остаться.",
+      "riskRelatedPaths": "{{count}} возможных связанных путей не входят в этот план и останутся.",
+      "risksNone": "Дополнительных рисков не обнаружено.",
+      "riskSummary": "Флагов риска: {{count}}",
+      "previewNotRun": "Предпросмотр ещё не выполнялся",
+      "previewRunning": "Предпросмотр…",
+      "previewPassed": "Предпросмотр пройден",
+      "previewFailedSummary": "Предпросмотр не удался: элементов {{count}}",
+      "viewRisks": "Показать риски",
+      "viewFailures": "Показать неудачные элементы",
+      "previewSummary": "Проверено приложений: {{applications}}, элементов: {{items}}.",
+      "previewBytes": "Можно освободить около {{bytes}}.",
+      "previewFailed": "Элементов нельзя удалить: {{count}}.",
+      "executingTitle": "Удаление {{name}}…",
+      "executingTitleGeneric": "Удаление приложений…",
+      "executingDescription": "Держите это окно открытым, пока удаление не завершится.",
+      "doneTitle": "Удаление завершено",
+      "doneDescription": "Просмотрите результаты по приложениям ниже.",
+      "progress": "{{completed}} из {{total}} приложений",
+      "doneStage": "Завершено",
+      "released": "Освобождено",
+      "failedApplications": "С ошибкой",
+      "skippedApplications": "Пропущено",
+      "restartRequired": "Перезапустите Windows, чтобы завершить удаление некоторых компонентов.",
+      "cancelling": "Отмена…",
+      "pending": "Ожидание",
+      "executingStageItem": "Удаление…",
+      "resultCompleted": "Завершено",
+      "resultCancelled": "Отменено",
+      "resultFailed": "Ошибка",
+      "unknownApplication": "Неизвестное приложение",
+      "states": {
+        "pending": "Ожидает",
+        "active": "Выполняется",
+        "completed": "Завершено",
+        "cancelled": "Отменено",
+        "failed": "Ошибка"
+      },
+      "stages": {
+        "validating": "Проверка",
+        "uninstalling": "Удаление",
+        "finalizing": "Завершение"
+      }
+    },
+    "details": {
+      "identity": "Данные идентификации",
+      "productName": "Название продукта",
+      "fileDescription": "Описание файла",
+      "companyName": "Компания",
+      "packageIdentity": "Идентификатор пакета",
+      "identityFailed": "Не удалось прочитать данные идентификации.",
+      "identityUnavailable": "Данные идентификации недоступны.",
+      "catalog": "Каталог",
+      "primaryIdentifier": "Идентификатор",
+      "systemKind": "Тип",
+      "executionMode": "Запуск",
+      "applicationPath": "Путь к приложению",
+      "installed": "Установлено",
+      "lastUsed": "Последнее использование",
+      "estimatedSize": "Оценочный размер",
+      "totalSize": "Измеренный размер",
+      "sources": "Источники",
+      "components": "Компоненты",
+      "componentsEmpty": "Компоненты не обнаружены.",
+      "fileCount": "Файлов: {{count}}",
+      "runningProcesses": "Запущенные процессы",
+      "runningProcessesEmpty": "Запущенные процессы не обнаружены.",
+      "possibleRelatedPaths": "Возможные связанные пути",
+      "possibleRelatedPathsDescription": "Эти пути могут принадлежать приложению и не включены в план удаления."
+    },
+    "leftovers": {
+      "title": "Остатки",
+      "summary": "Элементов: {{count}} · {{bytes}}",
+      "scan": "Найти остатки",
+      "rescan": "Сканировать снова",
+      "scanning": "Сканирование…",
+      "cancelling": "Отмена…",
+      "cancelScan": "Отменить сканирование",
+      "cancelDelete": "Отменить удаление",
+      "empty": "Найдите файлы и настройки, оставшиеся после удалённых приложений.",
+      "counts": "Остатков: {{count}} · файлов: {{files}} · {{bytes}}",
+      "skipped": "Пропущено: {{count}}",
+      "accessLimited": "Некоторые расположения не удалось прочитать.",
+      "resultSummary": "Удалено элементов: {{affected}}, освобождено {{bytes}}; ошибок: {{failed}}.",
+      "deleteFailed": "Удаление не удалось.",
+      "emptyGroups": "Остатки не найдены.",
+      "stages": {
+        "preparing": "Подготовка",
+        "uninstallRegistry": "Чтение реестра установленных программ",
+        "orphanRegistryGroups": "Проверка осиротевших групп реестра",
+        "dataDirectories": "Сканирование каталогов данных",
+        "shortcuts": "Проверка ярлыков"
+      },
+      "groupSummary": "{{count}} · {{bytes}}",
+      "groups": {
+        "files": "Файлы",
+        "settings": "Настройки",
+        "logs": "Журналы"
+      },
+      "sources": {
+        "sandboxContainer": "Контейнер",
+        "applicationSupport": "Поддержка приложений",
+        "preferences": "Реестр / настройки",
+        "logs": "Журналы",
+        "savedState": "Сохранённое состояние",
+        "webData": "Веб-данные",
+        "applicationScripts": "Ярлыки / скрипты"
+      },
+      "reasons": {
+        "candidateChanged": "Элемент изменился после сканирования.",
+        "ownerReappeared": "Приложение снова установлено.",
+        "applicationRunning": "Приложение запущено.",
+        "permanentDeleteFailed": "Некоторые файлы не удалось удалить."
+      },
+      "selected": "Выбрано: {{count}} · {{bytes}}",
+      "deleteSelected": "Удалить выбранные ({{count}})",
+      "confirmTitle": "Удалить остатки навсегда?",
+      "confirmDescription": "Элементы ({{count}} шт., {{bytes}}) будут удалены навсегда. Это действие необратимо.",
+      "confirmWarning": "Это действие необратимо.",
+      "confirmAction": "Удалить навсегда",
+      "scanningLabel": "Сканирование остатков",
+      "deleting": "Удаление…"
+    },
+    "errors": {
+      "unknown": "Что-то пошло не так.",
+      "cancelled": "Операция отменена.",
+      "invalidInput": "Запрос некорректен.",
+      "operationBusy": "Другая операция уже выполняется.",
+      "operationCancelled": "Операция отменена.",
+      "operationFailed": "Операция не удалась.",
+      "permissionDenied": "Отказано в правах администратора.",
+      "persistenceFailed": "Не удалось сохранить результат.",
+      "taskJoinFailed": "Фоновая задача завершилась с ошибкой.",
+      "notImplemented": "Эта функция ещё не реализована."
+    }
+  },
+  "duplicates": {
+    "actions": {
+      "addDrive": "Диски",
+      "addFolder": "Выбрать папку…",
+      "addLocation": "Добавить расположение",
+      "cancelling": "Отмена…",
+      "cancelScan": "Отменить сканирование",
+      "loadMore": "Загрузить ещё (осталось {{count}})",
+      "rescan": "Сканировать снова",
+      "scan": "Искать дубликаты"
+    },
+    "cancelledBanner": "Сканирование отменено. Результаты ниже неполны, и их нельзя удалить.",
+    "delete": {
+      "confirm": "Удалить выбранные",
+      "deleting": "Удаление…",
+      "description": "Навсегда удалить выбранных копий: {{count}} и освободить {{bytes}}. Это действие необратимо.",
+      "safety": "Удалённые файлы не попадают в корзину. В каждой группе остаётся как минимум одна копия, но выбранные копии не восстановить.",
+      "title": "Навсегда удалить файлы ({{count}})?"
+    },
+    "directoryGroupSummary": "{{count}} папок-дубликатов · в каждой файлов: {{files}} · можно освободить {{reclaimable}}",
+    "emptyIdle": {
+      "title": "Поиск дубликатов файлов",
+      "description": "Выберите папки или диски для сравнения, затем запустите сканирование."
+    },
+    "emptyResult": {
+      "title": "Дубликаты не найдены",
+      "description": "В выбранных расположениях не найдено одинаковых файлов размером не менее {{size}}."
+    },
+    "entry": {
+      "keepLast": "В каждой группе остаётся как минимум одна копия.",
+      "protected": "Эта копия находится в защищённом расположении.",
+      "protectedReason": "Копии в защищённых расположениях нельзя удалить.",
+      "reveal": "Показать в Проводнике",
+      "revealPath": "Показать {{path}} в Проводнике"
+    },
+    "group": {
+      "clearHint": "Очистить выбор этой группы.",
+      "kinds": {
+        "file": "Файлы",
+        "directory": "Папки"
+      },
+      "protected": "Все защищены",
+      "protectedHint": "Все копии находятся в защищённых расположениях.",
+      "select": "Выбрать ({{count}})",
+      "selected": "Выбрано: {{count}}",
+      "selectHint": "Выберите предложенные копии в этой группе."
+    },
+    "groupSummary": "{{count}} копий · размер каждой {{size}} · можно освободить {{reclaimable}}",
+    "locations": {
+      "empty": "Добавьте хотя бы одну папку или диск для сканирования.",
+      "exclusions": "Параметры исключают путей: {{paths}} и имён: {{names}}.",
+      "exclusionsNone": "Исключения не настроены.",
+      "modeHints": {
+        "cleanable": "Копии здесь можно выбрать для удаления.",
+        "protected": "Копии здесь сохраняются и никогда не выбираются."
+      },
+      "modes": {
+        "cleanable": "Очищаемые",
+        "protected": "Защищённые"
+      },
+      "remove": "Удалить {{path}}",
+      "toggleMode": "Переключить защиту для {{path}}"
+    },
+    "minimumSize": "Минимальный размер",
+    "minimumUnit": "Единица размера",
+    "scanning": {
+      "stages": {
+        "analyzing": "Анализ папок…",
+        "hashingFiles": "Хеширование файлов…",
+        "validatingFiles": "Проверка файлов…"
+      },
+      "stats": "{{files}} файлов · прочитано {{read}} · групп {{groups}}",
+      "title": "Сканирование",
+      "waiting": "Подготовка…"
+    },
+    "selection": {
+      "bytes": "Можно освободить {{bytes}}",
+      "count": "Выбрано: {{count}}",
+      "incomplete": "Неполное сканирование: удаление отключено."
+    },
+    "smartSelect": {
+      "clear": "Очистить выбор",
+      "hint": "Выберите по одной копии в группе и отметьте остальные к удалению.",
+      "menuLabel": "Какую копию оставить?",
+      "rules": {
+        "newestModified": "Оставить новую копию",
+        "oldestModified": "Оставить старую копию",
+        "shortestPath": "Оставить копию с кратчайшим путём"
+      },
+      "safety": "В каждой группе остаётся как минимум одна копия; защищённые расположения никогда не выбираются.",
+      "select": "Умный выбор"
+    },
+    "summary": {
+      "files": "{{count}} файлов-дубликатов",
+      "groups": "{{count}} групп",
+      "reclaimable": "Можно освободить {{bytes}}",
+      "reclaimableScanning": "Уже можно освободить {{bytes}}",
+      "skipped": "Пропущено: {{count}}",
+      "truncated": "Результат обрезан; показаны только первые группы."
+    },
+    "toast": {
+      "cancelFailed": "Не удалось отменить сканирование.",
+      "deleted": "Удалено файлов: {{count}}, освобождено {{bytes}}.",
+      "folderPickerFailed": "Не удалось добавить папку.",
+      "openFailed": "Не удалось показать файл в Проводнике.",
+      "pageFailed": "Не удалось загрузить больше групп.",
+      "scanCancelled": "Сканирование отменено.",
+      "scanFailed": "Сканирование не удалось."
+    },
+    "units": {
+      "kb": "KB",
+      "mb": "MB",
+      "gb": "GB"
+    }
+  },
+  "analysis": {
+    "scanMode": {
+      "standard": "Стандартный",
+      "fast": "Быстрый",
+      "standardHint": "Использует выделенный размер, совпадающий с использованием диска.",
+      "fastHint": "Использует логический размер и пропускает обращение к выделению."
+    },
+    "toolbar": {
+      "pathLabel": "Папка для анализа",
+      "pathPlaceholder": "Выберите папку для анализа…",
+      "browse": "Выбрать папку…",
+      "browseTitle": "Выберите папку для анализа",
+      "scan": "Анализировать",
+      "rescan": "Анализировать снова",
+      "cancel": "Отмена",
+      "cancelling": "Отмена…",
+      "refresh": "Обновить кэш",
+      "refreshLabel": "Игнорировать кэшированные результаты сканирования",
+      "export": "Экспорт…",
+      "scanModeLabel": "Режим сканирования"
+    },
+    "stage": {
+      "analyzing": "Анализ содержимого папки",
+      "validatingFiles": "Проверка файлов",
+      "hashingFiles": "Хеширование больших файлов"
+    },
+    "progress": {
+      "steps": "{{completed}} из {{total}} шагов",
+      "indeterminate": "Подготовка…",
+      "scanned": "Просканировано",
+      "found": "Найдено",
+      "items": "Элементов: {{count}}"
+    },
+    "coverage": {
+      "summary": "Не учтено записей: {{count}}",
+      "complete": "Все записи учтены",
+      "elevationHint": "Может ли этот процесс читать защищённые системные расположения.",
+      "title": "Покрытие сканирования",
+      "description": "Некоторые записи не удалось учесть. Их размеры отсутствуют в этом результате.",
+      "permissionDenied": "Доступ запрещён",
+      "readErrors": "Ошибки чтения",
+      "excluded": "Исключено политикой",
+      "linkOrMount": "Ссылки и точки монтирования",
+      "other": "Другое",
+      "countHint": "Учитываются пропущенные записи, а не их неизвестное содержимое.",
+      "administrator": "Запущено от имени администратора",
+      "administratorHint": "Защищённые расположения были доступны для чтения во время этого сканирования.",
+      "standardUser": "Запущено от обычного пользователя",
+      "standardUserHint": "Перезапустите приложение от имени администратора, чтобы учесть защищённые системные расположения.",
+      "unavailable": "Уровень прав неизвестен"
+    },
+    "treemap": "Древовидная карта",
+    "sunburst": "Солнечная диаграмма",
+    "treemapLabel": "Древовидная карта {{path}}",
+    "sunburstLabel": "Солнечная диаграмма {{path}}",
+    "depthLabel": "Глубина диаграммы",
+    "depth": "Уровней: {{count}}",
+    "other": "Другое",
+    "remainderBytes": "{{bytes}} в пропущенных записях",
+    "totalSummary": "{{size}} · записей: {{count}}",
+    "entryCount": "Записей: {{count}}",
+    "folderSpaceSummary": "{{size}} · записей: {{count}}",
+    "folderTruncated": "Показано {{visible}} из {{total}} записей",
+    "folderFileSummary": "Файлов: {{count}}",
+    "fileCount": "Файлов: {{count}}",
+    "shareOfCurrentFolder": "От текущей папки",
+    "shareOfParentFolder": "От родительской папки",
+    "emptyFolder": "В этой папке нет измеримых записей.",
+    "back": "Подняться на уровень выше",
+    "home": "Назад к анализируемой папке",
+    "open": "Открыть",
+    "reveal": "Показать в Проводнике",
+    "delete": {
+      "action": "Удалить",
+      "title": "Удалить навсегда?",
+      "description": "Навсегда удаляет эти файлы. Это действие необратимо.",
+      "items": "Записи",
+      "size": "Общий размер",
+      "protectedWarning": "Выбранных записей защищено: {{count}}; Windows может отказаться их удалить.",
+      "note": "Файлы удаляются с диска немедленно. Просмотрите список перед продолжением.",
+      "confirm": "Удалить навсегда",
+      "deleting": "Удаление…"
+    },
+    "deleteResult": {
+      "title": "Удаление завершено",
+      "description": "Просмотрите, что удалено, не удалось или не было обработано.",
+      "removed": "Удалено",
+      "failed": "Ошибки",
+      "notAttempted": "Пропущено",
+      "released": "{{size}} удалено из результата сканирования",
+      "notAttemptedHint": "Не обработано записей: {{count}}.",
+      "rescanHint": "Некоторые пути изменились; папка будет проанализирована снова.",
+      "unknownReason": "Неизвестная причина"
+    },
+    "export": {
+      "title": "Экспорт анализа",
+      "description": "Записать текущее сканирование в отчёт JSON или Markdown.",
+      "depthLabel": "Глубина",
+      "entryLimitLabel": "Лимит записей",
+      "entryLimitAll": "Все записи",
+      "entryLimit": "Записей: {{count}}",
+      "formatLabel": "Формат",
+      "formatJson": "JSON",
+      "formatMarkdown": "Markdown",
+      "includeFullPaths": "Включать полные пути",
+      "includeFullPathsHint": "При включении путей отчёты могут содержать названия личных папок.",
+      "note": "Отчёт отражает снимок сканирования, а не текущее использование диска.",
+      "saveTitle": "Сохранить отчёт анализа",
+      "nativeTitle": "Сохранить отчёт анализа",
+      "cancelled": "Отчёт не сохранён.",
+      "success": "Сохранено записей: {{count}} в {{path}}",
+      "confirm": "Экспорт…",
+      "exporting": "Экспорт…"
+    },
+    "remainder": {
+      "title": "Пропущенные записи",
+      "description": "Непосредственные дочерние элементы, не включённые в диаграмму для {{path}}.",
+      "total": "Записей: {{count}} · {{size}}",
+      "loaded": "Загружено: {{count}}",
+      "loading": "Загрузка записей…",
+      "retry": "Повторить",
+      "retryPage": "Повторить эту страницу",
+      "reloadFromStart": "Перезагрузить с начала",
+      "restarted": "Список обновлён с начала.",
+      "empty": "Пропущенных записей не найдено.",
+      "loadMore": "Загрузить ещё"
+    },
+    "errors": {
+      "unknown": "Что-то пошло не так.",
+      "cancelled": "Операция отменена.",
+      "invalidInput": "Запрос недействителен.",
+      "busy": "Другая операция уже выполняется.",
+      "operationFailed": "Операция не удалась.",
+      "permissionDenied": "Доступ запрещён.",
+      "persistenceFailed": "Не удалось сохранить результат.",
+      "notImplemented": "Эта функция ещё не реализована.",
+      "openFailed": "Не удалось открыть эту запись.",
+      "dialogFailed": "Не удалось открыть диалог выбора папки."
+    },
+    "emptyTitle": "Анализ использования диска",
+    "emptyDescription": "Выберите папку, чтобы увидеть, какие файлы и подпапки занимают больше всего места.",
+    "cancelled": "Сканирование отменено.",
+    "close": "Закрыть"
+  },
+  "largeFiles": {
+    "actions": {
+      "scan": "Сканировать",
+      "rescan": "Сканировать снова",
+      "cancelScan": "Отменить сканирование",
+      "cancelling": "Отмена…",
+      "deleteSelected": "Удалить выбранные"
+    },
+    "roots": {
+      "empty": "Не выбрано ни папок, ни дисков.",
+      "addDrive": "Добавить диск",
+      "noDrives": "Диски не найдены.",
+      "browse": "Обзор…",
+      "pickTitle": "Выберите папки для сканирования",
+      "remove": "Удалить {{path}}"
+    },
+    "minimumSize": "Минимальный размер",
+    "minimumUnit": "Единица размера",
+    "units": {
+      "mb": "MB",
+      "gb": "GB"
+    },
+    "scanMode": {
+      "label": "Режим сканирования",
+      "quick": "Быстрый",
+      "complete": "Полный",
+      "quickHint": "Быстрый режим быстрее пропускает сохранённые метаданные и нечитаемые папки.",
+      "completeHint": "Полный режим обходит каждую папку для наиболее точного результата."
+    },
+    "scanning": {
+      "label": "Сканирование файлов",
+      "title": "Поиск больших файлов",
+      "waiting": "Ожидание первого результата…",
+      "scanned": "Просканировано",
+      "found": "Найдено",
+      "elapsed": "Прошло",
+      "seconds": "{{seconds}} с",
+      "description": "Вы можете отменить в любой момент; найденные результаты сохраняются."
+    },
+    "summary": {
+      "count": "{{files}} файлов больше {{size}}",
+      "totalSize": "всего {{bytes}}",
+      "truncated": "Показаны первые {{shown}} файлов.",
+      "returned": "Показано {{shown}} из {{total}} файлов.",
+      "skipped": "Пропущено элементов: {{files}}",
+      "filtering": "Обновление…"
+    },
+    "list": {
+      "selectAll": "Выбрать все",
+      "name": "Имя",
+      "location": "Расположение",
+      "size": "Размер",
+      "modified": "Изменён",
+      "revealEntry": "Показать {{name}} в Проводнике",
+      "deleteEntry": "Удалить {{name}}",
+      "revealLocation": "Показать расположение {{path}} в Проводнике"
+    },
+    "sort": {
+      "label": "Сортировка",
+      "keys": {
+        "size": "Размер",
+        "name": "Имя",
+        "modified": "Изменён"
+      },
+      "ascending": "По возрастанию",
+      "descending": "По убыванию"
+    },
+    "selection": {
+      "count": "Выбрано: {{files}}",
+      "size": "{{bytes}}",
+      "clear": "Очистить выбор"
+    },
+    "delete": {
+      "title": "Удалить файлы навсегда?",
+      "description": "Эти файлы удаляются немедленно и не могут быть восстановлены из корзины.",
+      "filesLabel": "Файлы",
+      "sizeLabel": "Общий размер",
+      "note": "Это действие необратимо.",
+      "confirm": "Удалить навсегда",
+      "deleting": "Удаление…"
+    },
+    "empty": {
+      "title": "Найти самые большие файлы",
+      "description": "Выберите папки или диски для сканирования, затем запустите сканирование, чтобы получить список файлов больше минимального размера.",
+      "resultTitle": "Больших файлов не найдено",
+      "resultDescription": "В просканированных папках ничего больше {{size}} не найдено."
+    },
+    "notices": {
+      "cancelled": "Сканирование отменено.",
+      "cancelledWithResults": "Сканирование отменено; предыдущие результаты по-прежнему показаны.",
+      "dismiss": "Закрыть"
+    },
+    "toast": {
+      "scanComplete": "Найдено файлов: {{files}} · {{bytes}}",
+      "deleteComplete": "Удалено файлов: {{files}} · {{bytes}}"
+    },
+    "errors": {
+      "invalidRoots": "Ни одна из выбранных папок не существует."
+    }
+  }
+}

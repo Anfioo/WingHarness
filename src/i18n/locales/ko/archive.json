@@ -1,0 +1,161 @@
+{
+  "tool": {
+    "ready": "7-Zip 사용 가능",
+    "missing": "7-Zip을 찾을 수 없습니다",
+    "version": "버전 {{version}}",
+    "path": "경로",
+    "installGuide": "7-zip.org에서 7-Zip을 설치한 다음 다시 감지하세요.",
+    "source": {
+      "configured": "설정에서",
+      "path": "PATH에서 찾음",
+      "registry": "레지스트리에서 찾음",
+      "common": "일반 설치 폴더에서 찾음"
+    }
+  },
+  "tasks": {
+    "listTitle": "작업",
+    "empty": {
+      "title": "보관 작업 없음",
+      "description": "여기에 보관 파일을 놓거나 파일 추가 / 폴더 추가를 사용하세요. 여기에 놓은 보관 파일은 압축 해제 대기열에 추가됩니다."
+    },
+    "addFiles": "파일 추가",
+    "addFolder": "폴더 추가",
+    "startSelected": "선택 항목 시작",
+    "startAll": "모두 시작 ({{count}})",
+    "startSelectedRunning": "선택한 작업이 이미 실행 중입니다.",
+    "startSelectedFinished": "선택한 작업이 이미 완료되었습니다.",
+    "startSelectedNeedsPassword": "먼저 선택한 작업의 비밀번호를 입력하세요.",
+    "startNothing": "시작할 대기 작업이 없습니다.",
+    "loadingReason": "작업 대기열 로딩이 끝날 때까지 기다리세요.",
+    "cancel": "취소",
+    "remove": "제거",
+    "retry": "다시 시도",
+    "selectTask": "{{name}} 선택",
+    "openDestination": "대상 폴더 열기",
+    "openDestinationFailed": "대상 폴더를 열 수 없습니다. 위의 경로를 복사하여 직접 열어 보세요.",
+    "changeDestination": "대상 변경",
+    "destination": "대상",
+    "needsPassword": "이 보관 파일은 암호화되어 있습니다. 계속하려면 비밀번호를 입력하세요.",
+    "password": "비밀번호",
+    "unlock": "잠금 해제",
+    "viewLogs": "로그 보기",
+    "cancelRunning": "실행 중 취소 ({{count}})",
+    "clearFinished": "종료된 기록 지우기",
+    "status": {
+      "pending": "대기 중",
+      "running": "실행 중",
+      "succeeded": "성공",
+      "failed": "실패",
+      "cancelled": "취소됨"
+    },
+    "kind": {
+      "extract": "압축 해제",
+      "compress": "압축"
+    },
+    "progress": "{{value}}%",
+    "progressLabel": "{{name}} 진행률",
+    "progressValue": "{{status}}, {{value}}%",
+    "depth": "중첩 단계 {{depth}}",
+    "confirmRemove": "대기열에서 이 작업을 제거할까요? 파일은 건드리지 않습니다.",
+    "confirmClear": "대기열에서 성공 {{succeeded}}개, 실패 {{failed}}개, 취소 {{cancelled}}개 기록을 제거할까요? 디스크의 파일은 건드리지 않습니다."
+  },
+  "compress": {
+    "title": "압축",
+    "format": "형식",
+    "formatHint": "GZ, BZ2, XZ는 원본 하나를, 7Z, ZIP, TAR은 여러 개를 받습니다.",
+    "streamSingle": "단일 스트림 형식은 원본을 하나만 받습니다. 추가 원본을 제거하거나 다른 형식을 선택하세요.",
+    "level": "수준",
+    "threads": "스레드",
+    "password": "비밀번호",
+    "passwordHint": "선택 사항. 7Z와 ZIP만 암호화를 지원합니다.",
+    "confirmPassword": "비밀번호 확인",
+    "passwordMismatch": "비밀번호가 일치하지 않습니다.",
+    "threadsHint": "비워 두면 CPU 코어당 스레드 하나를 사용합니다.",
+    "output": "출력",
+    "outputHint": "예상 확장자: {{suffix}}",
+    "outputExpected": "출력 이름은 {{suffix}}(으)로 끝나야 합니다.",
+    "outputCompound": "보관 확장자를 하나만 사용하세요. 출력은 {{suffixes}}(으)로 끝날 수 없습니다.",
+    "submit": "압축",
+    "submitting": "대기열에 추가 중…",
+    "addFiles": "파일 추가",
+    "addFolder": "폴더 추가",
+    "noSources": "먼저 파일이나 폴더를 추가하세요.",
+    "removeSource": "{{name}} 제거",
+    "formats": {
+      "7z": "7Z",
+      "zip": "ZIP",
+      "tar": "TAR",
+      "gzip": "GZ",
+      "bzip2": "BZ2",
+      "xz": "XZ"
+    }
+  },
+  "console": {
+    "title": "콘솔",
+    "empty": "작업이 시작되면 로그가 여기에 표시됩니다.",
+    "loading": "로그 로딩 중…",
+    "cleared": "보기를 지웠습니다. 새 출력이 여기에 표시됩니다.",
+    "clear": "보기 지우기",
+    "follow": "출력 따라가기",
+    "levels": {
+      "info": "INFO",
+      "success": "OK",
+      "error": "ERR"
+    }
+  },
+  "drop": {
+    "title": "놓아서 파일 추가",
+    "extract": "보관 파일 {{count}}개가 압축 해제 대기열에 추가됩니다",
+    "compress": "항목 {{count}}개가 압축 양식을 엽니다",
+    "mixed": "보관 파일 {{archives}}개는 압축 해제 대기열에 추가되고 항목 {{others}}개는 압축 양식을 엽니다",
+    "hint": "보관 파일은 압축 해제 대기열에 추가되고, 다른 파일은 압축 양식을 엽니다.",
+    "busy": "작업이 실행 중입니다. 파일을 추가하기 전에 완료될 때까지 기다리세요.",
+    "busyHint": "작업이 실행 중일 때는 아무것도 추가되지 않습니다."
+  },
+  "settings": {
+    "title": "보관 설정",
+    "toolPath": "7-Zip 경로",
+    "toolPathPending": "아직 적용되지 않았습니다. 저장하면 이 경로를 사용합니다.",
+    "browse": "찾아보기",
+    "autoDetect": "자동으로 감지",
+    "doubleClickMode": "두 번 클릭 동작",
+    "modes": {
+      "extractSibling": "같은 위치의 형제 폴더에 압축 해제",
+      "extractTo": "선택한 폴더에 압축 해제",
+      "enqueue": "대기열에만 추가"
+    },
+    "extractToDirectory": "기본 압축 해제 위치",
+    "extractToDirectoryHint": "보관 파일을 두 번 클릭할 때 미리 채워집니다. 매번 변경할 수 있으며 마지막 선택이 기억됩니다.",
+    "nested": "중첩된 보관 파일 압축 해제",
+    "flatten": "단일 하위 폴더 펼치기",
+    "concurrency": "동시 작업",
+    "compressionLevel": "기본 압축 수준",
+    "integration": "탐색기 통합",
+    "integrationHint": "클래식 상황에 맞는 메뉴 항목과 연결 프로그램 항목을 추가합니다. 끄면 제거됩니다.",
+    "associate": "보관 파일 연결",
+    "saved": "설정이 저장되었습니다.",
+    "save": "저장",
+    "saving": "저장 중…",
+    "saveAndReprobe": "모두 저장하고 다시 감지",
+    "reprobing": "저장하고 감지 중…",
+    "openDefaultApps": "기본 앱 열기"
+  },
+  "errors": {
+    "tool-missing": "7-Zip을 찾을 수 없습니다. 설치한 다음 설정에서 다시 감지하세요.",
+    "tool-unavailable": "감지된 7-Zip을 실행할 수 없거나 버전 18보다 오래되었습니다.",
+    "invalid-input": "잘못된 요청으로 거부되었습니다.",
+    "not-found": "작업 또는 파일이 더 이상 존재하지 않습니다.",
+    "busy": "작업이 이미 실행 중입니다.",
+    "password-required": "이 보관 파일은 암호화되어 있습니다. 비밀번호를 입력하세요.",
+    "wrong-password": "비밀번호가 틀렸습니다.",
+    "cancelled": "작업이 취소되었습니다.",
+    "io": "파일 또는 레지스트리 작업에 실패했습니다.",
+    "internal": "보관 엔진에서 문제가 발생했습니다."
+  },
+  "toast": {
+    "added": "작업 {{count}}개를 추가했습니다.",
+    "integrationOn": "탐색기 통합이 켜졌습니다.",
+    "integrationOff": "탐색기 통합이 꺼졌습니다.",
+    "associated": "보관 형식이 이제 WingHarness와 연결되었습니다."
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "title": "런타임",
+  "description": "Clash 및 FRP 기능이 실행하는 실행 파일을 다운로드하여 압축 해제합니다. 공식 아카이브는 이 프로젝트에서 게시합니다.",
+  "clash": {
+    "title": "Clash 런타임",
+    "description": "mihomo 코어와 해당 Geo 데이터베이스입니다."
+  },
+  "frp": {
+    "title": "FRP 런타임",
+    "description": "공식 frpc 실행 파일입니다. 다른 빌드는 파일에서 가져올 수 있습니다."
+  },
+  "official": "공식",
+  "status": {
+    "installed": "설치됨",
+    "missing": "설치 안 됨",
+    "checking": "확인 중…",
+    "unknown": "상태 알 수 없음"
+  },
+  "version": "버전 {{version}}",
+  "action": {
+    "official": "공식 설치",
+    "reinstall": "공식 다시 설치",
+    "url": "URL에서 설치",
+    "archive": "아카이브에서 설치",
+    "openDir": "폴더 열기",
+    "refresh": "새로고침"
+  },
+  "hint": {
+    "archive": ".7z 및 .zip 아카이브를 지원합니다."
+  },
+  "dialog": {
+    "urlTitle": "URL에서 설치",
+    "urlDescription": "URL은 루트에 {{binary}}이(가) 포함된 .7z 또는 .zip 아카이브를 반환해야 합니다.",
+    "urlLabel": "아카이브 URL",
+    "urlPlaceholder": "https://example.com/runtime.7z",
+    "install": "다운로드 및 설치",
+    "cancel": "취소"
+  },
+  "progress": {
+    "download": "다운로드 중…",
+    "extract": "압축 해제 중…",
+    "write": "파일 쓰는 중…",
+    "bytes": "{{received}} / {{total}}",
+    "bytesUnknown": "{{received}} 받음"
+  },
+  "messages": {
+    "installed": "{{name}}이(가) 설치되었습니다."
+  },
+  "errors": {
+    "invalidUrl": "http(s) URL을 입력하세요.",
+    "statusFailed": "런타임 상태를 읽을 수 없습니다: {{detail}}",
+    "installFailed": "설치 실패: {{detail}}",
+    "binaryMissing": "아카이브 루트에 {{binary}}이(가) 없습니다."
+  },
+  "frpHint": "이 항목은 삭제할 수 없습니다. 공식 frpc가 있는지만 보고합니다."
+}

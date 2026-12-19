@@ -164,7 +164,7 @@ the other modules.
 | `src/components/autostart/` | Application switches, mismatch banner, module rows, plugin list, last-run panel, layout |
 | `src/hooks/use-autostart.ts` | Loading, immediate saves and actions |
 | `src/commands/services/autostart/` | Typed wrappers and error discrimination |
-| `src/i18n/locales/autostart/` | English and Chinese strings |
+| `src/i18n/locales/<code>/autostart.json` | Strings for every shipped language |
 
 ## Data layout
 

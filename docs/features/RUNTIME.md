@@ -124,4 +124,4 @@ leaves a half-written executable.
 A new kind needs four things: a variant in `RuntimeKind` in
 `src-tauri/src/commands/runtime.rs` (directory, binary name, protected entries),
 a URL in `OFFICIAL_RUNTIME_URLS`, a binary name in `runtimeBinaryName`, and the
-two i18n titles in `src/i18n/locales/runtime/`. The card itself is generic.
+per-language titles in `src/i18n/locales/<code>/runtime.json`. The card itself is generic.

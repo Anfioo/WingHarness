@@ -1,0 +1,161 @@
+{
+  "tool": {
+    "ready": "O 7-Zip está pronto",
+    "missing": "7-Zip não encontrado",
+    "version": "Versão {{version}}",
+    "path": "Caminho",
+    "installGuide": "Instale o 7-Zip de 7-zip.org e depois detecte-o novamente.",
+    "source": {
+      "configured": "Das configurações",
+      "path": "Encontrado no PATH",
+      "registry": "Encontrado no registro",
+      "common": "Encontrado em uma pasta de instalação comum"
+    }
+  },
+  "tasks": {
+    "listTitle": "Tarefas",
+    "empty": {
+      "title": "Nenhuma tarefa de arquivamento",
+      "description": "Solte arquivos aqui ou use Adicionar arquivos / Adicionar pasta. Arquivos soltos aqui entram na fila para extração."
+    },
+    "addFiles": "Adicionar arquivos",
+    "addFolder": "Adicionar pasta",
+    "startSelected": "Iniciar selecionadas",
+    "startAll": "Iniciar todas ({{count}})",
+    "startSelectedRunning": "A tarefa selecionada já está em execução.",
+    "startSelectedFinished": "A tarefa selecionada já foi concluída.",
+    "startSelectedNeedsPassword": "Informe primeiro a senha da tarefa selecionada.",
+    "startNothing": "Nenhuma tarefa aguardando para iniciar.",
+    "loadingReason": "Aguarde a fila de tarefas terminar de carregar.",
+    "cancel": "Cancelar",
+    "remove": "Remover",
+    "retry": "Tentar novamente",
+    "selectTask": "Selecionar {{name}}",
+    "openDestination": "Abrir destino",
+    "openDestinationFailed": "Não foi possível abrir a pasta de destino. Copie o caminho acima para abri-la manualmente.",
+    "changeDestination": "Alterar destino",
+    "destination": "Destino",
+    "needsPassword": "Este arquivo está criptografado. Informe a senha para continuar.",
+    "password": "Senha",
+    "unlock": "Desbloquear",
+    "viewLogs": "Ver logs",
+    "cancelRunning": "Cancelar em execução ({{count}})",
+    "clearFinished": "Limpar registros encerrados",
+    "status": {
+      "pending": "Pendente",
+      "running": "Em execução",
+      "succeeded": "Concluída",
+      "failed": "Falhou",
+      "cancelled": "Cancelada"
+    },
+    "kind": {
+      "extract": "Extrair",
+      "compress": "Compactar"
+    },
+    "progress": "{{value}}%",
+    "progressLabel": "Progresso de {{name}}",
+    "progressValue": "{{status}}, {{value}}%",
+    "depth": "Nível de aninhamento {{depth}}",
+    "confirmRemove": "Remover esta tarefa da fila? Os arquivos dela não são alterados.",
+    "confirmClear": "Remover da fila os registros de {{succeeded}} concluídas, {{failed}} com falha e {{cancelled}} canceladas? Os arquivos no disco não são alterados."
+  },
+  "compress": {
+    "title": "Compactar",
+    "format": "Formato",
+    "formatHint": "GZ, BZ2 e XZ aceitam uma origem; 7Z, ZIP e TAR aceitam várias.",
+    "streamSingle": "Formatos de fluxo único aceitam apenas uma origem. Remova origens extras ou escolha outro formato.",
+    "level": "Nível",
+    "threads": "Threads",
+    "password": "Senha",
+    "passwordHint": "Opcional. Apenas 7Z e ZIP suportam criptografia.",
+    "confirmPassword": "Confirmar senha",
+    "passwordMismatch": "As senhas não coincidem.",
+    "threadsHint": "Deixe vazio para usar uma thread por núcleo de CPU.",
+    "output": "Saída",
+    "outputHint": "Sufixo esperado: {{suffix}}",
+    "outputExpected": "O nome de saída deve terminar com {{suffix}}.",
+    "outputCompound": "Use um único sufixo de arquivo. A saída não pode terminar com {{suffixes}}.",
+    "submit": "Compactar",
+    "submitting": "Adicionando à fila…",
+    "addFiles": "Adicionar arquivos",
+    "addFolder": "Adicionar pasta",
+    "noSources": "Adicione arquivos ou pastas primeiro.",
+    "removeSource": "Remover {{name}}",
+    "formats": {
+      "7z": "7Z",
+      "zip": "ZIP",
+      "tar": "TAR",
+      "gzip": "GZ",
+      "bzip2": "BZ2",
+      "xz": "XZ"
+    }
+  },
+  "console": {
+    "title": "Console",
+    "empty": "Os logs aparecem aqui quando uma tarefa é iniciada.",
+    "loading": "Carregando logs…",
+    "cleared": "A visualização foi limpa. Nova saída aparece aqui.",
+    "clear": "Limpar visualização",
+    "follow": "Acompanhar saída",
+    "levels": {
+      "info": "INFO",
+      "success": "OK",
+      "error": "ERRO"
+    }
+  },
+  "drop": {
+    "title": "Solte para adicionar arquivos",
+    "extract": "{{count}} arquivo(s) entrarão na fila para extração",
+    "compress": "{{count}} item(ns) abrirão o formulário de compactação",
+    "mixed": "{{archives}} arquivo(s) entrarão na fila para extração e {{others}} item(ns) abrirão o formulário de compactação",
+    "hint": "Arquivos são colocados na fila para extração; outros arquivos abrem o formulário de compactação.",
+    "busy": "Uma tarefa está em execução. Aguarde terminar antes de adicionar arquivos.",
+    "busyHint": "Nada é adicionado enquanto uma tarefa está em execução."
+  },
+  "settings": {
+    "title": "Configurações de arquivamento",
+    "toolPath": "Caminho do 7-Zip",
+    "toolPathPending": "Ainda não aplicado. Salve para usar este caminho.",
+    "browse": "Procurar",
+    "autoDetect": "Detectar automaticamente",
+    "doubleClickMode": "Ação do duplo clique",
+    "modes": {
+      "extractSibling": "Extrair para uma pasta irmã",
+      "extractTo": "Extrair para uma pasta escolhida",
+      "enqueue": "Apenas adicionar à fila"
+    },
+    "extractToDirectory": "Destino padrão de extração",
+    "extractToDirectoryHint": "Preenchido ao dar duplo clique em um arquivo. Você pode alterá-lo a cada vez; a última escolha é lembrada.",
+    "nested": "Extrair arquivos aninhados",
+    "flatten": "Achatar uma única subpasta",
+    "concurrency": "Tarefas simultâneas",
+    "compressionLevel": "Nível de compactação padrão",
+    "integration": "Integração com o Explorer",
+    "integrationHint": "Adiciona entradas clássicas do menu de contexto e uma entrada Abrir com. Desative para removê-las.",
+    "associate": "Associar arquivos de arquivamento",
+    "saved": "Configurações salvas.",
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "saveAndReprobe": "Salvar tudo e detectar novamente",
+    "reprobing": "Salvando e detectando…",
+    "openDefaultApps": "Abrir aplicativos padrão"
+  },
+  "errors": {
+    "tool-missing": "7-Zip não encontrado. Instale-o e depois detecte-o novamente nas configurações.",
+    "tool-unavailable": "O 7-Zip detectado não pode ser executado ou é mais antigo que a versão 18.",
+    "invalid-input": "A solicitação foi rejeitada por ser inválida.",
+    "not-found": "A tarefa ou o arquivo não existe mais.",
+    "busy": "A tarefa já está em execução.",
+    "password-required": "Este arquivo está criptografado; informe a senha.",
+    "wrong-password": "A senha está incorreta.",
+    "cancelled": "A tarefa foi cancelada.",
+    "io": "Uma operação de arquivo ou registro falhou.",
+    "internal": "Algo deu errado no mecanismo de arquivamento."
+  },
+  "toast": {
+    "added": "{{count}} tarefa(s) adicionada(s).",
+    "integrationOn": "A integração com o Explorer está ativada.",
+    "integrationOff": "A integração com o Explorer está desativada.",
+    "associated": "Os formatos de arquivamento agora estão associados ao WingHarness."
+  }
+}

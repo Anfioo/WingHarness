@@ -1,0 +1,56 @@
+{
+  "title": "Среды выполнения",
+  "description": "Скачивайте и распаковывайте исполняемые файлы, которые используют функции Clash и FRP. Официальные архивы публикуются этим проектом.",
+  "clash": {
+    "title": "Среда выполнения Clash",
+    "description": "Ядро mihomo и его Geo-базы данных."
+  },
+  "frp": {
+    "title": "Среда выполнения FRP",
+    "description": "Официальный исполняемый файл frpc. Другие сборки по-прежнему можно импортировать из файла."
+  },
+  "official": "Официальная",
+  "status": {
+    "installed": "Установлена",
+    "missing": "Не установлена",
+    "checking": "Проверка…",
+    "unknown": "Состояние неизвестно"
+  },
+  "version": "Версия {{version}}",
+  "action": {
+    "official": "Установить официальную",
+    "reinstall": "Переустановить официальную",
+    "url": "Установить по URL",
+    "archive": "Установить из архива",
+    "openDir": "Открыть папку",
+    "refresh": "Обновить"
+  },
+  "hint": {
+    "archive": "Поддерживаются архивы .7z и .zip."
+  },
+  "dialog": {
+    "urlTitle": "Установка по URL",
+    "urlDescription": "URL должен возвращать архив .7z или .zip, в корне которого находится {{binary}}.",
+    "urlLabel": "URL архива",
+    "urlPlaceholder": "https://example.com/runtime.7z",
+    "install": "Скачать и установить",
+    "cancel": "Отмена"
+  },
+  "progress": {
+    "download": "Скачивание…",
+    "extract": "Распаковка…",
+    "write": "Запись файлов…",
+    "bytes": "{{received}} / {{total}}",
+    "bytesUnknown": "получено {{received}}"
+  },
+  "messages": {
+    "installed": "{{name}} установлена."
+  },
+  "errors": {
+    "invalidUrl": "Введите URL http(s).",
+    "statusFailed": "Не удалось прочитать состояние среды выполнения: {{detail}}",
+    "installFailed": "Установка не удалась: {{detail}}",
+    "binaryMissing": "В корне архива нет {{binary}}."
+  },
+  "frpHint": "Эту запись нельзя удалить. Она только сообщает, присутствует ли официальный frpc."
+}

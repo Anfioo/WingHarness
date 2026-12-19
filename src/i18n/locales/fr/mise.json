@@ -1,0 +1,483 @@
+{
+  "title": "Environnement",
+  "subtitle": "Inspectez le runtime mise, les outils installés, les substitutions de version des projets et la configuration mise globale ou par projet.",
+  "tabs": {
+    "overview": "Vue d'ensemble",
+    "tools": "Outils",
+    "projects": "Projets",
+    "config": "Configuration"
+  },
+  "actions": {
+    "refresh": "Actualiser",
+    "recheck": "Revérifier l'environnement",
+    "refreshOverview": "Actualiser la vue d'ensemble",
+    "refreshTools": "Actualiser les outils",
+    "refreshConfig": "Actualiser la configuration",
+    "retry": "Réessayer",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "preview": "Aperçu des modifications",
+    "edit": "Modifier",
+    "copy": "Copier",
+    "openScoop": "Ouvrir Scoop"
+  },
+  "actionPreview": {
+    "affectedFiles": "Fichiers concernés",
+    "impactScope": "Impact",
+    "riskNotes": "Risques"
+  },
+  "level": {
+    "healthy": "Sain",
+    "info": "Info",
+    "warning": "Avertissement",
+    "critical": "Critique"
+  },
+  "common": {
+    "unknown": "Inconnu",
+    "loading": "Chargement…",
+    "empty": "Rien à afficher",
+    "notSet": "Non défini",
+    "inherit": "Hérité",
+    "on": "Activé",
+    "off": "Désactivé",
+    "count": "{{count}}"
+  },
+  "shell": {
+    "runtimeBadge": "mise {{version}}",
+    "runtimeMissing": "mise introuvable",
+    "runtimeUnknown": "État de mise inconnu",
+    "runtimeStale": "{{label}} (dernier connu)",
+    "guideTitle": "mise n'est pas installé",
+    "guideBody": "Installez mise avec la commande ci-dessous, puis vérifiez à nouveau. Cette page n'utilise que le mise déjà installé sur cette machine.",
+    "guideCopy": "Copier la commande",
+    "guideCopied": "Commande copiée",
+    "guideRetry": "Vérifier à nouveau"
+  },
+  "runtime": {
+    "title": "Runtime mise",
+    "available": "Disponible",
+    "missing": "Introuvable",
+    "version": "Version",
+    "path": "Exécutable",
+    "source": "Source",
+    "detail": "Détail",
+    "sources": {
+      "path": "PATH",
+      "scoop": "Scoop",
+      "direct": "Installation directe",
+      "unknown": "Inconnu"
+    },
+    "shims": {
+      "present": "Shims dans le PATH",
+      "missing": "Shims absents du PATH",
+      "unsupported": "Les shims sont réservés à Windows",
+      "directory": "Répertoire des shims",
+      "detail": "Détail du shim"
+    },
+    "install": {
+      "title": "Installer mise",
+      "hint": "Commande d'installation",
+      "command": "Commande",
+      "scoopNote": "Scoop gère mise sur cette machine ; installez-le ou mettez-le à niveau depuis la page Scoop."
+    }
+  },
+  "error": {
+    "miseNotFound": "mise est introuvable sur cette machine.",
+    "notFound": "L'élément demandé n'existe pas.",
+    "invalidInput": "La demande a été rejetée comme invalide.",
+    "unsafeCommand": "La commande a été rejetée car ce n'est pas une commande mise ordinaire.",
+    "busy": "Une autre action mise est déjà en cours.",
+    "timeout": "La commande mise a expiré.",
+    "io": "Un fichier n'a pas pu être lu ou écrit.",
+    "cancelled": "La demande a été annulée.",
+    "notImplemented": "Cette partie de la page Environnement n'est pas encore disponible.",
+    "internal": "Un problème est survenu lors de l'utilisation de mise.",
+    "load": "Les informations d'environnement n'ont pas pu être chargées."
+  },
+  "overview": {
+    "title": "Vue d'ensemble",
+    "metrics": {
+      "system": {
+        "label": "Système",
+        "caption": "{{os}} / {{arch}}"
+      },
+      "tools": {
+        "label": "Outils installés",
+        "caption": "{{active}} actifs"
+      },
+      "projects": {
+        "label": "Couverture des projets",
+        "caption": "{{overrides}} substitutions sur {{count}} projets"
+      },
+      "version": {
+        "label": "mise",
+        "caption": "{{source}}"
+      }
+    },
+    "version": {
+      "title": "Version de mise",
+      "installed": "Installé",
+      "executable": "Exécutable",
+      "source": "Source",
+      "upgrade": "Mettre à niveau mise",
+      "upgradeUnavailable": "La mise à niveau de mise depuis cette page n'est pas encore disponible.",
+      "openScoop": "Mettre à niveau dans Scoop"
+    },
+    "signals": {
+      "title": "Signaux d'environnement",
+      "empty": "Aucun signal d'environnement signalé."
+    },
+    "history": {
+      "title": "Actions récentes",
+      "empty": "Aucune action exécutée.",
+      "viewAll": "Tout afficher",
+      "count": "{{count}} actions"
+    },
+    "system": {
+      "title": "Informations système",
+      "os": "Système d'exploitation",
+      "osVersion": "Version du système",
+      "kernel": "Noyau",
+      "host": "Nom d'hôte",
+      "arch": "Architecture",
+      "cpu": "CPU",
+      "cpuCount": "{{count}} cœurs",
+      "memory": "Mémoire",
+      "memoryValue": "{{available}} libres sur {{total}}",
+      "disk": "Disque",
+      "diskValue": "{{available}} libres sur {{total}}",
+      "diskMount": "Point de montage"
+    }
+  },
+  "signal": {
+    "runtime": {
+      "title": "Runtime",
+      "detail": "D'où vient mise et quelle version est en cours d'exécution."
+    },
+    "activeTools": {
+      "title": "Outils actifs",
+      "detail": "Outils actuellement actifs depuis la configuration globale."
+    },
+    "pathExport": {
+      "title": "Export PATH",
+      "detail": "Si le répertoire des shims de mise est dans le PATH."
+    },
+    "javaHome": {
+      "title": "JAVA_HOME",
+      "detail": "Si le runtime Java provient de mise."
+    },
+    "configSource": {
+      "title": "Source de configuration",
+      "detail": "Quel fichier de configuration mise est en vigueur."
+    }
+  },
+  "history": {
+    "title": "Historique des actions",
+    "recent": "Actions récentes",
+    "viewAll": "Tout afficher",
+    "empty": "Aucune action exécutée.",
+    "loading": "Chargement de l'historique…",
+    "loadFailed": "L'historique des actions n'a pas pu être chargé.",
+    "stale": "Affichage du dernier historique chargé.",
+    "close": "Fermer",
+    "noOutput": "Aucune sortie",
+    "truncated": "La sortie est tronquée.",
+    "recordCanceled": "La demande annulée a été enregistrée dans l'historique.",
+    "durationMs": "{{value}} ms",
+    "status": {
+      "success": "Réussie",
+      "failure": "Échouée",
+      "canceled": "Annulée"
+    },
+    "field": {
+      "command": "Commande",
+      "detail": "Détail",
+      "time": "Heure",
+      "duration": "Durée",
+      "exitCode": "Code de sortie",
+      "stdout": "Sortie standard",
+      "stderr": "Erreur standard",
+      "level": "Niveau"
+    }
+  },
+  "tools": {
+    "title": "Outils",
+    "subtitle": "Outils installés, leurs versions configurées et les versions distantes vers lesquelles ils peuvent évoluer.",
+    "searchPlaceholder": "Rechercher des outils",
+    "empty": "Aucun outil installé via mise.",
+    "emptyHint": "Installez un outil pour le voir ici.",
+    "noMatch": "Aucun outil ne correspond à la recherche.",
+    "loading": "Chargement des outils…",
+    "cancel": "Annuler le chargement",
+    "retry": "Réessayer",
+    "listTitle": "Outils installés",
+    "detailTitle": "Détails de l'outil",
+    "selectHint": "Sélectionnez un outil pour voir ses versions et actions.",
+    "activeVersion": "Version active",
+    "requestedVersion": "Version demandée",
+    "commandPreview": "Commande",
+    "source": {
+      "title": "Source",
+      "global": "Globale",
+      "project": "Projet",
+      "unknown": "Inconnue",
+      "path": "Fichier source"
+    },
+    "state": {
+      "installed": "Installé",
+      "active": "Actif",
+      "remotePending": "Chargement des versions distantes…",
+      "remoteReady": "Versions distantes chargées",
+      "remoteUnavailable": "Versions distantes indisponibles"
+    },
+    "channel": {
+      "stable": "Stable",
+      "preview": "Preview",
+      "rolling": "Rolling",
+      "createdAt": "Créée le {{date}}"
+    },
+    "action": {
+      "title": "Actions",
+      "install": "Installer la version",
+      "use": "Changer de version",
+      "upgrade": "Mettre à niveau",
+      "uninstallVersion": "Désinstaller la version",
+      "uninstallTool": "Désinstaller l'outil",
+      "inspectSource": "Inspecter la source",
+      "showCurrent": "Afficher l'actuelle",
+      "busy": "En cours…",
+      "preview": "Aperçu de la commande"
+    },
+    "impact": {
+      "title": "Impact sur les projets",
+      "empty": "Aucun projet ne remplace cet outil.",
+      "count": "{{count}} projets",
+      "project": "Projet",
+      "path": "Chemin",
+      "requested": "Demandée",
+      "resolved": "Résolue",
+      "reason": {
+        "global": "Globale",
+        "project": "Substitution de projet"
+      }
+    },
+    "notice": {
+      "title": "Remarques",
+      "windowsShimMissing": "Le répertoire des shims de mise n'est pas dans le PATH, les outils peuvent donc ne pas se résoudre dans votre terminal.",
+      "remoteUnavailable": "Les versions distantes n'ont pas pu être chargées. Les dernières informations de mise à jour connues sont affichées à la place.",
+      "projectTrust": "Certains fichiers de projet n'ont pas été analysés car le dossier n'est pas approuvé.",
+      "other": "mise a signalé une remarque pour cet outil."
+    },
+    "install": {
+      "title": "Installer un outil",
+      "description": "Installer un outil et en faire la version globale.",
+      "tool": "Outil",
+      "toolPlaceholder": "node",
+      "version": "Version",
+      "versionPlaceholder": "22",
+      "command": "Commandes à exécuter",
+      "confirm": "Installer",
+      "invalid": "Saisissez un nom d'outil et une version.",
+      "search": "Charger les versions",
+      "searching": "Chargement des versions…",
+      "searchHint": "Lit le registre avec mise ls-remote ; l'outil n'a pas besoin d'être installé.",
+      "searchFailed": "La liste des versions n'a pas pu être chargée.",
+      "searchResult": "{{shown}} sur {{total}} versions",
+      "filterPlaceholder": "Filtrer, ex. 8 ou temurin",
+      "filterLabel": "Filtrer les versions",
+      "clearFilter": "Effacer le filtre",
+      "noMatches": "Aucune version ne correspond.",
+      "noVersions": "Aucune version distante trouvée pour {{tool}}. Saisissez une version manuellement."
+    },
+    "progress": {
+      "title": "Exécution de mise",
+      "command": "Commande {{index}} sur {{total}}",
+      "starting": "Démarrage…",
+      "running": "En cours",
+      "finished": "Terminé avec le code de sortie {{code}}",
+      "output": "Sortie",
+      "completed": "{{completed}} commandes sur {{total}} terminées",
+      "jumpToLatest": "Aller à la dernière",
+      "lockfileCleanup": "Fichiers lock de mise supprimés",
+      "lockfileRemoved": "{{count}} fichiers lock supprimés",
+      "lockfileFailed": "Impossible de supprimer {{count}} fichiers lock",
+      "close": "Fermer",
+      "success": "L'action mise est terminée.",
+      "failure": "L'action mise a échoué. Consultez la sortie ci-dessous."
+    },
+    "uninstall": {
+      "title": "Désinstaller",
+      "versionDescription": "Supprimer {{version}} de {{tool}}.",
+      "toolDescription": "Supprimer {{tool}} et toutes ses versions installées."
+    },
+    "fields": {
+      "id": "Outil",
+      "name": "Nom",
+      "installedVersions": "Versions installées",
+      "remoteVersions": "Versions distantes",
+      "requested": "Demandée",
+      "installPath": "Chemin d'installation",
+      "notInstalled": "Non installé",
+      "updateAvailable": "Mise à jour disponible : {{version}}",
+      "upToDate": "À jour"
+    }
+  },
+  "projects": {
+    "title": "Projets",
+    "subtitle": "Projets dont la configuration mise remplace les versions d'outils, à partir des fenêtres de projet ouvertes et des racines d'analyse personnalisées.",
+    "opened": "Projets ouverts",
+    "openedHint": "Toutes les fenêtres de projet actuellement ouvertes sont incluses.",
+    "openedEmpty": "Aucune fenêtre de projet n'est ouverte.",
+    "empty": "Aucune configuration de projet n'a été trouvée.",
+    "emptyHint": "Ouvrez un projet ou ajoutez une racine d'analyse.",
+    "emptyScanHint": "Aucune configuration de projet n'a été trouvée sous les racines d'analyse. Vérifiez les noms des fichiers de configuration.",
+    "loading": "Analyse des projets…",
+    "scan": "Analyser maintenant",
+    "table": {
+      "title": "Couverture des projets",
+      "project": "Projet",
+      "path": "Chemin",
+      "tools": "Outils",
+      "declared": "Déclarés",
+      "overrides": "Remplacements",
+      "modified": "Dernière modification",
+      "status": "Statut",
+      "expand": "Afficher les liaisons de {{project}}",
+      "collapse": "Masquer les liaisons de {{project}}",
+      "copyPath": "Copier le chemin de {{project}}"
+    },
+    "notes": {
+      "overrides": "Remplace les versions globales",
+      "projectOnly": "Outils propres au projet",
+      "none": "Aucune configuration mise",
+      "consistent": "Correspond aux versions globales"
+    },
+    "issue": {
+      "notTrusted": "Le dossier du projet n'est pas approuvé",
+      "unavailable": "Les versions de l'espace de travail n'ont pas pu être lues"
+    },
+    "source": {
+      "opened": "Fenêtre de projet ouverte",
+      "scanRoot": "Racine d'analyse personnalisée",
+      "global": "Global",
+      "project": "Config du projet",
+      "projectFile": "Fichier de version du projet",
+      "inherited": "Hérité du global",
+      "resolved": "Résolu par mise"
+    },
+    "scanRoot": {
+      "title": "Racines d'analyse",
+      "hint": "Seuls ces dossiers et les projets déjà ouverts sont analysés.",
+      "add": "Ajouter un dossier",
+      "removeNamed": "Retirer {{path}}",
+      "disabled": "Désactivée",
+      "empty": "Aucune racine d'analyse personnalisée.",
+      "limit": "Au plus 50 racines d'analyse peuvent être ajoutées.",
+      "summary": "{{overrides}} remplacements sur {{count}} projets",
+      "toggleAria": "Activer ou désactiver {{path}}"
+    },
+    "bindings": {
+      "title": "Liaisons de version",
+      "tool": "Outil",
+      "projectVersion": "Version du projet",
+      "globalVersion": "Version globale",
+      "source": "Source",
+      "sourceFile": "Fichier source",
+      "declaredInProject": "Déclaré dans le projet",
+      "declaredInGlobal": "Déclaré globalement",
+      "overridesGlobal": "Remplace le global",
+      "empty": "Ce projet ne déclare aucun outil."
+    },
+    "risk": {
+      "title": "Ajouter ce dossier ?",
+      "body": "{{path}} est une racine du système de fichiers. L'analyser peut être lent et lire de nombreux répertoires sans rapport.",
+      "confirm": "Ajouter quand même"
+    }
+  },
+  "config": {
+    "title": "Configuration",
+    "subtitle": "Modifiez la configuration globale de mise et le TOML du projet sélectionné, avec un diff avant toute écriture.",
+    "document": {
+      "title": "Documents",
+      "global": "Global",
+      "project": "Projet",
+      "projectSelect": "Projet",
+      "projectPlaceholder": "Sélectionner un projet",
+      "noProject": "Aucun projet n'est sélectionné.",
+      "exists": "Présent",
+      "missing": "Manquant",
+      "path": "Chemin",
+      "content": "Contenu",
+      "edit": "Modifier le document",
+      "hint": "Le fichier est lu à l'ouverture de l'onglet ; il n'est pas surveillé pour les modifications externes.",
+      "discardTitle": "Abandonner les modifications non enregistrées ?",
+      "discardDescription": "Vos modifications ne seront pas écrites dans le fichier de configuration. Choisissez Annuler pour continuer à modifier."
+    },
+    "discardConfirm": "Abandonner les modifications",
+    "runtime": {
+      "title": "Paramètres d'exécution",
+      "subtitle": "Valeurs écrites dans la configuration globale.",
+      "key": "Paramètre",
+      "value": "Valeur",
+      "default": "Par défaut",
+      "set": "Défini",
+      "notSet": "Non défini",
+      "edit": "Modifier les paramètres d'exécution",
+      "httpTimeout": "Délai des requêtes distantes",
+      "fetchRemoteVersionsTimeout": "Délai des versions distantes",
+      "httpRetries": "Nouvelles tentatives HTTP",
+      "offline": "Mode hors ligne",
+      "terminalProgress": "Progression dans le terminal"
+    },
+    "proxy": {
+      "title": "Proxy",
+      "subtitle": "Variables d'environnement de proxy écrites dans la configuration globale.",
+      "key": "Variable",
+      "value": "Valeur",
+      "placeholder": "Valeur",
+      "set": "Défini",
+      "notSet": "Non défini",
+      "edit": "Modifier le proxy",
+      "httpProxy": "Proxy HTTP",
+      "httpsProxy": "Proxy HTTPS",
+      "allProxy": "Proxy tous protocoles",
+      "noProxy": "Sans proxy",
+      "requiresUri": "Saisissez une URL de proxy."
+    },
+    "aliases": {
+      "title": "Alias Java",
+      "subtitle": "Alias issus de [tool_alias.java.versions].",
+      "alias": "Alias",
+      "target": "Version cible",
+      "empty": "Aucun alias Java n'est configuré.",
+      "edit": "Modifier les alias Java",
+      "add": "Ajouter un alias",
+      "remove": "Retirer l'alias",
+      "aliasRequired": "Saisissez un alias.",
+      "aliasDuplicate": "Cet alias existe déjà."
+    },
+    "diff": {
+      "title": "Vérifier les modifications",
+      "description": "Rien n'est écrit tant que vous n'enregistrez pas.",
+      "noChanges": "Il n'y a aucune modification à enregistrer.",
+      "createsFile": "Cet enregistrement crée le fichier.",
+      "path": "Fichier",
+      "backupPath": "Sauvegarde",
+      "back": "Retour à l'édition"
+    },
+    "save": {
+      "confirm": "Enregistrer",
+      "saving": "Enregistrement…",
+      "saved": "Configuration enregistrée.",
+      "savedWithBackup": "Configuration enregistrée. Une sauvegarde a été conservée dans {{path}}.",
+      "failed": "La configuration n'a pas pu être enregistrée.",
+      "previewFirst": "Prévisualisez d'abord les modifications."
+    },
+    "create": {
+      "title": "Créer ce document ?",
+      "body": "{{path}} n'existe pas encore. L'enregistrement le crée.",
+      "confirm": "Créer et enregistrer"
+    }
+  }
+}

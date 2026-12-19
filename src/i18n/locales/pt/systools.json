@@ -1,0 +1,1496 @@
+{
+  "tabs": {
+    "uninstall": "Desinstalar",
+    "optimize": "Otimizar",
+    "analysis": "Análise",
+    "duplicates": "Duplicados",
+    "largeFiles": "Arquivos grandes"
+  },
+  "common": {
+    "title": "Ferramentas do sistema",
+    "openInNewWindow": "Abrir em nova janela",
+    "cancel": "Cancelar",
+    "refresh": "Atualizar",
+    "loading": "Carregando…",
+    "empty": "Ainda não há nada para mostrar.",
+    "notImplemented": "Ainda não implementado.",
+    "retry": "Tentar novamente",
+    "open": "Abrir",
+    "showInFileManager": "Mostrar no Gerenciador de Arquivos",
+    "deletePermanently": "Excluir permanentemente",
+    "toolsNav": "Seções de ferramentas do sistema",
+    "deletePreview": {
+      "showAll": "Mostrar todos os {{count}} itens",
+      "showFewer": "Mostrar menos",
+      "more": "Mais {{count}}",
+      "kept": "Mantidos",
+      "toDelete": "A excluir"
+    },
+    "deleteOutcome": {
+      "summary": "Excluídos {{removed}}, já ausentes {{absent}}, falharam {{failed}}.",
+      "released": "{{bytes}} liberados.",
+      "refreshFailed": "Não foi possível atualizar a lista após a exclusão. Verifique novamente para ver os arquivos atuais.",
+      "showFailed": "Mostrar {{count}} itens com falha",
+      "hideFailed": "Ocultar itens com falha",
+      "rescan": "Verificar novamente",
+      "dismiss": "Dispensar",
+      "reasons": {
+        "accessDenied": "O acesso foi negado.",
+        "resourceBusy": "O item está em uso ou bloqueado.",
+        "itemChanged": "O item mudou depois de ser listado.",
+        "protected": "O item está protegido.",
+        "notFound": "O item não existe mais.",
+        "other": "O item não pôde ser excluído."
+      }
+    }
+  },
+  "errors": {
+    "notImplemented": "Este recurso ainda não foi implementado.",
+    "permissionDenied": "Permissão negada.",
+    "operationFailed": "A operação falhou.",
+    "invalidInput": "Entrada inválida.",
+    "operationBusy": "Outra operação já está em execução.",
+    "operationCancelled": "A operação foi cancelada.",
+    "persistenceFailed": "Não foi possível salvar o resultado.",
+    "taskJoinFailed": "A operação não pôde ser concluída.",
+    "unknown": "Algo deu errado."
+  },
+  "optimize": {
+    "title": "Otimizar",
+    "subtitle": "Ajuste configurações do Windows que afetam velocidade, privacidade e conforto.",
+    "scan": "Examinar configurações",
+    "rescan": "Examinar novamente",
+    "cancelScan": "Cancelar exame",
+    "scanning": "Lendo configurações do sistema…",
+    "empty": "Nenhuma configuração do sistema encontrada.",
+    "error": "O exame de configurações falhou.",
+    "summary": {
+      "total": "{{count}} configurações",
+      "recommended": "Recomendadas",
+      "optimized": "Otimizadas",
+      "unavailable": "Indisponíveis",
+      "selected": "{{count}} selecionadas"
+    },
+    "categories": {
+      "appearance": "Aparência",
+      "gaming": "Jogos",
+      "performance": "Desempenho",
+      "privacy": "Privacidade",
+      "productivity": "Produtividade",
+      "storage": "Armazenamento",
+      "other": "Outras"
+    },
+    "items": {
+      "windows_explorer_show-file-extensions": {
+        "name": "Mostrar extensões de arquivo",
+        "description": "Identifique os tipos reais de arquivo e reduza erros"
+      },
+      "windows_explorer_show-hidden-files": {
+        "name": "Mostrar arquivos ocultos",
+        "description": "Exibir itens ocultos comuns no Explorador de Arquivos"
+      },
+      "windows_explorer_launch-this-pc": {
+        "name": "Abrir o Explorador de Arquivos em Este Computador",
+        "description": "Iniciar novas janelas com unidades e locais comuns"
+      },
+      "windows_explorer_compact-mode": {
+        "name": "Usar espaçamento compacto de arquivos",
+        "description": "Cabem mais arquivos na mesma janela do Explorador"
+      },
+      "windows_explorer_show-full-path": {
+        "name": "Mostrar caminhos completos nas barras de título",
+        "description": "Identificar mais claramente a localização da pasta atual"
+      },
+      "windows_explorer_show-item-checkboxes": {
+        "name": "Mostrar caixas de seleção nos itens",
+        "description": "Selecionar vários arquivos com caixas de seleção visíveis"
+      },
+      "windows_explorer_hide-recent-files": {
+        "name": "Ocultar arquivos recentes",
+        "description": "Não mostrar arquivos abertos recentemente na página Início do Explorador"
+      },
+      "windows_explorer_hide-frequent-folders": {
+        "name": "Ocultar pastas frequentes",
+        "description": "Não mostrar pastas visitadas com frequência na página Início do Explorador"
+      },
+      "windows_taskbar_show-seconds": {
+        "name": "Mostrar segundos no relógio da barra de tarefas",
+        "description": "Adicionar segundos ao relógio do sistema"
+      },
+      "windows_taskbar_hide-task-view": {
+        "name": "Ocultar o botão Exibir Tarefas",
+        "description": "Remover um botão da barra de tarefas que você talvez não use"
+      },
+      "windows_taskbar_hide-widgets": {
+        "name": "Desativar os Widgets do Windows",
+        "description": "Remover a entrada da barra de tarefas e impedir a abertura do painel de Widgets"
+      },
+      "windows_taskbar_disable-widgets-board": {
+        "name": "Desativar os Widgets do Windows",
+        "description": "Remover a entrada e desativar o painel de Widgets em builds mais recentes do Windows 11"
+      },
+      "windows_taskbar_enable-end-task": {
+        "name": "Permitir encerrar tarefas pela barra de tarefas",
+        "description": "Encerrar um processo diretamente do menu de contexto do ícone do aplicativo"
+      },
+      "windows_taskbar_hide-search": {
+        "name": "Ocultar a busca da barra de tarefas",
+        "description": "Liberar espaço na barra de tarefas mantendo a busca do menu Iniciar disponível"
+      },
+      "windows_taskbar_align-left": {
+        "name": "Alinhar ícones da barra de tarefas à esquerda",
+        "description": "Mover o Iniciar e os ícones de aplicativos para a esquerda"
+      },
+      "windows_taskbar_disable-animations": {
+        "name": "Desativar animações da barra de tarefas",
+        "description": "Reduzir transições da barra de tarefas para um retorno mais imediato"
+      },
+      "windows_desktop_prefer-performance-effects": {
+        "name": "Reduzir efeitos visuais do Windows",
+        "description": "Desativar algumas animações e transparências para reduzir a sobrecarga de renderização"
+      },
+      "windows_personalization_dark-apps": {
+        "name": "Usar modo escuro nos aplicativos",
+        "description": "Usar superfícies escuras em aplicativos compatíveis"
+      },
+      "windows_personalization_dark-system": {
+        "name": "Usar modo escuro no Windows",
+        "description": "Usar uma barra de tarefas e interface do sistema escuras"
+      },
+      "windows_gaming_enable-game-mode": {
+        "name": "Ativar o Modo Jogo",
+        "description": "Priorizar recursos do sistema enquanto um jogo está em execução"
+      },
+      "windows_gaming_disable-capture": {
+        "name": "Desativar a captura de jogos em segundo plano",
+        "description": "Reduzir a sobrecarga da captura quando a gravação não é necessária"
+      },
+      "windows_gaming_optimize-windowed-games": {
+        "name": "Otimizar jogos em janela",
+        "description": "Ativar um modo de apresentação de menor latência para jogos compatíveis"
+      },
+      "windows_performance_disable-background-store-apps": {
+        "name": "Limitar aplicativos da Store em segundo plano",
+        "description": "Reduzir o uso de CPU e memória por aplicativos da Store que não estão em uso"
+      },
+      "windows_privacy_disable-advertising-id": {
+        "name": "Desativar a ID de publicidade",
+        "description": "Impedir que aplicativos usem uma ID para anúncios personalizados"
+      },
+      "windows_privacy_disable-tailored-experiences": {
+        "name": "Desativar a personalização de dados de diagnóstico",
+        "description": "Não usar dados de diagnóstico para dicas e recomendações personalizadas"
+      },
+      "windows_privacy_disable-activity-publishing": {
+        "name": "Parar de compartilhar atividades com outros dispositivos",
+        "description": "Não publicar o histórico de atividades deste usuário em outros dispositivos"
+      },
+      "windows_privacy_disable-activity-upload": {
+        "name": "Parar de enviar o histórico de atividades",
+        "description": "Não enviar o histórico de atividades deste usuário para a nuvem"
+      },
+      "windows_content_disable-silent-app-installs": {
+        "name": "Bloquear instalações automáticas de aplicativos sugeridos",
+        "description": "Impedir que o Windows adicione aplicativos sugeridos para o usuário atual em segundo plano"
+      },
+      "windows_content_disable-suggestions": {
+        "name": "Desativar sugestões do sistema",
+        "description": "Reduzir sugestões promocionais no Iniciar e no Windows"
+      },
+      "windows_content_disable-lock-screen-tips": {
+        "name": "Desativar dicas da tela de bloqueio",
+        "description": "Reduzir dicas e recomendações na tela de bloqueio"
+      },
+      "windows_content_disable-welcome-experience": {
+        "name": "Desativar a tela de boas-vindas pós-atualização",
+        "description": "Pular páginas de divulgação de recursos após atualizações ou login"
+      },
+      "windows_content_disable-usage-tips": {
+        "name": "Desativar dicas de uso",
+        "description": "Reduzir dicas e recomendações exibidas durante o uso do Windows"
+      },
+      "windows_content_disable-notification-suggestions": {
+        "name": "Desativar sugestões de notificação",
+        "description": "Não mostrar recomendações do sistema na Central de Notificações"
+      },
+      "windows_content_disable-device-setup-suggestions": {
+        "name": "Desativar sugestões de configuração de dispositivos",
+        "description": "Parar de pedir para concluir a configuração ou ativar serviços adicionais"
+      },
+      "windows_search_disable-web-suggestions": {
+        "name": "Desativar sugestões da web no Iniciar",
+        "description": "Reduzir resultados e sugestões da web nas buscas do menu Iniciar"
+      },
+      "windows_storage_enable-storage-sense": {
+        "name": "Ativar o Sensor de Armazenamento",
+        "description": "Permitir que o Windows remova arquivos temporários automaticamente para liberar espaço"
+      },
+      "windows_desktop_reduce-menu-delay": {
+        "name": "Reduzir o atraso ao abrir menus",
+        "description": "Abrir submenus mais rapidamente após o ponteiro passar sobre eles"
+      },
+      "windows_explorer_enable-auto-suggest": {
+        "name": "Ativar sugestões de caminho e comando",
+        "description": "Mostrar sugestões correspondentes na barra de endereços do Explorador de Arquivos e na caixa de diálogo Executar"
+      },
+      "windows_explorer_disable-aero-shake": {
+        "name": "Desativar minimizar janelas ao sacudir",
+        "description": "Evitar minimizar outras janelas acidentalmente ao arrastar uma janela"
+      },
+      "windows_explorer_show-operation-details": {
+        "name": "Expandir detalhes das operações de arquivo",
+        "description": "Mostrar velocidade e tempo restante ao copiar ou mover arquivos"
+      },
+      "windows_explorer_hide-sync-notifications": {
+        "name": "Desativar promoções de sincronização do Explorador",
+        "description": "Ocultar recomendações de serviços de nuvem no Explorador de Arquivos"
+      },
+      "windows_explorer_classic-context-menu": {
+        "name": "Usar o menu de contexto clássico",
+        "description": "Mostrar o menu de contexto completo diretamente no Windows 11"
+      },
+      "windows_explorer_remove-cast-to-device": {
+        "name": "Remover Transmitir para dispositivo",
+        "description": "Ocultar a entrada legada de transmissão de mídia dos menus de contexto de arquivos"
+      },
+      "windows_taskbar_show-all-tray-icons": {
+        "name": "Mostrar todos os ícones da bandeja",
+        "description": "Manter os ícones de aplicativos visíveis na área de notificação"
+      },
+      "windows_taskbar_hide-weather": {
+        "name": "Ocultar o clima da barra de tarefas",
+        "description": "Remover a entrada de clima e notícias no Windows 10"
+      },
+      "windows_taskbar_hide-search-policy": {
+        "name": "Ocultar a busca da barra de tarefas",
+        "description": "Ocultar a entrada de busca da barra de tarefas no Windows 11 24H2 e posteriores"
+      },
+      "windows_taskbar_hide-chat": {
+        "name": "Ocultar o botão de chat da barra de tarefas",
+        "description": "Remover atalhos de chat ou reunião não usados"
+      },
+      "windows_taskbar_hide-copilot": {
+        "name": "Ocultar o Copilot da barra de tarefas",
+        "description": "Remover a entrada do Copilot da barra de tarefas"
+      },
+      "windows_windowing_disable-snap-assist": {
+        "name": "Desativar sugestões do Assistente de Ajuste",
+        "description": "Não mostrar layouts de ajuste ao arrastar ou passar o mouse sobre janelas"
+      },
+      "windows_gaming_disable-game-dvr": {
+        "name": "Desativar o Game DVR",
+        "description": "Reduzir a atividade de captura em segundo plano quando a gravação não é necessária"
+      },
+      "windows_privacy_disable-input-personalization": {
+        "name": "Desativar a personalização de digitação",
+        "description": "Não usar o conteúdo digitado para treinar entrada personalizada"
+      },
+      "windows_privacy_disable-ink-personalization": {
+        "name": "Desativar a personalização de manuscrito",
+        "description": "Não usar manuscritos para treinar reconhecimento personalizado"
+      },
+      "windows_privacy_disable-feedback-requests": {
+        "name": "Reduzir solicitações de feedback do Windows",
+        "description": "Reduzir pesquisas de experiência e solicitações de feedback exibidas pelo Windows"
+      },
+      "windows_privacy_disable-nearby-sharing": {
+        "name": "Desativar o Compartilhamento Próximo",
+        "description": "Desativar descoberta e compartilhamento por proximidade quando não são necessários"
+      },
+      "windows_privacy_disable-cross-device-experiences": {
+        "name": "Desativar experiências entre dispositivos",
+        "description": "Impedir que aplicativos continuem atividades em outros dispositivos"
+      },
+      "windows_privacy_disable-language-list-sharing": {
+        "name": "Parar de compartilhar a lista de idiomas",
+        "description": "Não enviar idiomas preferidos para sites para fins de personalização"
+      },
+      "windows_clipboard_disable-history": {
+        "name": "Desativar o histórico da área de transferência",
+        "description": "Não manter vários itens copiados no Windows"
+      },
+      "windows_content_disable-spotlight": {
+        "name": "Desativar o Windows Spotlight na tela de bloqueio",
+        "description": "Parar de alternar imagens e conteúdo recomendados na tela de bloqueio"
+      },
+      "windows_content_disable-phone-link-suggestions": {
+        "name": "Desativar sugestões do Phone Link",
+        "description": "Reduzir solicitações para conectar um telefone ao Windows"
+      },
+      "windows_content_disable-service-suggestions": {
+        "name": "Desativar sugestões de serviços da Microsoft",
+        "description": "Ocultar notificações do sistema que promovem serviços da Microsoft"
+      },
+      "windows_content_disable-preinstalled-app-suggestions": {
+        "name": "Desativar sugestões de aplicativos pré-instalados",
+        "description": "Reduzir aplicativos recomendados preparados para o usuário atual"
+      },
+      "windows_edge_disable-sidebar": {
+        "name": "Desativar a barra lateral do Edge",
+        "description": "Ocultar a barra lateral e a entrada Discover no Microsoft Edge"
+      },
+      "windows_edge_disable-personalization": {
+        "name": "Desativar a personalização do Edge",
+        "description": "Não usar dados de navegação para personalizar serviços da Microsoft"
+      },
+      "windows_edge_disable-recommendations": {
+        "name": "Desativar recomendações do Edge",
+        "description": "Reduzir promoções de recursos e experiências recomendadas no Edge"
+      },
+      "windows_edge_disable-web-widget": {
+        "name": "Desativar widgets web do Edge",
+        "description": "Impedir que o Edge forneça widgets de notícias e busca na área de trabalho"
+      },
+      "windows_office_disable-optional-telemetry": {
+        "name": "Desativar diagnósticos opcionais do Office",
+        "description": "Não enviar dados de diagnóstico opcionais do cliente dos aplicativos Microsoft 365"
+      },
+      "windows_firefox_disable-telemetry": {
+        "name": "Desativar telemetria do Firefox",
+        "description": "Impedir que o Firefox envie telemetria e mantenha arquivos locais de telemetria"
+      },
+      "windows_ai_disable-recall-snapshots": {
+        "name": "Desativar instantâneos do Recall",
+        "description": "Impedir que o Recall salve e analise registros da atividade na tela"
+      },
+      "windows_ai_disable-copilot": {
+        "name": "Desativar o Windows Copilot",
+        "description": "Desabilitar a entrada do Copilot do sistema quando não é usada"
+      },
+      "windows_typing_disable-autocorrect": {
+        "name": "Desativar correção automática de digitação",
+        "description": "Impedir que o Windows altere automaticamente as palavras digitadas"
+      },
+      "windows_typing_disable-spellcheck": {
+        "name": "Desativar verificação ortográfica de digitação",
+        "description": "Não marcar erros de ortografia nas superfícies de entrada do Windows"
+      },
+      "windows_typing_disable-text-prediction": {
+        "name": "Desativar previsão de texto",
+        "description": "Não mostrar sugestões de texto previstas enquanto você digita"
+      },
+      "windows_typing_disable-double-space-period": {
+        "name": "Desativar ponto com espaço duplo",
+        "description": "Não inserir um ponto após pressionar Espaço duas vezes"
+      },
+      "windows_accessibility_disable-sticky-keys-shortcut": {
+        "name": "Desativar o atalho de Teclas Fixas",
+        "description": "Evitar abrir Teclas Fixas após pressionar Shift repetidamente"
+      },
+      "windows_accessibility_disable-filter-keys-shortcut": {
+        "name": "Desativar o atalho de Teclas de Filtro",
+        "description": "Evitar ativar Teclas de Filtro ao manter Shift pressionado"
+      },
+      "windows_accessibility_disable-toggle-keys-shortcut": {
+        "name": "Desativar o atalho de Teclas de Alternância",
+        "description": "Evitar ativar Teclas de Alternância ao manter Num Lock pressionado"
+      },
+      "windows_desktop_reduce-hover-delay": {
+        "name": "Reduzir o atraso de foco do ponteiro",
+        "description": "Fazer controles do sistema que usam foco do ponteiro responderem mais rápido"
+      },
+      "windows_performance_reduce-crash-dump": {
+        "name": "Usar dumps de falha menores",
+        "description": "Economizar espaço em disco com minidumps, ao custo de menos detalhes de diagnóstico"
+      },
+      "windows_privacy_disable-remote-assistance": {
+        "name": "Desativar Assistência Remota",
+        "description": "Impedir que outras pessoas se conectem por meio da Assistência Remota do Windows"
+      },
+      "windows_performance_reduce-service-shutdown-timeout": {
+        "name": "Reduzir a espera por serviços ao desligar",
+        "description": "Esperar menos pelos serviços em segundo plano ao desligar; serviços sem resposta podem ser encerrados mais cedo"
+      },
+      "windows_performance_disable-network-throttling": {
+        "name": "Remover limites de taxa de rede multimídia",
+        "description": "Reduzir os limites do Windows para tráfego multimídia de rede; os resultados dependem da rede e do aplicativo"
+      },
+      "windows_performance_remove-reserved-bandwidth": {
+        "name": "Definir a largura de banda reservável de QoS como zero",
+        "description": "Afeta apenas tráfego do sistema ou de aplicativos que usa QoS e normalmente não melhora a velocidade geral da internet"
+      },
+      "windows_performance_multimedia-responsiveness": {
+        "name": "Aumentar a prioridade de jogos e multimídia",
+        "description": "Reservar menos tempo de CPU para tarefas em segundo plano, o que pode afetar outro trabalho em segundo plano"
+      },
+      "windows_performance_multimedia-no-lazy-mode": {
+        "name": "Agendar tarefas multimídia com mais agressividade",
+        "description": "Reduzir o agendamento adiado para tarefas multimídia, o que pode aumentar o uso de CPU e o consumo de energia"
+      },
+      "windows_performance_multimedia-always-on": {
+        "name": "Manter o agendador multimídia ativo",
+        "description": "Manter o agendamento de tarefas multimídia ativo, o que pode aumentar o uso de recursos em ociosidade"
+      },
+      "windows_gaming_enable-hardware-gpu-scheduling": {
+        "name": "Habilitar agendamento de GPU acelerado por hardware",
+        "description": "Transferir mais agendamento para a GPU; os resultados dependem do driver de vídeo e requerem reinício"
+      },
+      "windows_compatibility_disable-camera-frame-server": {
+        "name": "Usar modo de compatibilidade legado para câmera",
+        "description": "Pode corrigir visualizações em alguns aplicativos de câmera mais antigos, mas pode afetar o acesso simultâneo à câmera por vários aplicativos"
+      },
+      "windows_services_print-spooler-manual": {
+        "name": "Definir o serviço de impressão para início manual",
+        "description": "Impedir que o serviço seja executado continuamente; ele pode precisar ser iniciado antes de imprimir ou usar uma impressora virtual"
+      },
+      "windows_services_disable-sysmain": {
+        "name": "Desativar pré-carregamento do SysMain",
+        "description": "Reduzir o pré-carregamento em segundo plano e a atividade de disco, mas abertura a frio de aplicativos pode ficar mais lenta"
+      },
+      "windows_services_disable-compatibility-assistant": {
+        "name": "Desativar o Assistente de Compatibilidade de Programas",
+        "description": "Interromper a detecção de compatibilidade e os avisos para aplicativos mais antigos"
+      },
+      "windows_services_disable-search-indexing": {
+        "name": "Desativar indexação do Windows Search",
+        "description": "Reduzir a indexação em segundo plano, mas tornar as buscas de arquivos e emails muito mais lentas"
+      },
+      "windows_services_disable-diagnostic-tracking": {
+        "name": "Desativar rastreamento de diagnósticos",
+        "description": "Reduzir a coleta de dados de diagnóstico do Windows e parte da capacidade de solução de problemas"
+      },
+      "windows_services_disable-error-reporting": {
+        "name": "Desativar Relatório de Erros do Windows",
+        "description": "Parar de coletar e enviar relatórios de falha, reduzindo os diagnósticos disponíveis"
+      },
+      "windows_services_disable-sensors": {
+        "name": "Desativar serviços de sensores",
+        "description": "Desligar sensores de localização e orientação; recursos de dispositivos conversíveis podem ser afetados"
+      },
+      "windows_services_disable-insider": {
+        "name": "Desativar o serviço Windows Insider",
+        "description": "Desligar o suporte ao Insider quando builds de visualização não são usados"
+      },
+      "windows_services_disable-xbox-auth": {
+        "name": "Desativar autenticação do Xbox Live",
+        "description": "Reduzir serviços em segundo plano do Xbox; o Game Pass e o login do Xbox podem parar de funcionar"
+      },
+      "windows_services_disable-fax": {
+        "name": "Desativar o serviço de Fax",
+        "description": "Impedir que o serviço inicie quando o Windows Fax não é usado"
+      },
+      "windows_services_disable-media-player-sharing": {
+        "name": "Desativar compartilhamento do reprodutor de mídia",
+        "description": "Parar o serviço em segundo plano quando o compartilhamento de mídia na rede local não é usado"
+      },
+      "windows_security_disable-system-restore": {
+        "name": "Desativar Restauração do Sistema",
+        "description": "Impedir novos pontos de restauração; a Restauração do Sistema não poderá ser usada após uma falha"
+      },
+      "windows_security_disable-defender": {
+        "name": "Desativar a política do antivírus Microsoft Defender",
+        "description": "Reduzir substancialmente a proteção contra malware; selecione apenas com outra solução de segurança"
+      },
+      "windows_security_disable-smartscreen": {
+        "name": "Desativar o Windows SmartScreen",
+        "description": "Parar as verificações de reputação de aplicativos e downloads desconhecidos, reduzindo a proteção contra arquivos maliciosos"
+      },
+      "windows_network_disable-smb1": {
+        "name": "Desativar SMB 1.0",
+        "description": "Desligar o protocolo de compartilhamento legado; dispositivos NAS mais antigos podem parar de conectar"
+      },
+      "windows_network_disable-smb2": {
+        "name": "Desativar SMB 2/3",
+        "description": "Quebrar o compartilhamento moderno de arquivos e impressoras do Windows; use apenas quando SMB não for necessário"
+      },
+      "windows_security_disable-vbs": {
+        "name": "Desativar segurança baseada em virtualização",
+        "description": "Pode melhorar o desempenho de alguns jogos, mas reduz o isolamento de credenciais e do kernel"
+      },
+      "windows_storage_disable-ntfs-last-access": {
+        "name": "Desativar atualizações de último acesso do NTFS",
+        "description": "Reduzir gravações de metadados; softwares que dependem de horários de acesso podem ser afetados"
+      },
+      "windows_update_notify-before-download": {
+        "name": "Notificar antes de baixar atualizações do Windows",
+        "description": "Exigir uma ação antes dos downloads; atualizações de segurança devem ser tratadas manualmente"
+      },
+      "windows_update_disable-peer-sharing": {
+        "name": "Desativar compartilhamento de atualizações entre dispositivos",
+        "description": "Baixar dos servidores de atualização sem trocar atualizações do Windows com outros PCs"
+      },
+      "windows_update_disable-preview-builds": {
+        "name": "Desativar builds de visualização do Windows",
+        "description": "Permanecer no canal de lançamento público em vez de receber builds do Insider"
+      },
+      "windows_update_prevent-restart-when-logged-on": {
+        "name": "Não reiniciar automaticamente com sessão iniciada",
+        "description": "Impedir que atualizações agendadas reiniciem o PC enquanto um usuário está conectado"
+      },
+      "windows_update_disable-automatic-updates": {
+        "name": "Desativar atualizações automáticas do Windows",
+        "description": "Buscar atualizações apenas após uma verificação manual, o que pode atrasar correções de segurança importantes"
+      },
+      "windows_privacy_limit-diagnostic-data": {
+        "name": "Limitar dados de diagnóstico do Windows",
+        "description": "Enviar apenas dados de diagnóstico necessários para segurança, atualizações e confiabilidade"
+      },
+      "windows_update_exclude-driver-updates": {
+        "name": "Excluir drivers do Windows Update",
+        "description": "Impedir a substituição automática de drivers e mantê-los manualmente"
+      },
+      "windows_update_disable-store-auto-updates": {
+        "name": "Desativar atualizações automáticas da Microsoft Store",
+        "description": "Exigir instalação manual de atualizações de aplicativos e correções de segurança"
+      },
+      "windows_cloud_disable-onedrive-sync": {
+        "name": "Desativar a política de sincronização de arquivos do OneDrive",
+        "description": "Bloquear a sincronização do OneDrive sem desinstalar o cliente nem excluir arquivos existentes"
+      },
+      "windows_search_disable-cortana-policy": {
+        "name": "Desativar a política do Cortana",
+        "description": "Desativar o Cortana; alguns recursos de busca em versões mais antigas do Windows podem ser afetados"
+      },
+      "windows_input_disable-windows-ink": {
+        "name": "Desativar o Workspace de Tinta do Windows",
+        "description": "Reduzir recursos de caneta; não recomendado para usuários de stylus e manuscrito"
+      },
+      "windows_clipboard_disable-cross-device-policy": {
+        "name": "Desativar a política de área de transferência entre dispositivos",
+        "description": "Impedir que o conteúdo da área de transferência seja sincronizado entre dispositivos da conta Microsoft"
+      },
+      "windows_filesystem_enable-long-paths": {
+        "name": "Ativar caminhos longos do Win32",
+        "description": "Permitir que aplicativos compatíveis acessem caminhos com mais de 260 caracteres"
+      },
+      "windows_setup_bypass-hardware-checks": {
+        "name": "Permitir ignorar verificações de hardware do Windows 11",
+        "description": "Permitir atualizações em hardware de CPU ou TPM não suportado, podendo perder o suporte oficial"
+      },
+      "windows_time_use-utc-hardware-clock": {
+        "name": "Usar UTC para o relógio de hardware",
+        "description": "Útil para inicialização dupla Windows/Linux; geralmente desnecessário em sistemas somente Windows"
+      },
+      "windows_power_disable-modern-standby": {
+        "name": "Desativar o Modern Standby",
+        "description": "Tentar usar o modo de suspensão legado; dispositivos sem suporte a ele podem não dormir corretamente"
+      },
+      "windows_power_disable-hibernation": {
+        "name": "Desativar a hibernação",
+        "description": "Reduzir o uso de disco relacionado à hibernação, mas a hibernação e a Inicialização Rápida podem ficar indisponíveis"
+      },
+      "windows_recovery_enable-registry-backups": {
+        "name": "Ativar backups periódicos do registro",
+        "description": "Permitir que o Windows crie backups do registro usando uma pequena quantidade de espaço na unidade do sistema"
+      },
+      "windows_login_enable-verbose-status": {
+        "name": "Mostrar status detalhado de logon",
+        "description": "Mostrar etapas do sistema durante logon e desligamento para ajudar a diagnosticar atrasos"
+      },
+      "windows_explorer_show-status-bar": {
+        "name": "Mostrar a barra de status do Explorador de Arquivos",
+        "description": "Exibir contagens de itens e informações do arquivo selecionado na parte inferior"
+      },
+      "windows_explorer_separate-process": {
+        "name": "Executar janelas de pasta em um processo separado",
+        "description": "Limitar o impacto quando uma janela trava, com um pequeno custo de memória"
+      },
+      "windows_explorer_restore-folders-at-login": {
+        "name": "Restaurar janelas de pasta após o logon",
+        "description": "Reabrir janelas do Explorador de Arquivos que estavam abertas antes do logoff"
+      },
+      "windows_explorer_disable-sharing-wizard": {
+        "name": "Usar configurações avançadas de compartilhamento",
+        "description": "Desativar o assistente simplificado de compartilhamento e gerenciar o compartilhamento por permissões avançadas"
+      },
+      "windows_taskbar_hide-badges": {
+        "name": "Ocultar emblemas dos aplicativos na barra de tarefas",
+        "description": "Não mostrar contagens não lidas nem marcas de alerta nos ícones de aplicativos"
+      },
+      "windows_taskbar_disable-flashing": {
+        "name": "Desativar o piscar da barra de tarefas",
+        "description": "Não piscar ícones da barra de tarefas quando um aplicativo pede atenção"
+      },
+      "windows_taskbar_hide-window-sharing": {
+        "name": "Ocultar o compartilhamento de janela na barra de tarefas",
+        "description": "Não oferecer compartilhamento direto de janela pela barra de tarefas durante chamadas"
+      },
+      "windows_taskbar_show-desktop-corner": {
+        "name": "Ativar o canto Mostrar área de trabalho da barra de tarefas",
+        "description": "Clique no canto mais à direita da barra de tarefas para mostrar a área de trabalho rapidamente"
+      },
+      "windows_personalization_disable-transparency": {
+        "name": "Desativar efeitos de transparência",
+        "description": "Reduzir a renderização translúcida no Iniciar, na barra de tarefas e em superfícies do sistema"
+      },
+      "windows_search_disable-highlights": {
+        "name": "Desativar destaques da busca",
+        "description": "Remover conteúdo em alta e sugestões da Busca do Windows"
+      },
+      "windows_start_disable-recommendations": {
+        "name": "Desativar recomendações do menu Iniciar",
+        "description": "Reduzir dicas, atalhos e sugestões de aplicativos no Iniciar"
+      },
+      "windows_start_disable-account-notifications": {
+        "name": "Desativar notificações de conta no Iniciar",
+        "description": "Ocultar sugestões de conta Microsoft e sincronização no Iniciar"
+      },
+      "windows_explorer_confirm-file-delete": {
+        "name": "Confirmar antes de excluir arquivos",
+        "description": "Mostrar uma confirmação antes de excluir arquivos ou movê-los para a Lixeira"
+      },
+      "windows_explorer_use-manual-default-printer": {
+        "name": "Manter a impressora padrão selecionada",
+        "description": "Impedir que o Windows a altere com base na impressora usada mais recentemente"
+      },
+      "windows_taskbar_show-on-all-displays": {
+        "name": "Mostrar a barra de tarefas em todas as telas",
+        "description": "Manter a barra de tarefas disponível em todas as telas em configurações com várias telas"
+      },
+      "windows_gaming_disable-game-bar-controller": {
+        "name": "Não abrir o Game Bar pelo controle",
+        "description": "Impedir que botões do controle abram o Game Bar por acidente"
+      },
+      "windows_gaming_disable-game-bar-tips": {
+        "name": "Desativar dicas do Game Bar",
+        "description": "Ocultar sugestões de recursos e gravação do Game Bar"
+      },
+      "windows_gaming_disable-dynamic-lighting": {
+        "name": "Desativar a Iluminação Dinâmica do Windows",
+        "description": "Reduzir o controle de iluminação e a atividade em segundo plano quando RGB não é necessário"
+      },
+      "windows_gaming_disable-app-lighting-control": {
+        "name": "Impedir que aplicativos controlem a Iluminação Dinâmica",
+        "description": "Impedir que aplicativos em primeiro plano assumam a iluminação dos dispositivos"
+      },
+      "windows_start_hide-recently-added-apps": {
+        "name": "Ocultar aplicativos adicionados recentemente",
+        "description": "Não destacar aplicativos recém-instalados no Iniciar"
+      },
+      "windows_start_hide-most-used-apps": {
+        "name": "Ocultar aplicativos mais usados",
+        "description": "Não expor padrões de uso de aplicativos no Iniciar"
+      },
+      "windows_start_hide-recent-items": {
+        "name": "Ocultar itens abertos recentemente",
+        "description": "Não mostrar arquivos recentes no Iniciar nem nas listas de atalhos"
+      },
+      "windows_edge_limit-diagnostic-data": {
+        "name": "Enviar apenas diagnósticos necessários do Edge",
+        "description": "Não enviar dados opcionais de uso do navegador e diagnósticos de sites"
+      },
+      "windows_security_disable-autorun": {
+        "name": "Desativar a Execução Automática para todas as unidades",
+        "description": "Impedir que programas sejam executados automaticamente quando mídia é inserida"
+      },
+      "windows_network_disable-llmnr": {
+        "name": "Desativar a resolução de nomes local LLMNR",
+        "description": "Desativar a resolução de nomes multicast local para reduzir riscos de falsificação e exposição de credenciais"
+      },
+      "windows_update_enable-microsoft-product-updates": {
+        "name": "Atualizar outros produtos Microsoft",
+        "description": "Receber atualizações do Office e de outros produtos pelo Windows Update"
+      },
+      "windows_update_enable-restart-notifications": {
+        "name": "Notificar quando atualizações exigirem reinicialização",
+        "description": "Mostrar um lembrete claro quando for necessário reiniciar para concluir a atualização"
+      },
+      "windows_explorer_remove-shortcut-suffix": {
+        "name": "Não adicionar “Atalho” aos nomes de novos atalhos",
+        "description": "Aplica-se a novos atalhos criados no Explorador de Arquivos para o usuário atual. Os nomes existentes permanecem inalterados. A configuração original pode ser restaurada. Saia e entre novamente ou reinicie para aplicar"
+      },
+      "windows_explorer_hide-shortcut-arrows": {
+        "name": "Ocultar setas de atalho",
+        "description": "Ocultar setas de atalho na área de trabalho e no Explorador de Arquivos, com opção de restaurá-las. Requer aprovação de administrador, afeta todos os usuários e entra em vigor após reiniciar o Windows. Indisponível quando outra ferramenta configurou as setas"
+      }
+    },
+    "status": {
+      "recommended": "Pode ser otimizada",
+      "optimized": "Otimizada",
+      "unavailable": "Indisponível",
+      "unknown": "Desconhecido"
+    },
+    "risk": {
+      "standard": "Padrão",
+      "caution": "Cuidado",
+      "high": "Alto risco"
+    },
+    "kind": {
+      "oneClick": "Um clique",
+      "custom": "Personalizada"
+    },
+    "badges": {
+      "requiresRestart": "Reinício necessário",
+      "requiresElevation": "Requer administrador",
+      "restoreAvailable": "Restauração disponível"
+    },
+    "actions": {
+      "optimize": "Otimizar",
+      "restore": "Restaurar padrão",
+      "details": "Detalhes",
+      "selectAll": "Selecionar tudo",
+      "clear": "Limpar seleção",
+      "apply": "Revisar alterações"
+    },
+    "categorySummary": "{{optimized}} / {{total}} otimizadas",
+    "queue": {
+      "title": "Alterações pendentes",
+      "empty": "Nenhuma alteração pendente.",
+      "count": "{{count}} item(ns)"
+    },
+    "plan": {
+      "title": "Revisar otimização",
+      "description": "{{count}} configuração(ões) serão alteradas.",
+      "confirm": "Aplicar",
+      "cancel": "Cancelar",
+      "requiresRestart": "Algumas alterações exigem reinício.",
+      "requiresElevation": "O Windows solicitará aprovação de administrador.",
+      "skipped": "{{count}} ignoradas",
+      "applying": "Aplicando alterações…",
+      "applyingDescription": "Mantenha esta janela aberta até as alterações terminarem.",
+      "recoveryTitle": "Confirmar restauração ({{count}})",
+      "recoveryDescription": "As configurações abaixo serão restauradas para os valores registrados antes da última alteração.",
+      "recoveryConfirm": "Restaurar configurações listadas",
+      "recoveryPreparingDescription": "Lendo as configurações registradas antes da última alteração.",
+      "recovering": "Restaurando…",
+      "recoveringDescription": "Mantenha esta janela aberta até a restauração terminar.",
+      "recordedTarget": "Valor registrado"
+    },
+    "skipReasons": {
+      "alreadyOptimized": "Já otimizada.",
+      "alreadyDefault": "Já está no valor padrão.",
+      "catalogExpired": "O exame está desatualizado; examine novamente.",
+      "settingChanged": "A configuração mudou após o exame.",
+      "settingMissing": "A configuração não está mais disponível.",
+      "stateUnavailable": "Não foi possível ler o valor atual.",
+      "unsupported": "Esta configuração não pode ser alterada aqui."
+    },
+    "riskDialog": {
+      "title": "Aplicar uma configuração de alto risco?",
+      "description": "Esta configuração pode afetar o comportamento do sistema. Continue apenas se entender a alteração.",
+      "confirm": "Continuar",
+      "cancel": "Cancelar"
+    },
+    "result": {
+      "title": "Otimização concluída",
+      "changed": "{{count}} alteradas",
+      "restored": "{{count}} restauradas",
+      "failed": "{{count}} falharam",
+      "restartRequired": "Reinicie o Windows para concluir.",
+      "recoveryAvailable": "Valores anteriores estão disponíveis para restauração.",
+      "recoveryTitle": "Recuperação concluída",
+      "recoveryDescription": "Revise abaixo as configurações restauradas e as que falharam."
+    },
+    "failureReasons": {
+      "settingChanged": "A configuração mudou.",
+      "permissionDenied": "Permissão negada.",
+      "unsupported": "Configuração não suportada.",
+      "verificationFailed": "Não foi possível verificar a alteração.",
+      "platformFailure": "O Windows relatou uma falha.",
+      "userCancelled": "A aprovação de administrador foi cancelada."
+    },
+    "rollback": {
+      "title": "Recuperação",
+      "description": "Revise os valores registrados antes da última alteração e depois restaure-os.",
+      "restore": "Restaurar valores anteriores",
+      "restoring": "Restaurando…",
+      "restored": "Valores anteriores restaurados.",
+      "failed": "Não foi possível restaurar os valores anteriores.",
+      "unavailable": "Nenhum valor registrado disponível para restauração.",
+      "review": "Revisar itens recuperáveis",
+      "preparing": "Preparando…"
+    },
+    "toast": {
+      "scanFailed": "Não foi possível examinar as configurações do sistema.",
+      "scanCancelled": "Exame cancelado.",
+      "planFailed": "Não foi possível preparar a alteração.",
+      "applied": "Configurações do sistema atualizadas.",
+      "applyFailed": "Não foi possível atualizar as configurações do sistema.",
+      "rollbackApplied": "Valores anteriores restaurados.",
+      "rollbackFailed": "Não foi possível restaurar os valores anteriores."
+    },
+    "detail": {
+      "title": "Configuração do sistema",
+      "settingId": "ID da configuração",
+      "category": "Categoria",
+      "risk": "Risco",
+      "status": "Status",
+      "recommended": "Recomendado",
+      "requiresRestart": "Reinício necessário",
+      "close": "Fechar",
+      "yes": "Sim",
+      "no": "Não"
+    }
+  },
+  "uninstall": {
+    "actions": {
+      "scan": "Examinar aplicativos instalados",
+      "rescan": "Examinar novamente",
+      "scanning": "Examinando…",
+      "cancel": "Cancelar",
+      "openWindowsApps": "Abrir Aplicativos instalados do Windows",
+      "clearFilters": "Limpar filtros",
+      "clearSelection": "Limpar seleção",
+      "uninstall": "Desinstalar",
+      "preview": "Pré-visualizar",
+      "cancelExecution": "Cancelar desinstalação",
+      "done": "Concluído",
+      "selectApplication": "Selecionar {{name}}",
+      "viewDetails": "Ver detalhes de {{name}}",
+      "close": "Fechar"
+    },
+    "columns": {
+      "name": "Aplicativo",
+      "version": "v{{version}}",
+      "installed": "Instalado em",
+      "size": "Tamanho",
+      "status": "Status",
+      "unknownDate": "Desconhecida",
+      "unknownSize": "—"
+    },
+    "filters": {
+      "searchPlaceholder": "Pesquisar nome, editor ou identificador",
+      "publisher": "Editor",
+      "allPublishers": "Todos os editores",
+      "source": "Origem",
+      "sources": {
+        "all": "Todas as origens",
+        "registry": "Registro",
+        "store": "Microsoft Store",
+        "winget": "Gerenciadores de pacotes"
+      },
+      "sort": "Ordenar por",
+      "sortName": "Nome",
+      "sortSize": "Tamanho",
+      "sortInstallDate": "Data de instalação",
+      "ascending": "Crescente",
+      "descending": "Decrescente",
+      "ascendingShort": "Cresc.",
+      "descendingShort": "Desc."
+    },
+    "summary": {
+      "total": "{{count}} aplicativos",
+      "ready": "{{count}} prontos",
+      "blocked": "{{count}} bloqueados",
+      "estimatedSize": "{{bytes}} em disco",
+      "selected": "{{count}} selecionados",
+      "selectedSize": "{{bytes}} selecionados"
+    },
+    "capabilities": {
+      "ready": "Pronto",
+      "applicationRunning": "Em execução",
+      "requiresElevation": "Requer administrador",
+      "protectedApplication": "Protegido",
+      "viewOnly": "Somente visualização"
+    },
+    "sources": {
+      "windowsRegistry": "Registro",
+      "windowsMsi": "MSI",
+      "windowsAppx": "Microsoft Store",
+      "winget": "WinGet",
+      "steam": "Steam",
+      "scoop": "Scoop",
+      "chocolatey": "Chocolatey"
+    },
+    "systemKinds": {
+      "unclassified": "Aplicativo",
+      "windowsSystemPackage": "Pacote de sistema do Windows",
+      "windowsBuiltinApp": "Aplicativo integrado do Windows",
+      "windowsSharedPackage": "Pacote compartilhado do Windows",
+      "sharedRuntime": "Runtime compartilhado"
+    },
+    "installerKinds": {
+      "windowsMsi": "Windows Installer",
+      "windowsAppx": "Aplicativo da Microsoft Store",
+      "windowsScoop": "Scoop",
+      "windowsChocolatey": "Chocolatey",
+      "windowsRegistered": "Aplicativo registrado",
+      "unknown": "Instalador desconhecido"
+    },
+    "executionModes": {
+      "silent": "Silenciosa",
+      "interactive": "Interativa",
+      "externalClient": "Desinstalador externo"
+    },
+    "recordStates": {
+      "installed": "Instalado",
+      "orphanedRegistration": "Registro órfão"
+    },
+    "componentKinds": {
+      "applicationBinary": "Arquivos do aplicativo",
+      "nativeInstaller": "Instalador",
+      "cache": "Cache",
+      "applicationSupport": "Dados de suporte do aplicativo",
+      "preferences": "Preferências",
+      "logs": "Logs",
+      "savedState": "Estado salvo",
+      "sandboxContainer": "Contêiner sandbox",
+      "webData": "Dados web"
+    },
+    "componentRisks": {
+      "required": "Obrigatório",
+      "rebuildable": "Recriável",
+      "userData": "Dados do usuário"
+    },
+    "diagnostics": {
+      "commandMissing": "O comando de desinstalação está ausente.",
+      "commandUnreadable": "Não foi possível ler o comando de desinstalação.",
+      "invalidCommand": "O comando de desinstalação é inválido.",
+      "relativeExecutable": "O caminho do desinstalador é relativo.",
+      "unresolvedEnvironment": "O caminho do desinstalador contém uma variável de ambiente não resolvida.",
+      "executableMissing": "O executável do desinstalador está ausente.",
+      "executableAccessDenied": "O acesso ao desinstalador foi negado.",
+      "executableProbeFailed": "Não foi possível verificar o desinstalador.",
+      "invalidExecutable": "O executável do desinstalador é inválido.",
+      "unsupportedCommandHost": "O desinstalador usa um host de comando não suportado.",
+      "registrationConflict": "Outro registro entra em conflito com este aplicativo."
+    },
+    "reasons": {
+      "applicationUnavailable": "O aplicativo não está mais disponível.",
+      "applicationRunning": "O aplicativo ainda está em execução.",
+      "processStateUnavailable": "Não foi possível ler o estado do processo.",
+      "catalogChanged": "O catálogo mudou após o plano ser criado.",
+      "componentUnavailable": "Um componente não existe mais.",
+      "componentChanged": "Um componente mudou após o plano ser criado.",
+      "unsupportedExecutor": "Este item não pode ser removido pelo executor.",
+      "executionAborted": "A desinstalação foi interrompida.",
+      "externalUninstallerContinuing": "O desinstalador do aplicativo ainda está em execução.",
+      "permanentDeleteFailed": "Não foi possível excluir um arquivo ou pasta.",
+      "recoveryRequired": "Limpeza manual é necessária.",
+      "nativeInstallerFailed": "O desinstalador do aplicativo falhou.",
+      "removalUnconfirmed": "Não foi possível confirmar a remoção.",
+      "nativeInstallerFailedAfterRemoval": "O desinstalador falhou após os arquivos serem removidos.",
+      "verificationFailed": "Não foi possível verificar o resultado."
+    },
+    "scanning": {
+      "title": "Examinando aplicativos instalados",
+      "description": "Lendo o inventário do Windows, componentes e processos em execução.",
+      "cancelling": "Cancelando…",
+      "stages": {
+        "discoveringApplications": "Descobrindo aplicativos",
+        "checkingProcesses": "Verificando processos em execução",
+        "validatingApplications": "Validando registros"
+      }
+    },
+    "notices": {
+      "catalogUnavailableTitle": "Desinstalação indisponível",
+      "catalogUnavailable": "Este catálogo é somente leitura. Examine novamente para atualizar a lista de aplicativos.",
+      "executionUnsupportedTitle": "Desinstalação não suportada",
+      "executionUnsupported": "Desinstalar aplicativos não está disponível neste sistema.",
+      "inventoryIncompleteTitle": "Inventário incompleto",
+      "inventoryIncomplete": "Alguns aplicativos instalados não puderam ser lidos; a lista pode estar sem entradas.",
+      "protectedApplication": "O Windows protege este aplicativo e não permitirá desinstalá-lo.",
+      "viewOnly": "Este aplicativo não pode ser desinstalado daqui.",
+      "noComponents": "Nenhum componente removível encontrado para este aplicativo."
+    },
+    "empty": {
+      "title": "Nenhum aplicativo encontrado",
+      "description": "Examine para listar os aplicativos instalados e remover os resíduos que eles deixam."
+    },
+    "emptyFiltered": {
+      "title": "Nenhum aplicativo correspondente",
+      "description": "Tente outro termo de pesquisa ou limpe os filtros."
+    },
+    "plan": {
+      "title": "Revisar desinstalação ({{count}})",
+      "description": "Os aplicativos selecionados e seus componentes serão removidos.",
+      "preparing": "Preparando o plano de desinstalação…",
+      "preparingDescription": "Verificando componentes e montando um plano revisável.",
+      "authorizationPrompt": "Desinstalar os aplicativos selecionados",
+      "applications": "Aplicativos",
+      "expectedBytes": "Tamanho do plano",
+      "estimatedLeftover": "Estimativa de resíduos",
+      "perApplication": "Por aplicativo",
+      "files": "{{count}} arquivos",
+      "processes": "Processos a fechar",
+      "processIdsUnavailable": "IDs de processo indisponíveis; os processos afetados são associados por nome.",
+      "processesNone": "Nenhum processo em execução foi detectado.",
+      "risks": "Riscos",
+      "riskNativeInstaller": "Este aplicativo usa seu próprio desinstalador; o Windows pode exibir avisos adicionais.",
+      "riskUserData": "Os componentes selecionados incluem dados do usuário.",
+      "riskIncompleteData": "Não foi possível inspecionar completamente dados relacionados; resíduos podem permanecer.",
+      "riskRelatedPaths": "{{count}} possíveis caminhos relacionados estão fora deste plano e permanecerão.",
+      "risksNone": "Nenhum risco adicional foi detectado.",
+      "riskSummary": "{{count}} sinalizações de risco",
+      "previewNotRun": "Ainda não pré-visualizado",
+      "previewRunning": "Pré-visualizando…",
+      "previewPassed": "Pré-visualização aprovada",
+      "previewFailedSummary": "Pré-visualização falhou: {{count}} item(ns)",
+      "viewRisks": "Ver riscos",
+      "viewFailures": "Ver itens com falha",
+      "previewSummary": "{{applications}} aplicativos e {{items}} itens pré-visualizados.",
+      "previewBytes": "Cerca de {{bytes}} podem ser liberados.",
+      "previewFailed": "{{count}} itens não podem ser removidos.",
+      "executingTitle": "Desinstalando {{name}}…",
+      "executingTitleGeneric": "Desinstalando aplicativos…",
+      "executingDescription": "Mantenha esta janela aberta até a desinstalação terminar.",
+      "doneTitle": "Desinstalação concluída",
+      "doneDescription": "Revise abaixo os resultados por aplicativo.",
+      "progress": "{{completed}} de {{total}} aplicativos",
+      "doneStage": "Concluído",
+      "released": "Liberado",
+      "failedApplications": "Falharam",
+      "skippedApplications": "Ignorados",
+      "restartRequired": "Reinicie o Windows para concluir a remoção de alguns componentes.",
+      "cancelling": "Cancelando…",
+      "pending": "Aguardando",
+      "executingStageItem": "Desinstalando…",
+      "resultCompleted": "Concluído",
+      "resultCancelled": "Cancelado",
+      "resultFailed": "Falhou",
+      "unknownApplication": "Aplicativo desconhecido",
+      "states": {
+        "pending": "Pendente",
+        "active": "Em execução",
+        "completed": "Concluído",
+        "cancelled": "Cancelado",
+        "failed": "Falhou"
+      },
+      "stages": {
+        "validating": "Validando",
+        "uninstalling": "Desinstalando",
+        "finalizing": "Finalizando"
+      }
+    },
+    "details": {
+      "identity": "Evidências de identidade",
+      "productName": "Nome do produto",
+      "fileDescription": "Descrição do arquivo",
+      "companyName": "Empresa",
+      "packageIdentity": "Identidade do pacote",
+      "identityFailed": "Não foi possível ler os detalhes de identidade.",
+      "identityUnavailable": "Nenhum detalhe de identidade disponível.",
+      "catalog": "Catálogo",
+      "primaryIdentifier": "Identificador",
+      "systemKind": "Tipo",
+      "executionMode": "Execução",
+      "applicationPath": "Caminho do aplicativo",
+      "installed": "Instalado em",
+      "lastUsed": "Último uso",
+      "estimatedSize": "Tamanho estimado",
+      "totalSize": "Tamanho medido",
+      "sources": "Origens",
+      "components": "Componentes",
+      "componentsEmpty": "Nenhum componente detectado.",
+      "fileCount": "{{count}} arquivos",
+      "runningProcesses": "Processos em execução",
+      "runningProcessesEmpty": "Nenhum processo em execução detectado.",
+      "possibleRelatedPaths": "Possíveis caminhos relacionados",
+      "possibleRelatedPathsDescription": "Estes caminhos podem pertencer ao aplicativo e não estão incluídos no plano de desinstalação."
+    },
+    "leftovers": {
+      "title": "Resíduos",
+      "summary": "{{count}} itens · {{bytes}}",
+      "scan": "Examinar resíduos",
+      "rescan": "Examinar novamente",
+      "scanning": "Examinando…",
+      "cancelling": "Cancelando…",
+      "cancelScan": "Cancelar exame",
+      "cancelDelete": "Cancelar exclusão",
+      "empty": "Examine arquivos e configurações deixados por aplicativos removidos.",
+      "counts": "{{count}} resíduos · {{files}} arquivos · {{bytes}}",
+      "skipped": "{{count}} ignorados",
+      "accessLimited": "Alguns locais não puderam ser lidos.",
+      "resultSummary": "{{affected}} itens excluídos, {{bytes}} liberados; {{failed}} falharam.",
+      "deleteFailed": "Falha na exclusão.",
+      "emptyGroups": "Nenhum resíduo encontrado.",
+      "stages": {
+        "preparing": "Preparando",
+        "uninstallRegistry": "Lendo registro de desinstalação",
+        "orphanRegistryGroups": "Verificando grupos de registro órfãos",
+        "dataDirectories": "Examinando diretórios de dados",
+        "shortcuts": "Verificando atalhos"
+      },
+      "groupSummary": "{{count}} · {{bytes}}",
+      "groups": {
+        "files": "Arquivos",
+        "settings": "Configurações",
+        "logs": "Logs"
+      },
+      "sources": {
+        "sandboxContainer": "Contêiner",
+        "applicationSupport": "Suporte do aplicativo",
+        "preferences": "Registro / preferências",
+        "logs": "Logs",
+        "savedState": "Estado salvo",
+        "webData": "Dados web",
+        "applicationScripts": "Atalhos / scripts"
+      },
+      "reasons": {
+        "candidateChanged": "O item mudou após o exame.",
+        "ownerReappeared": "O aplicativo foi instalado novamente.",
+        "applicationRunning": "O aplicativo está em execução.",
+        "permanentDeleteFailed": "Alguns arquivos não puderam ser excluídos."
+      },
+      "selected": "{{count}} selecionados · {{bytes}}",
+      "deleteSelected": "Excluir selecionados ({{count}})",
+      "confirmTitle": "Excluir resíduos permanentemente?",
+      "confirmDescription": "{{count}} itens ({{bytes}}) serão excluídos permanentemente. Isso não pode ser desfeito.",
+      "confirmWarning": "Isso não pode ser desfeito.",
+      "confirmAction": "Excluir permanentemente",
+      "scanningLabel": "Examinando resíduos",
+      "deleting": "Excluindo…"
+    },
+    "errors": {
+      "unknown": "Algo deu errado.",
+      "cancelled": "A operação foi cancelada.",
+      "invalidInput": "A solicitação era inválida.",
+      "operationBusy": "Outra operação já está em execução.",
+      "operationCancelled": "A operação foi cancelada.",
+      "operationFailed": "A operação falhou.",
+      "permissionDenied": "A permissão de administrador foi negada.",
+      "persistenceFailed": "Não foi possível salvar o resultado.",
+      "taskJoinFailed": "A tarefa em segundo plano falhou.",
+      "notImplemented": "Este recurso ainda não foi implementado."
+    }
+  },
+  "duplicates": {
+    "actions": {
+      "addDrive": "Unidades",
+      "addFolder": "Escolher pasta…",
+      "addLocation": "Adicionar local",
+      "cancelling": "Cancelando…",
+      "cancelScan": "Cancelar verificação",
+      "loadMore": "Carregar mais ({{count}} restantes)",
+      "rescan": "Verificar novamente",
+      "scan": "Verificar duplicados"
+    },
+    "cancelledBanner": "A verificação foi cancelada. Os resultados abaixo estão incompletos e não podem ser excluídos.",
+    "delete": {
+      "confirm": "Excluir selecionados",
+      "deleting": "Excluindo…",
+      "description": "Excluir permanentemente {{count}} cópias selecionadas e recuperar {{bytes}}. Isso não pode ser desfeito.",
+      "safety": "Os arquivos excluídos não vão para a Lixeira. Cada grupo mantém pelo menos uma cópia, mas as cópias selecionadas são irrecuperáveis.",
+      "title": "Excluir {{count}} arquivos permanentemente?"
+    },
+    "directoryGroupSummary": "{{count}} pastas duplicadas · {{files}} arquivos cada · {{reclaimable}} recuperáveis",
+    "emptyIdle": {
+      "title": "Encontrar arquivos duplicados",
+      "description": "Escolha as pastas ou unidades a comparar e depois inicie uma verificação."
+    },
+    "emptyResult": {
+      "title": "Nenhum duplicado encontrado",
+      "description": "Nenhum arquivo idêntico com pelo menos {{size}} foi encontrado nos locais selecionados."
+    },
+    "entry": {
+      "keepLast": "Cada grupo mantém pelo menos uma cópia.",
+      "protected": "Esta cópia está em um local protegido.",
+      "protectedReason": "Cópias em locais protegidos não podem ser excluídas.",
+      "reveal": "Mostrar no Explorador de Arquivos",
+      "revealPath": "Mostrar {{path}} no Explorador de Arquivos"
+    },
+    "group": {
+      "clearHint": "Limpar a seleção deste grupo.",
+      "kinds": {
+        "file": "Arquivos",
+        "directory": "Pastas"
+      },
+      "protected": "Todas protegidas",
+      "protectedHint": "Todas as cópias estão em um local protegido.",
+      "select": "Selecionar {{count}}",
+      "selected": "{{count}} selecionados",
+      "selectHint": "Selecionar as cópias sugeridas neste grupo."
+    },
+    "groupSummary": "{{count}} cópias · {{size}} cada · {{reclaimable}} recuperáveis",
+    "locations": {
+      "empty": "Adicione pelo menos uma pasta ou unidade para verificar.",
+      "exclusions": "As preferências excluem {{paths}} caminhos e {{names}} nomes.",
+      "exclusionsNone": "Nenhuma exclusão configurada.",
+      "modeHints": {
+        "cleanable": "Cópias aqui podem ser selecionadas para exclusão.",
+        "protected": "Cópias aqui são mantidas e nunca selecionadas."
+      },
+      "modes": {
+        "cleanable": "Limpo",
+        "protected": "Protegido"
+      },
+      "remove": "Remover {{path}}",
+      "toggleMode": "Alternar proteção para {{path}}"
+    },
+    "minimumSize": "Tamanho mínimo",
+    "minimumUnit": "Unidade de tamanho",
+    "scanning": {
+      "stages": {
+        "analyzing": "Analisando pastas…",
+        "hashingFiles": "Calculando hash dos arquivos…",
+        "validatingFiles": "Validando arquivos…"
+      },
+      "stats": "{{files}} arquivos · {{read}} lidos · {{groups}} grupos",
+      "title": "Verificando",
+      "waiting": "Preparando…"
+    },
+    "selection": {
+      "bytes": "{{bytes}} recuperáveis",
+      "count": "{{count}} selecionados",
+      "incomplete": "Verificação incompleta: a exclusão está desativada."
+    },
+    "smartSelect": {
+      "clear": "Limpar seleção",
+      "hint": "Selecione uma cópia por grupo e marque o restante para exclusão.",
+      "menuLabel": "Manter qual cópia?",
+      "rules": {
+        "newestModified": "Manter a cópia mais recente",
+        "oldestModified": "Manter a cópia mais antiga",
+        "shortestPath": "Manter a cópia com o caminho mais curto"
+      },
+      "safety": "Cada grupo mantém pelo menos uma cópia; locais protegidos nunca são selecionados.",
+      "select": "Seleção inteligente"
+    },
+    "summary": {
+      "files": "{{count}} arquivos duplicados",
+      "groups": "{{count}} grupos",
+      "reclaimable": "{{bytes}} recuperáveis",
+      "reclaimableScanning": "{{bytes}} recuperáveis até agora",
+      "skipped": "{{count}} ignorados",
+      "truncated": "O resultado foi truncado; apenas os primeiros grupos são listados."
+    },
+    "toast": {
+      "cancelFailed": "Não foi possível cancelar a verificação.",
+      "deleted": "{{count}} arquivos excluídos e {{bytes}} recuperados.",
+      "folderPickerFailed": "Não foi possível adicionar a pasta.",
+      "openFailed": "Não foi possível mostrar o arquivo no Explorador de Arquivos.",
+      "pageFailed": "Não foi possível carregar mais grupos.",
+      "scanCancelled": "Verificação cancelada.",
+      "scanFailed": "A verificação falhou."
+    },
+    "units": {
+      "kb": "KB",
+      "mb": "MB",
+      "gb": "GB"
+    }
+  },
+  "analysis": {
+    "scanMode": {
+      "standard": "Padrão",
+      "fast": "Rápido",
+      "standardHint": "Usa o tamanho alocado, correspondendo ao uso em disco.",
+      "fastHint": "Usa o tamanho lógico e ignora consultas de alocação."
+    },
+    "toolbar": {
+      "pathLabel": "Pasta a analisar",
+      "pathPlaceholder": "Escolha uma pasta para analisar…",
+      "browse": "Escolher pasta…",
+      "browseTitle": "Escolha uma pasta para analisar",
+      "scan": "Analisar",
+      "rescan": "Analisar novamente",
+      "cancel": "Cancelar",
+      "cancelling": "Cancelando…",
+      "refresh": "Atualizar cache",
+      "refreshLabel": "Ignorar resultados de verificação em cache",
+      "export": "Exportar…",
+      "scanModeLabel": "Modo de verificação"
+    },
+    "stage": {
+      "analyzing": "Analisando o conteúdo da pasta",
+      "validatingFiles": "Validando arquivos",
+      "hashingFiles": "Calculando hash de arquivos grandes"
+    },
+    "progress": {
+      "steps": "{{completed}} de {{total}} etapas",
+      "indeterminate": "Preparando…",
+      "scanned": "Verificados",
+      "found": "Encontrados",
+      "items": "{{count}} itens"
+    },
+    "coverage": {
+      "summary": "{{count}} entradas não foram contadas",
+      "complete": "Todas as entradas foram contadas",
+      "elevationHint": "Se este processo pode ler locais protegidos do sistema.",
+      "title": "Cobertura da verificação",
+      "description": "Algumas entradas não puderam ser contadas. Os tamanhos delas estão ausentes deste resultado.",
+      "permissionDenied": "Permissão negada",
+      "readErrors": "Erros de leitura",
+      "excluded": "Excluídas por política",
+      "linkOrMount": "Links e pontos de montagem",
+      "other": "Outros",
+      "countHint": "As contagens referem-se a entradas ignoradas, não aos seus conteúdos desconhecidos.",
+      "administrator": "Executando como administrador",
+      "administratorHint": "Locais protegidos eram legíveis durante esta verificação.",
+      "standardUser": "Executando como usuário padrão",
+      "standardUserHint": "Reinicie o aplicativo como administrador para contar locais protegidos do sistema.",
+      "unavailable": "Elevação desconhecida"
+    },
+    "treemap": "Mapa de árvore",
+    "sunburst": "Sunburst",
+    "treemapLabel": "Mapa de árvore de {{path}}",
+    "sunburstLabel": "Sunburst de {{path}}",
+    "depthLabel": "Profundidade do gráfico",
+    "depth": "{{count}} níveis",
+    "other": "Outros",
+    "remainderBytes": "{{bytes}} em entradas omitidas",
+    "totalSummary": "{{size}} · {{count}} entradas",
+    "entryCount": "{{count}} entradas",
+    "folderSpaceSummary": "{{size}} · {{count}} entradas",
+    "folderTruncated": "Mostrando {{visible}} de {{total}} entradas",
+    "folderFileSummary": "{{count}} arquivos",
+    "fileCount": "{{count}} arquivos",
+    "shareOfCurrentFolder": "Da pasta atual",
+    "shareOfParentFolder": "Da pasta pai",
+    "emptyFolder": "Esta pasta não tem entradas mensuráveis.",
+    "back": "Subir um nível",
+    "home": "Voltar à pasta analisada",
+    "open": "Abrir",
+    "reveal": "Mostrar no Explorador de Arquivos",
+    "delete": {
+      "action": "Excluir",
+      "title": "Excluir permanentemente?",
+      "description": "Exclui permanentemente estes arquivos. Isso não pode ser desfeito.",
+      "items": "Entradas",
+      "size": "Tamanho total",
+      "protectedWarning": "{{count}} entradas selecionadas estão protegidas; o Windows pode se recusar a excluí-las.",
+      "note": "Os arquivos são removidos do disco imediatamente. Revise a lista antes de continuar.",
+      "confirm": "Excluir permanentemente",
+      "deleting": "Excluindo…"
+    },
+    "deleteResult": {
+      "title": "Exclusão concluída",
+      "description": "Revise o que foi removido, o que falhou ou o que não foi tentado.",
+      "removed": "Removidos",
+      "failed": "Falharam",
+      "notAttempted": "Ignorados",
+      "released": "{{size}} removidos do resultado da verificação",
+      "notAttemptedHint": "{{count}} entradas não foram tentadas.",
+      "rescanHint": "Alguns caminhos mudaram; a pasta será analisada novamente.",
+      "unknownReason": "Motivo desconhecido"
+    },
+    "export": {
+      "title": "Exportar análise",
+      "description": "Grava a verificação atual em um relatório JSON ou Markdown.",
+      "depthLabel": "Profundidade",
+      "entryLimitLabel": "Limite de entradas",
+      "entryLimitAll": "Todas as entradas",
+      "entryLimit": "{{count}} entradas",
+      "formatLabel": "Formato",
+      "formatJson": "JSON",
+      "formatMarkdown": "Markdown",
+      "includeFullPaths": "Incluir caminhos completos",
+      "includeFullPathsHint": "Os relatórios podem conter nomes pessoais de pastas quando os caminhos são incluídos.",
+      "note": "O relatório reflete o instantâneo da verificação, não o uso em disco em tempo real.",
+      "saveTitle": "Salvar relatório de análise",
+      "nativeTitle": "Salvar relatório de análise",
+      "cancelled": "O relatório não foi salvo.",
+      "success": "{{count}} entradas salvas em {{path}}",
+      "confirm": "Exportar…",
+      "exporting": "Exportando…"
+    },
+    "remainder": {
+      "title": "Entradas omitidas",
+      "description": "Filhos diretos não incluídos no gráfico de {{path}}.",
+      "total": "{{count}} entradas · {{size}}",
+      "loaded": "{{count}} carregadas",
+      "loading": "Carregando entradas…",
+      "retry": "Tentar novamente",
+      "retryPage": "Tentar novamente esta página",
+      "reloadFromStart": "Recarregar desde o início",
+      "restarted": "A listagem foi atualizada desde o início.",
+      "empty": "Nenhuma entrada omitida foi encontrada.",
+      "loadMore": "Carregar mais"
+    },
+    "errors": {
+      "unknown": "Algo deu errado.",
+      "cancelled": "A operação foi cancelada.",
+      "invalidInput": "A solicitação era inválida.",
+      "busy": "Outra operação já está em execução.",
+      "operationFailed": "A operação falhou.",
+      "permissionDenied": "O acesso foi negado.",
+      "persistenceFailed": "Não foi possível salvar o resultado.",
+      "notImplemented": "Este recurso ainda não foi implementado.",
+      "openFailed": "Não foi possível abrir esta entrada.",
+      "dialogFailed": "Não foi possível abrir a caixa de diálogo de pasta."
+    },
+    "emptyTitle": "Analisar uso em disco",
+    "emptyDescription": "Escolha uma pasta para ver quais arquivos e subpastas ocupam mais espaço.",
+    "cancelled": "Verificação cancelada.",
+    "close": "Fechar"
+  },
+  "largeFiles": {
+    "actions": {
+      "scan": "Verificar",
+      "rescan": "Verificar novamente",
+      "cancelScan": "Cancelar verificação",
+      "cancelling": "Cancelando…",
+      "deleteSelected": "Excluir selecionados"
+    },
+    "roots": {
+      "empty": "Nenhuma pasta ou unidade selecionada.",
+      "addDrive": "Adicionar unidade",
+      "noDrives": "Nenhuma unidade encontrada.",
+      "browse": "Procurar…",
+      "pickTitle": "Escolha as pastas para verificar",
+      "remove": "Remover {{path}}"
+    },
+    "minimumSize": "Tamanho mínimo",
+    "minimumUnit": "Unidade de tamanho",
+    "units": {
+      "mb": "MB",
+      "gb": "GB"
+    },
+    "scanMode": {
+      "label": "Modo de verificação",
+      "quick": "Rápido",
+      "complete": "Completo",
+      "quickHint": "O modo rápido ignora metadados armazenados e pastas ilegíveis mais depressa.",
+      "completeHint": "O modo completo percorre todas as pastas para obter o resultado mais preciso."
+    },
+    "scanning": {
+      "label": "Verificando arquivos",
+      "title": "Procurando arquivos grandes",
+      "waiting": "Aguardando o primeiro resultado…",
+      "scanned": "Verificados",
+      "found": "Encontrados",
+      "elapsed": "Decorrido",
+      "seconds": "{{seconds}}s",
+      "description": "Você pode cancelar a qualquer momento; os resultados encontrados até agora são mantidos."
+    },
+    "summary": {
+      "count": "{{files}} arquivos acima de {{size}}",
+      "totalSize": "{{bytes}} no total",
+      "truncated": "Mostrando os primeiros {{shown}} arquivos.",
+      "returned": "Mostrando {{shown}} de {{total}} arquivos.",
+      "skipped": "{{files}} itens ignorados",
+      "filtering": "Atualizando…"
+    },
+    "list": {
+      "selectAll": "Selecionar tudo",
+      "name": "Nome",
+      "location": "Local",
+      "size": "Tamanho",
+      "modified": "Modificado",
+      "revealEntry": "Mostrar {{name}} no Explorador de Arquivos",
+      "deleteEntry": "Excluir {{name}}",
+      "revealLocation": "Mostrar o local {{path}} no Explorador de Arquivos"
+    },
+    "sort": {
+      "label": "Ordenar por",
+      "keys": {
+        "size": "Tamanho",
+        "name": "Nome",
+        "modified": "Modificado"
+      },
+      "ascending": "Crescente",
+      "descending": "Decrescente"
+    },
+    "selection": {
+      "count": "{{files}} selecionados",
+      "size": "{{bytes}}",
+      "clear": "Limpar seleção"
+    },
+    "delete": {
+      "title": "Excluir arquivos permanentemente?",
+      "description": "Estes arquivos são removidos imediatamente e não podem ser restaurados da Lixeira.",
+      "filesLabel": "Arquivos",
+      "sizeLabel": "Tamanho total",
+      "note": "Esta ação é permanente e irreversível.",
+      "confirm": "Excluir permanentemente",
+      "deleting": "Excluindo…"
+    },
+    "empty": {
+      "title": "Encontrar os maiores arquivos",
+      "description": "Escolha as pastas ou unidades para verificar e inicie uma verificação para listar arquivos acima do tamanho mínimo.",
+      "resultTitle": "Nenhum arquivo grande encontrado",
+      "resultDescription": "Nada acima de {{size}} foi encontrado nas pastas verificadas."
+    },
+    "notices": {
+      "cancelled": "Verificação cancelada.",
+      "cancelledWithResults": "Verificação cancelada; os resultados anteriores ainda são exibidos.",
+      "dismiss": "Dispensar"
+    },
+    "toast": {
+      "scanComplete": "{{files}} arquivos encontrados · {{bytes}}",
+      "deleteComplete": "{{files}} arquivos excluídos · {{bytes}}"
+    },
+    "errors": {
+      "invalidRoots": "Nenhuma das pastas selecionadas existe."
+    }
+  }
+}

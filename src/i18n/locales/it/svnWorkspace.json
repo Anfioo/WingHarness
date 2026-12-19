@@ -1,0 +1,579 @@
+{
+  "common": {
+    "tabs": {
+      "changes": "Modifiche",
+      "commit": "Commit",
+      "update": "Aggiorna",
+      "checkout": "Checkout",
+      "log": "Log",
+      "diff": "Diff",
+      "blame": "Blame",
+      "stash": "Stash",
+      "settings": "Impostazioni"
+    },
+    "groups": {
+      "workingCopy": "Copia di lavoro",
+      "repository": "Repository",
+      "application": "Applicazione"
+    },
+    "status": {
+      "added": "Aggiunto",
+      "modified": "Modificato",
+      "deleted": "Eliminato",
+      "unversioned": "Non versionato",
+      "missing": "Mancante",
+      "conflicted": "In conflitto",
+      "replaced": "Sostituito",
+      "obstructed": "Ostruito",
+      "ignored": "Ignorato",
+      "external": "Esterno",
+      "incomplete": "Incompleto",
+      "normal": "Normale"
+    },
+    "refresh": "Aggiorna",
+    "cancel": "Annulla",
+    "confirm": "Conferma",
+    "loading": "Caricamento...",
+    "error": "Errore",
+    "all": "Tutti",
+    "open": "Apri",
+    "remove": "Rimuovi",
+    "checkout": "Checkout",
+    "commit": "Commit",
+    "update": "Aggiorna",
+    "diff": "Diff",
+    "blame": "Blame",
+    "back": "Indietro",
+    "revision": "Revisione",
+    "selected": "{{count}} selezionati",
+    "noWorkspace": "Nessuna copia di lavoro aperta",
+    "staleStatus": "Visualizzazione dello stato precedente; aggiornamento in corso",
+    "closeWorkspace": "Chiudi copia di lavoro",
+    "copyError": "Copia testo dell'errore",
+    "errorCopied": "Testo dell'errore copiato",
+    "errorCopyFailed": "Impossibile copiare l'errore",
+    "expandError": "Mostra errore completo",
+    "collapseError": "Comprimi errore",
+    "openIn": "Apri in",
+    "openInExplorer": "Esplora file",
+    "openInVscode": "VS Code",
+    "openInTerminal": "Terminale",
+    "panelPending": "Questo pannello è ancora in fase di sviluppo.",
+    "changesCount_one": "{{count}} modifica",
+    "changesCount_other": "{{count}} modifiche"
+  },
+  "welcome": {
+    "header": {
+      "brand": "Copie di lavoro SVN",
+      "tagline": "Apri una copia di lavoro SVN locale o eseguine il checkout di una nuova."
+    },
+    "actions": {
+      "open": "Apri copia di lavoro",
+      "openHint": "Punta a una cartella che è già una copia di lavoro SVN.",
+      "checkout": "Esegui checkout",
+      "checkoutHint": "Scarica un repository in una nuova copia di lavoro."
+    },
+    "openCard": {
+      "pathPlaceholder": "Percorso di una cartella di copia di lavoro",
+      "pathLabel": "Percorso copia di lavoro",
+      "browse": "Sfoglia",
+      "open": "Apri",
+      "opening": "Apertura",
+      "dialogTitle": "Seleziona directory copia di lavoro SVN"
+    },
+    "checkoutCard": {
+      "urlPlaceholder": "https://svn.example.com/repo/trunk",
+      "urlLabel": "URL repository",
+      "intoPlaceholder": "Directory di destinazione",
+      "intoLabel": "Directory di destinazione",
+      "browse": "Sfoglia",
+      "revisionPlaceholder": "Ultima",
+      "revisionLabel": "Revisione",
+      "checkout": "Esegui checkout",
+      "checkingOut": "Checkout in corso"
+    },
+    "recent": {
+      "title": "Copie di lavoro recenti",
+      "searchPlaceholder": "Cerca",
+      "searchLabel": "Cerca tra le copie di lavoro recenti",
+      "emptyTitle": "Ancora nessuna copia di lavoro",
+      "emptyDescription": "Apri una copia di lavoro SVN esistente oppure eseguine il checkout per iniziare.",
+      "loading": "Caricamento copie di lavoro recenti…",
+      "loadFailedTitle": "Impossibile caricare le copie di lavoro recenti",
+      "loadFailedDescription": "Lettura dell'elenco recenti non riuscita. Puoi comunque sfogliare o digitare un percorso per aprire una copia di lavoro.",
+      "retry": "Riprova",
+      "noMatch": "Nessuna copia di lavoro corrisponde a \"{{query}}\".",
+      "open": "Apri",
+      "focus": "Porta in primo piano la finestra",
+      "remove": "Rimuovi dall'elenco",
+      "menuAria": "Azioni per {{name}}",
+      "alreadyOpen": "Aperta",
+      "missing": "Mancante",
+      "removeFailed": "Impossibile rimuovere la copia di lavoro dall'elenco.",
+      "reveal": "Apri cartella",
+      "revealFailed": "Impossibile aprire la cartella."
+    },
+    "svnMissing": {
+      "title": "Riga di comando SVN non trovata",
+      "description": "Impossibile individuare l'eseguibile svn. Installa Subversion e assicurati che svn sia nel PATH, oppure imposta il suo percorso nelle impostazioni dello workspace SVN.",
+      "retry": "Controlla di nuovo"
+    },
+    "noWorkspace": {
+      "title": "Nessuna copia di lavoro aperta",
+      "description": "Questa finestra mostra una copia di lavoro SVN. Apri una dalla finestra principale per vederne qui stato, cronologia e stash.",
+      "openList": "Vai all'elenco delle copie di lavoro"
+    },
+    "window": {
+      "title": "SVN"
+    },
+    "toast": {
+      "notAWorkingCopy": "Quella cartella non è una copia di lavoro SVN.",
+      "openFailed": "Impossibile aprire la copia di lavoro.",
+      "missingFolder": "Quella cartella non esiste più.",
+      "checkoutDone": "Checkout di {{name}} completato.",
+      "checkoutFailed": "Impossibile eseguire il checkout del repository."
+    }
+  },
+  "changes": {
+    "title": "Modifiche",
+    "subtitle": "Modifiche locali in questa copia di lavoro",
+    "loading": "Caricamento modifiche…",
+    "cached": "Visualizzazione dello stato memorizzato; una nuova scansione è in attesa.",
+    "refresh": "Aggiorna",
+    "searchPlaceholder": "Cerca file…",
+    "clearSearch": "Cancella ricerca",
+    "selectAll": "Seleziona tutto",
+    "deselectAll": "Deseleziona tutto",
+    "selected": "{{count}} selezionati",
+    "selectedWithHidden": "{{count}} selezionati, {{hidden}} nascosti",
+    "expandAll": "Espandi tutto",
+    "collapseAll": "Comprimi tutto",
+    "empty": {
+      "noChanges": "Nessuna modifica in questa copia di lavoro",
+      "noChangesHint": "La copia di lavoro corrisponde alla sua revisione base.",
+      "noMatches": "Nessun file corrisponde al filtro corrente",
+      "noMatchesHint": "Prova un altro filtro o cancella la ricerca."
+    },
+    "filter": {
+      "all": "Tutti",
+      "modified": "Modifiche",
+      "added": "Aggiunti",
+      "deleted": "Eliminati",
+      "unversioned": "Non versionati",
+      "conflicted": "In conflitto",
+      "missing": "Mancanti"
+    },
+    "status": {
+      "added": "Aggiunto",
+      "modified": "Modificato",
+      "deleted": "Eliminato",
+      "replaced": "Sostituito",
+      "unversioned": "Non versionato",
+      "missing": "Mancante",
+      "conflicted": "In conflitto",
+      "obstructed": "Ostruito"
+    },
+    "actions": {
+      "diff": "Visualizza diff",
+      "blame": "Blame",
+      "add": "Aggiungi al controllo versione",
+      "delete": "Elimina",
+      "revert": "Ripristina",
+      "resolve": "Risolvi conflitto",
+      "reveal": "Mostra in Esplora file",
+      "copyPath": "Copia percorso",
+      "copyAbsolutePath": "Copia percorso assoluto",
+      "more": "Altre azioni"
+    },
+    "resolve": {
+      "working": "Mantieni versione di lavoro",
+      "mine": "Mantieni la mia versione",
+      "theirs": "Mantieni la loro versione"
+    },
+    "confirm": {
+      "addTitle": "Aggiungi al controllo versione",
+      "addDescription": "Aggiungere questo file al controllo versione?",
+      "revertTitle": "Ripristina modifiche",
+      "revertDescription": "Ripristinare le modifiche SVN di questo file? Le modifiche a contenuto o proprietà non committate potrebbero andare perse e non possono essere recuperate tramite SVN.",
+      "deleteTitle": "Elimina file non versionato",
+      "deleteDescription": "Eliminare definitivamente questo file o directory non versionato? Anche il contenuto della directory viene eliminato, saltando il cestino; l'operazione non può essere annullata."
+    },
+    "toast": {
+      "added": "Aggiunto al controllo versione",
+      "deleted": "File non versionato eliminato",
+      "reverted": "Ripristinato",
+      "resolved": "Conflitto risolto",
+      "pathCopied": "Percorso copiato",
+      "copyFailed": "Impossibile copiare il percorso",
+      "failed": "Azione non riuscita: {{error}}"
+    }
+  },
+  "commit": {
+    "title": "Commit",
+    "selectedCount": "{{count}} selezionati",
+    "selectedWithHidden": "{{count}} selezionati, {{hidden}} nascosti",
+    "searchPlaceholder": "Cerca file…",
+    "clearSearch": "Cancella ricerca",
+    "selectAll": "Seleziona tutto",
+    "deselectAll": "Deseleziona tutto",
+    "author": "Autore",
+    "partial": "Solo i percorsi selezionati",
+    "messageLabel": "Messaggio di commit",
+    "messagePlaceholder": "Descrivi la modifica…",
+    "output": "Output",
+    "noWorkspaceHint": "Apri una copia di lavoro per committarne le modifiche.",
+    "filter": {
+      "all": "Tutti",
+      "committable": "Committabili",
+      "unversioned": "Non versionati"
+    },
+    "actions": {
+      "commit": "Commit",
+      "commitCount": "Commit di {{count}}",
+      "commitWhole": "Committa l'intera copia di lavoro",
+      "addAndReview": "Aggiungi e rivedi",
+      "reset": "Reimposta",
+      "diff": "Visualizza diff",
+      "discard": "Scarta",
+      "resolve": "Risolvi conflitto"
+    },
+    "resolve": {
+      "working": "Mantieni versione di lavoro",
+      "mine": "Mantieni la mia versione",
+      "theirs": "Mantieni la loro versione"
+    },
+    "conflicts": {
+      "hint": "Risolvi ogni conflitto prima di committare; i percorsi in conflitto non possono essere registrati.",
+      "title_one": "{{count}} percorso in conflitto blocca il commit",
+      "title_other": "{{count}} percorsi in conflitto bloccano il commit"
+    },
+    "confirm": {
+      "title": "Committa modifiche",
+      "descriptionWhole": "Committare l'intera copia di lavoro?",
+      "discardTitle": "Scarta file non versionato",
+      "discardDescription": "Eliminare definitivamente questo file o directory non versionato? Anche il contenuto della directory viene eliminato, saltando il cestino; l'operazione non può essere annullata.",
+      "descriptionSelected_one": "Committare il percorso selezionato ({{count}})?",
+      "descriptionSelected_other": "Committare i {{count}} percorsi selezionati?",
+      "descriptionAdd_one": "Aggiungere prima al controllo versione il percorso non versionato selezionato ({{count}}), poi rivedere?",
+      "descriptionAdd_other": "Aggiungere prima al controllo versione i {{count}} percorsi non versionati selezionati, poi rivedere?"
+    },
+    "empty": {
+      "noChanges": "Nulla da committare",
+      "noChangesHint": "La copia di lavoro non ha percorsi modificati da registrare.",
+      "noMatches": "Nessun file corrisponde al filtro corrente",
+      "noMatchesHint": "Prova un altro filtro o cancella la ricerca."
+    },
+    "toast": {
+      "success": "Committato",
+      "discarded": "File non versionato eliminato",
+      "resolved": "Conflitto risolto",
+      "failed": "Commit non riuscito: {{error}}",
+      "added_one": "Aggiunto {{count}} percorso al controllo versione",
+      "added_other": "Aggiunti {{count}} percorsi al controllo versione"
+    },
+    "reviewAdded_one": "Aggiunto {{count}} percorso non versionato. Rivedi l'elenco e committa di nuovo.",
+    "reviewAdded_other": "Aggiunti {{count}} percorsi non versionati. Rivedi l'elenco e committa di nuovo."
+  },
+  "update": {
+    "title": "Aggiorna",
+    "check": "Controlla",
+    "revisionPlaceholder": "Revisione",
+    "updateToRevision": "Aggiorna alla revisione",
+    "updateLatest": "Aggiorna all'ultima",
+    "invalidRevision": "Inserisci un numero di revisione valido.",
+    "localRevision": "Revisione locale",
+    "remoteRevision": "Revisione remota",
+    "incomingCount": "In arrivo",
+    "localChangeCount": "Modifiche locali",
+    "upToDate": "La copia di lavoro è aggiornata.",
+    "incomingTitle": "Revisioni in arrivo",
+    "incomingHint": "Revisioni presenti nel repository ma non nella copia di lavoro",
+    "noIncoming": "Nessuna revisione in arrivo.",
+    "localTitle": "Modifiche locali",
+    "localHint": "Percorsi che verranno uniti con le revisioni in arrivo",
+    "noLocalChanges": "Nessuna modifica locale.",
+    "output": "Output",
+    "table": {
+      "revision": "Revisione",
+      "author": "Autore",
+      "date": "Data",
+      "message": "Messaggio",
+      "changedFiles": "File",
+      "status": "Stato",
+      "file": "File",
+      "action": "Azione"
+    },
+    "confirm": {
+      "title": "Aggiorna copia di lavoro",
+      "description": "Aggiornare questa copia di lavoro all'ultima revisione?",
+      "descriptionRevision": "Aggiornare questa copia di lavoro alla revisione r{{revision}}?"
+    },
+    "cleanup": {
+      "label": "Pulizia",
+      "success": "Copia di lavoro pulita",
+      "failed": "Pulizia non riuscita: {{error}}"
+    },
+    "toast": {
+      "success": "Aggiornamento completato",
+      "failed": "Aggiornamento non riuscito: {{error}}"
+    }
+  },
+  "checkout": {
+    "title": "Checkout",
+    "url": {
+      "label": "URL del repository",
+      "placeholder": "https://svn.example.com/repo/trunk",
+      "required": "Inserisci un URL di repository.",
+      "invalid": "Non sembra un URL di repository."
+    },
+    "target": {
+      "label": "Directory di destinazione",
+      "placeholder": "Seleziona o digita una directory di destinazione",
+      "browse": "Sfoglia",
+      "dialogTitle": "Seleziona directory di destinazione",
+      "required": "Inserisci una directory di destinazione.",
+      "probeFailed": "Impossibile verificare se la directory di destinazione esiste; non è stato eseguito alcun checkout."
+    },
+    "revision": {
+      "label": "Revisione",
+      "placeholder": "Ultima",
+      "hint": "Lascia vuoto per eseguire il checkout dell'ultima revisione."
+    },
+    "invalidRevision": "Inserisci un numero di revisione valido.",
+    "destination": {
+      "label": "Destinazione",
+      "none": "Verrà usato il nome del repository"
+    },
+    "start": "Esegui checkout",
+    "checkingOut": "Checkout…",
+    "reset": "Reimposta",
+    "output": "Output",
+    "confirm": {
+      "title": "Checkout del repository",
+      "description": "Eseguire il checkout di questo repository nella directory di destinazione?",
+      "descriptionRevision": "Eseguire il checkout della revisione r{{revision}} nella directory di destinazione?"
+    },
+    "confirmExisting": {
+      "title": "La directory di destinazione esiste già",
+      "description": "Quella directory contiene già dei file. SVN scriverà il repository al suo interno; il contenuto esistente potrebbe essere sovrascritto o far fallire il checkout. Continuare?"
+    },
+    "toast": {
+      "success": "Checkout di {{name}} completato.",
+      "failed": "Checkout non riuscito: {{error}}"
+    }
+  },
+  "log": {
+    "title": "Log",
+    "subtitle": "Cronologia delle revisioni di questa copia di lavoro",
+    "loading": "Caricamento delle revisioni…",
+    "error": "Impossibile leggere il log.",
+    "authorPlaceholder": "Filtra per autore",
+    "keywordPlaceholder": "Cerca nei messaggi di commit…",
+    "dateRangePlaceholder": "Intervallo di date",
+    "query": "Interroga",
+    "reset": "Reimposta",
+    "filtered": "Filtrato",
+    "revision": "Revisione",
+    "author": "Autore",
+    "date": "Data",
+    "message": "Messaggio",
+    "changedFiles": "File",
+    "close": "Chiudi",
+    "empty": {
+      "noLogs": "Nessuna revisione",
+      "noLogsHint": "Questa copia di lavoro non ha cronologia da mostrare.",
+      "noMatches": "Nessuna revisione corrisponde ai filtri",
+      "noMatchesHint": "Modifica i filtri e interroga di nuovo."
+    },
+    "previousPage": "Precedente",
+    "nextPage": "Successiva",
+    "pageNumber": "Pagina {{page}}",
+    "pageSize": "Per pagina",
+    "detail": {
+      "title": "Revisione r{{revision}}",
+      "copyRevision": "Copia revisione",
+      "copyMessage": "Copia messaggio",
+      "copyRevisionOf": "Copia revisione r{{revision}}",
+      "copyMessageOf": "Copia il messaggio di commit r{{revision}}",
+      "changedPaths": "Percorsi modificati",
+      "noChangedPaths": "Questa revisione non elenca percorsi modificati.",
+      "openDiff": "Visualizza diff",
+      "openBlame": "Blame",
+      "reveal": "Mostra in Esplora file",
+      "openDiffFailed": "Impossibile aprire la finestra del diff.",
+      "revealFailed": "Impossibile mostrare il percorso in Esplora file.",
+      "retry": "Riprova"
+    },
+    "toast": {
+      "revisionCopied": "Revisione copiata",
+      "messageCopied": "Messaggio copiato",
+      "copyFailed": "Impossibile copiare"
+    },
+    "loadedCount_one": "{{count}} revisione",
+    "loadedCount_other": "{{count}} revisioni",
+    "matchedCount_one": "{{count}} revisione corrispondente",
+    "matchedCount_other": "{{count}} revisioni corrispondenti"
+  },
+  "diff": {
+    "title": "Diff",
+    "loading": "Caricamento del diff…",
+    "error": "Impossibile calcolare il diff.",
+    "noTarget": "Nessun file selezionato",
+    "noTargetHint": "Scegli un file nel pannello modifiche o log per vederne il diff.",
+    "empty": "Nessuna differenza",
+    "emptyHint": "Questo file corrisponde al confronto selezionato.",
+    "file": "File",
+    "revisionRange": "Revisione {{old}} → {{new}}",
+    "workingCopy": "Copia di lavoro",
+    "betweenRevisions": "Tra revisioni",
+    "oldRevision": "Revisione precedente",
+    "newRevision": "Revisione successiva",
+    "compare": "Confronta",
+    "invalidRevision": "Inserisci due revisioni valide e non negative.",
+    "copyPath": "Copia percorso",
+    "reveal": "Mostra in Esplora file",
+    "findText": "Trova nel diff",
+    "previousMatch": "Corrispondenza precedente",
+    "nextMatch": "Corrispondenza successiva",
+    "noMatch": "Nessuna corrispondenza",
+    "copyAll": "Copia diff",
+    "added": "{{count}} aggiunte",
+    "removed": "{{count}} rimosse",
+    "toast": {
+      "pathCopied": "Percorso copiato",
+      "copied": "Diff copiato",
+      "copyFailed": "Impossibile copiare"
+    }
+  },
+  "blame": {
+    "title": "Blame",
+    "loading": "Caricamento del blame…",
+    "error": "Impossibile leggere il blame.",
+    "noTarget": "Nessun file selezionato",
+    "noTargetHint": "Scegli un file nel pannello modifiche o log per vederne l'attribuzione delle righe.",
+    "line": "Riga",
+    "revision": "Revisione",
+    "author": "Autore",
+    "content": "Contenuto",
+    "empty": "Nulla da attribuire",
+    "emptyHint": "Questo file non ha righe da mostrare.",
+    "copyPath": "Copia percorso",
+    "reveal": "Mostra in Esplora file",
+    "copyRevisionOf": "Copia revisione r{{revision}}",
+    "copyAuthor": "Copia autore",
+    "openDiff": "Visualizza il diff di questa revisione",
+    "viewFullLine": "Visualizza riga completa",
+    "fullLineTitle": "Riga {{line}} · r{{revision}}",
+    "toast": {
+      "pathCopied": "Percorso copiato",
+      "revisionCopied": "Revisione copiata",
+      "authorCopied": "Autore copiato",
+      "copyFailed": "Impossibile copiare"
+    },
+    "lines_one": "{{count}} riga",
+    "lines_other": "{{count}} righe"
+  },
+  "stash": {
+    "title": "Stash",
+    "subtitle": "Metti da parte le modifiche locali e ripristinale in seguito",
+    "create": "Crea stash",
+    "openWorkspaceFirst": "Apri prima una copia di lavoro",
+    "cachedStatus": "Visualizzazione dello stato in cache; è in attesa una nuova scansione.",
+    "unsupportedChanges": "È possibile mettere in stash solo percorsi modificati, aggiunti, eliminati e non versionati.",
+    "empty": "Nessuno stash per questa copia di lavoro",
+    "emptyHint": "Crea uno stash per mettere da parte le modifiche selezionate.",
+    "unversionedFiles": "{{count}} non versionati",
+    "actions": {
+      "apply": "Applica",
+      "pop": "Pop",
+      "more": "Altre azioni",
+      "copy": "Copia patch",
+      "export": "Esporta patch…",
+      "delete": "Elimina stash",
+      "clear": "Svuota elenco"
+    },
+    "createTitle": "Crea uno stash",
+    "selectHunks": "Seleziona le modifiche da mettere in stash",
+    "selectHunksHint": "Gli hunk e i file non selezionati restano nella copia di lavoro.",
+    "selectedItems": "{{count}} selezionati",
+    "selectAll": "Seleziona tutto",
+    "clearSelection": "Cancella selezione",
+    "loadingDiffs": "Caricamento dei diff…",
+    "noDiffs": "Nulla da mettere in stash",
+    "unversionedTitle": "File non versionati",
+    "unversionedHint": "Questi file vengono catturati e poi rimossi dalla copia di lavoro.",
+    "directory": "Directory",
+    "binaryFile": "File binario",
+    "name": "Nome dello stash",
+    "namePlaceholder": "Descrivi questo stash",
+    "defaultName": "WIP",
+    "saveAndHide": "Metti in stash le modifiche",
+    "noSelection": "Seleziona almeno una modifica da mettere in stash.",
+    "created": "Stash creato",
+    "createFailed": "Impossibile creare lo stash",
+    "savedButNotHidden": "Stash salvato, ma non è stato possibile ripristinare la copia di lavoro",
+    "toast": {
+      "applied": "Stash applicato",
+      "popped": "Stash applicato e rimosso",
+      "applyFailed": "Impossibile applicare lo stash",
+      "copied": "Patch copiata",
+      "copyFailed": "Impossibile copiare la patch",
+      "exported": "Patch esportata",
+      "exportFailed": "Impossibile esportare la patch",
+      "cleared": "Stash cancellati"
+    },
+    "confirm": {
+      "applyTitle": "Applica stash",
+      "applyDescription": "Applicare \"{{name}}\" alla copia di lavoro? Le modifiche locali esistenti potrebbero andare in conflitto.",
+      "popTitle": "Applica e rimuovi stash",
+      "popDescription": "Applicare \"{{name}}\" e rimuoverlo dall'elenco? Le modifiche locali esistenti potrebbero andare in conflitto.",
+      "deleteTitle": "Elimina stash",
+      "deleteDescription": "Eliminare lo stash \"{{name}}\"? L'operazione non può essere annullata.",
+      "clearTitle": "Svuota stash",
+      "clearDescription": "Rimuovere tutti gli stash di questa copia di lavoro? L'operazione non può essere annullata."
+    },
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} file",
+    "hunks_one": "{{count}} hunk",
+    "hunks_other": "{{count}} hunk",
+    "workingCopyHint_one": "{{count}} percorso modificato o non versionato può essere messo in stash.",
+    "workingCopyHint_other": "{{count}} percorsi modificati o non versionati possono essere messi in stash."
+  },
+  "settings": {
+    "svnSection": "SVN",
+    "svnSectionHint": "Come il motore trova ed esegue il client svn a riga di comando.",
+    "svnPath": "Eseguibile svn",
+    "svnPathPlaceholder": "Lascia vuoto per usare svn dal PATH",
+    "browse": "Sfoglia…",
+    "test": "Verifica",
+    "svnPathApplied": "svn {{version}} è pronto",
+    "svnPathInvalid": "Impossibile usare questo svn: {{error}}",
+    "encoding": "Codifica",
+    "encodingHint": "Codifica che il motore presume per l'output dei comandi.",
+    "logLimit": "Dimensione pagina del log",
+    "logLimitHint": "Quante revisioni carica il pannello del log per ogni lotto.",
+    "gitignore": "Applica le regole di .gitignore",
+    "gitignoreHint": "Filtra i file non versionati nell'elenco delle modifiche tramite il .gitignore della copia di lavoro.",
+    "workspaceSection": "Copia di lavoro",
+    "path": "Percorso",
+    "url": "URL",
+    "repositoryRoot": "Radice del repository",
+    "revision": "Revisione",
+    "nodeKind": "Tipo",
+    "schedule": "Programmazione",
+    "user": "Utente",
+    "userHint": "La credenziale che svn userebbe per questa copia di lavoro, quando ne conosce una.",
+    "noUser": "Nessuna credenziale in cache",
+    "maintenance": "Manutenzione",
+    "maintenanceHint": "Azioni di recupero per la copia di lavoro e le impostazioni di questa funzione.",
+    "cleanup": "Pulisci la copia di lavoro",
+    "cleanupHint": "Rimuovi un blocco obsoleto perché la copia di lavoro torni utilizzabile.",
+    "cleanupDone": "Copia di lavoro pulita",
+    "cleanupFailed": "Pulizia non riuscita: {{error}}",
+    "reset": "Reimposta ai valori predefiniti",
+    "resetHint": "Riporta il percorso svn, la codifica, la dimensione del log e il filtro gitignore ai valori predefiniti.",
+    "resetConfirm": "Reimpostare tutte le impostazioni SVN ai valori predefiniti?",
+    "resetDone": "Impostazioni reimpostate ai valori predefiniti",
+    "footer": "Le impostazioni SVN sono condivise tra tutte le copie di lavoro di questa app."
+  }
+}

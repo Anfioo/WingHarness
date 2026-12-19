@@ -1,0 +1,758 @@
+{
+  "tabs": {
+    "processes": "Procesos",
+    "performance": "Rendimiento",
+    "services": "Servicios",
+    "startup": "Inicio",
+    "connections": "Conexiones",
+    "history": "Historial"
+  },
+  "actions": {
+    "refresh": "Actualizar",
+    "settings": "Configuración",
+    "cancel": "Cancelar",
+    "kill": "Finalizar tarea",
+    "killTree": "Finalizar árbol de procesos",
+    "priority": "Prioridad",
+    "efficiencyOn": "Activar el modo de eficiencia",
+    "efficiencyOff": "Desactivar el modo de eficiencia",
+    "resume": "Reanudar"
+  },
+  "snapshot": {
+    "refreshing": "Actualizando…"
+  },
+  "paused": {
+    "title": "La visualización del muestreo en vivo está en pausa",
+    "body": "Los valores permanecen congelados hasta que reanudes; el muestreo continúa en segundo plano."
+  },
+  "trace": {
+    "now": "Ahora",
+    "ago": "hace {{seconds}}s",
+    "missing": "Sin lectura",
+    "value": "{{label}} {{value}}"
+  },
+  "service": {
+    "label": "Servicio con privilegios",
+    "state": {
+      "notInstalled": "No instalado",
+      "stopped": "Detenido",
+      "running": "En ejecución",
+      "startPending": "Iniciando",
+      "stopPending": "Deteniendo",
+      "unavailable": "No disponible",
+      "incompatible": "Incompatible",
+      "unknown": "Desconocido"
+    },
+    "actions": {
+      "install": "Instalar",
+      "uninstall": "Desinstalar",
+      "update": "Actualizar servicio",
+      "recheck": "Volver a comprobar"
+    },
+    "install": {
+      "title": "¿Instalar el servicio con privilegios?",
+      "body": "Instalar solicita permiso de administrador a Windows (UAC). Si cancelas el aviso, no cambia nada.\n\nUna vez instalado, esta cuenta de Windows puede usar el servicio para finalizar procesos de cualquier usuario (excepto procesos críticos del sistema), cambiar su prioridad y modo de eficiencia, y ver el tráfico de red y disco por proceso. Otros programas que se ejecuten con esta cuenta pueden usar las mismas operaciones, así que instálalo solo en una cuenta que uses tú mismo.\n\nEl servicio se inicia con Windows. Se puede desinstalar aquí en cualquier momento.",
+      "action": "Instalar"
+    },
+    "uninstall": {
+      "title": "¿Desinstalar el servicio con privilegios?",
+      "body": "Desinstalar solicita permiso de administrador a Windows (UAC). Si cancelas el aviso, el servicio sigue en ejecución.\n\nEl servicio se detiene y se elimina. La aplicación sigue en ejecución: las acciones sobre procesos del sistema vuelven a los permisos actuales y el tráfico de red por proceso deja de estar disponible.",
+      "action": "Desinstalar"
+    }
+  },
+  "error": {
+    "not-found": "El proceso ya terminó o su PID se reutilizó.",
+    "invalid-input": "La solicitud no era válida.",
+    "access-denied": "Se requieren derechos de administrador o el servicio con privilegios.",
+    "service-unavailable": "El servicio con privilegios no está instalado o no está en ejecución.",
+    "internal": "Algo salió mal al leer los datos del sistema."
+  },
+  "empty": {
+    "processes": "Los datos de procesos aparecerán aquí cuando empiece el muestreo.",
+    "performance": "Los gráficos de rendimiento aparecerán aquí cuando empiece el muestreo."
+  },
+  "settings": {
+    "title": "Configuración del administrador de tareas",
+    "menuLabel": "Administrador de tareas",
+    "description": "Con qué frecuencia esta página recopila datos, los puertos favoritos en Conexiones y el servicio con privilegios opcional.",
+    "save": "Guardar",
+    "saveFailed": "No se pudo guardar la configuración.",
+    "loadFailed": "No se pudo leer la configuración del administrador de tareas.",
+    "retry": "Reintentar",
+    "interval": {
+      "label": "Intervalo de muestreo",
+      "option": "{{ms}} ms",
+      "description": "Con qué frecuencia se recopila una nueva instantánea. Los intervalos más cortos actualizan más rápido y consumen más CPU.",
+      "lifecycle": "El muestreo solo se ejecuta mientras la página del administrador de tareas está abierta. Al salir de la página se detiene; al abrirla de nuevo empieza una muestra nueva."
+    },
+    "background": {
+      "label": "Supervisión en segundo plano",
+      "description": "Mantén el muestreo y el registro del historial mientras la página del administrador de tareas está cerrada. El menú de la bandeja también puede alternar esto.",
+      "intervalLabel": "Intervalo de muestreo en segundo plano",
+      "intervalDescription": "Con qué frecuencia se recopilan datos mientras la página está cerrada.",
+      "intervalOption": "{{seconds}} s"
+    },
+    "history": {
+      "title": "Almacenamiento del historial",
+      "usage": "Historial registrado",
+      "size": "{{size}} en disco",
+      "first": "Registro más antiguo: {{time}}",
+      "clear": "Borrar historial",
+      "empty": "No se ha registrado ningún historial.",
+      "clearTitle": "¿Borrar el historial registrado?",
+      "clearBody": "Esto elimina todos los fotogramas registrados de los últimos siete días. No se puede deshacer.",
+      "clearAction": "Borrar",
+      "cleared": "Historial borrado.",
+      "clearFailed": "No se pudo borrar el historial.",
+      "loadFailed": "No se pudo leer el uso del historial."
+    },
+    "pinned": {
+      "title": "Puertos favoritos",
+      "description": "Puertos locales que se muestran en Favoritos en la pestaña Conexiones.",
+      "add": "Añadir",
+      "addPlaceholder": "Número de puerto",
+      "invalid": "Introduce un número de puerto entre 1 y 65535.",
+      "duplicate": "Ese puerto ya está en la lista.",
+      "full": "Has alcanzado el límite de 50 puertos favoritos.",
+      "empty": "Aún no hay puertos favoritos.",
+      "reset": "Restablecer valores predeterminados",
+      "count": "{{count}}/{{max}}"
+    },
+    "service": {
+      "description": "Instala el servicio opcional para actuar sobre procesos del sistema y ver el tráfico de red por proceso."
+    }
+  },
+  "services": {
+    "title": "Servicios",
+    "filter": {
+      "all": "Todos",
+      "running": "En ejecución",
+      "stopped": "Detenidos"
+    },
+    "search": {
+      "placeholder": "Buscar por nombre, descripción o PID",
+      "aria": "Buscar servicios",
+      "clear": "Borrar búsqueda"
+    },
+    "column": {
+      "display": "Servicio",
+      "name": "Nombre del servicio",
+      "pid": "PID",
+      "status": "Estado",
+      "startType": "Tipo de inicio",
+      "description": "Descripción"
+    },
+    "state": {
+      "stopped": "Detenido",
+      "startPending": "Iniciando",
+      "stopPending": "Deteniendo",
+      "running": "En ejecución",
+      "continuePending": "Reanudando",
+      "pausePending": "Pausando",
+      "paused": "En pausa"
+    },
+    "startType": {
+      "boot": "Arranque",
+      "system": "Sistema",
+      "auto": "Automático",
+      "autoDelayed": "Automático (inicio retrasado)",
+      "manual": "Manual",
+      "disabled": "Deshabilitado"
+    },
+    "actions": {
+      "start": "Iniciar",
+      "stop": "Detener",
+      "restart": "Reiniciar",
+      "openConsole": "Abrir Servicios",
+      "refresh": "Actualizar"
+    },
+    "menu": {
+      "startType": "Tipo de inicio",
+      "copyName": "Copiar nombre del servicio",
+      "openLocation": "Abrir ubicación del archivo"
+    },
+    "toast": {
+      "started": "Se inició \"{{name}}\".",
+      "stopped": "Se detuvo \"{{name}}\".",
+      "restarted": "Se reinició \"{{name}}\".",
+      "startFailed": "No se pudo iniciar \"{{name}}\".",
+      "stopFailed": "No se pudo detener \"{{name}}\".",
+      "restartFailed": "No se pudo reiniciar \"{{name}}\".",
+      "startTypeChanged": "Se cambió el tipo de inicio de \"{{name}}\" a {{type}}.",
+      "startTypeFailed": "No se pudo cambiar el tipo de inicio de \"{{name}}\".",
+      "nameCopied": "Nombre del servicio copiado"
+    },
+    "summary": "{{running}} de {{total}} en ejecución",
+    "target": "Destino: {{display}} ({{name}})",
+    "manageHint": "Iniciar, detener o cambiar el tipo de inicio de algunos servicios necesita el servicio con privilegios o derechos de administrador.",
+    "empty": {
+      "loading": "Leyendo servicios…",
+      "error": "No se pudo leer la lista de servicios.",
+      "noMatch": "Ningún servicio coincide con los filtros actuales.",
+      "clear": "Borrar filtros"
+    }
+  },
+  "startup": {
+    "search": {
+      "placeholder": "Buscar por nombre, editor o comando",
+      "aria": "Buscar elementos de inicio",
+      "clear": "Borrar búsqueda"
+    },
+    "column": {
+      "name": "Nombre",
+      "publisher": "Editor",
+      "status": "Estado",
+      "location": "Ubicación",
+      "command": "Comando"
+    },
+    "status": {
+      "enabled": "Habilitado",
+      "disabled": "Deshabilitado",
+      "missing": "Falta el archivo"
+    },
+    "location": {
+      "hkcuRun": "Clave Run del usuario actual",
+      "hklmRun": "Clave Run de todos los usuarios",
+      "hklmRun32": "Clave Run de todos los usuarios (32 bits)",
+      "userFolder": "Carpeta de inicio (usuario actual)",
+      "commonFolder": "Carpeta de inicio (todos los usuarios)",
+      "package": "Aplicación empaquetada"
+    },
+    "blocked": {
+      "managed": "Esta entrada la gestiona una directiva y no se puede cambiar.",
+      "unavailable": "Esta entrada no se puede cambiar ahora mismo."
+    },
+    "actions": {
+      "enable": "Habilitar",
+      "disable": "Deshabilitar",
+      "openLocation": "Abrir ubicación del archivo",
+      "copyCommand": "Copiar comando"
+    },
+    "summary": "{{enabled}} de {{total}} habilitados",
+    "stale": "No se pudieron actualizar los elementos de inicio. Mostrando la última lista.",
+    "unconfirmedHint": "No se pudo confirmar el cambio. Actualiza para comprobar el estado actual.",
+    "menu": {
+      "more": "Más acciones para {{name}}"
+    },
+    "empty": {
+      "loading": "Leyendo elementos de inicio…",
+      "error": "No se pudieron leer los elementos de inicio.",
+      "none": "No se encontraron elementos de inicio.",
+      "noMatch": "Ningún elemento de inicio coincide con la búsqueda actual.",
+      "clear": "Borrar búsqueda"
+    },
+    "toast": {
+      "enabled": "Se habilitó \"{{name}}\".",
+      "disabled": "Se deshabilitó \"{{name}}\".",
+      "failed": "No se pudo cambiar \"{{name}}\".",
+      "commandCopied": "Comando copiado"
+    }
+  },
+  "connections": {
+    "title": "Conexiones",
+    "filter": {
+      "all": "Todas",
+      "listen": "Escuchando",
+      "established": "Establecidas",
+      "udp": "UDP",
+      "pinned": "Favoritas"
+    },
+    "search": {
+      "placeholder": "Buscar por dirección, puerto, PID o proceso",
+      "aria": "Buscar conexiones",
+      "clear": "Borrar búsqueda"
+    },
+    "column": {
+      "process": "Proceso",
+      "protocol": "Protocolo",
+      "local": "Dirección local",
+      "remote": "Dirección remota",
+      "state": "Estado",
+      "pid": "PID"
+    },
+    "protocol": {
+      "tcp": "TCP",
+      "udp": "UDP",
+      "ipv6": "IPv6"
+    },
+    "state": {
+      "listen": "Escuchando",
+      "established": "Establecida",
+      "synSent": "SYN enviado",
+      "synReceived": "SYN recibido",
+      "finWait1": "Espera FIN 1",
+      "finWait2": "Espera FIN 2",
+      "closeWait": "Espera de cierre",
+      "closing": "Cerrando",
+      "lastAck": "Último ACK",
+      "timeWait": "Espera de tiempo",
+      "closed": "Cerrada",
+      "notListening": "Sin escuchar"
+    },
+    "actions": {
+      "pin": "Añadir el puerto local {{port}} a favoritos",
+      "unpin": "Quitar el puerto local {{port}} de favoritos",
+      "gotoProcess": "Ir al proceso",
+      "killProcess": "Finalizar proceso",
+      "close": "Cerrar conexión",
+      "copyLocal": "Copiar extremo local",
+      "copyRemote": "Copiar extremo remoto"
+    },
+    "menu": {
+      "more": "Más acciones para {{name}}",
+      "port": "*:{{port}}"
+    },
+    "pinnedLabel": "En favoritos",
+    "summary": {
+      "listening": "{{count}} escuchando",
+      "established": "{{count}} establecidas",
+      "udp": "{{count}} UDP",
+      "total": "{{count}} en total"
+    },
+    "hints": {
+      "closeNeedsService": "Cerrar una conexión necesita el servicio privilegiado.",
+      "closeUnsupported": "Solo se pueden cerrar conexiones TCP IPv4 establecidas.",
+      "processExited": "El proceso ya finalizó.",
+      "notListening": "Ningún proceso escuchaba en este puerto en el último escaneo."
+    },
+    "empty": {
+      "loading": "Leyendo conexiones…",
+      "none": "No se encontraron conexiones.",
+      "noMatch": "Ninguna conexión coincide con los filtros actuales.",
+      "pinned": "Aún no hay puertos en Favoritas. Añádelos en Configuración > Administrador de tareas.",
+      "pinnedHint": "También puedes hacer clic derecho en una conexión para añadir su puerto local a favoritos.",
+      "openSettings": "Abrir configuración",
+      "clear": "Borrar filtros"
+    },
+    "toast": {
+      "closed": "Conexión cerrada",
+      "closeFailed": "No se pudo cerrar la conexión.",
+      "endpointCopied": "Extremo copiado",
+      "copyFailed": "No se pudo copiar al portapapeles.",
+      "pinned": "Puerto {{port}} añadido a favoritos.",
+      "unpinned": "Puerto {{port}} quitado de favoritos.",
+      "pinFailed": "No se pudieron cambiar los favoritos para el puerto {{port}}."
+    }
+  },
+  "history": {
+    "title": "Historial",
+    "range": {
+      "hour1": "1 h",
+      "hour6": "6 h",
+      "hour24": "24 h",
+      "day7": "7 d"
+    },
+    "latest": "Más reciente",
+    "chart": {
+      "label": "Historial registrado",
+      "cursor": "Cursor de tiempo",
+      "loading": "Leyendo historial…"
+    },
+    "metric": {
+      "cpu": "CPU",
+      "cpuPeak": "Pico de CPU",
+      "gpu": "GPU",
+      "memory": "Memoria",
+      "disk": "Disco",
+      "network": "Red",
+      "battery": "Batería"
+    },
+    "process": {
+      "title": "Procesos más activos",
+      "column": {
+        "name": "Nombre",
+        "pid": "PID",
+        "cpu": "CPU",
+        "mem": "Memoria",
+        "io": "E/S",
+        "gpu": "GPU",
+        "net": "Red"
+      },
+      "loading": "Leyendo procesos…",
+      "updating": "Actualizando…",
+      "loadFailed": "No se pudieron leer los procesos en este momento.",
+      "empty": "No se registraron datos de procesos en este momento.",
+      "exited": "Este proceso ya finalizó."
+    },
+    "actions": {
+      "refresh": "Actualizar",
+      "gotoProcess": "Ir al proceso",
+      "enable": "Abrir configuración"
+    },
+    "empty": {
+      "disabled": "La grabación del historial está desactivada.",
+      "disabledHint": "Activa la supervisión en segundo plano para registrar el historial.",
+      "none": "Aún no se ha registrado ningún historial.",
+      "error": "No se pudo leer el historial registrado."
+    }
+  },
+  "performance": {
+    "devices": {
+      "label": "Dispositivos"
+    },
+    "chart": {
+      "label": "Últimos {{seconds}} segundos"
+    },
+    "cpu": {
+      "title": "CPU",
+      "utilization": "Uso",
+      "speed": "Velocidad",
+      "pCoreSpeed": "Velocidad de núcleos P",
+      "eCoreSpeed": "Velocidad de núcleos E",
+      "cores": "Procesadores lógicos",
+      "total": "Total",
+      "kernel": "Núcleo",
+      "mode": "Gráfico de CPU",
+      "overall": "General",
+      "logical": "Procesadores lógicos",
+      "coreType": "Tipo de núcleo",
+      "filter": {
+        "all": "Todos",
+        "p": "Núcleos P",
+        "e": "Núcleos E"
+      },
+      "coreCount": "Núcleos",
+      "coresHybrid": "{{cores}} núcleos ({{performance}} P + {{efficiency}} E)",
+      "processes": "Procesos",
+      "threads": "Subprocesos",
+      "handles": "Identificadores",
+      "uptime": "Tiempo encendido",
+      "baseSpeed": "Velocidad base",
+      "sockets": "Zócalos",
+      "logicalProcessors": "Procesadores lógicos",
+      "virtualization": "Virtualización",
+      "enabled": "Activada",
+      "notEnabled": "No activada",
+      "cache": "Caché L{{level}}"
+    },
+    "memory": {
+      "title": "Memoria",
+      "usage": "Uso de memoria",
+      "used": "En uso",
+      "available": "Disponible",
+      "commit": "Confirmada",
+      "cached": "En caché",
+      "pagedPool": "Grupo paginado",
+      "nonPagedPool": "Grupo no paginado",
+      "installed": "Instalada",
+      "speed": "Velocidad",
+      "slots": "Ranuras",
+      "formFactor": "Factor de forma",
+      "type": "Tipo",
+      "onboard": "Integrada",
+      "reserved": "Reservada por hardware",
+      "composition": "Composición",
+      "segment": {
+        "used": "En uso",
+        "modified": "Modificada",
+        "standby": "En espera",
+        "free": "Libre"
+      }
+    },
+    "disk": {
+      "read": "Lectura",
+      "write": "Escritura",
+      "active": "Tiempo activo",
+      "transferRate": "Tasa de transferencia",
+      "responseTime": "Tiempo de respuesta",
+      "temperature": "Temperatura",
+      "removed": "Este disco se ha quitado.",
+      "volume": "Disco {{index}}",
+      "capacity": "Capacidad",
+      "type": "Tipo",
+      "volumes": "Volúmenes",
+      "removable": "Extraíble",
+      "removableMedia": "Extraíble",
+      "yes": "Sí",
+      "warningTemperature": "Temperatura de aviso"
+    },
+    "network": {
+      "received": "Recepción",
+      "sent": "Envío",
+      "throughput": "Rendimiento",
+      "connectionType": "Tipo de conexión",
+      "linkSpeed": "Velocidad del enlace",
+      "ipv4": "IPv4",
+      "ipv6": "IPv6",
+      "mac": "Dirección MAC",
+      "kind": {
+        "ethernet": "Ethernet",
+        "wifi": "Wi-Fi",
+        "virtual": "Virtual",
+        "other": "Otro"
+      },
+      "disconnected": "Este adaptador ya no está conectado.",
+      "showAll": "Mostrar todos ({{count}})",
+      "showFewer": "Mostrar menos"
+    },
+    "gpu": {
+      "utilization": "Uso",
+      "engineUtilization": "Uso del motor",
+      "utilizationHint": "El uso general toma el motor más ocupado, complementado por los contadores de motor de los procesos y el uso del núcleo GPU de NVIDIA.",
+      "utilSource": {
+        "windows": "Motores de Windows",
+        "process": "Motores de procesos",
+        "nvml": "Núcleo GPU de NVIDIA"
+      },
+      "engines": "Motores",
+      "engineCount": "Motores mostrados",
+      "engineCountOption_one": "{{count}} motor",
+      "engineCountOption_other": "{{count}} motores",
+      "engineCountAll": "Todos los {{count}} motores",
+      "engineType": "Motor en este gráfico",
+      "engineSmart": "Inteligente",
+      "engineSmartTitle": "Solo los motores ocupados dentro de la ventana del gráfico",
+      "layout": "Diseño del gráfico de motores",
+      "layouts": {
+        "grid": "Cuadrícula",
+        "focus": "Enfoque",
+        "rows": "Lista"
+      },
+      "layoutTitles": {
+        "grid": "Gráficos de motores en una cuadrícula uniforme",
+        "focus": "El primer motor en grande, los demás a su lado",
+        "rows": "Una fila por motor, fácil de comparar a lo largo del tiempo"
+      },
+      "resize": "Cambiar el tamaño de los gráficos de motores",
+      "dedicatedMemory": "Memoria dedicada de GPU",
+      "sharedMemory": "Memoria compartida de GPU",
+      "temperature": "Temperatura de GPU",
+      "fan": "Ventilador",
+      "coreClock": "Reloj del núcleo",
+      "memoryClock": "Reloj de memoria",
+      "coreVoltage": "Voltaje del núcleo",
+      "power": "Potencia",
+      "powerSource": "Fuente de alimentación",
+      "powerLimit": "Límite de potencia",
+      "maxTemperature": "Temperatura máxima",
+      "maxCoreClock": "Reloj máximo del núcleo",
+      "sources": {
+        "nvml": "NVML",
+        "adlBoard": "ADL (placa)",
+        "adlChip": "ADL (chip)",
+        "igcl": "IGCL"
+      },
+      "notFound": "Esta GPU ya no está presente."
+    },
+    "battery": {
+      "title": "Batería",
+      "titleNumbered": "Batería {{id}}",
+      "timeLeft": "{{time}} restantes",
+      "level": "Nivel de carga",
+      "status": "Estado",
+      "state": {
+        "charging": "Cargando",
+        "discharging": "Descargando",
+        "full": "Llena",
+        "idle": "Sin carga"
+      },
+      "chargeRate": "Tasa de carga",
+      "dischargeRate": "Tasa de descarga",
+      "voltage": "Voltaje",
+      "remaining": "Tiempo restante",
+      "health": "Salud",
+      "cycles": "Ciclos",
+      "temperature": "Temperatura",
+      "capacity": "Capacidad restante",
+      "fullCapacity": "Capacidad de carga completa",
+      "designCapacity": "Capacidad de diseño",
+      "chemistry": "Química",
+      "chemistries": {
+        "liIon": "Ion de litio",
+        "liPoly": "Polímero de litio",
+        "leadAcid": "Plomo-ácido",
+        "niCd": "Níquel-cadmio",
+        "niMh": "Níquel-hidruro metálico",
+        "alkaline": "Alcalina"
+      },
+      "manufacturer": "Fabricante",
+      "model": "Modelo",
+      "serial": "Número de serie",
+      "manufactured": "Fabricada",
+      "removed": "Esta batería se ha quitado.",
+      "wornNote": "La batería solo conserva el {{percent}}% de su capacidad de diseño."
+    }
+  },
+  "process": {
+    "view": {
+      "label": "Vista",
+      "apps": "Aplicaciones",
+      "tree": "Árbol de procesos",
+      "list": "Lista"
+    },
+    "search": {
+      "placeholder": "Buscar por nombre, PID o ruta",
+      "aria": "Buscar procesos",
+      "clear": "Borrar búsqueda"
+    },
+    "sort": {
+      "label": "Ordenar por",
+      "key": {
+        "name": "Nombre",
+        "pid": "PID",
+        "cpu": "CPU",
+        "mem": "Memoria",
+        "diskRead": "Lectura de disco",
+        "diskWrite": "Escritura de disco",
+        "io": "E/S",
+        "net": "Red",
+        "gpu": "GPU",
+        "threads": "Hilos",
+        "handles": "Identificadores"
+      },
+      "ascending": "Ascendente",
+      "descending": "Descendente"
+    },
+    "pause": "Pausar",
+    "count": "{{count}} procesos",
+    "tableLabel": "Procesos",
+    "overview": "Resumen de hardware",
+    "revealExited": "El proceso (PID {{pid}}) ya ha terminado.",
+    "revealedNotice": "Mostrando todos los procesos para revelar el PID {{pid}}.",
+    "restoreFilter": "Restaurar filtro",
+    "column": {
+      "name": "Nombre",
+      "pid": "PID",
+      "cpu": "CPU",
+      "mem": "Memoria",
+      "diskRead": "Lectura de disco",
+      "diskWrite": "Escritura de disco",
+      "io": "E/S",
+      "net": "Red",
+      "gpu": "GPU",
+      "threads": "Hilos",
+      "handles": "Identificadores",
+      "diskUnavailable": "Aún no hay tasa de disco para este proceso."
+    },
+    "netRates": "Enviado {{sent}} · Recibido {{received}}",
+    "expand": "Expandir",
+    "collapse": "Contraer",
+    "efficiency": "Modo de eficiencia",
+    "status": {
+      "suspended": "Suspendido"
+    },
+    "serviceHint": "Instala el servicio con privilegios para ver el tráfico de red por proceso y actuar sobre procesos del sistema.",
+    "selfHint": "Esta es la aplicación que ejecuta el administrador de tareas; no se puede finalizar desde aquí.",
+    "systemNeedsService": "Finalizar procesos del sistema necesita el servicio con privilegios.",
+    "empty": {
+      "title": "No hay datos de procesos"
+    },
+    "error": {
+      "title": "No se pudieron leer los procesos"
+    },
+    "noMatch": {
+      "title": "Ningún proceso coincide",
+      "body": "Ningún proceso coincide con \"{{query}}\"."
+    }
+  },
+  "vitals": {
+    "label": "Signos vitales del sistema",
+    "open": "Abrir {{device}} en Rendimiento",
+    "disk": "Disco",
+    "network": "Red",
+    "diskActive": "{{value}}% activo",
+    "netRates": "↓ {{received}} · ↑ {{sent}}"
+  },
+  "overview": {
+    "title": "Este equipo",
+    "hint": "Selecciona un proceso para ver aquí sus detalles e historial.",
+    "kind": {
+      "cpu": "Procesador",
+      "memory": "Memoria",
+      "disk": "Almacenamiento",
+      "network": "Red",
+      "gpu": "Gráficos",
+      "battery": "Batería"
+    },
+    "cpuDetail": "{{cores}} núcleos · {{threads}} hilos",
+    "slots": "{{used}} de {{total}} ranuras",
+    "vram": "{{size}} GB de VRAM",
+    "sharedMemory": "Memoria compartida"
+  },
+  "details": {
+    "title": "Detalles del proceso",
+    "section": {
+      "process": "Proceso",
+      "resources": "Recursos",
+      "version": "Versión"
+    },
+    "pid": "PID",
+    "parent": "PID padre",
+    "started": "Iniciado",
+    "cpuTime": "Tiempo de CPU",
+    "session": "Sesión",
+    "user": "Usuario",
+    "integrityLevel": "Nivel de integridad",
+    "integrity": {
+      "untrusted": "No confiable",
+      "low": "Bajo",
+      "medium": "Medio",
+      "mediumPlus": "Medio alto",
+      "high": "Alto",
+      "system": "Sistema",
+      "protected": "Protegido"
+    },
+    "architecture": "Arquitectura",
+    "arch": {
+      "x64": "64 bits (x64)",
+      "x86": "32 bits (x86)",
+      "arm64": "64 bits (ARM64)",
+      "arm": "32 bits (ARM)"
+    },
+    "priorityLabel": "Prioridad",
+    "priority": {
+      "idle": "Inactivo",
+      "belowNormal": "Por debajo de lo normal",
+      "normal": "Normal",
+      "aboveNormal": "Por encima de lo normal",
+      "high": "Alto",
+      "realtime": "Tiempo real"
+    },
+    "efficiency": "Modo de eficiencia",
+    "efficiencyOn": "Activado",
+    "efficiencyOff": "Desactivado",
+    "path": "Ruta",
+    "commandLine": "Línea de comandos",
+    "privateWs": "Conjunto de trabajo privado",
+    "workingSet": "Conjunto de trabajo",
+    "commit": "Tamaño de confirmación",
+    "diskRead": "Lectura de disco",
+    "diskWrite": "Escritura de disco",
+    "gpu": "GPU",
+    "net": "Red",
+    "netUnavailable": "Necesita el servicio con privilegios",
+    "threads": "Hilos",
+    "handles": "Identificadores",
+    "noAccess": "Este proceso está protegido. Se requieren derechos de administrador para leer su línea de comandos, usuario y versión.",
+    "unknown": "—",
+    "copyPid": "Copiar PID",
+    "copyPath": "Copiar ruta",
+    "resize": "Cambiar el tamaño del panel de detalles",
+    "deselect": "Cerrar detalles",
+    "back": "Volver a la lista",
+    "product": "Producto",
+    "version": "Versión",
+    "description": "Descripción",
+    "company": "Compañía"
+  },
+  "confirm": {
+    "killTitle": "¿Finalizar este proceso?",
+    "killBody": "{{name}} (PID {{pid}}) se finalizará inmediatamente. Se perderán los datos sin guardar.",
+    "treeTitle": "¿Finalizar este árbol de procesos?",
+    "treeBody": "{{name}} (PID {{pid}}) y sus {{count}} procesos hijos se finalizarán inmediatamente.",
+    "priorityTitle": "¿Usar prioridad en tiempo real?",
+    "priorityBody": "La prioridad en tiempo real puede dejar el sistema sin responder. ¿Aplicarla a {{name}} de todos modos?",
+    "priorityConfirm": "Aplicar"
+  },
+  "toast": {
+    "killDone": "Se finalizó {{name}}",
+    "killTreeDone": "Se finalizó {{name}} y {{count}} procesos hijos",
+    "killTreePartial": "Se finalizó {{name}} y {{count}} procesos hijos; no se pudieron finalizar {{failed}}.",
+    "priorityDone": "{{name}} ahora es {{priority}}",
+    "efficiencyOn": "Modo de eficiencia activado para {{name}}",
+    "efficiencyOff": "Modo de eficiencia desactivado para {{name}}",
+    "pidCopied": "PID copiado",
+    "pathCopied": "Ruta copiada",
+    "copyFailed": "No se pudo copiar al portapapeles"
+  }
+}

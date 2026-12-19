@@ -1,0 +1,123 @@
+{
+  "title": "Navigateur",
+  "common": {
+    "retry": "Réessayer",
+    "loading": "Chargement…"
+  },
+  "subtitle": "Parcourez n'importe quelle adresse et lancez des applications locales.",
+  "views": {
+    "web": "Web",
+    "apps": "Applications"
+  },
+  "tabs": {
+    "new": "Nouvel onglet",
+    "closeNamed": "Fermer {{title}}",
+    "untitled": "Nouvel onglet"
+  },
+  "address": {
+    "label": "Adresse",
+    "placeholder": "Saisissez une adresse",
+    "back": "Précédent",
+    "forward": "Suivant",
+    "reload": "Recharger",
+    "devtools": "Ouvrir les outils de développement",
+    "openExternal": "Ouvrir dans le navigateur système",
+    "invalid": "Cette adresse ne peut pas être ouverte."
+  },
+  "blank": {
+    "title": "Commencer la navigation",
+    "hint": "Saisissez une adresse ci-dessus ou choisissez un signet ci-dessous.",
+    "addBookmark": "Ajouter un signet",
+    "loading": "Chargement des signets…"
+  },
+  "bookmark": {
+    "title": "Signet",
+    "url": "Adresse",
+    "label": "Nom",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "added": "Signet ajouté",
+    "updated": "Signet mis à jour",
+    "urlRequired": "Saisissez une adresse."
+  },
+  "apps": {
+    "add": "Ajouter une application",
+    "search": "Rechercher des applications",
+    "empty": "Aucune application locale.",
+    "loading": "Chargement des applications…",
+    "missingBadge": "Manquant",
+    "missingSummary": "{{count}} application(s) ont un chemin introuvable.",
+    "noResults": "Aucune application ne correspond à votre recherche.",
+    "clearSearch": "Effacer la recherche",
+    "label": "Nom",
+    "labelRequired": "Saisissez un nom.",
+    "path": "Chemin",
+    "pathInvalid": "Choisissez un fichier .exe ou .lnk.",
+    "args": "Arguments",
+    "workdir": "Répertoire de travail",
+    "choose": "Choisir un fichier",
+    "chooseFolder": "Choisir un dossier",
+    "launch": "Ouvrir",
+    "edit": "Modifier",
+    "delete": "Supprimer l'application",
+    "deleteConfirm": "Retirer « {{label}} » de la liste ?"
+  },
+  "credentials": {
+    "title": "Mots de passe enregistrés",
+    "locked": "Déverrouillez le coffre pour utiliser les mots de passe enregistrés.",
+    "unlock": "Déverrouiller",
+    "notInitialized": "Le coffre n'est pas encore configuré.",
+    "openVault": "Ouvrir le coffre",
+    "empty": "Aucun compte enregistré pour ce site.",
+    "add": "Enregistrer un compte",
+    "manage": "Gérer dans le coffre",
+    "insecure": "Cette page n'est pas servie via HTTPS. Le remplissage ici envoie le mot de passe en clair.",
+    "fill": "Remplir",
+    "filling": "Remplissage…",
+    "fillRequested": "Remplissage demandé.",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "editNamed": "Modifier {{name}}",
+    "deleteNamed": "Supprimer {{name}}",
+    "deleteConfirm": "Supprimer « {{label}} » du coffre ?",
+    "username": "Nom d'utilisateur",
+    "usernameUnset": "Aucun nom d'utilisateur",
+    "usernamePlaceholder": "name@example.com",
+    "password": "Mot de passe",
+    "passwordRequired": "Saisissez un mot de passe.",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe",
+    "passwordKeep": "Laissez vide pour conserver le mot de passe actuel",
+    "label": "Nom",
+    "labelPlaceholder": "ex. Compte professionnel",
+    "save": "Enregistrer",
+    "saved": "Enregistré dans le coffre.",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "import": "Importer un CSV",
+    "importTitle": "Importer des mots de passe depuis un CSV",
+    "importDescription": "Les mots de passe exportés par Chrome, Edge ou Firefox sont importés dans le coffre. Les entrées existantes sont conservées et le fichier CSV n'est pas copié. Le CSV est en texte clair : supprimez le fichier source après l'import.",
+    "importPick": "Choisir un fichier CSV",
+    "importTruncated": "Le fichier dépassait la limite d'import ; seuls les premiers enregistrements ont été lus."
+  },
+  "clear": {
+    "action": "Effacer les données de navigation",
+    "title": "Effacer les données de navigation ?",
+    "description": "Les cookies, le stockage des sites et le cache sont effacés pour tous les onglets du navigateur. La demande prend effet après le redémarrage de l'application.",
+    "confirm": "Demander l'effacement",
+    "clearing": "Demande en cours…",
+    "requested": "Effacement demandé. Redémarrez l'application pour terminer.",
+    "empty": "Il n'y a rien à effacer."
+  },
+  "error": {
+    "notFound": "Cet élément n'existe plus.",
+    "blockedNavigation": "Cette adresse n'est pas autorisée ici.",
+    "unsupportedVersion": "Ce fichier a été écrit par une version plus récente.",
+    "appMissing": "Le fichier de l'application n'existe plus.",
+    "spawnFailed": "L'application n'a pas pu être démarrée.",
+    "webviewUnavailable": "La page n'a pas pu être ouverte.",
+    "vaultLocked": "Le coffre est verrouillé. Déverrouillez-le pour continuer.",
+    "originMismatch": "L'onglet a quitté le site enregistré, le mot de passe n'a donc pas été rempli.",
+    "internal": "Un problème est survenu."
+  }
+}

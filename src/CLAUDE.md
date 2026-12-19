@@ -56,8 +56,8 @@ frame instead of the shared `AppShell`.
 1. `src/pages/<name>/index.tsx` — the default export, wrapped in `<AppShell>`
 2. Add the lazy entry to `pageMap` in `src/main.tsx`
 3. Add a row to `appRoutes` in `src/lib/app-routes.ts` (id, path, icon, and the
-   `title` / `navLabel` / `description` / `scope` / `items` strings — these are
-   literal strings in that file, not i18n keys)
+   `title` / `navLabel` / `description` / `scope` / `items` strings), then put
+   those strings under `sidebarNav.routes.<id>` in both locale files
 
 ### Adding a window
 
@@ -146,12 +146,18 @@ function MyComponent() {
 }
 ```
 
-- **Languages**: English (en), Chinese (zh)
-- **Files**: `i18n/locales/{en,zh}.json` — the two must stay key-for-key
-  identical, and no key may exist without a caller
-- **Route strings** are the `title`, `navLabel` and `description` fields of the
-  `appRoutes` row, and the sidebar and the header both read them from there, so
-  the two can never disagree
+- **Languages**: twelve, listed in `src/i18n/languages.ts` — `zh-CN`, `zh-TW`,
+  `en`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `ar` (RTL), `pt`, `it`
+- **Files**: `i18n/locales/<code>/{app,sidebar-nav,<module>}.json` — every
+  language folder must stay structurally identical to `en/`, and no key may
+  exist without a caller; `i18n/locales.test.ts` enforces the structure
+- **Route strings** are the `title`, `navLabel`, `description`, `scope` and
+  `items` fields under `sidebarNav.routes.<id>` in each language's
+  `sidebar-nav.json`. The sidebar and the header localize the same `appRoutes`
+  row at render time, so the two can never disagree
+- **Switching languages** goes through `changeAppLanguage()` in
+  `src/lib/app-language.ts`; `useAppTranslation()` listens for the
+  `language-changed` event so every window follows
 - See [docs/I18N.md](../docs/I18N.md)
 
 ## Toast Notifications

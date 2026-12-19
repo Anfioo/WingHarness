@@ -1,0 +1,516 @@
+{
+  "title": "Sauvegarde et restauration",
+  "loading": "Chargement…",
+  "tabs": {
+    "backup": "Sauvegarder",
+    "restore": "Restaurer",
+    "project": "Projet"
+  },
+  "common": {
+    "cancel": "Annuler",
+    "back": "Retour",
+    "close": "Fermer",
+    "browse": "Parcourir…",
+    "cancelTask": "Annuler la tâche",
+    "restart": "Redémarrer",
+    "restartNow": "Redémarrer maintenant",
+    "confirm": "Confirmer",
+    "done": "Terminé",
+    "dismiss": "Ignorer",
+    "busyClose": "Une tâche de sauvegarde est encore en cours. Annulez-la avant de fermer la fenêtre.",
+    "busyHint": "Les onglets sont indisponibles pendant une sauvegarde.",
+    "archivePath": "Archive : {{path}}"
+  },
+  "steps": {
+    "completed": "Terminé"
+  },
+  "tier": {
+    "label": "Niveau de sauvegarde",
+    "light": "Léger",
+    "standard": "Standard",
+    "full": "Complet",
+    "lightHint": "Paramètres et préférences d'interface uniquement.",
+    "standardHint": "Paramètres, notes, messagerie, téléchargements et données d'espace de travail. Les mots de passe et clés API ne sont pas inclus.",
+    "fullHint": "Tout, y compris le coffre d'identifiants et les autres secrets enregistrés. Double confirmation requise."
+  },
+  "sensitivity": {
+    "public": "Public",
+    "normal": "Normal",
+    "private": "Privé",
+    "secret": "Secret"
+  },
+  "group": {
+    "core": "Cœur",
+    "content": "Contenu",
+    "workspace": "Espace de travail",
+    "dev": "Développement",
+    "connection": "Connexions",
+    "platform": "Plateforme",
+    "ai": "IA",
+    "external": "Externe"
+  },
+  "item": {
+    "core": {
+      "config": {
+        "title": "Paramètres globaux",
+        "note": "Les chemins personnalisés de Codeg/CCS et un proxy personnalisé sont réinitialisés lors de la restauration ; le niveau standard supprime les identifiants du proxy."
+      },
+      "projects": {
+        "title": "Projets récents",
+        "note": "Les chemins de projet qui n'existent pas sur cette machine sont retirés lors de la restauration."
+      },
+      "sidebar": {
+        "title": "Disposition de la barre latérale",
+        "note": "Conservée avec les icônes personnalisées."
+      },
+      "icons": {
+        "title": "Icônes personnalisées",
+        "note": "Conservées avec la disposition de la barre latérale."
+      },
+      "tray": {
+        "title": "Menu de la zone de notification",
+        "note": "Le menu de la zone de notification personnalisé."
+      },
+      "plugins": {
+        "title": "État des plugins",
+        "note": "Uniquement les ID et interrupteurs de plugins ; les données des plugins sont un élément séparé."
+      },
+      "uiSettings": {
+        "title": "Préférences d'interface",
+        "note": "Thème, langue et préférences de l'éditeur. Appliquées une fois après la restauration."
+      },
+      "preview": {
+        "title": "Préférences d'aperçu de fichiers",
+        "note": "Préférences d'aperçu et de la touche Espace."
+      },
+      "systools": {
+        "title": "Préférences des outils système",
+        "note": "Exclusions d'analyse et préférences similaires."
+      },
+      "mdSettings": {
+        "title": "Paramètres de l'éditeur Markdown",
+        "note": "Préférences de l'éditeur uniquement ; les documents vivent dans vos propres dossiers."
+      }
+    },
+    "content": {
+      "notes": {
+        "title": "Notes",
+        "note": "Toutes les notes et pièces jointes. L'ancien dossier des notes est déplacé vers .whbak lors de la restauration."
+      },
+      "mailDb": {
+        "title": "Base de données de messagerie",
+        "note": "Comptes, messages en cache et boîte d'envoi. Les mots de passe des comptes vivent dans le coffre, pas ici."
+      },
+      "mailSettings": {
+        "title": "Paramètres de messagerie",
+        "note": "Préférences de messagerie."
+      },
+      "moinDb": {
+        "title": "Base de données des téléchargements",
+        "note": "Tâches et historique. Les en-têtes de requête sont effacés dans le niveau standard."
+      },
+      "moinSettings": {
+        "title": "Paramètres de téléchargement",
+        "note": "Le jeton RPC d'aria2 n'est jamais inclus dans l'archive."
+      },
+      "moinCategories": {
+        "title": "Catégories de téléchargement",
+        "note": "Les catégories dont les dossiers n'existent pas sur cette machine sont effacées."
+      },
+      "claudeHistory": {
+        "title": "Historique des workflows Claude",
+        "note": "Familles de workflows et leurs forks."
+      },
+      "mdRecent": {
+        "title": "Documents ouverts récemment",
+        "note": "Les fichiers manquants sont filtrés lors de la restauration."
+      },
+      "mdSession": {
+        "title": "Session de l'éditeur",
+        "note": "Onglets ouverts et document actif."
+      }
+    },
+    "workspace": {
+      "db": {
+        "title": "Espace de travail base de données",
+        "note": "Sources de données, requêtes enregistrées, historique et onglets de fenêtre."
+      },
+      "git": {
+        "title": "Espace de travail Git",
+        "note": "Dépôts, comptes et brouillons. Les jetons restent dans le trousseau Windows."
+      },
+      "svn": {
+        "title": "Espace de travail SVN",
+        "note": "Copies récentes, remisages et brouillons de validation."
+      },
+      "api": {
+        "title": "Espace de travail client API",
+        "note": "Collections et historique des requêtes. Le niveau standard efface l'authentification."
+      }
+    },
+    "dev": {
+      "mise": {
+        "title": "Historique et dossiers d'analyse de mise",
+        "note": "Versions des outils et dossiers analysés."
+      },
+      "miseGlobal": {
+        "title": "Configuration globale de mise",
+        "note": "~/.config/mise/config.toml. Peut contenir des jetons ou des identifiants de proxy."
+      },
+      "scoopInventory": {
+        "title": "Liste des buckets et applications Scoop",
+        "note": "Le rapport de restauration donne les commandes pour rajouter les buckets et réinstaller les applications."
+      },
+      "scoopPersist": {
+        "title": "Données d'application Scoop",
+        "note": "Tout le dossier persist. Volumineux, et peut contenir des cookies et des jetons."
+      },
+      "scoopPersistGlobal": {
+        "title": "Données d'application Scoop (globales)",
+        "note": "Tout le dossier persist global."
+      },
+      "pluginsPersist": {
+        "title": "Données des plugins",
+        "note": "Dossiers des plugins sous Scoop persist. Peuvent contenir des clés API."
+      },
+      "scoopConfig": {
+        "title": "Configuration globale de Scoop",
+        "note": "~/.config/scoop/config.json. Peut contenir un proxy avec identifiants."
+      }
+    },
+    "conn": {
+      "servers": {
+        "title": "Profils de serveurs",
+        "note": "Profils SSH/SFTP. Les mots de passe et clés restent dans le coffre."
+      },
+      "hostKeys": {
+        "title": "Clés d'hôte SSH",
+        "note": "Empreintes des hôtes connus."
+      },
+      "frp": {
+        "title": "Profils FRP",
+        "note": "Profils de tunnels. Les jetons restent dans le coffre ; les chemins d'exécution sont effacés."
+      }
+    },
+    "platform": {
+      "argus": {
+        "title": "Paramètres du gestionnaire de tâches",
+        "note": "La surveillance en arrière-plan est désactivée après une restauration."
+      },
+      "clash": {
+        "title": "Paramètres Clash",
+        "note": "Paramètres du cœur et tests."
+      },
+      "clashProfiles": {
+        "title": "Profils et abonnements Clash",
+        "note": "Peuvent contenir des identifiants de nœuds et des jetons d'abonnement."
+      },
+      "codeg": {
+        "title": "Données Codeg",
+        "note": "Base de données, jetons et sessions. Le serveur Codeg est arrêté pendant la copie."
+      }
+    },
+    "ai": {
+      "ccs": {
+        "title": "Bibliothèque CC Switch",
+        "note": "Contient des clés API en clair ; seul le niveau complet l'inclut."
+      },
+      "mcphub": {
+        "title": "Configuration MCP Hub",
+        "note": "Contient des valeurs d'environnement et des jetons."
+      }
+    },
+    "vault": {
+      "file": {
+        "title": "Coffre d'identifiants",
+        "note": "Le fichier de coffre chiffré. Son mot de passe est séparé et ne figure jamais dans cette archive."
+      }
+    },
+    "project": {
+      "db": {
+        "title": "Espace de travail base de données du projet",
+        "note": "L'espace de travail .wh/db du projet : sources de données, requêtes, historique et onglets de fenêtre."
+      }
+    }
+  },
+  "external": {
+    "system": {
+      "gitKeychain": {
+        "title": "Identifiants Git",
+        "detail": "Stockés dans le trousseau Windows et ne peuvent pas être exportés. Reconnectez chaque compte Git."
+      },
+      "serverKeychain": {
+        "title": "Identifiants de serveurs (v1)",
+        "detail": "Stockés dans le trousseau Windows et ne peuvent pas être exportés. Saisissez-les à nouveau dans le coffre."
+      },
+      "argusService": {
+        "title": "Service du gestionnaire de tâches",
+        "detail": "Réinstallez le service facultatif depuis la page Gestionnaire de tâches."
+      },
+      "argusStartup": {
+        "title": "Démarrage du gestionnaire de tâches",
+        "detail": "Non restauré. Réactivez-le si vous l'utilisez."
+      },
+      "scoopLinks": {
+        "title": "Liens et environnement Scoop",
+        "detail": "La page Scoop reconstruit les liens fixes et les variables SCOOP."
+      },
+      "scoopApps": {
+        "title": "Applications Scoop",
+        "detail": "Réinstallez-les avec la liste des buckets et applications du rapport de restauration."
+      },
+      "clashSysProxy": {
+        "title": "Proxy système",
+        "detail": "Appliquez à nouveau le proxy système depuis la page Clash."
+      },
+      "miseTools": {
+        "title": "Outils mise",
+        "detail": "Exécutez 'mise install' et 'mise reshim' après la restauration."
+      },
+      "ccsProjection": {
+        "title": "Projection de configuration CLI",
+        "detail": "Basculez à nouveau le fournisseur actif dans CC Switch."
+      },
+      "browserExtension": {
+        "title": "Appairage de l'extension de navigateur",
+        "detail": "Appairez à nouveau l'extension avec l'application."
+      },
+      "codegServer": {
+        "title": "Serveur Codeg",
+        "detail": "Téléchargez ou réinstallez le serveur Codeg depuis sa page."
+      },
+      "frpRuntime": {
+        "title": "Runtime FRP",
+        "detail": "Téléchargez à nouveau frpc ; les profils de tunnels sont restaurés."
+      },
+      "vaultUnlock": {
+        "title": "Déverrouillage du coffre",
+        "detail": "Déverrouillez le coffre avec son mot de passe ; la clé ne figure pas dans l'archive."
+      },
+      "dataDirPointer": {
+        "title": "Pointeur du répertoire de données",
+        "detail": "Reconstruit automatiquement au prochain démarrage."
+      },
+      "windowState": {
+        "title": "Géométrie des fenêtres",
+        "detail": "Non restaurée ; les fenêtres se rouvrent à leur taille par défaut."
+      },
+      "sshKeys": {
+        "title": "Clés privées SSH",
+        "detail": "Non incluses. Copiez-les vous-même si vous en avez besoin."
+      },
+      "webviewProfile": {
+        "title": "Profil WebView",
+        "detail": "Non restauré ; les caches se reconstruisent à la demande."
+      },
+      "machineState": {
+        "title": "Paramètres de la machine",
+        "detail": "Les registres, services et tâches planifiées ne sont jamais modifiés."
+      },
+      "claudeSessions": {
+        "title": "Sessions Claude",
+        "detail": "Non incluses par conception. Utilisez l'export propre à la CLI."
+      },
+      "mcphubTokens": {
+        "title": "Jetons MCP Hub",
+        "detail": "Jamais inclus dans l'archive. Réautorisez les services connectés."
+      },
+      "logs": {
+        "title": "Journaux",
+        "detail": "Non restaurés ; ils appartiennent à l'ancienne machine."
+      },
+      "runtimeCaches": {
+        "title": "Runtimes et caches",
+        "detail": "Retéléchargés par chaque fonctionnalité en cas de besoin."
+      }
+    },
+    "dev": {
+      "scoopInventory": {
+        "title": "Liste des buckets et applications Scoop",
+        "detail": "Réinstallez ces buckets et applications avec Scoop après une restauration."
+      }
+    }
+  },
+  "plan": {
+    "title": "Éléments à sauvegarder",
+    "size": "Taille",
+    "files": "Fichiers",
+    "scanning": "Analyse…",
+    "empty": "Rien à sauvegarder.",
+    "selected": "{{count}} sélectionnés",
+    "warning": "Avertissements"
+  },
+  "warning": {
+    "scoopPersistReplacesPlugins": "Les données d'application Scoop remplacent tout le dossier persist, y compris les données des plugins. Sélectionnez aussi les données des plugins, sinon leurs fichiers ne resteront que dans la copie .whbak.",
+    "too-many-files": "Un élément contient plus de fichiers que la limite de sauvegarde ne l'autorise.",
+    "file-too-large": "Un fichier dépasse la limite de taille de la sauvegarde.",
+    "item-missing": "Ces données n'ont pas été trouvées sur cette machine.",
+    "scan-failed": "Un dossier n'a pas pu être lu ; une partie de son contenu est peut-être manquante.",
+    "scoop-not-installed": "Scoop n'est pas installé, cet élément est donc ignoré.",
+    "data-dir-differs": "L'archive a été créée dans un autre répertoire de données. Ses éléments sont restaurés dans celui actuel.",
+    "scoop-unavailable": "Scoop n'est pas installé, cet élément est donc ignoré.",
+    "scoop-global-unavailable": "La racine globale de Scoop n'est pas disponible, cet élément est donc ignoré.",
+    "target-unavailable": "L'emplacement cible n'est pas disponible, cet élément est donc ignoré.",
+    "space-unknown": "L'espace disque libre n'a pas pu être déterminé."
+  },
+  "password": {
+    "label": "Mot de passe de sauvegarde (au moins 12 caractères)",
+    "confirm": "Confirmer le mot de passe",
+    "mismatch": "Les mots de passe ne correspondent pas.",
+    "tooShort": "Utilisez au moins 12 caractères.",
+    "show": "Afficher",
+    "hide": "Masquer",
+    "deriving": "Dérivation de la clé…"
+  },
+  "create": {
+    "output": "Enregistrer dans",
+    "choose": "Choisir un fichier",
+    "outputRequired": "Choisissez une destination avant de commencer.",
+    "start": "Créer la sauvegarde",
+    "progress": "Progression",
+    "cancel": "Annuler",
+    "cancelling": "Annulation…",
+    "done": "Sauvegarde créée."
+  },
+  "confirm": {
+    "title": "Inclure les identifiants enregistrés ?",
+    "body": "Cette archive contiendra le coffre d'identifiants et d'autres secrets enregistrés. Toute personne disposant de l'archive et du mot de passe peut les lire.",
+    "acknowledge": "Je comprends que cette archive contient des identifiants enregistrés et que perdre le mot de passe les fera perdre.",
+    "typeInclude": "Saisissez INCLUDE pour confirmer",
+    "missing": "Cochez la case et saisissez INCLUDE.",
+    "action": "Inclure les éléments sensibles et sauvegarder"
+  },
+  "history": {
+    "title": "Sauvegardes récentes",
+    "empty": "Aucune sauvegarde pour le moment.",
+    "loadFailed": "Impossible de charger l'historique des sauvegardes.",
+    "retry": "Réessayer",
+    "tier": "Niveau",
+    "verify": "Vérifier",
+    "restore": "Restaurer",
+    "forget": "Retirer l'enregistrement",
+    "confirmForget": "Retirer cette entrée de la liste ? Le fichier d'archive n'est pas supprimé."
+  },
+  "verify": {
+    "title": "Vérifier une sauvegarde",
+    "headerOnly": "Lire l'en-tête sans le mot de passe",
+    "decrypt": "Vérifier avec le mot de passe",
+    "summary": "Archive",
+    "items": "Éléments",
+    "files": "Fichiers",
+    "bytes": "Taille",
+    "created": "Créée",
+    "version": "Version de l'application",
+    "identifier": "Identifiant de l'application",
+    "ok": "L'archive est valide."
+  },
+  "restore": {
+    "title": "Restaurer",
+    "pickPackage": "Choisir un fichier de sauvegarde",
+    "schedule": "Restaurer après redémarrage",
+    "scheduleAction": "Planifier la restauration",
+    "scheduled": "La restauration s'exécutera après le redémarrage de l'application.",
+    "restartRequired": "Redémarrez l'application pour restaurer.",
+    "noPending": "Aucune restauration planifiée.",
+    "cancelRestore": "Annuler la restauration",
+    "cancelScheduled": "Annuler la planification",
+    "cancelRestoreAction": "Annuler la planification et redémarrer",
+    "confirmCancel": "Annuler la restauration planifiée et redémarrer normalement ?",
+    "selectedSummary": "Éléments à restaurer : {{items}}"
+  },
+  "preflight": {
+    "title": "Aperçu de la restauration",
+    "create": "Créer",
+    "replace": "Remplacer",
+    "skip": "Ignorer",
+    "conflict": "Données existantes",
+    "conflictCount": "Données existantes ({{count}})",
+    "moreConflicts": "Afficher {{count}} de plus",
+    "required": "Requis",
+    "spaceRequired": "Espace nécessaire",
+    "spaceFree": "Espace disponible",
+    "noSpace": "Espace libre insuffisant sur le lecteur cible.",
+    "warning": "Avertissements",
+    "nothingSelected": "Aucun élément restaurable n'est sélectionné, il n'y a donc rien à confirmer."
+  },
+  "apply": {
+    "confirm": "Remplacer les données sélectionnées ?",
+    "action": "Remplacer les données sélectionnées",
+    "replaceNote": "Les fichiers et dossiers existants sont renommés en .whbak-<timestamp> ; l'archive les remplace.",
+    "applying": "Restauration…",
+    "cancelling": "Annulation…"
+  },
+  "report": {
+    "applied": "Restaurés",
+    "skipped": "Ignorés",
+    "backups": "Données précédentes (.whbak)",
+    "external": "Prochaines étapes",
+    "restart": "Redémarrer l'application"
+  },
+  "cleanup": {
+    "title": "Nettoyage",
+    "preRestore": "Copies .whbak",
+    "tmp": "Fichiers temporaires",
+    "history": "Historique",
+    "all": "Tout",
+    "confirm": "Supprimer les fichiers sélectionnés ? Cette action est irréversible.",
+    "preRestoreAction": "Supprimer les copies .whbak",
+    "tmpAction": "Supprimer les fichiers temporaires",
+    "historyAction": "Retirer les enregistrements d'historique",
+    "allAction": "Supprimer tous les éléments listés",
+    "preRestoreHint": "Seules les copies .whbak nommées dans le dernier rapport de restauration sont supprimées ; les archives de sauvegarde ne sont jamais touchées.",
+    "done": "Nettoyage terminé.",
+    "deleted": "Nettoyage terminé. {{count}} élément(s) supprimé(s).",
+    "failedCount": "{{count}} élément(s) n'ont pas pu être supprimé(s)."
+  },
+  "project": {
+    "title": "Espace de travail de la base du projet",
+    "root": "Dossier du projet",
+    "choose": "Choisir un dossier",
+    "empty": "Aucun projet sélectionné.",
+    "onlyWorkspace": "Seul l'espace de travail .wh/db du projet est sauvegardé, pas ses fichiers sources.",
+    "noWorkspace": "Ce projet n'a pas encore d'espace de travail .wh/db.",
+    "vaultNote": "Les mots de passe de base de données sont conservés dans le répertoire de données, pas dans une sauvegarde de projet."
+  },
+  "status": {
+    "done": "Terminé",
+    "failed": "Échec",
+    "cancelled": "Annulé",
+    "phase": {
+      "idle": "Inactif",
+      "plan": "Planification",
+      "prepare": "Préparation",
+      "collect": "Collecte des fichiers",
+      "write": "Écriture de l'archive",
+      "finalize": "Finalisation",
+      "read": "Lecture de l'archive",
+      "preflight": "Vérification",
+      "apply": "Restauration",
+      "rewrite": "Ajustement des chemins",
+      "report": "Rédaction du rapport",
+      "cleanup": "Nettoyage"
+    }
+  },
+  "error": {
+    "not-found": "L'archive ou le dossier cible est introuvable.",
+    "invalid-input": "La demande est manquante ou contient une valeur invalide.",
+    "already-running": "Une autre tâche de sauvegarde est déjà en cours.",
+    "weak-password": "Utilisez un mot de passe d'au moins 12 caractères.",
+    "confirmation-required": "Confirmez que l'archive contiendra des identifiants enregistrés.",
+    "wrong-password": "Le mot de passe est erroné ou l'archive est endommagée.",
+    "corrupt": "L'archive est endommagée ou incomplète.",
+    "unsupported-version": "L'archive a été créée par une version plus récente de l'application.",
+    "identifier-mismatch": "L'archive appartient à une autre compilation de l'application.",
+    "app-too-new": "L'archive a été créée par une version plus récente de l'application.",
+    "too-large": "La sauvegarde dépasse une limite de taille ou de nombre de fichiers.",
+    "unsafe-path": "L'archive contient un chemin non sûr.",
+    "no-space": "Il n'y a pas assez d'espace libre sur le lecteur cible.",
+    "credential-in-standard": "Cette sauvegarde standard contient des identifiants. Utilisez plutôt le niveau complet.",
+    "unsafe-sqlite-sidecar": "L'archive contient des fichiers de journal SQLite qui ne doivent pas être restaurés.",
+    "busy": "Une base de données est occupée. Fermez ce qui l'utilise et réessayez.",
+    "cancelled": "La tâche a été annulée.",
+    "not-implemented": "Cette fonctionnalité de sauvegarde n'est pas encore disponible.",
+    "io": "Une opération de fichier a échoué.",
+    "internal": "Une erreur inattendue s'est produite."
+  }
+}

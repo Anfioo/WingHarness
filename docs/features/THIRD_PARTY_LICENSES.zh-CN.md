@@ -35,8 +35,8 @@ bundle 资源。两种语言都会打包，对话框按当前界面语言选择�
 
 ## 文案
 
-所有文案位于 [`src/i18n/locales/en.json`](../../src/i18n/locales/en.json) 与
-[`src/i18n/locales/zh.json`](../../src/i18n/locales/zh.json) 的 `about.thirdParty`
+所有文案位于 [`src/i18n/locales/en/app.json`](../../src/i18n/locales/en/app.json) 与
+[`src/i18n/locales/zh-CN/app.json`](../../src/i18n/locales/zh-CN/app.json)（每种内置语言各一份） 的 `about.thirdParty`
 和 `about.licenses*` 下。上游名称、许可证标识与模块路径不翻译。
 
 ## 限制

@@ -37,7 +37,7 @@ webview 子系统只用于参考行为，没有复制代码。
 | `src/hooks/use-browser-credentials.ts` | origin 匹配、账号列表状态机与保存 / 删除 / 填充 |
 | `src/lib/browser-open.ts` | 侧栏书签向浏览器页请求 URL 的模块级通道 |
 | `src/commands/services/browser/` | 二十四条 `browser_*` 命令与 DTO 的类型化封装 |
-| `src/i18n/locales/browser/` | `browser.*` 命名空间，中英逐键一致 |
+| `src/i18n/locales/<code>/browser.json` | 所有内置语言的 `browser.*` 命名空间，逐键一致 |
 | `src/lib/sidebar-config.ts` | `link` 叶子类型及从 `links.json` 解析正文 |
 | `src/components/app-sidebar.tsx` | 渲染 `link` 叶子；点击走 `browser-open` |
 | `src/windows/sidebar-manager/index.tsx` | 管理器里的 `link` 叶子：标题、默认值、图标与拖动 |
@@ -129,7 +129,8 @@ webview 子系统只用于参考行为，没有复制代码。
   列表上限 500 条，按 `createdAt` 顺序返回。
 - 侧栏书签是 `sidebar.json` 里的 `kind: "link"` 叶子。叶子只存书签 id（外加可选的
   显示名、图标与图标颜色）；URL 与正文在侧栏解析叶子时从 `links.json` 取得。因此
-  `sidebar.json` 保持 `VERSION = 1`，不需要迁移。
+  布局结构为版本 2，所有文本按语言存放（见 [I18N.zh-CN.md](../I18N.zh-CN.md)）；
+  书签叶子本身不需要迁移。
 - 悬空叶子——书签已从 `links.json` 删除——会被侧栏静默跳过。叶子本身保留、不改写，
   所以把同一条书签加回来它就会重新出现。
 - 点击侧栏书签时，通过模块级 `browser-open` 通道把 URL 交给浏览器页，再导航到
@@ -353,7 +354,7 @@ webview 子系统只用于参考行为，没有复制代码。
 解析已保存的布局会失败并回落到默认布局：**回退到本功能之前的版本会重置整份侧边栏**。
 
 回退之前，先在侧栏管理器里把书签叶子从布局中移除，或者备份
-`<data dir>/sidebar.json`。回退后恢复该文件即可找回布局。
+`<data dir>/sidebar/sidebar.json`。回退后恢复该文件即可找回布局。
 
 保存过的网站密码还有第二重、也更严重的回退风险：旧版本读不了 `browser` 保险库
 模块，保险库会整体打不开。回退前请在保险库窗口删除这些条目。见[回退](#回退)。

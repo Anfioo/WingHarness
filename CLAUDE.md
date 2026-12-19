@@ -101,8 +101,10 @@ directory — see [docs/features/DATABASE.md](./docs/features/DATABASE.md).
 
 ### Internationalization
 
-- English and Chinese must stay key-for-key identical; both live in
-  `src/i18n/locales/`
+- The interface ships in twelve languages (`src/i18n/languages.ts`); every
+  language lives in its own folder under `src/i18n/locales/<code>/` and must
+  stay structurally identical (same files, same keys, no blank text)
+- English is the fallback bundled eagerly; other languages load on demand
 - No key without a caller — a string nobody translates is a string to delete
 - Never hardcode user-facing copy in a component; see [docs/I18N.md](./docs/I18N.md)
 

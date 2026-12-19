@@ -1,0 +1,123 @@
+{
+  "title": "Navegador",
+  "common": {
+    "retry": "Tentar novamente",
+    "loading": "Carregando…"
+  },
+  "subtitle": "Navegue por qualquer endereço e inicie aplicativos locais.",
+  "views": {
+    "web": "Web",
+    "apps": "Aplicativos"
+  },
+  "tabs": {
+    "new": "Nova aba",
+    "closeNamed": "Fechar {{title}}",
+    "untitled": "Nova aba"
+  },
+  "address": {
+    "label": "Endereço",
+    "placeholder": "Digite um endereço",
+    "back": "Voltar",
+    "forward": "Avançar",
+    "reload": "Recarregar",
+    "devtools": "Abrir ferramentas do desenvolvedor",
+    "openExternal": "Abrir no navegador do sistema",
+    "invalid": "Esse endereço não pode ser aberto."
+  },
+  "blank": {
+    "title": "Comece a navegar",
+    "hint": "Digite um endereço acima ou escolha um favorito abaixo.",
+    "addBookmark": "Adicionar favorito",
+    "loading": "Carregando favoritos…"
+  },
+  "bookmark": {
+    "title": "Favorito",
+    "url": "Endereço",
+    "label": "Nome",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "added": "Favorito adicionado",
+    "updated": "Favorito atualizado",
+    "urlRequired": "Informe um endereço."
+  },
+  "apps": {
+    "add": "Adicionar aplicativo",
+    "search": "Pesquisar aplicativos",
+    "empty": "Nenhum aplicativo local ainda.",
+    "loading": "Carregando aplicativos…",
+    "missingBadge": "Ausente",
+    "missingSummary": "{{count}} aplicativo(s) com caminho ausente.",
+    "noResults": "Nenhum aplicativo corresponde à sua pesquisa.",
+    "clearSearch": "Limpar pesquisa",
+    "label": "Nome",
+    "labelRequired": "Informe um nome.",
+    "path": "Caminho",
+    "pathInvalid": "Escolha um arquivo .exe ou .lnk.",
+    "args": "Argumentos",
+    "workdir": "Diretório de trabalho",
+    "choose": "Escolher arquivo",
+    "chooseFolder": "Escolher pasta",
+    "launch": "Abrir",
+    "edit": "Editar",
+    "delete": "Excluir aplicativo",
+    "deleteConfirm": "Remover “{{label}}” da lista?"
+  },
+  "credentials": {
+    "title": "Senhas salvas",
+    "locked": "Desbloqueie o cofre para usar as senhas salvas.",
+    "unlock": "Desbloquear",
+    "notInitialized": "O cofre ainda não foi configurado.",
+    "openVault": "Abrir o cofre",
+    "empty": "Nenhuma conta salva para este site.",
+    "add": "Salvar conta",
+    "manage": "Gerenciar no cofre",
+    "insecure": "Esta página não é servida por HTTPS. Preencher aqui envia a senha em texto simples.",
+    "fill": "Preencher",
+    "filling": "Preenchendo…",
+    "fillRequested": "Preenchimento solicitado.",
+    "edit": "Editar",
+    "delete": "Excluir",
+    "editNamed": "Editar {{name}}",
+    "deleteNamed": "Excluir {{name}}",
+    "deleteConfirm": "Excluir “{{label}}” do cofre?",
+    "username": "Usuário",
+    "usernameUnset": "Sem usuário",
+    "usernamePlaceholder": "nome@exemplo.com",
+    "password": "Senha",
+    "passwordRequired": "Informe uma senha.",
+    "showPassword": "Mostrar senha",
+    "hidePassword": "Ocultar senha",
+    "passwordKeep": "Deixe vazio para manter a senha atual",
+    "label": "Nome",
+    "labelPlaceholder": "ex.: Conta de trabalho",
+    "save": "Salvar",
+    "saved": "Salvo no cofre.",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "import": "Importar CSV",
+    "importTitle": "Importar senhas de CSV",
+    "importDescription": "Senhas exportadas pelo Chrome, Edge ou Firefox são importadas para o cofre. Entradas existentes são mantidas, e o arquivo CSV não é copiado. O CSV é texto simples, então exclua o arquivo de origem após importar.",
+    "importPick": "Escolher arquivo CSV",
+    "importTruncated": "O arquivo era maior que o limite de importação; apenas os primeiros registros foram lidos."
+  },
+  "clear": {
+    "action": "Limpar dados de navegação",
+    "title": "Limpar dados de navegação?",
+    "description": "Cookies, armazenamento de sites e cache são limpos em todas as abas do navegador. A solicitação entra em vigor após reiniciar o aplicativo.",
+    "confirm": "Solicitar limpeza",
+    "clearing": "Solicitando…",
+    "requested": "Limpeza solicitada. Reinicie o aplicativo para concluir.",
+    "empty": "Não há nada para limpar."
+  },
+  "error": {
+    "notFound": "Esse item não existe mais.",
+    "blockedNavigation": "Este endereço não é permitido aqui.",
+    "unsupportedVersion": "Este arquivo foi gravado por uma versão mais recente.",
+    "appMissing": "O arquivo do aplicativo não existe mais.",
+    "spawnFailed": "Não foi possível iniciar o aplicativo.",
+    "webviewUnavailable": "Não foi possível abrir a página.",
+    "vaultLocked": "O cofre está bloqueado. Desbloqueie-o para continuar.",
+    "originMismatch": "A aba saiu do site salvo, então a senha não foi preenchida.",
+    "internal": "Algo deu errado."
+  }
+}
