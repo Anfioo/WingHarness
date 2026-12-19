@@ -1,0 +1,142 @@
+{
+  "title": "保險庫",
+  "subtitle": "伺服器、郵件、資料庫、FRP 與瀏覽器認證資料會在此機器上加密。解除鎖定保險庫以檢視它們。",
+  "badge": {
+    "inVault": "在保險庫中",
+    "unlocked": "已解鎖",
+    "locked": "已上鎖",
+    "openHint": "在保險庫視窗中開啟此認證資料"
+  },
+  "action": {
+    "lock": "上鎖",
+    "forgetDevice": "忘記此裝置並上鎖"
+  },
+  "locked": {
+    "title": "解除鎖定保險庫",
+    "description": "輸入保險庫密碼以查看已儲存的認證資料。手動上鎖、自動上鎖或關閉此視窗都會結束目前的檢視工作階段。",
+    "password": "保險庫密碼",
+    "unlock": "解鎖"
+  },
+  "setup": {
+    "title": "建立保險庫",
+    "description": "選擇一個保護所有已儲存認證資料的密碼。若遺失密碼，保險庫將無法復原。",
+    "password": "密碼（至少 12 個字元）",
+    "confirm": "確認密碼",
+    "remember": "記住此裝置",
+    "rememberHint": "儲存裝置金鑰，使此電腦能再次解除鎖定保險庫。使用「忘記此裝置並上鎖」即可移除。",
+    "warning": "若忘記密碼，保險庫將無法復原。必須重新輸入每一筆已儲存的認證資料。",
+    "submit": "建立保險庫"
+  },
+  "unlock": {
+    "title": "解除鎖定保險庫",
+    "description": "保險庫已上鎖。請輸入密碼以繼續。",
+    "password": "密碼",
+    "submit": "解鎖",
+    "cancel": "取消",
+    "checkingTitle": "正在檢查保險庫",
+    "checkingDescription": "正在確認保險庫是否已設定。",
+    "checking": "正在檢查保險庫狀態…",
+    "checkFailed": "無法檢查保險庫狀態。",
+    "checkFailedHint": "請重試檢查，或取消並稍後重新開始此動作。",
+    "retry": "再試一次",
+    "setupTitle": "請先設定保險庫",
+    "setupDescription": "開啟保險庫視窗以建立它，然後重新開始此動作。",
+    "goToSetup": "前往保險庫設定",
+    "submitting": "正在解鎖…"
+  },
+  "list": {
+    "empty": "保險庫中尚未儲存任何內容。",
+    "search": "搜尋認證資料",
+    "updatedAt": "更新於 {{time}}",
+    "owner": "擁有者",
+    "noMatch": "沒有符合搜尋的認證資料。",
+    "actionHint": "顯示認證資料以編輯或刪除它。",
+    "clearSearch": "清除搜尋",
+    "locateMissing": "要求的認證資料不在此保險庫中。"
+  },
+  "module": {
+    "servers": "伺服器",
+    "mail": "郵件",
+    "database": "資料庫",
+    "frp": "FRP",
+    "browser": "瀏覽器"
+  },
+  "kind": {
+    "password": "密碼",
+    "privateKey": "私密金鑰",
+    "passphrase": "通關密語",
+    "token": "權杖",
+    "secretKey": "密鑰"
+  },
+  "field": {
+    "password": "密碼",
+    "passphrase": "通關密語",
+    "privateKey": "私密金鑰",
+    "token": "權杖",
+    "secretKey": "密鑰"
+  },
+  "entry": {
+    "name": "名稱",
+    "username": "使用者名稱",
+    "reveal": "顯示",
+    "hide": "隱藏",
+    "copy": "複製",
+    "copied": "已複製",
+    "copyFailed": "無法複製此值。",
+    "edit": "編輯",
+    "delete": "刪除",
+    "deleteConfirm": "要刪除此認證資料嗎？擁有它的模組會將其視為未設定。",
+    "save": "儲存",
+    "cancel": "取消",
+    "deleting": "正在刪除…"
+  },
+  "autoLock": {
+    "label": "自動上鎖",
+    "minutes_one": "{{count}} 分鐘",
+    "minutes_other": "{{count}} 分鐘",
+    "never": "永不",
+    "loading": "正在讀取設定…",
+    "unavailable": "自動上鎖設定無法使用。",
+    "saveFailed": "無法儲存自動上鎖設定。"
+  },
+  "changePassword": {
+    "title": "變更保險庫密碼",
+    "old": "目前密碼",
+    "new": "新密碼",
+    "confirm": "確認新密碼",
+    "remember": "記住此裝置",
+    "submit": "變更密碼",
+    "success": "保險庫密碼已變更。"
+  },
+  "migration": {
+    "title": "將認證資料移入保險庫",
+    "description": "以純文字儲存的認證資料會移入加密的保險庫。模組檔案只會保留表示值存在的旗標。",
+    "found": "找到 {{count}} 筆純文字認證資料。",
+    "start": "開始移轉",
+    "running": "正在移轉…",
+    "done": "移轉完成。",
+    "failed": "移轉無法完成。未刪除任何內容；請再試一次。",
+    "moduleCounts": "找到 {{found}} · 已移轉 {{migrated}} · 已略過 {{skipped}}",
+    "retry": "再試一次",
+    "close": "關閉"
+  },
+  "import": {
+    "summary": "已匯入 {{total}} 筆中的 {{imported}} 筆。",
+    "details": "已在保險庫中：{{present}} · 檔案中重複：{{duplicate}} · 無效 URL：{{invalidUrl}} · 無效列：{{invalidRow}}"
+  },
+  "error": {
+    "retry": "重試",
+    "locked": "保險庫已上鎖。請解除鎖定以繼續。",
+    "notInitialized": "保險庫尚未設定。",
+    "alreadyInitialized": "保險庫已存在。",
+    "wrongPassword": "密碼不正確。",
+    "corrupt": "保險庫檔案已損毀。",
+    "invalidPassword": "密碼必須至少 12 個字元。",
+    "mismatch": "密碼不相符。",
+    "notFound": "此認證資料已不存在。",
+    "unsupportedVersion": "此保險庫由較新版本的應用程式寫入。",
+    "keychainUnavailable": "此機器無法使用系統鑰匙圈。",
+    "io": "無法讀取或寫入保險庫檔案。",
+    "internal": "保險庫發生錯誤。"
+  }
+}

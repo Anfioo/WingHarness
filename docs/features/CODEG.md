@@ -35,7 +35,7 @@ there — nothing else about the page differs.
 | `src/lib/codeg/theme.ts` | Turns the app's live palette — and the preset id in use — into Codeg's appearance payload |
 | `src/windows/settings/codeg-section.tsx` | The Settings window's **Codeg** and **Codeg (dev)** partitions, one component with a `mode` prop |
 | `src/commands/services/codeg/` | Typed wrappers over the commands and their DTOs, and the status event name |
-| `src/i18n/locales/codeg/` | The `codeg.*` strings, English and Chinese |
+| `src/i18n/locales/<code>/codeg.json` | The `codeg.*` strings for every shipped language |
 
 Sidebar group `codeg` is deliberately absent from `GROUP_ORDER` in
 `src/lib/sidebar-config.ts`, so the entries land in **其他**. Neither route has a

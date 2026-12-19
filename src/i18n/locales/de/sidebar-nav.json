@@ -1,0 +1,340 @@
+{
+  "groupWorkspace": "Workspace",
+  "groupEcosystem": "Erweitertes Ökosystem",
+  "groupAgents": "Agent",
+  "groupPlugins": "Plugins",
+  "groupServers": "Server",
+  "groupFrp": "FRP",
+  "groupMdEditor": "Markdown",
+  "groupTaskManager": "Task-Manager",
+  "groupOneMail": "Mail",
+  "groupMoin": "Downloads",
+  "groupMise": "Umgebung",
+  "groupCodeg": "Codeg",
+  "groupOther": "Sonstiges",
+  "labelFields": {
+    "name": "Name",
+    "scope": "Zusammenfassung",
+    "notes": "Notiz",
+    "nameHint": "Leer lassen, um den ursprünglichen Namen zu behalten. Fülle eine Sprache aus; die andere fällt auf deine Eingabe zurück.",
+    "textHint": "Leer lassen, um den ursprünglichen Text zu behalten. Fülle eine Sprache aus; die andere fällt auf deine Eingabe zurück.",
+    "editTranslation": "Übersetzungen bearbeiten",
+    "translationTitle": "Übersetzungen",
+    "translationHint": "Jede Zeile wird in sidebar.json gespeichert. Lass eine leer, um auf die andere Sprache zurückzufallen.",
+    "translationDone": "Fertig"
+  },
+  "routes": {
+    "project": {
+      "navLabel": "Projekte",
+      "title": "Projekte",
+      "scope": "Sidebar-Seite + ein Fenster pro Projekt",
+      "description": "Lokale Projekte öffnen: Die Auswahl listet geöffnete und letzte Projekte auf, und jedes Projekt öffnet sich in einem eigenen Fenster — erneutes Öffnen fokussiert nur das vorhandene. Der Dateibaum lädt Ebene für Ebene, und Dateien können angesehen, bearbeitet und direkt auf die Festplatte zurückgeschrieben werden.",
+      "items": [
+        "Geöffnete / letzte Projekte",
+        "Dateibaum bei Bedarf",
+        "Tab-Editor",
+        "Verschiebbare Bereiche"
+      ]
+    },
+    "svnWorkspace": {
+      "navLabel": "SVN-Arbeitskopie",
+      "title": "SVN-Arbeitskopie",
+      "scope": "Sidebar-Seite + ein Fenster pro Arbeitskopie",
+      "description": "Eine lokale SVN-Arbeitskopie öffnen: Workspace-Status filtern, Dateien oder Ordner selektiv committen, aktualisieren, auschecken, Verlauf und Diffs ansehen, Blame Zeile für Zeile ausführen und lokale Shelves behalten (einschließlich nicht versionierter Dateien). Diese Seite listet geöffnete und letzte Arbeitskopien auf; jede öffnet sich in einem eigenen Fenster, und erneutes Öffnen fokussiert die vorhandene. Sie ruft den lokalen svn-Befehlszeilenclient direkt auf.",
+      "items": [
+        "Arbeitskopie öffnen / auschecken",
+        "Workspace-Status und Teilcommits",
+        "Verlauf, Diff und Blame",
+        "Lokale Shelves"
+      ]
+    },
+    "gitRepo": {
+      "navLabel": "Git-Repositories",
+      "title": "Git-Repositories",
+      "scope": "Sidebar-Seite + ein Fenster pro Repository",
+      "description": "Lokale Git-Repositories öffnen: Branches, Commit-Graph, Arbeitskopie, Diffs und Konfliktlösung. Diese Seite listet geöffnete und letzte Repositories auf; jedes öffnet sich in einem eigenen Fenster, und erneutes Öffnen fokussiert das vorhandene.",
+      "items": [
+        "Repository öffnen / klonen",
+        "Branches und Commit-Graph",
+        "Arbeitskopie und Diff",
+        "Konfliktlösung"
+      ]
+    },
+    "apiClient": {
+      "navLabel": "API-Client",
+      "title": "API-Client",
+      "scope": "Sidebar-Seite + ein Fenster pro Workspace",
+      "description": "Importiere eine OpenAPI-/Swagger-Spezifikation oder beginne mit einem leeren Workspace und sende dann REST-Anfragen aus drei Bereichen: einem Sammlungsbaum, einem Anfrage-Editor und einer Antwortansicht. Diese Seite listet geöffnete und letzte Workspaces auf; jeder öffnet sich in einem eigenen Fenster, und erneutes Öffnen fokussiert den vorhandenen.",
+      "items": [
+        "OpenAPI / Swagger importieren",
+        "Sammlungs- und Anfragebaum",
+        "Anfragen bearbeiten und senden",
+        "Antwortanzeige"
+      ]
+    },
+    "archive": {
+      "navLabel": "Archiv",
+      "title": "Archiv",
+      "scope": "Lokale Archive",
+      "description": "Lokale Archive entpacken und komprimieren: eine Aufgabenwarteschlange, verschachteltes Entpacken, sechs Komprimierungsformate sowie Explorer-Kontextmenü- und Öffnen-mit-Integration.",
+      "items": [
+        "Entpack-Warteschlange",
+        "Tiefe Verschachtelung",
+        "Sechs Komprimierungsformate",
+        "Explorer-Integration"
+      ]
+    },
+    "database": {
+      "navLabel": "Datenbanken",
+      "title": "Datenbanken",
+      "scope": "Sidebar-Seite + ein Fenster pro Datenquelle",
+      "description": "Datenbankquellen verwalten: SQLite, PostgreSQL, MySQL, SQL Server, ClickHouse und Oracle. Diese Seite listet Quellen auf und testet sie; jede öffnet ein eigenes Fenster mit SQL-Konsole, Objektbaum und Ergebnistabelle, und erneutes Öffnen fokussiert das vorhandene.",
+      "items": ["Datenquellen", "Objektbaum", "SQL-Konsole", "Ergebnistabelle"]
+    },
+    "systools": {
+      "navLabel": "Systemtools",
+      "title": "Systemtools",
+      "scope": "Windows-Systemtools / fünf Tabs",
+      "description": "Bringe häufige Windows-Bereinigung und -Wartung auf einer Seite zusammen: Deinstallationsreste, Systemoptimierung, Datenträgeranalyse, doppelte Dateien und große Dateien. Jeder Tab scannt unabhängig und behält seinen Zustand beim Wechseln; die Seite kann auch in einem eigenen Fenster geöffnet werden, wo erneutes Öffnen das vorhandene fokussiert.",
+      "items": [
+        "Deinstallieren und Reste",
+        "Systemoptimierung",
+        "Datenträgeranalyse",
+        "Doppelte Dateien",
+        "Große Dateien"
+      ]
+    },
+    "browser": {
+      "navLabel": "Browser",
+      "title": "Browser",
+      "scope": "Werkzeug / Browsing",
+      "description": "Beliebige Adressen durchsuchen und lokale Apps starten.",
+      "items": ["Tabs", "Lesezeichen", "Lokale Apps"]
+    },
+    "taskManager": {
+      "navLabel": "Task-Manager",
+      "title": "Task-Manager",
+      "scope": "Eine Sidebar-Seite / sechs Tabs",
+      "description": "Prozesse, CPU, Arbeitsspeicher, Datenträger, Netzwerk und GPU prüfen, Dienste, Autostart-Elemente und Netzwerkverbindungen verwalten, historische Diagramme abspielen und Prozesse beenden oder ihre Priorität ändern.",
+      "items": [
+        "Drei Prozessansichten",
+        "Leistungsdiagramme",
+        "Dienste",
+        "Autostart-Elemente",
+        "Verbindungen",
+        "Verlauf und Hintergrundüberwachung"
+      ]
+    },
+    "oneMail": {
+      "navLabel": "Mail",
+      "title": "Mail",
+      "scope": "Sidebar-Seite / Konten + Unterhaltungen + Thread",
+      "description": "Ein Postfach, nach Gegenüber gruppiert: Die Kontoleiste wechselt Konten und Ordner, die mittlere Spalte listet Unterhaltungen, und der rechte Bereich klappt einen Thread auf. Mail wird vom Server in das lokale Datenverzeichnis geladen, Nachrichtentexte werden geladen, wenn sie in den sichtbaren Bereich gelangen, und HTML wird bereinigt, wobei externe Bilder standardmäßig blockiert sind.",
+      "items": [
+        "Konto- und Ordner-Synchronisierung",
+        "Unterhaltungen nach Gegenüber",
+        "Markdown-Verfassen und Postausgang",
+        "FTS5-Suche und Filter"
+      ]
+    },
+    "mise": {
+      "navLabel": "Umgebung",
+      "title": "Umgebung",
+      "scope": "Lokale mise-Laufzeit / Tools / Projekte / Konfiguration",
+      "description": "Die lokale mise-Laufzeit, installierte Tools und Versionen sowie projektbezogene Überschreibungen prüfen und globale und projektbezogene mise-Konfiguration bearbeiten.",
+      "items": [
+        "Tool- und Remote-Versionen",
+        "Projekt-Override-Scan",
+        "Globales und projektbezogenes TOML",
+        "Vorgangsverlauf"
+      ]
+    },
+    "servers": {
+      "navLabel": "Server",
+      "title": "Server",
+      "scope": "SSH-Terminal / XFTP zweigeteilt",
+      "description": "SSH-Serverprofile verwalten: Das einzelne Servermanager-Fenster öffnet einen Tab pro Server, mit einem interaktiven Terminal und einem zweigeteilten XFTP-Dateimanager in jedem. Anmeldedaten werden im lokalen verschlüsselten Tresor gespeichert, und die Liste zeigt nur, ob sie existieren; die erste Verbindung bittet dich, den Host-Schlüssel-Fingerabdruck zu bestätigen.",
+      "items": [
+        "Serverprofile",
+        "Interaktives Terminal",
+        "Lokale / Remote-Dateien zweigeteilt",
+        "Übertragungswarteschlange"
+      ]
+    },
+    "frp": {
+      "navLabel": "FRP-Konsole",
+      "title": "FRP-Konsole",
+      "scope": "frpc-Prozesse / Tunnel",
+      "description": "frpc-Serverprofile, Tunnel und Laufzeit verwalten: ein Prozess pro Profil, frpc.toml erzeugen und prüfen und Live-Verbindungsstatus, Latenz und Protokolle anzeigen. Verweise auf eine lokal vorhandene frpc-Binärdatei; nichts wird heruntergeladen.",
+      "items": ["Übersicht", "Server", "Tunnel", "Protokolle", "Laufzeiten"]
+    },
+    "privateRegistry": {
+      "navLabel": "Private Registry",
+      "title": "Private Registry",
+      "scope": "Nicht verfügbar / Backend-Beispiele",
+      "description": "Das private Registry ist noch nicht verfügbar; diese Seite enthält nur zwei Beispiele für Rust-Backend-Funktionen und verwaltet keine Repositories, Authentifizierung oder einen Paketindex.",
+      "items": ["Nicht verfügbar", "Begrüßungsbeispiel", "Fortschrittsbeispiel"]
+    },
+    "localTerminal": {
+      "navLabel": "Terminal",
+      "title": "Terminal",
+      "scope": "Lokales PTY / cmd.exe",
+      "description": "Öffne eine lokale Befehlszeile (Windows cmd) innerhalb der App und führe interaktive Befehle direkt aus.",
+      "items": ["Lokale Befehlszeile", "Interaktive Eingabe", "Live-Ausgabe"]
+    },
+    "scoop": {
+      "navLabel": "Scoop",
+      "title": "Scoop",
+      "scope": "Lokal / Windows-Paketmanager",
+      "description": "Scoop installieren und verwenden: Lege hier seine Ordner, die Variablen SCOOP / SCOOP_GLOBAL und den Download-Proxy fest. Prüfe nach der Installation Versionen, installierte Apps und Buckets, suche und installiere neue Apps und wähle auf seinem Tab, welche Scoop-Apps im Tray-Menü erscheinen und in welcher Reihenfolge. Jede Aktion zeigt den ausgeführten Befehl, den Proxy und die Terminal-Ausgabe.",
+      "items": [
+        "Ein-Klick-Installation",
+        "Ordner und Proxy",
+        "Installierte Apps und Buckets",
+        "Suchen und installieren",
+        "Tray-Menü-Reihenfolge"
+      ]
+    },
+    "clash": {
+      "navLabel": "Clash-Regel-Engine",
+      "title": "Clash-Regel-Engine",
+      "scope": "Prism-Build / mihomo-Kern",
+      "description": "Nutze Prism, um eine Quellkonfiguration und Regel-Patches in das zu kompilieren, was mihomo tatsächlich lädt: Verwalte .prism.yaml-Patches links, bearbeite die Quellkonfiguration rechts, prüfe in der Vorschau oder wende an, um run/config.yaml zu schreiben, und lade einen laufenden Kern über external-controller heiß neu. Lege die Kern-Binärdatei selbst im App-Datenverzeichnis ab.",
+      "items": [
+        "Quellkonfiguration und Regel-Patches",
+        "Vorschau und Ausführungsdetails",
+        "Anwenden und heiß neu laden",
+        "Kernstart und -prüfung"
+      ]
+    },
+    "plugins": {
+      "navLabel": "Plugins",
+      "title": "Plugin-Panel",
+      "scope": "Plugin-Seiten / eingebettet",
+      "description": "Bette Seiten ein, die Plugins selbst in der App öffnen, ein Tab pro deklarierter UI-Adresse. Ein laufendes Plugin zeigt seine Seite direkt; ein gestopptes startet erst, wenn du Start drückst. Plugins, die in der Sidebar platziert sind, erscheinen hier nicht erneut.",
+      "items": [
+        "Plugin-Tabs",
+        "Manueller Start und Stopp",
+        "Aktualisieren und eigenständiges Fenster"
+      ]
+    },
+    "mcpHub": {
+      "navLabel": "MCP Hub",
+      "title": "MCP Hub",
+      "scope": "Agent / MCP-Gateway",
+      "description": "Lokale/remote MCP-Server in einem Endpunkt zusammenfassen, mit einheitlichen Schaltern, Protokollen und Tokens.",
+      "items": ["Serververwaltung", "Tool-Schalter", "Aufrufprotokoll", "Token"]
+    },
+    "ccSwitch": {
+      "navLabel": "CC Switch",
+      "title": "CC Switch",
+      "scope": "Agent / Anbieter-Umschaltung",
+      "description": "Anbieter für KI-Coding-CLIs wie Claude Code, Codex, Gemini und OpenCode verwalten, Routen mit einem Klick umschalten und die passenden Konfigurationsdateien schreiben. App-Schalter und Versionsprüfungen liegen in den Einstellungen – App-Konfiguration.",
+      "items": [
+        "Anbieterverwaltung",
+        "Ein-Klick-Umschaltung",
+        "Schreiben der Konfigurationsdateien"
+      ]
+    },
+    "aiConfig": {
+      "navLabel": "KI-Konfigurationssynchronisierung",
+      "title": "KI-Konfigurationssynchronisierung",
+      "scope": "Globales Asset-Repository / Installationssynchronisierung",
+      "description": "Lokale Skills, MCP-Server und Agenten in einem Git-Repository sammeln: initialisieren oder klonen, scannen und normalisieren, prüfen, dann in der Reihenfolge Metadaten vor Assets veröffentlichen und pushen. Du kannst auch eine Auswahl in den globalen Ordner jedes KI-Tools installieren und dem Remote nach einem Zeitplan folgen.",
+      "items": [
+        "Globales Repository und Asset-Liste",
+        "Lokaler Scan und zweistufiges Veröffentlichen",
+        "Prüfbericht",
+        "Installationsauswahl und geplante Synchronisierung"
+      ]
+    },
+    "claudeChat": {
+      "navLabel": "Claude-Chat",
+      "title": "Claude-Chat",
+      "scope": "Agent / lokale Claude-CLI",
+      "description": "Direkt mit der lokal installierten Claude Code CLI chatten: Nachrichten werden Token für Token gestreamt, der Kontext bleibt über Nachrichten hinweg erhalten, und das Arbeitsverzeichnis stammt aus dem zuletzt geöffneten Projekt.",
+      "items": ["Streaming-Chat", "Mehrrunden-Kontext", "Modellauswahl"]
+    },
+    "claudeHistory": {
+      "navLabel": "Claude-Verlauf",
+      "title": "Claude-Verlauf",
+      "scope": "Agent / lokaler Sitzungsverlauf",
+      "description": "Sitzungen lesen, die Claude Code unter .claude/projects speichert, und nach Projekt durchsuchen: Nachrichten klappen zu Knoten auf, dazwischenliegende Tool-Aufrufe können weggelassen werden, eine ganze Sitzung kann geklont werden und ein neuer Chat kann von jeder Antwort abzweigen. Schreibgeschütztes Durchsuchen; es startet keine Unterhaltung.",
+      "items": [
+        "Nach Projekt durchsuchen",
+        "Knotenansicht",
+        "Sitzung klonen",
+        "An einer Antwort abzweigen"
+      ]
+    },
+    "claudeWorkflow": {
+      "navLabel": "Claude-Workflow",
+      "title": "Claude-Workflow",
+      "scope": "Agent / Sitzungsabzweig-Beziehungen",
+      "description": "Zeichne einen Beziehungsgraphen für eine Unterhaltung und die daraus abgeleiteten: Die linke Spalte listet Projekte mit abgeleiteten Sitzungen auf, und die Zeichenfläche zeigt jeden Zug als Knoten (dein Prompt und Claudes letzte Antwort in diesem Zug). Branches teilen Knoten vor dem Abzweigpunkt; Klone bilden ihre eigene Linie, und Branches unter einem Klon hängen von dieser Linie ab. Hier werden nur die Beziehungen gezeichnet und im Datenverzeichnis gespeichert; Nachrichten stammen weiterhin aus lokalen Sitzungsdateien.",
+      "items": [
+        "Sitzung nach Projekt wählen",
+        "Durchsuchen auf der Zeichenfläche",
+        "Fork-Zusammenführung",
+        "Klon als eigene Linie"
+      ]
+    },
+    "notes": {
+      "navLabel": "Notizen",
+      "title": "Notizen",
+      "scope": "Lokale Markdown-Notizen",
+      "description": "Bewahre jede Besprechung, Aufgabe oder Idee als Markdown-Datei auf, mit vollständiger Bearbeitung aus Dateibaum, Tab-Editor und verschiebbaren Bereichen, direkt in den Ordner notes des Datenverzeichnisses geschrieben.",
+      "items": ["Dateibaum", "Tab-Editor", "Verschiebbare Bereiche"]
+    },
+    "filePreview": {
+      "navLabel": "Dateivorschau",
+      "title": "Dateivorschau",
+      "scope": "Ausgewähltes Projekt / schreibgeschützte Vorschau",
+      "description": "Schreibgeschützte Vorschau von Dateien im ausgewählten Projekt: Word, Excel, PowerPoint, PDF, Bilder, Archive, Audio/Video und gängige Textformate werden hier analysiert, der Dateibaum links klappt bei Bedarf auf, und Inhalte werden niemals auf die Festplatte zurückgeschrieben. Wähle das Projekt oben auf der Seite.",
+      "items": ["Dateibaum bei Bedarf", "Office / PDF / Bilder", "Archive und Audio/Video"]
+    },
+    "mdEditor": {
+      "navLabel": "Markdown-Editor",
+      "title": "Markdown-Editor",
+      "scope": "Dokument / Vorschau / Export",
+      "description": "Lokale Markdown-Dokumente öffnen und bearbeiten: Tabs, eine Gliederung mit filterbaren Ebenen, Lese-/Quell-/Geteilt-Ansichten und Export nach HTML, lange Bilder und PDF. Dokumente bleiben, wo sie sind; Einstellungen, letzte Dateien und Sitzungen liegen im Ordner md-editor des Datenverzeichnisses.",
+      "items": ["Tabs", "Gliederung", "Lesen", "Quelle", "Geteilte Ansicht", "Export"]
+    },
+    "moin": {
+      "navLabel": "Downloads",
+      "title": "Downloads",
+      "scope": "HTTP/HTTPS-Downloads / Warteschlange / Kategorien",
+      "description": "HTTP/HTTPS-Download-Warteschlangen, Fortschritt und Download-Einstellungen verwalten.",
+      "items": [
+        "Mehrverbindungs-Segmentdownloads",
+        "Warteschlange und Fortsetzen",
+        "Kategorie-Regeln",
+        "Browser-Erweiterung"
+      ]
+    },
+    "codeg": {
+      "navLabel": "Codeg",
+      "title": "Codeg",
+      "scope": "Eingebettetes Codeg / installiert",
+      "description": "Codeg als eigenständiges Fenster in die App einbetten: Die App startet und hostet den Server, und die Seite ist eine native Webview, kein iframe. codeg-server und seine statische Seite werden aus Codeg-Releases heruntergeladen, mit sha256 verifiziert und unter codeg-server im Datenverzeichnis entpackt; Einstellungen – Codeg kann nach Updates suchen. Navigieren innerhalb von Codeg (zum Beispiel zu seinen Einstellungen) fügt einen Tab hinzu, und Zurückklicken kehrt zu dieser Route zurück. Für dasselbe Codeg gibt es immer nur eine Webview. Erscheinungsbild, Farbvorlage und Sprache folgen dieser App in eine Richtung.",
+      "items": [
+        "codeg-server herunterladen und aktualisieren",
+        "Automatischer Serverstart",
+        "Route → Tab",
+        "Erscheinungsbild und Sprache folgen"
+      ]
+    },
+    "codegDev": {
+      "navLabel": "Codeg-Entwicklung",
+      "title": "Codeg (Entwicklung)",
+      "scope": "Eingebettetes Codeg / Entwicklung",
+      "description": "Dieselbe Codeg-Seite mit einem selbst gebauten codeg-server und einer mit next exportierten statischen Seite aus einem lokalen Codeg-Checkout: Das Bearbeiten von Codeg-Code erfordert kein Release, ein Neustart des Servers genügt. Repository, statischer Export und Pfade der ausführbaren Datei werden in Einstellungen – Codeg (Entwicklung) konfiguriert; Port und Datenverzeichnis werden mit dem installierten Build geteilt. Paketierte Builds haben weder diese Seite noch ihren Einstellungsabschnitt.",
+      "items": [
+        "Auf einen lokalen Checkout zeigen",
+        "Selbst gebauter codeg-server",
+        "Route → Tab",
+        "Nur Entwicklungs-Builds"
+      ]
+    }
+  }
+}

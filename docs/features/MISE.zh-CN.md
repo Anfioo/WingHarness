@@ -168,7 +168,7 @@ pnpm exec eslint src/pages/mise src/components/mise src/hooks/use-mise-*.ts \
   src/commands/services/mise src/lib/mise
 pnpm exec prettier --check src/pages/mise src/components/mise \
   src/hooks/use-mise-*.ts src/commands/services/mise src/lib/mise \
-  src/i18n/locales/mise
+  src/i18n/locales/<code>/mise.json
 ```
 
 需要真机的测试都标了 `#[ignore]`。用 `--ignored` 运行，部分还需环境变量：

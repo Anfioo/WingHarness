@@ -1,0 +1,579 @@
+{
+  "common": {
+    "tabs": {
+      "changes": "변경 사항",
+      "commit": "커밋",
+      "update": "업데이트",
+      "checkout": "체크아웃",
+      "log": "로그",
+      "diff": "차이",
+      "blame": "Blame",
+      "stash": "스태시",
+      "settings": "설정"
+    },
+    "groups": {
+      "workingCopy": "작업 복사본",
+      "repository": "저장소",
+      "application": "애플리케이션"
+    },
+    "status": {
+      "added": "추가됨",
+      "modified": "수정됨",
+      "deleted": "삭제됨",
+      "unversioned": "버전 관리 안 됨",
+      "missing": "누락됨",
+      "conflicted": "충돌",
+      "replaced": "대체됨",
+      "obstructed": "방해됨",
+      "ignored": "무시됨",
+      "external": "외부",
+      "incomplete": "불완전",
+      "normal": "정상"
+    },
+    "refresh": "새로 고침",
+    "cancel": "취소",
+    "confirm": "확인",
+    "loading": "불러오는 중...",
+    "error": "오류",
+    "all": "전체",
+    "open": "열기",
+    "remove": "제거",
+    "checkout": "체크아웃",
+    "commit": "커밋",
+    "update": "업데이트",
+    "diff": "차이",
+    "blame": "Blame",
+    "back": "뒤로",
+    "revision": "리비전",
+    "selected": "{{count}}개 선택됨",
+    "noWorkspace": "열린 작업 복사본 없음",
+    "staleStatus": "이전 상태를 표시합니다. 새로 고침 중",
+    "closeWorkspace": "작업 복사본 닫기",
+    "copyError": "오류 텍스트 복사",
+    "errorCopied": "오류 텍스트가 복사됨",
+    "errorCopyFailed": "오류를 복사하지 못했습니다",
+    "expandError": "전체 오류 표시",
+    "collapseError": "오류 접기",
+    "openIn": "다음에서 열기",
+    "openInExplorer": "파일 탐색기",
+    "openInVscode": "VS Code",
+    "openInTerminal": "터미널",
+    "panelPending": "이 패널은 아직 준비 중입니다.",
+    "changesCount_one": "변경 {{count}}개",
+    "changesCount_other": "변경 {{count}}개"
+  },
+  "welcome": {
+    "header": {
+      "brand": "SVN 작업 복사본",
+      "tagline": "로컬 SVN 작업 복사본을 열거나 새로 체크아웃하세요."
+    },
+    "actions": {
+      "open": "작업 복사본 열기",
+      "openHint": "이미 SVN 작업 복사본인 폴더를 지정하세요.",
+      "checkout": "체크아웃",
+      "checkoutHint": "저장소를 새 작업 복사본으로 내려받습니다."
+    },
+    "openCard": {
+      "pathPlaceholder": "작업 복사본 폴더 경로",
+      "pathLabel": "작업 복사본 경로",
+      "browse": "찾아보기",
+      "open": "열기",
+      "opening": "여는 중",
+      "dialogTitle": "SVN 작업 복사본 디렉터리 선택"
+    },
+    "checkoutCard": {
+      "urlPlaceholder": "https://svn.example.com/repo/trunk",
+      "urlLabel": "저장소 URL",
+      "intoPlaceholder": "대상 디렉터리",
+      "intoLabel": "대상 디렉터리",
+      "browse": "찾아보기",
+      "revisionPlaceholder": "최신",
+      "revisionLabel": "리비전",
+      "checkout": "체크아웃",
+      "checkingOut": "체크아웃 중"
+    },
+    "recent": {
+      "title": "최근 작업 복사본",
+      "searchPlaceholder": "검색",
+      "searchLabel": "최근 작업 복사본 검색",
+      "emptyTitle": "아직 작업 복사본이 없습니다",
+      "emptyDescription": "기존 SVN 작업 복사본을 열거나 체크아웃하여 시작하세요.",
+      "loading": "최근 작업 복사본 불러오는 중…",
+      "loadFailedTitle": "최근 작업 복사본을 불러오지 못했습니다",
+      "loadFailedDescription": "최근 목록을 읽지 못했습니다. 그래도 폴더를 찾아보거나 경로를 입력하여 작업 복사본을 열 수 있습니다.",
+      "retry": "다시 시도",
+      "noMatch": "\"{{query}}\"와 일치하는 작업 복사본이 없습니다.",
+      "open": "열기",
+      "focus": "창으로 포커스",
+      "remove": "목록에서 제거",
+      "menuAria": "{{name}}의 작업",
+      "alreadyOpen": "열림",
+      "missing": "누락됨",
+      "removeFailed": "목록에서 작업 복사본을 제거하지 못했습니다.",
+      "reveal": "폴더 열기",
+      "revealFailed": "폴더를 열지 못했습니다."
+    },
+    "svnMissing": {
+      "title": "SVN 명령줄을 찾지 못했습니다",
+      "description": "svn 실행 파일을 찾을 수 없습니다. Subversion을 설치하고 svn이 PATH에 있는지 확인하거나 SVN 작업 공간 설정에서 경로를 지정하세요.",
+      "retry": "다시 확인"
+    },
+    "noWorkspace": {
+      "title": "열린 작업 복사본 없음",
+      "description": "이 창은 SVN 작업 복사본 하나를 표시합니다. 메인 창의 선택기에서 하나를 열면 상태, 기록 및 스태시를 여기에서 볼 수 있습니다.",
+      "openList": "작업 복사본 목록으로 이동"
+    },
+    "window": {
+      "title": "SVN"
+    },
+    "toast": {
+      "notAWorkingCopy": "그 폴더는 SVN 작업 복사본이 아닙니다.",
+      "openFailed": "작업 복사본을 열지 못했습니다.",
+      "missingFolder": "그 폴더는 더 이상 존재하지 않습니다.",
+      "checkoutDone": "{{name}}을(를) 체크아웃했습니다.",
+      "checkoutFailed": "저장소를 체크아웃하지 못했습니다."
+    }
+  },
+  "changes": {
+    "title": "변경 사항",
+    "subtitle": "이 작업 복사본의 로컬 변경 사항",
+    "loading": "변경 사항 불러오는 중…",
+    "cached": "캐시된 상태를 표시합니다. 새 스캔이 대기 중입니다.",
+    "refresh": "새로 고침",
+    "searchPlaceholder": "파일 검색…",
+    "clearSearch": "검색 지우기",
+    "selectAll": "모두 선택",
+    "deselectAll": "모두 선택 해제",
+    "selected": "{{count}}개 선택됨",
+    "selectedWithHidden": "{{count}}개 선택됨, {{hidden}}개 숨김",
+    "expandAll": "모두 펼치기",
+    "collapseAll": "모두 접기",
+    "empty": {
+      "noChanges": "이 작업 복사본에 변경 사항이 없습니다",
+      "noChangesHint": "작업 복사본이 기본 리비전과 일치합니다.",
+      "noMatches": "현재 필터와 일치하는 파일이 없습니다",
+      "noMatchesHint": "다른 필터를 사용하거나 검색을 지우세요."
+    },
+    "filter": {
+      "all": "전체",
+      "modified": "변경",
+      "added": "추가됨",
+      "deleted": "삭제됨",
+      "unversioned": "버전 관리 안 됨",
+      "conflicted": "충돌",
+      "missing": "누락됨"
+    },
+    "status": {
+      "added": "추가됨",
+      "modified": "수정됨",
+      "deleted": "삭제됨",
+      "replaced": "대체됨",
+      "unversioned": "버전 관리 안 됨",
+      "missing": "누락됨",
+      "conflicted": "충돌",
+      "obstructed": "방해됨"
+    },
+    "actions": {
+      "diff": "차이 보기",
+      "blame": "Blame",
+      "add": "버전 관리에 추가",
+      "delete": "삭제",
+      "revert": "되돌리기",
+      "resolve": "충돌 해결",
+      "reveal": "파일 탐색기에서 보기",
+      "copyPath": "경로 복사",
+      "copyAbsolutePath": "절대 경로 복사",
+      "more": "추가 작업"
+    },
+    "resolve": {
+      "working": "작업 중인 버전 유지",
+      "mine": "내 버전 유지",
+      "theirs": "상대 버전 유지"
+    },
+    "confirm": {
+      "addTitle": "버전 관리에 추가",
+      "addDescription": "이 파일을 버전 관리에 추가할까요?",
+      "revertTitle": "변경 사항 되돌리기",
+      "revertDescription": "이 파일의 SVN 변경 사항을 되돌릴까요? 커밋되지 않은 내용이나 속성 변경이 손실될 수 있으며 SVN을 통해 복구할 수 없습니다.",
+      "deleteTitle": "버전 관리되지 않는 파일 삭제",
+      "deleteDescription": "이 버전 관리되지 않는 파일 또는 디렉터리를 영구히 삭제할까요? 디렉터리 내용도 휴지통을 거치지 않고 삭제되며 되돌릴 수 없습니다."
+    },
+    "toast": {
+      "added": "버전 관리에 추가됨",
+      "deleted": "버전 관리되지 않는 파일 삭제됨",
+      "reverted": "되돌림",
+      "resolved": "충돌 해결됨",
+      "pathCopied": "경로가 복사됨",
+      "copyFailed": "경로를 복사할 수 없습니다",
+      "failed": "작업 실패: {{error}}"
+    }
+  },
+  "commit": {
+    "title": "커밋",
+    "selectedCount": "{{count}}개 선택됨",
+    "selectedWithHidden": "{{count}}개 선택됨, {{hidden}}개 숨김",
+    "searchPlaceholder": "파일 검색…",
+    "clearSearch": "검색 지우기",
+    "selectAll": "모두 선택",
+    "deselectAll": "모두 선택 해제",
+    "author": "작성자",
+    "partial": "선택한 경로만",
+    "messageLabel": "커밋 메시지",
+    "messagePlaceholder": "변경 사항 설명…",
+    "output": "출력",
+    "noWorkspaceHint": "변경 사항을 커밋하려면 작업 복사본을 여세요.",
+    "filter": {
+      "all": "전체",
+      "committable": "커밋 가능",
+      "unversioned": "버전 관리 안 됨"
+    },
+    "actions": {
+      "commit": "커밋",
+      "commitCount": "{{count}}개 커밋",
+      "commitWhole": "작업 복사본 전체 커밋",
+      "addAndReview": "추가 후 검토",
+      "reset": "초기화",
+      "diff": "차이 보기",
+      "discard": "버리기",
+      "resolve": "충돌 해결"
+    },
+    "resolve": {
+      "working": "작업 중인 버전 유지",
+      "mine": "내 버전 유지",
+      "theirs": "상대 버전 유지"
+    },
+    "conflicts": {
+      "hint": "커밋하기 전에 각 충돌을 해결하세요. 충돌한 경로는 기록할 수 없습니다.",
+      "title_one": "충돌한 경로 {{count}}개가 커밋을 막고 있습니다",
+      "title_other": "충돌한 경로 {{count}}개가 커밋을 막고 있습니다"
+    },
+    "confirm": {
+      "title": "변경 사항 커밋",
+      "descriptionWhole": "작업 복사본 전체를 커밋할까요?",
+      "discardTitle": "버전 관리되지 않는 파일 버리기",
+      "discardDescription": "이 버전 관리되지 않는 파일 또는 디렉터리를 영구히 삭제할까요? 디렉터리 내용도 휴지통을 거치지 않고 삭제되며 되돌릴 수 없습니다.",
+      "descriptionSelected_one": "선택한 경로 {{count}}개를 커밋할까요?",
+      "descriptionSelected_other": "선택한 경로 {{count}}개를 커밋할까요?",
+      "descriptionAdd_one": "선택한 버전 관리되지 않는 경로 {{count}}개를 먼저 버전 관리에 추가한 후 검토할까요?",
+      "descriptionAdd_other": "선택한 버전 관리되지 않는 경로 {{count}}개를 먼저 버전 관리에 추가한 후 검토할까요?"
+    },
+    "empty": {
+      "noChanges": "커밋할 항목 없음",
+      "noChangesHint": "작업 복사본에 기록할 변경된 경로가 없습니다.",
+      "noMatches": "현재 필터와 일치하는 파일이 없습니다",
+      "noMatchesHint": "다른 필터를 사용하거나 검색을 지우세요."
+    },
+    "toast": {
+      "success": "커밋됨",
+      "discarded": "버전 관리되지 않는 파일 삭제됨",
+      "resolved": "충돌 해결됨",
+      "failed": "커밋 실패: {{error}}",
+      "added_one": "경로 {{count}}개를 버전 관리에 추가했습니다",
+      "added_other": "경로 {{count}}개를 버전 관리에 추가했습니다"
+    },
+    "reviewAdded_one": "버전 관리되지 않는 경로 {{count}}개를 추가했습니다. 목록을 검토하고 다시 커밋하세요.",
+    "reviewAdded_other": "버전 관리되지 않는 경로 {{count}}개를 추가했습니다. 목록을 검토하고 다시 커밋하세요."
+  },
+  "update": {
+    "title": "업데이트",
+    "check": "확인",
+    "revisionPlaceholder": "리비전",
+    "updateToRevision": "리비전으로 업데이트",
+    "updateLatest": "최신으로 업데이트",
+    "invalidRevision": "유효한 리비전 번호를 입력하세요.",
+    "localRevision": "로컬 리비전",
+    "remoteRevision": "원격 리비전",
+    "incomingCount": "들어오는 항목",
+    "localChangeCount": "로컬 변경 사항",
+    "upToDate": "작업 사본이 최신 상태입니다.",
+    "incomingTitle": "들어오는 리비전",
+    "incomingHint": "저장소에는 있지만 작업 사본에는 없는 리비전",
+    "noIncoming": "들어오는 리비전이 없습니다.",
+    "localTitle": "로컬 변경 사항",
+    "localHint": "들어오는 리비전과 병합될 경로",
+    "noLocalChanges": "로컬 변경 사항이 없습니다.",
+    "output": "출력",
+    "table": {
+      "revision": "리비전",
+      "author": "작성자",
+      "date": "날짜",
+      "message": "메시지",
+      "changedFiles": "파일",
+      "status": "상태",
+      "file": "파일",
+      "action": "작업"
+    },
+    "confirm": {
+      "title": "작업 사본 업데이트",
+      "description": "이 작업 사본을 최신 리비전으로 업데이트하시겠습니까?",
+      "descriptionRevision": "이 작업 사본을 리비전 r{{revision}}(으)로 업데이트하시겠습니까?"
+    },
+    "cleanup": {
+      "label": "정리",
+      "success": "작업 사본을 정리했습니다",
+      "failed": "정리 실패: {{error}}"
+    },
+    "toast": {
+      "success": "업데이트 완료",
+      "failed": "업데이트 실패: {{error}}"
+    }
+  },
+  "checkout": {
+    "title": "체크아웃",
+    "url": {
+      "label": "저장소 URL",
+      "placeholder": "https://svn.example.com/repo/trunk",
+      "required": "저장소 URL을 입력하세요.",
+      "invalid": "저장소 URL처럼 보이지 않습니다."
+    },
+    "target": {
+      "label": "대상 디렉터리",
+      "placeholder": "대상 디렉터리 선택 또는 입력",
+      "browse": "찾아보기",
+      "dialogTitle": "대상 디렉터리 선택",
+      "required": "대상 디렉터리를 입력하세요.",
+      "probeFailed": "대상 디렉터리가 존재하는지 확인할 수 없습니다. 아무것도 체크아웃하지 않았습니다."
+    },
+    "revision": {
+      "label": "리비전",
+      "placeholder": "최신",
+      "hint": "최신 리비전을 체크아웃하려면 비워 두세요."
+    },
+    "invalidRevision": "유효한 리비전 번호를 입력하세요.",
+    "destination": {
+      "label": "대상",
+      "none": "저장소 이름이 사용됩니다"
+    },
+    "start": "체크아웃",
+    "checkingOut": "체크아웃 중…",
+    "reset": "재설정",
+    "output": "출력",
+    "confirm": {
+      "title": "저장소 체크아웃",
+      "description": "이 저장소를 대상 디렉터리에 체크아웃하시겠습니까?",
+      "descriptionRevision": "리비전 r{{revision}}을(를) 대상 디렉터리에 체크아웃하시겠습니까?"
+    },
+    "confirmExisting": {
+      "title": "대상 디렉터리가 이미 존재합니다",
+      "description": "해당 디렉터리에 이미 파일이 있습니다. SVN이 저장소를 그 안에 기록하며 기존 내용이 덮어쓰이거나 체크아웃이 실패할 수 있습니다. 계속하시겠습니까?"
+    },
+    "toast": {
+      "success": "{{name}}을(를) 체크아웃했습니다.",
+      "failed": "체크아웃 실패: {{error}}"
+    }
+  },
+  "log": {
+    "title": "로그",
+    "subtitle": "이 작업 사본의 리비전 기록",
+    "loading": "리비전 불러오는 중…",
+    "error": "로그를 읽을 수 없습니다.",
+    "authorPlaceholder": "작성자로 필터",
+    "keywordPlaceholder": "커밋 메시지 검색…",
+    "dateRangePlaceholder": "날짜 범위",
+    "query": "조회",
+    "reset": "재설정",
+    "filtered": "필터됨",
+    "revision": "리비전",
+    "author": "작성자",
+    "date": "날짜",
+    "message": "메시지",
+    "changedFiles": "파일",
+    "close": "닫기",
+    "empty": {
+      "noLogs": "리비전 없음",
+      "noLogsHint": "이 작업 사본에는 표시할 기록이 없습니다.",
+      "noMatches": "필터와 일치하는 리비전이 없습니다",
+      "noMatchesHint": "필터를 조정하고 다시 조회하세요."
+    },
+    "previousPage": "이전",
+    "nextPage": "다음",
+    "pageNumber": "페이지 {{page}}",
+    "pageSize": "페이지당",
+    "detail": {
+      "title": "리비전 r{{revision}}",
+      "copyRevision": "리비전 복사",
+      "copyMessage": "메시지 복사",
+      "copyRevisionOf": "리비전 r{{revision}} 복사",
+      "copyMessageOf": "r{{revision}} 커밋 메시지 복사",
+      "changedPaths": "변경된 경로",
+      "noChangedPaths": "이 리비전에는 변경된 경로가 없습니다.",
+      "openDiff": "차이 보기",
+      "openBlame": "Blame",
+      "reveal": "파일 탐색기에서 표시",
+      "openDiffFailed": "차이 창을 열 수 없습니다.",
+      "revealFailed": "파일 탐색기에서 경로를 표시할 수 없습니다.",
+      "retry": "다시 시도"
+    },
+    "toast": {
+      "revisionCopied": "리비전을 복사했습니다",
+      "messageCopied": "메시지를 복사했습니다",
+      "copyFailed": "복사할 수 없습니다"
+    },
+    "loadedCount_one": "리비전 {{count}}개",
+    "loadedCount_other": "리비전 {{count}}개",
+    "matchedCount_one": "일치한 리비전 {{count}}개",
+    "matchedCount_other": "일치한 리비전 {{count}}개"
+  },
+  "diff": {
+    "title": "차이",
+    "loading": "차이 불러오는 중…",
+    "error": "차이를 계산할 수 없습니다.",
+    "noTarget": "선택된 파일 없음",
+    "noTargetHint": "변경 사항 또는 로그 패널에서 파일을 선택하여 차이를 보세요.",
+    "empty": "차이 없음",
+    "emptyHint": "이 파일은 선택한 비교와 일치합니다.",
+    "file": "파일",
+    "revisionRange": "리비전 {{old}} → {{new}}",
+    "workingCopy": "작업 사본",
+    "betweenRevisions": "리비전 간",
+    "oldRevision": "이전 리비전",
+    "newRevision": "새 리비전",
+    "compare": "비교",
+    "invalidRevision": "유효한 음수가 아닌 리비전 두 개를 입력하세요.",
+    "copyPath": "경로 복사",
+    "reveal": "파일 탐색기에서 표시",
+    "findText": "차이에서 찾기",
+    "previousMatch": "이전 일치",
+    "nextMatch": "다음 일치",
+    "noMatch": "일치 없음",
+    "copyAll": "차이 복사",
+    "added": "추가 {{count}}",
+    "removed": "제거 {{count}}",
+    "toast": {
+      "pathCopied": "경로를 복사했습니다",
+      "copied": "차이를 복사했습니다",
+      "copyFailed": "복사할 수 없습니다"
+    }
+  },
+  "blame": {
+    "title": "Blame",
+    "loading": "Blame 불러오는 중…",
+    "error": "Blame을 읽을 수 없습니다.",
+    "noTarget": "선택된 파일 없음",
+    "noTargetHint": "변경 사항 또는 로그 패널에서 파일을 선택하여 줄별 귀속을 보세요.",
+    "line": "줄",
+    "revision": "리비전",
+    "author": "작성자",
+    "content": "내용",
+    "empty": "귀속할 항목 없음",
+    "emptyHint": "이 파일에는 표시할 줄이 없습니다.",
+    "copyPath": "경로 복사",
+    "reveal": "파일 탐색기에서 표시",
+    "copyRevisionOf": "리비전 r{{revision}} 복사",
+    "copyAuthor": "작성자 복사",
+    "openDiff": "이 리비전의 차이 보기",
+    "viewFullLine": "전체 줄 보기",
+    "fullLineTitle": "줄 {{line}} · r{{revision}}",
+    "toast": {
+      "pathCopied": "경로를 복사했습니다",
+      "revisionCopied": "리비전을 복사했습니다",
+      "authorCopied": "작성자를 복사했습니다",
+      "copyFailed": "복사할 수 없습니다"
+    },
+    "lines_one": "줄 {{count}}개",
+    "lines_other": "줄 {{count}}개"
+  },
+  "stash": {
+    "title": "스태시",
+    "subtitle": "로컬 변경 사항을 따로 보관하고 나중에 복원합니다",
+    "create": "스태시 만들기",
+    "openWorkspaceFirst": "먼저 작업 사본을 여세요",
+    "cachedStatus": "캐시된 상태를 표시합니다. 새 스캔이 대기 중입니다.",
+    "unsupportedChanges": "수정, 추가, 삭제 및 버전 관리되지 않는 경로만 스태시할 수 있습니다.",
+    "empty": "이 작업 사본에 스태시가 없습니다",
+    "emptyHint": "스태시를 만들어 선택한 변경 사항을 따로 보관하세요.",
+    "unversionedFiles": "버전 관리 안 됨 {{count}}개",
+    "actions": {
+      "apply": "적용",
+      "pop": "꺼내기",
+      "more": "추가 작업",
+      "copy": "패치 복사",
+      "export": "패치 내보내기…",
+      "delete": "스태시 삭제",
+      "clear": "목록 지우기"
+    },
+    "createTitle": "스태시 만들기",
+    "selectHunks": "스태시할 변경 사항 선택",
+    "selectHunksHint": "선택하지 않은 hunk와 파일은 작업 사본에 남습니다.",
+    "selectedItems": "{{count}}개 선택됨",
+    "selectAll": "모두 선택",
+    "clearSelection": "선택 지우기",
+    "loadingDiffs": "차이 불러오는 중…",
+    "noDiffs": "스태시할 항목 없음",
+    "unversionedTitle": "버전 관리되지 않는 파일",
+    "unversionedHint": "이 파일들은 캡처된 다음 작업 사본에서 제거됩니다.",
+    "directory": "디렉터리",
+    "binaryFile": "바이너리 파일",
+    "name": "스태시 이름",
+    "namePlaceholder": "이 스태시 설명",
+    "defaultName": "WIP",
+    "saveAndHide": "변경 사항 스태시",
+    "noSelection": "스태시할 변경 사항을 하나 이상 선택하세요.",
+    "created": "스태시를 만들었습니다",
+    "createFailed": "스태시를 만들 수 없습니다",
+    "savedButNotHidden": "스태시는 저장되었지만 작업 사본을 되돌릴 수 없습니다",
+    "toast": {
+      "applied": "스태시를 적용했습니다",
+      "popped": "스태시를 적용하고 제거했습니다",
+      "applyFailed": "스태시를 적용할 수 없습니다",
+      "copied": "패치를 복사했습니다",
+      "copyFailed": "패치를 복사할 수 없습니다",
+      "exported": "패치를 내보냈습니다",
+      "exportFailed": "패치를 내보낼 수 없습니다",
+      "cleared": "스태시를 지웠습니다"
+    },
+    "confirm": {
+      "applyTitle": "스태시 적용",
+      "applyDescription": "\"{{name}}\"을(를) 작업 사본에 적용하시겠습니까? 기존 로컬 변경 사항과 충돌할 수 있습니다.",
+      "popTitle": "스태시 적용 및 제거",
+      "popDescription": "\"{{name}}\"을(를) 적용하고 목록에서 제거하시겠습니까? 기존 로컬 변경 사항과 충돌할 수 있습니다.",
+      "deleteTitle": "스태시 삭제",
+      "deleteDescription": "스태시 \"{{name}}\"을(를) 삭제하시겠습니까? 실행 취소할 수 없습니다.",
+      "clearTitle": "스태시 지우기",
+      "clearDescription": "이 작업 사본의 모든 스태시를 제거하시겠습니까? 실행 취소할 수 없습니다."
+    },
+    "files_one": "파일 {{count}}개",
+    "files_other": "파일 {{count}}개",
+    "hunks_one": "hunk {{count}}개",
+    "hunks_other": "hunk {{count}}개",
+    "workingCopyHint_one": "변경되거나 버전 관리되지 않는 경로 {{count}}개를 스태시할 수 있습니다.",
+    "workingCopyHint_other": "변경되거나 버전 관리되지 않는 경로 {{count}}개를 스태시할 수 있습니다."
+  },
+  "settings": {
+    "svnSection": "SVN",
+    "svnSectionHint": "엔진이 svn 명령줄 클라이언트를 찾고 실행하는 방법입니다.",
+    "svnPath": "svn 실행 파일",
+    "svnPathPlaceholder": "비워 두면 PATH의 svn을 사용합니다",
+    "browse": "찾아보기…",
+    "test": "테스트",
+    "svnPathApplied": "svn {{version}} 사용 준비 완료",
+    "svnPathInvalid": "이 svn을 사용할 수 없습니다: {{error}}",
+    "encoding": "인코딩",
+    "encodingHint": "명령 출력에 대해 엔진이 가정하는 인코딩입니다.",
+    "logLimit": "로그 페이지 크기",
+    "logLimitHint": "로그 패널이 한 번에 불러오는 리비전 수입니다.",
+    "gitignore": ".gitignore 규칙 적용",
+    "gitignoreHint": "작업 사본의 .gitignore를 통해 변경 목록의 버전 관리되지 않는 파일을 필터링합니다.",
+    "workspaceSection": "작업 사본",
+    "path": "경로",
+    "url": "URL",
+    "repositoryRoot": "저장소 루트",
+    "revision": "리비전",
+    "nodeKind": "종류",
+    "schedule": "일정",
+    "user": "사용자",
+    "userHint": "알고 있는 경우 이 작업 사본에 대해 svn이 사용할 자격 증명입니다.",
+    "noUser": "캐시된 자격 증명 없음",
+    "maintenance": "유지 관리",
+    "maintenanceHint": "작업 사본 및 이 기능의 설정을 위한 복구 작업입니다.",
+    "cleanup": "작업 사본 정리",
+    "cleanupHint": "오래된 잠금을 지워 작업 사본을 다시 사용할 수 있게 합니다.",
+    "cleanupDone": "작업 사본을 정리했습니다",
+    "cleanupFailed": "정리 실패: {{error}}",
+    "reset": "기본값으로 재설정",
+    "resetHint": "svn 경로, 인코딩, 로그 크기 및 gitignore 필터를 기본값으로 복원합니다.",
+    "resetConfirm": "모든 SVN 설정을 기본값으로 재설정하시겠습니까?",
+    "resetDone": "설정이 기본값으로 재설정되었습니다",
+    "footer": "SVN 설정은 이 앱의 모든 작업 사본에서 공유됩니다."
+  }
+}

@@ -1,0 +1,411 @@
+{
+  "common": {
+    "actions": {
+      "create": "Criar",
+      "rename": "Renomear",
+      "delete": "Excluir",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar",
+      "search": "Pesquisar",
+      "refresh": "Atualizar",
+      "close": "Fechar",
+      "retry": "Tentar novamente",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "loading": "Carregando…",
+      "empty": "Nada por aqui ainda",
+      "error": "Erro",
+      "warning": "Aviso"
+    },
+    "labels": {
+      "request": "Requisição",
+      "response": "Resposta",
+      "collection": "Coleção",
+      "folder": "Pasta",
+      "workspace": "Workspace",
+      "method": "Método",
+      "url": "URL",
+      "headers": "Cabeçalhos",
+      "params": "Parâmetros",
+      "body": "Corpo",
+      "auth": "Autenticação",
+      "variables": "Variáveis",
+      "none": "Nenhum"
+    },
+    "validation": {
+      "methodRequired": "Informe um método de requisição",
+      "urlRequired": "Informe uma URL",
+      "urlInvalid": "Informe uma URL http(s) válida",
+      "urlUnresolved": "A URL ainda contém variáveis não resolvidas",
+      "urlNeedsBase": "Informe uma URL completa ou defina uma URL base primeiro",
+      "baseUrlInvalid": "A URL base deve ser um endereço http(s) válido"
+    }
+  },
+  "welcome": {
+    "header": {
+      "brand": "Cliente de API",
+      "tagline": "Importe uma especificação, envie requisições e leia a resposta."
+    },
+    "window": {
+      "title": "Cliente de API",
+      "loading": "Abrindo workspace…"
+    },
+    "openFailed": {
+      "title": "Não foi possível abrir o workspace",
+      "description": "O workspace pode ter sido excluído ou movido. Volte à lista e escolha outro.",
+      "home": "Abrir lista de workspaces"
+    },
+    "list": {
+      "title": "Workspaces",
+      "loading": "Carregando workspaces…",
+      "loadFailed": "Não foi possível carregar os workspaces",
+      "refreshFailed": "Não foi possível atualizar a lista de workspaces.",
+      "searchLabel": "Pesquisar workspaces",
+      "searchPlaceholder": "Pesquisar workspaces",
+      "clearSearch": "Limpar pesquisa",
+      "noMatch": "Nenhum workspace corresponde a “{{query}}”."
+    },
+    "actions": {
+      "create": "Novo workspace",
+      "import": "Importar OpenAPI"
+    },
+    "empty": {
+      "title": "Nenhum workspace ainda",
+      "description": "Importe uma especificação OpenAPI / Swagger para obter uma coleção de requisições ou comece com um workspace vazio e adicione requisições manualmente."
+    },
+    "card": {
+      "requests_one": "{{count}} requisição",
+      "requests_other": "{{count}} requisições",
+      "alreadyOpen": "Aberto",
+      "menuAria": "Ações para {{name}}",
+      "open": "Abrir em nova janela",
+      "rename": "Renomear",
+      "remove": "Excluir"
+    },
+    "delete": {
+      "title": "Excluir workspace",
+      "description": "Excluir “{{name}}” e tudo o que há nele? Isso não pode ser desfeito.",
+      "confirm": "Excluir"
+    },
+    "nameDialog": {
+      "createTitle": "Novo workspace",
+      "renameTitle": "Renomear workspace",
+      "createDescription": "Dê um nome ao workspace. Você pode adicionar coleções e requisições depois que ele for aberto.",
+      "renameDescription": "Digite um novo nome para este workspace.",
+      "nameLabel": "Nome",
+      "namePlaceholder": "Nome do workspace",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar"
+    },
+    "import": {
+      "title": "Importar OpenAPI",
+      "description": "Leia uma especificação OpenAPI / Swagger de um arquivo ou URL e crie um workspace para ela.",
+      "sourceFile": "De arquivo",
+      "sourceUrl": "De URL",
+      "pathLabel": "Arquivo de especificação",
+      "pathPlaceholder": "Caminho de um arquivo OpenAPI / Swagger",
+      "urlLabel": "URL da especificação",
+      "urlPlaceholder": "https://example.com/openapi.json",
+      "nameLabel": "Nome do workspace",
+      "namePlaceholder": "Nome do workspace",
+      "browse": "Procurar…",
+      "cancel": "Cancelar",
+      "confirm": "Importar",
+      "confirming": "Lendo…",
+      "specFilter": "Especificação OpenAPI",
+      "defaultName": "Especificação importada"
+    },
+    "guidance": {
+      "title": "Nada aberto ainda",
+      "description": "Um workspace contém suas coleções e requisições. Abra a lista de workspaces para criar um e depois preencha-o.",
+      "importTitle": "Importar uma especificação",
+      "importHint": "Comece a partir de um documento OpenAPI / Swagger.",
+      "requestTitle": "Adicionar uma requisição",
+      "requestHint": "Monte uma requisição manualmente dentro de uma coleção.",
+      "openList": "Abrir lista de workspaces"
+    },
+    "toast": {
+      "createFailed": "Não foi possível criar o workspace.",
+      "renameFailed": "Não foi possível renomear o workspace.",
+      "deleteFailed": "Não foi possível excluir o workspace.",
+      "deleted": "“{{name}}” excluído.",
+      "importReady": "“{{name}}” criado e {{bytes}} bytes da especificação lidos.",
+      "importFailed": "Não foi possível ler a especificação."
+    }
+  },
+  "collection": {
+    "title": "Coleções",
+    "newCollection": "Nova coleção",
+    "searchLabel": "Pesquisar requisições",
+    "searchPlaceholder": "Pesquisar requisições",
+    "menu": {
+      "newRequest": "Nova requisição",
+      "newFolder": "Nova pasta"
+    },
+    "defaults": {
+      "collection": "Nova coleção",
+      "folder": "Nova pasta",
+      "request": "Nova requisição"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "Nenhum workspace aberto",
+        "description": "Abra um workspace para navegar em suas coleções e requisições."
+      },
+      "noCollections": {
+        "title": "Nenhuma coleção ainda",
+        "description": "Crie uma coleção e adicione requisições a ela, ou importe uma especificação OpenAPI."
+      },
+      "noMatch": {
+        "title": "Nenhum resultado",
+        "description": "Nada neste workspace corresponde a “{{query}}”."
+      }
+    },
+    "nameDialog": {
+      "newCollectionTitle": "Nova coleção",
+      "newFolderTitle": "Nova pasta",
+      "renameTitle": "Renomear",
+      "newDescription": "Dê um nome. Você pode renomear depois.",
+      "renameDescription": "Digite um novo nome para “{{name}}”.",
+      "nameLabel": "Nome",
+      "namePlaceholder": "Nome",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar"
+    },
+    "delete": {
+      "title": "Excluir",
+      "nodeDescription": "Excluir “{{name}}” e tudo dentro dele? Isso não pode ser desfeito.",
+      "requestDescription": "Excluir “{{name}}”? Isso não pode ser desfeito.",
+      "cancel": "Cancelar",
+      "confirm": "Excluir"
+    },
+    "toast": {
+      "deleted": "“{{name}}” excluído."
+    }
+  },
+  "request": {
+    "title": "Requisição",
+    "empty": {
+      "title": "Nenhuma requisição selecionada",
+      "description": "Escolha uma requisição na árvore para editá-la e enviá-la."
+    },
+    "send": "Enviar",
+    "sendShortcut": "Enviar (Ctrl+Enter)",
+    "cancelTarget": "Cancelar {{method}} · {{name}}",
+    "resolvedUrl": "Enviado para: {{url}}",
+    "urlMissing": "Variáveis indefinidas: {{names}}",
+    "urlPlaceholder": "https://api.example.com/v1/users",
+    "variables": {
+      "hint": "As variáveis aqui substituem as do ambiente ativo; use-as para parâmetros de caminho como petId.",
+      "used": "Variáveis usadas por esta requisição",
+      "none": "Esta requisição não usa variáveis.",
+      "source": {
+        "request": "requisição",
+        "environment": "ambiente",
+        "undefined": "indefinida"
+      },
+      "addUndefined": "Adicionar {{name}} como variável da requisição"
+    },
+    "method": {
+      "label": "Método da requisição",
+      "search": "Pesquisar métodos",
+      "custom": "Usar “{{value}}”",
+      "empty": "Nenhum método correspondente"
+    },
+    "save": {
+      "dirty": "Alterações não salvas",
+      "saving": "Salvando…",
+      "failed": "Não foi possível salvar o workspace."
+    },
+    "settings": {
+      "label": "Configurações da requisição",
+      "timeout": "Timeout (ms)",
+      "timeoutPlaceholder": "30000",
+      "timeoutHint": "Deixe vazio para usar o padrão de 30 segundos.",
+      "followRedirects": "Seguir redirecionamentos",
+      "followRedirectsHint": "Quando desativado, uma resposta 3xx é retornada como está.",
+      "reset": "Redefinir para o padrão"
+    },
+    "errors": {
+      "missingVariables": "Preencha estas variáveis primeiro: {{names}}"
+    },
+    "keyValue": {
+      "key": "Chave",
+      "value": "Valor",
+      "add": "Adicionar linha",
+      "rowLabel": "{{column}}, linha {{row}}",
+      "draftLabel": "Nova linha, {{column}}",
+      "empty": "Nenhuma linha ainda",
+      "enable": "Ativar {{name}}",
+      "remove": "Remover {{name}}"
+    },
+    "body": {
+      "label": "Tipo de corpo",
+      "kind": {
+        "json": "JSON",
+        "form": "Formulário (urlencoded)",
+        "multipart": "Multipart",
+        "raw": "Bruto"
+      },
+      "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
+      "rawPlaceholder": "Corpo da requisição bruto",
+      "contentType": "Tipo de conteúdo",
+      "contentTypePlaceholder": "text/plain",
+      "keyPlaceholder": "Campo",
+      "valuePlaceholder": "Valor",
+      "addField": "Adicionar campo",
+      "file": "Escolher arquivo",
+      "fileHint": "Nomeie o campo primeiro",
+      "clearFile": "Limpar arquivo"
+    },
+    "auth": {
+      "label": "Tipo de autenticação",
+      "kind": {
+        "bearer": "Token Bearer",
+        "basic": "Autenticação básica",
+        "apiKey": "Chave de API"
+      },
+      "token": "Token",
+      "tokenPlaceholder": "Cole o token",
+      "username": "Usuário",
+      "usernamePlaceholder": "Usuário",
+      "password": "Senha",
+      "passwordPlaceholder": "Senha",
+      "apiKeyName": "Nome do cabeçalho",
+      "apiKeyNamePlaceholder": "X-API-Key",
+      "apiKeyValue": "Valor do cabeçalho",
+      "apiKeyValuePlaceholder": "Valor da chave",
+      "apiKeyNote": "A chave de API é enviada como cabeçalho da requisição.",
+      "warning": "Os valores inseridos aqui são armazenados em texto simples no JSON da requisição — não use isso em workspaces compartilhados."
+    }
+  },
+  "response": {
+    "title": "Resposta",
+    "empty": {
+      "title": "Nenhuma resposta ainda",
+      "description": "Envie a requisição para ver a resposta do servidor aqui."
+    },
+    "sending": {
+      "title": "Enviando requisição…",
+      "originTitle": "Enviando {{method}} · {{name}}…",
+      "cancelTarget": "Cancelar {{method}} · {{name}}",
+      "description": "Aguardando a resposta do servidor."
+    },
+    "cancelled": {
+      "title": "Requisição cancelada",
+      "description": "Nenhuma resposta foi recebida porque a requisição foi cancelada."
+    },
+    "error": {
+      "title": "A requisição falhou",
+      "description": "Não foi possível concluir a requisição."
+    },
+    "origin": {
+      "from": "Resposta de {{method}} · {{name}}",
+      "environment": "Ambiente: {{name}}",
+      "returnTo": "Voltar para {{name}}",
+      "sendCurrent": "Enviar requisição atual"
+    },
+    "status": {
+      "label": "Código de status",
+      "finalUrl": "URL final",
+      "truncated": "Truncada",
+      "truncatedHint": "O corpo da resposta excedeu o limite de tamanho e foi cortado."
+    },
+    "tabs": {
+      "body": "Corpo",
+      "headers": "Cabeçalhos",
+      "raw": "Bruto"
+    },
+    "copy": {
+      "body": "Copiar corpo",
+      "bodyTruncated": "Copiar corpo recebido (truncado)",
+      "failed": "Não foi possível copiar para a área de transferência"
+    },
+    "body": {
+      "empty": "A resposta não tem corpo.",
+      "binary": {
+        "title": "Resposta binária",
+        "description": "O corpo é binário ({{contentType}}) e não pode ser exibido como texto. Tamanho: {{size}}.",
+        "unknown": "tipo desconhecido"
+      }
+    },
+    "headers": {
+      "name": "Nome",
+      "value": "Valor",
+      "empty": "Nenhum cabeçalho de resposta."
+    }
+  },
+  "environment": {
+    "label": "Ambiente",
+    "baseUrl": "URL base",
+    "baseUrlPlaceholder": "https://api.example.com",
+    "baseUrlHint": "Requisições com caminho relativo, como um /pets importado, são enviadas contra esta URL base.",
+    "manage": "Gerenciar ambientes",
+    "title": "Ambientes",
+    "description": "As variáveis resolvem os marcadores nas requisições antes de serem enviadas.",
+    "name": "Nome do ambiente",
+    "variables": "Variáveis",
+    "usage": "Usado por {{count}} requisições",
+    "unused": "Não usado por nenhuma requisição",
+    "empty": "Nenhum ambiente ainda",
+    "active": "Ambiente ativo",
+    "setActive": "Definir como ambiente atual",
+    "create": "Novo ambiente",
+    "newName": "Novo ambiente",
+    "delete": "Excluir ambiente",
+    "deleteHint": "Apenas este conjunto de variáveis é removido; suas requisições permanecem no workspace."
+  },
+  "import": {
+    "title": "Importar OpenAPI",
+    "description": "Leia uma especificação OpenAPI 3.x ou Swagger 2.0 de um arquivo ou URL e transforme-a em uma coleção de requisições.",
+    "source": {
+      "file": "De arquivo",
+      "url": "De URL"
+    },
+    "pathLabel": "Arquivo de especificação",
+    "pathPlaceholder": "Caminho de um arquivo OpenAPI / Swagger",
+    "urlLabel": "URL da especificação",
+    "urlPlaceholder": "https://example.com/openapi.json",
+    "nameLabel": "Nome do workspace",
+    "namePlaceholder": "Nome do workspace",
+    "browse": "Procurar…",
+    "specFilter": "Especificação OpenAPI",
+    "defaultName": "Especificação importada",
+    "actions": {
+      "cancel": "Cancelar",
+      "preview": "Visualizar",
+      "reading": "Lendo…",
+      "back": "Voltar",
+      "import": "Importar",
+      "importing": "Importando…"
+    },
+    "preview": {
+      "untitled": "API importada",
+      "folders_one": "{{count}} pasta",
+      "folders_other": "{{count}} pastas",
+      "requests_one": "{{count}} requisição",
+      "requests_other": "{{count}} requisições",
+      "endpoints": "Endpoints incluídos",
+      "more_one": "+{{count}} a mais",
+      "more_other": "+{{count}} a mais",
+      "prefixLabel": "Prefixo do nome da coleção",
+      "prefixPlaceholder": "ex.: staging-",
+      "prefixHint": "Adicionado ao início do nome da coleção importada.",
+      "baseUrlLabel": "URL base",
+      "baseUrlPlaceholder": "https://api.example.com",
+      "baseUrlHint": "Salva no ambiente Padrão do workspace. Deixe vazio para definir depois.",
+      "useBaseUrlVariable": "Enviar requisições pela variável de URL base"
+    },
+    "warnings": {
+      "title_one": "{{count}} observação",
+      "title_other": "{{count}} observações"
+    },
+    "toast": {
+      "imported": "{{count}} requisições importadas para “{{name}}”.",
+      "readFailed": "Não foi possível ler o arquivo ou a URL da especificação.",
+      "parseFailed": "Não foi possível analisar a especificação. Verifique se é um documento OpenAPI 3.x ou Swagger 2.0 válido.",
+      "applyFailed": "Não foi possível aplicar a importação ao workspace."
+    }
+  }
+}

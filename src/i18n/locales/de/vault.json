@@ -1,0 +1,142 @@
+{
+  "title": "Tresor",
+  "subtitle": "Server-, Mail-, Datenbank-, FRP- und Browser-Zugangsdaten werden auf diesem Rechner verschlüsselt. Entsperre den Tresor, um sie anzuzeigen.",
+  "badge": {
+    "inVault": "Im Tresor",
+    "unlocked": "Entsperrt",
+    "locked": "Gesperrt",
+    "openHint": "Diese Zugangsdaten im Tresorfenster öffnen"
+  },
+  "action": {
+    "lock": "Sperren",
+    "forgetDevice": "Dieses Gerät vergessen und sperren"
+  },
+  "locked": {
+    "title": "Tresor entsperren",
+    "description": "Gib das Tresorpasswort ein, um die gespeicherten Zugangsdaten zu sehen. Manuelles Sperren, automatisches Sperren oder das Schließen dieses Fensters beendet diese Anzeigesitzung.",
+    "password": "Tresorpasswort",
+    "unlock": "Entsperren"
+  },
+  "setup": {
+    "title": "Tresor erstellen",
+    "description": "Wähle ein Passwort, das alle gespeicherten Zugangsdaten schützt. Wenn du es verlierst, kann der Tresor nicht wiederhergestellt werden.",
+    "password": "Passwort (mindestens 12 Zeichen)",
+    "confirm": "Passwort bestätigen",
+    "remember": "Dieses Gerät merken",
+    "rememberHint": "Speichert einen Geräteschlüssel, damit dieser Computer den Tresor erneut entsperren kann. Verwende „Dieses Gerät vergessen und sperren“, um ihn zu entfernen.",
+    "warning": "Wenn du das Passwort vergisst, kann der Tresor nicht wiederhergestellt werden. Alle gespeicherten Zugangsdaten müssen erneut eingegeben werden.",
+    "submit": "Tresor erstellen"
+  },
+  "unlock": {
+    "title": "Tresor entsperren",
+    "description": "Der Tresor ist gesperrt. Gib das Passwort ein, um fortzufahren.",
+    "password": "Passwort",
+    "submit": "Entsperren",
+    "cancel": "Abbrechen",
+    "checkingTitle": "Tresor wird geprüft",
+    "checkingDescription": "Es wird bestätigt, ob der Tresor eingerichtet wurde.",
+    "checking": "Tresorstatus wird geprüft…",
+    "checkFailed": "Der Tresorstatus konnte nicht geprüft werden.",
+    "checkFailedHint": "Wiederhole die Prüfung oder brich ab und starte die Aktion später erneut.",
+    "retry": "Erneut versuchen",
+    "setupTitle": "Richte zuerst den Tresor ein",
+    "setupDescription": "Öffne das Tresorfenster, um ihn zu erstellen, und starte diese Aktion dann erneut.",
+    "goToSetup": "Zur Tresoreinrichtung",
+    "submitting": "Wird entsperrt…"
+  },
+  "list": {
+    "empty": "Im Tresor ist noch nichts gespeichert.",
+    "search": "Zugangsdaten durchsuchen",
+    "updatedAt": "Aktualisiert {{time}}",
+    "owner": "Besitzer",
+    "noMatch": "Keine Zugangsdaten passen zur Suche.",
+    "actionHint": "Zeige Zugangsdaten an, um sie zu bearbeiten oder zu löschen.",
+    "clearSearch": "Suche leeren",
+    "locateMissing": "Die angeforderten Zugangsdaten sind nicht in diesem Tresor."
+  },
+  "module": {
+    "servers": "Server",
+    "mail": "Mail",
+    "database": "Datenbank",
+    "frp": "FRP",
+    "browser": "Browser"
+  },
+  "kind": {
+    "password": "Passwort",
+    "privateKey": "Privater Schlüssel",
+    "passphrase": "Passphrase",
+    "token": "Token",
+    "secretKey": "Geheimer Schlüssel"
+  },
+  "field": {
+    "password": "Passwort",
+    "passphrase": "Passphrase",
+    "privateKey": "Privater Schlüssel",
+    "token": "Token",
+    "secretKey": "Geheimer Schlüssel"
+  },
+  "entry": {
+    "name": "Name",
+    "username": "Benutzername",
+    "reveal": "Anzeigen",
+    "hide": "Verbergen",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Der Wert konnte nicht kopiert werden.",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "deleteConfirm": "Diese Zugangsdaten löschen? Das zuständige Modul behandelt sie dann als nicht gesetzt.",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "deleting": "Wird gelöscht…"
+  },
+  "autoLock": {
+    "label": "Automatisch sperren",
+    "minutes_one": "{{count}} Minute",
+    "minutes_other": "{{count}} Minuten",
+    "never": "Nie",
+    "loading": "Einstellung wird gelesen…",
+    "unavailable": "Die Auto-Sperr-Einstellung ist nicht verfügbar.",
+    "saveFailed": "Die Auto-Sperr-Einstellung konnte nicht gespeichert werden."
+  },
+  "changePassword": {
+    "title": "Tresorpasswort ändern",
+    "old": "Aktuelles Passwort",
+    "new": "Neues Passwort",
+    "confirm": "Neues Passwort bestätigen",
+    "remember": "Dieses Gerät merken",
+    "submit": "Passwort ändern",
+    "success": "Das Tresorpasswort wurde geändert."
+  },
+  "migration": {
+    "title": "Zugangsdaten in den Tresor verschieben",
+    "description": "Im Klartext gespeicherte Zugangsdaten werden in den verschlüsselten Tresor verschoben. Die Moduldateien behalten nur ein Kennzeichen, dass ein Wert existiert.",
+    "found": "{{count}} Zugangsdaten im Klartext gefunden.",
+    "start": "Migration starten",
+    "running": "Wird migriert…",
+    "done": "Migration abgeschlossen.",
+    "failed": "Die Migration konnte nicht abgeschlossen werden. Nichts wurde gelöscht; versuche es erneut.",
+    "moduleCounts": "{{found}} gefunden · {{migrated}} migriert · {{skipped}} übersprungen",
+    "retry": "Erneut versuchen",
+    "close": "Schließen"
+  },
+  "import": {
+    "summary": "{{imported}} von {{total}} importiert.",
+    "details": "Bereits im Tresor: {{present}} · Doppelt in Datei: {{duplicate}} · Ungültige URL: {{invalidUrl}} · Ungültige Zeile: {{invalidRow}}"
+  },
+  "error": {
+    "retry": "Erneut versuchen",
+    "locked": "Der Tresor ist gesperrt. Entsperre ihn, um fortzufahren.",
+    "notInitialized": "Der Tresor wurde noch nicht eingerichtet.",
+    "alreadyInitialized": "Der Tresor existiert bereits.",
+    "wrongPassword": "Das Passwort ist nicht korrekt.",
+    "corrupt": "Die Tresordatei ist beschädigt.",
+    "invalidPassword": "Das Passwort muss mindestens 12 Zeichen lang sein.",
+    "mismatch": "Die Passwörter stimmen nicht überein.",
+    "notFound": "Diese Zugangsdaten existieren nicht mehr.",
+    "unsupportedVersion": "Dieser Tresor wurde von einer neueren Version der App geschrieben.",
+    "keychainUnavailable": "Der Systemschlüsselbund ist auf diesem Rechner nicht verfügbar.",
+    "io": "Die Tresordatei konnte nicht gelesen oder geschrieben werden.",
+    "internal": "Im Tresor ist etwas schiefgelaufen."
+  }
+}

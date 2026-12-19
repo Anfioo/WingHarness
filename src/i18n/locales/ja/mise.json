@@ -1,0 +1,483 @@
+{
+  "title": "環境",
+  "subtitle": "mise ランタイム、インストールされたツール、プロジェクトのバージョン上書き、グローバルまたはプロジェクトの mise 設定を確認します。",
+  "tabs": {
+    "overview": "概要",
+    "tools": "ツール",
+    "projects": "プロジェクト",
+    "config": "設定"
+  },
+  "actions": {
+    "refresh": "更新",
+    "recheck": "環境を再確認",
+    "refreshOverview": "概要を更新",
+    "refreshTools": "ツールを更新",
+    "refreshConfig": "設定を更新",
+    "retry": "再試行",
+    "close": "閉じる",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "preview": "変更をプレビュー",
+    "edit": "編集",
+    "copy": "コピー",
+    "openScoop": "Scoop を開く"
+  },
+  "actionPreview": {
+    "affectedFiles": "影響を受けるファイル",
+    "impactScope": "影響範囲",
+    "riskNotes": "リスク"
+  },
+  "level": {
+    "healthy": "正常",
+    "info": "情報",
+    "warning": "警告",
+    "critical": "重大"
+  },
+  "common": {
+    "unknown": "不明",
+    "loading": "読み込み中…",
+    "empty": "表示するものはありません",
+    "notSet": "未設定",
+    "inherit": "継承",
+    "on": "オン",
+    "off": "オフ",
+    "count": "{{count}}"
+  },
+  "shell": {
+    "runtimeBadge": "mise {{version}}",
+    "runtimeMissing": "mise が見つかりません",
+    "runtimeUnknown": "mise の状態は不明です",
+    "runtimeStale": "{{label}} (前回の把握値)",
+    "guideTitle": "mise がインストールされていません",
+    "guideBody": "下のコマンドで mise をインストールしてから再確認してください。このページはこのマシンに既にインストールされている mise のみを使用します。",
+    "guideCopy": "コマンドをコピー",
+    "guideCopied": "コマンドをコピーしました",
+    "guideRetry": "再確認"
+  },
+  "runtime": {
+    "title": "mise ランタイム",
+    "available": "利用可能",
+    "missing": "見つかりません",
+    "version": "バージョン",
+    "path": "実行ファイル",
+    "source": "取得元",
+    "detail": "詳細",
+    "sources": {
+      "path": "PATH",
+      "scoop": "Scoop",
+      "direct": "直接インストール",
+      "unknown": "不明"
+    },
+    "shims": {
+      "present": "shims が PATH にあります",
+      "missing": "shims が PATH にありません",
+      "unsupported": "shims は Windows のみ対応しています",
+      "directory": "shims ディレクトリ",
+      "detail": "shim の詳細"
+    },
+    "install": {
+      "title": "mise をインストール",
+      "hint": "インストールコマンド",
+      "command": "コマンド",
+      "scoopNote": "このマシンでは Scoop が mise を管理しています。Scoop ページからインストールまたはアップグレードしてください。"
+    }
+  },
+  "error": {
+    "miseNotFound": "このマシンに mise が見つかりませんでした。",
+    "notFound": "要求された項目は存在しません。",
+    "invalidInput": "要求が無効として拒否されました。",
+    "unsafeCommand": "単純な mise コマンドではないため、コマンドが拒否されました。",
+    "busy": "別の mise 操作が既に実行中です。",
+    "timeout": "mise コマンドがタイムアウトしました。",
+    "io": "ファイルを読み込めないか書き込めませんでした。",
+    "cancelled": "要求がキャンセルされました。",
+    "notImplemented": "環境ページのこの部分はまだ利用できません。",
+    "internal": "mise の操作中に問題が発生しました。",
+    "load": "環境情報を読み込めませんでした。"
+  },
+  "overview": {
+    "title": "概要",
+    "metrics": {
+      "system": {
+        "label": "システム",
+        "caption": "{{os}} / {{arch}}"
+      },
+      "tools": {
+        "label": "インストール済みツール",
+        "caption": "{{active}} 件アクティブ"
+      },
+      "projects": {
+        "label": "プロジェクトの適用状況",
+        "caption": "{{count}} 個のプロジェクトで {{overrides}} 件の上書き"
+      },
+      "version": {
+        "label": "mise",
+        "caption": "{{source}}"
+      }
+    },
+    "version": {
+      "title": "mise バージョン",
+      "installed": "インストール済み",
+      "executable": "実行ファイル",
+      "source": "取得元",
+      "upgrade": "mise をアップグレード",
+      "upgradeUnavailable": "このページからの mise のアップグレードはまだ利用できません。",
+      "openScoop": "Scoop でアップグレード"
+    },
+    "signals": {
+      "title": "環境シグナル",
+      "empty": "環境シグナルは報告されませんでした。"
+    },
+    "history": {
+      "title": "最近の操作",
+      "empty": "まだ操作は実行されていません。",
+      "viewAll": "すべて表示",
+      "count": "{{count}} 件の操作"
+    },
+    "system": {
+      "title": "システム情報",
+      "os": "オペレーティングシステム",
+      "osVersion": "OS バージョン",
+      "kernel": "カーネル",
+      "host": "ホスト名",
+      "arch": "アーキテクチャ",
+      "cpu": "CPU",
+      "cpuCount": "{{count}} コア",
+      "memory": "メモリ",
+      "memoryValue": "{{total}} 中 {{available}} 空き",
+      "disk": "ディスク",
+      "diskValue": "{{total}} 中 {{available}} 空き",
+      "diskMount": "マウント"
+    }
+  },
+  "signal": {
+    "runtime": {
+      "title": "ランタイム",
+      "detail": "mise の取得元と実行中のバージョン。"
+    },
+    "activeTools": {
+      "title": "アクティブなツール",
+      "detail": "グローバル設定から現在アクティブになっているツール。"
+    },
+    "pathExport": {
+      "title": "PATH エクスポート",
+      "detail": "mise の shims ディレクトリが PATH にあるかどうか。"
+    },
+    "javaHome": {
+      "title": "JAVA_HOME",
+      "detail": "Java ランタイムが mise 由来かどうか。"
+    },
+    "configSource": {
+      "title": "設定ソース",
+      "detail": "どの mise 設定ファイルが有効か。"
+    }
+  },
+  "history": {
+    "title": "操作履歴",
+    "recent": "最近の操作",
+    "viewAll": "すべて表示",
+    "empty": "まだ操作は実行されていません。",
+    "loading": "履歴を読み込み中…",
+    "loadFailed": "操作履歴を読み込めませんでした。",
+    "stale": "最後に読み込んだ履歴を表示しています。",
+    "close": "閉じる",
+    "noOutput": "出力なし",
+    "truncated": "出力は切り詰められています。",
+    "recordCanceled": "キャンセルされた要求が履歴に記録されました。",
+    "durationMs": "{{value}} ms",
+    "status": {
+      "success": "成功",
+      "failure": "失敗",
+      "canceled": "キャンセル済み"
+    },
+    "field": {
+      "command": "コマンド",
+      "detail": "詳細",
+      "time": "時刻",
+      "duration": "所要時間",
+      "exitCode": "終了コード",
+      "stdout": "標準出力",
+      "stderr": "標準エラー",
+      "level": "レベル"
+    }
+  },
+  "tools": {
+    "title": "ツール",
+    "subtitle": "インストールされたツール、設定されたバージョン、切り替え可能なリモートバージョン。",
+    "searchPlaceholder": "ツールを検索",
+    "empty": "mise でインストールされたツールはまだありません。",
+    "emptyHint": "ツールをインストールするとここに表示されます。",
+    "noMatch": "検索に一致するツールはありません。",
+    "loading": "ツールを読み込み中…",
+    "cancel": "読み込みをキャンセル",
+    "retry": "再試行",
+    "listTitle": "インストール済みツール",
+    "detailTitle": "ツールの詳細",
+    "selectHint": "ツールを選択してバージョンと操作を表示します。",
+    "activeVersion": "アクティブなバージョン",
+    "requestedVersion": "要求されたバージョン",
+    "commandPreview": "コマンド",
+    "source": {
+      "title": "取得元",
+      "global": "グローバル",
+      "project": "プロジェクト",
+      "unknown": "不明",
+      "path": "ソースファイル"
+    },
+    "state": {
+      "installed": "インストール済み",
+      "active": "アクティブ",
+      "remotePending": "リモートバージョンを読み込み中…",
+      "remoteReady": "リモートバージョンを読み込みました",
+      "remoteUnavailable": "リモートバージョンを利用できません"
+    },
+    "channel": {
+      "stable": "安定版",
+      "preview": "プレビュー",
+      "rolling": "ローリング",
+      "createdAt": "作成日 {{date}}"
+    },
+    "action": {
+      "title": "操作",
+      "install": "バージョンをインストール",
+      "use": "バージョンを切り替え",
+      "upgrade": "アップグレード",
+      "uninstallVersion": "バージョンをアンインストール",
+      "uninstallTool": "ツールをアンインストール",
+      "inspectSource": "ソースを確認",
+      "showCurrent": "現在の内容を表示",
+      "busy": "実行中…",
+      "preview": "コマンドをプレビュー"
+    },
+    "impact": {
+      "title": "プロジェクトへの影響",
+      "empty": "このツールを上書きしているプロジェクトはありません。",
+      "count": "{{count}} 個のプロジェクト",
+      "project": "プロジェクト",
+      "path": "パス",
+      "requested": "要求",
+      "resolved": "解決結果",
+      "reason": {
+        "global": "グローバル",
+        "project": "プロジェクトの上書き"
+      }
+    },
+    "notice": {
+      "title": "注意",
+      "windowsShimMissing": "mise の shims ディレクトリが PATH にないため、ターミナルでツールが解決されない可能性があります。",
+      "remoteUnavailable": "リモートバージョンを読み込めませんでした。代わりに最後に把握した更新情報を表示しています。",
+      "projectTrust": "フォルダーが信頼されていないため、一部のプロジェクトファイルがスキャンされませんでした。",
+      "other": "mise はこのツールについての注意を報告しました。"
+    },
+    "install": {
+      "title": "ツールをインストール",
+      "description": "ツールをインストールし、グローバルバージョンにします。",
+      "tool": "ツール",
+      "toolPlaceholder": "node",
+      "version": "バージョン",
+      "versionPlaceholder": "22",
+      "command": "実行するコマンド",
+      "confirm": "インストール",
+      "invalid": "ツール名とバージョンを入力してください。",
+      "search": "バージョンを読み込み",
+      "searching": "バージョンを読み込み中…",
+      "searchHint": "mise ls-remote でレジストリを読み込みます。ツールはインストールされていなくてもかまいません。",
+      "searchFailed": "バージョン一覧を読み込めませんでした。",
+      "searchResult": "{{total}} 件中 {{shown}} 件のバージョン",
+      "filterPlaceholder": "絞り込み、例: 8 や temurin",
+      "filterLabel": "バージョンを絞り込み",
+      "clearFilter": "絞り込みをクリア",
+      "noMatches": "一致するバージョンはありません。",
+      "noVersions": "{{tool}} のリモートバージョンが見つかりませんでした。バージョンを手動で入力してください。"
+    },
+    "progress": {
+      "title": "mise を実行中",
+      "command": "コマンド {{index}} / {{total}}",
+      "starting": "開始中…",
+      "running": "実行中",
+      "finished": "終了しました（終了コード {{code}}）",
+      "output": "出力",
+      "completed": "{{total}} 個中 {{completed}} 個のコマンドが完了",
+      "jumpToLatest": "最新へ移動",
+      "lockfileCleanup": "mise のロックファイルを削除しました",
+      "lockfileRemoved": "{{count}} 個のロックファイルを削除しました",
+      "lockfileFailed": "{{count}} 個のロックファイルを削除できませんでした",
+      "close": "閉じる",
+      "success": "mise の操作が完了しました。",
+      "failure": "mise の操作に失敗しました。下の出力を確認してください。"
+    },
+    "uninstall": {
+      "title": "アンインストール",
+      "versionDescription": "{{tool}} の {{version}} を削除します。",
+      "toolDescription": "{{tool}} とそのすべてのインストール済みバージョンを削除します。"
+    },
+    "fields": {
+      "id": "ツール",
+      "name": "名前",
+      "installedVersions": "インストール済みバージョン",
+      "remoteVersions": "リモートバージョン",
+      "requested": "要求",
+      "installPath": "インストールパス",
+      "notInstalled": "未インストール",
+      "updateAvailable": "更新あり: {{version}}",
+      "upToDate": "最新です"
+    }
+  },
+  "projects": {
+    "title": "プロジェクト",
+    "subtitle": "開いているプロジェクトウィンドウとカスタムスキャンルートから、mise 設定がツールバージョンを上書きしているプロジェクトです。",
+    "opened": "開いているプロジェクト",
+    "openedHint": "現在開いているすべてのプロジェクトウィンドウが含まれます。",
+    "openedEmpty": "開いているプロジェクトウィンドウはありません。",
+    "empty": "プロジェクト設定が見つかりませんでした。",
+    "emptyHint": "プロジェクトを開くか、スキャンルートを追加してください。",
+    "emptyScanHint": "スキャンルートにプロジェクト設定は見つかりませんでした。設定ファイル名を確認してください。",
+    "loading": "プロジェクトをスキャン中…",
+    "scan": "今すぐスキャン",
+    "table": {
+      "title": "プロジェクトカバレッジ",
+      "project": "プロジェクト",
+      "path": "パス",
+      "tools": "ツール",
+      "declared": "宣言",
+      "overrides": "上書き",
+      "modified": "最終変更",
+      "status": "状態",
+      "expand": "{{project}} のバインディングを表示",
+      "collapse": "{{project}} のバインディングを隠す",
+      "copyPath": "{{project}} のパスをコピー"
+    },
+    "notes": {
+      "overrides": "グローバルバージョンを上書き",
+      "projectOnly": "プロジェクト専用ツール",
+      "none": "mise 設定なし",
+      "consistent": "グローバルバージョンと一致"
+    },
+    "issue": {
+      "notTrusted": "プロジェクトフォルダーが信頼されていません",
+      "unavailable": "ワークスペースのバージョンを読み取れませんでした"
+    },
+    "source": {
+      "opened": "開いているプロジェクトウィンドウ",
+      "scanRoot": "カスタムスキャンルート",
+      "global": "グローバル",
+      "project": "プロジェクト設定",
+      "projectFile": "プロジェクトのバージョンファイル",
+      "inherited": "グローバルから継承",
+      "resolved": "mise により解決"
+    },
+    "scanRoot": {
+      "title": "スキャンルート",
+      "hint": "これらのフォルダーと既に開いているプロジェクトのみがスキャンされます。",
+      "add": "フォルダーを追加",
+      "removeNamed": "{{path}} を削除",
+      "disabled": "無効",
+      "empty": "カスタムスキャンルートはありません。",
+      "limit": "スキャンルートは最大 50 個まで追加できます。",
+      "summary": "{{count}} プロジェクトで {{overrides}} 件の上書き",
+      "toggleAria": "{{path}} を有効または無効にする"
+    },
+    "bindings": {
+      "title": "バージョンバインディング",
+      "tool": "ツール",
+      "projectVersion": "プロジェクトバージョン",
+      "globalVersion": "グローバルバージョン",
+      "source": "ソース",
+      "sourceFile": "ソースファイル",
+      "declaredInProject": "プロジェクトで宣言",
+      "declaredInGlobal": "グローバルで宣言",
+      "overridesGlobal": "グローバルを上書き",
+      "empty": "このプロジェクトはツールを宣言していません。"
+    },
+    "risk": {
+      "title": "このフォルダーを追加しますか？",
+      "body": "{{path}} はファイルシステムのルートです。スキャンに時間がかかり、無関係なディレクトリを多数読み取る可能性があります。",
+      "confirm": "追加する"
+    }
+  },
+  "config": {
+    "title": "設定",
+    "subtitle": "グローバルな mise 設定と選択したプロジェクトの TOML を編集し、書き込む前に差分を表示します。",
+    "document": {
+      "title": "ドキュメント",
+      "global": "グローバル",
+      "project": "プロジェクト",
+      "projectSelect": "プロジェクト",
+      "projectPlaceholder": "プロジェクトを選択",
+      "noProject": "プロジェクトが選択されていません。",
+      "exists": "存在",
+      "missing": "なし",
+      "path": "パス",
+      "content": "内容",
+      "edit": "ドキュメントを編集",
+      "hint": "ファイルはタブを開いたときに読み取られます。外部の変更は監視されません。",
+      "discardTitle": "未保存の変更を破棄しますか？",
+      "discardDescription": "編集内容は設定ファイルに書き込まれません。編集を続けるにはキャンセルを選択してください。"
+    },
+    "discardConfirm": "変更を破棄",
+    "runtime": {
+      "title": "ランタイム設定",
+      "subtitle": "グローバル設定に書き込まれる値です。",
+      "key": "設定項目",
+      "value": "値",
+      "default": "デフォルト",
+      "set": "設定",
+      "notSet": "未設定",
+      "edit": "ランタイム設定を編集",
+      "httpTimeout": "リモート取得タイムアウト",
+      "fetchRemoteVersionsTimeout": "リモートバージョン取得タイムアウト",
+      "httpRetries": "HTTP リトライ回数",
+      "offline": "オフラインモード",
+      "terminalProgress": "ターミナルプログレス"
+    },
+    "proxy": {
+      "title": "プロキシ",
+      "subtitle": "グローバル設定に書き込まれるプロキシ環境変数です。",
+      "key": "変数",
+      "value": "値",
+      "placeholder": "値",
+      "set": "設定",
+      "notSet": "未設定",
+      "edit": "プロキシを編集",
+      "httpProxy": "HTTP プロキシ",
+      "httpsProxy": "HTTPS プロキシ",
+      "allProxy": "全プロトコルプロキシ",
+      "noProxy": "プロキシ除外",
+      "requiresUri": "プロキシ URL を入力してください。"
+    },
+    "aliases": {
+      "title": "Java エイリアス",
+      "subtitle": "[tool_alias.java.versions] のエイリアスです。",
+      "alias": "エイリアス",
+      "target": "対象バージョン",
+      "empty": "Java エイリアスは設定されていません。",
+      "edit": "Java エイリアスを編集",
+      "add": "エイリアスを追加",
+      "remove": "エイリアスを削除",
+      "aliasRequired": "エイリアスを入力してください。",
+      "aliasDuplicate": "このエイリアスは既に存在します。"
+    },
+    "diff": {
+      "title": "変更を確認",
+      "description": "保存するまで何も書き込まれません。",
+      "noChanges": "保存する変更はありません。",
+      "createsFile": "この保存でファイルが作成されます。",
+      "path": "ファイル",
+      "backupPath": "バックアップ",
+      "back": "編集に戻る"
+    },
+    "save": {
+      "confirm": "保存",
+      "saving": "保存中…",
+      "saved": "設定を保存しました。",
+      "savedWithBackup": "設定を保存しました。バックアップは {{path}} に保持されています。",
+      "failed": "設定を保存できませんでした。",
+      "previewFirst": "先に変更をプレビューしてください。"
+    },
+    "create": {
+      "title": "このドキュメントを作成しますか？",
+      "body": "{{path}} はまだ存在しません。保存すると作成されます。",
+      "confirm": "作成して保存"
+    }
+  }
+}

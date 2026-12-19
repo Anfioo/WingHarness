@@ -1,0 +1,332 @@
+{
+  "groupWorkspace": "Workspace",
+  "groupEcosystem": "Ecosistema avanzato",
+  "groupAgents": "Agente",
+  "groupPlugins": "Plugin",
+  "groupServers": "Server",
+  "groupFrp": "FRP",
+  "groupMdEditor": "Markdown",
+  "groupTaskManager": "Gestore attività",
+  "groupOneMail": "Posta",
+  "groupMoin": "Download",
+  "groupMise": "Ambiente",
+  "groupCodeg": "Codeg",
+  "groupOther": "Altro",
+  "labelFields": {
+    "name": "Nome",
+    "scope": "Riepilogo",
+    "notes": "Nota",
+    "nameHint": "Lascia vuoto per mantenere il nome originale. Compila una delle due lingue; l'altra usa quanto inserito.",
+    "textHint": "Lascia vuoto per mantenere il testo originale. Compila una delle due lingue; l'altra usa quanto inserito.",
+    "editTranslation": "Modifica traduzioni",
+    "translationTitle": "Traduzioni",
+    "translationHint": "Ogni riga viene salvata in sidebar.json. Lascia una riga vuota per usare l'altra lingua.",
+    "translationDone": "Fatto"
+  },
+  "routes": {
+    "project": {
+      "navLabel": "Progetti",
+      "title": "Progetti",
+      "scope": "Pagina nella barra laterale + una finestra per progetto",
+      "description": "Apri progetti locali: il selettore elenca i progetti aperti e recenti e ciascun progetto si apre in una finestra dedicata — riaprirlo porta soltanto in primo piano quella esistente. Il suo albero dei file carica un livello alla volta e i file possono essere visualizzati, modificati e riscritti direttamente su disco.",
+      "items": [
+        "Progetti aperti / recenti",
+        "Albero dei file su richiesta",
+        "Editor a schede",
+        "Pannelli trascinabili"
+      ]
+    },
+    "svnWorkspace": {
+      "navLabel": "Copia di lavoro SVN",
+      "title": "Copia di lavoro SVN",
+      "scope": "Pagina nella barra laterale + una finestra per copia di lavoro",
+      "description": "Apri una copia di lavoro SVN locale: filtra lo stato del workspace, committa file o cartelle in modo selettivo, aggiorna, esegui il checkout, visualizza cronologia e diff, esegui il blame riga per riga e conserva shelf locali (compresi i file non tracciati). Questa pagina elenca le copie di lavoro aperte e recenti; ciascuna si apre in una finestra dedicata e riaprirla porta in primo piano quella esistente. Usa direttamente il client svn a riga di comando locale.",
+      "items": [
+        "Apri / checkout di una copia di lavoro",
+        "Stato del workspace e commit parziali",
+        "Cronologia, diff e blame",
+        "Shelf locali"
+      ]
+    },
+    "gitRepo": {
+      "navLabel": "Repository Git",
+      "title": "Repository Git",
+      "scope": "Pagina nella barra laterale + una finestra per repository",
+      "description": "Apri repository Git locali: branch, grafo dei commit, copia di lavoro, diff e risoluzione dei conflitti. Questa pagina elenca i repository aperti e recenti; ciascuno si apre in una finestra dedicata e riaprirlo porta in primo piano quella esistente.",
+      "items": [
+        "Apri / clona un repository",
+        "Branch e grafo dei commit",
+        "Copia di lavoro e diff",
+        "Risoluzione dei conflitti"
+      ]
+    },
+    "apiClient": {
+      "navLabel": "Client API",
+      "title": "Client API",
+      "scope": "Pagina nella barra laterale + una finestra per workspace",
+      "description": "Importa una specifica OpenAPI / Swagger o parti da un workspace vuoto, poi invia richieste REST da tre riquadri: albero delle collezioni, editor delle richieste e visualizzatore delle risposte. Questa pagina elenca i workspace aperti e recenti; ciascuno si apre in una finestra dedicata e riaprirlo porta in primo piano quella esistente.",
+      "items": [
+        "Importa OpenAPI / Swagger",
+        "Albero di collezioni e richieste",
+        "Modifica e invio delle richieste",
+        "Visualizzatore delle risposte"
+      ]
+    },
+    "archive": {
+      "navLabel": "Archivio",
+      "title": "Archivio",
+      "scope": "Archivi locali",
+      "description": "Estrai e comprimi archivi locali: una coda di attività, estrazione annidata, sei formati di compressione e integrazione con il menu contestuale di Esplora file e con Apri con.",
+      "items": [
+        "Coda di estrazione",
+        "Annidamento profondo",
+        "Sei formati di compressione",
+        "Integrazione con Esplora file"
+      ]
+    },
+    "database": {
+      "navLabel": "Database",
+      "title": "Database",
+      "scope": "Pagina nella barra laterale + una finestra per origine dati",
+      "description": "Gestisci le origini dati: SQLite, PostgreSQL, MySQL, SQL Server, ClickHouse e Oracle. Questa pagina elenca e verifica le origini; ciascuna apre una finestra dedicata con console SQL, albero degli oggetti e griglia dei risultati, e riaprirla porta in primo piano quella esistente.",
+      "items": ["Origini dati", "Albero degli oggetti", "Console SQL", "Griglia dei risultati"]
+    },
+    "systools": {
+      "navLabel": "Strumenti di sistema",
+      "title": "Strumenti di sistema",
+      "scope": "Strumenti di sistema Windows / cinque schede",
+      "description": "Riunisce in un'unica pagina le comuni operazioni di pulizia e manutenzione di Windows: residui di disinstallazione, ottimizzazione di sistema, analisi del disco, file duplicati e file grandi. Ogni scheda scansiona in modo indipendente e mantiene il proprio stato mentre cambi scheda; la pagina può anche aprirsi in una finestra dedicata, dove riaprirla porta in primo piano quella esistente.",
+      "items": [
+        "Disinstallazione e residui",
+        "Ottimizzazione di sistema",
+        "Analisi del disco",
+        "File duplicati",
+        "File grandi"
+      ]
+    },
+    "browser": {
+      "navLabel": "Browser",
+      "title": "Browser",
+      "scope": "Strumento / navigazione",
+      "description": "Visita qualsiasi indirizzo e avvia app locali.",
+      "items": ["Schede", "Segnalibri", "App locali"]
+    },
+    "taskManager": {
+      "navLabel": "Gestore attività",
+      "title": "Gestore attività",
+      "scope": "Una pagina nella barra laterale / sei schede",
+      "description": "Esamina processi, CPU, memoria, disco, rete e GPU, gestisci servizi, elementi di avvio e connessioni di rete, riproduci grafici storici e termina processi o cambia la loro priorità.",
+      "items": [
+        "Tre viste dei processi",
+        "Grafici prestazioni",
+        "Servizi",
+        "Elementi di avvio",
+        "Connessioni",
+        "Cronologia e monitoraggio in background"
+      ]
+    },
+    "oneMail": {
+      "navLabel": "Posta",
+      "title": "Posta",
+      "scope": "Pagina nella barra laterale / account + conversazioni + thread",
+      "description": "Una casella di posta raggruppata per corrispondente: la barra degli account cambia account e cartelle, la colonna centrale elenca le conversazioni e il riquadro a destra espande un thread. La posta viene scaricata dal server nella directory dati locale, i corpi vengono caricati quando entrano nel viewport e l'HTML viene sanitizzato con le immagini remote bloccate per impostazione predefinita.",
+      "items": [
+        "Sincronizzazione di account e cartelle",
+        "Conversazioni per corrispondente",
+        "Composizione Markdown e coda di invio",
+        "Ricerca FTS5 e filtri"
+      ]
+    },
+    "mise": {
+      "navLabel": "Ambiente",
+      "title": "Ambiente",
+      "scope": "Runtime mise locale / strumenti / progetti / configurazione",
+      "description": "Esamina il runtime mise locale, gli strumenti e le versioni installate, gli override a livello di progetto e modifica la configurazione globale e di progetto di mise.",
+      "items": [
+        "Versioni degli strumenti e remote",
+        "Scansione degli override di progetto",
+        "TOML globale e di progetto",
+        "Cronologia delle operazioni"
+      ]
+    },
+    "servers": {
+      "navLabel": "Server",
+      "title": "Server",
+      "scope": "Terminale SSH / XFTP a due riquadri",
+      "description": "Gestisci i profili server SSH: l'unica finestra di gestione server apre una scheda per server, con un terminale interattivo e un file manager XFTP a due riquadri in ciascuna. Le credenziali sono conservate nell'archivio crittografato locale e l'elenco mostra solo se esistono; la prima connessione chiede di confermare l'impronta della chiave host.",
+      "items": [
+        "Profili server",
+        "Terminale interattivo",
+        "File locali / remoti a due riquadri",
+        "Coda di trasferimento"
+      ]
+    },
+    "frp": {
+      "navLabel": "Console FRP",
+      "title": "Console FRP",
+      "scope": "Processi frpc / tunnel",
+      "description": "Gestisci profili server frpc, tunnel e runtime: un processo per profilo, genera e convalida frpc.toml e mostra in tempo reale stato della connessione, latenza e log. Indica un binario frpc già presente in locale; nulla viene scaricato.",
+      "items": ["Panoramica", "Server", "Tunnel", "Log", "Runtime"]
+    },
+    "privateRegistry": {
+      "navLabel": "Registry privato",
+      "title": "Registry privato",
+      "scope": "Non disponibile / esempi backend",
+      "description": "Il registry privato non è ancora disponibile; questa pagina contiene solo due esempi di funzionalità del backend Rust e non gestisce repository, autenticazione o indici di pacchetti.",
+      "items": ["Non disponibile", "Esempio di saluto", "Esempio di avanzamento"]
+    },
+    "localTerminal": {
+      "navLabel": "Terminale",
+      "title": "Terminale",
+      "scope": "PTY locale / cmd.exe",
+      "description": "Apri una riga di comando locale (cmd di Windows) all'interno dell'app ed esegui comandi interattivi direttamente.",
+      "items": ["Riga di comando locale", "Input interattivo", "Output in tempo reale"]
+    },
+    "scoop": {
+      "navLabel": "Scoop",
+      "title": "Scoop",
+      "scope": "Gestore di pacchetti locale / Windows",
+      "description": "Installa e usa Scoop: imposta qui le sue cartelle, le variabili SCOOP / SCOOP_GLOBAL e il proxy di download. Dopo l'installazione, controlla versioni, app installate e bucket, cerca e installa nuove app e scegli quali app Scoop compaiono nel menu tray e in quale ordine nella sua scheda. Ogni azione mostra il comando eseguito, il proxy e l'output del terminale.",
+      "items": [
+        "Installazione con un clic",
+        "Cartelle e proxy",
+        "App installate e bucket",
+        "Cerca e installa",
+        "Ordine del menu tray"
+      ]
+    },
+    "clash": {
+      "navLabel": "Motore di regole Clash",
+      "title": "Motore di regole Clash",
+      "scope": "Build Prism / core mihomo",
+      "description": "Usa Prism per compilare una configurazione sorgente e le patch delle regole in ciò che mihomo carica davvero: gestisci le patch .prism.yaml a sinistra, modifica la configurazione sorgente a destra, visualizza l'anteprima o applica per scrivere run/config.yaml e ricarica a caldo un core in esecuzione tramite external-controller. Metti tu stesso il binario del core nella directory dati dell'app.",
+      "items": [
+        "Configurazione sorgente e patch delle regole",
+        "Anteprima e dettaglio dell'esecuzione",
+        "Applica e ricarica a caldo",
+        "Avvio e convalida del core"
+      ]
+    },
+    "plugins": {
+      "navLabel": "Plugin",
+      "title": "Pannello dei plugin",
+      "scope": "Pagine dei plugin / incorporate",
+      "description": "Incorpora nell'app le pagine che i plugin aprono da soli, una scheda per ogni indirizzo ui dichiarato. Un plugin in esecuzione mostra direttamente la sua pagina; uno fermo si avvia solo quando premi Avvia. I plugin inseriti nella barra laterale non compaiono di nuovo qui.",
+      "items": ["Schede dei plugin", "Avvio e arresto manuali", "Aggiorna e finestra autonoma"]
+    },
+    "mcpHub": {
+      "navLabel": "MCP Hub",
+      "title": "MCP Hub",
+      "scope": "Agente / gateway MCP",
+      "description": "Aggrega i server MCP locali/remoti in un unico endpoint con interruttori, log e token unificati.",
+      "items": [
+        "Gestione server",
+        "Interruttori degli strumenti",
+        "Registro delle chiamate",
+        "Token"
+      ]
+    },
+    "ccSwitch": {
+      "navLabel": "CC Switch",
+      "title": "CC Switch",
+      "scope": "Agente / cambio provider",
+      "description": "Gestisci i provider per le CLI di programmazione AI come Claude Code, Codex, Gemini e OpenCode, cambia route con un clic e scrivi i file di configurazione corrispondenti. Gli interruttori delle app e il controllo delle versioni si trovano in Impostazioni - Configurazione app.",
+      "items": ["Gestione provider", "Cambio con un clic", "Scrittura dei file di configurazione"]
+    },
+    "aiConfig": {
+      "navLabel": "Sincronizzazione configurazione AI",
+      "title": "Sincronizzazione configurazione AI",
+      "scope": "Repository asset globale / installa sync",
+      "description": "Raccogli skill, server MCP e agenti locali in un unico repository git: inizializzalo o clonalo, scansiona e normalizza, controlla, poi pubblica nell'ordine metadati-prima-degli-asset e invia con push. Puoi anche installare una selezione nella cartella globale di ciascuno strumento AI e seguire il remoto in modo pianificato.",
+      "items": [
+        "Repository globale ed elenco asset",
+        "Scansione locale e pubblicazione in due fasi",
+        "Report dei controlli",
+        "Selezione di installazione e sincronizzazione pianificata"
+      ]
+    },
+    "claudeChat": {
+      "navLabel": "Chat Claude",
+      "title": "Chat Claude",
+      "scope": "Agente / CLI Claude locale",
+      "description": "Chatta direttamente con la CLI Claude Code installata in locale: i messaggi arrivano in streaming token per token, il contesto viene mantenuto tra i messaggi e la directory di lavoro proviene dal progetto aperto più di recente.",
+      "items": ["Chat in streaming", "Contesto multi-turn", "Scelta del modello"]
+    },
+    "claudeHistory": {
+      "navLabel": "Cronologia Claude",
+      "title": "Cronologia Claude",
+      "scope": "Agente / cronologia sessioni locali",
+      "description": "Leggi le sessioni che Claude Code salva in .claude/projects e sfogliale per progetto: i messaggi si espandono in nodi, le chiamate agli strumenti intermedie possono essere omesse, un'intera sessione può essere clonata e una nuova chat può diramarsi da qualsiasi risposta. Navigazione in sola lettura; non avvia una conversazione.",
+      "items": ["Sfoglia per progetto", "Vista a nodi", "Clona sessione", "Deriva da una risposta"]
+    },
+    "claudeWorkflow": {
+      "navLabel": "Workflow Claude",
+      "title": "Workflow Claude",
+      "scope": "Agente / relazioni di fork tra sessioni",
+      "description": "Disegna un grafo di relazioni per una conversazione e quelle da essa derivate: la colonna a sinistra elenca i progetti con sessioni derivate e l'area di disegno mostra ogni turno come nodo (il tuo prompt e l'ultima risposta di Claude in quel turno). I branch condividono i nodi prima del punto di fork; i cloni formano una propria linea e i branch sotto un clone pendono da quella linea. Qui vengono disegnate solo le relazioni, memorizzate nella directory dati; i messaggi provengono ancora dai file di sessione locali.",
+      "items": [
+        "Scegli una sessione per progetto",
+        "Navigazione nell'area di disegno",
+        "Unione dei fork",
+        "Clone come linea propria"
+      ]
+    },
+    "notes": {
+      "navLabel": "Note",
+      "title": "Note",
+      "scope": "Note Markdown locali",
+      "description": "Conserva ogni riunione, attività o idea come file Markdown, con un'esperienza di modifica completa di albero dei file, editor a schede e pannelli trascinabili, scritti direttamente nella cartella delle note della directory dati.",
+      "items": ["Albero dei file", "Editor a schede", "Pannelli trascinabili"]
+    },
+    "filePreview": {
+      "navLabel": "Anteprima file",
+      "title": "Anteprima file",
+      "scope": "Progetto selezionato / anteprima in sola lettura",
+      "description": "Anteprima in sola lettura dei file nel progetto selezionato: Word, Excel, PowerPoint, PDF, immagini, archivi, audio/video e comuni formati di testo vengono analizzati qui, l'albero dei file a sinistra si espande su richiesta e il contenuto non viene mai riscritto su disco. Scegli il progetto in cima alla pagina.",
+      "items": ["Albero dei file su richiesta", "Office / PDF / immagini", "Archivi e audio/video"]
+    },
+    "mdEditor": {
+      "navLabel": "Editor Markdown",
+      "title": "Editor Markdown",
+      "scope": "Documento / anteprima / esportazione",
+      "description": "Apri e modifica documenti Markdown locali: schede, una struttura con livelli filtrabili, viste lettura / sorgente / divisa ed esportazione in HTML, immagini lunghe e PDF. I documenti restano dove sono; impostazioni, file recenti e sessioni risiedono nella cartella md-editor della directory dati.",
+      "items": ["Schede", "Struttura", "Lettura", "Sorgente", "Vista divisa", "Esporta"]
+    },
+    "moin": {
+      "navLabel": "Download",
+      "title": "Download",
+      "scope": "Download HTTP/HTTPS / coda / categorie",
+      "description": "Gestisci code di download HTTP/HTTPS, avanzamento e impostazioni di download.",
+      "items": [
+        "Download segmentati a più connessioni",
+        "Coda e ripresa",
+        "Regole delle categorie",
+        "Estensione del browser"
+      ]
+    },
+    "codeg": {
+      "navLabel": "Codeg",
+      "title": "Codeg",
+      "scope": "Codeg incorporato / installato",
+      "description": "Incorpora Codeg nell'app come finestra autonoma: l'app avvia e ospita il server e la pagina è una webview nativa, non un iframe. codeg-server e il suo sito statico vengono scaricati dalle release di Codeg, verificati con sha256 e scompattati in codeg-server nella directory dati; Impostazioni - Codeg può controllare gli aggiornamenti. Navigare all'interno di Codeg (ad esempio alle sue impostazioni) aggiunge una scheda e cliccando indietro si torna a quella route. Esiste sempre e solo una webview per lo stesso Codeg. Aspetto, preset di colore e lingua seguono questa app in un solo verso.",
+      "items": [
+        "Scarica e aggiorna codeg-server",
+        "Avvio automatico del server",
+        "Route → scheda",
+        "Aspetto e lingua al seguito"
+      ]
+    },
+    "codegDev": {
+      "navLabel": "Codeg dev",
+      "title": "Codeg (dev)",
+      "scope": "Codeg incorporato / sviluppo",
+      "description": "La stessa pagina Codeg esegue un codeg-server compilato da te e un sito statico da next-export da un checkout locale di Codeg: modificare il codice di Codeg non richiede una release, basta riavviare il server. I percorsi di repository, esportazione statica ed eseguibile si configurano in Impostazioni - Codeg (dev); porta e directory dati sono condivise con la build installata. Le build pacchettizzate non hanno né questa pagina né la relativa sezione delle impostazioni.",
+      "items": [
+        "Indica un checkout locale",
+        "codeg-server compilato da te",
+        "Route → scheda",
+        "Solo build di sviluppo"
+      ]
+    }
+  }
+}

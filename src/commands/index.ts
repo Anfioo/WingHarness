@@ -244,7 +244,6 @@ export type {
   SidebarGroup,
   SidebarItem,
   SidebarLeafItem,
-  SidebarLocalizedText,
   SidebarParentItem,
   SidebarPluginItem,
   SidebarRouteItem,

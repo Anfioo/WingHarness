@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import en from "@/i18n/locales/en.json";
-import zh from "@/i18n/locales/zh.json";
+import enNav from "@/i18n/locales/en/sidebar-nav.json";
+import zhNav from "@/i18n/locales/zh-CN/sidebar-nav.json";
+import jaNav from "@/i18n/locales/ja/sidebar-nav.json";
 import { appRoutes, getAppRouteByPath, localizeRoute } from "./app-routes";
 
 vi.mock("./dev-flag", () => ({ DEV_BUILD: false }));
@@ -16,12 +17,23 @@ describe("built-in navigation defaults", () => {
     const route = getAppRouteByPath("/plugins");
     const original = { ...route };
     const english = localizeRoute(route, "en");
-    const chinese = localizeRoute(route, "zh");
-    expect(english.navLabel).toBe(en.sidebarNav.routes.plugins.navLabel);
-    expect(english.description).toBe(en.sidebarNav.routes.plugins.description);
-    expect(chinese.title).toBe(zh.sidebarNav.routes.plugins.title);
-    expect(chinese.scope).toBe(zh.sidebarNav.routes.plugins.scope);
+    const chinese = localizeRoute(route, "zh-CN");
+    const japanese = localizeRoute(route, "ja");
+    expect(english.navLabel).toBe(enNav.routes.plugins.navLabel);
+    expect(english.description).toBe(enNav.routes.plugins.description);
+    expect(chinese.title).toBe(zhNav.routes.plugins.title);
+    expect(chinese.scope).toBe(zhNav.routes.plugins.scope);
+    expect(japanese.navLabel).toBe(jaNav.routes.plugins.navLabel);
     expect(route).toEqual(original);
     expect(english.path).toBe(route.path);
+  });
+
+  it("maps legacy and regional language tags onto shipped languages", () => {
+    expect(localizeRoute(getAppRouteByPath("/plugins"), "zh").title).toBe(
+      zhNav.routes.plugins.title
+    );
+    expect(localizeRoute(getAppRouteByPath("/plugins"), "ja-JP").navLabel).toBe(
+      jaNav.routes.plugins.navLabel
+    );
   });
 });

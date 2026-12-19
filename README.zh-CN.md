@@ -25,7 +25,7 @@
 - **浅色 / 深色 / 跟随系统主题，以及字体预设** —— 预设自带字体，首次使用时下载并缓存到本地
 - **系统托盘** —— 图标、随主题的右键菜单（带 Clash、FRP 两个二级面板，以及启动 Scoop 应用的二级菜单），以及一个弹出窗口
 - **全局快捷键** —— 注册到操作系统，可运行时修改，重启后保留
-- **国际化** —— i18next，中英两种语言共用一套键，没有漏译
+- **国际化** —— i18next，支持十二种语言（简体/繁体中文、英语、日语、韩语、法语、德语、西班牙语、俄语、阿拉伯语、葡萄牙语、意大利语），按需加载、英文兜底，共用一套键，没有漏译
 - **本地终端** —— 真正的伪终端（`portable-pty`），渲染在 webview 里
 - **笔记** —— 存放在数据目录下的 Markdown 库，用内置的 codelet 编辑器编辑
 - **项目文件浏览器** —— 按需逐层返回的目录树，被限制在单一根目录内
@@ -118,8 +118,8 @@ pnpm check          # prettier --check、eslint、tsc、vite build
 
 1. 新建 `src/pages/<name>/index.tsx`，内容用 `<AppShell>` 包住
 2. 在 `src/main.tsx` 的 `pageMap` 里加一条
-3. 在 `src/lib/app-routes.ts` 的 `appRoutes` 里加一行（id、path、icon），并在两种
-   语言的 `sidebarNav.routes.<id>` 下填写标题等文案
+3. 在 `src/lib/app-routes.ts` 的 `appRoutes` 里加一行（id、path、icon），并在每种
+   语言的 `sidebar-nav.json` 的 `sidebarNav.routes.<id>` 下填写标题等文案
 
 ### 新增 Tauri 命令
 

@@ -1,0 +1,186 @@
+{
+  "title": "محرر Markdown",
+  "empty": {
+    "title": "لا يوجد مستند مفتوح",
+    "description": "افتح ملف Markdown، أو ابدأ مستندًا فارغًا جديدًا.",
+    "open": "فتح ملف",
+    "new": "مستند جديد",
+    "recent": "فُتحت مؤخرًا",
+    "recentEmpty": "لا توجد ملفات حديثة",
+    "recentFailed": "تعذّر تحميل الملفات الحديثة.",
+    "retry": "إعادة المحاولة"
+  },
+  "tab": {
+    "untitled": "بلا عنوان",
+    "close": "إغلاق",
+    "closeNamed": "إغلاق {{name}}",
+    "listLabel": "المستندات المفتوحة",
+    "unsavedSuffix": " (غير محفوظ)",
+    "closeOthers": "إغلاق الأخرى",
+    "closeAll": "إغلاق الكل",
+    "unsavedTitle": "تغييرات غير محفوظة"
+  },
+  "recent": {
+    "missing": "مفقود",
+    "showPath": "إظهار المسار الكامل لـ {{name}}"
+  },
+  "dialog": {
+    "save": "حفظ",
+    "discard": "تجاهل",
+    "cancel": "إلغاء",
+    "saveAs": "حفظ باسم…",
+    "overwrite": "استبدال",
+    "unsavedDescription": "تحتوي \"{{name}}\" على تغييرات غير محفوظة.",
+    "conflictDescription": "تغيّرت \"{{name}}\" بواسطة برنامج آخر منذ فتحها. لا تزال تغييراتك المحلية في المحرر. احفظها في ملف جديد، أو استبدل الملف على القرص."
+  },
+  "view": {
+    "read": "قراءة",
+    "source": "المصدر",
+    "split": "منقسم",
+    "outline": "المخطط"
+  },
+  "toolbar": {
+    "bold": "عريض",
+    "italic": "مائل",
+    "strike": "يتوسطه خط",
+    "code": "شيفرة مضمّنة",
+    "heading": "عنوان",
+    "paragraph": "فقرة",
+    "quote": "اقتباس",
+    "ul": "قائمة نقطية",
+    "ol": "قائمة مرقّمة",
+    "task": "قائمة مهام",
+    "codeBlock": "كتلة شيفرة",
+    "table": "جدول",
+    "hr": "فاصل",
+    "link": "رابط",
+    "image": "صورة",
+    "inlineMath": "صيغة مضمّنة",
+    "blockMath": "صيغة عرض",
+    "mermaid": "مخطط"
+  },
+  "context": {
+    "undo": "تراجع",
+    "redo": "إعادة",
+    "cut": "قص",
+    "copy": "نسخ",
+    "paste": "لصق",
+    "selectAll": "تحديد الكل",
+    "find": "بحث",
+    "format": "تنسيق",
+    "list": "قائمة",
+    "insert": "إدراج",
+    "copyAsHtml": "نسخ بصيغة HTML"
+  },
+  "find": {
+    "placeholder": "البحث في المستند",
+    "replacePlaceholder": "استبدال بـ",
+    "noResults": "لا نتائج",
+    "invalid": "نمط غير صالح",
+    "caseSensitive": "مطابقة حالة الأحرف",
+    "wholeWord": "كلمة كاملة",
+    "regexp": "تعبير نمطي",
+    "previous": "التطابق السابق",
+    "next": "التطابق التالي",
+    "close": "إغلاق",
+    "replace": "استبدال",
+    "replaceAll": "استبدال الكل"
+  },
+  "status": {
+    "line": "سطر {{line}}",
+    "column": "عمود {{column}}",
+    "words": "{{count}} كلمة",
+    "encoding": "الترميز",
+    "eol": "نهايات الأسطر",
+    "details": "تفاصيل المستند",
+    "saved": "محفوظ",
+    "unsaved": "تغييرات غير محفوظة",
+    "saving": "جارٍ الحفظ…"
+  },
+  "outline": {
+    "title": "المخطط",
+    "empty": "هذا المستند ليس فيه عناوين بعد.",
+    "filterLevel": "إظهار المستويات",
+    "show": "إظهار المخطط",
+    "hide": "إخفاء المخطط"
+  },
+  "export": {
+    "title": "تصدير",
+    "fileName": "اسم الملف",
+    "html": "تصدير HTML",
+    "image": "تصدير صورة طويلة",
+    "pdf": "تصدير PDF",
+    "exporting": "جارٍ التصدير…",
+    "success": "صُدِّر إلى {{path}}",
+    "failed": "فشل التصدير: {{message}}",
+    "scaleReduced": "المستند طويل، لذا تم تصغيره إلى {{scale}}×.",
+    "imageTooLarge": "المستند طويل جدًا لصورة واحدة؛ صدّره بصيغة HTML بدلًا من ذلك.",
+    "imageRenderFailed": "تعذّر عرض الصورة الطويلة؛ صدّر المستند بصيغة HTML بدلًا من ذلك.",
+    "pdfFallback": "اختر \"حفظ كـ PDF\" في مربع حوار الطباعة.",
+    "includeStyles": "تضمين الأنماط",
+    "includeTitle": "تضمين العنوان",
+    "pageSize": "حجم الصفحة",
+    "margins": "الهوامش"
+  },
+  "preview": {
+    "tooLarge": "المستند كبير جدًا، لذا المعاينة متوقفة مؤقتًا.",
+    "empty": "لا شيء لمعاينته بعد.",
+    "imageMissing": "الصورة غير موجودة: {{src}}",
+    "linkUnsupported": "يمكن فتح روابط http / https فقط في المتصفح.",
+    "diagramError": "تعذّر عرض المخطط: {{message}}",
+    "diagramTooLarge": "هذا المخطط كبير جدًا للعرض.",
+    "diagramTooMany": "مخططات كثيرة جدًا؛ تُعرض البقية كشيفرة."
+  },
+  "settings": {
+    "title": "Markdown",
+    "loadFailed": "تعذّر تحميل الإعدادات.",
+    "saveFailed": "تعذّر حفظ الإعدادات.",
+    "retry": "إعادة المحاولة",
+    "pending": "هذه الإعدادات قيد البناء بعد.",
+    "appearance": {
+      "title": "المظهر",
+      "fontFamily": "خط النص",
+      "fontFamilyHint": "خط نص المحرر والمعاينة.",
+      "fontFamilyDefault": "افتراضي التطبيق",
+      "fontPreview": "The quick brown fox jumps over the lazy dog.",
+      "fontSize": "حجم الخط",
+      "lineHeight": "ارتفاع السطر",
+      "contentWidth": "عرض المحتوى",
+      "codeFontFamily": "خط الشيفرة",
+      "codeFontFamilyHint": "خط كتل الشيفرة والشيفرة المضمّنة.",
+      "codeFontFamilyDefault": "افتراضي التطبيق"
+    },
+    "behavior": {
+      "title": "التحرير",
+      "lineWrap": "التفاف الأسطر",
+      "lineNumbers": "إظهار أرقام الأسطر",
+      "tabSize": "عرض الجدولة",
+      "autoSave": "الحفظ التلقائي",
+      "autoSaveInterval": "فاصل الحفظ التلقائي (ثوانٍ)"
+    },
+    "view": {
+      "title": "العرض",
+      "defaultMode": "العرض الافتراضي",
+      "splitRatio": "نسبة الانقسام",
+      "outlineVisible": "إظهار المخطط",
+      "outlineWidth": "عرض المخطط"
+    },
+    "export": {
+      "title": "التصدير",
+      "includeStyles": "أنماط مضمّنة في HTML",
+      "includeTitle": "تضمين العنوان في HTML",
+      "imageScale": "مقياس الصورة الطويلة",
+      "includeOutline": "تضمين المخطط في الصورة الطويلة",
+      "pdfPage": "حجم صفحة PDF",
+      "pdfMargin": "هامش PDF (مم)"
+    }
+  },
+  "error": {
+    "notFound": "الملف غير موجود: {{path}}",
+    "notUtf8": "الملف ليس UTF-8 صالحًا ولا GB18030 صالحًا.",
+    "binary": "هذا ملف ثنائي؛ لا يمكن فتحه بصيغة Markdown.",
+    "conflictExternalChange": "تغيّر الملف على القرص بعد فتحه. راجعه قبل الحفظ.",
+    "unsupported": "هذه العملية غير مدعومة هنا.",
+    "permissionDenied": "لا يمكن الوصول إلى الملف بسبب الأذونات."
+  }
+}

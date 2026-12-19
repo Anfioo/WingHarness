@@ -1,0 +1,186 @@
+{
+  "title": "Markdown エディター",
+  "empty": {
+    "title": "開いているドキュメントはありません",
+    "description": "Markdown ファイルを開くか、新しい空のドキュメントを開始します。",
+    "open": "ファイルを開く",
+    "new": "新しいドキュメント",
+    "recent": "最近開いたもの",
+    "recentEmpty": "最近のファイルはありません",
+    "recentFailed": "最近のファイルを読み込めませんでした。",
+    "retry": "再試行"
+  },
+  "tab": {
+    "untitled": "無題",
+    "close": "閉じる",
+    "closeNamed": "{{name}} を閉じる",
+    "listLabel": "開いているドキュメント",
+    "unsavedSuffix": "（未保存）",
+    "closeOthers": "他のタブを閉じる",
+    "closeAll": "すべて閉じる",
+    "unsavedTitle": "未保存の変更"
+  },
+  "recent": {
+    "missing": "見つかりません",
+    "showPath": "{{name}} のフルパスを表示"
+  },
+  "dialog": {
+    "save": "保存",
+    "discard": "破棄",
+    "cancel": "キャンセル",
+    "saveAs": "名前を付けて保存…",
+    "overwrite": "上書き",
+    "unsavedDescription": "「{{name}}」に未保存の変更があります。",
+    "conflictDescription": "「{{name}}」は開いた後に別のプログラムによって変更されました。ローカルの変更はエディターに残っています。新しいファイルとして保存するか、ディスク上のファイルを上書きしてください。"
+  },
+  "view": {
+    "read": "閲覧",
+    "source": "ソース",
+    "split": "分割",
+    "outline": "アウトライン"
+  },
+  "toolbar": {
+    "bold": "太字",
+    "italic": "斜体",
+    "strike": "取り消し線",
+    "code": "インラインコード",
+    "heading": "見出し",
+    "paragraph": "段落",
+    "quote": "引用",
+    "ul": "箇条書き",
+    "ol": "番号付きリスト",
+    "task": "タスクリスト",
+    "codeBlock": "コードブロック",
+    "table": "表",
+    "hr": "区切り線",
+    "link": "リンク",
+    "image": "画像",
+    "inlineMath": "インライン数式",
+    "blockMath": "ブロック数式",
+    "mermaid": "図"
+  },
+  "context": {
+    "undo": "元に戻す",
+    "redo": "やり直す",
+    "cut": "切り取り",
+    "copy": "コピー",
+    "paste": "貼り付け",
+    "selectAll": "すべて選択",
+    "find": "検索",
+    "format": "書式",
+    "list": "リスト",
+    "insert": "挿入",
+    "copyAsHtml": "HTML としてコピー"
+  },
+  "find": {
+    "placeholder": "ドキュメント内を検索",
+    "replacePlaceholder": "置換後の文字列",
+    "noResults": "結果なし",
+    "invalid": "無効なパターン",
+    "caseSensitive": "大文字と小文字を区別",
+    "wholeWord": "単語単位",
+    "regexp": "正規表現",
+    "previous": "前の一致",
+    "next": "次の一致",
+    "close": "閉じる",
+    "replace": "置換",
+    "replaceAll": "すべて置換"
+  },
+  "status": {
+    "line": "行 {{line}}",
+    "column": "列 {{column}}",
+    "words": "{{count}} 語",
+    "encoding": "エンコーディング",
+    "eol": "改行コード",
+    "details": "ドキュメントの詳細",
+    "saved": "保存済み",
+    "unsaved": "未保存の変更",
+    "saving": "保存中…"
+  },
+  "outline": {
+    "title": "アウトライン",
+    "empty": "このドキュメントにはまだ見出しがありません。",
+    "filterLevel": "表示レベル",
+    "show": "アウトラインを表示",
+    "hide": "アウトラインを隠す"
+  },
+  "export": {
+    "title": "エクスポート",
+    "fileName": "ファイル名",
+    "html": "HTML をエクスポート",
+    "image": "長い画像をエクスポート",
+    "pdf": "PDF をエクスポート",
+    "exporting": "エクスポート中…",
+    "success": "{{path}} にエクスポートしました",
+    "failed": "エクスポートに失敗しました: {{message}}",
+    "scaleReduced": "ドキュメントが長いため {{scale}} 倍に縮小しました。",
+    "imageTooLarge": "ドキュメントが長すぎて 1 枚の画像に収まりません。代わりに HTML としてエクスポートしてください。",
+    "imageRenderFailed": "長い画像をレンダリングできませんでした。代わりにドキュメントを HTML としてエクスポートしてください。",
+    "pdfFallback": "印刷ダイアログで「PDF として保存」を選択してください。",
+    "includeStyles": "スタイルを含める",
+    "includeTitle": "タイトルを含める",
+    "pageSize": "ページサイズ",
+    "margins": "余白"
+  },
+  "preview": {
+    "tooLarge": "ドキュメントが大きすぎるため、プレビューを一時停止しています。",
+    "empty": "まだプレビューする内容はありません。",
+    "imageMissing": "画像が見つかりません: {{src}}",
+    "linkUnsupported": "ブラウザーで開けるのは http / https リンクのみです。",
+    "diagramError": "図をレンダリングできませんでした: {{message}}",
+    "diagramTooLarge": "この図は大きすぎてレンダリングできません。",
+    "diagramTooMany": "図が多すぎます。残りはコードとして表示されます。"
+  },
+  "settings": {
+    "title": "Markdown",
+    "loadFailed": "設定を読み込めませんでした。",
+    "saveFailed": "設定を保存できませんでした。",
+    "retry": "再試行",
+    "pending": "これらの設定はまだ準備中です。",
+    "appearance": {
+      "title": "外観",
+      "fontFamily": "本文フォント",
+      "fontFamilyHint": "エディターとプレビューの本文用フォント。",
+      "fontFamilyDefault": "アプリのデフォルト",
+      "fontPreview": "いろはにほへとちりぬるを わかよたれそつねならむ",
+      "fontSize": "フォントサイズ",
+      "lineHeight": "行の高さ",
+      "contentWidth": "コンテンツ幅",
+      "codeFontFamily": "コードフォント",
+      "codeFontFamilyHint": "コードブロックとインラインコード用のフォント。",
+      "codeFontFamilyDefault": "アプリのデフォルト"
+    },
+    "behavior": {
+      "title": "編集",
+      "lineWrap": "行を折り返す",
+      "lineNumbers": "行番号を表示",
+      "tabSize": "タブ幅",
+      "autoSave": "自動保存",
+      "autoSaveInterval": "自動保存の間隔（秒）"
+    },
+    "view": {
+      "title": "表示",
+      "defaultMode": "デフォルトの表示",
+      "splitRatio": "分割比率",
+      "outlineVisible": "アウトラインを表示",
+      "outlineWidth": "アウトラインの幅"
+    },
+    "export": {
+      "title": "エクスポート",
+      "includeStyles": "HTML にスタイルをインライン化",
+      "includeTitle": "HTML にタイトルを含める",
+      "imageScale": "長い画像の倍率",
+      "includeOutline": "長い画像にアウトラインを含める",
+      "pdfPage": "PDF ページサイズ",
+      "pdfMargin": "PDF 余白（mm）"
+    }
+  },
+  "error": {
+    "notFound": "ファイルが見つかりません: {{path}}",
+    "notUtf8": "このファイルは有効な UTF-8 でも有効な GB18030 でもありません。",
+    "binary": "これはバイナリファイルのため、Markdown として開けません。",
+    "conflictExternalChange": "このファイルは開いた後にディスク上で変更されました。保存する前に確認してください。",
+    "unsupported": "この操作はここではサポートされていません。",
+    "permissionDenied": "権限のためファイルにアクセスできません。"
+  }
+}

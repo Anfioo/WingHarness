@@ -9,52 +9,48 @@ import {
   type ResolvedLeaf,
 } from "./sidebar-config";
 
-const routeItem = (label: SidebarLeafItem["label"], labelI18n?: SidebarLeafItem["labelI18n"]) => ({
-  kind: "route" as const,
+const routeItem = (label?: SidebarLeafItem["label"]): SidebarLeafItem => ({
+  kind: "route",
   id: "route:notes",
   route: "notes",
   label,
-  labelI18n,
 });
 
 function configWith(item: SidebarLeafItem): SidebarConfig {
   return {
-    version: 1,
-    groups: [{ id: "group:agents", name: "Agent", items: [item] }],
+    version: 2,
+    groups: [{ id: "group:agents", name: { en: "Agent", "zh-CN": "Agent" }, items: [item] }],
   };
 }
 
 describe("sidebar localization", () => {
-  it("returns the requested language and falls back to the other one", () => {
-    expect(localizedText({ zh: "中文", en: "English" }, "zh")).toBe("中文");
-    expect(localizedText({ zh: "中文", en: "English" }, "en")).toBe("English");
-    expect(localizedText({ zh: "中文" }, "en")).toBe("中文");
-    expect(localizedText({ en: "English" }, "zh")).toBe("English");
-    expect(localizedText("旧名称", "en")).toBe("旧名称");
-    expect(localizedText({ zh: "   " }, "zh")).toBeNull();
+  it("returns the requested language, falling back to English and then any filled entry", () => {
+    expect(localizedText({ "zh-CN": "中文", en: "English" }, "zh-CN")).toBe("中文");
+    expect(localizedText({ "zh-CN": "中文", en: "English" }, "en")).toBe("English");
+    expect(localizedText({ "zh-CN": "中文", en: "English" }, "ja")).toBe("English");
+    expect(localizedText({ en: "English" }, "zh-CN")).toBe("English");
+    expect(localizedText({ ja: "メモ" }, "fr")).toBe("メモ");
+    expect(localizedText({ "zh-CN": "   " }, "zh-CN")).toBeNull();
   });
 
   it("shows built-in names and group names in the selected language", () => {
     const config = buildDefaultConfig(appRoutes);
-    const english = resolveSidebar(
-      config,
-      appRoutes.map((route) => localizeRoute(route, "en")),
-      [],
-      undefined,
-      [],
-      "en"
-    );
-    const chinese = resolveSidebar(
-      config,
-      appRoutes.map((route) => localizeRoute(route, "zh")),
-      [],
-      undefined,
-      [],
-      "zh"
-    );
+    const resolve = (language: string) =>
+      resolveSidebar(
+        config,
+        appRoutes.map((route) => localizeRoute(route, language)),
+        [],
+        undefined,
+        [],
+        language
+      );
+    const english = resolve("en");
+    const chinese = resolve("zh-CN");
+    const japanese = resolve("ja");
 
     expect(english[0].name).toBe("Workspace");
     expect(chinese[0].name).toBe("工作台");
+    expect(japanese[0].name).toBeTruthy();
     const leaves = (groups: ReturnType<typeof resolveSidebar>): ResolvedLeaf[] =>
       groups
         .flatMap((group) => group.items)
@@ -65,20 +61,20 @@ describe("sidebar localization", () => {
     expect(chineseNotes?.label).toBe("笔记");
   });
 
-  it("seeds built-in translations into the layout, including second-level entries", () => {
+  it("seeds built-in translations for every language, including second-level entries", () => {
     const config: SidebarConfig = {
-      version: 1,
+      version: 2,
       groups: [
         {
           id: "group:workspace",
-          name: "工作台",
+          name: {},
           items: [
             {
               kind: "parent",
               id: "parent:1",
-              name: "父级",
+              name: { "zh-CN": "父级" },
               defaultChild: "route:notes",
-              children: [routeItem(null)],
+              children: [routeItem()],
             },
           ],
         },
@@ -86,53 +82,59 @@ describe("sidebar localization", () => {
     };
 
     const seeded = ensureLocalizedDefaults(config);
-    expect(seeded.groups[0].nameI18n).toEqual({ zh: "工作台", en: "Workspace" });
+    expect(seeded.groups[0].name["zh-CN"]).toBe("工作台");
+    expect(seeded.groups[0].name.en).toBe("Workspace");
+    expect(seeded.groups[0].name.ja).toBeTruthy();
     const parent = seeded.groups[0].items[0];
     expect(parent.kind).toBe("parent");
     if (parent.kind !== "parent") return;
+    expect(parent.name).toEqual({ "zh-CN": "父级" });
     const child = parent.children[0];
-    expect(child.labelI18n).toEqual({ zh: "笔记", en: "Notes" });
-    expect(child.kind === "route" && child.scopeI18n?.en).toBeTruthy();
-    expect(child.kind === "route" && child.notesI18n?.en).toBeTruthy();
+    expect(child.kind).toBe("route");
+    if (child.kind !== "route") return;
+    expect(child.label?.["zh-CN"]).toBe("笔记");
+    expect(child.label?.en).toBe("Notes");
+    expect(child.label?.ja).toBeTruthy();
+    expect(child.scope?.en).toBeTruthy();
+    expect(child.notes?.en).toBeTruthy();
 
-    // A custom label is never overwritten by a built-in one.
-    const custom = configWith(routeItem(null, { zh: "我的笔记" }));
-    expect(ensureLocalizedDefaults(custom).groups[0].items[0].kind === "route").toBe(true);
-    const customItem = ensureLocalizedDefaults(custom).groups[0].items[0];
-    expect(customItem.kind === "route" && customItem.labelI18n).toEqual({ zh: "我的笔记" });
+    // A custom value wins; only the missing languages are filled.
+    const custom = ensureLocalizedDefaults(configWith(routeItem({ "zh-CN": "我的笔记" })));
+    const customItem = custom.groups[0].items[0];
+    expect(customItem.kind === "route" && customItem.label?.["zh-CN"]).toBe("我的笔记");
+    expect(customItem.kind === "route" && customItem.label?.en).toBe("Notes");
   });
 
-  it("renders custom labels per language and keeps legacy labels", () => {
+  it("renders custom labels per language", () => {
     const localized = resolveSidebar(
-      configWith(routeItem(null, { zh: "中文名", en: "English name" })),
+      configWith(routeItem({ "zh-CN": "中文名", en: "English name" })),
       appRoutes.map((route) => localizeRoute(route, "en")),
       [],
       undefined,
       [],
       "en"
     );
-    const fallback = resolveSidebar(
-      configWith(routeItem("旧名称")),
-      appRoutes.map((route) => localizeRoute(route, "en")),
+    const chinese = resolveSidebar(
+      configWith(routeItem({ "zh-CN": "中文名", en: "English name" })),
+      appRoutes.map((route) => localizeRoute(route, "zh-CN")),
       [],
       undefined,
       [],
-      "en"
+      "zh-CN"
     );
-    const empty = configWith(routeItem(null, { en: "English only" }));
     const otherLanguage = resolveSidebar(
-      empty,
-      appRoutes.map((route) => localizeRoute(route, "zh")),
+      configWith(routeItem({ en: "English only" })),
+      appRoutes.map((route) => localizeRoute(route, "ja")),
       [],
       undefined,
       [],
-      "zh"
+      "ja"
     );
 
     expect(localized[0].items[0].kind === "route" && localized[0].items[0].label).toBe(
       "English name"
     );
-    expect(fallback[0].items[0].kind === "route" && fallback[0].items[0].label).toBe("旧名称");
+    expect(chinese[0].items[0].kind === "route" && chinese[0].items[0].label).toBe("中文名");
     expect(otherLanguage[0].items[0].kind === "route" && otherLanguage[0].items[0].label).toBe(
       "English only"
     );

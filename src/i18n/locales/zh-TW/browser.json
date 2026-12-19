@@ -1,0 +1,123 @@
+{
+  "title": "瀏覽器",
+  "common": {
+    "retry": "重試",
+    "loading": "載入中…"
+  },
+  "subtitle": "瀏覽任何位址並啟動本機應用程式。",
+  "views": {
+    "web": "網頁",
+    "apps": "應用程式"
+  },
+  "tabs": {
+    "new": "新分頁",
+    "closeNamed": "關閉 {{title}}",
+    "untitled": "新分頁"
+  },
+  "address": {
+    "label": "位址",
+    "placeholder": "輸入位址",
+    "back": "上一頁",
+    "forward": "下一頁",
+    "reload": "重新載入",
+    "devtools": "開啟開發人員工具",
+    "openExternal": "在系統瀏覽器中開啟",
+    "invalid": "無法開啟該位址。"
+  },
+  "blank": {
+    "title": "開始瀏覽",
+    "hint": "在上方輸入位址，或選擇下方的書籤。",
+    "addBookmark": "新增書籤",
+    "loading": "正在載入書籤…"
+  },
+  "bookmark": {
+    "title": "書籤",
+    "url": "位址",
+    "label": "名稱",
+    "save": "儲存",
+    "cancel": "取消",
+    "added": "已新增書籤",
+    "updated": "已更新書籤",
+    "urlRequired": "請輸入位址。"
+  },
+  "apps": {
+    "add": "新增應用程式",
+    "search": "搜尋應用程式",
+    "empty": "尚無本機應用程式。",
+    "loading": "正在載入應用程式…",
+    "missingBadge": "缺少",
+    "missingSummary": "{{count}} 個應用程式的路徑不存在。",
+    "noResults": "沒有符合搜尋的應用程式。",
+    "clearSearch": "清除搜尋",
+    "label": "名稱",
+    "labelRequired": "請輸入名稱。",
+    "path": "路徑",
+    "pathInvalid": "請選擇 .exe 或 .lnk 檔案。",
+    "args": "引數",
+    "workdir": "工作目錄",
+    "choose": "選擇檔案",
+    "chooseFolder": "選擇資料夾",
+    "launch": "開啟",
+    "edit": "編輯",
+    "delete": "刪除應用程式",
+    "deleteConfirm": "要從清單移除「{{label}}」嗎？"
+  },
+  "credentials": {
+    "title": "儲存的密碼",
+    "locked": "解除鎖定保險庫以使用儲存的密碼。",
+    "unlock": "解鎖",
+    "notInitialized": "保險庫尚未設定。",
+    "openVault": "開啟保險庫",
+    "empty": "此網站沒有儲存的帳戶。",
+    "add": "儲存帳戶",
+    "manage": "在保險庫中管理",
+    "insecure": "此頁面未透過 HTTPS 提供。在此填寫會以明文傳送密碼。",
+    "fill": "填寫",
+    "filling": "正在填寫…",
+    "fillRequested": "已要求填寫。",
+    "edit": "編輯",
+    "delete": "刪除",
+    "editNamed": "編輯 {{name}}",
+    "deleteNamed": "刪除 {{name}}",
+    "deleteConfirm": "要從保險庫刪除「{{label}}」嗎？",
+    "username": "使用者名稱",
+    "usernameUnset": "未設定使用者名稱",
+    "usernamePlaceholder": "name@example.com",
+    "password": "密碼",
+    "passwordRequired": "請輸入密碼。",
+    "showPassword": "顯示密碼",
+    "hidePassword": "隱藏密碼",
+    "passwordKeep": "留空以保留目前密碼",
+    "label": "名稱",
+    "labelPlaceholder": "例如 Work account",
+    "save": "儲存",
+    "saved": "已儲存至保險庫。",
+    "cancel": "取消",
+    "close": "關閉",
+    "import": "匯入 CSV",
+    "importTitle": "從 CSV 匯入密碼",
+    "importDescription": "由 Chrome、Edge 或 Firefox 匯出的密碼會匯入保險庫。現有項目會保留，且不會複製 CSV 檔案。CSV 為純文字，匯入後請刪除來源檔案。",
+    "importPick": "選擇 CSV 檔案",
+    "importTruncated": "檔案大於匯入限制；僅讀取了前幾筆記錄。"
+  },
+  "clear": {
+    "action": "清除瀏覽資料",
+    "title": "要清除瀏覽資料嗎？",
+    "description": "會清除每個瀏覽器分頁的 Cookie、網站儲存資料與快取。請求會在應用程式重新啟動後生效。",
+    "confirm": "要求清除",
+    "clearing": "正在要求…",
+    "requested": "已要求清除。請重新啟動應用程式以完成。",
+    "empty": "沒有可清除的資料。"
+  },
+  "error": {
+    "notFound": "該項目已不存在。",
+    "blockedNavigation": "不允許在此開啟此位址。",
+    "unsupportedVersion": "此檔案由較新版本寫入。",
+    "appMissing": "應用程式檔案已不存在。",
+    "spawnFailed": "無法啟動應用程式。",
+    "webviewUnavailable": "無法開啟頁面。",
+    "vaultLocked": "保險庫已上鎖。請解除鎖定以繼續。",
+    "originMismatch": "分頁已離開儲存的網站，因此未填入密碼。",
+    "internal": "發生錯誤。"
+  }
+}

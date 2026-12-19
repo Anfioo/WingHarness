@@ -27,7 +27,7 @@ Both are listed as reference-only in
 | `src/hooks/use-archive-settings.ts` | Settings, tool status and integration state; a save reads the persisted document before merging so a stale snapshot cannot overwrite a newer value |
 | `src/hooks/use-archive-ui.ts` | Module-level UI state for the compression dialog and the console |
 | `src/commands/services/archive/` | Typed wrappers over the seventeen `archive_*` commands and their DTOs |
-| `src/i18n/locales/archive/` | The `archive.*` namespace, English and Chinese, key-for-key identical |
+| `src/i18n/locales/<code>/archive.json` | The `archive.*` namespace for every shipped language, key-for-key identical |
 | `src-tauri/archive-core/src/` | `detect`, `store`, `queue`, `extract`, `compress`, `formats`, `targets`, `launch`, `integration`, `proc`, `trash` |
 | `src-tauri/resources/archive-icons/` | One `.ico` per archive format, bundled into the installer for the Explorer file icons |
 | `src-tauri/windows/installer-hooks.nsh` | `NSIS_HOOK_PREUNINSTALL`: removes every HKCU key the integration writes |

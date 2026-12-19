@@ -1,0 +1,411 @@
+{
+  "common": {
+    "actions": {
+      "create": "Créer",
+      "rename": "Renommer",
+      "delete": "Supprimer",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "confirm": "Confirmer",
+      "search": "Rechercher",
+      "refresh": "Actualiser",
+      "close": "Fermer",
+      "retry": "Réessayer",
+      "copy": "Copier",
+      "copied": "Copié",
+      "loading": "Chargement…",
+      "empty": "Rien ici pour le moment",
+      "error": "Erreur",
+      "warning": "Avertissement"
+    },
+    "labels": {
+      "request": "Requête",
+      "response": "Réponse",
+      "collection": "Collection",
+      "folder": "Dossier",
+      "workspace": "Espace de travail",
+      "method": "Méthode",
+      "url": "URL",
+      "headers": "En-têtes",
+      "params": "Paramètres",
+      "body": "Corps",
+      "auth": "Auth",
+      "variables": "Variables",
+      "none": "Aucun"
+    },
+    "validation": {
+      "methodRequired": "Saisissez une méthode de requête",
+      "urlRequired": "Saisissez une URL",
+      "urlInvalid": "Saisissez une URL http(s) valide",
+      "urlUnresolved": "L'URL contient encore des variables non résolues",
+      "urlNeedsBase": "Saisissez une URL complète ou définissez d'abord une URL de base",
+      "baseUrlInvalid": "L'URL de base doit être une adresse http(s) valide"
+    }
+  },
+  "welcome": {
+    "header": {
+      "brand": "Client API",
+      "tagline": "Importez une spécification, envoyez des requêtes et lisez la réponse."
+    },
+    "window": {
+      "title": "Client API",
+      "loading": "Ouverture de l'espace de travail…"
+    },
+    "openFailed": {
+      "title": "Impossible d'ouvrir l'espace de travail",
+      "description": "L'espace de travail a peut-être été supprimé ou déplacé. Revenez à la liste et choisissez-en un autre.",
+      "home": "Ouvrir la liste des espaces de travail"
+    },
+    "list": {
+      "title": "Espaces de travail",
+      "loading": "Chargement des espaces de travail…",
+      "loadFailed": "Impossible de charger les espaces de travail",
+      "refreshFailed": "Impossible d'actualiser la liste des espaces de travail.",
+      "searchLabel": "Rechercher des espaces de travail",
+      "searchPlaceholder": "Rechercher des espaces de travail",
+      "clearSearch": "Effacer la recherche",
+      "noMatch": "Aucun espace de travail ne correspond à « {{query}} »."
+    },
+    "actions": {
+      "create": "Nouvel espace de travail",
+      "import": "Importer OpenAPI"
+    },
+    "empty": {
+      "title": "Aucun espace de travail",
+      "description": "Importez une spécification OpenAPI / Swagger pour obtenir une collection de requêtes, ou partez d'un espace vide et ajoutez vos propres requêtes."
+    },
+    "card": {
+      "requests_one": "{{count}} requête",
+      "requests_other": "{{count}} requêtes",
+      "alreadyOpen": "Ouvrir",
+      "menuAria": "Actions pour {{name}}",
+      "open": "Ouvrir dans une nouvelle fenêtre",
+      "rename": "Renommer",
+      "remove": "Supprimer"
+    },
+    "delete": {
+      "title": "Supprimer l'espace de travail",
+      "description": "Supprimer « {{name}} » et tout son contenu ? Cette action est irréversible.",
+      "confirm": "Supprimer"
+    },
+    "nameDialog": {
+      "createTitle": "Nouvel espace de travail",
+      "renameTitle": "Renommer l'espace de travail",
+      "createDescription": "Donnez un nom à l'espace de travail. Vous pourrez ajouter des collections et des requêtes après son ouverture.",
+      "renameDescription": "Saisissez un nouveau nom pour cet espace de travail.",
+      "nameLabel": "Nom",
+      "namePlaceholder": "Nom de l'espace de travail",
+      "cancel": "Annuler",
+      "confirm": "Confirmer"
+    },
+    "import": {
+      "title": "Importer OpenAPI",
+      "description": "Lire une spécification OpenAPI / Swagger depuis un fichier ou une URL et créer un espace de travail associé.",
+      "sourceFile": "Depuis un fichier",
+      "sourceUrl": "Depuis une URL",
+      "pathLabel": "Fichier de spécification",
+      "pathPlaceholder": "Chemin d'un fichier OpenAPI / Swagger",
+      "urlLabel": "URL de la spécification",
+      "urlPlaceholder": "https://example.com/openapi.json",
+      "nameLabel": "Nom de l'espace de travail",
+      "namePlaceholder": "Nom de l'espace de travail",
+      "browse": "Parcourir…",
+      "cancel": "Annuler",
+      "confirm": "Importer",
+      "confirming": "Lecture…",
+      "specFilter": "Spécification OpenAPI",
+      "defaultName": "Spécification importée"
+    },
+    "guidance": {
+      "title": "Rien d'ouvert",
+      "description": "Un espace de travail contient vos collections et requêtes. Ouvrez la liste des espaces de travail pour en créer un, puis remplissez-le.",
+      "importTitle": "Importer une spécification",
+      "importHint": "Partir d'un document OpenAPI / Swagger.",
+      "requestTitle": "Ajouter une requête",
+      "requestHint": "Construire une requête à la main dans une collection.",
+      "openList": "Ouvrir la liste des espaces de travail"
+    },
+    "toast": {
+      "createFailed": "Impossible de créer l'espace de travail.",
+      "renameFailed": "Impossible de renommer l'espace de travail.",
+      "deleteFailed": "Impossible de supprimer l'espace de travail.",
+      "deleted": "« {{name}} » supprimé.",
+      "importReady": "« {{name}} » créé et {{bytes}} octets de spécification lus.",
+      "importFailed": "Impossible de lire la spécification."
+    }
+  },
+  "collection": {
+    "title": "Collections",
+    "newCollection": "Nouvelle collection",
+    "searchLabel": "Rechercher des requêtes",
+    "searchPlaceholder": "Rechercher des requêtes",
+    "menu": {
+      "newRequest": "Nouvelle requête",
+      "newFolder": "Nouveau dossier"
+    },
+    "defaults": {
+      "collection": "Nouvelle collection",
+      "folder": "Nouveau dossier",
+      "request": "Nouvelle requête"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "Aucun espace de travail ouvert",
+        "description": "Ouvrez un espace de travail pour parcourir ses collections et requêtes."
+      },
+      "noCollections": {
+        "title": "Aucune collection",
+        "description": "Créez une collection, puis ajoutez-y des requêtes, ou importez une spécification OpenAPI."
+      },
+      "noMatch": {
+        "title": "Aucun résultat",
+        "description": "Rien dans cet espace de travail ne correspond à « {{query}} »."
+      }
+    },
+    "nameDialog": {
+      "newCollectionTitle": "Nouvelle collection",
+      "newFolderTitle": "Nouveau dossier",
+      "renameTitle": "Renommer",
+      "newDescription": "Donnez-lui un nom. Vous pourrez le renommer plus tard.",
+      "renameDescription": "Saisissez un nouveau nom pour « {{name}} ».",
+      "nameLabel": "Nom",
+      "namePlaceholder": "Nom",
+      "cancel": "Annuler",
+      "confirm": "Confirmer"
+    },
+    "delete": {
+      "title": "Supprimer",
+      "nodeDescription": "Supprimer « {{name}} » et tout son contenu ? Cette action est irréversible.",
+      "requestDescription": "Supprimer « {{name}} » ? Cette action est irréversible.",
+      "cancel": "Annuler",
+      "confirm": "Supprimer"
+    },
+    "toast": {
+      "deleted": "« {{name}} » supprimé."
+    }
+  },
+  "request": {
+    "title": "Requête",
+    "empty": {
+      "title": "Aucune requête sélectionnée",
+      "description": "Choisissez une requête dans l'arborescence pour la modifier et l'envoyer."
+    },
+    "send": "Envoyer",
+    "sendShortcut": "Envoyer (Ctrl+Entrée)",
+    "cancelTarget": "Annuler {{method}} · {{name}}",
+    "resolvedUrl": "Envoyée vers : {{url}}",
+    "urlMissing": "Variables non définies : {{names}}",
+    "urlPlaceholder": "https://api.example.com/v1/users",
+    "variables": {
+      "hint": "Les variables définies ici remplacent celles de l'environnement actif ; utilisez-les pour les paramètres de chemin comme petId.",
+      "used": "Variables utilisées par cette requête",
+      "none": "Cette requête n'utilise aucune variable.",
+      "source": {
+        "request": "requête",
+        "environment": "environnement",
+        "undefined": "non définie"
+      },
+      "addUndefined": "Ajouter {{name}} comme variable de requête"
+    },
+    "method": {
+      "label": "Méthode de la requête",
+      "search": "Rechercher des méthodes",
+      "custom": "Utiliser « {{value}} »",
+      "empty": "Aucune méthode correspondante"
+    },
+    "save": {
+      "dirty": "Modifications non enregistrées",
+      "saving": "Enregistrement…",
+      "failed": "Impossible d'enregistrer l'espace de travail."
+    },
+    "settings": {
+      "label": "Paramètres de la requête",
+      "timeout": "Délai d'expiration (ms)",
+      "timeoutPlaceholder": "30000",
+      "timeoutHint": "Laissez vide pour utiliser la valeur par défaut de 30 secondes.",
+      "followRedirects": "Suivre les redirections",
+      "followRedirectsHint": "Si désactivé, une réponse 3xx est renvoyée telle quelle.",
+      "reset": "Rétablir les valeurs par défaut"
+    },
+    "errors": {
+      "missingVariables": "Renseignez d'abord ces variables : {{names}}"
+    },
+    "keyValue": {
+      "key": "Clé",
+      "value": "Valeur",
+      "add": "Ajouter une ligne",
+      "rowLabel": "{{column}}, ligne {{row}}",
+      "draftLabel": "Nouvelle ligne, {{column}}",
+      "empty": "Aucune ligne",
+      "enable": "Activer {{name}}",
+      "remove": "Retirer {{name}}"
+    },
+    "body": {
+      "label": "Type de corps",
+      "kind": {
+        "json": "JSON",
+        "form": "Formulaire (urlencoded)",
+        "multipart": "Multipart",
+        "raw": "Brut"
+      },
+      "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
+      "rawPlaceholder": "Corps de requête brut",
+      "contentType": "Type de contenu",
+      "contentTypePlaceholder": "text/plain",
+      "keyPlaceholder": "Champ",
+      "valuePlaceholder": "Valeur",
+      "addField": "Ajouter un champ",
+      "file": "Choisir un fichier",
+      "fileHint": "Nommez d'abord le champ",
+      "clearFile": "Effacer le fichier"
+    },
+    "auth": {
+      "label": "Type d'authentification",
+      "kind": {
+        "bearer": "Jeton Bearer",
+        "basic": "Authentification Basic",
+        "apiKey": "Clé API"
+      },
+      "token": "Jeton",
+      "tokenPlaceholder": "Collez le jeton",
+      "username": "Nom d'utilisateur",
+      "usernamePlaceholder": "Nom d'utilisateur",
+      "password": "Mot de passe",
+      "passwordPlaceholder": "Mot de passe",
+      "apiKeyName": "Nom de l'en-tête",
+      "apiKeyNamePlaceholder": "X-API-Key",
+      "apiKeyValue": "Valeur de l'en-tête",
+      "apiKeyValuePlaceholder": "Valeur de la clé",
+      "apiKeyNote": "La clé API est envoyée comme en-tête de requête.",
+      "warning": "Les valeurs saisies ici sont stockées en clair dans le JSON de la requête — n'utilisez pas cela pour des espaces de travail partagés."
+    }
+  },
+  "response": {
+    "title": "Réponse",
+    "empty": {
+      "title": "Aucune réponse",
+      "description": "Envoyez la requête pour voir ici la réponse du serveur."
+    },
+    "sending": {
+      "title": "Envoi de la requête…",
+      "originTitle": "Envoi de {{method}} · {{name}}…",
+      "cancelTarget": "Annuler {{method}} · {{name}}",
+      "description": "En attente de la réponse du serveur."
+    },
+    "cancelled": {
+      "title": "Requête annulée",
+      "description": "Aucune réponse reçue car la requête a été annulée."
+    },
+    "error": {
+      "title": "Échec de la requête",
+      "description": "La requête n'a pas pu aboutir."
+    },
+    "origin": {
+      "from": "Réponse de {{method}} · {{name}}",
+      "environment": "Environnement : {{name}}",
+      "returnTo": "Retour à {{name}}",
+      "sendCurrent": "Envoyer la requête actuelle"
+    },
+    "status": {
+      "label": "Code de statut",
+      "finalUrl": "URL finale",
+      "truncated": "Tronquée",
+      "truncatedHint": "Le corps de la réponse a dépassé la limite de taille et a été coupé."
+    },
+    "tabs": {
+      "body": "Corps",
+      "headers": "En-têtes",
+      "raw": "Brut"
+    },
+    "copy": {
+      "body": "Copier le corps",
+      "bodyTruncated": "Copier le corps reçu (tronqué)",
+      "failed": "Impossible de copier dans le presse-papiers"
+    },
+    "body": {
+      "empty": "La réponse n'a pas de corps.",
+      "binary": {
+        "title": "Réponse binaire",
+        "description": "Le corps est binaire ({{contentType}}) et ne peut pas s'afficher en texte. Taille : {{size}}.",
+        "unknown": "type inconnu"
+      }
+    },
+    "headers": {
+      "name": "Nom",
+      "value": "Valeur",
+      "empty": "Aucun en-tête de réponse."
+    }
+  },
+  "environment": {
+    "label": "Environnement",
+    "baseUrl": "URL de base",
+    "baseUrlPlaceholder": "https://api.example.com",
+    "baseUrlHint": "Les requêtes avec un chemin relatif, comme un /pets importé, sont envoyées par rapport à cette URL de base.",
+    "manage": "Gérer les environnements",
+    "title": "Environnements",
+    "description": "Les variables résolvent les espaces réservés dans les requêtes avant leur envoi.",
+    "name": "Nom de l'environnement",
+    "variables": "Variables",
+    "usage": "Utilisé par {{count}} requêtes",
+    "unused": "Utilisé par aucune requête",
+    "empty": "Aucun environnement",
+    "active": "Environnement actif",
+    "setActive": "Définir comme environnement courant",
+    "create": "Nouvel environnement",
+    "newName": "Nouvel environnement",
+    "delete": "Supprimer l'environnement",
+    "deleteHint": "Seul cet ensemble de variables est supprimé ; ses requêtes restent dans l'espace de travail."
+  },
+  "import": {
+    "title": "Importer OpenAPI",
+    "description": "Lire une spécification OpenAPI 3.x ou Swagger 2.0 depuis un fichier ou une URL et la transformer en collection de requêtes.",
+    "source": {
+      "file": "Depuis un fichier",
+      "url": "Depuis une URL"
+    },
+    "pathLabel": "Fichier de spécification",
+    "pathPlaceholder": "Chemin d'un fichier OpenAPI / Swagger",
+    "urlLabel": "URL de la spécification",
+    "urlPlaceholder": "https://example.com/openapi.json",
+    "nameLabel": "Nom de l'espace de travail",
+    "namePlaceholder": "Nom de l'espace de travail",
+    "browse": "Parcourir…",
+    "specFilter": "Spécification OpenAPI",
+    "defaultName": "Spécification importée",
+    "actions": {
+      "cancel": "Annuler",
+      "preview": "Aperçu",
+      "reading": "Lecture…",
+      "back": "Retour",
+      "import": "Importer",
+      "importing": "Importation…"
+    },
+    "preview": {
+      "untitled": "API importée",
+      "folders_one": "{{count}} dossier",
+      "folders_other": "{{count}} dossiers",
+      "requests_one": "{{count}} requête",
+      "requests_other": "{{count}} requêtes",
+      "endpoints": "Points de terminaison inclus",
+      "more_one": "+{{count}} de plus",
+      "more_other": "+{{count}} de plus",
+      "prefixLabel": "Préfixe du nom de collection",
+      "prefixPlaceholder": "ex. staging-",
+      "prefixHint": "Ajouté au début du nom de la collection importée.",
+      "baseUrlLabel": "URL de base",
+      "baseUrlPlaceholder": "https://api.example.com",
+      "baseUrlHint": "Enregistrée dans l'environnement Default de l'espace de travail. Laissez vide pour la définir plus tard.",
+      "useBaseUrlVariable": "Envoyer les requêtes via la variable d'URL de base"
+    },
+    "warnings": {
+      "title_one": "{{count}} remarque",
+      "title_other": "{{count}} remarques"
+    },
+    "toast": {
+      "imported": "{{count}} requêtes importées dans « {{name}} ».",
+      "readFailed": "Impossible de lire le fichier ou l'URL de spécification.",
+      "parseFailed": "Impossible d'analyser la spécification. Vérifiez qu'il s'agit d'un document OpenAPI 3.x ou Swagger 2.0 valide.",
+      "applyFailed": "Impossible d'appliquer l'import à l'espace de travail."
+    }
+  }
+}

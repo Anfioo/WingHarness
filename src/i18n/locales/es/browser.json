@@ -1,0 +1,123 @@
+{
+  "title": "Navegador",
+  "common": {
+    "retry": "Reintentar",
+    "loading": "Cargando…"
+  },
+  "subtitle": "Navega a cualquier dirección y abre aplicaciones locales.",
+  "views": {
+    "web": "Web",
+    "apps": "Aplicaciones"
+  },
+  "tabs": {
+    "new": "Nueva pestaña",
+    "closeNamed": "Cerrar {{title}}",
+    "untitled": "Nueva pestaña"
+  },
+  "address": {
+    "label": "Dirección",
+    "placeholder": "Introduce una dirección",
+    "back": "Atrás",
+    "forward": "Adelante",
+    "reload": "Recargar",
+    "devtools": "Abrir herramientas de desarrollo",
+    "openExternal": "Abrir en el navegador del sistema",
+    "invalid": "No se puede abrir esa dirección."
+  },
+  "blank": {
+    "title": "Empieza a navegar",
+    "hint": "Escribe una dirección arriba o elige un marcador abajo.",
+    "addBookmark": "Añadir marcador",
+    "loading": "Cargando marcadores…"
+  },
+  "bookmark": {
+    "title": "Marcador",
+    "url": "Dirección",
+    "label": "Nombre",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "added": "Marcador añadido",
+    "updated": "Marcador actualizado",
+    "urlRequired": "Introduce una dirección."
+  },
+  "apps": {
+    "add": "Añadir aplicación",
+    "search": "Buscar aplicaciones",
+    "empty": "Aún no hay aplicaciones locales.",
+    "loading": "Cargando aplicaciones…",
+    "missingBadge": "Falta",
+    "missingSummary": "{{count}} aplicación(es) tienen una ruta inexistente.",
+    "noResults": "Ninguna aplicación coincide con tu búsqueda.",
+    "clearSearch": "Borrar búsqueda",
+    "label": "Nombre",
+    "labelRequired": "Introduce un nombre.",
+    "path": "Ruta",
+    "pathInvalid": "Elige un archivo .exe o .lnk.",
+    "args": "Argumentos",
+    "workdir": "Directorio de trabajo",
+    "choose": "Elegir archivo",
+    "chooseFolder": "Elegir carpeta",
+    "launch": "Abrir",
+    "edit": "Editar",
+    "delete": "Eliminar aplicación",
+    "deleteConfirm": "¿Quitar “{{label}}” de la lista?"
+  },
+  "credentials": {
+    "title": "Contraseñas guardadas",
+    "locked": "Desbloquea la bóveda para usar las contraseñas guardadas.",
+    "unlock": "Desbloquear",
+    "notInitialized": "La bóveda aún no se ha configurado.",
+    "openVault": "Abrir la bóveda",
+    "empty": "No hay cuentas guardadas para este sitio.",
+    "add": "Guardar cuenta",
+    "manage": "Administrar en la bóveda",
+    "insecure": "Esta página no se sirve por HTTPS. Rellenar aquí envía la contraseña en texto claro.",
+    "fill": "Rellenar",
+    "filling": "Rellenando…",
+    "fillRequested": "Rellenado solicitado.",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "editNamed": "Editar {{name}}",
+    "deleteNamed": "Eliminar {{name}}",
+    "deleteConfirm": "¿Eliminar “{{label}}” de la bóveda?",
+    "username": "Usuario",
+    "usernameUnset": "Sin usuario",
+    "usernamePlaceholder": "name@example.com",
+    "password": "Contraseña",
+    "passwordRequired": "Introduce una contraseña.",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
+    "passwordKeep": "Déjalo vacío para conservar la contraseña actual",
+    "label": "Nombre",
+    "labelPlaceholder": "p. ej. Cuenta de trabajo",
+    "save": "Guardar",
+    "saved": "Guardado en la bóveda.",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "import": "Importar CSV",
+    "importTitle": "Importar contraseñas desde CSV",
+    "importDescription": "Las contraseñas exportadas por Chrome, Edge o Firefox se importan en la bóveda. Las entradas existentes se conservan y el archivo CSV no se copia. El CSV está en texto plano, así que elimina el archivo de origen después de importar.",
+    "importPick": "Elegir archivo CSV",
+    "importTruncated": "El archivo superaba el límite de importación; solo se leyeron los primeros registros."
+  },
+  "clear": {
+    "action": "Borrar datos de navegación",
+    "title": "¿Borrar datos de navegación?",
+    "description": "Se borran las cookies, el almacenamiento de sitios y la caché de todas las pestañas del navegador. La solicitud surte efecto después de reiniciar la aplicación.",
+    "confirm": "Solicitar borrado",
+    "clearing": "Solicitando…",
+    "requested": "Borrado solicitado. Reinicia la aplicación para terminar.",
+    "empty": "No hay nada que borrar."
+  },
+  "error": {
+    "notFound": "Ese elemento ya no existe.",
+    "blockedNavigation": "Esta dirección no está permitida aquí.",
+    "unsupportedVersion": "Este archivo se escribió con una versión más reciente.",
+    "appMissing": "El archivo de la aplicación ya no existe.",
+    "spawnFailed": "No se pudo iniciar la aplicación.",
+    "webviewUnavailable": "No se pudo abrir la página.",
+    "vaultLocked": "La bóveda está bloqueada. Desbloquéala para continuar.",
+    "originMismatch": "La pestaña ha salido del sitio guardado, así que no se rellenó la contraseña.",
+    "internal": "Algo salió mal."
+  }
+}

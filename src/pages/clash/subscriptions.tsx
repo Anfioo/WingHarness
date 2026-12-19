@@ -512,7 +512,7 @@ function SubscriptionCard({
   const used = item.upload + item.download;
   const percent =
     item.total > 0 ? Math.min(100, Math.max(1, Math.round((used / item.total) * 100))) : 0;
-  const locale = language?.startsWith("zh") ? "zh-CN" : "en";
+  const locale = language;
   const canActivate = !active && !disabled;
 
   return (

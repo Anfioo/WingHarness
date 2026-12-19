@@ -1,0 +1,56 @@
+{
+  "title": "執行階段",
+  "description": "下載並解壓縮 Clash 與 FRP 功能所需的執行檔。官方封存檔由本專案發佈。",
+  "clash": {
+    "title": "Clash 執行階段",
+    "description": "mihomo 核心及其 Geo 資料庫。"
+  },
+  "frp": {
+    "title": "FRP 執行階段",
+    "description": "官方 frpc 執行檔。其他組建仍可從檔案匯入。"
+  },
+  "official": "官方",
+  "status": {
+    "installed": "已安裝",
+    "missing": "未安裝",
+    "checking": "正在檢查…",
+    "unknown": "狀態未知"
+  },
+  "version": "版本 {{version}}",
+  "action": {
+    "official": "安裝官方版本",
+    "reinstall": "重新安裝官方版本",
+    "url": "從 URL 安裝",
+    "archive": "從封存檔安裝",
+    "openDir": "開啟資料夾",
+    "refresh": "重新整理"
+  },
+  "hint": {
+    "archive": "接受 .7z 與 .zip 封存檔。"
+  },
+  "dialog": {
+    "urlTitle": "從 URL 安裝",
+    "urlDescription": "URL 必須傳回 .7z 或 .zip 封存檔，且其根目錄包含 {{binary}}。",
+    "urlLabel": "封存檔 URL",
+    "urlPlaceholder": "https://example.com/runtime.7z",
+    "install": "下載並安裝",
+    "cancel": "取消"
+  },
+  "progress": {
+    "download": "正在下載…",
+    "extract": "正在解壓縮…",
+    "write": "正在寫入檔案…",
+    "bytes": "{{received}} / {{total}}",
+    "bytesUnknown": "已收到 {{received}}"
+  },
+  "messages": {
+    "installed": "{{name}} 已安裝。"
+  },
+  "errors": {
+    "invalidUrl": "請輸入 http(s) URL。",
+    "statusFailed": "無法讀取執行階段狀態：{{detail}}",
+    "installFailed": "安裝失敗：{{detail}}",
+    "binaryMissing": "封存檔根目錄中沒有 {{binary}}。"
+  },
+  "frpHint": "此項目無法刪除。它只回報官方 frpc 是否存在。"
+}

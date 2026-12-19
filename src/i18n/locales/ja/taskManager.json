@@ -1,0 +1,758 @@
+{
+  "tabs": {
+    "processes": "プロセス",
+    "performance": "パフォーマンス",
+    "services": "サービス",
+    "startup": "スタートアップ",
+    "connections": "接続",
+    "history": "履歴"
+  },
+  "actions": {
+    "refresh": "更新",
+    "settings": "設定",
+    "cancel": "キャンセル",
+    "kill": "タスクの終了",
+    "killTree": "プロセスツリーの終了",
+    "priority": "優先度",
+    "efficiencyOn": "効率モードをオンにする",
+    "efficiencyOff": "効率モードをオフにする",
+    "resume": "再開"
+  },
+  "snapshot": {
+    "refreshing": "更新中…"
+  },
+  "paused": {
+    "title": "ライブサンプリング表示は一時停止中です",
+    "body": "再開するまで値は固定されます。サンプリングはバックグラウンドで続行されます。"
+  },
+  "trace": {
+    "now": "現在",
+    "ago": "{{seconds}} 秒前",
+    "missing": "読み取りなし",
+    "value": "{{label}} {{value}}"
+  },
+  "service": {
+    "label": "特権サービス",
+    "state": {
+      "notInstalled": "未インストール",
+      "stopped": "停止中",
+      "running": "実行中",
+      "startPending": "起動中",
+      "stopPending": "停止中",
+      "unavailable": "利用不可",
+      "incompatible": "非互換",
+      "unknown": "不明"
+    },
+    "actions": {
+      "install": "インストール",
+      "uninstall": "アンインストール",
+      "update": "サービスを更新",
+      "recheck": "再確認"
+    },
+    "install": {
+      "title": "特権サービスをインストールしますか？",
+      "body": "インストールすると Windows が管理者権限 (UAC) を求めます。プロンプトをキャンセルした場合、何も変更されません。\n\nインストール後、この Windows アカウントはサービスを使って任意のユーザーのプロセスを終了し（重要なシステムプロセスを除く）、その優先度と効率モードを変更し、プロセスごとのネットワークとディスクのトラフィックを確認できます。このアカウントで実行される他のプログラムも同じ操作を使用できるため、自分で使うアカウントにのみインストールしてください。\n\nサービスは Windows とともに起動します。いつでもここでアンインストールできます。",
+      "action": "インストール"
+    },
+    "uninstall": {
+      "title": "特権サービスをアンインストールしますか？",
+      "body": "アンインストールすると Windows が管理者権限 (UAC) を求めます。プロンプトをキャンセルした場合、サービスは実行され続けます。\n\nサービスは停止して削除されます。アプリは動作を続けます。システムプロセスに対する操作は現在の権限にフォールバックし、プロセスごとのネットワークトラフィックは利用できなくなります。",
+      "action": "アンインストール"
+    }
+  },
+  "error": {
+    "not-found": "プロセスは既に終了しているか、PID が再利用されています。",
+    "invalid-input": "要求が無効でした。",
+    "access-denied": "管理者権限または特権サービスが必要です。",
+    "service-unavailable": "特権サービスはインストールされていないか、実行されていません。",
+    "internal": "システムデータの読み取り中に問題が発生しました。"
+  },
+  "empty": {
+    "processes": "サンプリングが始まるとプロセスデータがここに表示されます。",
+    "performance": "サンプリングが始まるとパフォーマンスグラフがここに表示されます。"
+  },
+  "settings": {
+    "title": "タスクマネージャー設定",
+    "menuLabel": "タスクマネージャー",
+    "description": "このページのデータ収集間隔、接続タブのお気に入りポート、任意の特権サービス。",
+    "save": "保存",
+    "saveFailed": "設定を保存できませんでした。",
+    "loadFailed": "タスクマネージャー設定を読み込めませんでした。",
+    "retry": "再試行",
+    "interval": {
+      "label": "サンプリング間隔",
+      "option": "{{ms}} ms",
+      "description": "新しいスナップショットを収集する頻度。間隔を短くすると更新は速くなりますが CPU をより消費します。",
+      "lifecycle": "サンプリングはタスクマネージャーページが開いている間のみ実行されます。ページを離れると停止し、再度開くと新しいサンプルを開始します。"
+    },
+    "background": {
+      "label": "バックグラウンド監視",
+      "description": "タスクマネージャーページを閉じている間もサンプリングと履歴の記録を続けます。トレイメニューからも切り替えられます。",
+      "intervalLabel": "バックグラウンドのサンプリング間隔",
+      "intervalDescription": "ページを閉じている間にデータを収集する頻度。",
+      "intervalOption": "{{seconds}} 秒"
+    },
+    "history": {
+      "title": "履歴ストレージ",
+      "usage": "記録された履歴",
+      "size": "ディスク上 {{size}}",
+      "first": "最古の記録: {{time}}",
+      "clear": "履歴をクリア",
+      "empty": "履歴は記録されていません。",
+      "clearTitle": "記録された履歴をクリアしますか？",
+      "clearBody": "直近 7 日間に記録されたすべてのフレームが削除されます。この操作は元に戻せません。",
+      "clearAction": "クリア",
+      "cleared": "履歴をクリアしました。",
+      "clearFailed": "履歴をクリアできませんでした。",
+      "loadFailed": "履歴の使用量を読み込めませんでした。"
+    },
+    "pinned": {
+      "title": "お気に入りポート",
+      "description": "接続タブのお気に入りに表示されるローカルポート。",
+      "add": "追加",
+      "addPlaceholder": "ポート番号",
+      "invalid": "1 から 65535 のポート番号を入力してください。",
+      "duplicate": "そのポートは既に一覧にあります。",
+      "full": "お気に入りポートの上限 50 件に達しました。",
+      "empty": "お気に入りポートはまだありません。",
+      "reset": "デフォルトに戻す",
+      "count": "{{count}}/{{max}}"
+    },
+    "service": {
+      "description": "任意のサービスをインストールすると、システムプロセスに対する操作やプロセスごとのネットワークトラフィックの確認ができます。"
+    }
+  },
+  "services": {
+    "title": "サービス",
+    "filter": {
+      "all": "すべて",
+      "running": "実行中",
+      "stopped": "停止中"
+    },
+    "search": {
+      "placeholder": "名前、説明、PID で検索",
+      "aria": "サービスを検索",
+      "clear": "検索をクリア"
+    },
+    "column": {
+      "display": "サービス",
+      "name": "サービス名",
+      "pid": "PID",
+      "status": "状態",
+      "startType": "スタートアップの種類",
+      "description": "説明"
+    },
+    "state": {
+      "stopped": "停止中",
+      "startPending": "起動中",
+      "stopPending": "停止中",
+      "running": "実行中",
+      "continuePending": "再開中",
+      "pausePending": "一時停止中",
+      "paused": "一時停止中"
+    },
+    "startType": {
+      "boot": "ブート",
+      "system": "システム",
+      "auto": "自動",
+      "autoDelayed": "自動 (遅延開始)",
+      "manual": "手動",
+      "disabled": "無効"
+    },
+    "actions": {
+      "start": "開始",
+      "stop": "停止",
+      "restart": "再起動",
+      "openConsole": "services を開く",
+      "refresh": "更新"
+    },
+    "menu": {
+      "startType": "スタートアップの種類",
+      "copyName": "サービス名をコピー",
+      "openLocation": "ファイルの場所を開く"
+    },
+    "toast": {
+      "started": "「{{name}}」を開始しました。",
+      "stopped": "「{{name}}」を停止しました。",
+      "restarted": "「{{name}}」を再起動しました。",
+      "startFailed": "「{{name}}」を開始できませんでした。",
+      "stopFailed": "「{{name}}」を停止できませんでした。",
+      "restartFailed": "「{{name}}」を再起動できませんでした。",
+      "startTypeChanged": "「{{name}}」のスタートアップの種類を {{type}} に変更しました。",
+      "startTypeFailed": "「{{name}}」のスタートアップの種類を変更できませんでした。",
+      "nameCopied": "サービス名をコピーしました"
+    },
+    "summary": "{{total}} 件中 {{running}} 件実行中",
+    "target": "ターゲット: {{display}} ({{name}})",
+    "manageHint": "一部のサービスの開始、停止、スタートアップの種類の変更には特権サービスまたは管理者権限が必要です。",
+    "empty": {
+      "loading": "サービスを読み込み中…",
+      "error": "サービス一覧を読み込めませんでした。",
+      "noMatch": "現在のフィルターに一致するサービスはありません。",
+      "clear": "絞り込みをクリア"
+    }
+  },
+  "startup": {
+    "search": {
+      "placeholder": "名前、発行者、コマンドで検索",
+      "aria": "スタートアップ項目を検索",
+      "clear": "検索をクリア"
+    },
+    "column": {
+      "name": "名前",
+      "publisher": "発行者",
+      "status": "状態",
+      "location": "場所",
+      "command": "コマンド"
+    },
+    "status": {
+      "enabled": "有効",
+      "disabled": "無効",
+      "missing": "ファイルがありません"
+    },
+    "location": {
+      "hkcuRun": "現在のユーザーの Run キー",
+      "hklmRun": "すべてのユーザーの Run キー",
+      "hklmRun32": "すべてのユーザーの Run キー (32 ビット)",
+      "userFolder": "スタートアップフォルダー (現在のユーザー)",
+      "commonFolder": "スタートアップフォルダー (すべてのユーザー)",
+      "package": "パッケージアプリ"
+    },
+    "blocked": {
+      "managed": "この項目はポリシーによって管理されており、変更できません。",
+      "unavailable": "この項目は現在変更できません。"
+    },
+    "actions": {
+      "enable": "有効にする",
+      "disable": "無効にする",
+      "openLocation": "ファイルの場所を開く",
+      "copyCommand": "コマンドをコピー"
+    },
+    "summary": "{{total}} 件中 {{enabled}} 件有効",
+    "stale": "スタートアップ項目を更新できませんでした。最後の一覧を表示しています。",
+    "unconfirmedHint": "変更を確認できませんでした。更新して現在の状態を確認してください。",
+    "menu": {
+      "more": "{{name}} のその他の操作"
+    },
+    "empty": {
+      "loading": "スタートアップ項目を読み込み中…",
+      "error": "スタートアップ項目を読み込めませんでした。",
+      "none": "スタートアップ項目が見つかりませんでした。",
+      "noMatch": "現在の検索に一致するスタートアップ項目はありません。",
+      "clear": "検索をクリア"
+    },
+    "toast": {
+      "enabled": "「{{name}}」を有効にしました。",
+      "disabled": "「{{name}}」を無効にしました。",
+      "failed": "「{{name}}」を変更できませんでした。",
+      "commandCopied": "コマンドをコピーしました"
+    }
+  },
+  "connections": {
+    "title": "接続",
+    "filter": {
+      "all": "すべて",
+      "listen": "待ち受け",
+      "established": "確立済み",
+      "udp": "UDP",
+      "pinned": "お気に入り"
+    },
+    "search": {
+      "placeholder": "アドレス、ポート、PID、プロセスで検索",
+      "aria": "接続を検索",
+      "clear": "検索をクリア"
+    },
+    "column": {
+      "process": "プロセス",
+      "protocol": "プロトコル",
+      "local": "ローカルアドレス",
+      "remote": "リモートアドレス",
+      "state": "状態",
+      "pid": "PID"
+    },
+    "protocol": {
+      "tcp": "TCP",
+      "udp": "UDP",
+      "ipv6": "IPv6"
+    },
+    "state": {
+      "listen": "待ち受け中",
+      "established": "確立済み",
+      "synSent": "SYN 送信済み",
+      "synReceived": "SYN 受信済み",
+      "finWait1": "FIN 待機 1",
+      "finWait2": "FIN 待機 2",
+      "closeWait": "クローズ待機",
+      "closing": "クローズ中",
+      "lastAck": "最終 ACK",
+      "timeWait": "タイム待機",
+      "closed": "クローズ済み",
+      "notListening": "待ち受けなし"
+    },
+    "actions": {
+      "pin": "ローカルポート {{port}} をお気に入りに追加",
+      "unpin": "ローカルポート {{port}} をお気に入りから削除",
+      "gotoProcess": "プロセスへ移動",
+      "killProcess": "プロセスを終了",
+      "close": "接続を閉じる",
+      "copyLocal": "ローカルエンドポイントをコピー",
+      "copyRemote": "リモートエンドポイントをコピー"
+    },
+    "menu": {
+      "more": "{{name}} のその他の操作",
+      "port": "*:{{port}}"
+    },
+    "pinnedLabel": "お気に入り",
+    "summary": {
+      "listening": "{{count}} 待ち受け",
+      "established": "{{count}} 確立済み",
+      "udp": "{{count}} UDP",
+      "total": "合計 {{count}}"
+    },
+    "hints": {
+      "closeNeedsService": "接続を閉じるには特権サービスが必要です。",
+      "closeUnsupported": "閉じられるのは確立済みの IPv4 TCP 接続のみです。",
+      "processExited": "プロセスはすでに終了しています。",
+      "notListening": "前回のスキャンでは、このポートで待ち受けているプロセスはありませんでした。"
+    },
+    "empty": {
+      "loading": "接続を読み込み中…",
+      "none": "接続が見つかりませんでした。",
+      "noMatch": "現在のフィルターに一致する接続はありません。",
+      "pinned": "お気に入りにポートはまだありません。設定 > タスクマネージャーで追加できます。",
+      "pinnedHint": "接続を右クリックしてローカルポートをお気に入りに追加することもできます。",
+      "openSettings": "設定を開く",
+      "clear": "フィルターをクリア"
+    },
+    "toast": {
+      "closed": "接続を閉じました",
+      "closeFailed": "接続を閉じられませんでした。",
+      "endpointCopied": "エンドポイントをコピーしました",
+      "copyFailed": "クリップボードにコピーできませんでした。",
+      "pinned": "ポート {{port}} をお気に入りに追加しました。",
+      "unpinned": "ポート {{port}} をお気に入りから削除しました。",
+      "pinFailed": "ポート {{port}} のお気に入りを変更できませんでした。"
+    }
+  },
+  "history": {
+    "title": "履歴",
+    "range": {
+      "hour1": "1時間",
+      "hour6": "6時間",
+      "hour24": "24時間",
+      "day7": "7日"
+    },
+    "latest": "最新",
+    "chart": {
+      "label": "記録された履歴",
+      "cursor": "時刻カーソル",
+      "loading": "履歴を読み込み中…"
+    },
+    "metric": {
+      "cpu": "CPU",
+      "cpuPeak": "CPU ピーク",
+      "gpu": "GPU",
+      "memory": "メモリ",
+      "disk": "ディスク",
+      "network": "ネットワーク",
+      "battery": "バッテリー"
+    },
+    "process": {
+      "title": "負荷の高いプロセス",
+      "column": {
+        "name": "名前",
+        "pid": "PID",
+        "cpu": "CPU",
+        "mem": "メモリ",
+        "io": "I/O",
+        "gpu": "GPU",
+        "net": "ネットワーク"
+      },
+      "loading": "プロセスを読み込み中…",
+      "updating": "更新中…",
+      "loadFailed": "この時点のプロセスを読み込めませんでした。",
+      "empty": "この時点のプロセスデータは記録されていません。",
+      "exited": "このプロセスはすでに終了しています。"
+    },
+    "actions": {
+      "refresh": "更新",
+      "gotoProcess": "プロセスへ移動",
+      "enable": "設定を開く"
+    },
+    "empty": {
+      "disabled": "履歴の記録はオフです。",
+      "disabledHint": "履歴を記録するにはバックグラウンド監視をオンにしてください。",
+      "none": "履歴はまだ記録されていません。",
+      "error": "記録された履歴を読み込めませんでした。"
+    }
+  },
+  "performance": {
+    "devices": {
+      "label": "デバイス"
+    },
+    "chart": {
+      "label": "直近 {{seconds}} 秒"
+    },
+    "cpu": {
+      "title": "CPU",
+      "utilization": "使用率",
+      "speed": "速度",
+      "pCoreSpeed": "P コア速度",
+      "eCoreSpeed": "E コア速度",
+      "cores": "論理プロセッサ",
+      "total": "合計",
+      "kernel": "カーネル",
+      "mode": "CPU グラフ",
+      "overall": "全体",
+      "logical": "論理プロセッサ",
+      "coreType": "コアの種類",
+      "filter": {
+        "all": "すべて",
+        "p": "P コア",
+        "e": "E コア"
+      },
+      "coreCount": "コア",
+      "coresHybrid": "{{cores}} コア（P {{performance}} + E {{efficiency}}）",
+      "processes": "プロセス",
+      "threads": "スレッド",
+      "handles": "ハンドル",
+      "uptime": "稼働時間",
+      "baseSpeed": "ベース速度",
+      "sockets": "ソケット",
+      "logicalProcessors": "論理プロセッサ",
+      "virtualization": "仮想化",
+      "enabled": "有効",
+      "notEnabled": "無効",
+      "cache": "L{{level}} キャッシュ"
+    },
+    "memory": {
+      "title": "メモリ",
+      "usage": "メモリ使用量",
+      "used": "使用中",
+      "available": "利用可能",
+      "commit": "コミット済み",
+      "cached": "キャッシュ",
+      "pagedPool": "ページプール",
+      "nonPagedPool": "非ページプール",
+      "installed": "搭載",
+      "speed": "速度",
+      "slots": "スロット",
+      "formFactor": "フォームファクター",
+      "type": "種類",
+      "onboard": "オンボード",
+      "reserved": "ハードウェア予約",
+      "composition": "構成",
+      "segment": {
+        "used": "使用中",
+        "modified": "変更済み",
+        "standby": "スタンバイ",
+        "free": "空き"
+      }
+    },
+    "disk": {
+      "read": "読み取り",
+      "write": "書き込み",
+      "active": "アクティブ時間",
+      "transferRate": "転送速度",
+      "responseTime": "応答時間",
+      "temperature": "温度",
+      "removed": "このディスクは取り外されました。",
+      "volume": "ディスク {{index}}",
+      "capacity": "容量",
+      "type": "種類",
+      "volumes": "ボリューム",
+      "removable": "リムーバブル",
+      "removableMedia": "リムーバブル",
+      "yes": "はい",
+      "warningTemperature": "警告温度"
+    },
+    "network": {
+      "received": "受信",
+      "sent": "送信",
+      "throughput": "スループット",
+      "connectionType": "接続の種類",
+      "linkSpeed": "リンク速度",
+      "ipv4": "IPv4",
+      "ipv6": "IPv6",
+      "mac": "MAC アドレス",
+      "kind": {
+        "ethernet": "イーサネット",
+        "wifi": "Wi-Fi",
+        "virtual": "仮想",
+        "other": "その他"
+      },
+      "disconnected": "このアダプターは接続されていません。",
+      "showAll": "{{count}} 件すべて表示",
+      "showFewer": "表示を減らす"
+    },
+    "gpu": {
+      "utilization": "使用率",
+      "engineUtilization": "エンジン使用率",
+      "utilizationHint": "全体の使用率は最も多用されているエンジンを基準にし、プロセスのエンジンカウンターと NVIDIA GPU コアの使用率で補完します。",
+      "utilSource": {
+        "windows": "Windows エンジン",
+        "process": "プロセスエンジン",
+        "nvml": "NVIDIA GPU コア"
+      },
+      "engines": "エンジン",
+      "engineCount": "表示するエンジン",
+      "engineCountOption_one": "{{count}} エンジン",
+      "engineCountOption_other": "{{count}} エンジン",
+      "engineCountAll": "すべての {{count}} エンジン",
+      "engineType": "このグラフのエンジン",
+      "engineSmart": "スマート",
+      "engineSmartTitle": "グラフの時間範囲内で使用中のエンジンのみ",
+      "layout": "エンジングラフのレイアウト",
+      "layouts": {
+        "grid": "グリッド",
+        "focus": "フォーカス",
+        "rows": "リスト"
+      },
+      "layoutTitles": {
+        "grid": "エンジングラフを均等なグリッドで表示",
+        "focus": "最初のエンジンを大きく、他を横に表示",
+        "rows": "1行に1エンジン、時系列比較しやすい"
+      },
+      "resize": "エンジングラフのサイズを変更",
+      "dedicatedMemory": "専用 GPU メモリ",
+      "sharedMemory": "共有 GPU メモリ",
+      "temperature": "GPU 温度",
+      "fan": "ファン",
+      "coreClock": "コアクロック",
+      "memoryClock": "メモリクロック",
+      "coreVoltage": "コア電圧",
+      "power": "電力",
+      "powerSource": "電源",
+      "powerLimit": "電力上限",
+      "maxTemperature": "最高温度",
+      "maxCoreClock": "最高コアクロック",
+      "sources": {
+        "nvml": "NVML",
+        "adlBoard": "ADL（ボード）",
+        "adlChip": "ADL（チップ）",
+        "igcl": "IGCL"
+      },
+      "notFound": "この GPU は存在しません。"
+    },
+    "battery": {
+      "title": "バッテリー",
+      "titleNumbered": "バッテリー {{id}}",
+      "timeLeft": "残り {{time}}",
+      "level": "充電レベル",
+      "status": "状態",
+      "state": {
+        "charging": "充電中",
+        "discharging": "放電中",
+        "full": "満充電",
+        "idle": "充電なし"
+      },
+      "chargeRate": "充電レート",
+      "dischargeRate": "放電レート",
+      "voltage": "電圧",
+      "remaining": "残り時間",
+      "health": "ヘルス",
+      "cycles": "サイクル数",
+      "temperature": "温度",
+      "capacity": "残量",
+      "fullCapacity": "満充電容量",
+      "designCapacity": "設計容量",
+      "chemistry": "化学組成",
+      "chemistries": {
+        "liIon": "リチウムイオン",
+        "liPoly": "リチウムポリマー",
+        "leadAcid": "鉛蓄電池",
+        "niCd": "ニッケルカドミウム",
+        "niMh": "ニッケル水素",
+        "alkaline": "アルカリ"
+      },
+      "manufacturer": "製造元",
+      "model": "モデル",
+      "serial": "シリアル番号",
+      "manufactured": "製造日",
+      "removed": "このバッテリーは取り外されました。",
+      "wornNote": "バッテリーの容量は設計容量の {{percent}}% のみです。"
+    }
+  },
+  "process": {
+    "view": {
+      "label": "表示",
+      "apps": "アプリ",
+      "tree": "プロセスツリー",
+      "list": "一覧"
+    },
+    "search": {
+      "placeholder": "名前、PID、パスで検索",
+      "aria": "プロセスを検索",
+      "clear": "検索をクリア"
+    },
+    "sort": {
+      "label": "並び替え",
+      "key": {
+        "name": "名前",
+        "pid": "PID",
+        "cpu": "CPU",
+        "mem": "メモリ",
+        "diskRead": "ディスク読み取り",
+        "diskWrite": "ディスク書き込み",
+        "io": "I/O",
+        "net": "ネットワーク",
+        "gpu": "GPU",
+        "threads": "スレッド数",
+        "handles": "ハンドル数"
+      },
+      "ascending": "昇順",
+      "descending": "降順"
+    },
+    "pause": "一時停止",
+    "count": "{{count}} 個のプロセス",
+    "tableLabel": "プロセス",
+    "overview": "ハードウェア概要",
+    "revealExited": "プロセス (PID {{pid}}) は既に終了しています。",
+    "revealedNotice": "PID {{pid}} を表示するためにすべてのプロセスを表示しています。",
+    "restoreFilter": "フィルターを元に戻す",
+    "column": {
+      "name": "名前",
+      "pid": "PID",
+      "cpu": "CPU",
+      "mem": "メモリ",
+      "diskRead": "ディスク読み取り",
+      "diskWrite": "ディスク書き込み",
+      "io": "I/O",
+      "net": "ネットワーク",
+      "gpu": "GPU",
+      "threads": "スレッド数",
+      "handles": "ハンドル数",
+      "diskUnavailable": "このプロセスのディスク速度はまだありません。"
+    },
+    "netRates": "送信 {{sent}} · 受信 {{received}}",
+    "expand": "展開",
+    "collapse": "折りたたむ",
+    "efficiency": "効率モード",
+    "status": {
+      "suspended": "中断"
+    },
+    "serviceHint": "特権サービスをインストールすると、プロセスごとのネットワークトラフィックの確認とシステムプロセスに対する操作ができます。",
+    "selfHint": "これはタスクマネージャーを実行しているアプリで、ここから終了することはできません。",
+    "systemNeedsService": "システムプロセスを終了するには特権サービスが必要です。",
+    "empty": {
+      "title": "プロセスデータなし"
+    },
+    "error": {
+      "title": "プロセスを読み込めませんでした"
+    },
+    "noMatch": {
+      "title": "一致するプロセスはありません",
+      "body": "「{{query}}」に一致するプロセスはありません。"
+    }
+  },
+  "vitals": {
+    "label": "システムバイタル",
+    "open": "{{device}} をパフォーマンスで開く",
+    "disk": "ディスク",
+    "network": "ネットワーク",
+    "diskActive": "{{value}}% アクティブ",
+    "netRates": "↓ {{received}} · ↑ {{sent}}"
+  },
+  "overview": {
+    "title": "このコンピューター",
+    "hint": "プロセスを選択すると、その詳細と履歴がここに表示されます。",
+    "kind": {
+      "cpu": "プロセッサー",
+      "memory": "メモリ",
+      "disk": "ストレージ",
+      "network": "ネットワーク",
+      "gpu": "グラフィックス",
+      "battery": "バッテリー"
+    },
+    "cpuDetail": "{{cores}} コア · {{threads}} スレッド",
+    "slots": "{{total}} スロット中 {{used}} 使用",
+    "vram": "{{size}} GB VRAM",
+    "sharedMemory": "共有メモリ"
+  },
+  "details": {
+    "title": "プロセスの詳細",
+    "section": {
+      "process": "プロセス",
+      "resources": "リソース",
+      "version": "バージョン"
+    },
+    "pid": "PID",
+    "parent": "親 PID",
+    "started": "開始時刻",
+    "cpuTime": "CPU 時間",
+    "session": "セッション",
+    "user": "ユーザー",
+    "integrityLevel": "整合性レベル",
+    "integrity": {
+      "untrusted": "信頼されていません",
+      "low": "低",
+      "medium": "中",
+      "mediumPlus": "中+",
+      "high": "高",
+      "system": "システム",
+      "protected": "保護"
+    },
+    "architecture": "アーキテクチャ",
+    "arch": {
+      "x64": "64 ビット (x64)",
+      "x86": "32 ビット (x86)",
+      "arm64": "64 ビット (ARM64)",
+      "arm": "32 ビット (ARM)"
+    },
+    "priorityLabel": "優先度",
+    "priority": {
+      "idle": "低",
+      "belowNormal": "標準以下",
+      "normal": "標準",
+      "aboveNormal": "標準以上",
+      "high": "高",
+      "realtime": "リアルタイム"
+    },
+    "efficiency": "効率モード",
+    "efficiencyOn": "オン",
+    "efficiencyOff": "オフ",
+    "path": "パス",
+    "commandLine": "コマンドライン",
+    "privateWs": "プライベートワーキングセット",
+    "workingSet": "ワーキングセット",
+    "commit": "コミットサイズ",
+    "diskRead": "ディスク読み取り",
+    "diskWrite": "ディスク書き込み",
+    "gpu": "GPU",
+    "net": "ネットワーク",
+    "netUnavailable": "特権サービスが必要です",
+    "threads": "スレッド数",
+    "handles": "ハンドル数",
+    "noAccess": "このプロセスは保護されています。コマンドライン、ユーザー、バージョンを読み取るには管理者権限が必要です。",
+    "unknown": "—",
+    "copyPid": "PID をコピー",
+    "copyPath": "パスをコピー",
+    "resize": "詳細パネルのサイズを変更",
+    "deselect": "詳細を閉じる",
+    "back": "一覧に戻る",
+    "product": "製品",
+    "version": "バージョン",
+    "description": "説明",
+    "company": "会社"
+  },
+  "confirm": {
+    "killTitle": "このプロセスを終了しますか？",
+    "killBody": "{{name}} (PID {{pid}}) は即座に終了されます。未保存のデータは失われます。",
+    "treeTitle": "このプロセスツリーを終了しますか？",
+    "treeBody": "{{name}} (PID {{pid}}) とその {{count}} 個の子プロセスが即座に終了されます。",
+    "priorityTitle": "リアルタイム優先度を使用しますか？",
+    "priorityBody": "リアルタイム優先度はシステムを応答不能にする可能性があります。それでも {{name}} に適用しますか？",
+    "priorityConfirm": "適用"
+  },
+  "toast": {
+    "killDone": "{{name}} を終了しました",
+    "killTreeDone": "{{name}} と {{count}} 個の子プロセスを終了しました",
+    "killTreePartial": "{{name}} と {{count}} 個の子プロセスを終了しました。{{failed}} 個を終了できませんでした。",
+    "priorityDone": "{{name}} の優先度が {{priority}} になりました",
+    "efficiencyOn": "{{name}} の効率モードをオンにしました",
+    "efficiencyOff": "{{name}} の効率モードをオフにしました",
+    "pidCopied": "PID をコピーしました",
+    "pathCopied": "パスをコピーしました",
+    "copyFailed": "クリップボードにコピーできませんでした"
+  }
+}

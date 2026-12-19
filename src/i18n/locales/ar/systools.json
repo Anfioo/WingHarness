@@ -1,0 +1,1496 @@
+{
+  "tabs": {
+    "uninstall": "إلغاء التثبيت",
+    "optimize": "تحسين",
+    "analysis": "تحليل",
+    "duplicates": "التكرارات",
+    "largeFiles": "الملفات الكبيرة"
+  },
+  "common": {
+    "title": "أدوات النظام",
+    "openInNewWindow": "فتح في نافذة جديدة",
+    "cancel": "إلغاء",
+    "refresh": "تحديث",
+    "loading": "جارٍ التحميل…",
+    "empty": "لا شيء للعرض بعد.",
+    "notImplemented": "لم تُنفّذ بعد.",
+    "retry": "إعادة المحاولة",
+    "open": "فتح",
+    "showInFileManager": "إظهار في مدير الملفات",
+    "deletePermanently": "حذف نهائي",
+    "toolsNav": "أقسام أدوات النظام",
+    "deletePreview": {
+      "showAll": "إظهار كل العناصر الـ {{count}}",
+      "showFewer": "إظهار أقل",
+      "more": "{{count}} أخرى",
+      "kept": "محفوظ",
+      "toDelete": "للحذف"
+    },
+    "deleteOutcome": {
+      "summary": "حُذف {{removed}}، مفقود بالفعل {{absent}}، فشل {{failed}}.",
+      "released": "حُرّر {{bytes}}.",
+      "refreshFailed": "تعذّر تحديث القائمة بعد الحذف. افحص مجددًا لرؤية الملفات الحالية.",
+      "showFailed": "إظهار {{count}} عناصر فاشلة",
+      "hideFailed": "إخفاء العناصر الفاشلة",
+      "rescan": "الفحص مجددًا",
+      "dismiss": "تجاهل",
+      "reasons": {
+        "accessDenied": "رُفض الوصول.",
+        "resourceBusy": "العنصر قيد الاستخدام أو مقفل.",
+        "itemChanged": "تغيّر العنصر بعد إدراجه.",
+        "protected": "العنصر محمي.",
+        "notFound": "العنصر لم يعد موجودًا.",
+        "other": "تعذّر حذف العنصر."
+      }
+    }
+  },
+  "errors": {
+    "notImplemented": "هذه الميزة غير منفّذة بعد.",
+    "permissionDenied": "تم رفض الإذن.",
+    "operationFailed": "فشلت العملية.",
+    "invalidInput": "إدخال غير صالح.",
+    "operationBusy": "عملية أخرى قيد التشغيل بالفعل.",
+    "operationCancelled": "أُلغيت العملية.",
+    "persistenceFailed": "تعذّر حفظ النتيجة.",
+    "taskJoinFailed": "تعذّر إكمال العملية.",
+    "unknown": "حدث خطأ ما."
+  },
+  "optimize": {
+    "title": "تحسين",
+    "subtitle": "اضبط إعدادات Windows التي تؤثر في السرعة والخصوصية والراحة.",
+    "scan": "فحص الإعدادات",
+    "rescan": "إعادة الفحص",
+    "cancelScan": "إلغاء الفحص",
+    "scanning": "جارٍ قراءة إعدادات النظام…",
+    "empty": "لم يُعثر على إعدادات نظام.",
+    "error": "فشل فحص الإعدادات.",
+    "summary": {
+      "total": "{{count}} إعداد",
+      "recommended": "موصى به",
+      "optimized": "محسّن",
+      "unavailable": "غير متاح",
+      "selected": "{{count}} محدّد"
+    },
+    "categories": {
+      "appearance": "المظهر",
+      "gaming": "الألعاب",
+      "performance": "الأداء",
+      "privacy": "الخصوصية",
+      "productivity": "الإنتاجية",
+      "storage": "التخزين",
+      "other": "أخرى"
+    },
+    "items": {
+      "windows_explorer_show-file-extensions": {
+        "name": "إظهار امتدادات الملفات",
+        "description": "تعرّف على أنواع الملفات الحقيقية وقلّل الأخطاء"
+      },
+      "windows_explorer_show-hidden-files": {
+        "name": "إظهار الملفات المخفية",
+        "description": "اعرض العناصر المخفية العادية في مستكشف الملفات"
+      },
+      "windows_explorer_launch-this-pc": {
+        "name": "فتح مستكشف الملفات على This PC",
+        "description": "ابدأ النوافذ الجديدة بالأقراص والمواقع الشائعة"
+      },
+      "windows_explorer_compact-mode": {
+        "name": "استخدام تباعد ملفات مضغوط",
+        "description": "استوعب ملفات أكثر في نافذة Explorer نفسها"
+      },
+      "windows_explorer_show-full-path": {
+        "name": "إظهار المسارات الكاملة في أشرطة العنوان",
+        "description": "تعرّف على موقع المجلد الحالي بوضوح أكبر"
+      },
+      "windows_explorer_show-item-checkboxes": {
+        "name": "إظهار مربعات اختيار العناصر",
+        "description": "حدّد عدة ملفات بمربعات اختيار ظاهرة"
+      },
+      "windows_explorer_hide-recent-files": {
+        "name": "إخفاء الملفات الأخيرة",
+        "description": "لا تعرض الملفات المفتوحة مؤخرًا في صفحة Explorer الرئيسية"
+      },
+      "windows_explorer_hide-frequent-folders": {
+        "name": "إخفاء المجلدات المتكررة",
+        "description": "لا تعرض المجلدات التي تُزار كثيرًا في صفحة Explorer الرئيسية"
+      },
+      "windows_taskbar_show-seconds": {
+        "name": "إظهار الثواني في ساعة شريط المهام",
+        "description": "أضف الثواني إلى ساعة النظام"
+      },
+      "windows_taskbar_hide-task-view": {
+        "name": "إخفاء زر Task View",
+        "description": "أزل زر شريط المهام الذي قد لا تستخدمه"
+      },
+      "windows_taskbar_hide-widgets": {
+        "name": "إيقاف تشغيل Windows Widgets",
+        "description": "أزل إدخال شريط المهام وامنع فتح لوحة Widgets"
+      },
+      "windows_taskbar_disable-widgets-board": {
+        "name": "إيقاف تشغيل Windows Widgets",
+        "description": "أزل الإدخال وعطّل لوحة Widgets في إصدارات Windows 11 الأحدث"
+      },
+      "windows_taskbar_enable-end-task": {
+        "name": "السماح بإنهاء المهام من شريط المهام",
+        "description": "أنهِ عملية مباشرة من قائمة سياق أيقونة التطبيق"
+      },
+      "windows_taskbar_hide-search": {
+        "name": "إخفاء بحث شريط المهام",
+        "description": "وفّر مساحة شريط المهام مع إبقاء بحث قائمة Start متاحًا"
+      },
+      "windows_taskbar_align-left": {
+        "name": "محاذاة أيقونات شريط المهام لليسار",
+        "description": "انقل أيقونات Start والتطبيقات إلى اليسار"
+      },
+      "windows_taskbar_disable-animations": {
+        "name": "إيقاف تشغيل رسوم شريط المهام المتحركة",
+        "description": "قلّل انتقالات شريط المهام لتغذية راجعة أسرع"
+      },
+      "windows_desktop_prefer-performance-effects": {
+        "name": "تقليل تأثيرات Windows المرئية",
+        "description": "أوقف بعض الرسوم المتحركة والشفافية لتقليل عبء العرض"
+      },
+      "windows_personalization_dark-apps": {
+        "name": "استخدام الوضع الداكن للتطبيقات",
+        "description": "استخدم أسطحًا داكنة في التطبيقات المدعومة"
+      },
+      "windows_personalization_dark-system": {
+        "name": "استخدام الوضع الداكن لـ Windows",
+        "description": "استخدم شريط مهام وواجهة نظام داكنة"
+      },
+      "windows_gaming_enable-game-mode": {
+        "name": "تفعيل Game Mode",
+        "description": "أعطِ الأولوية لموارد النظام أثناء تشغيل لعبة"
+      },
+      "windows_gaming_disable-capture": {
+        "name": "إيقاف تسجيل اللعب في الخلفية",
+        "description": "قلّل عبء التسجيل عندما لا تكون الحاجة إليه"
+      },
+      "windows_gaming_optimize-windowed-games": {
+        "name": "تحسين الألعاب النافذية",
+        "description": "فعّل وضع عرض منخفض التأخير للألعاب المتوافقة"
+      },
+      "windows_performance_disable-background-store-apps": {
+        "name": "تقييد تطبيقات Store في الخلفية",
+        "description": "قلّل استخدام CPU والذاكرة لتطبيقات Store غير المستخدمة"
+      },
+      "windows_privacy_disable-advertising-id": {
+        "name": "إيقاف تشغيل معرّف الإعلانات",
+        "description": "امنع التطبيقات من استخدام معرّف لإعلانات مخصصة"
+      },
+      "windows_privacy_disable-tailored-experiences": {
+        "name": "إيقاف تشغيل تخصيص بيانات التشخيص",
+        "description": "لا تستخدم بيانات التشخيص لنصائح وتوصيات مخصصة"
+      },
+      "windows_privacy_disable-activity-publishing": {
+        "name": "إيقاف مشاركة الأنشطة مع أجهزة أخرى",
+        "description": "لا تنشر سجل أنشطة هذا المستخدم إلى أجهزة أخرى"
+      },
+      "windows_privacy_disable-activity-upload": {
+        "name": "إيقاف رفع سجل الأنشطة",
+        "description": "لا ترفع سجل أنشطة هذا المستخدم إلى السحابة"
+      },
+      "windows_content_disable-silent-app-installs": {
+        "name": "حظر تثبيت التطبيقات المقترحة تلقائيًا",
+        "description": "امنع Windows من إضافة تطبيقات مقترحة للمستخدم الحالي في الخلفية"
+      },
+      "windows_content_disable-suggestions": {
+        "name": "إيقاف تشغيل اقتراحات النظام",
+        "description": "قلّل الاقتراحات الترويجية في Start وWindows"
+      },
+      "windows_content_disable-lock-screen-tips": {
+        "name": "إيقاف تشغيل نصائح شاشة القفل",
+        "description": "قلّل النصائح والتوصيات على شاشة القفل"
+      },
+      "windows_content_disable-welcome-experience": {
+        "name": "إيقاف تشغيل تجربة الترحيب بعد التحديث",
+        "description": "تخطَّ صفحات الترويج للميزات بعد التحديثات أو تسجيل الدخول"
+      },
+      "windows_content_disable-usage-tips": {
+        "name": "إيقاف تشغيل نصائح الاستخدام",
+        "description": "قلّل النصائح والتوصيات المعروضة أثناء استخدام Windows"
+      },
+      "windows_content_disable-notification-suggestions": {
+        "name": "إيقاف تشغيل اقتراحات الإشعارات",
+        "description": "لا تعرض توصيات النظام في مركز الإشعارات"
+      },
+      "windows_content_disable-device-setup-suggestions": {
+        "name": "إيقاف تشغيل اقتراحات إعداد الجهاز",
+        "description": "أوقف المطالبات بإنهاء الإعداد أو تفعيل خدمات إضافية"
+      },
+      "windows_search_disable-web-suggestions": {
+        "name": "إيقاف تشغيل اقتراحات الويب في Start",
+        "description": "قلّل نتائج الويب والاقتراحات في بحث قائمة Start"
+      },
+      "windows_storage_enable-storage-sense": {
+        "name": "تفعيل Storage Sense",
+        "description": "دع Windows يزيل الملفات المؤقتة تلقائيًا لتحرير المساحة"
+      },
+      "windows_desktop_reduce-menu-delay": {
+        "name": "تقليل تأخير فتح القوائم",
+        "description": "افتح القوائم الفرعية أسرع بعد مرور المؤشر عليها"
+      },
+      "windows_explorer_enable-auto-suggest": {
+        "name": "تفعيل اقتراحات المسارات والأوامر",
+        "description": "أظهر الاقتراحات المطابقة في شريط عنوان مستكشف الملفات ومربع حوار التشغيل"
+      },
+      "windows_explorer_disable-aero-shake": {
+        "name": "إيقاف تشغيل تصغير النوافذ بالهز",
+        "description": "تجنّب تصغير نوافذ أخرى بالخطأ أثناء سحب نافذة"
+      },
+      "windows_explorer_show-operation-details": {
+        "name": "توسيع تفاصيل عمليات الملفات",
+        "description": "أظهر السرعة والوقت المتبقي أثناء نسخ الملفات أو نقلها"
+      },
+      "windows_explorer_hide-sync-notifications": {
+        "name": "إيقاف تشغيل ترويج مزامنة Explorer",
+        "description": "أخفِ توصيات الخدمات السحابية في مستكشف الملفات"
+      },
+      "windows_explorer_classic-context-menu": {
+        "name": "استخدام قائمة السياق الكلاسيكية",
+        "description": "أظهر قائمة السياق الكاملة مباشرة على Windows 11"
+      },
+      "windows_explorer_remove-cast-to-device": {
+        "name": "إزالة Cast to device",
+        "description": "أخفِ إدخال بث الوسائط القديم من قوائم سياق الملفات"
+      },
+      "windows_taskbar_show-all-tray-icons": {
+        "name": "إظهار كل أيقونات علبة النظام",
+        "description": "أبقِ أيقونات التطبيقات ظاهرة في منطقة الإشعارات"
+      },
+      "windows_taskbar_hide-weather": {
+        "name": "إخفاء طقس شريط المهام",
+        "description": "أزل إدخال الطقس والأخبار على Windows 10"
+      },
+      "windows_taskbar_hide-search-policy": {
+        "name": "إخفاء بحث شريط المهام",
+        "description": "أخفِ إدخال بحث شريط المهام على Windows 11 24H2 وما بعده"
+      },
+      "windows_taskbar_hide-chat": {
+        "name": "إخفاء زر المحادثة في شريط المهام",
+        "description": "أزل اختصارات المحادثة أو الاجتماعات غير المستخدمة"
+      },
+      "windows_taskbar_hide-copilot": {
+        "name": "إخفاء Copilot من شريط المهام",
+        "description": "أزل إدخال Copilot من شريط المهام"
+      },
+      "windows_windowing_disable-snap-assist": {
+        "name": "إيقاف تشغيل اقتراحات Snap Assist",
+        "description": "لا تعرض تخطيطات المحاذاة أثناء سحب النوافذ أو مرور المؤشر عليها"
+      },
+      "windows_gaming_disable-game-dvr": {
+        "name": "إيقاف تشغيل Game DVR",
+        "description": "قلّل نشاط التسجيل في الخلفية عندما لا تكون الحاجة إليه"
+      },
+      "windows_privacy_disable-input-personalization": {
+        "name": "إيقاف تشغيل تخصيص الكتابة",
+        "description": "لا تستخدم المحتوى المكتوب لتدريب إدخال مخصص"
+      },
+      "windows_privacy_disable-ink-personalization": {
+        "name": "إيقاف تشغيل تخصيص الكتابة اليدوية",
+        "description": "لا تستخدم الكتابة اليدوية لتدريب التعرّف المخصص"
+      },
+      "windows_privacy_disable-feedback-requests": {
+        "name": "تقليل مطالبات ملاحظات Windows",
+        "description": "قلّل استبيانات التجربة وطلبات الملاحظات التي يعرضها Windows"
+      },
+      "windows_privacy_disable-nearby-sharing": {
+        "name": "إيقاف تشغيل المشاركة القريبة",
+        "description": "عطّل الاكتشاف والمشاركة القريبين عندما لا تكون الحاجة إليهما"
+      },
+      "windows_privacy_disable-cross-device-experiences": {
+        "name": "إيقاف تشغيل التجارب عبر الأجهزة",
+        "description": "امنع التطبيقات من متابعة الأنشطة على أجهزة أخرى"
+      },
+      "windows_privacy_disable-language-list-sharing": {
+        "name": "إيقاف مشاركة قائمة اللغات",
+        "description": "لا ترسل اللغات المفضلة إلى المواقع للتخصيص"
+      },
+      "windows_clipboard_disable-history": {
+        "name": "إيقاف تشغيل سجل الحافظة",
+        "description": "لا تحتفظ بعناصر منسوخة متعددة في Windows"
+      },
+      "windows_content_disable-spotlight": {
+        "name": "إيقاف تشغيل Windows Spotlight على شاشة القفل",
+        "description": "أوقف تدوير الصور والمحتوى الموصى به على شاشة القفل"
+      },
+      "windows_content_disable-phone-link-suggestions": {
+        "name": "إيقاف تشغيل اقتراحات Phone Link",
+        "description": "قلّل المطالبات بربط هاتف بـ Windows"
+      },
+      "windows_content_disable-service-suggestions": {
+        "name": "إيقاف اقتراحات خدمات Microsoft",
+        "description": "إخفاء إشعارات النظام التي تروّج لخدمات Microsoft"
+      },
+      "windows_content_disable-preinstalled-app-suggestions": {
+        "name": "إيقاف اقتراحات التطبيقات المثبتة مسبقًا",
+        "description": "تقليل التطبيقات الموصى بها المحضّرة للمستخدم الحالي"
+      },
+      "windows_edge_disable-sidebar": {
+        "name": "إيقاف الشريط الجانبي في Edge",
+        "description": "إخفاء الشريط الجانبي ومدخل Discover في Microsoft Edge"
+      },
+      "windows_edge_disable-personalization": {
+        "name": "إيقاف تخصيص Edge",
+        "description": "لا تستخدم بيانات التصفح لتخصيص خدمات Microsoft"
+      },
+      "windows_edge_disable-recommendations": {
+        "name": "إيقاف توصيات Edge",
+        "description": "تقليل الترويج للميزات والتجارب الموصى بها في Edge"
+      },
+      "windows_edge_disable-web-widget": {
+        "name": "إيقاف واجهات ويب في Edge",
+        "description": "منع Edge من توفير واجهات الأخبار والبحث على سطح المكتب"
+      },
+      "windows_office_disable-optional-telemetry": {
+        "name": "إيقاف تشخيص Office الاختياري",
+        "description": "لا ترسل بيانات تشخيص العميل الاختيارية من تطبيقات Microsoft 365"
+      },
+      "windows_firefox_disable-telemetry": {
+        "name": "إيقاف تليمترية Firefox",
+        "description": "منع Firefox من رفع التليمترية والاحتفاظ بأرشيفاتها المحلية"
+      },
+      "windows_ai_disable-recall-snapshots": {
+        "name": "إيقاف لقطات Recall",
+        "description": "منع Recall من حفظ وتحليل سجلات نشاط الشاشة"
+      },
+      "windows_ai_disable-copilot": {
+        "name": "إيقاف Windows Copilot",
+        "description": "تعطيل مدخل Copilot النظامي عندما لا يُستخدم"
+      },
+      "windows_typing_disable-autocorrect": {
+        "name": "إيقاف التصحيح التلقائي للكتابة",
+        "description": "منع Windows من تغيير الكلمات المكتوبة تلقائيًا"
+      },
+      "windows_typing_disable-spellcheck": {
+        "name": "إيقاف التدقيق الإملائي للكتابة",
+        "description": "عدم تمييز أخطاء الإملاء في واجهات إدخال Windows"
+      },
+      "windows_typing_disable-text-prediction": {
+        "name": "إيقاف توقع النص",
+        "description": "عدم إظهار اقتراحات النص المتوقعة أثناء الكتابة"
+      },
+      "windows_typing_disable-double-space-period": {
+        "name": "إيقاف نقطة المسافة المزدوجة",
+        "description": "عدم إدراج نقطة بعد الضغط على Space مرتين"
+      },
+      "windows_accessibility_disable-sticky-keys-shortcut": {
+        "name": "إيقاف اختصار المفاتيح الملتصقة",
+        "description": "تجنّب فتح المفاتيح الملتصقة بعد الضغط على Shift مرارًا"
+      },
+      "windows_accessibility_disable-filter-keys-shortcut": {
+        "name": "إيقاف اختصار مفاتيح التصفية",
+        "description": "تجنّب تفعيل مفاتيح التصفية بعد الاستمرار بالضغط على Shift"
+      },
+      "windows_accessibility_disable-toggle-keys-shortcut": {
+        "name": "إيقاف اختصار مفاتيح التبديل",
+        "description": "تجنّب تفعيل مفاتيح التبديل بعد الاستمرار بالضغط على Num Lock"
+      },
+      "windows_desktop_reduce-hover-delay": {
+        "name": "تقليل تأخير التمرير بالمؤشر",
+        "description": "اجعل عناصر تحكم النظام التي تستخدم التمرير بالمؤشر تستجيب أسرع"
+      },
+      "windows_performance_reduce-crash-dump": {
+        "name": "استخدام تفريغات الأعطال الأصغر",
+        "description": "وفّر مساحة القرص بتفريغات minidump، مقابل تفاصيل تشخيصية أقل"
+      },
+      "windows_privacy_disable-remote-assistance": {
+        "name": "إيقاف المساعدة عن بُعد",
+        "description": "منع الآخرين من الاتصال عبر Windows Remote Assistance"
+      },
+      "windows_performance_reduce-service-shutdown-timeout": {
+        "name": "تقليل انتظار الخدمات عند إيقاف التشغيل",
+        "description": "انتظر أقل للخدمات الخلفية أثناء إيقاف التشغيل؛ وقد تُنهى الخدمات غير المستجيبة أبكر"
+      },
+      "windows_performance_disable-network-throttling": {
+        "name": "إزالة حدود معدل نقل شبكة الوسائط",
+        "description": "قلّل حدود Windows على حركة شبكة الوسائط؛ وتعتمد النتائج على الشبكة والتطبيق"
+      },
+      "windows_performance_remove-reserved-bandwidth": {
+        "name": "ضبط نطاق QoS القابل للحجز إلى الصفر",
+        "description": "يؤثر فقط على حركة النظام أو التطبيقات التي تستخدم QoS وعادةً لا يحسّن سرعة الإنترنت العامة"
+      },
+      "windows_performance_multimedia-responsiveness": {
+        "name": "رفع أولوية الألعاب والوسائط",
+        "description": "احجز وقت CPU أقل للمهام الخلفية، مما قد يؤثر على عمل خلفي آخر"
+      },
+      "windows_performance_multimedia-no-lazy-mode": {
+        "name": "جدولة مهام الوسائط بشكل أكثر حزمًا",
+        "description": "قلّل الجدولة المؤجلة لمهام الوسائط، مما قد يزيد استخدام CPU والطاقة"
+      },
+      "windows_performance_multimedia-always-on": {
+        "name": "إبقاء مجدول الوسائط نشطًا",
+        "description": "أبقِ جدولة مهام الوسائط نشطة، مما قد يزيد استخدام الموارد أثناء الخمول"
+      },
+      "windows_gaming_enable-hardware-gpu-scheduling": {
+        "name": "تفعيل جدولة GPU المعجّلة بالعتاد",
+        "description": "انقل مزيدًا من الجدولة إلى GPU؛ تعتمد النتائج على مشغّل الرسومات وتتطلب إعادة تشغيل"
+      },
+      "windows_compatibility_disable-camera-frame-server": {
+        "name": "استخدام نمط توافق الكاميرا القديم",
+        "description": "قد يصلح المعاينات في بعض تطبيقات الكاميرا الأقدم، لكنه قد يؤثر على الوصول المتزامن للكاميرا من عدة تطبيقات"
+      },
+      "windows_services_print-spooler-manual": {
+        "name": "ضبط خدمة الطباعة على البدء اليدوي",
+        "description": "أبقِ الخدمة من العمل باستمرار؛ قد تحتاج إلى بدئها قبل الطباعة أو استخدام طابعة افتراضية"
+      },
+      "windows_services_disable-sysmain": {
+        "name": "تعطيل التحميل المسبق لـ SysMain",
+        "description": "قلّل التحميل المسبق الخلفي ونشاط القرص، لكن بدء التطبيقات البارد قد يكون أبطأ"
+      },
+      "windows_services_disable-compatibility-assistant": {
+        "name": "تعطيل مساعد التوافق مع البرامج",
+        "description": "أوقف كشف التوافق ومطالبات التطبيقات الأقدم"
+      },
+      "windows_services_disable-search-indexing": {
+        "name": "تعطيل فهرسة Windows Search",
+        "description": "قلّل الفهرسة الخلفية، لكن اجعل البحث في الملفات والبريد أبطأ بكثير"
+      },
+      "windows_services_disable-diagnostic-tracking": {
+        "name": "تعطيل تتبع التشخيص",
+        "description": "قلّل جمع بيانات تشخيص Windows وبعض قدرات استكشاف الأخطاء"
+      },
+      "windows_services_disable-error-reporting": {
+        "name": "تعطيل تقارير أخطاء Windows",
+        "description": "أوقف جمع تقارير الأعطال وإرسالها، مما يقلل التشخيص المتاح"
+      },
+      "windows_services_disable-sensors": {
+        "name": "تعطيل خدمات الاستشعار",
+        "description": "أوقف مستشعرات الموقع والاتجاه؛ قد تتأثر ميزات الأجهزة القابلة للتحويل"
+      },
+      "windows_services_disable-insider": {
+        "name": "تعطيل خدمة Windows Insider",
+        "description": "أوقف دعم Insider عندما لا تُستخدم نسخ المعاينة"
+      },
+      "windows_services_disable-xbox-auth": {
+        "name": "تعطيل مصادقة Xbox Live",
+        "description": "قلّل خدمات Xbox الخلفية؛ وقد يتوقف Game Pass وتسجيل الدخول إلى Xbox عن العمل"
+      },
+      "windows_services_disable-fax": {
+        "name": "تعطيل خدمة الفاكس",
+        "description": "أوقف بدء الخدمة عندما لا يُستخدم Windows Fax"
+      },
+      "windows_services_disable-media-player-sharing": {
+        "name": "تعطيل مشاركة مشغّل الوسائط",
+        "description": "أوقف الخدمة الخلفية عندما لا تُستخدم مشاركة الوسائط على الشبكة المحلية"
+      },
+      "windows_security_disable-system-restore": {
+        "name": "تعطيل استعادة النظام",
+        "description": "امنع نقاط الاستعادة الجديدة؛ لا يمكن استخدام استعادة النظام بعد فشل"
+      },
+      "windows_security_disable-defender": {
+        "name": "تعطيل سياسة مضاد الفيروسات Microsoft Defender",
+        "description": "قلّل الحماية من البرمجيات الخبيثة بشكل كبير؛ اختر فقط مع حل أمني آخر"
+      },
+      "windows_security_disable-smartscreen": {
+        "name": "تعطيل Windows SmartScreen",
+        "description": "أوقف فحوص السمعة للتطبيقات والتنزيلات غير المعروفة، مما يقلل الحماية من الملفات الخبيثة"
+      },
+      "windows_network_disable-smb1": {
+        "name": "تعطيل SMB 1.0",
+        "description": "أوقف بروتوكول المشاركة القديم؛ قد تتوقف أجهزة NAS الأقدم عن الاتصال"
+      },
+      "windows_network_disable-smb2": {
+        "name": "تعطيل SMB 2/3",
+        "description": "يقطع مشاركة الملفات والطابعات الحديثة في Windows؛ استخدمه فقط عندما لا تكون SMB مطلوبة"
+      },
+      "windows_security_disable-vbs": {
+        "name": "تعطيل الأمان القائم على المحاكاة الافتراضية",
+        "description": "قد يحسّن أداء بعض الألعاب لكنه يقلل عزل بيانات الاعتماد والنواة"
+      },
+      "windows_storage_disable-ntfs-last-access": {
+        "name": "تعطيل تحديثات آخر وصول NTFS",
+        "description": "قلّل كتابات البيانات الوصفية؛ قد تتأثر البرامج التي تعتمد على أوقات الوصول"
+      },
+      "windows_update_notify-before-download": {
+        "name": "الإشعار قبل تنزيل تحديثات Windows",
+        "description": "يتطلب إجراءً قبل التنزيلات؛ يجب التعامل مع تحديثات الأمان يدويًا"
+      },
+      "windows_update_disable-peer-sharing": {
+        "name": "إيقاف مشاركة التحديثات بين الأجهزة",
+        "description": "نزّل من خوادم التحديث دون تبادل تحديثات Windows مع أجهزة أخرى"
+      },
+      "windows_update_disable-preview-builds": {
+        "name": "إيقاف نسخ معاينة Windows",
+        "description": "ابقَ على قناة الإصدار العامة بدلًا من تلقي نسخ Insider"
+      },
+      "windows_update_prevent-restart-when-logged-on": {
+        "name": "عدم إعادة التشغيل التلقائي أثناء تسجيل الدخول",
+        "description": "امنع التحديثات المجدولة من إعادة تشغيل الكمبيوتر أثناء تسجيل دخول مستخدم"
+      },
+      "windows_update_disable-automatic-updates": {
+        "name": "إيقاف تحديثات Windows التلقائية",
+        "description": "اجلب التحديثات فقط بعد فحص يدوي، مما قد يؤخر إصلاحات أمان مهمة"
+      },
+      "windows_privacy_limit-diagnostic-data": {
+        "name": "تقييد بيانات التشخيص في Windows",
+        "description": "أرسل فقط بيانات التشخيص المطلوبة للأمان والتحديثات والموثوقية"
+      },
+      "windows_update_exclude-driver-updates": {
+        "name": "استبعاد برامج التشغيل من Windows Update",
+        "description": "امنع استبدال برامج التشغيل تلقائيًا وأدِرها يدويًا"
+      },
+      "windows_update_disable-store-auto-updates": {
+        "name": "تعطيل التحديث التلقائي لـ Microsoft Store",
+        "description": "اطلب تثبيت تحديثات التطبيقات والإصلاحات الأمنية يدويًا"
+      },
+      "windows_cloud_disable-onedrive-sync": {
+        "name": "تعطيل سياسة مزامنة OneDrive للملفات",
+        "description": "احظر مزامنة OneDrive دون إلغاء تثبيت العميل أو حذف الملفات الموجودة"
+      },
+      "windows_search_disable-cortana-policy": {
+        "name": "تعطيل سياسة Cortana",
+        "description": "عطّل Cortana؛ قد تتأثر بعض ميزات البحث في إصدارات Windows الأقدم"
+      },
+      "windows_input_disable-windows-ink": {
+        "name": "تعطيل Windows Ink Workspace",
+        "description": "قلّل ميزات القلم؛ غير موصى به لمستخدمي القلم والكتابة اليدوية"
+      },
+      "windows_clipboard_disable-cross-device-policy": {
+        "name": "تعطيل سياسة الحافظة عبر الأجهزة",
+        "description": "امنع مزامنة محتوى الحافظة بين أجهزة حساب Microsoft"
+      },
+      "windows_filesystem_enable-long-paths": {
+        "name": "تفعيل المسارات الطويلة في Win32",
+        "description": "اسمح للتطبيقات المتوافقة بالوصول إلى مسارات تتجاوز 260 حرفًا"
+      },
+      "windows_setup_bypass-hardware-checks": {
+        "name": "السماح بتجاوز فحوص أجهزة Windows 11",
+        "description": "اسمح بالترقية على أجهزة CPU أو TPM غير مدعومة، مع احتمال فقدان الدعم الرسمي"
+      },
+      "windows_time_use-utc-hardware-clock": {
+        "name": "استخدام UTC لساعة العتاد",
+        "description": "مفيد للإقلاع المزدوج بين Windows وLinux؛ لا يلزم عادةً في أنظمة Windows فقط"
+      },
+      "windows_power_disable-modern-standby": {
+        "name": "تعطيل Modern Standby",
+        "description": "حاول استخدام السكون القديم؛ قد لا تنام الأجهزة غير المدعومة بشكل صحيح"
+      },
+      "windows_power_disable-hibernation": {
+        "name": "تعطيل الإسبات",
+        "description": "قلّل استخدام القرص المرتبط بالإسبات، لكن قد يصبح الإسبات وFast Startup غير متاحين"
+      },
+      "windows_recovery_enable-registry-backups": {
+        "name": "تفعيل النسخ الاحتياطية الدورية للسجل",
+        "description": "دع Windows ينشئ نسخًا احتياطية للسجل باستخدام مساحة صغيرة من قرص النظام"
+      },
+      "windows_login_enable-verbose-status": {
+        "name": "إظهار حالة تسجيل دخول مفصّلة",
+        "description": "اعرض خطوات النظام أثناء تسجيل الدخول والإغلاق للمساعدة في تشخيص التأخيرات"
+      },
+      "windows_explorer_show-status-bar": {
+        "name": "إظهار شريط حالة مستكشف الملفات",
+        "description": "اعرض أعداد العناصر ومعلومات الملف المحدّد في الأسفل"
+      },
+      "windows_explorer_separate-process": {
+        "name": "تشغيل نوافذ المجلدات في عملية منفصلة",
+        "description": "حدّ من تأثير تعطل نافذة واحدة بتكلفة ذاكرة صغيرة"
+      },
+      "windows_explorer_restore-folders-at-login": {
+        "name": "استعادة نوافذ المجلدات بعد تسجيل الدخول",
+        "description": "أعد فتح نوافذ مستكشف الملفات التي بقيت مفتوحة قبل تسجيل الخروج"
+      },
+      "windows_explorer_disable-sharing-wizard": {
+        "name": "استخدام إعدادات المشاركة المتقدمة",
+        "description": "أوقف معالج المشاركة المبسّط وأدِر المشاركة عبر الأذونات المتقدمة"
+      },
+      "windows_taskbar_hide-badges": {
+        "name": "إخفاء شارات تطبيقات شريط المهام",
+        "description": "لا تعرض أعداد غير المقروء أو علامات التنبيه على أيقونات التطبيقات"
+      },
+      "windows_taskbar_disable-flashing": {
+        "name": "إيقاف وميض شريط المهام",
+        "description": "لا تومض أيقونات شريط المهام عندما يطلب تطبيق الانتباه"
+      },
+      "windows_taskbar_hide-window-sharing": {
+        "name": "إخفاء مشاركة النوافذ من شريط المهام",
+        "description": "لا تعرض مشاركة النوافذ المباشرة من شريط المهام أثناء المكالمات"
+      },
+      "windows_taskbar_show-desktop-corner": {
+        "name": "تفعيل زاوية إظهار سطح المكتب في شريط المهام",
+        "description": "انقر على أقصى يمين شريط المهام لإظهار سطح المكتب بسرعة"
+      },
+      "windows_personalization_disable-transparency": {
+        "name": "إيقاف تشغيل تأثيرات الشفافية",
+        "description": "قلّل العرض شبه الشفاف في Start وشريط المهام وأسطح النظام"
+      },
+      "windows_search_disable-highlights": {
+        "name": "إيقاف تشغيل أبرز عناصر البحث",
+        "description": "أزل المحتوى الرائج والاقتراحات من Windows Search"
+      },
+      "windows_start_disable-recommendations": {
+        "name": "إيقاف تشغيل توصيات قائمة Start",
+        "description": "قلّل النصائح والاختصارات واقتراحات التطبيقات في Start"
+      },
+      "windows_start_disable-account-notifications": {
+        "name": "إيقاف تشغيل إشعارات الحساب في Start",
+        "description": "أخفِ اقتراحات حساب Microsoft والمزامنة من Start"
+      },
+      "windows_explorer_confirm-file-delete": {
+        "name": "التأكيد قبل حذف الملفات",
+        "description": "اعرض تأكيدًا قبل حذف الملفات أو نقلها إلى سلة المحذوفات"
+      },
+      "windows_explorer_use-manual-default-printer": {
+        "name": "الاحتفاظ بالطابعة الافتراضية المحدّدة",
+        "description": "أوقف Windows من تغييرها بناءً على الطابعة الأكثر استخدامًا مؤخرًا"
+      },
+      "windows_taskbar_show-on-all-displays": {
+        "name": "إظهار شريط المهام على كل الشاشات",
+        "description": "أبقِ شريط المهام متاحًا على كل شاشة في إعدادات تعدد الشاشات"
+      },
+      "windows_gaming_disable-game-bar-controller": {
+        "name": "عدم فتح Game Bar من ذراع التحكم",
+        "description": "امنع أزرار ذراع التحكم من فتح Game Bar بالخطأ"
+      },
+      "windows_gaming_disable-game-bar-tips": {
+        "name": "إيقاف تشغيل نصائح Game Bar",
+        "description": "أخفِ اقتراحات ميزات Game Bar والتسجيل"
+      },
+      "windows_gaming_disable-dynamic-lighting": {
+        "name": "إيقاف تشغيل Windows Dynamic Lighting",
+        "description": "قلّل التحكم بالإضاءة والنشاط في الخلفية عندما لا تكون الحاجة إلى RGB"
+      },
+      "windows_gaming_disable-app-lighting-control": {
+        "name": "إيقاف تحكم التطبيقات في Dynamic Lighting",
+        "description": "امنع تطبيقات المقدمة من الاستيلاء على إضاءة الجهاز"
+      },
+      "windows_start_hide-recently-added-apps": {
+        "name": "إخفاء التطبيقات المضافة مؤخرًا",
+        "description": "لا تُبرز التطبيقات المثبّتة حديثًا في Start"
+      },
+      "windows_start_hide-most-used-apps": {
+        "name": "إخفاء التطبيقات الأكثر استخدامًا",
+        "description": "لا تكشف أنماط استخدام التطبيقات في Start"
+      },
+      "windows_start_hide-recent-items": {
+        "name": "إخفاء العناصر المفتوحة مؤخرًا",
+        "description": "لا تعرض الملفات الأخيرة في Start أو قوائم الانتقال"
+      },
+      "windows_edge_limit-diagnostic-data": {
+        "name": "إرسال تشخيصات Edge المطلوبة فقط",
+        "description": "لا ترسل بيانات استخدام المتصفح والمواقع التشخيصية الاختيارية"
+      },
+      "windows_security_disable-autorun": {
+        "name": "إيقاف تشغيل AutoRun لكل الأقراص",
+        "description": "امنع البرامج من التشغيل تلقائيًا عند إدخال وسائط"
+      },
+      "windows_network_disable-llmnr": {
+        "name": "إيقاف تشغيل تحليل الأسماء المحلي LLMNR",
+        "description": "عطّل تحليل الأسماء المحلي متعدد البث لتقليل مخاطر الانتحال وتعريض بيانات الاعتماد"
+      },
+      "windows_update_enable-microsoft-product-updates": {
+        "name": "تحديث منتجات Microsoft الأخرى",
+        "description": "احصل على تحديثات Office ومنتجات أخرى عبر Windows Update"
+      },
+      "windows_update_enable-restart-notifications": {
+        "name": "الإشعار عند حاجة التحديثات لإعادة التشغيل",
+        "description": "اعرض تذكيرًا واضحًا عندما يلزم إعادة التشغيل لإنهاء التحديث"
+      },
+      "windows_explorer_remove-shortcut-suffix": {
+        "name": "عدم إضافة \"Shortcut\" إلى أسماء الاختصارات الجديدة",
+        "description": "ينطبق على الاختصارات الجديدة المنشأة في مستكشف الملفات للمستخدم الحالي. تبقى الأسماء الموجودة دون تغيير. يمكن استعادة الإعداد الأصلي. سجّل الخروج ثم الدخول أو أعد التشغيل للتطبيق"
+      },
+      "windows_explorer_hide-shortcut-arrows": {
+        "name": "إخفاء أسهم الاختصارات",
+        "description": "أخفِ أسهم الاختصارات على سطح المكتب وفي مستكشف الملفات، مع خيار لاستعادتها. يتطلب موافقة مسؤول، ويؤثر على كل المستخدمين، ويسري بعد إعادة تشغيل Windows. غير متاح عندما تكون أداة أخرى قد ضبطت الأسهم"
+      }
+    },
+    "status": {
+      "recommended": "يمكن تحسينه",
+      "optimized": "محسّن",
+      "unavailable": "غير متاح",
+      "unknown": "غير معروف"
+    },
+    "risk": {
+      "standard": "قياسي",
+      "caution": "حذر",
+      "high": "مخاطر عالية"
+    },
+    "kind": {
+      "oneClick": "بنقرة واحدة",
+      "custom": "مخصص"
+    },
+    "badges": {
+      "requiresRestart": "يتطلب إعادة تشغيل",
+      "requiresElevation": "يحتاج مسؤولًا",
+      "restoreAvailable": "الاستعادة متاحة"
+    },
+    "actions": {
+      "optimize": "تحسين",
+      "restore": "استعادة الافتراضي",
+      "details": "التفاصيل",
+      "selectAll": "تحديد الكل",
+      "clear": "مسح التحديد",
+      "apply": "مراجعة التغييرات"
+    },
+    "categorySummary": "{{optimized}} / {{total}} محسّن",
+    "queue": {
+      "title": "التغييرات المعلّقة",
+      "empty": "لا توجد تغييرات معلّقة.",
+      "count": "{{count}} عنصر"
+    },
+    "plan": {
+      "title": "مراجعة التحسين",
+      "description": "ستتغيّر {{count}} إعدادات.",
+      "confirm": "تطبيق",
+      "cancel": "إلغاء",
+      "requiresRestart": "بعض التغييرات تحتاج إلى إعادة تشغيل.",
+      "requiresElevation": "سيطلب Windows موافقة المسؤول.",
+      "skipped": "تم تخطي {{count}}",
+      "applying": "جارٍ تطبيق التغييرات…",
+      "applyingDescription": "أبقِ هذه النافذة مفتوحة حتى تنتهي التغييرات.",
+      "recoveryTitle": "تأكيد الاستعادة ({{count}})",
+      "recoveryDescription": "ستُستعاد الإعدادات أدناه إلى القيم المسجّلة قبل آخر تغيير.",
+      "recoveryConfirm": "استعادة الإعدادات المدرجة",
+      "recoveryPreparingDescription": "جارٍ قراءة الإعدادات المسجّلة قبل آخر تغيير.",
+      "recovering": "جارٍ الاستعادة…",
+      "recoveringDescription": "أبقِ هذه النافذة مفتوحة حتى تنتهي الاستعادة.",
+      "recordedTarget": "القيمة المسجّلة"
+    },
+    "skipReasons": {
+      "alreadyOptimized": "محسّن بالفعل.",
+      "alreadyDefault": "على القيمة الافتراضية بالفعل.",
+      "catalogExpired": "الفحص قديم؛ افحص مجددًا.",
+      "settingChanged": "تغيّر الإعداد بعد الفحص.",
+      "settingMissing": "الإعداد لم يعد متاحًا.",
+      "stateUnavailable": "تعذّرت قراءة القيمة الحالية.",
+      "unsupported": "لا يمكن تغيير هذا الإعداد هنا."
+    },
+    "riskDialog": {
+      "title": "تطبيق إعداد عالي المخاطر؟",
+      "description": "قد يؤثر هذا الإعداد في سلوك النظام. تابع فقط إذا كنت تفهم التغيير.",
+      "confirm": "متابعة",
+      "cancel": "إلغاء"
+    },
+    "result": {
+      "title": "انتهى التحسين",
+      "changed": "{{count}} تغيّر",
+      "restored": "{{count}} استُعيد",
+      "failed": "{{count}} فشل",
+      "restartRequired": "أعد تشغيل Windows للإنهاء.",
+      "recoveryAvailable": "القيم السابقة متاحة للاستعادة.",
+      "recoveryTitle": "انتهت الاستعادة",
+      "recoveryDescription": "راجع الإعدادات المستعادة والفاشلة أدناه."
+    },
+    "failureReasons": {
+      "settingChanged": "تغيّر الإعداد.",
+      "permissionDenied": "تم رفض الإذن.",
+      "unsupported": "إعداد غير مدعوم.",
+      "verificationFailed": "تعذّر التحقق من التغيير.",
+      "platformFailure": "أبلغ Windows عن فشل.",
+      "userCancelled": "أُلغيت موافقة المسؤول."
+    },
+    "rollback": {
+      "title": "الاستعادة",
+      "description": "راجع القيم المسجّلة قبل آخر تغيير، ثم استعدها.",
+      "restore": "استعادة القيم السابقة",
+      "restoring": "جارٍ الاستعادة…",
+      "restored": "استُعيدت القيم السابقة.",
+      "failed": "تعذّر استعادة القيم السابقة.",
+      "unavailable": "لا توجد قيم مسجّلة متاحة للاستعادة.",
+      "review": "مراجعة العناصر القابلة للاستعادة",
+      "preparing": "جارٍ التحضير…"
+    },
+    "toast": {
+      "scanFailed": "تعذّر فحص إعدادات النظام.",
+      "scanCancelled": "أُلغي الفحص.",
+      "planFailed": "تعذّر تحضير التغيير.",
+      "applied": "تم تحديث إعدادات النظام.",
+      "applyFailed": "تعذّر تحديث إعدادات النظام.",
+      "rollbackApplied": "استُعيدت القيم السابقة.",
+      "rollbackFailed": "تعذّر استعادة القيم السابقة."
+    },
+    "detail": {
+      "title": "إعداد النظام",
+      "settingId": "معرّف الإعداد",
+      "category": "الفئة",
+      "risk": "المخاطر",
+      "status": "الحالة",
+      "recommended": "موصى به",
+      "requiresRestart": "يتطلب إعادة تشغيل",
+      "close": "إغلاق",
+      "yes": "نعم",
+      "no": "لا"
+    }
+  },
+  "uninstall": {
+    "actions": {
+      "scan": "فحص التطبيقات المثبّتة",
+      "rescan": "إعادة الفحص",
+      "scanning": "جارٍ الفحص…",
+      "cancel": "إلغاء",
+      "openWindowsApps": "فتح تطبيقات Windows المثبّتة",
+      "clearFilters": "مسح عوامل التصفية",
+      "clearSelection": "مسح التحديد",
+      "uninstall": "إلغاء التثبيت",
+      "preview": "معاينة",
+      "cancelExecution": "إلغاء إلغاء التثبيت",
+      "done": "تم",
+      "selectApplication": "تحديد {{name}}",
+      "viewDetails": "عرض تفاصيل {{name}}",
+      "close": "إغلاق"
+    },
+    "columns": {
+      "name": "التطبيق",
+      "version": "v{{version}}",
+      "installed": "تاريخ التثبيت",
+      "size": "الحجم",
+      "status": "الحالة",
+      "unknownDate": "غير معروف",
+      "unknownSize": "—"
+    },
+    "filters": {
+      "searchPlaceholder": "بحث بالاسم أو الناشر أو المعرّف",
+      "publisher": "الناشر",
+      "allPublishers": "كل الناشرين",
+      "source": "المصدر",
+      "sources": {
+        "all": "كل المصادر",
+        "registry": "السجل",
+        "store": "Microsoft Store",
+        "winget": "مديرو الحزم"
+      },
+      "sort": "الفرز حسب",
+      "sortName": "الاسم",
+      "sortSize": "الحجم",
+      "sortInstallDate": "تاريخ التثبيت",
+      "ascending": "تصاعدي",
+      "descending": "تنازلي",
+      "ascendingShort": "تصاعدي",
+      "descendingShort": "تنازلي"
+    },
+    "summary": {
+      "total": "{{count}} تطبيق",
+      "ready": "{{count}} جاهز",
+      "blocked": "{{count}} محظور",
+      "estimatedSize": "{{bytes}} على القرص",
+      "selected": "{{count}} محدّد",
+      "selectedSize": "{{bytes}} محدّد"
+    },
+    "capabilities": {
+      "ready": "جاهز",
+      "applicationRunning": "قيد التشغيل",
+      "requiresElevation": "يحتاج مسؤولًا",
+      "protectedApplication": "محمي",
+      "viewOnly": "للعرض فقط"
+    },
+    "sources": {
+      "windowsRegistry": "السجل",
+      "windowsMsi": "MSI",
+      "windowsAppx": "Microsoft Store",
+      "winget": "WinGet",
+      "steam": "Steam",
+      "scoop": "Scoop",
+      "chocolatey": "Chocolatey"
+    },
+    "systemKinds": {
+      "unclassified": "تطبيق",
+      "windowsSystemPackage": "حزمة نظام Windows",
+      "windowsBuiltinApp": "تطبيق Windows مضمّن",
+      "windowsSharedPackage": "حزمة Windows مشتركة",
+      "sharedRuntime": "بيئة تشغيل مشتركة"
+    },
+    "installerKinds": {
+      "windowsMsi": "Windows Installer",
+      "windowsAppx": "تطبيق Microsoft Store",
+      "windowsScoop": "Scoop",
+      "windowsChocolatey": "Chocolatey",
+      "windowsRegistered": "تطبيق مسجّل",
+      "unknown": "مثبّت غير معروف"
+    },
+    "executionModes": {
+      "silent": "صامت",
+      "interactive": "تفاعلي",
+      "externalClient": "مزيل تثبيت خارجي"
+    },
+    "recordStates": {
+      "installed": "مثبّت",
+      "orphanedRegistration": "تسجيل يتيم"
+    },
+    "componentKinds": {
+      "applicationBinary": "ملفات التطبيق",
+      "nativeInstaller": "المثبّت",
+      "cache": "الذاكرة المؤقتة",
+      "applicationSupport": "دعم التطبيق",
+      "preferences": "التفضيلات",
+      "logs": "السجلات",
+      "savedState": "الحالة المحفوظة",
+      "sandboxContainer": "حاوية العزل",
+      "webData": "بيانات الويب"
+    },
+    "componentRisks": {
+      "required": "مطلوب",
+      "rebuildable": "قابل لإعادة البناء",
+      "userData": "بيانات المستخدم"
+    },
+    "diagnostics": {
+      "commandMissing": "أمر إلغاء التثبيت مفقود.",
+      "commandUnreadable": "تعذّرت قراءة أمر إلغاء التثبيت.",
+      "invalidCommand": "أمر إلغاء التثبيت غير صالح.",
+      "relativeExecutable": "مسار مزيل التثبيت نسبي.",
+      "unresolvedEnvironment": "يحتوي مسار مزيل التثبيت على متغير بيئة غير محلول.",
+      "executableMissing": "الملف التنفيذي لمزيل التثبيت مفقود.",
+      "executableAccessDenied": "رُفض الوصول إلى مزيل التثبيت.",
+      "executableProbeFailed": "تعذّر فحص مزيل التثبيت.",
+      "invalidExecutable": "الملف التنفيذي لمزيل التثبيت غير صالح.",
+      "unsupportedCommandHost": "يستخدم مزيل التثبيت مضيف أوامر غير مدعوم.",
+      "registrationConflict": "تسجيل آخر يتعارض مع هذا التطبيق."
+    },
+    "reasons": {
+      "applicationUnavailable": "التطبيق لم يعد متاحًا.",
+      "applicationRunning": "التطبيق لا يزال قيد التشغيل.",
+      "processStateUnavailable": "تعذّرت قراءة حالة العملية.",
+      "catalogChanged": "تغيّر الكتالوج بعد إنشاء الخطة.",
+      "componentUnavailable": "مكوّن لم يعد موجودًا.",
+      "componentChanged": "تغيّر مكوّن بعد إنشاء الخطة.",
+      "unsupportedExecutor": "لا يمكن للمنفّذ إزالة هذا العنصر.",
+      "executionAborted": "أُوقف إلغاء التثبيت.",
+      "externalUninstallerContinuing": "مزيل تثبيت التطبيق لا يزال قيد التشغيل.",
+      "permanentDeleteFailed": "تعذّر حذف ملف أو مجلد.",
+      "recoveryRequired": "يلزم التنظيف اليدوي.",
+      "nativeInstallerFailed": "فشل مزيل تثبيت التطبيق.",
+      "removalUnconfirmed": "تعذّر تأكيد الإزالة.",
+      "nativeInstallerFailedAfterRemoval": "فشل مزيل التثبيت بعد إزالة الملفات.",
+      "verificationFailed": "تعذّر التحقق من النتيجة."
+    },
+    "scanning": {
+      "title": "فحص التطبيقات المثبّتة",
+      "description": "قراءة جرد Windows والمكوّنات والعمليات قيد التشغيل.",
+      "cancelling": "جارٍ الإلغاء…",
+      "stages": {
+        "discoveringApplications": "اكتشاف التطبيقات",
+        "checkingProcesses": "فحص العمليات قيد التشغيل",
+        "validatingApplications": "التحقق من التسجيلات"
+      }
+    },
+    "notices": {
+      "catalogUnavailableTitle": "إلغاء التثبيت غير متاح",
+      "catalogUnavailable": "هذا الكتالوج للقراءة فقط. افحص مجددًا لتحديث قائمة التطبيقات.",
+      "executionUnsupportedTitle": "إلغاء التثبيت غير مدعوم",
+      "executionUnsupported": "إلغاء تثبيت التطبيقات غير متاح على هذا النظام.",
+      "inventoryIncompleteTitle": "جرد غير مكتمل",
+      "inventoryIncomplete": "تعذّرت قراءة بعض التطبيقات المثبّتة؛ قد تنقص القائمة مدخلات.",
+      "protectedApplication": "يحمي Windows هذا التطبيق ولن يسمح بإلغاء تثبيته.",
+      "viewOnly": "لا يمكن إلغاء تثبيت هذا التطبيق من هنا.",
+      "noComponents": "لم يُعثر على مكوّنات قابلة للإزالة لهذا التطبيق."
+    },
+    "empty": {
+      "title": "لم يُعثر على تطبيقات",
+      "description": "افحص لسرد التطبيقات المثبّتة وإزالة المخلفات التي تتركها."
+    },
+    "emptyFiltered": {
+      "title": "لا تطبيقات مطابقة",
+      "description": "جرّب كلمة بحث أخرى أو امسح عوامل التصفية."
+    },
+    "plan": {
+      "title": "مراجعة إلغاء التثبيت ({{count}})",
+      "description": "ستُزال التطبيقات المحدّدة ومكوّناتها.",
+      "preparing": "جارٍ تحضير خطة إلغاء التثبيت…",
+      "preparingDescription": "فحص المكوّنات وبناء خطة قابلة للمراجعة.",
+      "authorizationPrompt": "إلغاء تثبيت التطبيقات المحدّدة",
+      "applications": "التطبيقات",
+      "expectedBytes": "حجم الخطة",
+      "estimatedLeftover": "تقدير المخلفات",
+      "perApplication": "لكل تطبيق",
+      "files": "{{count}} ملفات",
+      "processes": "العمليات المراد إغلاقها",
+      "processIdsUnavailable": "معرّفات العمليات غير متاحة؛ تُطابق العمليات المتأثرة بالاسم.",
+      "processesNone": "لم تُكتشف أي عمليات قيد التشغيل.",
+      "risks": "المخاطر",
+      "riskNativeInstaller": "يستخدم هذا التطبيق مزيل تثبيته الخاص؛ قد يعرض Windows مطالبات إضافية.",
+      "riskUserData": "تشمل المكوّنات المحدّدة بيانات المستخدم.",
+      "riskIncompleteData": "تعذّر فحص البيانات ذات الصلة بالكامل؛ قد تبقى مخلفات.",
+      "riskRelatedPaths": "{{count}} مسارات محتملة ذات صلة خارج هذه الخطة وستبقى.",
+      "risksNone": "لم تُكتشف مخاطر إضافية.",
+      "riskSummary": "{{count}} علامة مخاطر",
+      "previewNotRun": "لم تُعاين بعد",
+      "previewRunning": "جارٍ المعاينة…",
+      "previewPassed": "نجحت المعاينة",
+      "previewFailedSummary": "فشلت المعاينة: {{count}} عنصر",
+      "viewRisks": "عرض المخاطر",
+      "viewFailures": "عرض العناصر الفاشلة",
+      "previewSummary": "عُوينت {{applications}} تطبيقات و{{items}} عناصر.",
+      "previewBytes": "يمكن تحرير نحو {{bytes}}.",
+      "previewFailed": "لا يمكن إزالة {{count}} عناصر.",
+      "executingTitle": "جارٍ إلغاء تثبيت {{name}}…",
+      "executingTitleGeneric": "جارٍ إلغاء تثبيت التطبيقات…",
+      "executingDescription": "أبقِ هذه النافذة مفتوحة حتى ينتهي إلغاء التثبيت.",
+      "doneTitle": "انتهى إلغاء التثبيت",
+      "doneDescription": "راجع نتائج كل تطبيق أدناه.",
+      "progress": "{{completed}} من {{total}} تطبيقات",
+      "doneStage": "انتهى",
+      "released": "حُرّر",
+      "failedApplications": "فشلت",
+      "skippedApplications": "تم تخطيها",
+      "restartRequired": "أعد تشغيل Windows لإكمال إزالة بعض المكوّنات.",
+      "cancelling": "جارٍ الإلغاء…",
+      "pending": "في الانتظار",
+      "executingStageItem": "جارٍ إلغاء التثبيت…",
+      "resultCompleted": "اكتمل",
+      "resultCancelled": "أُلغي",
+      "resultFailed": "فشل",
+      "unknownApplication": "تطبيق غير معروف",
+      "states": {
+        "pending": "في الانتظار",
+        "active": "قيد التشغيل",
+        "completed": "اكتمل",
+        "cancelled": "أُلغي",
+        "failed": "فشل"
+      },
+      "stages": {
+        "validating": "التحقق",
+        "uninstalling": "إلغاء التثبيت",
+        "finalizing": "الإنهاء"
+      }
+    },
+    "details": {
+      "identity": "دليل الهوية",
+      "productName": "اسم المنتج",
+      "fileDescription": "وصف الملف",
+      "companyName": "الشركة",
+      "packageIdentity": "هوية الحزمة",
+      "identityFailed": "تعذّرت قراءة تفاصيل الهوية.",
+      "identityUnavailable": "لا تتوفر تفاصيل هوية.",
+      "catalog": "الكتالوج",
+      "primaryIdentifier": "المعرّف",
+      "systemKind": "النوع",
+      "executionMode": "التنفيذ",
+      "applicationPath": "مسار التطبيق",
+      "installed": "تاريخ التثبيت",
+      "lastUsed": "آخر استخدام",
+      "estimatedSize": "الحجم المقدّر",
+      "totalSize": "الحجم المقيس",
+      "sources": "المصادر",
+      "components": "المكوّنات",
+      "componentsEmpty": "لم تُكتشف أي مكوّنات.",
+      "fileCount": "{{count}} ملفات",
+      "runningProcesses": "العمليات قيد التشغيل",
+      "runningProcessesEmpty": "لم تُكتشف عمليات قيد التشغيل.",
+      "possibleRelatedPaths": "مسارات محتملة ذات صلة",
+      "possibleRelatedPathsDescription": "قد تنتمي هذه المسارات إلى التطبيق وليست مدرجة في خطة إلغاء التثبيت."
+    },
+    "leftovers": {
+      "title": "المخلفات",
+      "summary": "{{count}} عنصر · {{bytes}}",
+      "scan": "فحص المخلفات",
+      "rescan": "إعادة الفحص",
+      "scanning": "جارٍ الفحص…",
+      "cancelling": "جارٍ الإلغاء…",
+      "cancelScan": "إلغاء الفحص",
+      "cancelDelete": "إلغاء الحذف",
+      "empty": "افحص الملفات والإعدادات التي خلفتها التطبيقات المُزالة.",
+      "counts": "{{count}} مخلفات · {{files}} ملفات · {{bytes}}",
+      "skipped": "تم تخطي {{count}}",
+      "accessLimited": "تعذّرت قراءة بعض المواقع.",
+      "resultSummary": "تم حذف {{affected}} عناصر وتحرير {{bytes}}؛ فشل {{failed}}.",
+      "deleteFailed": "فشل الحذف.",
+      "emptyGroups": "لم يُعثر على مخلفات.",
+      "stages": {
+        "preparing": "التحضير",
+        "uninstallRegistry": "قراءة سجل إلغاء التثبيت",
+        "orphanRegistryGroups": "فحص مجموعات السجل اليتيمة",
+        "dataDirectories": "فحص أدلة البيانات",
+        "shortcuts": "فحص الاختصارات"
+      },
+      "groupSummary": "{{count}} · {{bytes}}",
+      "groups": {
+        "files": "الملفات",
+        "settings": "الإعدادات",
+        "logs": "السجلات"
+      },
+      "sources": {
+        "sandboxContainer": "حاوية",
+        "applicationSupport": "دعم التطبيق",
+        "preferences": "السجل / التفضيلات",
+        "logs": "السجلات",
+        "savedState": "الحالة المحفوظة",
+        "webData": "بيانات الويب",
+        "applicationScripts": "الاختصارات / البرامج النصية"
+      },
+      "reasons": {
+        "candidateChanged": "تغيّر العنصر بعد الفحص.",
+        "ownerReappeared": "التطبيق مثبّت مرة أخرى.",
+        "applicationRunning": "التطبيق قيد التشغيل.",
+        "permanentDeleteFailed": "تعذّر حذف بعض الملفات."
+      },
+      "selected": "{{count}} محدّد · {{bytes}}",
+      "deleteSelected": "حذف المحدّد ({{count}})",
+      "confirmTitle": "حذف المخلفات نهائيًا؟",
+      "confirmDescription": "ستُحذف {{count}} عناصر ({{bytes}}) نهائيًا. لا يمكن التراجع عن هذا.",
+      "confirmWarning": "لا يمكن التراجع عن هذا.",
+      "confirmAction": "حذف نهائي",
+      "scanningLabel": "فحص المخلفات",
+      "deleting": "جارٍ الحذف…"
+    },
+    "errors": {
+      "unknown": "حدث خطأ ما.",
+      "cancelled": "تم إلغاء العملية.",
+      "invalidInput": "كان الطلب غير صالح.",
+      "operationBusy": "عملية أخرى قيد التشغيل بالفعل.",
+      "operationCancelled": "تم إلغاء العملية.",
+      "operationFailed": "فشلت العملية.",
+      "permissionDenied": "تم رفض إذن المسؤول.",
+      "persistenceFailed": "تعذّر حفظ النتيجة.",
+      "taskJoinFailed": "فشلت مهمة الخلفية.",
+      "notImplemented": "هذه الميزة غير منفّذة بعد."
+    }
+  },
+  "duplicates": {
+    "actions": {
+      "addDrive": "الأقراص",
+      "addFolder": "اختيار مجلد…",
+      "addLocation": "إضافة موقع",
+      "cancelling": "جارٍ الإلغاء…",
+      "cancelScan": "إلغاء الفحص",
+      "loadMore": "تحميل المزيد (بقي {{count}})",
+      "rescan": "إعادة الفحص",
+      "scan": "الفحص عن التكرارات"
+    },
+    "cancelledBanner": "أُلغي الفحص. النتائج أدناه غير مكتملة ولا يمكن حذفها.",
+    "delete": {
+      "confirm": "حذف المحدّد",
+      "deleting": "جارٍ الحذف…",
+      "description": "حذف {{count}} نسخة محدّدة نهائيًا واستعادة {{bytes}}. لا يمكن التراجع عن ذلك.",
+      "safety": "الملفات المحذوفة لا تذهب إلى سلة المحذوفات. تحتفظ كل مجموعة بنسخة واحدة على الأقل، لكن النسخ المحدّدة لا يمكن استعادتها.",
+      "title": "حذف {{count}} ملفات نهائيًا؟"
+    },
+    "directoryGroupSummary": "{{count}} مجلدات مكررة · {{files}} ملفات لكل منها · {{reclaimable}} قابل للاستعادة",
+    "emptyIdle": {
+      "title": "العثور على الملفات المكررة",
+      "description": "اختر المجلدات أو الأقراص للمقارنة، ثم ابدأ الفحص."
+    },
+    "emptyResult": {
+      "title": "لم تُعثر على تكرارات",
+      "description": "لم تُعثر على ملفات متطابقة بحجم {{size}} على الأقل في المواقع المحدّدة."
+    },
+    "entry": {
+      "keepLast": "تحتفظ كل مجموعة بنسخة واحدة على الأقل.",
+      "protected": "هذه النسخة في موقع محمي.",
+      "protectedReason": "لا يمكن حذف النسخ في المواقع المحمية.",
+      "reveal": "إظهار في مستكشف الملفات",
+      "revealPath": "إظهار {{path}} في مستكشف الملفات"
+    },
+    "group": {
+      "clearHint": "مسح تحديد هذه المجموعة.",
+      "kinds": {
+        "file": "الملفات",
+        "directory": "المجلدات"
+      },
+      "protected": "الكل محمي",
+      "protectedHint": "كل نسخة في موقع محمي.",
+      "select": "تحديد {{count}}",
+      "selected": "{{count}} محدّد",
+      "selectHint": "حدّد النسخ المقترحة في هذه المجموعة."
+    },
+    "groupSummary": "{{count}} نسخ · {{size}} لكل منها · {{reclaimable}} قابل للاستعادة",
+    "locations": {
+      "empty": "أضف مجلدًا أو قرصًا واحدًا على الأقل للفحص.",
+      "exclusions": "تستبعد إعدادات التفضيلات {{paths}} مسارات و{{names}} أسماء.",
+      "exclusionsNone": "لم تُضبط أي استثناءات.",
+      "modeHints": {
+        "cleanable": "يمكن تحديد النسخ هنا للحذف.",
+        "protected": "تُحفظ النسخ هنا ولا تُحدَّد أبدًا."
+      },
+      "modes": {
+        "cleanable": "قابل للتنظيف",
+        "protected": "محمي"
+      },
+      "remove": "إزالة {{path}}",
+      "toggleMode": "تبديل الحماية لـ {{path}}"
+    },
+    "minimumSize": "الحد الأدنى للحجم",
+    "minimumUnit": "وحدة الحجم",
+    "scanning": {
+      "stages": {
+        "analyzing": "جارٍ تحليل المجلدات…",
+        "hashingFiles": "جارٍ تجزئة الملفات…",
+        "validatingFiles": "جارٍ التحقق من الملفات…"
+      },
+      "stats": "{{files}} ملف · {{read}} مقروء · {{groups}} مجموعة",
+      "title": "جارٍ الفحص",
+      "waiting": "جارٍ التحضير…"
+    },
+    "selection": {
+      "bytes": "{{bytes}} قابل للاستعادة",
+      "count": "{{count}} محدّد",
+      "incomplete": "فحص غير مكتمل: الحذف معطّل."
+    },
+    "smartSelect": {
+      "clear": "مسح التحديد",
+      "hint": "حدّد نسخة واحدة لكل مجموعة وعلّم الباقي للحذف.",
+      "menuLabel": "أي نسخة تحتفظ بها؟",
+      "rules": {
+        "newestModified": "الاحتفاظ بأحدث نسخة",
+        "oldestModified": "الاحتفاظ بأقدم نسخة",
+        "shortestPath": "الاحتفاظ بالنسخة ذات أقصر مسار"
+      },
+      "safety": "تحتفظ كل مجموعة بنسخة واحدة على الأقل؛ لا تُحدَّد المواقع المحمية أبدًا.",
+      "select": "تحديد ذكي"
+    },
+    "summary": {
+      "files": "{{count}} ملف مكرر",
+      "groups": "{{count}} مجموعات",
+      "reclaimable": "{{bytes}} قابل للاستعادة",
+      "reclaimableScanning": "{{bytes}} قابل للاستعادة حتى الآن",
+      "skipped": "تخطي {{count}}",
+      "truncated": "قُصِّرت النتيجة؛ تُدرج المجموعات الأولى فقط."
+    },
+    "toast": {
+      "cancelFailed": "تعذّر إلغاء الفحص.",
+      "deleted": "حُذف {{count}} ملفات واستُعيد {{bytes}}.",
+      "folderPickerFailed": "تعذّرت إضافة المجلد.",
+      "openFailed": "تعذّر إظهار الملف في مستكشف الملفات.",
+      "pageFailed": "تعذّر تحميل المزيد من المجموعات.",
+      "scanCancelled": "أُلغي الفحص.",
+      "scanFailed": "فشل الفحص."
+    },
+    "units": {
+      "kb": "KB",
+      "mb": "MB",
+      "gb": "GB"
+    }
+  },
+  "analysis": {
+    "scanMode": {
+      "standard": "قياسي",
+      "fast": "سريع",
+      "standardHint": "يستخدم الحجم المخصص، مطابقًا لاستخدام القرص.",
+      "fastHint": "يستخدم الحجم المنطقي ويتخطى عمليات البحث عن التخصيص."
+    },
+    "toolbar": {
+      "pathLabel": "المجلد المراد تحليله",
+      "pathPlaceholder": "اختر مجلدًا لتحليله…",
+      "browse": "اختيار مجلد…",
+      "browseTitle": "اختر مجلدًا لتحليله",
+      "scan": "تحليل",
+      "rescan": "تحليل مجددًا",
+      "cancel": "إلغاء",
+      "cancelling": "جارٍ الإلغاء…",
+      "refresh": "تحديث ذاكرة التخزين المؤقت",
+      "refreshLabel": "تجاهل نتائج الفحص المخزّنة مؤقتًا",
+      "export": "تصدير…",
+      "scanModeLabel": "وضع الفحص"
+    },
+    "stage": {
+      "analyzing": "جارٍ تحليل محتويات المجلد",
+      "validatingFiles": "جارٍ التحقق من الملفات",
+      "hashingFiles": "جارٍ تجزئة الملفات الكبيرة"
+    },
+    "progress": {
+      "steps": "{{completed}} من {{total}} خطوات",
+      "indeterminate": "جارٍ التحضير…",
+      "scanned": "مُفحوص",
+      "found": "وُجد",
+      "items": "{{count}} عنصرًا"
+    },
+    "coverage": {
+      "summary": "لم تُحتسب {{count}} إدخالات",
+      "complete": "احتُسبت كل الإدخالات",
+      "elevationHint": "ما إذا كانت هذه العملية تستطيع قراءة مواقع النظام المحمية.",
+      "title": "تغطية الفحص",
+      "description": "تعذّر احتساب بعض الإدخالات. أحجامها مفقودة من هذه النتيجة.",
+      "permissionDenied": "تم رفض الإذن",
+      "readErrors": "أخطاء القراءة",
+      "excluded": "مستبعد بالسياسة",
+      "linkOrMount": "الروابط ونقاط التحميل",
+      "other": "أخرى",
+      "countHint": "تشير الأعداد إلى الإدخالات المتخطاة، وليس إلى محتوياتها المجهولة.",
+      "administrator": "قيد التشغيل كمسؤول",
+      "administratorHint": "كانت المواقع المحمية قابلة للقراءة أثناء هذا الفحص.",
+      "standardUser": "قيد التشغيل كمستخدم عادي",
+      "standardUserHint": "أعد تشغيل التطبيق كمسؤول لاحتساب مواقع النظام المحمية.",
+      "unavailable": "الرفع غير معروف"
+    },
+    "treemap": "خريطة شجرية",
+    "sunburst": "Sunburst",
+    "treemapLabel": "الخريطة الشجرية لـ {{path}}",
+    "sunburstLabel": "Sunburst لـ {{path}}",
+    "depthLabel": "عمق المخطط",
+    "depth": "{{count}} مستويات",
+    "other": "أخرى",
+    "remainderBytes": "{{bytes}} في إدخالات محذوفة",
+    "totalSummary": "{{size}} · {{count}} إدخالًا",
+    "entryCount": "{{count}} إدخالًا",
+    "folderSpaceSummary": "{{size}} · {{count}} إدخالًا",
+    "folderTruncated": "عرض {{visible}} من {{total}} إدخالًا",
+    "folderFileSummary": "{{count}} ملفات",
+    "fileCount": "{{count}} ملفات",
+    "shareOfCurrentFolder": "من المجلد الحالي",
+    "shareOfParentFolder": "من المجلد الأب",
+    "emptyFolder": "هذا المجلد ليس فيه إدخالات قابلة للقياس.",
+    "back": "الصعود مستوى واحدًا",
+    "home": "العودة إلى المجلد المحلّل",
+    "open": "فتح",
+    "reveal": "إظهار في مستكشف الملفات",
+    "delete": {
+      "action": "حذف",
+      "title": "حذف نهائي؟",
+      "description": "يحذف هذه الملفات نهائيًا. لا يمكن التراجع عن ذلك.",
+      "items": "الإدخالات",
+      "size": "الحجم الإجمالي",
+      "protectedWarning": "{{count}} من الإدخالات المحدّدة محمية؛ قد يرفض Windows حذفها.",
+      "note": "تُزال الملفات من القرص فورًا. راجع القائمة قبل المتابعة.",
+      "confirm": "حذف نهائي",
+      "deleting": "جارٍ الحذف…"
+    },
+    "deleteResult": {
+      "title": "انتهى الحذف",
+      "description": "راجع ما أُزيل أو فشل أو لم يُحاول.",
+      "removed": "أُزيل",
+      "failed": "فشل",
+      "notAttempted": "تم التخطي",
+      "released": "أُزيل {{size}} من نتيجة الفحص",
+      "notAttemptedHint": "لم تُحاول معالجة {{count}} إدخالًا.",
+      "rescanHint": "تغيّرت بعض المسارات؛ سيُحلَّل المجلد مجددًا.",
+      "unknownReason": "سبب غير معروف"
+    },
+    "export": {
+      "title": "تصدير التحليل",
+      "description": "اكتب الفحص الحالي إلى تقرير JSON أو Markdown.",
+      "depthLabel": "العمق",
+      "entryLimitLabel": "حد الإدخالات",
+      "entryLimitAll": "كل الإدخالات",
+      "entryLimit": "{{count}} إدخالًا",
+      "formatLabel": "التنسيق",
+      "formatJson": "JSON",
+      "formatMarkdown": "Markdown",
+      "includeFullPaths": "تضمين المسارات الكاملة",
+      "includeFullPathsHint": "قد تحتوي التقارير على أسماء مجلدات شخصية عند تضمين المسارات.",
+      "note": "يعكس التقرير لقطة الفحص، وليس استخدام القرص المباشر.",
+      "saveTitle": "حفظ تقرير التحليل",
+      "nativeTitle": "حفظ تقرير التحليل",
+      "cancelled": "لم يُحفظ التقرير.",
+      "success": "حُفظت {{count}} إدخالًا في {{path}}",
+      "confirm": "تصدير…",
+      "exporting": "جارٍ التصدير…"
+    },
+    "remainder": {
+      "title": "الإدخالات المحذوفة",
+      "description": "العناصر المباشرة غير المضمّنة في المخطط لـ {{path}}.",
+      "total": "{{count}} إدخالًا · {{size}}",
+      "loaded": "حُمّل {{count}}",
+      "loading": "جارٍ تحميل الإدخالات…",
+      "retry": "إعادة المحاولة",
+      "retryPage": "إعادة محاولة هذه الصفحة",
+      "reloadFromStart": "إعادة التحميل من البداية",
+      "restarted": "حُدِّثت القائمة من البداية.",
+      "empty": "لم تُعثر على إدخالات محذوفة.",
+      "loadMore": "تحميل المزيد"
+    },
+    "errors": {
+      "unknown": "حدث خطأ ما.",
+      "cancelled": "أُلغيت العملية.",
+      "invalidInput": "الطلب غير صالح.",
+      "busy": "عملية أخرى قيد التشغيل بالفعل.",
+      "operationFailed": "فشلت العملية.",
+      "permissionDenied": "رُفض الوصول.",
+      "persistenceFailed": "تعذّر حفظ النتيجة.",
+      "notImplemented": "هذه الميزة غير منفّذة بعد.",
+      "openFailed": "تعذّر فتح هذا الإدخال.",
+      "dialogFailed": "تعذّر فتح مربع حوار المجلد."
+    },
+    "emptyTitle": "تحليل استخدام القرص",
+    "emptyDescription": "اختر مجلدًا لرؤية الملفات والمجلدات الفرعية التي تستهلك أكبر مساحة.",
+    "cancelled": "أُلغي الفحص.",
+    "close": "إغلاق"
+  },
+  "largeFiles": {
+    "actions": {
+      "scan": "فحص",
+      "rescan": "إعادة الفحص",
+      "cancelScan": "إلغاء الفحص",
+      "cancelling": "جارٍ الإلغاء…",
+      "deleteSelected": "حذف المحدّد"
+    },
+    "roots": {
+      "empty": "لم تُحدَّد مجلدات أو أقراص.",
+      "addDrive": "إضافة قرص",
+      "noDrives": "لم تُعثر على أقراص.",
+      "browse": "استعراض…",
+      "pickTitle": "اختر المجلدات للفحص",
+      "remove": "إزالة {{path}}"
+    },
+    "minimumSize": "الحد الأدنى للحجم",
+    "minimumUnit": "وحدة الحجم",
+    "units": {
+      "mb": "MB",
+      "gb": "GB"
+    },
+    "scanMode": {
+      "label": "وضع الفحص",
+      "quick": "سريع",
+      "complete": "كامل",
+      "quickHint": "يتخطى السريع البيانات الوصفية المخزّنة والمجلدات غير القابلة للقراءة بشكل أسرع.",
+      "completeHint": "يمرّ الكامل على كل مجلد للحصول على أدق نتيجة."
+    },
+    "scanning": {
+      "label": "جارٍ فحص الملفات",
+      "title": "الفحص عن الملفات الكبيرة",
+      "waiting": "بانتظار النتيجة الأولى…",
+      "scanned": "مُفحوص",
+      "found": "وُجد",
+      "elapsed": "المنقضي",
+      "seconds": "{{seconds}} ث",
+      "description": "يمكنك الإلغاء في أي وقت؛ تُحفظ النتائج التي وُجدت حتى الآن."
+    },
+    "summary": {
+      "count": "{{files}} ملفات أكبر من {{size}}",
+      "totalSize": "{{bytes}} إجمالًا",
+      "truncated": "عرض أول {{shown}} ملفات.",
+      "returned": "عرض {{shown}} من {{total}} ملفات.",
+      "skipped": "تم تخطي {{files}} عنصرًا",
+      "filtering": "جارٍ التحديث…"
+    },
+    "list": {
+      "selectAll": "تحديد الكل",
+      "name": "الاسم",
+      "location": "الموقع",
+      "size": "الحجم",
+      "modified": "معدّل",
+      "revealEntry": "إظهار {{name}} في مستكشف الملفات",
+      "deleteEntry": "حذف {{name}}",
+      "revealLocation": "إظهار الموقع {{path}} في مستكشف الملفات"
+    },
+    "sort": {
+      "label": "الترتيب حسب",
+      "keys": {
+        "size": "الحجم",
+        "name": "الاسم",
+        "modified": "معدّل"
+      },
+      "ascending": "تصاعدي",
+      "descending": "تنازلي"
+    },
+    "selection": {
+      "count": "{{files}} محدّد",
+      "size": "{{bytes}}",
+      "clear": "مسح التحديد"
+    },
+    "delete": {
+      "title": "حذف الملفات نهائيًا؟",
+      "description": "تُزال هذه الملفات فورًا ولا يمكن استعادتها من سلة المحذوفات.",
+      "filesLabel": "الملفات",
+      "sizeLabel": "الحجم الإجمالي",
+      "note": "هذا الإجراء نهائي ولا رجعة فيه.",
+      "confirm": "حذف نهائي",
+      "deleting": "جارٍ الحذف…"
+    },
+    "empty": {
+      "title": "العثور على أكبر الملفات",
+      "description": "اختر المجلدات أو الأقراص للفحص، ثم ابدأ فحصًا لإدراج الملفات الأكبر من الحد الأدنى للحجم.",
+      "resultTitle": "لم تُعثر على ملفات كبيرة",
+      "resultDescription": "لم يُعثر على شيء أكبر من {{size}} في المجلدات المفحوصة."
+    },
+    "notices": {
+      "cancelled": "أُلغي الفحص.",
+      "cancelledWithResults": "أُلغي الفحص؛ لا تزال النتائج السابقة معروضة.",
+      "dismiss": "تجاهل"
+    },
+    "toast": {
+      "scanComplete": "وُجدت {{files}} ملفات · {{bytes}}",
+      "deleteComplete": "حُذفت {{files}} ملفات · {{bytes}}"
+    },
+    "errors": {
+      "invalidRoots": "لا وجود لأي من المجلدات المحدّدة."
+    }
+  }
+}

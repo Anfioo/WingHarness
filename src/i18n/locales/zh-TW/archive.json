@@ -1,0 +1,161 @@
+{
+  "tool": {
+    "ready": "7-Zip 已就緒",
+    "missing": "找不到 7-Zip",
+    "version": "版本 {{version}}",
+    "path": "路徑",
+    "installGuide": "請從 7-zip.org 安裝 7-Zip，然後再偵測一次。",
+    "source": {
+      "configured": "來自設定",
+      "path": "在 PATH 中找到",
+      "registry": "在登錄檔中找到",
+      "common": "在常見安裝資料夾中找到"
+    }
+  },
+  "tasks": {
+    "listTitle": "工作",
+    "empty": {
+      "title": "沒有封存工作",
+      "description": "將封存檔拖曳至此，或使用新增檔案 / 新增資料夾。拖曳至此的封存檔會排入解壓縮佇列。"
+    },
+    "addFiles": "新增檔案",
+    "addFolder": "新增資料夾",
+    "startSelected": "啟動選取項目",
+    "startAll": "全部啟動 ({{count}})",
+    "startSelectedRunning": "選取的工作已在執行中。",
+    "startSelectedFinished": "選取的工作已完成。",
+    "startSelectedNeedsPassword": "請先為選取的工作輸入密碼。",
+    "startNothing": "沒有等待啟動的工作。",
+    "loadingReason": "請等待工作佇列載入完成。",
+    "cancel": "取消",
+    "remove": "移除",
+    "retry": "重試",
+    "selectTask": "選取 {{name}}",
+    "openDestination": "開啟目的地",
+    "openDestinationFailed": "無法開啟目的地資料夾。請複製上方路徑以手動開啟。",
+    "changeDestination": "變更目的地",
+    "destination": "目的地",
+    "needsPassword": "此封存檔已加密。請輸入密碼以繼續。",
+    "password": "密碼",
+    "unlock": "解除鎖定",
+    "viewLogs": "查看記錄",
+    "cancelRunning": "取消執行中的工作 ({{count}})",
+    "clearFinished": "清除已結束的記錄",
+    "status": {
+      "pending": "等待中",
+      "running": "執行中",
+      "succeeded": "成功",
+      "failed": "失敗",
+      "cancelled": "已取消"
+    },
+    "kind": {
+      "extract": "解壓縮",
+      "compress": "壓縮"
+    },
+    "progress": "{{value}}%",
+    "progressLabel": "{{name}} 進度",
+    "progressValue": "{{status}}，{{value}}%",
+    "depth": "巢狀層級 {{depth}}",
+    "confirmRemove": "要從佇列移除此工作嗎？其檔案不會被更動。",
+    "confirmClear": "要從佇列移除 {{succeeded}} 個成功、{{failed}} 個失敗與 {{cancelled}} 個已取消的記錄嗎？磁碟上的檔案不會被更動。"
+  },
+  "compress": {
+    "title": "壓縮",
+    "format": "格式",
+    "formatHint": "GZ、BZ2 與 XZ 接受一個來源；7Z、ZIP 與 TAR 接受多個。",
+    "streamSingle": "單串流格式只接受一個來源。請移除多餘的來源或選擇其他格式。",
+    "level": "層級",
+    "threads": "執行緒",
+    "password": "密碼",
+    "passwordHint": "選填。僅 7Z 與 ZIP 支援加密。",
+    "confirmPassword": "確認密碼",
+    "passwordMismatch": "密碼不相符。",
+    "threadsHint": "留空以每個 CPU 核心使用一個執行緒。",
+    "output": "輸出",
+    "outputHint": "預期副檔名：{{suffix}}",
+    "outputExpected": "輸出名稱必須以 {{suffix}} 結尾。",
+    "outputCompound": "請使用單一封存副檔名。輸出不能以 {{suffixes}} 結尾。",
+    "submit": "壓縮",
+    "submitting": "正在加入佇列…",
+    "addFiles": "新增檔案",
+    "addFolder": "新增資料夾",
+    "noSources": "請先新增檔案或資料夾。",
+    "removeSource": "移除 {{name}}",
+    "formats": {
+      "7z": "7Z",
+      "zip": "ZIP",
+      "tar": "TAR",
+      "gzip": "GZ",
+      "bzip2": "BZ2",
+      "xz": "XZ"
+    }
+  },
+  "console": {
+    "title": "主控台",
+    "empty": "工作開始時記錄會顯示在此。",
+    "loading": "正在載入記錄…",
+    "cleared": "檢視已清除。新的輸出會顯示在此。",
+    "clear": "清除檢視",
+    "follow": "跟隨輸出",
+    "levels": {
+      "info": "INFO",
+      "success": "OK",
+      "error": "ERR"
+    }
+  },
+  "drop": {
+    "title": "拖放以新增檔案",
+    "extract": "{{count}} 個封存檔將排入解壓縮佇列",
+    "compress": "{{count}} 個項目將開啟壓縮表單",
+    "mixed": "{{archives}} 個封存檔將排入解壓縮佇列，{{others}} 個項目將開啟壓縮表單",
+    "hint": "封存檔會排入解壓縮佇列；其他檔案會開啟壓縮表單。",
+    "busy": "有工作正在執行。請等待其完成後再新增檔案。",
+    "busyHint": "工作執行期間不會新增任何項目。"
+  },
+  "settings": {
+    "title": "封存設定",
+    "toolPath": "7-Zip 路徑",
+    "toolPathPending": "尚未套用。請儲存以使用此路徑。",
+    "browse": "瀏覽",
+    "autoDetect": "自動偵測",
+    "doubleClickMode": "雙擊動作",
+    "modes": {
+      "extractSibling": "解壓縮至同層資料夾",
+      "extractTo": "解壓縮至選擇的資料夾",
+      "enqueue": "僅加入佇列"
+    },
+    "extractToDirectory": "預設解壓縮目的地",
+    "extractToDirectoryHint": "雙擊封存檔時預先填入。每次都可以變更；會記住上次的選擇。",
+    "nested": "解壓縮巢狀封存檔",
+    "flatten": "攤平單一子資料夾",
+    "concurrency": "並行工作數",
+    "compressionLevel": "預設壓縮層級",
+    "integration": "檔案總管整合",
+    "integrationHint": "新增傳統右鍵功能表項目與「開啟方式」項目。關閉即可移除它們。",
+    "associate": "關聯封存檔案",
+    "saved": "設定已儲存。",
+    "save": "儲存",
+    "saving": "儲存中…",
+    "saveAndReprobe": "全部儲存並重新偵測",
+    "reprobing": "正在儲存並偵測…",
+    "openDefaultApps": "開啟預設應用程式"
+  },
+  "errors": {
+    "tool-missing": "找不到 7-Zip。請安裝它，然後在設定中重新偵測。",
+    "tool-unavailable": "偵測到的 7-Zip 無法執行或版本低於 18。",
+    "invalid-input": "請求因無效而遭拒絕。",
+    "not-found": "工作或檔案已不存在。",
+    "busy": "工作已在執行中。",
+    "password-required": "此封存檔已加密；請輸入密碼。",
+    "wrong-password": "密碼錯誤。",
+    "cancelled": "工作已取消。",
+    "io": "檔案或登錄檔操作失敗。",
+    "internal": "封存引擎發生錯誤。"
+  },
+  "toast": {
+    "added": "已新增 {{count}} 個工作。",
+    "integrationOn": "檔案總管整合已開啟。",
+    "integrationOff": "檔案總管整合已關閉。",
+    "associated": "封存格式現已與 WingHarness 關聯。"
+  }
+}

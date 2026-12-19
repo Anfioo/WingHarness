@@ -1,0 +1,411 @@
+{
+  "common": {
+    "actions": {
+      "create": "إنشاء",
+      "rename": "إعادة تسمية",
+      "delete": "حذف",
+      "save": "حفظ",
+      "cancel": "إلغاء",
+      "confirm": "تأكيد",
+      "search": "بحث",
+      "refresh": "تحديث",
+      "close": "إغلاق",
+      "retry": "إعادة المحاولة",
+      "copy": "نسخ",
+      "copied": "تم النسخ",
+      "loading": "جارٍ التحميل…",
+      "empty": "لا يوجد شيء بعد",
+      "error": "خطأ",
+      "warning": "تحذير"
+    },
+    "labels": {
+      "request": "طلب",
+      "response": "استجابة",
+      "collection": "مجموعة",
+      "folder": "مجلد",
+      "workspace": "مساحة عمل",
+      "method": "الطريقة",
+      "url": "URL",
+      "headers": "الترويسات",
+      "params": "المعاملات",
+      "body": "الجسم",
+      "auth": "المصادقة",
+      "variables": "المتغيرات",
+      "none": "لا شيء"
+    },
+    "validation": {
+      "methodRequired": "أدخل طريقة الطلب",
+      "urlRequired": "أدخل عنوان URL",
+      "urlInvalid": "أدخل عنوان URL صالحًا بصيغة http(s)",
+      "urlUnresolved": "لا يزال عنوان URL يحتوي متغيرات غير محلولة",
+      "urlNeedsBase": "أدخل عنوان URL كاملًا، أو عيّن عنوان URL أساسيًا أولًا",
+      "baseUrlInvalid": "يجب أن يكون عنوان URL الأساسي عنوانًا صالحًا بصيغة http(s)"
+    }
+  },
+  "welcome": {
+    "header": {
+      "brand": "عميل API",
+      "tagline": "استورد مواصفات، أرسل الطلبات، واقرأ الاستجابة."
+    },
+    "window": {
+      "title": "عميل API",
+      "loading": "جارٍ فتح مساحة العمل…"
+    },
+    "openFailed": {
+      "title": "تعذّر فتح مساحة العمل",
+      "description": "ربما حُذفت مساحة العمل أو نُقلت. عُد إلى القائمة واختر أخرى.",
+      "home": "فتح قائمة مساحات العمل"
+    },
+    "list": {
+      "title": "مساحات العمل",
+      "loading": "جارٍ تحميل مساحات العمل…",
+      "loadFailed": "تعذّر تحميل مساحات العمل",
+      "refreshFailed": "تعذّر تحديث قائمة مساحات العمل.",
+      "searchLabel": "بحث في مساحات العمل",
+      "searchPlaceholder": "بحث في مساحات العمل",
+      "clearSearch": "مسح البحث",
+      "noMatch": "لا توجد مساحات عمل تطابق «{{query}}»."
+    },
+    "actions": {
+      "create": "مساحة عمل جديدة",
+      "import": "استيراد OpenAPI"
+    },
+    "empty": {
+      "title": "لا توجد مساحات عمل بعد",
+      "description": "استورد مواصفات OpenAPI / Swagger للحصول على مجموعة طلبات، أو ابدأ بمساحة عمل فارغة وأضف الطلبات بنفسك."
+    },
+    "card": {
+      "requests_one": "{{count}} طلب",
+      "requests_other": "{{count}} طلبات",
+      "alreadyOpen": "مفتوحة",
+      "menuAria": "إجراءات {{name}}",
+      "open": "فتح في نافذة جديدة",
+      "rename": "إعادة تسمية",
+      "remove": "حذف"
+    },
+    "delete": {
+      "title": "حذف مساحة العمل",
+      "description": "حذف «{{name}}» وكل ما تحتويه؟ لا يمكن التراجع عن هذا.",
+      "confirm": "حذف"
+    },
+    "nameDialog": {
+      "createTitle": "مساحة عمل جديدة",
+      "renameTitle": "إعادة تسمية مساحة العمل",
+      "createDescription": "أعطِ مساحة العمل اسمًا. يمكنك إضافة المجموعات والطلبات بعد فتحها.",
+      "renameDescription": "أدخل اسمًا جديدًا لمساحة العمل هذه.",
+      "nameLabel": "الاسم",
+      "namePlaceholder": "اسم مساحة العمل",
+      "cancel": "إلغاء",
+      "confirm": "تأكيد"
+    },
+    "import": {
+      "title": "استيراد OpenAPI",
+      "description": "اقرأ مواصفات OpenAPI / Swagger من ملف أو URL وأنشئ مساحة عمل لها.",
+      "sourceFile": "من ملف",
+      "sourceUrl": "من URL",
+      "pathLabel": "ملف المواصفات",
+      "pathPlaceholder": "المسار إلى ملف OpenAPI / Swagger",
+      "urlLabel": "عنوان URL للمواصفات",
+      "urlPlaceholder": "https://example.com/openapi.json",
+      "nameLabel": "اسم مساحة العمل",
+      "namePlaceholder": "اسم مساحة العمل",
+      "browse": "تصفح…",
+      "cancel": "إلغاء",
+      "confirm": "استيراد",
+      "confirming": "جارٍ القراءة…",
+      "specFilter": "مواصفات OpenAPI",
+      "defaultName": "مواصفات مستوردة"
+    },
+    "guidance": {
+      "title": "لا شيء مفتوح بعد",
+      "description": "تحتوي مساحة العمل على مجموعاتك وطلباتك. افتح قائمة مساحات العمل لإنشاء واحدة ثم املأها.",
+      "importTitle": "استيراد مواصفات",
+      "importHint": "ابدأ من مستند OpenAPI / Swagger.",
+      "requestTitle": "إضافة طلب",
+      "requestHint": "أنشئ طلبًا يدويًا داخل مجموعة.",
+      "openList": "فتح قائمة مساحات العمل"
+    },
+    "toast": {
+      "createFailed": "تعذّر إنشاء مساحة العمل.",
+      "renameFailed": "تعذّرت إعادة تسمية مساحة العمل.",
+      "deleteFailed": "تعذّر حذف مساحة العمل.",
+      "deleted": "تم حذف «{{name}}».",
+      "importReady": "تم إنشاء «{{name}}» وقراءة {{bytes}} بايت من المواصفات.",
+      "importFailed": "تعذّرت قراءة المواصفات."
+    }
+  },
+  "collection": {
+    "title": "المجموعات",
+    "newCollection": "مجموعة جديدة",
+    "searchLabel": "بحث في الطلبات",
+    "searchPlaceholder": "بحث في الطلبات",
+    "menu": {
+      "newRequest": "طلب جديد",
+      "newFolder": "مجلد جديد"
+    },
+    "defaults": {
+      "collection": "مجموعة جديدة",
+      "folder": "مجلد جديد",
+      "request": "طلب جديد"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "لا توجد مساحة عمل مفتوحة",
+        "description": "افتح مساحة عمل لتصفح مجموعاتها وطلباتها."
+      },
+      "noCollections": {
+        "title": "لا توجد مجموعات بعد",
+        "description": "أنشئ مجموعة ثم أضف إليها طلبات، أو استورد مواصفات OpenAPI."
+      },
+      "noMatch": {
+        "title": "لا توجد نتائج مطابقة",
+        "description": "لا يوجد شيء في مساحة العمل هذه يطابق «{{query}}»."
+      }
+    },
+    "nameDialog": {
+      "newCollectionTitle": "مجموعة جديدة",
+      "newFolderTitle": "مجلد جديد",
+      "renameTitle": "إعادة تسمية",
+      "newDescription": "أعطِه اسمًا. يمكنك إعادة تسميته لاحقًا.",
+      "renameDescription": "أدخل اسمًا جديدًا لـ «{{name}}».",
+      "nameLabel": "الاسم",
+      "namePlaceholder": "الاسم",
+      "cancel": "إلغاء",
+      "confirm": "تأكيد"
+    },
+    "delete": {
+      "title": "حذف",
+      "nodeDescription": "حذف «{{name}}» وكل ما بداخله؟ لا يمكن التراجع عن هذا.",
+      "requestDescription": "حذف «{{name}}»؟ لا يمكن التراجع عن هذا.",
+      "cancel": "إلغاء",
+      "confirm": "حذف"
+    },
+    "toast": {
+      "deleted": "تم حذف «{{name}}»."
+    }
+  },
+  "request": {
+    "title": "الطلب",
+    "empty": {
+      "title": "لم يُحدّد طلب",
+      "description": "اختر طلبًا من الشجرة لتحريره وإرساله."
+    },
+    "send": "إرسال",
+    "sendShortcut": "إرسال (Ctrl+Enter)",
+    "cancelTarget": "إلغاء {{method}} · {{name}}",
+    "resolvedUrl": "يُرسل إلى: {{url}}",
+    "urlMissing": "متغيرات غير معرّفة: {{names}}",
+    "urlPlaceholder": "https://api.example.com/v1/users",
+    "variables": {
+      "hint": "تتجاوز المتغيرات هنا متغيرات البيئة النشطة؛ استخدمها لمعاملات المسار مثل petId.",
+      "used": "المتغيرات التي يستخدمها هذا الطلب",
+      "none": "لا يستخدم هذا الطلب أي متغيرات.",
+      "source": {
+        "request": "الطلب",
+        "environment": "البيئة",
+        "undefined": "غير معرّف"
+      },
+      "addUndefined": "إضافة {{name}} كمتغير للطلب"
+    },
+    "method": {
+      "label": "طريقة الطلب",
+      "search": "بحث في الطرق",
+      "custom": "استخدام «{{value}}»",
+      "empty": "لا توجد طريقة مطابقة"
+    },
+    "save": {
+      "dirty": "تغييرات غير محفوظة",
+      "saving": "جارٍ الحفظ…",
+      "failed": "تعذّر حفظ مساحة العمل."
+    },
+    "settings": {
+      "label": "إعدادات الطلب",
+      "timeout": "المهلة (مللي ثانية)",
+      "timeoutPlaceholder": "30000",
+      "timeoutHint": "اتركه فارغًا لاستخدام الافتراضي البالغ 30 ثانية.",
+      "followRedirects": "اتّباع إعادة التوجيه",
+      "followRedirectsHint": "عند الإيقاف، تُعاد استجابة 3xx كما هي.",
+      "reset": "إعادة التعيين إلى الافتراضي"
+    },
+    "errors": {
+      "missingVariables": "املأ هذه المتغيرات أولًا: {{names}}"
+    },
+    "keyValue": {
+      "key": "المفتاح",
+      "value": "القيمة",
+      "add": "إضافة صف",
+      "rowLabel": "{{column}}، الصف {{row}}",
+      "draftLabel": "صف جديد، {{column}}",
+      "empty": "لا توجد صفوف بعد",
+      "enable": "تمكين {{name}}",
+      "remove": "إزالة {{name}}"
+    },
+    "body": {
+      "label": "نوع الجسم",
+      "kind": {
+        "json": "JSON",
+        "form": "نموذج (urlencoded)",
+        "multipart": "متعدد الأجزاء",
+        "raw": "خام"
+      },
+      "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
+      "rawPlaceholder": "نص الطلب الخام",
+      "contentType": "نوع المحتوى",
+      "contentTypePlaceholder": "text/plain",
+      "keyPlaceholder": "الحقل",
+      "valuePlaceholder": "القيمة",
+      "addField": "إضافة حقل",
+      "file": "اختيار ملف",
+      "fileHint": "سمِّ الحقل أولًا",
+      "clearFile": "مسح الملف"
+    },
+    "auth": {
+      "label": "نوع المصادقة",
+      "kind": {
+        "bearer": "رمز Bearer",
+        "basic": "مصادقة أساسية",
+        "apiKey": "مفتاح API"
+      },
+      "token": "الرمز",
+      "tokenPlaceholder": "الصق الرمز",
+      "username": "اسم المستخدم",
+      "usernamePlaceholder": "اسم المستخدم",
+      "password": "كلمة المرور",
+      "passwordPlaceholder": "كلمة المرور",
+      "apiKeyName": "اسم الترويسة",
+      "apiKeyNamePlaceholder": "X-API-Key",
+      "apiKeyValue": "قيمة الترويسة",
+      "apiKeyValuePlaceholder": "قيمة المفتاح",
+      "apiKeyNote": "يُرسل مفتاح API كترويسة طلب.",
+      "warning": "تُخزَّن القيم المدخلة هنا كنص عادي داخل JSON الطلب — لا تستخدم هذا لمساحات العمل المشتركة."
+    }
+  },
+  "response": {
+    "title": "الاستجابة",
+    "empty": {
+      "title": "لا توجد استجابة بعد",
+      "description": "أرسل الطلب لترى استجابة الخادم هنا."
+    },
+    "sending": {
+      "title": "جارٍ إرسال الطلب…",
+      "originTitle": "جارٍ إرسال {{method}} · {{name}}…",
+      "cancelTarget": "إلغاء {{method}} · {{name}}",
+      "description": "في انتظار استجابة الخادم."
+    },
+    "cancelled": {
+      "title": "تم إلغاء الطلب",
+      "description": "لم تُستلم استجابة لأن الطلب أُلغي."
+    },
+    "error": {
+      "title": "فشل الطلب",
+      "description": "تعذّر إكمال الطلب."
+    },
+    "origin": {
+      "from": "استجابة من {{method}} · {{name}}",
+      "environment": "البيئة: {{name}}",
+      "returnTo": "العودة إلى {{name}}",
+      "sendCurrent": "إرسال الطلب الحالي"
+    },
+    "status": {
+      "label": "رمز الحالة",
+      "finalUrl": "عنوان URL النهائي",
+      "truncated": "مقطوع",
+      "truncatedHint": "تجاوز جسم الاستجابة حد الحجم وتم قطعه."
+    },
+    "tabs": {
+      "body": "الجسم",
+      "headers": "الترويسات",
+      "raw": "خام"
+    },
+    "copy": {
+      "body": "نسخ الجسم",
+      "bodyTruncated": "نسخ الجسم المستلم (مقطوع)",
+      "failed": "تعذّر النسخ إلى الحافظة"
+    },
+    "body": {
+      "empty": "لا تحتوي الاستجابة على جسم.",
+      "binary": {
+        "title": "استجابة ثنائية",
+        "description": "الجسم ثنائي ({{contentType}}) ولا يمكن عرضه كنص. الحجم: {{size}}.",
+        "unknown": "نوع غير معروف"
+      }
+    },
+    "headers": {
+      "name": "الاسم",
+      "value": "القيمة",
+      "empty": "لا توجد ترويسات استجابة."
+    }
+  },
+  "environment": {
+    "label": "البيئة",
+    "baseUrl": "عنوان URL الأساسي",
+    "baseUrlPlaceholder": "https://api.example.com",
+    "baseUrlHint": "الطلبات ذات المسار النسبي، مثل ‎/pets المستورد، تُرسل إلى عنوان URL الأساسي هذا.",
+    "manage": "إدارة البيئات",
+    "title": "البيئات",
+    "description": "تحل المتغيرات العناصر النائبة في الطلبات قبل إرسالها.",
+    "name": "اسم البيئة",
+    "variables": "المتغيرات",
+    "usage": "تستخدمها {{count}} طلبات",
+    "unused": "لا يستخدمها أي طلب",
+    "empty": "لا توجد بيئات بعد",
+    "active": "البيئة النشطة",
+    "setActive": "تعيين كبيئة حالية",
+    "create": "بيئة جديدة",
+    "newName": "بيئة جديدة",
+    "delete": "حذف البيئة",
+    "deleteHint": "تُحذف مجموعة المتغيرات هذه فقط؛ تبقى طلباتها في مساحة العمل."
+  },
+  "import": {
+    "title": "استيراد OpenAPI",
+    "description": "اقرأ مواصفات OpenAPI 3.x أو Swagger 2.0 من ملف أو URL وحوّلها إلى مجموعة طلبات.",
+    "source": {
+      "file": "من ملف",
+      "url": "من URL"
+    },
+    "pathLabel": "ملف المواصفات",
+    "pathPlaceholder": "المسار إلى ملف OpenAPI / Swagger",
+    "urlLabel": "عنوان URL للمواصفات",
+    "urlPlaceholder": "https://example.com/openapi.json",
+    "nameLabel": "اسم مساحة العمل",
+    "namePlaceholder": "اسم مساحة العمل",
+    "browse": "تصفح…",
+    "specFilter": "مواصفات OpenAPI",
+    "defaultName": "مواصفات مستوردة",
+    "actions": {
+      "cancel": "إلغاء",
+      "preview": "معاينة",
+      "reading": "جارٍ القراءة…",
+      "back": "رجوع",
+      "import": "استيراد",
+      "importing": "جارٍ الاستيراد…"
+    },
+    "preview": {
+      "untitled": "API مستورد",
+      "folders_one": "{{count}} مجلد",
+      "folders_other": "{{count}} مجلدات",
+      "requests_one": "{{count}} طلب",
+      "requests_other": "{{count}} طلبات",
+      "endpoints": "نقاط النهاية المضمّنة",
+      "more_one": "+{{count}} أخرى",
+      "more_other": "+{{count}} أخرى",
+      "prefixLabel": "بادئة اسم المجموعة",
+      "prefixPlaceholder": "مثال: staging-",
+      "prefixHint": "تُضاف قبل اسم المجموعة المستوردة.",
+      "baseUrlLabel": "عنوان URL الأساسي",
+      "baseUrlPlaceholder": "https://api.example.com",
+      "baseUrlHint": "يُحفظ في بيئة Default لمساحة العمل. اتركه فارغًا لتعيينه لاحقًا.",
+      "useBaseUrlVariable": "إرسال الطلبات عبر متغير عنوان URL الأساسي"
+    },
+    "warnings": {
+      "title_one": "{{count}} ملاحظة",
+      "title_other": "{{count}} ملاحظات"
+    },
+    "toast": {
+      "imported": "تم استيراد {{count}} طلبات إلى «{{name}}».",
+      "readFailed": "تعذّرت قراءة ملف المواصفات أو URL.",
+      "parseFailed": "تعذّر تحليل المواصفات. تحقق من أنها مستند OpenAPI 3.x أو Swagger 2.0 صالح.",
+      "applyFailed": "تعذّر تطبيق الاستيراد على مساحة العمل."
+    }
+  }
+}

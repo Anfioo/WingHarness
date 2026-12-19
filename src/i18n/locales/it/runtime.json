@@ -1,0 +1,56 @@
+{
+  "title": "Runtime",
+  "description": "Scarica e decomprimi gli eseguibili usati dalle funzioni Clash e FRP. Gli archivi ufficiali sono pubblicati da questo progetto.",
+  "clash": {
+    "title": "Runtime Clash",
+    "description": "Il core mihomo e i suoi database Geo."
+  },
+  "frp": {
+    "title": "Runtime FRP",
+    "description": "L'eseguibile ufficiale frpc. Altre build possono comunque essere importate da file."
+  },
+  "official": "Ufficiale",
+  "status": {
+    "installed": "Installato",
+    "missing": "Non installato",
+    "checking": "Controllo…",
+    "unknown": "Stato sconosciuto"
+  },
+  "version": "Versione {{version}}",
+  "action": {
+    "official": "Installa ufficiale",
+    "reinstall": "Reinstalla ufficiale",
+    "url": "Installa da URL",
+    "archive": "Installa da archivio",
+    "openDir": "Apri cartella",
+    "refresh": "Aggiorna"
+  },
+  "hint": {
+    "archive": "Accetta archivi .7z e .zip."
+  },
+  "dialog": {
+    "urlTitle": "Installa da URL",
+    "urlDescription": "L'URL deve restituire un archivio .7z o .zip la cui radice contiene {{binary}}.",
+    "urlLabel": "URL dell'archivio",
+    "urlPlaceholder": "https://example.com/runtime.7z",
+    "install": "Scarica e installa",
+    "cancel": "Annulla"
+  },
+  "progress": {
+    "download": "Download…",
+    "extract": "Estrazione…",
+    "write": "Scrittura file…",
+    "bytes": "{{received}} / {{total}}",
+    "bytesUnknown": "{{received}} ricevuti"
+  },
+  "messages": {
+    "installed": "{{name}} è installato."
+  },
+  "errors": {
+    "invalidUrl": "Inserisci un URL http(s).",
+    "statusFailed": "Impossibile leggere lo stato del runtime: {{detail}}",
+    "installFailed": "Installazione non riuscita: {{detail}}",
+    "binaryMissing": "L'archivio non contiene {{binary}} nella sua radice."
+  },
+  "frpHint": "Questa voce non può essere eliminata. Segnala solo se l'frpc ufficiale è presente."
+}

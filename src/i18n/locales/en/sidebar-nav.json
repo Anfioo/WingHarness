@@ -1,0 +1,327 @@
+{
+  "groupWorkspace": "Workspace",
+  "groupEcosystem": "Advanced ecosystem",
+  "groupAgents": "Agent",
+  "groupPlugins": "Plugins",
+  "groupServers": "Servers",
+  "groupFrp": "FRP",
+  "groupMdEditor": "Markdown",
+  "groupTaskManager": "Task manager",
+  "groupOneMail": "Mail",
+  "groupMoin": "Downloads",
+  "groupMise": "Environment",
+  "groupCodeg": "Codeg",
+  "groupOther": "Other",
+  "labelFields": {
+    "name": "Name",
+    "scope": "Summary",
+    "notes": "Note",
+    "nameHint": "Leave empty to keep the original name. Fill in either language; the other falls back to what you entered.",
+    "textHint": "Leave empty to keep the original text. Fill in either language; the other falls back to what you entered.",
+    "editTranslation": "Edit translations",
+    "translationTitle": "Translations",
+    "translationHint": "Each row is saved in sidebar.json. Leave one blank to fall back to the other language.",
+    "translationDone": "Done"
+  },
+  "routes": {
+    "project": {
+      "navLabel": "Projects",
+      "title": "Projects",
+      "scope": "Sidebar page + one window per project",
+      "description": "Open local projects: the picker lists open and recent projects, and each project opens in its own window — reopening only focuses the existing one. Its file tree loads one level at a time, and files can be viewed, edited and written straight back to disk.",
+      "items": [
+        "Open / recent projects",
+        "On-demand file tree",
+        "Tabbed editor",
+        "Draggable panels"
+      ]
+    },
+    "svnWorkspace": {
+      "navLabel": "SVN work copy",
+      "title": "SVN work copy",
+      "scope": "Sidebar page + one window per work copy",
+      "description": "Open a local SVN working copy: filter workspace status, commit files or folders selectively, update, check out, view history and diffs, run line-by-line blame, and keep local shelves (including untracked files). This page lists open and recent work copies; each opens in its own window, and reopening focuses the existing one. It calls the local svn command-line client directly.",
+      "items": [
+        "Open / check out a work copy",
+        "Workspace status and partial commits",
+        "History, diff and blame",
+        "Local shelves"
+      ]
+    },
+    "gitRepo": {
+      "navLabel": "Git repositories",
+      "title": "Git repositories",
+      "scope": "Sidebar page + one window per repository",
+      "description": "Open local Git repositories: branches, commit graph, working copy, diffs and conflict resolution. This page lists open and recent repositories; each opens in its own window, and reopening focuses the existing one.",
+      "items": [
+        "Open / clone a repository",
+        "Branches and commit graph",
+        "Working copy and diff",
+        "Conflict resolution"
+      ]
+    },
+    "apiClient": {
+      "navLabel": "API client",
+      "title": "API client",
+      "scope": "Sidebar page + one window per workspace",
+      "description": "Import an OpenAPI / Swagger spec or start from an empty workspace, then send REST requests from three panes: a collection tree, a request editor and a response viewer. This page lists open and recent workspaces; each opens in its own window, and reopening focuses the existing one.",
+      "items": [
+        "Import OpenAPI / Swagger",
+        "Collection and request tree",
+        "Request editing and sending",
+        "Response viewer"
+      ]
+    },
+    "archive": {
+      "navLabel": "Archive",
+      "title": "Archive",
+      "scope": "Local archives",
+      "description": "Extract and compress local archives: a task queue, nested extraction, six compression formats, and Explorer context-menu and Open-with integration.",
+      "items": [
+        "Extraction queue",
+        "Deep nesting",
+        "Six compression formats",
+        "Explorer integration"
+      ]
+    },
+    "database": {
+      "navLabel": "Databases",
+      "title": "Databases",
+      "scope": "Sidebar page + one window per data source",
+      "description": "Manage database sources: SQLite, PostgreSQL, MySQL, SQL Server, ClickHouse and Oracle. This page lists and tests sources; each opens its own window with a SQL console, object tree and result grid, and reopening focuses the existing one.",
+      "items": ["Data sources", "Object tree", "SQL console", "Result grid"]
+    },
+    "systools": {
+      "navLabel": "System tools",
+      "title": "System tools",
+      "scope": "Windows system tools / five tabs",
+      "description": "Bring common Windows cleanup and maintenance together on one page: uninstall leftovers, system tuning, disk analysis, duplicate files and large files. Each tab scans independently and keeps its state while you switch; the page can also open in its own window, where reopening focuses the existing one.",
+      "items": [
+        "Uninstall and leftovers",
+        "System tuning",
+        "Disk analysis",
+        "Duplicate files",
+        "Large files"
+      ]
+    },
+    "browser": {
+      "navLabel": "Browser",
+      "title": "Browser",
+      "scope": "Tool / browsing",
+      "description": "Browse any address and launch local apps.",
+      "items": ["Tabs", "Bookmarks", "Local apps"]
+    },
+    "taskManager": {
+      "navLabel": "Task manager",
+      "title": "Task manager",
+      "scope": "One sidebar page / six tabs",
+      "description": "Inspect processes, CPU, memory, disk, network and GPU, manage services, startup items and network connections, replay historical charts, and end processes or change their priority.",
+      "items": [
+        "Three process views",
+        "Performance charts",
+        "Services",
+        "Startup items",
+        "Connections",
+        "History and background monitoring"
+      ]
+    },
+    "oneMail": {
+      "navLabel": "Mail",
+      "title": "Mail",
+      "scope": "Sidebar page / accounts + conversations + thread",
+      "description": "A mailbox grouped by correspondent: the account rail switches accounts and folders, the middle column lists conversations, and the right pane expands a thread. Mail is fetched from the server into the local data directory, bodies load when they enter the viewport, and HTML is sanitized with remote images blocked by default.",
+      "items": [
+        "Account and folder sync",
+        "Conversations by correspondent",
+        "Markdown compose and outbox",
+        "FTS5 search and filters"
+      ]
+    },
+    "mise": {
+      "navLabel": "Environment",
+      "title": "Environment",
+      "scope": "Local mise runtime / tools / projects / config",
+      "description": "Inspect the local mise runtime, installed tools and versions, project-level overrides, and edit global and project mise configuration.",
+      "items": [
+        "Tool and remote versions",
+        "Project override scan",
+        "Global and project TOML",
+        "Operation history"
+      ]
+    },
+    "servers": {
+      "navLabel": "Servers",
+      "title": "Servers",
+      "scope": "SSH terminal / XFTP two-pane",
+      "description": "Manage SSH server profiles: the single server manager window opens one tab per server, with an interactive terminal and two-pane XFTP file manager in each. Credentials are kept in the local encrypted vault and the list only shows whether they exist; the first connection asks you to confirm the host key fingerprint.",
+      "items": [
+        "Server profiles",
+        "Interactive terminal",
+        "Local / remote two-pane files",
+        "Transfer queue"
+      ]
+    },
+    "frp": {
+      "navLabel": "FRP console",
+      "title": "FRP console",
+      "scope": "frpc processes / tunnels",
+      "description": "Manage frpc server profiles, tunnels and runtime: one process per profile, generate and validate frpc.toml, and show live connection status, latency and logs. Point at an frpc binary you already have locally; nothing is downloaded.",
+      "items": ["Overview", "Servers", "Tunnels", "Logs", "Runtimes"]
+    },
+    "privateRegistry": {
+      "navLabel": "Private registry",
+      "title": "Private registry",
+      "scope": "Not available / backend examples",
+      "description": "The private registry is not available yet; this page only carries two Rust backend capability examples and does not manage repositories, authentication or a package index.",
+      "items": ["Not available", "Greeting example", "Progress example"]
+    },
+    "localTerminal": {
+      "navLabel": "Terminal",
+      "title": "Terminal",
+      "scope": "Local PTY / cmd.exe",
+      "description": "Open a local command line (Windows cmd) inside the app and run interactive commands directly.",
+      "items": ["Local command line", "Interactive input", "Live output"]
+    },
+    "scoop": {
+      "navLabel": "Scoop",
+      "title": "Scoop",
+      "scope": "Local / Windows package manager",
+      "description": "Install and use Scoop: set its folders, SCOOP / SCOOP_GLOBAL variables and download proxy here. After installation, check versions, installed apps and buckets, search and install new apps, and choose which Scoop apps appear on the tray menu and in what order on its tab. Every action shows the command it ran, the proxy and terminal output.",
+      "items": [
+        "One-click install",
+        "Folders and proxy",
+        "Installed apps and buckets",
+        "Search and install",
+        "Tray menu order"
+      ]
+    },
+    "clash": {
+      "navLabel": "Clash rule engine",
+      "title": "Clash rule engine",
+      "scope": "Prism build / mihomo core",
+      "description": "Use Prism to compile a source config and rule patches into what mihomo actually loads: manage .prism.yaml patches on the left, edit the source config on the right, preview or apply to write run/config.yaml, and hot-reload a running core through external-controller. Put the core binary in the app data directory yourself.",
+      "items": [
+        "Source config and rule patches",
+        "Preview and execution detail",
+        "Apply and hot reload",
+        "Core startup and validation"
+      ]
+    },
+    "plugins": {
+      "navLabel": "Plugins",
+      "title": "Plugin panel",
+      "scope": "Plugin pages / embedded",
+      "description": "Embed the pages plugins open themselves in the app, one tab per declared ui address. A running plugin shows its page directly; a stopped one starts only when you press Start. Plugins placed in the sidebar do not appear again here.",
+      "items": ["Plugin tabs", "Manual start and stop", "Refresh and standalone window"]
+    },
+    "mcpHub": {
+      "navLabel": "MCP Hub",
+      "title": "MCP Hub",
+      "scope": "Agent / MCP gateway",
+      "description": "Aggregate local/remote MCP servers into one endpoint with unified switches, logs and tokens.",
+      "items": ["Server management", "Tool switches", "Call log", "Token"]
+    },
+    "ccSwitch": {
+      "navLabel": "CC Switch",
+      "title": "CC Switch",
+      "scope": "Agent / provider switching",
+      "description": "Manage providers for AI coding CLIs such as Claude Code, Codex, Gemini and OpenCode, switch routes with one click and write the matching config files. App switches and version checks live in Settings - App config.",
+      "items": ["Provider management", "One-click switching", "Config file writing"]
+    },
+    "aiConfig": {
+      "navLabel": "AI config sync",
+      "title": "AI config sync",
+      "scope": "Global asset repo / install sync",
+      "description": "Collect local skills, MCP servers and agents in one git repository: initialize or clone it, scan and normalize, check, then publish in metadata-before-assets order and push. You can also install a selection into each AI tool’s global folder and follow the remote on a schedule.",
+      "items": [
+        "Global repo and asset list",
+        "Local scan and two-stage publish",
+        "Check report",
+        "Install selection and scheduled sync"
+      ]
+    },
+    "claudeChat": {
+      "navLabel": "Claude chat",
+      "title": "Claude chat",
+      "scope": "Agent / local Claude CLI",
+      "description": "Chat directly with the locally installed Claude Code CLI: messages stream back token by token, context is kept across messages, and the working directory comes from the most recently opened project.",
+      "items": ["Streaming chat", "Multi-turn context", "Model choice"]
+    },
+    "claudeHistory": {
+      "navLabel": "Claude history",
+      "title": "Claude history",
+      "scope": "Agent / local session history",
+      "description": "Read sessions Claude Code stores under .claude/projects and browse them by project: messages expand into nodes, tool calls in between can be omitted, a whole session can be cloned, and a new chat can branch from any reply. Read-only browsing; it does not start a conversation.",
+      "items": ["Browse by project", "Node view", "Clone session", "Branch at a reply"]
+    },
+    "claudeWorkflow": {
+      "navLabel": "Claude workflow",
+      "title": "Claude workflow",
+      "scope": "Agent / session fork relations",
+      "description": "Draw a relation graph for a conversation and the ones derived from it: the left column lists projects with derived sessions, and the canvas shows each turn as a node (your prompt and Claude’s last reply in that turn). Branches share nodes before the fork point; clones form their own line, and branches under a clone hang off that line. Only the relations are drawn here and stored in the data directory; messages still come from local session files.",
+      "items": [
+        "Pick a session by project",
+        "Canvas browsing",
+        "Fork merging",
+        "Clone as its own line"
+      ]
+    },
+    "notes": {
+      "navLabel": "Notes",
+      "title": "Notes",
+      "scope": "Local Markdown notes",
+      "description": "Keep every meeting, task or idea as a Markdown file, with a full editing experience of file tree, tabbed editor and draggable panels, written straight into the notes folder of the data directory.",
+      "items": ["File tree", "Tabbed editor", "Draggable panels"]
+    },
+    "filePreview": {
+      "navLabel": "File preview",
+      "title": "File preview",
+      "scope": "Selected project / read-only preview",
+      "description": "Read-only preview of files in the selected project: Word, Excel, PowerPoint, PDF, images, archives, audio/video and common text formats are parsed here, the file tree on the left expands on demand, and content is never written back to disk. Pick the project at the top of the page.",
+      "items": ["On-demand file tree", "Office / PDF / images", "Archives and audio/video"]
+    },
+    "mdEditor": {
+      "navLabel": "Markdown editor",
+      "title": "Markdown editor",
+      "scope": "Document / preview / export",
+      "description": "Open and edit local Markdown documents: tabs, an outline with filterable levels, reading / source / split views, and export to HTML, long images and PDF. Documents stay where they are; settings, recent files and sessions live in the md-editor folder of the data directory.",
+      "items": ["Tabs", "Outline", "Reading", "Source", "Split view", "Export"]
+    },
+    "moin": {
+      "navLabel": "Downloads",
+      "title": "Downloads",
+      "scope": "HTTP/HTTPS downloads / queue / categories",
+      "description": "Manage HTTP/HTTPS download queues, progress and download settings.",
+      "items": [
+        "Multi-connection segmented downloads",
+        "Queue and resume",
+        "Category rules",
+        "Browser extension"
+      ]
+    },
+    "codeg": {
+      "navLabel": "Codeg",
+      "title": "Codeg",
+      "scope": "Embedded Codeg / installed",
+      "description": "Embed Codeg in the app as a standalone window: the app starts and hosts the server, and the page is a native webview, not an iframe. The codeg-server and its static site are downloaded from Codeg releases, verified with sha256 and unpacked under codeg-server in the data directory; Settings - Codeg can check for updates. Navigating inside Codeg (for example to its settings) adds a tab, and clicking back returns to that route. There is only ever one webview for the same Codeg. Appearance, color preset and language follow this app one way.",
+      "items": [
+        "Download and update codeg-server",
+        "Automatic server startup",
+        "Route → tab",
+        "Appearance and language follow"
+      ]
+    },
+    "codegDev": {
+      "navLabel": "Codeg dev",
+      "title": "Codeg (dev)",
+      "scope": "Embedded Codeg / development",
+      "description": "The same Codeg page running a codeg-server you built yourself and a next-exported static site from a local Codeg checkout: editing Codeg code needs no release, restarting the server is enough. The repository, static export and executable paths are configured in Settings - Codeg (dev); the port and data directory are shared with the installed build. Packaged builds have neither this page nor its settings section.",
+      "items": [
+        "Point at a local checkout",
+        "Self-built codeg-server",
+        "Route → tab",
+        "Dev builds only"
+      ]
+    }
+  }
+}

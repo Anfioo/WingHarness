@@ -1,0 +1,579 @@
+{
+  "common": {
+    "tabs": {
+      "changes": "变更",
+      "commit": "提交",
+      "update": "更新",
+      "checkout": "检出",
+      "log": "日志",
+      "diff": "差异",
+      "blame": "追溯",
+      "stash": "贮藏",
+      "settings": "设置"
+    },
+    "groups": {
+      "workingCopy": "工作副本",
+      "repository": "仓库",
+      "application": "应用"
+    },
+    "status": {
+      "added": "新增",
+      "modified": "修改",
+      "deleted": "删除",
+      "unversioned": "未跟踪",
+      "missing": "缺失",
+      "conflicted": "冲突",
+      "replaced": "替换",
+      "obstructed": "阻塞",
+      "ignored": "已忽略",
+      "external": "外部",
+      "incomplete": "不完整",
+      "normal": "正常"
+    },
+    "refresh": "刷新",
+    "cancel": "取消",
+    "confirm": "确认",
+    "loading": "加载中...",
+    "error": "错误",
+    "all": "全部",
+    "open": "打开",
+    "remove": "移除",
+    "checkout": "检出",
+    "commit": "提交",
+    "update": "更新",
+    "diff": "差异",
+    "blame": "追溯",
+    "back": "返回",
+    "revision": "版本",
+    "selected": "已选 {{count}} 项",
+    "noWorkspace": "尚未打开工作副本",
+    "staleStatus": "显示上次状态，正在刷新",
+    "closeWorkspace": "关闭工作副本",
+    "copyError": "复制错误信息",
+    "errorCopied": "错误信息已复制",
+    "errorCopyFailed": "无法复制错误信息",
+    "expandError": "展开完整错误",
+    "collapseError": "收起错误",
+    "openIn": "打开方式",
+    "openInExplorer": "资源管理器",
+    "openInVscode": "VS Code",
+    "openInTerminal": "终端",
+    "panelPending": "该面板仍在开发中。",
+    "changesCount_one": "{{count}} 项更改",
+    "changesCount_other": "{{count}} 项更改"
+  },
+  "welcome": {
+    "header": {
+      "brand": "SVN 工作副本",
+      "tagline": "打开本地 SVN 工作副本，或从仓库检出一个新的。"
+    },
+    "actions": {
+      "open": "打开工作副本",
+      "openHint": "选择一个已经是 SVN 工作副本的目录。",
+      "checkout": "检出",
+      "checkoutHint": "把仓库拉取到一个新的工作副本。"
+    },
+    "openCard": {
+      "pathPlaceholder": "工作副本目录路径",
+      "pathLabel": "工作副本路径",
+      "browse": "浏览",
+      "open": "打开",
+      "opening": "正在打开",
+      "dialogTitle": "选择 SVN 工作副本目录"
+    },
+    "checkoutCard": {
+      "urlPlaceholder": "https://svn.example.com/repo/trunk",
+      "urlLabel": "仓库 URL",
+      "intoPlaceholder": "目标目录",
+      "intoLabel": "目标目录",
+      "browse": "浏览",
+      "revisionPlaceholder": "最新",
+      "revisionLabel": "版本",
+      "checkout": "检出",
+      "checkingOut": "正在检出"
+    },
+    "recent": {
+      "title": "最近的工作副本",
+      "searchPlaceholder": "搜索",
+      "searchLabel": "搜索最近的工作副本",
+      "emptyTitle": "还没有工作副本",
+      "emptyDescription": "打开已有 SVN 工作副本，或检出一个新的开始使用。",
+      "loading": "正在加载最近的工作副本…",
+      "loadFailedTitle": "无法加载最近的工作副本",
+      "loadFailedDescription": "读取最近列表失败；你仍可浏览或输入路径打开工作副本。",
+      "retry": "重试",
+      "noMatch": "没有匹配 \"{{query}}\" 的工作副本。",
+      "open": "打开",
+      "focus": "聚焦窗口",
+      "remove": "从列表中移除",
+      "menuAria": "{{name}} 的操作",
+      "alreadyOpen": "已打开",
+      "missing": "缺失",
+      "removeFailed": "无法从列表中移除该工作副本。",
+      "reveal": "打开文件夹",
+      "revealFailed": "无法打开该文件夹。"
+    },
+    "svnMissing": {
+      "title": "未检测到 SVN 命令行",
+      "description": "无法定位 svn 可执行文件。请安装 Subversion 并确保 svn 在 PATH 中，或在 SVN 工作副本设置里指定其路径。",
+      "retry": "重新检测"
+    },
+    "noWorkspace": {
+      "title": "尚未打开工作副本",
+      "description": "本窗口用于展示一个 SVN 工作副本。请从主窗口的选择页打开一个，即可在此查看它的状态、历史与贮藏。",
+      "openList": "前往工作副本列表"
+    },
+    "window": {
+      "title": "SVN"
+    },
+    "toast": {
+      "notAWorkingCopy": "该目录不是 SVN 工作副本。",
+      "openFailed": "无法打开工作副本。",
+      "missingFolder": "该目录已不存在。",
+      "checkoutDone": "已检出 {{name}}。",
+      "checkoutFailed": "无法检出该仓库。"
+    }
+  },
+  "changes": {
+    "title": "变更",
+    "subtitle": "当前工作副本的本地变更",
+    "loading": "正在加载变更…",
+    "cached": "正在显示缓存状态，尚未完成重新扫描。",
+    "refresh": "刷新",
+    "searchPlaceholder": "搜索文件…",
+    "clearSearch": "清除搜索",
+    "selectAll": "全选",
+    "deselectAll": "取消全选",
+    "selected": "已选 {{count}} 项",
+    "selectedWithHidden": "已选 {{count}} 项，{{hidden}} 项被隐藏",
+    "expandAll": "全部展开",
+    "collapseAll": "全部折叠",
+    "empty": {
+      "noChanges": "当前工作副本没有变更",
+      "noChangesHint": "工作副本与基线版本一致。",
+      "noMatches": "没有符合当前筛选的文件",
+      "noMatchesHint": "请更换筛选条件或清除搜索。"
+    },
+    "filter": {
+      "all": "全部",
+      "modified": "变更",
+      "added": "新增",
+      "deleted": "删除",
+      "unversioned": "未跟踪",
+      "conflicted": "冲突",
+      "missing": "缺失"
+    },
+    "status": {
+      "added": "新增",
+      "modified": "修改",
+      "deleted": "删除",
+      "replaced": "替换",
+      "unversioned": "未跟踪",
+      "missing": "缺失",
+      "conflicted": "冲突",
+      "obstructed": "受阻"
+    },
+    "actions": {
+      "diff": "查看差异",
+      "blame": "逐行追溯",
+      "add": "加入版本控制",
+      "delete": "删除",
+      "revert": "还原",
+      "resolve": "解决冲突",
+      "reveal": "在资源管理器中显示",
+      "copyPath": "复制路径",
+      "copyAbsolutePath": "复制绝对路径",
+      "more": "更多操作"
+    },
+    "resolve": {
+      "working": "保留工作副本版本",
+      "mine": "保留我的版本",
+      "theirs": "保留对方版本"
+    },
+    "confirm": {
+      "addTitle": "加入版本控制",
+      "addDescription": "将此文件加入版本控制？",
+      "revertTitle": "还原变更",
+      "revertDescription": "还原此文件的 SVN 变更？未提交的内容或属性修改可能丢失，且无法通过 SVN 恢复。",
+      "deleteTitle": "删除未跟踪文件",
+      "deleteDescription": "永久删除此未跟踪文件或目录？目录内的全部内容也会删除，不会进入回收站，且无法撤销。"
+    },
+    "toast": {
+      "added": "已加入版本控制",
+      "deleted": "未跟踪文件已删除",
+      "reverted": "已还原",
+      "resolved": "冲突已解决",
+      "pathCopied": "路径已复制",
+      "copyFailed": "复制路径失败",
+      "failed": "操作失败：{{error}}"
+    }
+  },
+  "commit": {
+    "title": "提交",
+    "selectedCount": "已选 {{count}} 项",
+    "selectedWithHidden": "已选 {{count}} 项，{{hidden}} 项被隐藏",
+    "searchPlaceholder": "搜索文件…",
+    "clearSearch": "清除搜索",
+    "selectAll": "全选",
+    "deselectAll": "取消全选",
+    "author": "提交者",
+    "partial": "仅提交已选路径",
+    "messageLabel": "提交信息",
+    "messagePlaceholder": "描述本次变更…",
+    "output": "输出",
+    "noWorkspaceHint": "打开工作副本后才能提交其变更。",
+    "filter": {
+      "all": "全部",
+      "committable": "可提交",
+      "unversioned": "未跟踪"
+    },
+    "actions": {
+      "commit": "提交",
+      "commitCount": "提交 {{count}} 项",
+      "commitWhole": "提交整个工作副本",
+      "addAndReview": "加入并检查",
+      "reset": "重置",
+      "diff": "查看差异",
+      "discard": "丢弃",
+      "resolve": "解决冲突"
+    },
+    "resolve": {
+      "working": "保留工作副本版本",
+      "mine": "保留我的版本",
+      "theirs": "保留对方版本"
+    },
+    "conflicts": {
+      "hint": "请先解决全部冲突再提交；存在冲突的路径无法提交。",
+      "title_one": "有 {{count}} 个冲突路径，无法提交",
+      "title_other": "有 {{count}} 个冲突路径，无法提交"
+    },
+    "confirm": {
+      "title": "提交变更",
+      "descriptionWhole": "提交整个工作副本？",
+      "discardTitle": "丢弃未跟踪文件",
+      "discardDescription": "永久删除此未跟踪文件或目录？目录内的全部内容也会删除，不会进入回收站，且无法撤销。",
+      "descriptionSelected_one": "提交已选的 {{count}} 个路径？",
+      "descriptionSelected_other": "提交已选的 {{count}} 个路径？",
+      "descriptionAdd_one": "先将已选的 {{count}} 个未跟踪路径加入版本控制，然后再检查？",
+      "descriptionAdd_other": "先将已选的 {{count}} 个未跟踪路径加入版本控制，然后再检查？"
+    },
+    "empty": {
+      "noChanges": "没有可提交的内容",
+      "noChangesHint": "当前工作副本没有可记录的变更路径。",
+      "noMatches": "没有符合当前筛选的文件",
+      "noMatchesHint": "请更换筛选条件或清除搜索。"
+    },
+    "toast": {
+      "success": "提交成功",
+      "discarded": "未跟踪文件已删除",
+      "resolved": "冲突已解决",
+      "failed": "提交失败：{{error}}",
+      "added_one": "已将 {{count}} 个路径加入版本控制",
+      "added_other": "已将 {{count}} 个路径加入版本控制"
+    },
+    "reviewAdded_one": "已将 {{count}} 个未跟踪路径加入版本控制，请检查列表后再次提交。",
+    "reviewAdded_other": "已将 {{count}} 个未跟踪路径加入版本控制，请检查列表后再次提交。"
+  },
+  "update": {
+    "title": "更新",
+    "check": "检查",
+    "revisionPlaceholder": "修订号",
+    "updateToRevision": "更新到指定修订",
+    "updateLatest": "更新到最新",
+    "invalidRevision": "请输入有效的修订号。",
+    "localRevision": "本地修订",
+    "remoteRevision": "远程修订",
+    "incomingCount": "待合入",
+    "localChangeCount": "本地变更",
+    "upToDate": "工作副本已是最新。",
+    "incomingTitle": "待合入修订",
+    "incomingHint": "仓库中比当前工作副本更新的修订",
+    "noIncoming": "没有待合入的修订。",
+    "localTitle": "本地变更",
+    "localHint": "将与待合入修订合并的路径",
+    "noLocalChanges": "没有本地变更。",
+    "output": "输出",
+    "table": {
+      "revision": "修订号",
+      "author": "作者",
+      "date": "日期",
+      "message": "信息",
+      "changedFiles": "文件数",
+      "status": "状态",
+      "file": "文件",
+      "action": "操作"
+    },
+    "confirm": {
+      "title": "更新工作副本",
+      "description": "将此工作副本更新到最新修订？",
+      "descriptionRevision": "将此工作副本更新到修订 r{{revision}}？"
+    },
+    "cleanup": {
+      "label": "清理",
+      "success": "工作副本已清理",
+      "failed": "清理失败：{{error}}"
+    },
+    "toast": {
+      "success": "更新完成",
+      "failed": "更新失败：{{error}}"
+    }
+  },
+  "checkout": {
+    "title": "检出",
+    "url": {
+      "label": "仓库地址",
+      "placeholder": "https://svn.example.com/repo/trunk",
+      "required": "请输入仓库地址。",
+      "invalid": "该地址不像是有效的仓库地址。"
+    },
+    "target": {
+      "label": "目标目录",
+      "placeholder": "选择或输入目标目录",
+      "browse": "浏览",
+      "dialogTitle": "选择目标目录",
+      "required": "请输入目标目录。",
+      "probeFailed": "无法检查目标目录是否存在，未执行检出。"
+    },
+    "revision": {
+      "label": "修订号",
+      "placeholder": "最新",
+      "hint": "留空则检出最新修订。"
+    },
+    "invalidRevision": "请输入有效的修订号。",
+    "destination": {
+      "label": "目标名称",
+      "none": "将使用仓库名称"
+    },
+    "start": "检出",
+    "checkingOut": "正在检出…",
+    "reset": "重置",
+    "output": "输出",
+    "confirm": {
+      "title": "检出仓库",
+      "description": "将此仓库检出到目标目录？",
+      "descriptionRevision": "将修订 r{{revision}} 检出到目标目录？"
+    },
+    "confirmExisting": {
+      "title": "目标目录已存在",
+      "description": "该目录中已有文件。SVN 将把仓库写入其中；现有内容可能被覆盖，或导致检出失败。是否继续？"
+    },
+    "toast": {
+      "success": "已检出 {{name}}。",
+      "failed": "检出失败：{{error}}"
+    }
+  },
+  "log": {
+    "title": "日志",
+    "subtitle": "当前工作副本的版本历史",
+    "loading": "正在加载版本记录…",
+    "error": "读取日志失败。",
+    "authorPlaceholder": "按作者筛选",
+    "keywordPlaceholder": "搜索提交信息…",
+    "dateRangePlaceholder": "日期范围",
+    "query": "查询",
+    "reset": "重置",
+    "filtered": "已筛选",
+    "revision": "版本",
+    "author": "作者",
+    "date": "日期",
+    "message": "提交信息",
+    "changedFiles": "文件数",
+    "close": "关闭",
+    "empty": {
+      "noLogs": "没有版本记录",
+      "noLogsHint": "当前工作副本没有可显示的历史。",
+      "noMatches": "没有符合筛选的版本记录",
+      "noMatchesHint": "请调整筛选条件后重新查询。"
+    },
+    "previousPage": "上一页",
+    "nextPage": "下一页",
+    "pageNumber": "第 {{page}} 页",
+    "pageSize": "每页",
+    "detail": {
+      "title": "版本 r{{revision}}",
+      "copyRevision": "复制版本号",
+      "copyMessage": "复制提交信息",
+      "copyRevisionOf": "复制版本号 r{{revision}}",
+      "copyMessageOf": "复制 r{{revision}} 的提交信息",
+      "changedPaths": "变更路径",
+      "noChangedPaths": "该版本没有列出变更路径。",
+      "openDiff": "查看差异",
+      "openBlame": "逐行追溯",
+      "reveal": "在资源管理器中显示",
+      "openDiffFailed": "无法打开差异窗口。",
+      "revealFailed": "无法在资源管理器中显示该路径。",
+      "retry": "重试"
+    },
+    "toast": {
+      "revisionCopied": "版本号已复制",
+      "messageCopied": "提交信息已复制",
+      "copyFailed": "复制失败"
+    },
+    "loadedCount_one": "{{count}} 条版本记录",
+    "loadedCount_other": "{{count}} 条版本记录",
+    "matchedCount_one": "匹配 {{count}} 条版本记录",
+    "matchedCount_other": "匹配 {{count}} 条版本记录"
+  },
+  "diff": {
+    "title": "差异",
+    "loading": "正在加载差异…",
+    "error": "计算差异失败。",
+    "noTarget": "尚未选择文件",
+    "noTargetHint": "请在变更或日志面板中选择文件以查看差异。",
+    "empty": "没有差异",
+    "emptyHint": "该文件与所选对比结果一致。",
+    "file": "文件",
+    "revisionRange": "版本 {{old}} → {{new}}",
+    "workingCopy": "工作副本",
+    "betweenRevisions": "版本之间",
+    "oldRevision": "旧版本",
+    "newRevision": "新版本",
+    "compare": "比较",
+    "invalidRevision": "请输入两个有效且非负的版本号。",
+    "copyPath": "复制路径",
+    "reveal": "在资源管理器中显示",
+    "findText": "在差异中查找",
+    "previousMatch": "上一处匹配",
+    "nextMatch": "下一处匹配",
+    "noMatch": "无匹配",
+    "copyAll": "复制差异",
+    "added": "新增 {{count}} 行",
+    "removed": "删除 {{count}} 行",
+    "toast": {
+      "pathCopied": "路径已复制",
+      "copied": "差异已复制",
+      "copyFailed": "复制失败"
+    }
+  },
+  "blame": {
+    "title": "追溯",
+    "loading": "正在加载逐行追溯…",
+    "error": "读取追溯信息失败。",
+    "noTarget": "尚未选择文件",
+    "noTargetHint": "请在变更或日志面板中选择文件以查看逐行归属。",
+    "line": "行号",
+    "revision": "版本",
+    "author": "作者",
+    "content": "内容",
+    "empty": "没有可追溯的内容",
+    "emptyHint": "该文件没有可显示的行。",
+    "copyPath": "复制路径",
+    "reveal": "在资源管理器中显示",
+    "copyRevisionOf": "复制版本号 r{{revision}}",
+    "copyAuthor": "复制作者",
+    "openDiff": "查看该版本的差异",
+    "viewFullLine": "查看完整行",
+    "fullLineTitle": "第 {{line}} 行 · r{{revision}}",
+    "toast": {
+      "pathCopied": "路径已复制",
+      "revisionCopied": "版本号已复制",
+      "authorCopied": "作者已复制",
+      "copyFailed": "复制失败"
+    },
+    "lines_one": "{{count}} 行",
+    "lines_other": "{{count}} 行"
+  },
+  "stash": {
+    "title": "贮藏",
+    "subtitle": "把本地修改暂存起来，稍后再恢复",
+    "create": "新建贮藏",
+    "openWorkspaceFirst": "请先打开工作副本",
+    "cachedStatus": "正在显示缓存状态，尚未重新扫描。",
+    "unsupportedChanges": "仅可贮藏修改、新增、删除和未跟踪的路径。",
+    "empty": "该工作副本暂无贮藏",
+    "emptyHint": "新建贮藏即可将所选修改暂存起来。",
+    "unversionedFiles": "{{count}} 个未跟踪",
+    "actions": {
+      "apply": "应用",
+      "pop": "应用并移除",
+      "more": "更多操作",
+      "copy": "复制补丁",
+      "export": "导出补丁…",
+      "delete": "删除贮藏",
+      "clear": "清空列表"
+    },
+    "createTitle": "新建贮藏",
+    "selectHunks": "选择要贮藏的修改",
+    "selectHunksHint": "未勾选的差异块与文件将保留在工作副本中。",
+    "selectedItems": "已选 {{count}} 项",
+    "selectAll": "全选",
+    "clearSelection": "清除选择",
+    "loadingDiffs": "正在加载差异…",
+    "noDiffs": "没有可贮藏的内容",
+    "unversionedTitle": "未跟踪文件",
+    "unversionedHint": "这些文件会被存档，随后从工作副本中删除。",
+    "directory": "目录",
+    "binaryFile": "二进制文件",
+    "name": "贮藏名称",
+    "namePlaceholder": "为该贮藏填写说明",
+    "defaultName": "WIP",
+    "saveAndHide": "贮藏修改",
+    "noSelection": "请至少选择一项要贮藏的修改。",
+    "created": "贮藏已创建",
+    "createFailed": "无法创建贮藏",
+    "savedButNotHidden": "贮藏已保存，但工作副本未能还原",
+    "toast": {
+      "applied": "贮藏已应用",
+      "popped": "贮藏已应用并移除",
+      "applyFailed": "无法应用贮藏",
+      "copied": "补丁已复制",
+      "copyFailed": "无法复制补丁",
+      "exported": "补丁已导出",
+      "exportFailed": "无法导出补丁",
+      "cleared": "贮藏已清空"
+    },
+    "confirm": {
+      "applyTitle": "应用贮藏",
+      "applyDescription": "将“{{name}}”应用到工作副本？现有本地修改可能产生冲突。",
+      "popTitle": "应用并移除贮藏",
+      "popDescription": "应用“{{name}}”并从列表中移除？现有本地修改可能产生冲突。",
+      "deleteTitle": "删除贮藏",
+      "deleteDescription": "确定删除贮藏“{{name}}”？此操作无法撤销。",
+      "clearTitle": "清空贮藏",
+      "clearDescription": "移除该工作副本的全部贮藏？此操作无法撤销。"
+    },
+    "files_one": "{{count}} 个文件",
+    "files_other": "{{count}} 个文件",
+    "hunks_one": "{{count}} 个差异块",
+    "hunks_other": "{{count}} 个差异块",
+    "workingCopyHint_one": "有 {{count}} 个已变更或未跟踪的路径可贮藏。",
+    "workingCopyHint_other": "有 {{count}} 个已变更或未跟踪的路径可贮藏。"
+  },
+  "settings": {
+    "svnSection": "SVN",
+    "svnSectionHint": "引擎如何查找并运行 svn 命令行客户端。",
+    "svnPath": "svn 可执行文件",
+    "svnPathPlaceholder": "留空则使用 PATH 中的 svn",
+    "browse": "浏览…",
+    "test": "测试",
+    "svnPathApplied": "svn {{version}} 已就绪",
+    "svnPathInvalid": "无法使用该 svn：{{error}}",
+    "encoding": "编码",
+    "encodingHint": "引擎解析命令输出时假定的字符编码。",
+    "logLimit": "日志每页条数",
+    "logLimitHint": "日志面板每次加载的版本数量。",
+    "gitignore": "应用 .gitignore 规则",
+    "gitignoreHint": "在变更列表中按工作副本的 .gitignore 过滤未跟踪文件。",
+    "workspaceSection": "工作副本",
+    "path": "路径",
+    "url": "URL",
+    "repositoryRoot": "仓库根",
+    "revision": "版本",
+    "nodeKind": "类型",
+    "schedule": "计划",
+    "user": "用户",
+    "userHint": "svn 对该工作副本会使用的凭据（若已知）。",
+    "noUser": "无缓存凭据",
+    "maintenance": "维护",
+    "maintenanceHint": "针对工作副本和本功能设置的恢复操作。",
+    "cleanup": "清理工作副本",
+    "cleanupHint": "清除残留的锁定，让工作副本重新可用。",
+    "cleanupDone": "工作副本已清理",
+    "cleanupFailed": "清理失败：{{error}}",
+    "reset": "恢复默认值",
+    "resetHint": "将 svn 路径、编码、日志数量与 gitignore 过滤恢复为默认值。",
+    "resetConfirm": "将所有 SVN 设置恢复为默认值？",
+    "resetDone": "设置已恢复默认值",
+    "footer": "SVN 设置在本应用的所有工作副本间共享。"
+  }
+}

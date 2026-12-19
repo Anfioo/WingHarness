@@ -30,16 +30,75 @@ import {
 import type { ComponentType, CSSProperties } from "react";
 import { CcSwitchLogo } from "@/components/icons/cc-switch-logo";
 import { DEV_BUILD } from "@/lib/dev-flag";
-import en from "@/i18n/locales/en.json";
-import zh from "@/i18n/locales/zh.json";
+import enNavJson from "@/i18n/locales/en/sidebar-nav.json";
+import zhCNNavJson from "@/i18n/locales/zh-CN/sidebar-nav.json";
+import zhTWNavJson from "@/i18n/locales/zh-TW/sidebar-nav.json";
+import jaNavJson from "@/i18n/locales/ja/sidebar-nav.json";
+import koNavJson from "@/i18n/locales/ko/sidebar-nav.json";
+import frNavJson from "@/i18n/locales/fr/sidebar-nav.json";
+import deNavJson from "@/i18n/locales/de/sidebar-nav.json";
+import esNavJson from "@/i18n/locales/es/sidebar-nav.json";
+import ruNavJson from "@/i18n/locales/ru/sidebar-nav.json";
+import arNavJson from "@/i18n/locales/ar/sidebar-nav.json";
+import ptNavJson from "@/i18n/locales/pt/sidebar-nav.json";
+import itNavJson from "@/i18n/locales/it/sidebar-nav.json";
+import { normalizeLanguage, type LanguageCode } from "@/i18n/languages";
 
-export const enSidebarNav = en.sidebarNav;
-export const zhSidebarNav = zh.sidebarNav;
+export type SidebarNavRoute = {
+  navLabel: string;
+  title: string;
+  scope: string;
+  description: string;
+  items: string[];
+};
 
-export type SidebarNavLocale = "en" | "zh";
+export type SidebarNav = {
+  groupWorkspace: string;
+  groupEcosystem: string;
+  groupAgents: string;
+  groupPlugins: string;
+  groupServers: string;
+  groupFrp: string;
+  groupMdEditor: string;
+  groupTaskManager: string;
+  groupOneMail: string;
+  groupMoin: string;
+  groupMise: string;
+  groupCodeg: string;
+  groupOther: string;
+  labelFields: {
+    name: string;
+    scope: string;
+    notes: string;
+    nameHint: string;
+    textHint: string;
+    editTranslation: string;
+    translationTitle: string;
+    translationHint: string;
+    translationDone: string;
+  };
+  routes: Record<string, SidebarNavRoute>;
+};
 
-export const sidebarNavLocale = (language: string | undefined): SidebarNavLocale =>
-  language?.toLowerCase().startsWith("zh") ? "zh" : "en";
+/** Built-in sidebar wording, one table per shipped language. */
+export const sidebarNavByLanguage: Record<LanguageCode, SidebarNav> = {
+  "zh-CN": zhCNNavJson as SidebarNav,
+  "zh-TW": zhTWNavJson as SidebarNav,
+  en: enNavJson as SidebarNav,
+  ja: jaNavJson as SidebarNav,
+  ko: koNavJson as SidebarNav,
+  fr: frNavJson as SidebarNav,
+  de: deNavJson as SidebarNav,
+  es: esNavJson as SidebarNav,
+  ru: ruNavJson as SidebarNav,
+  ar: arNavJson as SidebarNav,
+  pt: ptNavJson as SidebarNav,
+  it: itNavJson as SidebarNav,
+};
+
+export function sidebarNavFor(language: string | undefined): SidebarNav {
+  return sidebarNavByLanguage[normalizeLanguage(language)] ?? sidebarNavByLanguage.en;
+}
 
 export type AppRouteGroup =
   | "workspace"
@@ -497,15 +556,12 @@ export function getAppRouteByPath(pathname: string) {
 /**
  * Localize built-in defaults before applying any user-defined sidebar labels.
  *
- * The strings come from the two locale files, so every built-in route can be
- * translated without carrying a second set of literals here.
+ * The strings come from the per-language sidebar-nav tables, so every built-in
+ * route can be translated without carrying a second set of literals here.
  */
 export function localizeRoute(route: AppRoute, language?: string): AppRoute {
   // A custom layout may name a route id with no table entry; keep its wording.
-  const nav = (sidebarNavLocale(language) === "zh" ? zhSidebarNav : enSidebarNav).routes as Record<
-    string,
-    { navLabel: string; title: string; scope: string; description: string; items: string[] }
-  >;
+  const nav = sidebarNavFor(language).routes;
   const translation = nav[route.id];
   if (!translation) return route;
   return {

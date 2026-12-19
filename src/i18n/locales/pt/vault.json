@@ -1,0 +1,142 @@
+{
+  "title": "Cofre",
+  "subtitle": "Credenciais de servidores, e-mail, banco de dados, FRP e navegador são criptografadas nesta máquina. Desbloqueie o cofre para vê-las.",
+  "badge": {
+    "inVault": "No cofre",
+    "unlocked": "Desbloqueado",
+    "locked": "Bloqueado",
+    "openHint": "Abrir esta credencial na janela do cofre"
+  },
+  "action": {
+    "lock": "Bloquear",
+    "forgetDevice": "Esquecer este dispositivo e bloquear"
+  },
+  "locked": {
+    "title": "Desbloquear o cofre",
+    "description": "Informe a senha do cofre para ver as credenciais salvas. O bloqueio manual, o bloqueio automático ou o fechamento desta janela encerra esta sessão de visualização.",
+    "password": "Senha do cofre",
+    "unlock": "Desbloquear"
+  },
+  "setup": {
+    "title": "Criar o cofre",
+    "description": "Escolha uma senha que proteja cada credencial salva. Se você perdê-la, o cofre não poderá ser recuperado.",
+    "password": "Senha (pelo menos 12 caracteres)",
+    "confirm": "Confirmar senha",
+    "remember": "Lembrar este dispositivo",
+    "rememberHint": "Armazena uma chave de dispositivo para que este computador possa desbloquear o cofre novamente. Use \"Esquecer este dispositivo e bloquear\" para removê-la.",
+    "warning": "Se você esquecer a senha, o cofre não poderá ser recuperado. Cada credencial salva terá de ser inserida novamente.",
+    "submit": "Criar cofre"
+  },
+  "unlock": {
+    "title": "Desbloquear o cofre",
+    "description": "O cofre está bloqueado. Informe a senha para continuar.",
+    "password": "Senha",
+    "submit": "Desbloquear",
+    "cancel": "Cancelar",
+    "checkingTitle": "Verificando o cofre",
+    "checkingDescription": "Confirmando se o cofre foi configurado.",
+    "checking": "Verificando o status do cofre…",
+    "checkFailed": "Não foi possível verificar o status do cofre.",
+    "checkFailedHint": "Tente a verificação novamente ou cancele e inicie a ação mais tarde.",
+    "retry": "Tentar novamente",
+    "setupTitle": "Configure o cofre primeiro",
+    "setupDescription": "Abra a janela do cofre para criá-lo e depois inicie esta ação novamente.",
+    "goToSetup": "Ir para a configuração do cofre",
+    "submitting": "Desbloqueando…"
+  },
+  "list": {
+    "empty": "Nada está armazenado no cofre ainda.",
+    "search": "Pesquisar credenciais",
+    "updatedAt": "Atualizado em {{time}}",
+    "owner": "Proprietário",
+    "noMatch": "Nenhuma credencial corresponde à pesquisa.",
+    "actionHint": "Revele uma credencial para editá-la ou excluí-la.",
+    "clearSearch": "Limpar pesquisa",
+    "locateMissing": "A credencial solicitada não está neste cofre."
+  },
+  "module": {
+    "servers": "Servidores",
+    "mail": "E-mail",
+    "database": "Banco de dados",
+    "frp": "FRP",
+    "browser": "Navegador"
+  },
+  "kind": {
+    "password": "Senha",
+    "privateKey": "Chave privada",
+    "passphrase": "Frase secreta",
+    "token": "Token",
+    "secretKey": "Chave secreta"
+  },
+  "field": {
+    "password": "Senha",
+    "passphrase": "Frase secreta",
+    "privateKey": "Chave privada",
+    "token": "Token",
+    "secretKey": "Chave secreta"
+  },
+  "entry": {
+    "name": "Nome",
+    "username": "Usuário",
+    "reveal": "Mostrar",
+    "hide": "Ocultar",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "Não foi possível copiar o valor.",
+    "edit": "Editar",
+    "delete": "Excluir",
+    "deleteConfirm": "Excluir esta credencial? O módulo que a possui a tratará como não definida.",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "deleting": "Excluindo…"
+  },
+  "autoLock": {
+    "label": "Bloquear automaticamente",
+    "minutes_one": "{{count}} minuto",
+    "minutes_other": "{{count}} minutos",
+    "never": "Nunca",
+    "loading": "Lendo configuração…",
+    "unavailable": "A configuração de bloqueio automático está indisponível.",
+    "saveFailed": "Não foi possível salvar a configuração de bloqueio automático."
+  },
+  "changePassword": {
+    "title": "Alterar senha do cofre",
+    "old": "Senha atual",
+    "new": "Nova senha",
+    "confirm": "Confirmar nova senha",
+    "remember": "Lembrar este dispositivo",
+    "submit": "Alterar senha",
+    "success": "A senha do cofre foi alterada."
+  },
+  "migration": {
+    "title": "Mover credenciais para o cofre",
+    "description": "Credenciais armazenadas em texto simples são movidas para o cofre criptografado. Os arquivos dos módulos mantêm apenas um indicador de que um valor existe.",
+    "found": "{{count}} credenciais encontradas em texto simples.",
+    "start": "Iniciar migração",
+    "running": "Migrando…",
+    "done": "Migração concluída.",
+    "failed": "Não foi possível concluir a migração. Nada foi excluído; tente novamente.",
+    "moduleCounts": "{{found}} encontradas · {{migrated}} migradas · {{skipped}} ignoradas",
+    "retry": "Tentar novamente",
+    "close": "Fechar"
+  },
+  "import": {
+    "summary": "{{imported}} de {{total}} importadas.",
+    "details": "Já no cofre: {{present}} · Duplicadas no arquivo: {{duplicate}} · URL inválida: {{invalidUrl}} · Linha inválida: {{invalidRow}}"
+  },
+  "error": {
+    "retry": "Tentar novamente",
+    "locked": "O cofre está bloqueado. Desbloqueie-o para continuar.",
+    "notInitialized": "O cofre ainda não foi configurado.",
+    "alreadyInitialized": "O cofre já existe.",
+    "wrongPassword": "A senha não está correta.",
+    "corrupt": "O arquivo do cofre está danificado.",
+    "invalidPassword": "A senha deve ter pelo menos 12 caracteres.",
+    "mismatch": "As senhas não coincidem.",
+    "notFound": "Esta credencial não existe mais.",
+    "unsupportedVersion": "Este cofre foi gravado por uma versão mais recente do aplicativo.",
+    "keychainUnavailable": "O chaveiro do sistema não está disponível nesta máquina.",
+    "io": "Não foi possível ler ou gravar o arquivo do cofre.",
+    "internal": "Algo deu errado no cofre."
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "title": "보관함",
+  "subtitle": "서버, 메일, 데이터베이스, FRP 및 브라우저 자격 증명은 이 컴퓨터에서 암호화됩니다. 보려면 보관함의 잠금을 해제하세요.",
+  "badge": {
+    "inVault": "보관함에 있음",
+    "unlocked": "잠금 해제됨",
+    "locked": "잠김",
+    "openHint": "보관함 창에서 이 자격 증명 열기"
+  },
+  "action": {
+    "lock": "잠금",
+    "forgetDevice": "이 장치 잊기 및 잠금"
+  },
+  "locked": {
+    "title": "보관함 잠금 해제",
+    "description": "저장된 자격 증명을 보려면 보관함 비밀번호를 입력하세요. 수동 잠금, 자동 잠금 또는 이 창을 닫으면 보기 세션이 종료됩니다.",
+    "password": "보관함 비밀번호",
+    "unlock": "잠금 해제"
+  },
+  "setup": {
+    "title": "보관함 만들기",
+    "description": "저장된 모든 자격 증명을 보호할 비밀번호를 선택하세요. 비밀번호를 잃으면 보관함을 복구할 수 없습니다.",
+    "password": "비밀번호 (12자 이상)",
+    "confirm": "비밀번호 확인",
+    "remember": "이 장치 기억",
+    "rememberHint": "이 컴퓨터가 보관함의 잠금을 다시 해제할 수 있도록 장치 키를 저장합니다. 제거하려면 \"이 장치 잊기 및 잠금\"을 사용하세요.",
+    "warning": "비밀번호를 잊으면 보관함을 복구할 수 없습니다. 저장된 모든 자격 증명을 다시 입력해야 합니다.",
+    "submit": "보관함 만들기"
+  },
+  "unlock": {
+    "title": "보관함 잠금 해제",
+    "description": "보관함이 잠겨 있습니다. 계속하려면 비밀번호를 입력하세요.",
+    "password": "비밀번호",
+    "submit": "잠금 해제",
+    "cancel": "취소",
+    "checkingTitle": "보관함 확인",
+    "checkingDescription": "보관함이 설정되었는지 확인하는 중입니다.",
+    "checking": "보관함 상태 확인 중…",
+    "checkFailed": "보관함 상태를 확인할 수 없습니다.",
+    "checkFailedHint": "확인을 다시 시도하거나 취소하고 나중에 작업을 다시 시작하세요.",
+    "retry": "다시 시도",
+    "setupTitle": "먼저 보관함을 설정하세요",
+    "setupDescription": "보관함 창을 열어 만든 다음 이 작업을 다시 시작하세요.",
+    "goToSetup": "보관함 설정으로 이동",
+    "submitting": "잠금 해제 중…"
+  },
+  "list": {
+    "empty": "보관함에 저장된 항목이 아직 없습니다.",
+    "search": "자격 증명 검색",
+    "updatedAt": "{{time}} 업데이트됨",
+    "owner": "소유자",
+    "noMatch": "검색과 일치하는 자격 증명이 없습니다.",
+    "actionHint": "편집하거나 삭제하려면 자격 증명을 표시하세요.",
+    "clearSearch": "검색 지우기",
+    "locateMissing": "요청한 자격 증명이 이 보관함에 없습니다."
+  },
+  "module": {
+    "servers": "서버",
+    "mail": "메일",
+    "database": "데이터베이스",
+    "frp": "FRP",
+    "browser": "브라우저"
+  },
+  "kind": {
+    "password": "비밀번호",
+    "privateKey": "개인 키",
+    "passphrase": "암호구",
+    "token": "토큰",
+    "secretKey": "비밀 키"
+  },
+  "field": {
+    "password": "비밀번호",
+    "passphrase": "암호구",
+    "privateKey": "개인 키",
+    "token": "토큰",
+    "secretKey": "비밀 키"
+  },
+  "entry": {
+    "name": "이름",
+    "username": "사용자 이름",
+    "reveal": "표시",
+    "hide": "숨기기",
+    "copy": "복사",
+    "copied": "복사됨",
+    "copyFailed": "값을 복사할 수 없습니다.",
+    "edit": "편집",
+    "delete": "삭제",
+    "deleteConfirm": "이 자격 증명을 삭제할까요? 소유 모듈은 이를 설정되지 않은 것으로 처리합니다.",
+    "save": "저장",
+    "cancel": "취소",
+    "deleting": "삭제 중…"
+  },
+  "autoLock": {
+    "label": "자동 잠금",
+    "minutes_one": "{{count}}분",
+    "minutes_other": "{{count}}분",
+    "never": "안 함",
+    "loading": "설정 읽는 중…",
+    "unavailable": "자동 잠금 설정을 사용할 수 없습니다.",
+    "saveFailed": "자동 잠금 설정을 저장할 수 없습니다."
+  },
+  "changePassword": {
+    "title": "보관함 비밀번호 변경",
+    "old": "현재 비밀번호",
+    "new": "새 비밀번호",
+    "confirm": "새 비밀번호 확인",
+    "remember": "이 장치 기억",
+    "submit": "비밀번호 변경",
+    "success": "보관함 비밀번호가 변경되었습니다."
+  },
+  "migration": {
+    "title": "자격 증명을 보관함으로 이동",
+    "description": "일반 텍스트로 저장된 자격 증명을 암호화된 보관함으로 이동합니다. 모듈 파일에는 값이 존재한다는 플래그만 남습니다.",
+    "found": "일반 텍스트 자격 증명 {{count}}개를 찾았습니다.",
+    "start": "마이그레이션 시작",
+    "running": "마이그레이션 중…",
+    "done": "마이그레이션이 완료되었습니다.",
+    "failed": "마이그레이션을 완료할 수 없습니다. 아무것도 삭제되지 않았습니다. 다시 시도하세요.",
+    "moduleCounts": "{{found}}개 발견 · {{migrated}}개 마이그레이션됨 · {{skipped}}개 건너뜀",
+    "retry": "다시 시도",
+    "close": "닫기"
+  },
+  "import": {
+    "summary": "{{total}}개 중 {{imported}}개를 가져왔습니다.",
+    "details": "이미 보관함에 있음: {{present}} · 파일에 중복: {{duplicate}} · 잘못된 URL: {{invalidUrl}} · 잘못된 행: {{invalidRow}}"
+  },
+  "error": {
+    "retry": "다시 시도",
+    "locked": "보관함이 잠겨 있습니다. 계속하려면 잠금을 해제하세요.",
+    "notInitialized": "보관함이 아직 설정되지 않았습니다.",
+    "alreadyInitialized": "보관함이 이미 존재합니다.",
+    "wrongPassword": "비밀번호가 올바르지 않습니다.",
+    "corrupt": "보관함 파일이 손상되었습니다.",
+    "invalidPassword": "비밀번호는 12자 이상이어야 합니다.",
+    "mismatch": "비밀번호가 일치하지 않습니다.",
+    "notFound": "이 자격 증명은 더 이상 존재하지 않습니다.",
+    "unsupportedVersion": "이 보관함은 더 새로운 버전의 앱에서 작성되었습니다.",
+    "keychainUnavailable": "이 컴퓨터에서 시스템 키체인을 사용할 수 없습니다.",
+    "io": "보관함 파일을 읽거나 쓸 수 없습니다.",
+    "internal": "보관함에서 문제가 발생했습니다."
+  }
+}

@@ -1,0 +1,411 @@
+{
+  "common": {
+    "actions": {
+      "create": "新建",
+      "rename": "重命名",
+      "delete": "删除",
+      "save": "保存",
+      "cancel": "取消",
+      "confirm": "确认",
+      "search": "搜索",
+      "refresh": "刷新",
+      "close": "关闭",
+      "retry": "重试",
+      "copy": "复制",
+      "copied": "已复制",
+      "loading": "加载中…",
+      "empty": "暂无内容",
+      "error": "错误",
+      "warning": "警告"
+    },
+    "labels": {
+      "request": "请求",
+      "response": "响应",
+      "collection": "集合",
+      "folder": "文件夹",
+      "workspace": "工作区",
+      "method": "请求方法",
+      "url": "URL",
+      "headers": "请求头",
+      "params": "参数",
+      "body": "请求体",
+      "auth": "认证",
+      "variables": "变量",
+      "none": "无"
+    },
+    "validation": {
+      "methodRequired": "请输入请求方法",
+      "urlRequired": "请输入 URL",
+      "urlInvalid": "请输入有效的 http(s) URL",
+      "urlUnresolved": "URL 中还有未解析的变量",
+      "urlNeedsBase": "请输入完整 URL，或先设置 Base URL",
+      "baseUrlInvalid": "Base URL 必须是有效的 http(s) 地址"
+    }
+  },
+  "welcome": {
+    "header": {
+      "brand": "API 客户端",
+      "tagline": "导入规范、收发请求、查看响应。"
+    },
+    "window": {
+      "title": "API 客户端",
+      "loading": "正在打开工作区…"
+    },
+    "openFailed": {
+      "title": "无法打开工作区",
+      "description": "工作区可能已被删除或移动。请返回列表重新选择一个。",
+      "home": "打开工作区列表"
+    },
+    "list": {
+      "title": "工作区",
+      "loading": "正在加载工作区…",
+      "loadFailed": "无法加载工作区",
+      "refreshFailed": "刷新工作区列表失败。",
+      "searchLabel": "搜索工作区",
+      "searchPlaceholder": "搜索工作区",
+      "clearSearch": "清除搜索",
+      "noMatch": "没有匹配“{{query}}”的工作区。"
+    },
+    "actions": {
+      "create": "新建工作区",
+      "import": "导入 OpenAPI"
+    },
+    "empty": {
+      "title": "还没有工作区",
+      "description": "导入 OpenAPI / Swagger 规范，得到一个现成的请求集合；或从一个空工作区开始，自己添加请求。"
+    },
+    "card": {
+      "requests_one": "{{count}} 个请求",
+      "requests_other": "{{count}} 个请求",
+      "alreadyOpen": "已打开",
+      "menuAria": "{{name}} 的操作",
+      "open": "在新窗口打开",
+      "rename": "重命名",
+      "remove": "删除"
+    },
+    "delete": {
+      "title": "删除工作区",
+      "description": "确定删除“{{name}}”及其全部内容吗？此操作无法撤销。",
+      "confirm": "删除"
+    },
+    "nameDialog": {
+      "createTitle": "新建工作区",
+      "renameTitle": "重命名工作区",
+      "createDescription": "为工作区取一个名字。打开后即可添加集合与请求。",
+      "renameDescription": "输入该工作区的新名称。",
+      "nameLabel": "名称",
+      "namePlaceholder": "工作区名称",
+      "cancel": "取消",
+      "confirm": "确认"
+    },
+    "import": {
+      "title": "导入 OpenAPI",
+      "description": "从文件或 URL 读取 OpenAPI / Swagger 规范，并据此创建一个工作区。",
+      "sourceFile": "从文件",
+      "sourceUrl": "从 URL",
+      "pathLabel": "规范文件",
+      "pathPlaceholder": "OpenAPI / Swagger 文件路径",
+      "urlLabel": "规范 URL",
+      "urlPlaceholder": "https://example.com/openapi.json",
+      "nameLabel": "工作区名称",
+      "namePlaceholder": "工作区名称",
+      "browse": "浏览…",
+      "cancel": "取消",
+      "confirm": "导入",
+      "confirming": "正在读取…",
+      "specFilter": "OpenAPI 规范",
+      "defaultName": "导入的规范"
+    },
+    "guidance": {
+      "title": "还没有打开工作区",
+      "description": "工作区用来存放你的集合与请求。请打开工作区列表创建或导入一个，然后开始使用。",
+      "importTitle": "导入规范",
+      "importHint": "从一份 OpenAPI / Swagger 文档开始。",
+      "requestTitle": "新建请求",
+      "requestHint": "在集合里手工搭建一个请求。",
+      "openList": "打开工作区列表"
+    },
+    "toast": {
+      "createFailed": "创建工作区失败。",
+      "renameFailed": "重命名工作区失败。",
+      "deleteFailed": "删除工作区失败。",
+      "deleted": "已删除“{{name}}”。",
+      "importReady": "已创建“{{name}}”，并读取了 {{bytes}} 字节的规范。",
+      "importFailed": "读取规范失败。"
+    }
+  },
+  "collection": {
+    "title": "集合",
+    "newCollection": "新建集合",
+    "searchLabel": "搜索请求",
+    "searchPlaceholder": "搜索请求",
+    "menu": {
+      "newRequest": "新建请求",
+      "newFolder": "新建文件夹"
+    },
+    "defaults": {
+      "collection": "新建集合",
+      "folder": "新建文件夹",
+      "request": "新建请求"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "未打开工作区",
+        "description": "打开一个工作区以浏览其中的集合与请求。"
+      },
+      "noCollections": {
+        "title": "还没有集合",
+        "description": "先新建一个集合，再往里添加请求；也可以导入 OpenAPI 规范。"
+      },
+      "noMatch": {
+        "title": "没有匹配项",
+        "description": "此工作区中没有与“{{query}}”匹配的内容。"
+      }
+    },
+    "nameDialog": {
+      "newCollectionTitle": "新建集合",
+      "newFolderTitle": "新建文件夹",
+      "renameTitle": "重命名",
+      "newDescription": "为它取一个名字，之后可以随时重命名。",
+      "renameDescription": "输入“{{name}}”的新名称。",
+      "nameLabel": "名称",
+      "namePlaceholder": "名称",
+      "cancel": "取消",
+      "confirm": "确认"
+    },
+    "delete": {
+      "title": "删除",
+      "nodeDescription": "删除“{{name}}”及其中的全部内容？此操作无法撤销。",
+      "requestDescription": "删除“{{name}}”？此操作无法撤销。",
+      "cancel": "取消",
+      "confirm": "删除"
+    },
+    "toast": {
+      "deleted": "已删除“{{name}}”。"
+    }
+  },
+  "request": {
+    "title": "请求",
+    "empty": {
+      "title": "未选择请求",
+      "description": "从左侧集合树中选择一个请求以编辑并发送。"
+    },
+    "send": "发送",
+    "sendShortcut": "发送（Ctrl+Enter）",
+    "cancelTarget": "取消 {{method}} · {{name}}",
+    "resolvedUrl": "实际发送：{{url}}",
+    "urlMissing": "未解析的变量：{{names}}",
+    "urlPlaceholder": "https://api.example.com/v1/users",
+    "variables": {
+      "hint": "这里的变量会覆盖活动环境中的同名变量，可用于 petId 之类的路径参数。",
+      "used": "本请求引用到的变量",
+      "none": "本请求没有引用任何变量。",
+      "source": {
+        "request": "请求级",
+        "environment": "环境",
+        "undefined": "未定义"
+      },
+      "addUndefined": "将 {{name}} 补为请求级变量"
+    },
+    "method": {
+      "label": "请求方法",
+      "search": "搜索方法",
+      "custom": "使用“{{value}}”",
+      "empty": "没有匹配的方法"
+    },
+    "save": {
+      "dirty": "有未保存的更改",
+      "saving": "保存中…",
+      "failed": "保存工作区失败。"
+    },
+    "settings": {
+      "label": "请求设置",
+      "timeout": "超时（毫秒）",
+      "timeoutPlaceholder": "30000",
+      "timeoutHint": "留空则使用默认的 30 秒。",
+      "followRedirects": "跟随重定向",
+      "followRedirectsHint": "关闭后，3xx 响应会原样返回。",
+      "reset": "恢复默认"
+    },
+    "errors": {
+      "missingVariables": "请先填写这些变量：{{names}}"
+    },
+    "keyValue": {
+      "key": "键",
+      "value": "值",
+      "add": "新增行",
+      "rowLabel": "{{column}}，第 {{row}} 行",
+      "draftLabel": "新增行：{{column}}",
+      "empty": "暂无行",
+      "enable": "启用 {{name}}",
+      "remove": "删除 {{name}}"
+    },
+    "body": {
+      "label": "请求体类型",
+      "kind": {
+        "json": "JSON",
+        "form": "表单（urlencoded）",
+        "multipart": "Multipart",
+        "raw": "原始文本"
+      },
+      "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
+      "rawPlaceholder": "原始请求体",
+      "contentType": "内容类型",
+      "contentTypePlaceholder": "text/plain",
+      "keyPlaceholder": "字段",
+      "valuePlaceholder": "值",
+      "addField": "新增字段",
+      "file": "选择文件",
+      "fileHint": "请先填写字段名",
+      "clearFile": "清除文件"
+    },
+    "auth": {
+      "label": "认证方式",
+      "kind": {
+        "bearer": "Bearer 令牌",
+        "basic": "Basic 认证",
+        "apiKey": "API Key"
+      },
+      "token": "令牌",
+      "tokenPlaceholder": "粘贴令牌",
+      "username": "用户名",
+      "usernamePlaceholder": "用户名",
+      "password": "密码",
+      "passwordPlaceholder": "密码",
+      "apiKeyName": "请求头名",
+      "apiKeyNamePlaceholder": "X-API-Key",
+      "apiKeyValue": "请求头值",
+      "apiKeyValuePlaceholder": "密钥值",
+      "apiKeyNote": "API Key 会作为请求头发送。",
+      "warning": "此处填写的值会以明文形式保存在请求 JSON 中，请勿用于共享工作区。"
+    }
+  },
+  "response": {
+    "title": "响应",
+    "empty": {
+      "title": "暂无响应",
+      "description": "发送请求后，服务器的响应会显示在这里。"
+    },
+    "sending": {
+      "title": "正在发送请求…",
+      "originTitle": "正在发送 {{method}} · {{name}}…",
+      "cancelTarget": "取消 {{method}} · {{name}}",
+      "description": "正在等待服务器响应。"
+    },
+    "cancelled": {
+      "title": "请求已取消",
+      "description": "请求被取消，因此没有收到响应。"
+    },
+    "error": {
+      "title": "请求失败",
+      "description": "请求未能完成。"
+    },
+    "origin": {
+      "from": "来自 {{method}} · {{name}} 的响应",
+      "environment": "环境：{{name}}",
+      "returnTo": "返回 {{name}}",
+      "sendCurrent": "发送当前请求"
+    },
+    "status": {
+      "label": "状态码",
+      "finalUrl": "最终 URL",
+      "truncated": "已截断",
+      "truncatedHint": "响应体超过大小限制，已被截断。"
+    },
+    "tabs": {
+      "body": "正文",
+      "headers": "响应头",
+      "raw": "原始"
+    },
+    "copy": {
+      "body": "复制正文",
+      "bodyTruncated": "复制已接收的正文（已截断）",
+      "failed": "复制到剪贴板失败"
+    },
+    "body": {
+      "empty": "该响应没有正文。",
+      "binary": {
+        "title": "二进制响应",
+        "description": "正文为二进制内容（{{contentType}}），无法以文本显示。大小：{{size}}。",
+        "unknown": "未知类型"
+      }
+    },
+    "headers": {
+      "name": "名称",
+      "value": "值",
+      "empty": "没有响应头。"
+    }
+  },
+  "environment": {
+    "label": "环境",
+    "baseUrl": "Base URL",
+    "baseUrlPlaceholder": "https://api.example.com",
+    "baseUrlHint": "相对路径的请求（例如导入的 /pets）会拼接到这个 Base URL 上发送。",
+    "manage": "管理环境",
+    "title": "环境",
+    "description": "发送请求前，会用这里定义的变量替换请求中的占位符。",
+    "name": "环境名称",
+    "variables": "变量",
+    "usage": "被 {{count}} 个请求引用",
+    "unused": "没有任何请求引用",
+    "empty": "还没有环境",
+    "active": "当前环境",
+    "setActive": "设为当前环境",
+    "create": "新建环境",
+    "newName": "新环境",
+    "delete": "删除环境",
+    "deleteHint": "只删除这组变量，工作区里的请求会保留。"
+  },
+  "import": {
+    "title": "导入 OpenAPI",
+    "description": "从文件或 URL 读取 OpenAPI 3.x 或 Swagger 2.0 规范，并将其转换为请求集合。",
+    "source": {
+      "file": "从文件",
+      "url": "从 URL"
+    },
+    "pathLabel": "规范文件",
+    "pathPlaceholder": "OpenAPI / Swagger 文件路径",
+    "urlLabel": "规范 URL",
+    "urlPlaceholder": "https://example.com/openapi.json",
+    "nameLabel": "工作区名称",
+    "namePlaceholder": "工作区名称",
+    "browse": "浏览…",
+    "specFilter": "OpenAPI 规范",
+    "defaultName": "导入的规范",
+    "actions": {
+      "cancel": "取消",
+      "preview": "预览",
+      "reading": "正在读取…",
+      "back": "返回",
+      "import": "导入",
+      "importing": "正在导入…"
+    },
+    "preview": {
+      "untitled": "导入的 API",
+      "folders_one": "{{count}} 个文件夹",
+      "folders_other": "{{count}} 个文件夹",
+      "requests_one": "{{count}} 个请求",
+      "requests_other": "{{count}} 个请求",
+      "endpoints": "包含的端点",
+      "more_one": "还有 {{count}} 个",
+      "more_other": "还有 {{count}} 个",
+      "prefixLabel": "集合名称前缀",
+      "prefixPlaceholder": "例如 staging-",
+      "prefixHint": "追加到导入集合名称的前面。",
+      "baseUrlLabel": "Base URL",
+      "baseUrlPlaceholder": "https://api.example.com",
+      "baseUrlHint": "会保存到工作区的默认环境；留空可稍后再设置。",
+      "useBaseUrlVariable": "请求地址使用 Base URL 变量"
+    },
+    "warnings": {
+      "title_one": "{{count}} 条提示",
+      "title_other": "{{count}} 条提示"
+    },
+    "toast": {
+      "imported": "已将 {{count}} 个请求导入到“{{name}}”。",
+      "readFailed": "无法读取规范文件或 URL。",
+      "parseFailed": "无法解析规范。请确认它是有效的 OpenAPI 3.x 或 Swagger 2.0 文档。",
+      "applyFailed": "无法将导入应用到工作区。"
+    }
+  }
+}

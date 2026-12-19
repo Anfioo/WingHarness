@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import strings from "@/i18n/locales/space-preview/en";
+import strings from "@/i18n/locales/en/spacePreview.json";
 import { errorText, previewErrorCodeKey, previewErrorKey } from "../errors";
 
 function lookup(key: string): unknown {

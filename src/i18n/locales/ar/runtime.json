@@ -1,0 +1,56 @@
+{
+  "title": "بيئات التشغيل",
+  "description": "نزّل واستخرج الملفات التنفيذية التي تشغّلها ميزتا Clash وFRP. تُنشر الأرشيفات الرسمية من هذا المشروع.",
+  "clash": {
+    "title": "بيئة تشغيل Clash",
+    "description": "نواة mihomo وقواعد بيانات Geo الخاصة بها."
+  },
+  "frp": {
+    "title": "بيئة تشغيل FRP",
+    "description": "الملف التنفيذي الرسمي frpc. لا يزال بإمكانك استيراد إصدارات أخرى من ملف."
+  },
+  "official": "رسمي",
+  "status": {
+    "installed": "مثبّت",
+    "missing": "غير مثبّت",
+    "checking": "جارٍ التحقق…",
+    "unknown": "الحالة غير معروفة"
+  },
+  "version": "الإصدار {{version}}",
+  "action": {
+    "official": "تثبيت الرسمي",
+    "reinstall": "إعادة تثبيت الرسمي",
+    "url": "تثبيت من URL",
+    "archive": "تثبيت من أرشيف",
+    "openDir": "فتح المجلد",
+    "refresh": "تحديث"
+  },
+  "hint": {
+    "archive": "يقبل أرشيفات ‎.7z و.zip."
+  },
+  "dialog": {
+    "urlTitle": "تثبيت من URL",
+    "urlDescription": "يجب أن يُرجع URL أرشيف ‎.7z أو .zip يحتوي جذره على {{binary}}.",
+    "urlLabel": "عنوان URL للأرشيف",
+    "urlPlaceholder": "https://example.com/runtime.7z",
+    "install": "التنزيل والتثبيت",
+    "cancel": "إلغاء"
+  },
+  "progress": {
+    "download": "جارٍ التنزيل…",
+    "extract": "جارٍ الاستخراج…",
+    "write": "جارٍ كتابة الملفات…",
+    "bytes": "{{received}} / {{total}}",
+    "bytesUnknown": "تم استلام {{received}}"
+  },
+  "messages": {
+    "installed": "تم تثبيت {{name}}."
+  },
+  "errors": {
+    "invalidUrl": "أدخل عنوان URL بصيغة http(s).",
+    "statusFailed": "تعذّرت قراءة حالة بيئة التشغيل: {{detail}}",
+    "installFailed": "فشل التثبيت: {{detail}}",
+    "binaryMissing": "لا يحتوي الأرشيف على {{binary}} في جذره."
+  },
+  "frpHint": "لا يمكن حذف هذا المدخل. يكتفي بالإبلاغ عمّا إذا كان frpc الرسمي موجودًا."
+}

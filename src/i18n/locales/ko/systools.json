@@ -1,0 +1,1496 @@
+{
+  "tabs": {
+    "uninstall": "제거",
+    "optimize": "최적화",
+    "analysis": "분석",
+    "duplicates": "중복 파일",
+    "largeFiles": "큰 파일"
+  },
+  "common": {
+    "title": "시스템 도구",
+    "openInNewWindow": "새 창에서 열기",
+    "cancel": "취소",
+    "refresh": "새로 고침",
+    "loading": "불러오는 중…",
+    "empty": "아직 표시할 항목이 없습니다.",
+    "notImplemented": "아직 구현되지 않았습니다.",
+    "retry": "다시 시도",
+    "open": "열기",
+    "showInFileManager": "파일 관리자에서 보기",
+    "deletePermanently": "영구 삭제",
+    "toolsNav": "시스템 도구 섹션",
+    "deletePreview": {
+      "showAll": "{{count}}개 항목 모두 표시",
+      "showFewer": "간단히 표시",
+      "more": "{{count}}개 더",
+      "kept": "유지",
+      "toDelete": "삭제 예정"
+    },
+    "deleteOutcome": {
+      "summary": "삭제 {{removed}}, 이미 없음 {{absent}}, 실패 {{failed}}.",
+      "released": "{{bytes}} 확보.",
+      "refreshFailed": "삭제 후 목록을 새로 고치지 못했습니다. 다시 스캔하여 현재 파일을 확인하세요.",
+      "showFailed": "실패한 항목 {{count}}개 표시",
+      "hideFailed": "실패한 항목 숨기기",
+      "rescan": "다시 스캔",
+      "dismiss": "닫기",
+      "reasons": {
+        "accessDenied": "액세스가 거부되었습니다.",
+        "resourceBusy": "항목이 사용 중이거나 잠겨 있습니다.",
+        "itemChanged": "항목이 목록에 표시된 후 변경되었습니다.",
+        "protected": "항목이 보호되어 있습니다.",
+        "notFound": "항목이 더 이상 존재하지 않습니다.",
+        "other": "항목을 삭제하지 못했습니다."
+      }
+    }
+  },
+  "errors": {
+    "notImplemented": "이 기능은 아직 구현되지 않았습니다.",
+    "permissionDenied": "권한이 거부되었습니다.",
+    "operationFailed": "작업에 실패했습니다.",
+    "invalidInput": "잘못된 입력입니다.",
+    "operationBusy": "다른 작업이 이미 실행 중입니다.",
+    "operationCancelled": "작업이 취소되었습니다.",
+    "persistenceFailed": "결과를 저장하지 못했습니다.",
+    "taskJoinFailed": "작업을 완료하지 못했습니다.",
+    "unknown": "문제가 발생했습니다."
+  },
+  "optimize": {
+    "title": "최적화",
+    "subtitle": "속도, 개인 정보 보호 및 편의성에 영향을 주는 Windows 설정을 조정합니다.",
+    "scan": "설정 스캔",
+    "rescan": "다시 스캔",
+    "cancelScan": "스캔 취소",
+    "scanning": "시스템 설정 읽는 중…",
+    "empty": "시스템 설정을 찾을 수 없습니다.",
+    "error": "설정 스캔에 실패했습니다.",
+    "summary": {
+      "total": "설정 {{count}}개",
+      "recommended": "권장",
+      "optimized": "최적화됨",
+      "unavailable": "사용 불가",
+      "selected": "{{count}}개 선택됨"
+    },
+    "categories": {
+      "appearance": "모양",
+      "gaming": "게임",
+      "performance": "성능",
+      "privacy": "개인 정보",
+      "productivity": "생산성",
+      "storage": "저장소",
+      "other": "기타"
+    },
+    "items": {
+      "windows_explorer_show-file-extensions": {
+        "name": "파일 확장명 표시",
+        "description": "실제 파일 형식을 식별하고 실수를 줄입니다"
+      },
+      "windows_explorer_show-hidden-files": {
+        "name": "숨김 파일 표시",
+        "description": "파일 탐색기에 일반 숨김 항목을 표시합니다"
+      },
+      "windows_explorer_launch-this-pc": {
+        "name": "파일 탐색기를 '내 PC'에서 열기",
+        "description": "드라이브와 공통 위치로 새 창을 시작합니다"
+      },
+      "windows_explorer_compact-mode": {
+        "name": "컴팩트 파일 간격 사용",
+        "description": "같은 탐색기 창에 더 많은 파일을 표시합니다"
+      },
+      "windows_explorer_show-full-path": {
+        "name": "제목 표시줄에 전체 경로 표시",
+        "description": "현재 폴더 위치를 더 명확하게 식별합니다"
+      },
+      "windows_explorer_show-item-checkboxes": {
+        "name": "항목 확인란 표시",
+        "description": "보이는 확인란으로 여러 파일을 선택합니다"
+      },
+      "windows_explorer_hide-recent-files": {
+        "name": "최근 파일 숨기기",
+        "description": "탐색기 홈에 최근에 연 파일을 표시하지 않습니다"
+      },
+      "windows_explorer_hide-frequent-folders": {
+        "name": "자주 사용하는 폴더 숨기기",
+        "description": "탐색기 홈에 자주 방문한 폴더를 표시하지 않습니다"
+      },
+      "windows_taskbar_show-seconds": {
+        "name": "작업 표시줄 시계에 초 표시",
+        "description": "시스템 시계에 초를 추가합니다"
+      },
+      "windows_taskbar_hide-task-view": {
+        "name": "작업 보기 버튼 숨기기",
+        "description": "사용하지 않을 수 있는 작업 표시줄 버튼을 제거합니다"
+      },
+      "windows_taskbar_hide-widgets": {
+        "name": "Windows 위젯 끄기",
+        "description": "작업 표시줄 항목을 제거하고 위젯 보드가 열리지 않게 합니다"
+      },
+      "windows_taskbar_disable-widgets-board": {
+        "name": "Windows 위젯 끄기",
+        "description": "최신 Windows 11 빌드에서 항목을 제거하고 위젯 보드를 비활성화합니다"
+      },
+      "windows_taskbar_enable-end-task": {
+        "name": "작업 표시줄에서 작업 종료 허용",
+        "description": "앱 아이콘의 상황에 맞는 메뉴에서 프로세스를 직접 종료합니다"
+      },
+      "windows_taskbar_hide-search": {
+        "name": "작업 표시줄 검색 숨기기",
+        "description": "시작 메뉴 검색을 사용 가능하게 유지하면서 작업 표시줄 공간을 확보합니다"
+      },
+      "windows_taskbar_align-left": {
+        "name": "작업 표시줄 아이콘 왼쪽 정렬",
+        "description": "시작 및 앱 아이콘을 왼쪽으로 이동합니다"
+      },
+      "windows_taskbar_disable-animations": {
+        "name": "작업 표시줄 애니메이션 끄기",
+        "description": "작업 표시줄 전환을 줄여 더 즉각적인 피드백을 제공합니다"
+      },
+      "windows_desktop_prefer-performance-effects": {
+        "name": "Windows 시각 효과 줄이기",
+        "description": "일부 애니메이션과 투명도를 꺼서 렌더링 부담을 줄입니다"
+      },
+      "windows_personalization_dark-apps": {
+        "name": "앱에 다크 모드 사용",
+        "description": "지원되는 애플리케이션에서 어두운 표면을 사용합니다"
+      },
+      "windows_personalization_dark-system": {
+        "name": "Windows에 다크 모드 사용",
+        "description": "어두운 작업 표시줄과 시스템 인터페이스를 사용합니다"
+      },
+      "windows_gaming_enable-game-mode": {
+        "name": "게임 모드 사용",
+        "description": "게임 실행 중 시스템 리소스에 우선순위를 둡니다"
+      },
+      "windows_gaming_disable-capture": {
+        "name": "백그라운드 게임 캡처 끄기",
+        "description": "녹화가 필요하지 않을 때 캡처 부담을 줄입니다"
+      },
+      "windows_gaming_optimize-windowed-games": {
+        "name": "창 모드 게임 최적화",
+        "description": "호환 게임에 더 낮은 지연의 표시 모드를 사용합니다"
+      },
+      "windows_performance_disable-background-store-apps": {
+        "name": "백그라운드 Store 앱 제한",
+        "description": "사용하지 않는 Store 앱의 CPU 및 메모리 사용을 줄입니다"
+      },
+      "windows_privacy_disable-advertising-id": {
+        "name": "광고 ID 끄기",
+        "description": "개인 맞춤 광고용 ID를 앱이 사용하지 못하게 합니다"
+      },
+      "windows_privacy_disable-tailored-experiences": {
+        "name": "진단 데이터 개인화 끄기",
+        "description": "진단 데이터를 개인 맞춤 팁과 추천에 사용하지 않습니다"
+      },
+      "windows_privacy_disable-activity-publishing": {
+        "name": "다른 장치와 활동 공유 중지",
+        "description": "이 사용자의 활동 기록을 다른 장치에 게시하지 않습니다"
+      },
+      "windows_privacy_disable-activity-upload": {
+        "name": "활동 기록 업로드 중지",
+        "description": "이 사용자의 활동 기록을 클라우드에 업로드하지 않습니다"
+      },
+      "windows_content_disable-silent-app-installs": {
+        "name": "자동 추천 앱 설치 차단",
+        "description": "Windows가 백그라운드에서 현재 사용자용 추천 앱을 추가하지 못하게 합니다"
+      },
+      "windows_content_disable-suggestions": {
+        "name": "시스템 제안 끄기",
+        "description": "시작 및 Windows의 홍보성 제안을 줄입니다"
+      },
+      "windows_content_disable-lock-screen-tips": {
+        "name": "잠금 화면 팁 끄기",
+        "description": "잠금 화면의 팁과 추천을 줄입니다"
+      },
+      "windows_content_disable-welcome-experience": {
+        "name": "업데이트 후 환영 환경 끄기",
+        "description": "업데이트 또는 로그인 후 기능 홍보 페이지를 건너뜁니다"
+      },
+      "windows_content_disable-usage-tips": {
+        "name": "사용 팁 끄기",
+        "description": "Windows 사용 중 표시되는 팁과 추천을 줄입니다"
+      },
+      "windows_content_disable-notification-suggestions": {
+        "name": "알림 제안 끄기",
+        "description": "알림 센터에 시스템 추천을 표시하지 않습니다"
+      },
+      "windows_content_disable-device-setup-suggestions": {
+        "name": "장치 설정 제안 끄기",
+        "description": "설정을 마치거나 추가 서비스를 사용하라는 메시지를 중단합니다"
+      },
+      "windows_search_disable-web-suggestions": {
+        "name": "시작의 웹 제안 끄기",
+        "description": "시작 메뉴 검색의 웹 결과와 제안을 줄입니다"
+      },
+      "windows_storage_enable-storage-sense": {
+        "name": "저장소 센스 사용",
+        "description": "Windows가 임시 파일을 자동으로 제거하여 공간을 확보하게 합니다"
+      },
+      "windows_desktop_reduce-menu-delay": {
+        "name": "메뉴 열기 지연 줄이기",
+        "description": "포인터를 올리면 하위 메뉴가 더 빨리 열립니다"
+      },
+      "windows_explorer_enable-auto-suggest": {
+        "name": "경로 및 명령 제안 사용",
+        "description": "파일 탐색기 주소 표시줄과 실행 대화 상자에 일치하는 제안을 표시합니다"
+      },
+      "windows_explorer_disable-aero-shake": {
+        "name": "흔들어 창 최소화 끄기",
+        "description": "창을 드래그할 때 다른 창이 실수로 최소화되는 것을 방지합니다"
+      },
+      "windows_explorer_show-operation-details": {
+        "name": "파일 작업 세부 정보 펼치기",
+        "description": "파일을 복사하거나 이동할 때 속도와 남은 시간을 표시합니다"
+      },
+      "windows_explorer_hide-sync-notifications": {
+        "name": "탐색기 동기화 홍보 끄기",
+        "description": "파일 탐색기의 클라우드 서비스 추천을 숨깁니다"
+      },
+      "windows_explorer_classic-context-menu": {
+        "name": "클래식 상황에 맞는 메뉴 사용",
+        "description": "Windows 11에서 전체 상황에 맞는 메뉴를 바로 표시합니다"
+      },
+      "windows_explorer_remove-cast-to-device": {
+        "name": "장치로 전송 제거",
+        "description": "파일 상황에 맞는 메뉴에서 레거시 미디어 전송 항목을 숨깁니다"
+      },
+      "windows_taskbar_show-all-tray-icons": {
+        "name": "모든 트레이 아이콘 표시",
+        "description": "알림 영역에 앱 아이콘을 항상 표시합니다"
+      },
+      "windows_taskbar_hide-weather": {
+        "name": "작업 표시줄 날씨 숨기기",
+        "description": "Windows 10에서 날씨 및 뉴스 항목을 제거합니다"
+      },
+      "windows_taskbar_hide-search-policy": {
+        "name": "작업 표시줄 검색 숨기기",
+        "description": "Windows 11 24H2 이상에서 작업 표시줄 검색 항목을 숨깁니다"
+      },
+      "windows_taskbar_hide-chat": {
+        "name": "작업 표시줄 채팅 버튼 숨기기",
+        "description": "사용하지 않는 채팅 또는 모임 바로 가기를 제거합니다"
+      },
+      "windows_taskbar_hide-copilot": {
+        "name": "작업 표시줄 Copilot 숨기기",
+        "description": "작업 표시줄에서 Copilot 항목을 제거합니다"
+      },
+      "windows_windowing_disable-snap-assist": {
+        "name": "스냅 지원 제안 끄기",
+        "description": "창을 드래그하거나 가리킬 때 스냅 레이아웃을 표시하지 않습니다"
+      },
+      "windows_gaming_disable-game-dvr": {
+        "name": "게임 DVR 끄기",
+        "description": "녹화가 필요하지 않을 때 백그라운드 캡처 활동을 줄입니다"
+      },
+      "windows_privacy_disable-input-personalization": {
+        "name": "입력 개인화 끄기",
+        "description": "입력한 내용을 개인 맞춤 입력 학습에 사용하지 않습니다"
+      },
+      "windows_privacy_disable-ink-personalization": {
+        "name": "필기 개인화 끄기",
+        "description": "필기를 개인 맞춤 인식 학습에 사용하지 않습니다"
+      },
+      "windows_privacy_disable-feedback-requests": {
+        "name": "Windows 피드백 요청 줄이기",
+        "description": "Windows가 표시하는 경험 설문과 피드백 요청을 줄입니다"
+      },
+      "windows_privacy_disable-nearby-sharing": {
+        "name": "근거리 공유 끄기",
+        "description": "필요하지 않을 때 근거리 검색 및 공유를 비활성화합니다"
+      },
+      "windows_privacy_disable-cross-device-experiences": {
+        "name": "교차 장치 환경 끄기",
+        "description": "앱이 다른 장치에서 활동을 이어가지 못하게 합니다"
+      },
+      "windows_privacy_disable-language-list-sharing": {
+        "name": "언어 목록 공유 중지",
+        "description": "개인화를 위해 선호 언어를 웹 사이트에 보내지 않습니다"
+      },
+      "windows_clipboard_disable-history": {
+        "name": "클립보드 기록 끄기",
+        "description": "Windows에서 여러 복사 항목을 유지하지 않습니다"
+      },
+      "windows_content_disable-spotlight": {
+        "name": "잠금 화면의 Windows 추천 끄기",
+        "description": "잠금 화면에서 추천 이미지와 콘텐츠 순환을 중단합니다"
+      },
+      "windows_content_disable-phone-link-suggestions": {
+        "name": "휴대폰 연결 제안 끄기",
+        "description": "휴대폰을 Windows에 연결하라는 메시지를 줄입니다"
+      },
+      "windows_content_disable-service-suggestions": {
+        "name": "Microsoft 서비스 제안 끄기",
+        "description": "Microsoft 서비스를 홍보하는 시스템 알림 숨기기"
+      },
+      "windows_content_disable-preinstalled-app-suggestions": {
+        "name": "사전 설치 앱 제안 끄기",
+        "description": "현재 사용자용으로 준비된 추천 앱 줄이기"
+      },
+      "windows_edge_disable-sidebar": {
+        "name": "Edge 사이드바 끄기",
+        "description": "Microsoft Edge의 사이드바 및 Discover 항목 숨기기"
+      },
+      "windows_edge_disable-personalization": {
+        "name": "Edge 개인 설정 끄기",
+        "description": "검색 데이터를 사용하여 Microsoft 서비스를 개인 설정하지 않음"
+      },
+      "windows_edge_disable-recommendations": {
+        "name": "Edge 추천 끄기",
+        "description": "Edge의 기능 홍보 및 추천 환경 줄이기"
+      },
+      "windows_edge_disable-web-widget": {
+        "name": "Edge 웹 위젯 끄기",
+        "description": "Edge가 데스크톱에 뉴스 및 검색 위젯을 제공하지 않도록 함"
+      },
+      "windows_office_disable-optional-telemetry": {
+        "name": "선택적 Office 진단 끄기",
+        "description": "Microsoft 365 앱에서 선택적 클라이언트 진단 데이터를 보내지 않음"
+      },
+      "windows_firefox_disable-telemetry": {
+        "name": "Firefox 원격 측정 끄기",
+        "description": "Firefox가 원격 측정을 업로드하고 로컬 원격 측정 보관 파일을 유지하지 않도록 함"
+      },
+      "windows_ai_disable-recall-snapshots": {
+        "name": "Recall 스냅샷 끄기",
+        "description": "Recall이 화면 활동 기록을 저장하고 분석하지 않도록 함"
+      },
+      "windows_ai_disable-copilot": {
+        "name": "Windows Copilot 끄기",
+        "description": "사용하지 않을 때 시스템 Copilot 항목 비활성화"
+      },
+      "windows_typing_disable-autocorrect": {
+        "name": "입력 자동 수정 끄기",
+        "description": "Windows가 입력한 단어를 자동으로 바꾸지 않도록 함"
+      },
+      "windows_typing_disable-spellcheck": {
+        "name": "입력 맞춤법 검사 끄기",
+        "description": "Windows 입력 화면에서 맞춤법 문제를 표시하지 않음"
+      },
+      "windows_typing_disable-text-prediction": {
+        "name": "텍스트 예측 끄기",
+        "description": "입력하는 동안 예측 텍스트 제안을 표시하지 않음"
+      },
+      "windows_typing_disable-double-space-period": {
+        "name": "공백 두 번 마침표 끄기",
+        "description": "Space를 두 번 누른 후 마침표를 삽입하지 않음"
+      },
+      "windows_accessibility_disable-sticky-keys-shortcut": {
+        "name": "고정 키 바로 가기 끄기",
+        "description": "Shift를 반복해서 누른 후 고정 키가 열리지 않도록 함"
+      },
+      "windows_accessibility_disable-filter-keys-shortcut": {
+        "name": "필터 키 바로 가기 끄기",
+        "description": "Shift를 누르고 있을 때 필터 키가 활성화되지 않도록 함"
+      },
+      "windows_accessibility_disable-toggle-keys-shortcut": {
+        "name": "토글 키 바로 가기 끄기",
+        "description": "Num Lock을 누르고 있을 때 토글 키가 활성화되지 않도록 함"
+      },
+      "windows_desktop_reduce-hover-delay": {
+        "name": "포인터 호버 지연 줄이기",
+        "description": "포인터 호버를 사용하는 시스템 컨트롤이 더 빠르게 반응하도록 함"
+      },
+      "windows_performance_reduce-crash-dump": {
+        "name": "더 작은 충돌 덤프 사용",
+        "description": "진단 세부 정보는 줄어들지만 미니 덤프로 디스크 공간 절약"
+      },
+      "windows_privacy_disable-remote-assistance": {
+        "name": "원격 지원 끄기",
+        "description": "다른 사람이 Windows 원격 지원으로 연결하지 못하도록 함"
+      },
+      "windows_performance_reduce-service-shutdown-timeout": {
+        "name": "종료 시 서비스 대기 시간 줄이기",
+        "description": "종료 시 백그라운드 서비스를 덜 기다림. 응답 없는 서비스는 더 빨리 종료될 수 있음"
+      },
+      "windows_performance_disable-network-throttling": {
+        "name": "멀티미디어 네트워크 처리량 제한 제거",
+        "description": "멀티미디어 네트워크 트래픽에 대한 Windows 제한 줄이기. 결과는 네트워크와 앱에 따라 다름"
+      },
+      "windows_performance_remove-reserved-bandwidth": {
+        "name": "QoS 예약 대역폭을 0으로 설정",
+        "description": "QoS를 사용하는 시스템 또는 앱 트래픽에만 영향을 주며 일반적인 인터넷 속도는 보통 개선되지 않음"
+      },
+      "windows_performance_multimedia-responsiveness": {
+        "name": "게임 및 멀티미디어 우선순위 높이기",
+        "description": "백그라운드 작업에 예약되는 CPU 시간을 줄이며 다른 백그라운드 작업에 영향을 줄 수 있음"
+      },
+      "windows_performance_multimedia-no-lazy-mode": {
+        "name": "멀티미디어 작업을 더 적극적으로 예약",
+        "description": "멀티미디어 작업의 지연 예약을 줄이며 CPU 사용과 전력 소비가 증가할 수 있음"
+      },
+      "windows_performance_multimedia-always-on": {
+        "name": "멀티미디어 스케줄러 활성 상태 유지",
+        "description": "멀티미디어 작업 예약을 활성 상태로 유지하며 유휴 시 리소스 사용이 증가할 수 있음"
+      },
+      "windows_gaming_enable-hardware-gpu-scheduling": {
+        "name": "하드웨어 가속 GPU 예약 사용",
+        "description": "더 많은 예약을 GPU로 이동. 결과는 그래픽 드라이버에 따라 다르며 다시 시작 필요"
+      },
+      "windows_compatibility_disable-camera-frame-server": {
+        "name": "레거시 카메라 호환 모드 사용",
+        "description": "일부 오래된 카메라 앱의 미리 보기를 고칠 수 있지만 여러 앱의 동시 카메라 액세스에 영향을 줄 수 있음"
+      },
+      "windows_services_print-spooler-manual": {
+        "name": "인쇄 서비스를 수동 시작으로 설정",
+        "description": "서비스가 계속 실행되지 않도록 함. 인쇄하거나 가상 프린터를 사용하기 전에 시작해야 할 수 있음"
+      },
+      "windows_services_disable-sysmain": {
+        "name": "SysMain 미리 로드 비활성화",
+        "description": "백그라운드 미리 로드 및 디스크 활동 줄이기. 그러나 앱 첫 실행이 느려질 수 있음"
+      },
+      "windows_services_disable-compatibility-assistant": {
+        "name": "프로그램 호환성 도우미 비활성화",
+        "description": "이전 애플리케이션에 대한 호환성 감지 및 프롬프트 중지"
+      },
+      "windows_services_disable-search-indexing": {
+        "name": "Windows 검색 인덱싱 비활성화",
+        "description": "백그라운드 인덱싱 줄이기. 그러나 파일 및 메일 검색이 훨씬 느려짐"
+      },
+      "windows_services_disable-diagnostic-tracking": {
+        "name": "진단 추적 비활성화",
+        "description": "Windows 진단 데이터 수집 및 일부 문제 해결 기능 줄이기"
+      },
+      "windows_services_disable-error-reporting": {
+        "name": "Windows 오류 보고 비활성화",
+        "description": "충돌 보고서 수집 및 전송 중지, 사용 가능한 진단 줄이기"
+      },
+      "windows_services_disable-sensors": {
+        "name": "센서 서비스 비활성화",
+        "description": "위치 및 방향 센서 끄기. 컨버터블 장치 기능에 영향을 줄 수 있음"
+      },
+      "windows_services_disable-insider": {
+        "name": "Windows Insider 서비스 비활성화",
+        "description": "미리 보기 빌드를 사용하지 않을 때 Insider 지원 끄기"
+      },
+      "windows_services_disable-xbox-auth": {
+        "name": "Xbox Live 인증 비활성화",
+        "description": "Xbox 백그라운드 서비스 줄이기. Game Pass 및 Xbox 로그인이 작동하지 않을 수 있음"
+      },
+      "windows_services_disable-fax": {
+        "name": "팩스 서비스 비활성화",
+        "description": "Windows 팩스를 사용하지 않을 때 서비스 시작 중지"
+      },
+      "windows_services_disable-media-player-sharing": {
+        "name": "미디어 플레이어 공유 비활성화",
+        "description": "로컬 네트워크 미디어 공유를 사용하지 않을 때 백그라운드 서비스 중지"
+      },
+      "windows_security_disable-system-restore": {
+        "name": "시스템 복원 비활성화",
+        "description": "새 복원 지점 방지. 장애 후 시스템 복원을 사용할 수 없음"
+      },
+      "windows_security_disable-defender": {
+        "name": "Microsoft Defender 바이러스 백신 정책 비활성화",
+        "description": "맬웨어 보호가 크게 줄어듦. 다른 보안 솔루션이 있을 때만 선택"
+      },
+      "windows_security_disable-smartscreen": {
+        "name": "Windows SmartScreen 비활성화",
+        "description": "알 수 없는 앱 및 다운로드에 대한 평판 확인 중지, 악성 파일 보호 감소"
+      },
+      "windows_network_disable-smb1": {
+        "name": "SMB 1.0 비활성화",
+        "description": "레거시 공유 프로토콜 끄기. 오래된 NAS 장치의 연결이 끊길 수 있음"
+      },
+      "windows_network_disable-smb2": {
+        "name": "SMB 2/3 비활성화",
+        "description": "최신 Windows 파일 및 프린터 공유가 중단됨. SMB가 필요 없을 때만 사용"
+      },
+      "windows_security_disable-vbs": {
+        "name": "가상화 기반 보안 비활성화",
+        "description": "일부 게임 성능이 향상될 수 있지만 자격 증명 및 커널 격리가 감소"
+      },
+      "windows_storage_disable-ntfs-last-access": {
+        "name": "NTFS 마지막 액세스 업데이트 비활성화",
+        "description": "메타데이터 쓰기 줄이기. 액세스 시간에 의존하는 소프트웨어에 영향을 줄 수 있음"
+      },
+      "windows_update_notify-before-download": {
+        "name": "Windows 업데이트 다운로드 전에 알림",
+        "description": "다운로드 전에 작업 필요. 보안 업데이트를 수동으로 처리해야 함"
+      },
+      "windows_update_disable-peer-sharing": {
+        "name": "장치 간 업데이트 공유 끄기",
+        "description": "다른 PC와 Windows 업데이트를 교환하지 않고 업데이트 서버에서 다운로드"
+      },
+      "windows_update_disable-preview-builds": {
+        "name": "Windows 미리 보기 빌드 끄기",
+        "description": "Insider 빌드를 받지 않고 공개 릴리스 채널 유지"
+      },
+      "windows_update_prevent-restart-when-logged-on": {
+        "name": "로그인 상태에서 자동 다시 시작 안 함",
+        "description": "사용자가 로그인한 동안 예약된 업데이트가 PC를 다시 시작하지 않도록 함"
+      },
+      "windows_update_disable-automatic-updates": {
+        "name": "자동 Windows 업데이트 끄기",
+        "description": "수동 확인 후에만 업데이트 가져오기. 중요한 보안 수정이 지연될 수 있음"
+      },
+      "windows_privacy_limit-diagnostic-data": {
+        "name": "Windows 진단 데이터 제한",
+        "description": "보안, 업데이트 및 안정성에 필요한 진단 데이터만 보냅니다"
+      },
+      "windows_update_exclude-driver-updates": {
+        "name": "Windows 업데이트에서 드라이버 제외",
+        "description": "자동 드라이버 교체를 방지하고 드라이버를 수동으로 유지합니다"
+      },
+      "windows_update_disable-store-auto-updates": {
+        "name": "Microsoft Store 자동 업데이트 비활성화",
+        "description": "앱 업데이트와 보안 수정을 수동으로 설치해야 합니다"
+      },
+      "windows_cloud_disable-onedrive-sync": {
+        "name": "OneDrive 파일 동기화 정책 비활성화",
+        "description": "클라이언트를 제거하거나 기존 파일을 삭제하지 않고 OneDrive 동기화를 차단합니다"
+      },
+      "windows_search_disable-cortana-policy": {
+        "name": "Cortana 정책 비활성화",
+        "description": "Cortana를 비활성화합니다. 이전 Windows 버전의 일부 검색 기능에 영향이 있을 수 있습니다"
+      },
+      "windows_input_disable-windows-ink": {
+        "name": "Windows Ink 작업 영역 비활성화",
+        "description": "펜 기능을 줄입니다. 스타일러스 및 필기 사용자에게는 권장되지 않습니다"
+      },
+      "windows_clipboard_disable-cross-device-policy": {
+        "name": "장치 간 클립보드 정책 비활성화",
+        "description": "Microsoft 계정 장치 간에 클립보드 내용이 동기화되지 않게 합니다"
+      },
+      "windows_filesystem_enable-long-paths": {
+        "name": "Win32 긴 경로 사용",
+        "description": "호환되는 애플리케이션이 260자를 넘는 경로에 접근할 수 있게 합니다"
+      },
+      "windows_setup_bypass-hardware-checks": {
+        "name": "Windows 11 하드웨어 검사 우회 허용",
+        "description": "지원되지 않는 CPU 또는 TPM 하드웨어에서 업그레이드를 허용하며 공식 지원이 상실될 수 있습니다"
+      },
+      "windows_time_use-utc-hardware-clock": {
+        "name": "하드웨어 시계에 UTC 사용",
+        "description": "Windows와 Linux 듀얼 부팅에 유용하며 Windows 전용 시스템에서는 보통 불필요합니다"
+      },
+      "windows_power_disable-modern-standby": {
+        "name": "모던 대기 비활성화",
+        "description": "레거시 절전을 사용하려고 시도합니다. 지원하지 않는 장치는 올바르게 절전되지 않을 수 있습니다"
+      },
+      "windows_power_disable-hibernation": {
+        "name": "최대 절전 모드 비활성화",
+        "description": "최대 절전 모드 관련 디스크 사용을 줄이지만 최대 절전 모드와 빠른 시작을 사용하지 못할 수 있습니다"
+      },
+      "windows_recovery_enable-registry-backups": {
+        "name": "주기적 레지스트리 백업 사용",
+        "description": "Windows가 적은 시스템 드라이브 공간을 사용하여 레지스트리 백업을 만들게 합니다"
+      },
+      "windows_login_enable-verbose-status": {
+        "name": "자세한 로그인 상태 표시",
+        "description": "로그인 및 종료 중 시스템 단계를 표시하여 지연 진단을 돕습니다"
+      },
+      "windows_explorer_show-status-bar": {
+        "name": "파일 탐색기 상태 표시줄 표시",
+        "description": "하단에 항목 수와 선택한 파일 정보를 표시합니다"
+      },
+      "windows_explorer_separate-process": {
+        "name": "폴더 창을 별도 프로세스에서 실행",
+        "description": "약간의 메모리 비용으로 한 창의 충돌 영향을 제한합니다"
+      },
+      "windows_explorer_restore-folders-at-login": {
+        "name": "로그인 후 폴더 창 복원",
+        "description": "로그아웃 전에 열려 있던 파일 탐색기 창을 다시 엽니다"
+      },
+      "windows_explorer_disable-sharing-wizard": {
+        "name": "고급 공유 설정 사용",
+        "description": "간소화된 공유 마법사를 끄고 고급 권한으로 공유를 관리합니다"
+      },
+      "windows_taskbar_hide-badges": {
+        "name": "작업 표시줄 앱 배지 숨기기",
+        "description": "애플리케이션 아이콘에 읽지 않은 수나 알림 표시를 표시하지 않습니다"
+      },
+      "windows_taskbar_disable-flashing": {
+        "name": "작업 표시줄 깜박임 끄기",
+        "description": "애플리케이션이 주의를 요청할 때 작업 표시줄 아이콘을 깜박이지 않습니다"
+      },
+      "windows_taskbar_hide-window-sharing": {
+        "name": "작업 표시줄 창 공유 숨기기",
+        "description": "통화 중 작업 표시줄에서 직접 창 공유를 제공하지 않습니다"
+      },
+      "windows_taskbar_show-desktop-corner": {
+        "name": "작업 표시줄 '바탕 화면 보기' 모서리 사용",
+        "description": "작업 표시줄 맨 오른쪽 모서리를 클릭하여 바탕 화면을 빠르게 표시합니다"
+      },
+      "windows_personalization_disable-transparency": {
+        "name": "투명 효과 끄기",
+        "description": "시작, 작업 표시줄 및 시스템 표면의 반투명 렌더링을 줄입니다"
+      },
+      "windows_search_disable-highlights": {
+        "name": "검색 하이라이트 끄기",
+        "description": "Windows 검색에서 인기 콘텐츠와 제안을 제거합니다"
+      },
+      "windows_start_disable-recommendations": {
+        "name": "시작 메뉴 추천 끄기",
+        "description": "시작의 팁, 바로 가기 및 앱 제안을 줄입니다"
+      },
+      "windows_start_disable-account-notifications": {
+        "name": "시작 계정 알림 끄기",
+        "description": "시작에서 Microsoft 계정 및 동기화 제안을 숨깁니다"
+      },
+      "windows_explorer_confirm-file-delete": {
+        "name": "파일 삭제 전 확인",
+        "description": "파일을 삭제하거나 휴지통으로 이동하기 전에 확인을 표시합니다"
+      },
+      "windows_explorer_use-manual-default-printer": {
+        "name": "선택한 기본 프린터 유지",
+        "description": "Windows가 최근 사용한 프린터를 기준으로 변경하지 않게 합니다"
+      },
+      "windows_taskbar_show-on-all-displays": {
+        "name": "모든 디스플레이에 작업 표시줄 표시",
+        "description": "다중 디스플레이 환경에서 모든 화면에 작업 표시줄을 유지합니다"
+      },
+      "windows_gaming_disable-game-bar-controller": {
+        "name": "컨트롤러로 게임 바 열지 않기",
+        "description": "컨트롤러 버튼으로 실수로 게임 바가 열리지 않게 합니다"
+      },
+      "windows_gaming_disable-game-bar-tips": {
+        "name": "게임 바 팁 끄기",
+        "description": "게임 바 기능 및 녹화 제안을 숨깁니다"
+      },
+      "windows_gaming_disable-dynamic-lighting": {
+        "name": "Windows 동적 조명 끄기",
+        "description": "RGB가 필요하지 않을 때 조명 제어와 백그라운드 활동을 줄입니다"
+      },
+      "windows_gaming_disable-app-lighting-control": {
+        "name": "앱의 동적 조명 제어 중지",
+        "description": "포그라운드 앱이 장치 조명을 제어하지 못하게 합니다"
+      },
+      "windows_start_hide-recently-added-apps": {
+        "name": "최근 추가된 앱 숨기기",
+        "description": "시작에서 새로 설치된 앱을 강조하지 않습니다"
+      },
+      "windows_start_hide-most-used-apps": {
+        "name": "가장 많이 사용한 앱 숨기기",
+        "description": "시작에서 앱 사용 패턴을 노출하지 않습니다"
+      },
+      "windows_start_hide-recent-items": {
+        "name": "최근에 연 항목 숨기기",
+        "description": "시작 또는 점프 목록에 최근 파일을 표시하지 않습니다"
+      },
+      "windows_edge_limit-diagnostic-data": {
+        "name": "필수 Edge 진단만 보내기",
+        "description": "선택적 브라우저 사용 및 웹 사이트 진단 데이터를 보내지 않습니다"
+      },
+      "windows_security_disable-autorun": {
+        "name": "모든 드라이브의 자동 실행 끄기",
+        "description": "미디어를 삽입할 때 프로그램이 자동으로 실행되지 않게 합니다"
+      },
+      "windows_network_disable-llmnr": {
+        "name": "LLMNR 로컬 이름 확인 끄기",
+        "description": "스푸핑 및 자격 증명 노출 위험을 줄이기 위해 로컬 멀티캐스트 이름 확인을 비활성화합니다"
+      },
+      "windows_update_enable-microsoft-product-updates": {
+        "name": "다른 Microsoft 제품 업데이트",
+        "description": "Windows 업데이트를 통해 Office 및 기타 제품 업데이트를 받습니다"
+      },
+      "windows_update_enable-restart-notifications": {
+        "name": "업데이트에 재시작이 필요할 때 알림",
+        "description": "업데이트를 마치려면 재시작이 필요할 때 명확한 알림을 표시합니다"
+      },
+      "windows_explorer_remove-shortcut-suffix": {
+        "name": "새 바로 가기 이름에 “바로 가기”를 추가하지 않음",
+        "description": "현재 사용자가 파일 탐색기에서 만든 새 바로 가기에 적용됩니다. 기존 이름은 변경되지 않습니다. 원래 설정을 복원할 수 있습니다. 적용하려면 로그아웃 후 다시 로그인하거나 재시작하세요"
+      },
+      "windows_explorer_hide-shortcut-arrows": {
+        "name": "바로 가기 화살표 숨기기",
+        "description": "바탕 화면과 파일 탐색기에서 바로 가기 화살표를 숨기며 복원 옵션이 있습니다. 관리자 승인이 필요하고 모든 사용자에게 적용되며 Windows를 재시작한 후 적용됩니다. 다른 도구가 화살표를 구성한 경우 사용할 수 없습니다"
+      }
+    },
+    "status": {
+      "recommended": "최적화 가능",
+      "optimized": "최적화됨",
+      "unavailable": "사용 불가",
+      "unknown": "알 수 없음"
+    },
+    "risk": {
+      "standard": "표준",
+      "caution": "주의",
+      "high": "높은 위험"
+    },
+    "kind": {
+      "oneClick": "원클릭",
+      "custom": "사용자 지정"
+    },
+    "badges": {
+      "requiresRestart": "다시 시작 필요",
+      "requiresElevation": "관리자 권한 필요",
+      "restoreAvailable": "복원 가능"
+    },
+    "actions": {
+      "optimize": "최적화",
+      "restore": "기본값 복원",
+      "details": "세부 정보",
+      "selectAll": "모두 선택",
+      "clear": "선택 해제",
+      "apply": "변경 사항 검토"
+    },
+    "categorySummary": "{{total}}개 중 {{optimized}}개 최적화됨",
+    "queue": {
+      "title": "대기 중인 변경 사항",
+      "empty": "대기 중인 변경 사항이 없습니다.",
+      "count": "항목 {{count}}개"
+    },
+    "plan": {
+      "title": "최적화 검토",
+      "description": "설정 {{count}}개가 변경됩니다.",
+      "confirm": "적용",
+      "cancel": "취소",
+      "requiresRestart": "일부 변경 사항은 다시 시작이 필요합니다.",
+      "requiresElevation": "Windows에서 관리자 권한 승인을 요청합니다.",
+      "skipped": "{{count}}개 건너뜀",
+      "applying": "변경 사항 적용 중…",
+      "applyingDescription": "변경이 끝날 때까지 이 창을 열어 두세요.",
+      "recoveryTitle": "복원 확인 ({{count}})",
+      "recoveryDescription": "아래 설정이 마지막 변경 전에 기록된 값으로 복원됩니다.",
+      "recoveryConfirm": "나열된 설정 복원",
+      "recoveryPreparingDescription": "마지막 변경 전에 기록된 설정을 읽는 중입니다.",
+      "recovering": "복원 중…",
+      "recoveringDescription": "복원이 끝날 때까지 이 창을 열어 두세요.",
+      "recordedTarget": "기록된 값"
+    },
+    "skipReasons": {
+      "alreadyOptimized": "이미 최적화되었습니다.",
+      "alreadyDefault": "이미 기본값입니다.",
+      "catalogExpired": "스캔이 오래되었습니다. 다시 스캔하세요.",
+      "settingChanged": "스캔 후 설정이 변경되었습니다.",
+      "settingMissing": "설정을 더 이상 사용할 수 없습니다.",
+      "stateUnavailable": "현재 값을 읽을 수 없습니다.",
+      "unsupported": "이 설정은 여기에서 변경할 수 없습니다."
+    },
+    "riskDialog": {
+      "title": "높은 위험 설정을 적용할까요?",
+      "description": "이 설정은 시스템 동작에 영향을 줄 수 있습니다. 변경 내용을 이해하는 경우에만 계속하세요.",
+      "confirm": "계속",
+      "cancel": "취소"
+    },
+    "result": {
+      "title": "최적화 완료",
+      "changed": "{{count}}개 변경됨",
+      "restored": "{{count}}개 복원됨",
+      "failed": "{{count}}개 실패",
+      "restartRequired": "완료하려면 Windows를 다시 시작하세요.",
+      "recoveryAvailable": "이전 값을 복원할 수 있습니다.",
+      "recoveryTitle": "복구 완료",
+      "recoveryDescription": "아래에서 복원된 설정과 실패한 설정을 확인하세요."
+    },
+    "failureReasons": {
+      "settingChanged": "설정이 변경되었습니다.",
+      "permissionDenied": "권한이 거부되었습니다.",
+      "unsupported": "지원되지 않는 설정입니다.",
+      "verificationFailed": "변경 사항을 확인할 수 없습니다.",
+      "platformFailure": "Windows에서 오류를 보고했습니다.",
+      "userCancelled": "관리자 권한 승인이 취소되었습니다."
+    },
+    "rollback": {
+      "title": "복구",
+      "description": "마지막 변경 전에 기록된 값을 확인한 다음 복원합니다.",
+      "restore": "이전 값 복원",
+      "restoring": "복원 중…",
+      "restored": "이전 값이 복원되었습니다.",
+      "failed": "이전 값을 복원할 수 없습니다.",
+      "unavailable": "복원할 수 있는 기록된 값이 없습니다.",
+      "review": "복구 가능한 항목 검토",
+      "preparing": "준비 중…"
+    },
+    "toast": {
+      "scanFailed": "시스템 설정을 스캔할 수 없습니다.",
+      "scanCancelled": "스캔이 취소되었습니다.",
+      "planFailed": "변경 사항을 준비할 수 없습니다.",
+      "applied": "시스템 설정이 업데이트되었습니다.",
+      "applyFailed": "시스템 설정을 업데이트할 수 없습니다.",
+      "rollbackApplied": "이전 값이 복원되었습니다.",
+      "rollbackFailed": "이전 값을 복원할 수 없습니다."
+    },
+    "detail": {
+      "title": "시스템 설정",
+      "settingId": "설정 ID",
+      "category": "범주",
+      "risk": "위험",
+      "status": "상태",
+      "recommended": "권장",
+      "requiresRestart": "다시 시작 필요",
+      "close": "닫기",
+      "yes": "예",
+      "no": "아니요"
+    }
+  },
+  "uninstall": {
+    "actions": {
+      "scan": "설치된 앱 스캔",
+      "rescan": "다시 스캔",
+      "scanning": "스캔 중…",
+      "cancel": "취소",
+      "openWindowsApps": "Windows 설치된 앱 열기",
+      "clearFilters": "필터 지우기",
+      "clearSelection": "선택 해제",
+      "uninstall": "제거",
+      "preview": "미리보기",
+      "cancelExecution": "제거 취소",
+      "done": "완료",
+      "selectApplication": "{{name}} 선택",
+      "viewDetails": "{{name}}의 세부 정보 보기",
+      "close": "닫기"
+    },
+    "columns": {
+      "name": "애플리케이션",
+      "version": "v{{version}}",
+      "installed": "설치일",
+      "size": "크기",
+      "status": "상태",
+      "unknownDate": "알 수 없음",
+      "unknownSize": "—"
+    },
+    "filters": {
+      "searchPlaceholder": "이름, 게시자 또는 식별자 검색",
+      "publisher": "게시자",
+      "allPublishers": "모든 게시자",
+      "source": "원본",
+      "sources": {
+        "all": "모든 원본",
+        "registry": "레지스트리",
+        "store": "Microsoft Store",
+        "winget": "패키지 관리자"
+      },
+      "sort": "정렬 기준",
+      "sortName": "이름",
+      "sortSize": "크기",
+      "sortInstallDate": "설치 날짜",
+      "ascending": "오름차순",
+      "descending": "내림차순",
+      "ascendingShort": "오름",
+      "descendingShort": "내림"
+    },
+    "summary": {
+      "total": "애플리케이션 {{count}}개",
+      "ready": "{{count}}개 준비됨",
+      "blocked": "{{count}}개 차단됨",
+      "estimatedSize": "디스크에서 {{bytes}}",
+      "selected": "{{count}}개 선택됨",
+      "selectedSize": "{{bytes}} 선택됨"
+    },
+    "capabilities": {
+      "ready": "준비됨",
+      "applicationRunning": "실행 중",
+      "requiresElevation": "관리자 권한 필요",
+      "protectedApplication": "보호됨",
+      "viewOnly": "보기 전용"
+    },
+    "sources": {
+      "windowsRegistry": "레지스트리",
+      "windowsMsi": "MSI",
+      "windowsAppx": "Microsoft Store",
+      "winget": "WinGet",
+      "steam": "Steam",
+      "scoop": "Scoop",
+      "chocolatey": "Chocolatey"
+    },
+    "systemKinds": {
+      "unclassified": "애플리케이션",
+      "windowsSystemPackage": "Windows 시스템 패키지",
+      "windowsBuiltinApp": "Windows 기본 제공 앱",
+      "windowsSharedPackage": "Windows 공유 패키지",
+      "sharedRuntime": "공유 런타임"
+    },
+    "installerKinds": {
+      "windowsMsi": "Windows Installer",
+      "windowsAppx": "Microsoft Store 앱",
+      "windowsScoop": "Scoop",
+      "windowsChocolatey": "Chocolatey",
+      "windowsRegistered": "등록된 애플리케이션",
+      "unknown": "알 수 없는 설치 프로그램"
+    },
+    "executionModes": {
+      "silent": "자동",
+      "interactive": "대화형",
+      "externalClient": "외부 제거 프로그램"
+    },
+    "recordStates": {
+      "installed": "설치됨",
+      "orphanedRegistration": "고아 등록 정보"
+    },
+    "componentKinds": {
+      "applicationBinary": "애플리케이션 파일",
+      "nativeInstaller": "설치 프로그램",
+      "cache": "캐시",
+      "applicationSupport": "애플리케이션 지원",
+      "preferences": "환경 설정",
+      "logs": "로그",
+      "savedState": "저장된 상태",
+      "sandboxContainer": "샌드박스 컨테이너",
+      "webData": "웹 데이터"
+    },
+    "componentRisks": {
+      "required": "필수",
+      "rebuildable": "재생성 가능",
+      "userData": "사용자 데이터"
+    },
+    "diagnostics": {
+      "commandMissing": "제거 명령이 없습니다.",
+      "commandUnreadable": "제거 명령을 읽을 수 없습니다.",
+      "invalidCommand": "제거 명령이 유효하지 않습니다.",
+      "relativeExecutable": "제거 프로그램 경로가 상대 경로입니다.",
+      "unresolvedEnvironment": "제거 프로그램 경로에 해결되지 않은 환경 변수가 있습니다.",
+      "executableMissing": "제거 프로그램 실행 파일이 없습니다.",
+      "executableAccessDenied": "제거 프로그램에 대한 액세스가 거부되었습니다.",
+      "executableProbeFailed": "제거 프로그램을 확인할 수 없습니다.",
+      "invalidExecutable": "제거 프로그램 실행 파일이 유효하지 않습니다.",
+      "unsupportedCommandHost": "제거 프로그램이 지원되지 않는 명령 호스트를 사용합니다.",
+      "registrationConflict": "다른 등록 정보가 이 애플리케이션과 충돌합니다."
+    },
+    "reasons": {
+      "applicationUnavailable": "애플리케이션을 더 이상 사용할 수 없습니다.",
+      "applicationRunning": "애플리케이션이 아직 실행 중입니다.",
+      "processStateUnavailable": "프로세스 상태를 읽을 수 없습니다.",
+      "catalogChanged": "계획이 생성된 후 카탈로그가 변경되었습니다.",
+      "componentUnavailable": "구성 요소가 더 이상 존재하지 않습니다.",
+      "componentChanged": "계획이 생성된 후 구성 요소가 변경되었습니다.",
+      "unsupportedExecutor": "실행기가 이 항목을 제거할 수 없습니다.",
+      "executionAborted": "제거가 중지되었습니다.",
+      "externalUninstallerContinuing": "애플리케이션의 제거 프로그램이 아직 실행 중입니다.",
+      "permanentDeleteFailed": "파일이나 폴더를 삭제할 수 없습니다.",
+      "recoveryRequired": "수동 정리가 필요합니다.",
+      "nativeInstallerFailed": "애플리케이션의 제거 프로그램이 실패했습니다.",
+      "removalUnconfirmed": "제거를 확인할 수 없습니다.",
+      "nativeInstallerFailedAfterRemoval": "파일이 제거된 후 제거 프로그램이 실패했습니다.",
+      "verificationFailed": "결과를 확인할 수 없습니다."
+    },
+    "scanning": {
+      "title": "설치된 애플리케이션 스캔 중",
+      "description": "Windows 인벤토리, 구성 요소 및 실행 중인 프로세스를 읽는 중입니다.",
+      "cancelling": "취소 중…",
+      "stages": {
+        "discoveringApplications": "애플리케이션 찾는 중",
+        "checkingProcesses": "실행 중인 프로세스 확인 중",
+        "validatingApplications": "등록 정보 확인 중"
+      }
+    },
+    "notices": {
+      "catalogUnavailableTitle": "제거를 사용할 수 없음",
+      "catalogUnavailable": "이 카탈로그는 읽기 전용입니다. 다시 스캔하여 애플리케이션 목록을 새로고침하세요.",
+      "executionUnsupportedTitle": "제거가 지원되지 않음",
+      "executionUnsupported": "이 시스템에서는 애플리케이션 제거를 사용할 수 없습니다.",
+      "inventoryIncompleteTitle": "인벤토리 불완전",
+      "inventoryIncomplete": "일부 설치된 애플리케이션을 읽을 수 없어 목록에서 항목이 빠졌을 수 있습니다.",
+      "protectedApplication": "Windows가 이 애플리케이션을 보호하므로 제거할 수 없습니다.",
+      "viewOnly": "이 애플리케이션은 여기에서 제거할 수 없습니다.",
+      "noComponents": "이 애플리케이션에서 제거 가능한 구성 요소를 찾을 수 없습니다."
+    },
+    "empty": {
+      "title": "애플리케이션을 찾을 수 없음",
+      "description": "스캔하여 설치된 애플리케이션과 남은 항목을 나열하고 제거하세요."
+    },
+    "emptyFiltered": {
+      "title": "일치하는 애플리케이션 없음",
+      "description": "다른 검색어를 입력하거나 필터를 지우세요."
+    },
+    "plan": {
+      "title": "제거 검토 ({{count}})",
+      "description": "선택한 애플리케이션과 해당 구성 요소가 제거됩니다.",
+      "preparing": "제거 계획 준비 중…",
+      "preparingDescription": "구성 요소를 확인하고 검토 가능한 계획을 만드는 중입니다.",
+      "authorizationPrompt": "선택한 애플리케이션 제거",
+      "applications": "애플리케이션",
+      "expectedBytes": "계획 크기",
+      "estimatedLeftover": "남은 항목 예상",
+      "perApplication": "애플리케이션별",
+      "files": "파일 {{count}}개",
+      "processes": "종료할 프로세스",
+      "processIdsUnavailable": "프로세스 ID를 사용할 수 없습니다. 영향을 받는 프로세스는 이름으로 일치시킵니다.",
+      "processesNone": "실행 중인 프로세스가 감지되지 않았습니다.",
+      "risks": "위험",
+      "riskNativeInstaller": "이 애플리케이션은 자체 제거 프로그램을 사용하므로 Windows에서 추가 메시지를 표시할 수 있습니다.",
+      "riskUserData": "선택한 구성 요소에 사용자 데이터가 포함되어 있습니다.",
+      "riskIncompleteData": "관련 데이터를 완전히 검사할 수 없어 남은 항목이 있을 수 있습니다.",
+      "riskRelatedPaths": "관련 가능성이 있는 경로 {{count}}개가 이 계획 밖에 있으며 남아 있습니다.",
+      "risksNone": "추가 위험이 감지되지 않았습니다.",
+      "riskSummary": "위험 플래그 {{count}}개",
+      "previewNotRun": "아직 미리보기 안 함",
+      "previewRunning": "미리보기 중…",
+      "previewPassed": "미리보기 통과",
+      "previewFailedSummary": "미리보기 실패: 항목 {{count}}개",
+      "viewRisks": "위험 보기",
+      "viewFailures": "실패한 항목 보기",
+      "previewSummary": "애플리케이션 {{applications}}개, 항목 {{items}}개를 미리 보았습니다.",
+      "previewBytes": "약 {{bytes}}를 확보할 수 있습니다.",
+      "previewFailed": "항목 {{count}}개를 제거할 수 없습니다.",
+      "executingTitle": "{{name}} 제거 중…",
+      "executingTitleGeneric": "애플리케이션 제거 중…",
+      "executingDescription": "제거가 끝날 때까지 이 창을 열어 두세요.",
+      "doneTitle": "제거 완료",
+      "doneDescription": "아래에서 애플리케이션별 결과를 확인하세요.",
+      "progress": "애플리케이션 {{total}}개 중 {{completed}}개",
+      "doneStage": "완료됨",
+      "released": "확보됨",
+      "failedApplications": "실패",
+      "skippedApplications": "건너뜀",
+      "restartRequired": "일부 구성 요소 제거를 완료하려면 Windows를 다시 시작하세요.",
+      "cancelling": "취소 중…",
+      "pending": "대기 중",
+      "executingStageItem": "제거 중…",
+      "resultCompleted": "완료됨",
+      "resultCancelled": "취소됨",
+      "resultFailed": "실패",
+      "unknownApplication": "알 수 없는 애플리케이션",
+      "states": {
+        "pending": "대기 중",
+        "active": "실행 중",
+        "completed": "완료됨",
+        "cancelled": "취소됨",
+        "failed": "실패"
+      },
+      "stages": {
+        "validating": "확인 중",
+        "uninstalling": "제거 중",
+        "finalizing": "마무리 중"
+      }
+    },
+    "details": {
+      "identity": "신원 확인 정보",
+      "productName": "제품 이름",
+      "fileDescription": "파일 설명",
+      "companyName": "회사",
+      "packageIdentity": "패키지 ID",
+      "identityFailed": "신원 세부 정보를 읽을 수 없습니다.",
+      "identityUnavailable": "사용할 수 있는 신원 세부 정보가 없습니다.",
+      "catalog": "카탈로그",
+      "primaryIdentifier": "식별자",
+      "systemKind": "종류",
+      "executionMode": "실행",
+      "applicationPath": "애플리케이션 경로",
+      "installed": "설치일",
+      "lastUsed": "마지막 사용",
+      "estimatedSize": "예상 크기",
+      "totalSize": "측정된 크기",
+      "sources": "원본",
+      "components": "구성 요소",
+      "componentsEmpty": "구성 요소가 감지되지 않았습니다.",
+      "fileCount": "파일 {{count}}개",
+      "runningProcesses": "실행 중인 프로세스",
+      "runningProcessesEmpty": "실행 중인 프로세스가 감지되지 않았습니다.",
+      "possibleRelatedPaths": "관련 가능성이 있는 경로",
+      "possibleRelatedPathsDescription": "이 경로들은 애플리케이션에 속할 수 있으며 제거 계획에 포함되지 않습니다."
+    },
+    "leftovers": {
+      "title": "남은 항목",
+      "summary": "항목 {{count}}개 · {{bytes}}",
+      "scan": "남은 항목 스캔",
+      "rescan": "다시 스캔",
+      "scanning": "스캔 중…",
+      "cancelling": "취소 중…",
+      "cancelScan": "스캔 취소",
+      "cancelDelete": "삭제 취소",
+      "empty": "제거된 애플리케이션이 남긴 파일과 설정을 스캔하세요.",
+      "counts": "남은 항목 {{count}}개 · 파일 {{files}}개 · {{bytes}}",
+      "skipped": "{{count}}개 건너뜀",
+      "accessLimited": "일부 위치를 읽을 수 없습니다.",
+      "resultSummary": "항목 {{affected}}개 삭제, {{bytes}} 확보됨. {{failed}}개 실패.",
+      "deleteFailed": "삭제에 실패했습니다.",
+      "emptyGroups": "남은 항목이 없습니다.",
+      "stages": {
+        "preparing": "준비 중",
+        "uninstallRegistry": "제거 레지스트리 읽는 중",
+        "orphanRegistryGroups": "고아 레지스트리 그룹 확인 중",
+        "dataDirectories": "데이터 디렉터리 스캔 중",
+        "shortcuts": "바로 가기 확인 중"
+      },
+      "groupSummary": "{{count}} · {{bytes}}",
+      "groups": {
+        "files": "파일",
+        "settings": "설정",
+        "logs": "로그"
+      },
+      "sources": {
+        "sandboxContainer": "컨테이너",
+        "applicationSupport": "앱 지원",
+        "preferences": "레지스트리 / 환경 설정",
+        "logs": "로그",
+        "savedState": "저장된 상태",
+        "webData": "웹 데이터",
+        "applicationScripts": "바로 가기 / 스크립트"
+      },
+      "reasons": {
+        "candidateChanged": "스캔 후 항목이 변경되었습니다.",
+        "ownerReappeared": "애플리케이션이 다시 설치되었습니다.",
+        "applicationRunning": "애플리케이션이 실행 중입니다.",
+        "permanentDeleteFailed": "일부 파일을 삭제할 수 없습니다."
+      },
+      "selected": "{{count}}개 선택됨 · {{bytes}}",
+      "deleteSelected": "선택 항목 삭제 ({{count}})",
+      "confirmTitle": "남은 항목을 영구 삭제할까요?",
+      "confirmDescription": "항목 {{count}}개({{bytes}})가 영구 삭제됩니다. 되돌릴 수 없습니다.",
+      "confirmWarning": "되돌릴 수 없습니다.",
+      "confirmAction": "영구 삭제",
+      "scanningLabel": "남은 항목 스캔 중",
+      "deleting": "삭제 중…"
+    },
+    "errors": {
+      "unknown": "문제가 발생했습니다.",
+      "cancelled": "작업이 취소되었습니다.",
+      "invalidInput": "요청이 유효하지 않습니다.",
+      "operationBusy": "다른 작업이 이미 실행 중입니다.",
+      "operationCancelled": "작업이 취소되었습니다.",
+      "operationFailed": "작업에 실패했습니다.",
+      "permissionDenied": "관리자 권한이 거부되었습니다.",
+      "persistenceFailed": "결과를 저장할 수 없습니다.",
+      "taskJoinFailed": "백그라운드 작업에 실패했습니다.",
+      "notImplemented": "이 기능은 아직 구현되지 않았습니다."
+    }
+  },
+  "duplicates": {
+    "actions": {
+      "addDrive": "드라이브",
+      "addFolder": "폴더 선택…",
+      "addLocation": "위치 추가",
+      "cancelling": "취소 중…",
+      "cancelScan": "스캔 취소",
+      "loadMore": "더 불러오기 ({{count}}개 남음)",
+      "rescan": "다시 스캔",
+      "scan": "중복 항목 스캔"
+    },
+    "cancelledBanner": "스캔이 취소되었습니다. 아래 결과는 불완전하며 삭제할 수 없습니다.",
+    "delete": {
+      "confirm": "선택 항목 삭제",
+      "deleting": "삭제 중…",
+      "description": "선택한 사본 {{count}}개를 영구히 삭제하고 {{bytes}}을(를) 확보합니다. 되돌릴 수 없습니다.",
+      "safety": "삭제된 파일은 휴지통으로 가지 않습니다. 각 그룹은 최소 한 개의 사본을 유지하지만 선택한 사본은 복구할 수 없습니다.",
+      "title": "{{count}}개 파일을 영구히 삭제할까요?"
+    },
+    "directoryGroupSummary": "중복 폴더 {{count}}개 · 각 {{files}}개 파일 · {{reclaimable}} 확보 가능",
+    "emptyIdle": {
+      "title": "중복 파일 찾기",
+      "description": "비교할 폴더나 드라이브를 선택한 후 스캔을 시작하세요."
+    },
+    "emptyResult": {
+      "title": "중복 항목을 찾지 못했습니다",
+      "description": "선택한 위치에서 최소 {{size}} 이상의 동일한 파일을 찾지 못했습니다."
+    },
+    "entry": {
+      "keepLast": "각 그룹은 최소 한 개의 사본을 유지합니다.",
+      "protected": "이 사본은 보호된 위치에 있습니다.",
+      "protectedReason": "보호된 위치의 사본은 삭제할 수 없습니다.",
+      "reveal": "파일 탐색기에서 보기",
+      "revealPath": "파일 탐색기에서 {{path}} 보기"
+    },
+    "group": {
+      "clearHint": "이 그룹의 선택을 지웁니다.",
+      "kinds": {
+        "file": "파일",
+        "directory": "폴더"
+      },
+      "protected": "모두 보호됨",
+      "protectedHint": "모든 사본이 보호된 위치에 있습니다.",
+      "select": "{{count}}개 선택",
+      "selected": "{{count}}개 선택됨",
+      "selectHint": "이 그룹에서 제안된 사본을 선택합니다."
+    },
+    "groupSummary": "사본 {{count}}개 · 각 {{size}} · {{reclaimable}} 확보 가능",
+    "locations": {
+      "empty": "스캔할 폴더나 드라이브를 하나 이상 추가하세요.",
+      "exclusions": "환경 설정에서 경로 {{paths}}개와 이름 {{names}}개를 제외합니다.",
+      "exclusionsNone": "구성된 제외 항목이 없습니다.",
+      "modeHints": {
+        "cleanable": "이 위치의 사본은 삭제용으로 선택할 수 있습니다.",
+        "protected": "이 위치의 사본은 유지되며 선택되지 않습니다."
+      },
+      "modes": {
+        "cleanable": "정리 가능",
+        "protected": "보호됨"
+      },
+      "remove": "{{path}} 제거",
+      "toggleMode": "{{path}}의 보호 상태 전환"
+    },
+    "minimumSize": "최소 크기",
+    "minimumUnit": "크기 단위",
+    "scanning": {
+      "stages": {
+        "analyzing": "폴더 분석 중…",
+        "hashingFiles": "파일 해시 계산 중…",
+        "validatingFiles": "파일 검증 중…"
+      },
+      "stats": "파일 {{files}}개 · 읽음 {{read}} · 그룹 {{groups}}개",
+      "title": "스캔 중",
+      "waiting": "준비 중…"
+    },
+    "selection": {
+      "bytes": "{{bytes}} 확보 가능",
+      "count": "{{count}}개 선택됨",
+      "incomplete": "불완전한 스캔: 삭제가 비활성화되었습니다."
+    },
+    "smartSelect": {
+      "clear": "선택 해제",
+      "hint": "그룹마다 사본 하나를 선택하고 나머지를 삭제용으로 표시합니다.",
+      "menuLabel": "어떤 사본을 유지할까요?",
+      "rules": {
+        "newestModified": "가장 최근 사본 유지",
+        "oldestModified": "가장 오래된 사본 유지",
+        "shortestPath": "경로가 가장 짧은 사본 유지"
+      },
+      "safety": "각 그룹은 최소 한 개의 사본을 유지하며 보호된 위치는 선택되지 않습니다.",
+      "select": "스마트 선택"
+    },
+    "summary": {
+      "files": "중복 파일 {{count}}개",
+      "groups": "그룹 {{count}}개",
+      "reclaimable": "{{bytes}} 확보 가능",
+      "reclaimableScanning": "지금까지 {{bytes}} 확보 가능",
+      "skipped": "{{count}}개 건너뜀",
+      "truncated": "결과가 잘렸습니다. 처음 그룹만 나열됩니다."
+    },
+    "toast": {
+      "cancelFailed": "스캔을 취소하지 못했습니다.",
+      "deleted": "파일 {{count}}개를 삭제하고 {{bytes}}을(를) 확보했습니다.",
+      "folderPickerFailed": "폴더를 추가하지 못했습니다.",
+      "openFailed": "파일을 파일 탐색기에 표시하지 못했습니다.",
+      "pageFailed": "그룹을 더 불러오지 못했습니다.",
+      "scanCancelled": "스캔이 취소되었습니다.",
+      "scanFailed": "스캔에 실패했습니다."
+    },
+    "units": {
+      "kb": "KB",
+      "mb": "MB",
+      "gb": "GB"
+    }
+  },
+  "analysis": {
+    "scanMode": {
+      "standard": "표준",
+      "fast": "빠름",
+      "standardHint": "디스크 사용량에 맞게 할당된 크기를 사용합니다.",
+      "fastHint": "논리 크기를 사용하고 할당 조회를 건너뜁니다."
+    },
+    "toolbar": {
+      "pathLabel": "분석할 폴더",
+      "pathPlaceholder": "분석할 폴더 선택…",
+      "browse": "폴더 선택…",
+      "browseTitle": "분석할 폴더 선택",
+      "scan": "분석",
+      "rescan": "다시 분석",
+      "cancel": "취소",
+      "cancelling": "취소 중…",
+      "refresh": "캐시 새로 고침",
+      "refreshLabel": "캐시된 스캔 결과 무시",
+      "export": "내보내기…",
+      "scanModeLabel": "스캔 모드"
+    },
+    "stage": {
+      "analyzing": "폴더 내용 분석 중",
+      "validatingFiles": "파일 검증 중",
+      "hashingFiles": "큰 파일 해시 계산 중"
+    },
+    "progress": {
+      "steps": "{{total}}단계 중 {{completed}}단계",
+      "indeterminate": "준비 중…",
+      "scanned": "스캔함",
+      "found": "발견",
+      "items": "항목 {{count}}개"
+    },
+    "coverage": {
+      "summary": "{{count}}개 항목은 계산되지 않았습니다",
+      "complete": "모든 항목이 계산되었습니다",
+      "elevationHint": "이 프로세스가 보호된 시스템 위치를 읽을 수 있는지 여부.",
+      "title": "스캔 범위",
+      "description": "일부 항목을 계산하지 못했습니다. 이 결과에서 해당 크기가 누락되었습니다.",
+      "permissionDenied": "권한 거부됨",
+      "readErrors": "읽기 오류",
+      "excluded": "정책으로 제외됨",
+      "linkOrMount": "링크 및 탑재 지점",
+      "other": "기타",
+      "countHint": "개수는 건너뛴 항목을 나타내며 알 수 없는 내용은 포함하지 않습니다.",
+      "administrator": "관리자로 실행 중",
+      "administratorHint": "이 스캔 중 보호된 위치를 읽을 수 있었습니다.",
+      "standardUser": "표준 사용자로 실행 중",
+      "standardUserHint": "보호된 시스템 위치를 계산하려면 앱을 관리자로 다시 시작하세요.",
+      "unavailable": "권한 상승 여부 알 수 없음"
+    },
+    "treemap": "트리맵",
+    "sunburst": "선버스트",
+    "treemapLabel": "{{path}}의 트리맵",
+    "sunburstLabel": "{{path}}의 선버스트",
+    "depthLabel": "차트 깊이",
+    "depth": "{{count}}단계",
+    "other": "기타",
+    "remainderBytes": "생략된 항목에 {{bytes}}",
+    "totalSummary": "{{size}} · 항목 {{count}}개",
+    "entryCount": "항목 {{count}}개",
+    "folderSpaceSummary": "{{size}} · 항목 {{count}}개",
+    "folderTruncated": "항목 {{total}}개 중 {{visible}}개 표시",
+    "folderFileSummary": "파일 {{count}}개",
+    "fileCount": "파일 {{count}}개",
+    "shareOfCurrentFolder": "현재 폴더 대비",
+    "shareOfParentFolder": "상위 폴더 대비",
+    "emptyFolder": "이 폴더에는 측정 가능한 항목이 없습니다.",
+    "back": "한 단계 위로",
+    "home": "분석한 폴더로 돌아가기",
+    "open": "열기",
+    "reveal": "파일 탐색기에서 보기",
+    "delete": {
+      "action": "삭제",
+      "title": "영구히 삭제할까요?",
+      "description": "이 파일들을 영구히 삭제합니다. 되돌릴 수 없습니다.",
+      "items": "항목",
+      "size": "전체 크기",
+      "protectedWarning": "선택한 항목 {{count}}개가 보호되어 있어 Windows가 삭제를 거부할 수 있습니다.",
+      "note": "파일이 디스크에서 즉시 제거됩니다. 계속하기 전에 목록을 검토하세요.",
+      "confirm": "영구 삭제",
+      "deleting": "삭제 중…"
+    },
+    "deleteResult": {
+      "title": "삭제 완료",
+      "description": "제거된 항목, 실패한 항목 또는 시도하지 않은 항목을 검토하세요.",
+      "removed": "제거됨",
+      "failed": "실패",
+      "notAttempted": "건너뜀",
+      "released": "스캔 결과에서 {{size}} 제거됨",
+      "notAttemptedHint": "{{count}}개 항목은 시도하지 않았습니다.",
+      "rescanHint": "일부 경로가 변경되었습니다. 폴더를 다시 분석합니다.",
+      "unknownReason": "알 수 없는 이유"
+    },
+    "export": {
+      "title": "분석 내보내기",
+      "description": "현재 스캔을 JSON 또는 Markdown 보고서로 작성합니다.",
+      "depthLabel": "깊이",
+      "entryLimitLabel": "항목 제한",
+      "entryLimitAll": "모든 항목",
+      "entryLimit": "항목 {{count}}개",
+      "formatLabel": "형식",
+      "formatJson": "JSON",
+      "formatMarkdown": "Markdown",
+      "includeFullPaths": "전체 경로 포함",
+      "includeFullPathsHint": "경로가 포함되면 보고서에 개인 폴더 이름이 포함될 수 있습니다.",
+      "note": "보고서는 스캔 스냅샷을 반영하며 실시간 디스크 사용량은 아닙니다.",
+      "saveTitle": "분석 보고서 저장",
+      "nativeTitle": "분석 보고서 저장",
+      "cancelled": "보고서를 저장하지 않았습니다.",
+      "success": "{{count}}개 항목을 {{path}}에 저장했습니다",
+      "confirm": "내보내기…",
+      "exporting": "내보내는 중…"
+    },
+    "remainder": {
+      "title": "생략된 항목",
+      "description": "{{path}}의 차트에 포함되지 않은 직접 하위 항목.",
+      "total": "항목 {{count}}개 · {{size}}",
+      "loaded": "{{count}}개 불러옴",
+      "loading": "항목 불러오는 중…",
+      "retry": "다시 시도",
+      "retryPage": "이 페이지 다시 시도",
+      "reloadFromStart": "처음부터 다시 불러오기",
+      "restarted": "목록을 처음부터 새로 고쳤습니다.",
+      "empty": "생략된 항목을 찾지 못했습니다.",
+      "loadMore": "더 불러오기"
+    },
+    "errors": {
+      "unknown": "문제가 발생했습니다.",
+      "cancelled": "작업이 취소되었습니다.",
+      "invalidInput": "요청이 잘못되었습니다.",
+      "busy": "다른 작업이 이미 실행 중입니다.",
+      "operationFailed": "작업에 실패했습니다.",
+      "permissionDenied": "액세스가 거부되었습니다.",
+      "persistenceFailed": "결과를 저장하지 못했습니다.",
+      "notImplemented": "이 기능은 아직 구현되지 않았습니다.",
+      "openFailed": "이 항목을 열지 못했습니다.",
+      "dialogFailed": "폴더 대화 상자를 열지 못했습니다."
+    },
+    "emptyTitle": "디스크 사용량 분석",
+    "emptyDescription": "폴더를 선택하여 어떤 파일과 하위 폴더가 가장 많은 공간을 사용하는지 확인하세요.",
+    "cancelled": "스캔이 취소되었습니다.",
+    "close": "닫기"
+  },
+  "largeFiles": {
+    "actions": {
+      "scan": "스캔",
+      "rescan": "다시 스캔",
+      "cancelScan": "스캔 취소",
+      "cancelling": "취소 중…",
+      "deleteSelected": "선택 항목 삭제"
+    },
+    "roots": {
+      "empty": "선택한 폴더나 드라이브가 없습니다.",
+      "addDrive": "드라이브 추가",
+      "noDrives": "드라이브를 찾지 못했습니다.",
+      "browse": "찾아보기…",
+      "pickTitle": "스캔할 폴더 선택",
+      "remove": "{{path}} 제거"
+    },
+    "minimumSize": "최소 크기",
+    "minimumUnit": "크기 단위",
+    "units": {
+      "mb": "MB",
+      "gb": "GB"
+    },
+    "scanMode": {
+      "label": "스캔 모드",
+      "quick": "빠름",
+      "complete": "완전",
+      "quickHint": "빠른 스캔은 저장된 메타데이터와 읽을 수 없는 폴더를 더 빨리 건너뜁니다.",
+      "completeHint": "완전 스캔은 가장 정확한 결과를 위해 모든 폴더를 탐색합니다."
+    },
+    "scanning": {
+      "label": "파일 스캔 중",
+      "title": "큰 파일 스캔 중",
+      "waiting": "첫 결과 대기 중…",
+      "scanned": "스캔함",
+      "found": "발견",
+      "elapsed": "경과 시간",
+      "seconds": "{{seconds}}초",
+      "description": "언제든지 취소할 수 있으며 지금까지 발견한 결과는 유지됩니다."
+    },
+    "summary": {
+      "count": "{{size}}보다 큰 파일 {{files}}개",
+      "totalSize": "총 {{bytes}}",
+      "truncated": "처음 {{shown}}개 파일을 표시합니다.",
+      "returned": "파일 {{total}}개 중 {{shown}}개 표시.",
+      "skipped": "항목 {{files}}개 건너뜀",
+      "filtering": "업데이트 중…"
+    },
+    "list": {
+      "selectAll": "모두 선택",
+      "name": "이름",
+      "location": "위치",
+      "size": "크기",
+      "modified": "수정됨",
+      "revealEntry": "파일 탐색기에서 {{name}} 보기",
+      "deleteEntry": "{{name}} 삭제",
+      "revealLocation": "파일 탐색기에서 위치 {{path}} 보기"
+    },
+    "sort": {
+      "label": "정렬 기준",
+      "keys": {
+        "size": "크기",
+        "name": "이름",
+        "modified": "수정됨"
+      },
+      "ascending": "오름차순",
+      "descending": "내림차순"
+    },
+    "selection": {
+      "count": "{{files}}개 선택됨",
+      "size": "{{bytes}}",
+      "clear": "선택 해제"
+    },
+    "delete": {
+      "title": "파일을 영구히 삭제할까요?",
+      "description": "이 파일들은 즉시 제거되며 휴지통에서 복원할 수 없습니다.",
+      "filesLabel": "파일",
+      "sizeLabel": "전체 크기",
+      "note": "이 작업은 영구적이며 되돌릴 수 없습니다.",
+      "confirm": "영구 삭제",
+      "deleting": "삭제 중…"
+    },
+    "empty": {
+      "title": "가장 큰 파일 찾기",
+      "description": "스캔할 폴더나 드라이브를 선택한 후 스캔을 시작하여 최소 크기보다 큰 파일을 나열하세요.",
+      "resultTitle": "큰 파일을 찾지 못했습니다",
+      "resultDescription": "스캔한 폴더에서 {{size}}보다 큰 항목을 찾지 못했습니다."
+    },
+    "notices": {
+      "cancelled": "스캔이 취소되었습니다.",
+      "cancelledWithResults": "스캔이 취소되었습니다. 이전 결과가 계속 표시됩니다.",
+      "dismiss": "닫기"
+    },
+    "toast": {
+      "scanComplete": "파일 {{files}}개 발견 · {{bytes}}",
+      "deleteComplete": "파일 {{files}}개 삭제됨 · {{bytes}}"
+    },
+    "errors": {
+      "invalidRoots": "선택한 폴더가 하나도 존재하지 않습니다."
+    }
+  }
+}

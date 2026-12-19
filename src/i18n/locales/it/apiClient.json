@@ -1,0 +1,411 @@
+{
+  "common": {
+    "actions": {
+      "create": "Crea",
+      "rename": "Rinomina",
+      "delete": "Elimina",
+      "save": "Salva",
+      "cancel": "Annulla",
+      "confirm": "Conferma",
+      "search": "Cerca",
+      "refresh": "Aggiorna",
+      "close": "Chiudi",
+      "retry": "Riprova",
+      "copy": "Copia",
+      "copied": "Copiato",
+      "loading": "Caricamento…",
+      "empty": "Ancora niente qui",
+      "error": "Errore",
+      "warning": "Avviso"
+    },
+    "labels": {
+      "request": "Richiesta",
+      "response": "Risposta",
+      "collection": "Collezione",
+      "folder": "Cartella",
+      "workspace": "Workspace",
+      "method": "Metodo",
+      "url": "URL",
+      "headers": "Intestazioni",
+      "params": "Parametri",
+      "body": "Corpo",
+      "auth": "Autenticazione",
+      "variables": "Variabili",
+      "none": "Nessuno"
+    },
+    "validation": {
+      "methodRequired": "Inserisci un metodo di richiesta",
+      "urlRequired": "Inserisci un URL",
+      "urlInvalid": "Inserisci un URL http(s) valido",
+      "urlUnresolved": "L'URL contiene ancora variabili non risolte",
+      "urlNeedsBase": "Inserisci un URL completo o imposta prima un URL di base",
+      "baseUrlInvalid": "L'URL di base deve essere un indirizzo http(s) valido"
+    }
+  },
+  "welcome": {
+    "header": {
+      "brand": "API Client",
+      "tagline": "Importa una specifica, invia richieste, leggi la risposta."
+    },
+    "window": {
+      "title": "API Client",
+      "loading": "Apertura del workspace…"
+    },
+    "openFailed": {
+      "title": "Impossibile aprire il workspace",
+      "description": "Il workspace potrebbe essere stato eliminato o spostato. Torna all'elenco e scegline un altro.",
+      "home": "Apri elenco workspace"
+    },
+    "list": {
+      "title": "Workspace",
+      "loading": "Caricamento workspace…",
+      "loadFailed": "Impossibile caricare i workspace",
+      "refreshFailed": "Impossibile aggiornare l'elenco dei workspace.",
+      "searchLabel": "Cerca workspace",
+      "searchPlaceholder": "Cerca workspace",
+      "clearSearch": "Cancella ricerca",
+      "noMatch": "Nessun workspace corrisponde a “{{query}}”."
+    },
+    "actions": {
+      "create": "Nuovo workspace",
+      "import": "Importa OpenAPI"
+    },
+    "empty": {
+      "title": "Ancora nessun workspace",
+      "description": "Importa una specifica OpenAPI / Swagger per ottenere una collezione di richieste, oppure inizia da un workspace vuoto e aggiungi le richieste da solo."
+    },
+    "card": {
+      "requests_one": "{{count}} richiesta",
+      "requests_other": "{{count}} richieste",
+      "alreadyOpen": "Apri",
+      "menuAria": "Azioni per {{name}}",
+      "open": "Apri in una nuova finestra",
+      "rename": "Rinomina",
+      "remove": "Elimina"
+    },
+    "delete": {
+      "title": "Elimina workspace",
+      "description": "Eliminare “{{name}}” e tutto il suo contenuto? L'operazione non può essere annullata.",
+      "confirm": "Elimina"
+    },
+    "nameDialog": {
+      "createTitle": "Nuovo workspace",
+      "renameTitle": "Rinomina workspace",
+      "createDescription": "Dai un nome al workspace. Potrai aggiungere collezioni e richieste dopo l'apertura.",
+      "renameDescription": "Inserisci un nuovo nome per questo workspace.",
+      "nameLabel": "Nome",
+      "namePlaceholder": "Nome del workspace",
+      "cancel": "Annulla",
+      "confirm": "Conferma"
+    },
+    "import": {
+      "title": "Importa OpenAPI",
+      "description": "Leggi una specifica OpenAPI / Swagger da un file o un URL e crea un workspace per essa.",
+      "sourceFile": "Da file",
+      "sourceUrl": "Da URL",
+      "pathLabel": "File di specifica",
+      "pathPlaceholder": "Percorso di un file OpenAPI / Swagger",
+      "urlLabel": "URL della specifica",
+      "urlPlaceholder": "https://example.com/openapi.json",
+      "nameLabel": "Nome del workspace",
+      "namePlaceholder": "Nome del workspace",
+      "browse": "Sfoglia…",
+      "cancel": "Annulla",
+      "confirm": "Importa",
+      "confirming": "Lettura…",
+      "specFilter": "Specifica OpenAPI",
+      "defaultName": "Specifica importata"
+    },
+    "guidance": {
+      "title": "Ancora niente aperto",
+      "description": "Un workspace contiene le tue collezioni e richieste. Apri l'elenco dei workspace per crearne uno, poi compilalo.",
+      "importTitle": "Importa una specifica",
+      "importHint": "Parti da un documento OpenAPI / Swagger.",
+      "requestTitle": "Aggiungi una richiesta",
+      "requestHint": "Crea una richiesta a mano all'interno di una collezione.",
+      "openList": "Apri elenco workspace"
+    },
+    "toast": {
+      "createFailed": "Impossibile creare il workspace.",
+      "renameFailed": "Impossibile rinominare il workspace.",
+      "deleteFailed": "Impossibile eliminare il workspace.",
+      "deleted": "Eliminato “{{name}}”.",
+      "importReady": "Creato “{{name}}” e letti {{bytes}} byte della specifica.",
+      "importFailed": "Impossibile leggere la specifica."
+    }
+  },
+  "collection": {
+    "title": "Collezioni",
+    "newCollection": "Nuova collezione",
+    "searchLabel": "Cerca richieste",
+    "searchPlaceholder": "Cerca richieste",
+    "menu": {
+      "newRequest": "Nuova richiesta",
+      "newFolder": "Nuova cartella"
+    },
+    "defaults": {
+      "collection": "Nuova collezione",
+      "folder": "Nuova cartella",
+      "request": "Nuova richiesta"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "Nessun workspace aperto",
+        "description": "Apri un workspace per sfogliarne collezioni e richieste."
+      },
+      "noCollections": {
+        "title": "Ancora nessuna collezione",
+        "description": "Crea una collezione, poi aggiungi richieste al suo interno, oppure importa una specifica OpenAPI."
+      },
+      "noMatch": {
+        "title": "Nessuna corrispondenza",
+        "description": "Niente in questo workspace corrisponde a “{{query}}”."
+      }
+    },
+    "nameDialog": {
+      "newCollectionTitle": "Nuova collezione",
+      "newFolderTitle": "Nuova cartella",
+      "renameTitle": "Rinomina",
+      "newDescription": "Assegna un nome. Potrai rinominarla in seguito.",
+      "renameDescription": "Inserisci un nuovo nome per “{{name}}”.",
+      "nameLabel": "Nome",
+      "namePlaceholder": "Nome",
+      "cancel": "Annulla",
+      "confirm": "Conferma"
+    },
+    "delete": {
+      "title": "Elimina",
+      "nodeDescription": "Eliminare “{{name}}” e tutto il suo contenuto? L'operazione non può essere annullata.",
+      "requestDescription": "Eliminare “{{name}}”? L'operazione non può essere annullata.",
+      "cancel": "Annulla",
+      "confirm": "Elimina"
+    },
+    "toast": {
+      "deleted": "Eliminato “{{name}}”."
+    }
+  },
+  "request": {
+    "title": "Richiesta",
+    "empty": {
+      "title": "Nessuna richiesta selezionata",
+      "description": "Scegli una richiesta dall'albero per modificarla e inviarla."
+    },
+    "send": "Invia",
+    "sendShortcut": "Invia (Ctrl+Enter)",
+    "cancelTarget": "Annulla {{method}} · {{name}}",
+    "resolvedUrl": "Inviata a: {{url}}",
+    "urlMissing": "Variabili non definite: {{names}}",
+    "urlPlaceholder": "https://api.example.com/v1/users",
+    "variables": {
+      "hint": "Le variabili qui sostituiscono quelle dell'ambiente attivo; usale per i parametri di percorso come petId.",
+      "used": "Variabili usate da questa richiesta",
+      "none": "Questa richiesta non usa variabili.",
+      "source": {
+        "request": "richiesta",
+        "environment": "ambiente",
+        "undefined": "non definita"
+      },
+      "addUndefined": "Aggiungi {{name}} come variabile di richiesta"
+    },
+    "method": {
+      "label": "Metodo della richiesta",
+      "search": "Cerca metodi",
+      "custom": "Usa “{{value}}”",
+      "empty": "Nessun metodo corrispondente"
+    },
+    "save": {
+      "dirty": "Modifiche non salvate",
+      "saving": "Salvataggio…",
+      "failed": "Impossibile salvare il workspace."
+    },
+    "settings": {
+      "label": "Impostazioni della richiesta",
+      "timeout": "Timeout (ms)",
+      "timeoutPlaceholder": "30000",
+      "timeoutHint": "Lascia vuoto per usare il valore predefinito di 30 secondi.",
+      "followRedirects": "Segui i reindirizzamenti",
+      "followRedirectsHint": "Se disattivato, una risposta 3xx viene restituita così com'è.",
+      "reset": "Ripristina predefiniti"
+    },
+    "errors": {
+      "missingVariables": "Compila prima queste variabili: {{names}}"
+    },
+    "keyValue": {
+      "key": "Chiave",
+      "value": "Valore",
+      "add": "Aggiungi riga",
+      "rowLabel": "{{column}}, riga {{row}}",
+      "draftLabel": "Nuova riga, {{column}}",
+      "empty": "Ancora nessuna riga",
+      "enable": "Abilita {{name}}",
+      "remove": "Rimuovi {{name}}"
+    },
+    "body": {
+      "label": "Tipo di corpo",
+      "kind": {
+        "json": "JSON",
+        "form": "Form (urlencoded)",
+        "multipart": "Multipart",
+        "raw": "Raw"
+      },
+      "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
+      "rawPlaceholder": "Corpo della richiesta raw",
+      "contentType": "Tipo di contenuto",
+      "contentTypePlaceholder": "text/plain",
+      "keyPlaceholder": "Campo",
+      "valuePlaceholder": "Valore",
+      "addField": "Aggiungi campo",
+      "file": "Scegli file",
+      "fileHint": "Assegna prima un nome al campo",
+      "clearFile": "Rimuovi file"
+    },
+    "auth": {
+      "label": "Tipo di autenticazione",
+      "kind": {
+        "bearer": "Token Bearer",
+        "basic": "Autenticazione Basic",
+        "apiKey": "Chiave API"
+      },
+      "token": "Token",
+      "tokenPlaceholder": "Incolla token",
+      "username": "Nome utente",
+      "usernamePlaceholder": "Nome utente",
+      "password": "Password",
+      "passwordPlaceholder": "Password",
+      "apiKeyName": "Nome dell'intestazione",
+      "apiKeyNamePlaceholder": "X-API-Key",
+      "apiKeyValue": "Valore dell'intestazione",
+      "apiKeyValuePlaceholder": "Valore della chiave",
+      "apiKeyNote": "La chiave API viene inviata come intestazione della richiesta.",
+      "warning": "I valori inseriti qui vengono salvati in chiaro nel JSON della richiesta: non usarlo per workspace condivisi."
+    }
+  },
+  "response": {
+    "title": "Risposta",
+    "empty": {
+      "title": "Ancora nessuna risposta",
+      "description": "Invia la richiesta per vedere qui la risposta del server."
+    },
+    "sending": {
+      "title": "Invio della richiesta…",
+      "originTitle": "Invio di {{method}} · {{name}}…",
+      "cancelTarget": "Annulla {{method}} · {{name}}",
+      "description": "In attesa della risposta del server."
+    },
+    "cancelled": {
+      "title": "Richiesta annullata",
+      "description": "Nessuna risposta ricevuta perché la richiesta è stata annullata."
+    },
+    "error": {
+      "title": "Richiesta non riuscita",
+      "description": "Impossibile completare la richiesta."
+    },
+    "origin": {
+      "from": "Risposta da {{method}} · {{name}}",
+      "environment": "Ambiente: {{name}}",
+      "returnTo": "Torna a {{name}}",
+      "sendCurrent": "Invia richiesta corrente"
+    },
+    "status": {
+      "label": "Codice di stato",
+      "finalUrl": "URL finale",
+      "truncated": "Troncato",
+      "truncatedHint": "Il corpo della risposta ha superato il limite di dimensione ed è stato tagliato."
+    },
+    "tabs": {
+      "body": "Corpo",
+      "headers": "Intestazioni",
+      "raw": "Raw"
+    },
+    "copy": {
+      "body": "Copia corpo",
+      "bodyTruncated": "Copia corpo ricevuto (troncato)",
+      "failed": "Impossibile copiare negli appunti"
+    },
+    "body": {
+      "empty": "La risposta non ha corpo.",
+      "binary": {
+        "title": "Risposta binaria",
+        "description": "Il corpo è binario ({{contentType}}) e non può essere mostrato come testo. Dimensione: {{size}}.",
+        "unknown": "tipo sconosciuto"
+      }
+    },
+    "headers": {
+      "name": "Nome",
+      "value": "Valore",
+      "empty": "Nessuna intestazione di risposta."
+    }
+  },
+  "environment": {
+    "label": "Ambiente",
+    "baseUrl": "URL di base",
+    "baseUrlPlaceholder": "https://api.example.com",
+    "baseUrlHint": "Le richieste con un percorso relativo, come un /pets importato, vengono inviate a questo URL di base.",
+    "manage": "Gestisci ambienti",
+    "title": "Ambienti",
+    "description": "Le variabili risolvono i segnaposto nelle richieste prima dell'invio.",
+    "name": "Nome dell'ambiente",
+    "variables": "Variabili",
+    "usage": "Usato da {{count}} richieste",
+    "unused": "Non usato da nessuna richiesta",
+    "empty": "Ancora nessun ambiente",
+    "active": "Ambiente attivo",
+    "setActive": "Imposta come ambiente corrente",
+    "create": "Nuovo ambiente",
+    "newName": "Nuovo ambiente",
+    "delete": "Elimina ambiente",
+    "deleteHint": "Viene rimosso solo questo insieme di variabili; le sue richieste restano nel workspace."
+  },
+  "import": {
+    "title": "Importa OpenAPI",
+    "description": "Leggi una specifica OpenAPI 3.x o Swagger 2.0 da un file o un URL e trasformala in una collezione di richieste.",
+    "source": {
+      "file": "Da file",
+      "url": "Da URL"
+    },
+    "pathLabel": "File di specifica",
+    "pathPlaceholder": "Percorso di un file OpenAPI / Swagger",
+    "urlLabel": "URL della specifica",
+    "urlPlaceholder": "https://example.com/openapi.json",
+    "nameLabel": "Nome del workspace",
+    "namePlaceholder": "Nome del workspace",
+    "browse": "Sfoglia…",
+    "specFilter": "Specifica OpenAPI",
+    "defaultName": "Specifica importata",
+    "actions": {
+      "cancel": "Annulla",
+      "preview": "Anteprima",
+      "reading": "Lettura…",
+      "back": "Indietro",
+      "import": "Importa",
+      "importing": "Importazione…"
+    },
+    "preview": {
+      "untitled": "API importata",
+      "folders_one": "{{count}} cartella",
+      "folders_other": "{{count}} cartelle",
+      "requests_one": "{{count}} richiesta",
+      "requests_other": "{{count}} richieste",
+      "endpoints": "Endpoint inclusi",
+      "more_one": "+{{count}} in più",
+      "more_other": "+{{count}} in più",
+      "prefixLabel": "Prefisso del nome della collezione",
+      "prefixPlaceholder": "es. staging-",
+      "prefixHint": "Aggiunto all'inizio del nome della collezione importata.",
+      "baseUrlLabel": "URL di base",
+      "baseUrlPlaceholder": "https://api.example.com",
+      "baseUrlHint": "Salvato nell'ambiente Default del workspace. Lascialo vuoto per impostarlo in seguito.",
+      "useBaseUrlVariable": "Invia le richieste tramite la variabile dell'URL di base"
+    },
+    "warnings": {
+      "title_one": "{{count}} nota",
+      "title_other": "{{count}} note"
+    },
+    "toast": {
+      "imported": "Importate {{count}} richieste in “{{name}}”.",
+      "readFailed": "Impossibile leggere il file o l'URL della specifica.",
+      "parseFailed": "Impossibile analizzare la specifica. Verifica che sia un documento OpenAPI 3.x o Swagger 2.0 valido.",
+      "applyFailed": "Impossibile applicare l'importazione al workspace."
+    }
+  }
+}

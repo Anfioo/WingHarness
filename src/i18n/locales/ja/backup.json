@@ -1,0 +1,516 @@
+{
+  "title": "バックアップと復元",
+  "loading": "読み込み中…",
+  "tabs": {
+    "backup": "バックアップ",
+    "restore": "復元",
+    "project": "プロジェクト"
+  },
+  "common": {
+    "cancel": "キャンセル",
+    "back": "戻る",
+    "close": "閉じる",
+    "browse": "参照…",
+    "cancelTask": "タスクをキャンセル",
+    "restart": "再起動",
+    "restartNow": "今すぐ再起動",
+    "confirm": "確認",
+    "done": "完了",
+    "dismiss": "閉じる",
+    "busyClose": "バックアップタスクがまだ実行中です。ウィンドウを閉じる前にキャンセルしてください。",
+    "busyHint": "バックアップの実行中はタブを利用できません。",
+    "archivePath": "アーカイブ：{{path}}"
+  },
+  "steps": {
+    "completed": "完了"
+  },
+  "tier": {
+    "label": "バックアップレベル",
+    "light": "軽量",
+    "standard": "標準",
+    "full": "完全",
+    "lightHint": "設定と UI の環境設定のみ。",
+    "standardHint": "設定、メモ、メール、ダウンロード、ワークスペースデータ。パスワードと API キーは含まれません。",
+    "fullHint": "認証情報 Vault やその他の保存されたシークレットを含むすべて。二重確認が必要です。"
+  },
+  "sensitivity": {
+    "public": "公開",
+    "normal": "通常",
+    "private": "プライベート",
+    "secret": "シークレット"
+  },
+  "group": {
+    "core": "コア",
+    "content": "コンテンツ",
+    "workspace": "ワークスペース",
+    "dev": "開発",
+    "connection": "接続",
+    "platform": "プラットフォーム",
+    "ai": "AI",
+    "external": "外部"
+  },
+  "item": {
+    "core": {
+      "config": {
+        "title": "グローバル設定",
+        "note": "Codeg/CCS のカスタムパスとカスタムプロキシは復元時にリセットされます。標準レベルはプロキシの認証情報を除去します。"
+      },
+      "projects": {
+        "title": "最近のプロジェクト",
+        "note": "このマシンに存在しないプロジェクトパスは復元時に削除されます。"
+      },
+      "sidebar": {
+        "title": "サイドバーレイアウト",
+        "note": "カスタムアイコンと一緒に保持されます。"
+      },
+      "icons": {
+        "title": "カスタムアイコン",
+        "note": "サイドバーレイアウトと一緒に保持されます。"
+      },
+      "tray": {
+        "title": "トレイメニュー",
+        "note": "カスタマイズされたトレイメニューです。"
+      },
+      "plugins": {
+        "title": "プラグイン状態",
+        "note": "プラグイン ID とスイッチのみ。プラグインデータは別項目です。"
+      },
+      "uiSettings": {
+        "title": "UI 環境設定",
+        "note": "テーマ、言語、エディターの環境設定。復元後に一度適用されます。"
+      },
+      "preview": {
+        "title": "ファイルプレビュー環境設定",
+        "note": "プレビューと Space キーの環境設定。"
+      },
+      "systools": {
+        "title": "システムツール環境設定",
+        "note": "スキャン除外などの環境設定。"
+      },
+      "mdSettings": {
+        "title": "Markdown エディター設定",
+        "note": "エディターの環境設定のみ。ドキュメントは各自のフォルダーにあります。"
+      }
+    },
+    "content": {
+      "notes": {
+        "title": "メモ",
+        "note": "すべてのメモと添付ファイル。古いメモフォルダーは復元時に .whbak へ移動されます。"
+      },
+      "mailDb": {
+        "title": "メールデータベース",
+        "note": "アカウント、キャッシュされたメッセージ、送信トレイ。アカウントのパスワードは Vault にあり、ここには含まれません。"
+      },
+      "mailSettings": {
+        "title": "メール設定",
+        "note": "メールの環境設定。"
+      },
+      "moinDb": {
+        "title": "ダウンロードデータベース",
+        "note": "タスクと履歴。標準レベルではリクエストヘッダーがクリアされます。"
+      },
+      "moinSettings": {
+        "title": "ダウンロード設定",
+        "note": "aria2 RPC トークンは決してパックされません。"
+      },
+      "moinCategories": {
+        "title": "ダウンロードカテゴリ",
+        "note": "このマシンに存在しないフォルダーを持つカテゴリはクリアされます。"
+      },
+      "claudeHistory": {
+        "title": "Claude ワークフロー履歴",
+        "note": "ワークフローファミリーとそのフォーク。"
+      },
+      "mdRecent": {
+        "title": "最近開いたドキュメント",
+        "note": "存在しないファイルは復元時に除外されます。"
+      },
+      "mdSession": {
+        "title": "エディターセッション",
+        "note": "開いているタブとアクティブなドキュメント。"
+      }
+    },
+    "workspace": {
+      "db": {
+        "title": "データベースワークスペース",
+        "note": "データソース、保存済みクエリ、履歴、ウィンドウタブ。"
+      },
+      "git": {
+        "title": "Git ワークスペース",
+        "note": "リポジトリ、アカウント、下書き。トークンは Windows キーチェーンに残ります。"
+      },
+      "svn": {
+        "title": "SVN ワークスペース",
+        "note": "最近のコピー、スタッシュ、コミットの下書き。"
+      },
+      "api": {
+        "title": "API クライアントワークスペース",
+        "note": "コレクションとリクエスト履歴。標準レベルでは認証がクリアされます。"
+      }
+    },
+    "dev": {
+      "mise": {
+        "title": "mise の履歴とスキャンフォルダー",
+        "note": "ツールのバージョンとスキャン対象のフォルダー。"
+      },
+      "miseGlobal": {
+        "title": "グローバル mise 設定",
+        "note": "~/.config/mise/config.toml。トークンやプロキシ認証情報が含まれる場合があります。"
+      },
+      "scoopInventory": {
+        "title": "Scoop バケットとアプリ一覧",
+        "note": "復元レポートにバケットの再追加とアプリの再インストール用コマンドが示されます。"
+      },
+      "scoopPersist": {
+        "title": "Scoop アプリデータ",
+        "note": "persist フォルダー全体。サイズが大きく、Cookie やトークンを含む場合があります。"
+      },
+      "scoopPersistGlobal": {
+        "title": "Scoop アプリデータ（グローバル）",
+        "note": "グローバル persist フォルダー全体。"
+      },
+      "pluginsPersist": {
+        "title": "プラグインデータ",
+        "note": "Scoop persist 配下のプラグインフォルダー。API キーを含む場合があります。"
+      },
+      "scoopConfig": {
+        "title": "グローバル Scoop 設定",
+        "note": "~/.config/scoop/config.json。認証情報付きのプロキシを含む場合があります。"
+      }
+    },
+    "conn": {
+      "servers": {
+        "title": "サーバープロファイル",
+        "note": "SSH/SFTP プロファイル。パスワードとキーは Vault に残ります。"
+      },
+      "hostKeys": {
+        "title": "SSH ホストキー",
+        "note": "既知のホストフィンガープリント。"
+      },
+      "frp": {
+        "title": "FRP プロファイル",
+        "note": "トンネルプロファイル。トークンは Vault に残ります。ランタイムパスはクリアされます。"
+      }
+    },
+    "platform": {
+      "argus": {
+        "title": "タスクマネージャー設定",
+        "note": "復元後はバックグラウンド監視がオフで開始されます。"
+      },
+      "clash": {
+        "title": "Clash 設定",
+        "note": "コア設定とテスト。"
+      },
+      "clashProfiles": {
+        "title": "Clash プロファイルとサブスクリプション",
+        "note": "ノードの認証情報とサブスクリプショントークンを含む場合があります。"
+      },
+      "codeg": {
+        "title": "Codeg データ",
+        "note": "データベース、トークン、セッション。コピー中は Codeg サーバーが停止されます。"
+      }
+    },
+    "ai": {
+      "ccs": {
+        "title": "CC Switch ライブラリ",
+        "note": "平文の API キーを含みます。完全レベルのみに含まれます。"
+      },
+      "mcphub": {
+        "title": "MCP Hub 設定",
+        "note": "環境値とトークンを含みます。"
+      }
+    },
+    "vault": {
+      "file": {
+        "title": "認証情報 Vault",
+        "note": "暗号化された Vault ファイル。そのパスワードは別管理で、このアーカイブには決して含まれません。"
+      }
+    },
+    "project": {
+      "db": {
+        "title": "プロジェクトデータベースワークスペース",
+        "note": "プロジェクトの .wh/db ワークスペース：データソース、クエリ、履歴、ウィンドウタブ。"
+      }
+    }
+  },
+  "external": {
+    "system": {
+      "gitKeychain": {
+        "title": "Git 認証情報",
+        "detail": "Windows キーチェーンに保存されておりエクスポートできません。各 Git アカウントを再接続してください。"
+      },
+      "serverKeychain": {
+        "title": "サーバー認証情報（v1）",
+        "detail": "Windows キーチェーンに保存されておりエクスポートできません。Vault に再度入力してください。"
+      },
+      "argusService": {
+        "title": "タスクマネージャーサービス",
+        "detail": "タスクマネージャーページからオプションのサービスを再度インストールしてください。"
+      },
+      "argusStartup": {
+        "title": "タスクマネージャーのスタートアップ",
+        "detail": "復元されません。使用する場合は再有効化してください。"
+      },
+      "scoopLinks": {
+        "title": "Scoop のリンクと環境",
+        "detail": "Scoop ページが固定リンクと SCOOP 変数を再構築します。"
+      },
+      "scoopApps": {
+        "title": "Scoop アプリ",
+        "detail": "復元レポートのバケットとアプリ一覧を使って再インストールしてください。"
+      },
+      "clashSysProxy": {
+        "title": "システムプロキシ",
+        "detail": "Clash ページからシステムプロキシを再度適用してください。"
+      },
+      "miseTools": {
+        "title": "mise ツール",
+        "detail": "復元後に「mise install」と「mise reshim」を実行してください。"
+      },
+      "ccsProjection": {
+        "title": "CLI 設定のプロジェクション",
+        "detail": "CC Switch でアクティブなプロバイダーを再度切り替えてください。"
+      },
+      "browserExtension": {
+        "title": "ブラウザー拡張機能のペアリング",
+        "detail": "拡張機能をアプリと再度ペアリングしてください。"
+      },
+      "codegServer": {
+        "title": "Codeg サーバー",
+        "detail": "Codeg のページからサーバーをダウンロードまたは再インストールしてください。"
+      },
+      "frpRuntime": {
+        "title": "FRP ランタイム",
+        "detail": "frpc を再度ダウンロードしてください。トンネルプロファイルは復元されます。"
+      },
+      "vaultUnlock": {
+        "title": "Vault のロック解除",
+        "detail": "パスワードで Vault をロック解除してください。キーはアーカイブに含まれません。"
+      },
+      "dataDirPointer": {
+        "title": "データディレクトリポインター",
+        "detail": "次回起動時に自動的に再構築されます。"
+      },
+      "windowState": {
+        "title": "ウィンドウの形状",
+        "detail": "復元されません。ウィンドウは既定のサイズで再度開きます。"
+      },
+      "sshKeys": {
+        "title": "SSH 秘密鍵",
+        "detail": "含まれません。必要ならご自身でコピーしてください。"
+      },
+      "webviewProfile": {
+        "title": "WebView プロファイル",
+        "detail": "復元されません。キャッシュは必要に応じて再構築されます。"
+      },
+      "machineState": {
+        "title": "マシン設定",
+        "detail": "レジストリ、サービス、スケジュールタスクは変更されません。"
+      },
+      "claudeSessions": {
+        "title": "Claude セッション",
+        "detail": "設計上含まれません。CLI 独自のエクスポートを使用してください。"
+      },
+      "mcphubTokens": {
+        "title": "MCP Hub トークン",
+        "detail": "決してパックされません。接続済みサービスを再認証してください。"
+      },
+      "logs": {
+        "title": "ログ",
+        "detail": "復元されません。旧マシンに属します。"
+      },
+      "runtimeCaches": {
+        "title": "ランタイムとキャッシュ",
+        "detail": "必要に応じて各機能が再度ダウンロードします。"
+      }
+    },
+    "dev": {
+      "scoopInventory": {
+        "title": "Scoop バケットとアプリ一覧",
+        "detail": "復元後、Scoop でこれらのバケットとアプリを再インストールしてください。"
+      }
+    }
+  },
+  "plan": {
+    "title": "バックアップ対象",
+    "size": "サイズ",
+    "files": "ファイル",
+    "scanning": "スキャン中…",
+    "empty": "バックアップするものがありません。",
+    "selected": "{{count}} 件選択中",
+    "warning": "警告"
+  },
+  "warning": {
+    "scoopPersistReplacesPlugins": "Scoop アプリのデータはプラグインデータを含む persist フォルダー全体を置き換えます。プラグインデータも選択してください。さもないとそのファイルは .whbak コピーにのみ残ります。",
+    "too-many-files": "項目に含まれるファイル数がバックアップの上限を超えています。",
+    "file-too-large": "ファイルがバックアップの上限を超えています。",
+    "item-missing": "このデータはこのマシン上に見つかりませんでした。",
+    "scan-failed": "フォルダーを読み取れませんでした。内容の一部が欠けている可能性があります。",
+    "scoop-not-installed": "Scoop がインストールされていないため、この項目はスキップされます。",
+    "data-dir-differs": "アーカイブは別のデータディレクトリで作成されました。項目は現在のディレクトリに復元されます。",
+    "scoop-unavailable": "Scoop がインストールされていないため、この項目はスキップされます。",
+    "scoop-global-unavailable": "Scoop のグローバルルートが利用できないため、この項目はスキップされます。",
+    "target-unavailable": "対象の場所が利用できないため、この項目はスキップされます。",
+    "space-unknown": "空きディスク容量を確認できませんでした。"
+  },
+  "password": {
+    "label": "バックアップパスワード（12 文字以上）",
+    "confirm": "パスワードを確認",
+    "mismatch": "パスワードが一致しません。",
+    "tooShort": "12 文字以上を使用してください。",
+    "show": "表示",
+    "hide": "隠す",
+    "deriving": "キーを導出中…"
+  },
+  "create": {
+    "output": "保存先",
+    "choose": "ファイルを選択",
+    "outputRequired": "開始する前に保存先を選択してください。",
+    "start": "バックアップを作成",
+    "progress": "進捗",
+    "cancel": "キャンセル",
+    "cancelling": "キャンセル中…",
+    "done": "バックアップを作成しました。"
+  },
+  "confirm": {
+    "title": "保存された認証情報を含めますか？",
+    "body": "このアーカイブには認証情報ボルトやその他の保存されたシークレットが含まれます。アーカイブとパスワードを持つ誰でも読み取ることができます。",
+    "acknowledge": "このアーカイブに保存された認証情報が含まれること、およびパスワードを失うと復元できないことを理解しました。",
+    "typeInclude": "確認のため INCLUDE と入力してください",
+    "missing": "チェックボックスにチェックを入れ、INCLUDE と入力してください。",
+    "action": "機密項目を含めてバックアップ"
+  },
+  "history": {
+    "title": "最近のバックアップ",
+    "empty": "バックアップはまだありません。",
+    "loadFailed": "バックアップ履歴を読み込めませんでした。",
+    "retry": "再試行",
+    "tier": "レベル",
+    "verify": "検証",
+    "restore": "復元",
+    "forget": "記録を削除",
+    "confirmForget": "この項目を一覧から削除しますか？アーカイブファイルは削除されません。"
+  },
+  "verify": {
+    "title": "バックアップを検証",
+    "headerOnly": "パスワードなしでヘッダーを読む",
+    "decrypt": "パスワードで検証",
+    "summary": "アーカイブ",
+    "items": "項目",
+    "files": "ファイル",
+    "bytes": "サイズ",
+    "created": "作成日時",
+    "version": "アプリバージョン",
+    "identifier": "アプリ識別子",
+    "ok": "アーカイブは有効です。"
+  },
+  "restore": {
+    "title": "復元",
+    "pickPackage": "バックアップファイルを選択",
+    "schedule": "再起動後に復元",
+    "scheduleAction": "復元を予約",
+    "scheduled": "復元はアプリの再起動後に実行されます。",
+    "restartRequired": "復元するにはアプリを再起動してください。",
+    "noPending": "予約された復元はありません。",
+    "cancelRestore": "復元をキャンセル",
+    "cancelScheduled": "予約をキャンセル",
+    "cancelRestoreAction": "予約をキャンセルして再起動",
+    "confirmCancel": "予約された復元をキャンセルして通常どおり再起動しますか？",
+    "selectedSummary": "復元する項目: {{items}}"
+  },
+  "preflight": {
+    "title": "復元プレビュー",
+    "create": "作成",
+    "replace": "置換",
+    "skip": "スキップ",
+    "conflict": "既存データ",
+    "conflictCount": "既存データ ({{count}})",
+    "moreConflicts": "あと {{count}} 件表示",
+    "required": "必要",
+    "spaceRequired": "必要な容量",
+    "spaceFree": "空き容量",
+    "noSpace": "対象ドライブの空き容量が不足しています。",
+    "warning": "警告",
+    "nothingSelected": "復元可能な項目が選択されていないため、確認する内容はありません。"
+  },
+  "apply": {
+    "confirm": "選択したデータを置き換えますか？",
+    "action": "選択したデータを置き換える",
+    "replaceNote": "既存のファイルとフォルダーは .whbak-<timestamp> に名前変更されます。アーカイブがそれらを置き換えます。",
+    "applying": "復元中…",
+    "cancelling": "キャンセル中…"
+  },
+  "report": {
+    "applied": "復元済み",
+    "skipped": "スキップ",
+    "backups": "以前のデータ (.whbak)",
+    "external": "次に行うこと",
+    "restart": "アプリを再起動"
+  },
+  "cleanup": {
+    "title": "クリーンアップ",
+    "preRestore": ".whbak コピー",
+    "tmp": "一時ファイル",
+    "history": "履歴",
+    "all": "すべて",
+    "confirm": "選択したファイルを削除しますか？この操作は元に戻せません。",
+    "preRestoreAction": ".whbak コピーを削除",
+    "tmpAction": "一時ファイルを削除",
+    "historyAction": "履歴記録を削除",
+    "allAction": "一覧のすべての項目を削除",
+    "preRestoreHint": "最後の復元レポートに記載された .whbak コピーのみ削除します。バックアップアーカイブには一切触れません。",
+    "done": "クリーンアップが完了しました。",
+    "deleted": "クリーンアップが完了しました。{{count}} 件を削除しました。",
+    "failedCount": "{{count}} 件を削除できませんでした。"
+  },
+  "project": {
+    "title": "プロジェクトデータベースワークスペース",
+    "root": "プロジェクトフォルダー",
+    "choose": "フォルダーを選択",
+    "empty": "プロジェクトが選択されていません。",
+    "onlyWorkspace": "バックアップされるのはプロジェクトの .wh/db ワークスペースのみで、ソースファイルは含まれません。",
+    "noWorkspace": "このプロジェクトにはまだ .wh/db ワークスペースがありません。",
+    "vaultNote": "データベースのパスワードはデータディレクトリに保存され、プロジェクトバックアップには含まれません。"
+  },
+  "status": {
+    "done": "完了",
+    "failed": "失敗",
+    "cancelled": "キャンセル",
+    "phase": {
+      "idle": "待機中",
+      "plan": "計画中",
+      "prepare": "準備中",
+      "collect": "ファイルを収集中",
+      "write": "アーカイブを書き込み中",
+      "finalize": "完了処理中",
+      "read": "アーカイブを読み込み中",
+      "preflight": "確認中",
+      "apply": "復元中",
+      "rewrite": "パスを調整中",
+      "report": "レポートを作成中",
+      "cleanup": "クリーンアップ中"
+    }
+  },
+  "error": {
+    "not-found": "アーカイブまたは対象フォルダーが見つかりませんでした。",
+    "invalid-input": "リクエストが欠落しているか、値が無効です。",
+    "already-running": "別のバックアップタスクが既に実行中です。",
+    "weak-password": "12 文字以上のパスワードを使用してください。",
+    "confirmation-required": "アーカイブに保存された認証情報が含まれることを確認してください。",
+    "wrong-password": "パスワードが正しくないか、アーカイブが破損しています。",
+    "corrupt": "アーカイブが破損しているか不完全です。",
+    "unsupported-version": "アーカイブはアプリの新しいバージョンで作成されました。",
+    "identifier-mismatch": "アーカイブは別のアプリビルドのものです。",
+    "app-too-new": "アーカイブは新しいアプリバージョンで作成されました。",
+    "too-large": "バックアップがサイズまたはファイル数の上限を超えています。",
+    "unsafe-path": "アーカイブに安全でないパスが含まれています。",
+    "no-space": "対象ドライブの空き容量が不足しています。",
+    "credential-in-standard": "この標準バックアップには認証情報が含まれています。代わりに完全レベルを使用してください。",
+    "unsafe-sqlite-sidecar": "アーカイブに復元してはならない SQLite ジャーナルファイルが含まれています。",
+    "busy": "データベースが使用中です。使用しているものを閉じて再試行してください。",
+    "cancelled": "タスクがキャンセルされました。",
+    "not-implemented": "このバックアップ機能はまだ利用できません。",
+    "io": "ファイル操作に失敗しました。",
+    "internal": "予期しないエラーが発生しました。"
+  }
+}

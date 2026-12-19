@@ -1,0 +1,411 @@
+{
+  "common": {
+    "actions": {
+      "create": "Create",
+      "rename": "Rename",
+      "delete": "Delete",
+      "save": "Save",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "search": "Search",
+      "refresh": "Refresh",
+      "close": "Close",
+      "retry": "Retry",
+      "copy": "Copy",
+      "copied": "Copied",
+      "loading": "Loading…",
+      "empty": "Nothing here yet",
+      "error": "Error",
+      "warning": "Warning"
+    },
+    "labels": {
+      "request": "Request",
+      "response": "Response",
+      "collection": "Collection",
+      "folder": "Folder",
+      "workspace": "Workspace",
+      "method": "Method",
+      "url": "URL",
+      "headers": "Headers",
+      "params": "Params",
+      "body": "Body",
+      "auth": "Auth",
+      "variables": "Variables",
+      "none": "None"
+    },
+    "validation": {
+      "methodRequired": "Enter a request method",
+      "urlRequired": "Enter a URL",
+      "urlInvalid": "Enter a valid http(s) URL",
+      "urlUnresolved": "The URL still has unresolved variables",
+      "urlNeedsBase": "Enter a full URL, or set a base URL first",
+      "baseUrlInvalid": "The base URL must be a valid http(s) address"
+    }
+  },
+  "welcome": {
+    "header": {
+      "brand": "API Client",
+      "tagline": "Import a spec, send requests, read the response."
+    },
+    "window": {
+      "title": "API Client",
+      "loading": "Opening workspace…"
+    },
+    "openFailed": {
+      "title": "Could not open the workspace",
+      "description": "The workspace may have been deleted or moved. Go back to the list and pick another one.",
+      "home": "Open workspace list"
+    },
+    "list": {
+      "title": "Workspaces",
+      "loading": "Loading workspaces…",
+      "loadFailed": "Could not load workspaces",
+      "refreshFailed": "Could not refresh the workspace list.",
+      "searchLabel": "Search workspaces",
+      "searchPlaceholder": "Search workspaces",
+      "clearSearch": "Clear search",
+      "noMatch": "No workspaces match “{{query}}”."
+    },
+    "actions": {
+      "create": "New workspace",
+      "import": "Import OpenAPI"
+    },
+    "empty": {
+      "title": "No workspaces yet",
+      "description": "Import an OpenAPI / Swagger spec to get a collection of requests, or start from an empty workspace and add requests yourself."
+    },
+    "card": {
+      "requests_one": "{{count}} request",
+      "requests_other": "{{count}} requests",
+      "alreadyOpen": "Open",
+      "menuAria": "Actions for {{name}}",
+      "open": "Open in new window",
+      "rename": "Rename",
+      "remove": "Delete"
+    },
+    "delete": {
+      "title": "Delete workspace",
+      "description": "Delete “{{name}}” and everything in it? This cannot be undone.",
+      "confirm": "Delete"
+    },
+    "nameDialog": {
+      "createTitle": "New workspace",
+      "renameTitle": "Rename workspace",
+      "createDescription": "Give the workspace a name. You can add collections and requests after it opens.",
+      "renameDescription": "Enter a new name for this workspace.",
+      "nameLabel": "Name",
+      "namePlaceholder": "Workspace name",
+      "cancel": "Cancel",
+      "confirm": "Confirm"
+    },
+    "import": {
+      "title": "Import OpenAPI",
+      "description": "Read an OpenAPI / Swagger spec from a file or URL and create a workspace for it.",
+      "sourceFile": "From file",
+      "sourceUrl": "From URL",
+      "pathLabel": "Spec file",
+      "pathPlaceholder": "Path to an OpenAPI / Swagger file",
+      "urlLabel": "Spec URL",
+      "urlPlaceholder": "https://example.com/openapi.json",
+      "nameLabel": "Workspace name",
+      "namePlaceholder": "Workspace name",
+      "browse": "Browse…",
+      "cancel": "Cancel",
+      "confirm": "Import",
+      "confirming": "Reading…",
+      "specFilter": "OpenAPI spec",
+      "defaultName": "Imported spec"
+    },
+    "guidance": {
+      "title": "Nothing open yet",
+      "description": "A workspace holds your collections and requests. Open the workspace list to create one, then fill it in.",
+      "importTitle": "Import a spec",
+      "importHint": "Start from an OpenAPI / Swagger document.",
+      "requestTitle": "Add a request",
+      "requestHint": "Build a request by hand inside a collection.",
+      "openList": "Open workspace list"
+    },
+    "toast": {
+      "createFailed": "Could not create the workspace.",
+      "renameFailed": "Could not rename the workspace.",
+      "deleteFailed": "Could not delete the workspace.",
+      "deleted": "Deleted “{{name}}”.",
+      "importReady": "Created “{{name}}” and read {{bytes}} bytes of spec.",
+      "importFailed": "Could not read the spec."
+    }
+  },
+  "collection": {
+    "title": "Collections",
+    "newCollection": "New collection",
+    "searchLabel": "Search requests",
+    "searchPlaceholder": "Search requests",
+    "menu": {
+      "newRequest": "New request",
+      "newFolder": "New folder"
+    },
+    "defaults": {
+      "collection": "New Collection",
+      "folder": "New Folder",
+      "request": "New Request"
+    },
+    "empty": {
+      "noWorkspace": {
+        "title": "No workspace open",
+        "description": "Open a workspace to browse its collections and requests."
+      },
+      "noCollections": {
+        "title": "No collections yet",
+        "description": "Create a collection, then add requests to it, or import an OpenAPI spec."
+      },
+      "noMatch": {
+        "title": "No matches",
+        "description": "Nothing in this workspace matches “{{query}}”."
+      }
+    },
+    "nameDialog": {
+      "newCollectionTitle": "New collection",
+      "newFolderTitle": "New folder",
+      "renameTitle": "Rename",
+      "newDescription": "Give it a name. You can rename it later.",
+      "renameDescription": "Enter a new name for “{{name}}”.",
+      "nameLabel": "Name",
+      "namePlaceholder": "Name",
+      "cancel": "Cancel",
+      "confirm": "Confirm"
+    },
+    "delete": {
+      "title": "Delete",
+      "nodeDescription": "Delete “{{name}}” and everything inside it? This cannot be undone.",
+      "requestDescription": "Delete “{{name}}”? This cannot be undone.",
+      "cancel": "Cancel",
+      "confirm": "Delete"
+    },
+    "toast": {
+      "deleted": "Deleted “{{name}}”."
+    }
+  },
+  "request": {
+    "title": "Request",
+    "empty": {
+      "title": "No request selected",
+      "description": "Pick a request from the tree to edit and send it."
+    },
+    "send": "Send",
+    "sendShortcut": "Send (Ctrl+Enter)",
+    "cancelTarget": "Cancel {{method}} · {{name}}",
+    "resolvedUrl": "Sends to: {{url}}",
+    "urlMissing": "Undefined variables: {{names}}",
+    "urlPlaceholder": "https://api.example.com/v1/users",
+    "variables": {
+      "hint": "Variables here override the active environment's; use them for path parameters such as petId.",
+      "used": "Variables used by this request",
+      "none": "This request uses no variables.",
+      "source": {
+        "request": "request",
+        "environment": "environment",
+        "undefined": "undefined"
+      },
+      "addUndefined": "Add {{name}} as a request variable"
+    },
+    "method": {
+      "label": "Request method",
+      "search": "Search methods",
+      "custom": "Use “{{value}}”",
+      "empty": "No matching method"
+    },
+    "save": {
+      "dirty": "Unsaved changes",
+      "saving": "Saving…",
+      "failed": "Could not save the workspace."
+    },
+    "settings": {
+      "label": "Request settings",
+      "timeout": "Timeout (ms)",
+      "timeoutPlaceholder": "30000",
+      "timeoutHint": "Leave empty to use the default of 30 seconds.",
+      "followRedirects": "Follow redirects",
+      "followRedirectsHint": "When off, a 3xx response is returned as-is.",
+      "reset": "Reset to defaults"
+    },
+    "errors": {
+      "missingVariables": "Fill in these variables first: {{names}}"
+    },
+    "keyValue": {
+      "key": "Key",
+      "value": "Value",
+      "add": "Add row",
+      "rowLabel": "{{column}}, row {{row}}",
+      "draftLabel": "New row, {{column}}",
+      "empty": "No rows yet",
+      "enable": "Enable {{name}}",
+      "remove": "Remove {{name}}"
+    },
+    "body": {
+      "label": "Body type",
+      "kind": {
+        "json": "JSON",
+        "form": "Form (urlencoded)",
+        "multipart": "Multipart",
+        "raw": "Raw"
+      },
+      "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
+      "rawPlaceholder": "Raw request body",
+      "contentType": "Content type",
+      "contentTypePlaceholder": "text/plain",
+      "keyPlaceholder": "Field",
+      "valuePlaceholder": "Value",
+      "addField": "Add field",
+      "file": "Choose file",
+      "fileHint": "Name the field first",
+      "clearFile": "Clear file"
+    },
+    "auth": {
+      "label": "Auth type",
+      "kind": {
+        "bearer": "Bearer token",
+        "basic": "Basic auth",
+        "apiKey": "API key"
+      },
+      "token": "Token",
+      "tokenPlaceholder": "Paste token",
+      "username": "Username",
+      "usernamePlaceholder": "Username",
+      "password": "Password",
+      "passwordPlaceholder": "Password",
+      "apiKeyName": "Header name",
+      "apiKeyNamePlaceholder": "X-API-Key",
+      "apiKeyValue": "Header value",
+      "apiKeyValuePlaceholder": "Key value",
+      "apiKeyNote": "The API key is sent as a request header.",
+      "warning": "Values entered here are stored in plain text inside the request JSON — do not use this for shared workspaces."
+    }
+  },
+  "response": {
+    "title": "Response",
+    "empty": {
+      "title": "No response yet",
+      "description": "Send the request to see the server's response here."
+    },
+    "sending": {
+      "title": "Sending request…",
+      "originTitle": "Sending {{method}} · {{name}}…",
+      "cancelTarget": "Cancel {{method}} · {{name}}",
+      "description": "Waiting for the server to respond."
+    },
+    "cancelled": {
+      "title": "Request cancelled",
+      "description": "No response was received because the request was cancelled."
+    },
+    "error": {
+      "title": "Request failed",
+      "description": "The request could not be completed."
+    },
+    "origin": {
+      "from": "Response from {{method}} · {{name}}",
+      "environment": "Environment: {{name}}",
+      "returnTo": "Return to {{name}}",
+      "sendCurrent": "Send current request"
+    },
+    "status": {
+      "label": "Status code",
+      "finalUrl": "Final URL",
+      "truncated": "Truncated",
+      "truncatedHint": "The response body exceeded the size limit and was cut off."
+    },
+    "tabs": {
+      "body": "Body",
+      "headers": "Headers",
+      "raw": "Raw"
+    },
+    "copy": {
+      "body": "Copy body",
+      "bodyTruncated": "Copy received body (truncated)",
+      "failed": "Could not copy to clipboard"
+    },
+    "body": {
+      "empty": "The response has no body.",
+      "binary": {
+        "title": "Binary response",
+        "description": "The body is binary ({{contentType}}) and cannot be displayed as text. Size: {{size}}.",
+        "unknown": "unknown type"
+      }
+    },
+    "headers": {
+      "name": "Name",
+      "value": "Value",
+      "empty": "No response headers."
+    }
+  },
+  "environment": {
+    "label": "Environment",
+    "baseUrl": "Base URL",
+    "baseUrlPlaceholder": "https://api.example.com",
+    "baseUrlHint": "Requests with a relative path, such as an imported /pets, are sent against this base URL.",
+    "manage": "Manage environments",
+    "title": "Environments",
+    "description": "Variables resolve the placeholders in requests before they are sent.",
+    "name": "Environment name",
+    "variables": "Variables",
+    "usage": "Used by {{count}} requests",
+    "unused": "Not used by any request",
+    "empty": "No environments yet",
+    "active": "Active environment",
+    "setActive": "Set as current environment",
+    "create": "New environment",
+    "newName": "New environment",
+    "delete": "Delete environment",
+    "deleteHint": "Only this variable set is removed; its requests stay in the workspace."
+  },
+  "import": {
+    "title": "Import OpenAPI",
+    "description": "Read an OpenAPI 3.x or Swagger 2.0 spec from a file or URL and turn it into a collection of requests.",
+    "source": {
+      "file": "From file",
+      "url": "From URL"
+    },
+    "pathLabel": "Spec file",
+    "pathPlaceholder": "Path to an OpenAPI / Swagger file",
+    "urlLabel": "Spec URL",
+    "urlPlaceholder": "https://example.com/openapi.json",
+    "nameLabel": "Workspace name",
+    "namePlaceholder": "Workspace name",
+    "browse": "Browse…",
+    "specFilter": "OpenAPI spec",
+    "defaultName": "Imported spec",
+    "actions": {
+      "cancel": "Cancel",
+      "preview": "Preview",
+      "reading": "Reading…",
+      "back": "Back",
+      "import": "Import",
+      "importing": "Importing…"
+    },
+    "preview": {
+      "untitled": "Imported API",
+      "folders_one": "{{count}} folder",
+      "folders_other": "{{count}} folders",
+      "requests_one": "{{count}} request",
+      "requests_other": "{{count}} requests",
+      "endpoints": "Included endpoints",
+      "more_one": "+{{count}} more",
+      "more_other": "+{{count}} more",
+      "prefixLabel": "Collection name prefix",
+      "prefixPlaceholder": "e.g. staging-",
+      "prefixHint": "Prepended to the imported collection's name.",
+      "baseUrlLabel": "Base URL",
+      "baseUrlPlaceholder": "https://api.example.com",
+      "baseUrlHint": "Saved to the workspace's Default environment. Leave it empty to set it later.",
+      "useBaseUrlVariable": "Send requests through the base URL variable"
+    },
+    "warnings": {
+      "title_one": "{{count}} note",
+      "title_other": "{{count}} notes"
+    },
+    "toast": {
+      "imported": "Imported {{count}} requests into “{{name}}”.",
+      "readFailed": "Could not read the spec file or URL.",
+      "parseFailed": "Could not parse the spec. Check that it is a valid OpenAPI 3.x or Swagger 2.0 document.",
+      "applyFailed": "Could not apply the import to the workspace."
+    }
+  }
+}

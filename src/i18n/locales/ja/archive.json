@@ -1,0 +1,161 @@
+{
+  "tool": {
+    "ready": "7-Zip の準備ができています",
+    "missing": "7-Zip が見つかりません",
+    "version": "バージョン {{version}}",
+    "path": "パス",
+    "installGuide": "7-zip.org から 7-Zip をインストールしてから、再度検出してください。",
+    "source": {
+      "configured": "設定から",
+      "path": "PATH で検出",
+      "registry": "レジストリで検出",
+      "common": "一般的なインストールフォルダーで検出"
+    }
+  },
+  "tasks": {
+    "listTitle": "タスク",
+    "empty": {
+      "title": "アーカイブタスクはありません",
+      "description": "ここにアーカイブをドロップするか、「ファイルを追加」/「フォルダーを追加」を使用してください。ここにドロップされたアーカイブは展開キューに追加されます。"
+    },
+    "addFiles": "ファイルを追加",
+    "addFolder": "フォルダーを追加",
+    "startSelected": "選択項目を開始",
+    "startAll": "すべて開始 ({{count}})",
+    "startSelectedRunning": "選択したタスクは既に実行中です。",
+    "startSelectedFinished": "選択したタスクは既に終了しています。",
+    "startSelectedNeedsPassword": "先に選択したタスクのパスワードを入力してください。",
+    "startNothing": "開始できる待機中のタスクはありません。",
+    "loadingReason": "タスクキューが読み込まれるまで待ってください。",
+    "cancel": "キャンセル",
+    "remove": "削除",
+    "retry": "再試行",
+    "selectTask": "{{name}} を選択",
+    "openDestination": "保存先を開く",
+    "openDestinationFailed": "保存先フォルダーを開けませんでした。手動で開くには上のパスをコピーしてください。",
+    "changeDestination": "保存先を変更",
+    "destination": "保存先",
+    "needsPassword": "このアーカイブは暗号化されています。続行するにはパスワードを入力してください。",
+    "password": "パスワード",
+    "unlock": "ロック解除",
+    "viewLogs": "ログを表示",
+    "cancelRunning": "実行中をキャンセル ({{count}})",
+    "clearFinished": "終了した記録をクリア",
+    "status": {
+      "pending": "待機中",
+      "running": "実行中",
+      "succeeded": "成功",
+      "failed": "失敗",
+      "cancelled": "キャンセル済み"
+    },
+    "kind": {
+      "extract": "展開",
+      "compress": "圧縮"
+    },
+    "progress": "{{value}}%",
+    "progressLabel": "{{name}} の進捗",
+    "progressValue": "{{status}}、{{value}}%",
+    "depth": "ネストレベル {{depth}}",
+    "confirmRemove": "このタスクをキューから削除しますか？ファイルには手を加えません。",
+    "confirmClear": "成功 {{succeeded}} 件、失敗 {{failed}} 件、キャンセル {{cancelled}} 件の記録をキューから削除しますか？ディスク上のファイルには手を加えません。"
+  },
+  "compress": {
+    "title": "圧縮",
+    "format": "形式",
+    "formatHint": "GZ、BZ2、XZ は 1 つの元データを受け付け、7Z、ZIP、TAR は複数を受け付けます。",
+    "streamSingle": "シングルストリーム形式は 1 つの元データのみ受け付けます。余分な元データを削除するか、別の形式を選択してください。",
+    "level": "レベル",
+    "threads": "スレッド数",
+    "password": "パスワード",
+    "passwordHint": "任意。暗号化は 7Z と ZIP のみ対応しています。",
+    "confirmPassword": "パスワードの確認",
+    "passwordMismatch": "パスワードが一致しません。",
+    "threadsHint": "空のままにすると CPU コアごとに 1 スレッドを使用します。",
+    "output": "出力",
+    "outputHint": "期待される拡張子: {{suffix}}",
+    "outputExpected": "出力名は {{suffix}} で終わる必要があります。",
+    "outputCompound": "単一のアーカイブ拡張子を使用してください。出力名は {{suffixes}} で終えることはできません。",
+    "submit": "圧縮",
+    "submitting": "キューに追加中…",
+    "addFiles": "ファイルを追加",
+    "addFolder": "フォルダーを追加",
+    "noSources": "先にファイルまたはフォルダーを追加してください。",
+    "removeSource": "{{name}} を削除",
+    "formats": {
+      "7z": "7Z",
+      "zip": "ZIP",
+      "tar": "TAR",
+      "gzip": "GZ",
+      "bzip2": "BZ2",
+      "xz": "XZ"
+    }
+  },
+  "console": {
+    "title": "コンソール",
+    "empty": "タスクが開始されるとログがここに表示されます。",
+    "loading": "ログを読み込み中…",
+    "cleared": "表示をクリアしました。新しい出力はここに表示されます。",
+    "clear": "表示をクリア",
+    "follow": "出力を追従",
+    "levels": {
+      "info": "INFO",
+      "success": "OK",
+      "error": "ERR"
+    }
+  },
+  "drop": {
+    "title": "ドロップしてファイルを追加",
+    "extract": "{{count}} 個のアーカイブが展開キューに追加されます",
+    "compress": "{{count}} 個の項目で圧縮フォームが開きます",
+    "mixed": "{{archives}} 個のアーカイブが展開キューに追加され、{{others}} 個の項目で圧縮フォームが開きます",
+    "hint": "アーカイブは展開キューに追加され、その他のファイルは圧縮フォームを開きます。",
+    "busy": "タスクが実行中です。ファイルを追加する前に完了を待ってください。",
+    "busyHint": "タスクの実行中は何も追加されません。"
+  },
+  "settings": {
+    "title": "アーカイブ設定",
+    "toolPath": "7-Zip のパス",
+    "toolPathPending": "まだ適用されていません。このパスを使用するには保存してください。",
+    "browse": "参照",
+    "autoDetect": "自動検出",
+    "doubleClickMode": "ダブルクリック時の動作",
+    "modes": {
+      "extractSibling": "同じ階層のフォルダーに展開",
+      "extractTo": "選択したフォルダーに展開",
+      "enqueue": "キューに追加のみ"
+    },
+    "extractToDirectory": "既定の展開先",
+    "extractToDirectoryHint": "アーカイブをダブルクリックしたときに事前入力されます。毎回変更可能で、最後の選択が記憶されます。",
+    "nested": "ネストされたアーカイブを展開",
+    "flatten": "単一のサブフォルダーを平坦化",
+    "concurrency": "同時実行タスク数",
+    "compressionLevel": "既定の圧縮レベル",
+    "integration": "エクスプローラー統合",
+    "integrationHint": "従来のコンテキストメニュー項目と「プログラムから開く」項目を追加します。オフにすると削除されます。",
+    "associate": "アーカイブファイルに関連付け",
+    "saved": "設定を保存しました。",
+    "save": "保存",
+    "saving": "保存中…",
+    "saveAndReprobe": "すべて保存して再検出",
+    "reprobing": "保存して検出中…",
+    "openDefaultApps": "既定のアプリを開く"
+  },
+  "errors": {
+    "tool-missing": "7-Zip が見つかりません。インストールしてから、設定で再度検出してください。",
+    "tool-unavailable": "検出された 7-Zip は実行できないか、バージョン 18 より古いです。",
+    "invalid-input": "要求が無効として拒否されました。",
+    "not-found": "タスクまたはファイルはもう存在しません。",
+    "busy": "タスクは既に実行中です。",
+    "password-required": "このアーカイブは暗号化されています。パスワードを入力してください。",
+    "wrong-password": "パスワードが正しくありません。",
+    "cancelled": "タスクがキャンセルされました。",
+    "io": "ファイルまたはレジストリの操作に失敗しました。",
+    "internal": "アーカイブエンジンで問題が発生しました。"
+  },
+  "toast": {
+    "added": "{{count}} 件のタスクを追加しました。",
+    "integrationOn": "エクスプローラー統合がオンになりました。",
+    "integrationOff": "エクスプローラー統合がオフになりました。",
+    "associated": "アーカイブ形式が WingHarness に関連付けられました。"
+  }
+}

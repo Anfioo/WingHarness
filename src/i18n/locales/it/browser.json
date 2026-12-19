@@ -1,0 +1,123 @@
+{
+  "title": "Browser",
+  "common": {
+    "retry": "Riprova",
+    "loading": "Caricamento…"
+  },
+  "subtitle": "Naviga qualsiasi indirizzo e avvia app locali.",
+  "views": {
+    "web": "Web",
+    "apps": "App"
+  },
+  "tabs": {
+    "new": "Nuova scheda",
+    "closeNamed": "Chiudi {{title}}",
+    "untitled": "Nuova scheda"
+  },
+  "address": {
+    "label": "Indirizzo",
+    "placeholder": "Inserisci un indirizzo",
+    "back": "Indietro",
+    "forward": "Avanti",
+    "reload": "Ricarica",
+    "devtools": "Apri strumenti per sviluppatori",
+    "openExternal": "Apri nel browser di sistema",
+    "invalid": "Impossibile aprire quell'indirizzo."
+  },
+  "blank": {
+    "title": "Inizia a navigare",
+    "hint": "Digita un indirizzo sopra oppure scegli un segnalibro qui sotto.",
+    "addBookmark": "Aggiungi segnalibro",
+    "loading": "Caricamento segnalibri…"
+  },
+  "bookmark": {
+    "title": "Segnalibro",
+    "url": "Indirizzo",
+    "label": "Nome",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "added": "Segnalibro aggiunto",
+    "updated": "Segnalibro aggiornato",
+    "urlRequired": "Inserisci un indirizzo."
+  },
+  "apps": {
+    "add": "Aggiungi app",
+    "search": "Cerca app",
+    "empty": "Ancora nessuna app locale.",
+    "loading": "Caricamento app…",
+    "missingBadge": "Mancante",
+    "missingSummary": "{{count}} app hanno un percorso mancante.",
+    "noResults": "Nessuna app corrisponde alla ricerca.",
+    "clearSearch": "Cancella ricerca",
+    "label": "Nome",
+    "labelRequired": "Inserisci un nome.",
+    "path": "Percorso",
+    "pathInvalid": "Scegli un file .exe o .lnk.",
+    "args": "Argomenti",
+    "workdir": "Directory di lavoro",
+    "choose": "Scegli file",
+    "chooseFolder": "Scegli cartella",
+    "launch": "Apri",
+    "edit": "Modifica",
+    "delete": "Elimina app",
+    "deleteConfirm": "Rimuovere “{{label}}” dall'elenco?"
+  },
+  "credentials": {
+    "title": "Password salvate",
+    "locked": "Sblocca il vault per usare le password salvate.",
+    "unlock": "Sblocca",
+    "notInitialized": "Il vault non è ancora stato configurato.",
+    "openVault": "Apri il vault",
+    "empty": "Nessun account salvato per questo sito.",
+    "add": "Salva account",
+    "manage": "Gestisci nel vault",
+    "insecure": "Questa pagina non è servita tramite HTTPS. Il riempimento qui invia la password in chiaro.",
+    "fill": "Compila",
+    "filling": "Compilazione…",
+    "fillRequested": "Compilazione richiesta.",
+    "edit": "Modifica",
+    "delete": "Elimina",
+    "editNamed": "Modifica {{name}}",
+    "deleteNamed": "Elimina {{name}}",
+    "deleteConfirm": "Eliminare “{{label}}” dal vault?",
+    "username": "Nome utente",
+    "usernameUnset": "Nessun nome utente",
+    "usernamePlaceholder": "name@example.com",
+    "password": "Password",
+    "passwordRequired": "Inserisci una password.",
+    "showPassword": "Mostra password",
+    "hidePassword": "Nascondi password",
+    "passwordKeep": "Lascia vuoto per mantenere la password attuale",
+    "label": "Nome",
+    "labelPlaceholder": "es. Account di lavoro",
+    "save": "Salva",
+    "saved": "Salvato nel vault.",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "import": "Importa CSV",
+    "importTitle": "Importa password da CSV",
+    "importDescription": "Le password esportate da Chrome, Edge o Firefox vengono importate nel vault. Le voci esistenti vengono mantenute e il file CSV non viene copiato. Il CSV è in chiaro, quindi elimina il file di origine dopo l'importazione.",
+    "importPick": "Scegli file CSV",
+    "importTruncated": "Il file superava il limite di importazione; sono stati letti solo i primi record."
+  },
+  "clear": {
+    "action": "Cancella dati di navigazione",
+    "title": "Cancellare i dati di navigazione?",
+    "description": "Cookie, archiviazione dei siti e cache vengono cancellati per ogni scheda del browser. La richiesta ha effetto dopo il riavvio dell'app.",
+    "confirm": "Richiedi cancellazione",
+    "clearing": "Richiesta in corso…",
+    "requested": "Cancellazione richiesta. Riavvia l'app per completare.",
+    "empty": "Non c'è nulla da cancellare."
+  },
+  "error": {
+    "notFound": "Quell'elemento non esiste più.",
+    "blockedNavigation": "Questo indirizzo non è consentito qui.",
+    "unsupportedVersion": "Questo file è stato scritto da una versione più recente.",
+    "appMissing": "Il file dell'app non esiste più.",
+    "spawnFailed": "Impossibile avviare l'app.",
+    "webviewUnavailable": "Impossibile aprire la pagina.",
+    "vaultLocked": "Il vault è bloccato. Sbloccalo per continuare.",
+    "originMismatch": "La scheda ha lasciato il sito salvato, quindi la password non è stata compilata.",
+    "internal": "Qualcosa è andato storto."
+  }
+}

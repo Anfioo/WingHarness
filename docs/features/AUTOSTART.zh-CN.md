@@ -136,7 +136,7 @@ Codeg 页面都是第三方代码。手动启动不会自行弹出 UAC：保存�
 | `src/components/autostart/` | 应用开关、错配横幅、模块行、插件列表、上次运行面板与布局 |
 | `src/hooks/use-autostart.ts` | 加载、即时保存与动作 |
 | `src/commands/services/autostart/` | 类型化封装与错误判别 |
-| `src/i18n/locales/autostart/` | 英文与中文文案 |
+| `src/i18n/locales/<code>/autostart.json` | 所有内置语言的文案 |
 
 ## 数据位置
 

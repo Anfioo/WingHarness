@@ -26,7 +26,7 @@ product:
 - **Light / dark / system theme, plus font presets** — a preset brings its own fonts, downloaded on first use and cached locally
 - **System tray** — icon, themed right-click menu with Clash and FRP flyouts plus a second-level menu that launches Scoop's apps, and a popup window
 - **Global shortcuts** — registered with the OS, changeable at runtime and kept across restarts
-- **Internationalization** — i18next with English and Chinese, one key set, no untranslated keys
+- **Internationalization** — i18next with twelve languages (Simplified/Traditional Chinese, English, Japanese, Korean, French, German, Spanish, Russian, Arabic, Portuguese, Italian), lazy-loaded with English as the fallback, one key set, no untranslated keys
 - **Local terminal** — a real pseudo-console (`portable-pty`) rendered in the webview
 - **Notes** — a Markdown store under the data directory, edited with the bundled codelet editor
 - **Project file browser** — a directory tree served one level at a time and confined to a single root
@@ -121,7 +121,7 @@ declared hidden and shown by the preview's space agent.
 1. Create `src/pages/<name>/index.tsx` and render it inside `<AppShell>`
 2. Add a `pageMap` entry in `src/main.tsx`
 3. Add an `appRoutes` row in `src/lib/app-routes.ts` (id, path and icon) and its
-   `sidebarNav.routes.<id>` strings in both locale files
+   `sidebarNav.routes.<id>` strings in every language's `sidebar-nav.json`
 
 ### A Tauri command
 

@@ -1,0 +1,483 @@
+{
+  "title": "환경",
+  "subtitle": "mise 런타임, 설치된 도구, 프로젝트 버전 재정의 및 전역 또는 프로젝트 mise 설정을 확인합니다.",
+  "tabs": {
+    "overview": "개요",
+    "tools": "도구",
+    "projects": "프로젝트",
+    "config": "설정"
+  },
+  "actions": {
+    "refresh": "새로고침",
+    "recheck": "환경 다시 확인",
+    "refreshOverview": "개요 새로고침",
+    "refreshTools": "도구 새로고침",
+    "refreshConfig": "설정 새로고침",
+    "retry": "다시 시도",
+    "close": "닫기",
+    "cancel": "취소",
+    "save": "저장",
+    "preview": "변경 사항 미리보기",
+    "edit": "편집",
+    "copy": "복사",
+    "openScoop": "Scoop 열기"
+  },
+  "actionPreview": {
+    "affectedFiles": "영향받는 파일",
+    "impactScope": "영향 범위",
+    "riskNotes": "위험"
+  },
+  "level": {
+    "healthy": "정상",
+    "info": "정보",
+    "warning": "경고",
+    "critical": "심각"
+  },
+  "common": {
+    "unknown": "알 수 없음",
+    "loading": "로딩 중…",
+    "empty": "표시할 항목 없음",
+    "notSet": "설정 안 됨",
+    "inherit": "상속됨",
+    "on": "켜짐",
+    "off": "꺼짐",
+    "count": "{{count}}"
+  },
+  "shell": {
+    "runtimeBadge": "mise {{version}}",
+    "runtimeMissing": "mise를 찾을 수 없음",
+    "runtimeUnknown": "mise 상태 알 수 없음",
+    "runtimeStale": "{{label}} (마지막 확인)",
+    "guideTitle": "mise가 설치되어 있지 않습니다",
+    "guideBody": "아래 명령으로 mise를 설치한 다음 다시 확인하세요. 이 페이지는 이미 이 컴퓨터에 설치된 mise만 사용합니다.",
+    "guideCopy": "명령 복사",
+    "guideCopied": "명령 복사됨",
+    "guideRetry": "다시 확인"
+  },
+  "runtime": {
+    "title": "mise 런타임",
+    "available": "사용 가능",
+    "missing": "찾을 수 없음",
+    "version": "버전",
+    "path": "실행 파일",
+    "source": "출처",
+    "detail": "세부 정보",
+    "sources": {
+      "path": "PATH",
+      "scoop": "Scoop",
+      "direct": "직접 설치",
+      "unknown": "알 수 없음"
+    },
+    "shims": {
+      "present": "PATH에 shim 있음",
+      "missing": "PATH에 shim 없음",
+      "unsupported": "Shim은 Windows에서만 지원됨",
+      "directory": "Shim 디렉터리",
+      "detail": "Shim 세부 정보"
+    },
+    "install": {
+      "title": "mise 설치",
+      "hint": "설치 명령",
+      "command": "명령",
+      "scoopNote": "이 컴퓨터의 mise는 Scoop이 관리합니다. Scoop 페이지에서 설치하거나 업그레이드하세요."
+    }
+  },
+  "error": {
+    "miseNotFound": "이 컴퓨터에서 mise를 찾을 수 없습니다.",
+    "notFound": "요청한 항목이 존재하지 않습니다.",
+    "invalidInput": "잘못된 요청으로 거부되었습니다.",
+    "unsafeCommand": "일반 mise 명령이 아니어서 명령이 거부되었습니다.",
+    "busy": "다른 mise 작업이 이미 실행 중입니다.",
+    "timeout": "mise 명령 시간이 초과되었습니다.",
+    "io": "파일을 읽거나 쓸 수 없습니다.",
+    "cancelled": "요청이 취소되었습니다.",
+    "notImplemented": "환경 페이지의 이 부분은 아직 사용할 수 없습니다.",
+    "internal": "mise 작업 중 문제가 발생했습니다.",
+    "load": "환경 정보를 불러올 수 없습니다."
+  },
+  "overview": {
+    "title": "개요",
+    "metrics": {
+      "system": {
+        "label": "시스템",
+        "caption": "{{os}} / {{arch}}"
+      },
+      "tools": {
+        "label": "설치된 도구",
+        "caption": "{{active}}개 활성"
+      },
+      "projects": {
+        "label": "프로젝트 적용",
+        "caption": "프로젝트 {{count}}개에 재정의 {{overrides}}개"
+      },
+      "version": {
+        "label": "mise",
+        "caption": "{{source}}"
+      }
+    },
+    "version": {
+      "title": "mise 버전",
+      "installed": "설치됨",
+      "executable": "실행 파일",
+      "source": "출처",
+      "upgrade": "mise 업그레이드",
+      "upgradeUnavailable": "이 페이지에서 mise 업그레이드는 아직 사용할 수 없습니다.",
+      "openScoop": "Scoop에서 업그레이드"
+    },
+    "signals": {
+      "title": "환경 신호",
+      "empty": "보고된 환경 신호가 없습니다."
+    },
+    "history": {
+      "title": "최근 작업",
+      "empty": "아직 실행된 작업이 없습니다.",
+      "viewAll": "모두 보기",
+      "count": "작업 {{count}}개"
+    },
+    "system": {
+      "title": "시스템 정보",
+      "os": "운영 체제",
+      "osVersion": "OS 버전",
+      "kernel": "커널",
+      "host": "호스트 이름",
+      "arch": "아키텍처",
+      "cpu": "CPU",
+      "cpuCount": "코어 {{count}}개",
+      "memory": "메모리",
+      "memoryValue": "{{total}} 중 {{available}} 여유",
+      "disk": "디스크",
+      "diskValue": "{{total}} 중 {{available}} 여유",
+      "diskMount": "마운트"
+    }
+  },
+  "signal": {
+    "runtime": {
+      "title": "런타임",
+      "detail": "mise의 출처와 실행 중인 버전입니다."
+    },
+    "activeTools": {
+      "title": "활성 도구",
+      "detail": "전역 설정에서 현재 활성화된 도구입니다."
+    },
+    "pathExport": {
+      "title": "PATH 내보내기",
+      "detail": "mise shim 디렉터리가 PATH에 있는지 여부입니다."
+    },
+    "javaHome": {
+      "title": "JAVA_HOME",
+      "detail": "Java 런타임이 mise에서 제공되는지 여부입니다."
+    },
+    "configSource": {
+      "title": "설정 출처",
+      "detail": "어떤 mise 설정 파일이 적용 중인지입니다."
+    }
+  },
+  "history": {
+    "title": "작업 기록",
+    "recent": "최근 작업",
+    "viewAll": "모두 보기",
+    "empty": "아직 실행된 작업이 없습니다.",
+    "loading": "기록 로딩 중…",
+    "loadFailed": "작업 기록을 불러올 수 없습니다.",
+    "stale": "마지막으로 불러온 기록을 표시합니다.",
+    "close": "닫기",
+    "noOutput": "출력 없음",
+    "truncated": "출력이 잘렸습니다.",
+    "recordCanceled": "취소된 요청이 기록에 저장되었습니다.",
+    "durationMs": "{{value}} ms",
+    "status": {
+      "success": "성공",
+      "failure": "실패",
+      "canceled": "취소됨"
+    },
+    "field": {
+      "command": "명령",
+      "detail": "세부 정보",
+      "time": "시간",
+      "duration": "기간",
+      "exitCode": "종료 코드",
+      "stdout": "표준 출력",
+      "stderr": "표준 오류",
+      "level": "수준"
+    }
+  },
+  "tools": {
+    "title": "도구",
+    "subtitle": "설치된 도구, 구성된 버전 및 이동할 수 있는 원격 버전입니다.",
+    "searchPlaceholder": "도구 검색",
+    "empty": "아직 mise로 설치된 도구가 없습니다.",
+    "emptyHint": "도구를 설치하면 여기에 표시됩니다.",
+    "noMatch": "검색과 일치하는 도구가 없습니다.",
+    "loading": "도구 로딩 중…",
+    "cancel": "로딩 취소",
+    "retry": "다시 시도",
+    "listTitle": "설치된 도구",
+    "detailTitle": "도구 세부 정보",
+    "selectHint": "버전과 작업을 보려면 도구를 선택하세요.",
+    "activeVersion": "활성 버전",
+    "requestedVersion": "요청한 버전",
+    "commandPreview": "명령",
+    "source": {
+      "title": "출처",
+      "global": "전역",
+      "project": "프로젝트",
+      "unknown": "알 수 없음",
+      "path": "원본 파일"
+    },
+    "state": {
+      "installed": "설치됨",
+      "active": "활성",
+      "remotePending": "원격 버전 로딩 중…",
+      "remoteReady": "원격 버전 로드됨",
+      "remoteUnavailable": "원격 버전 사용 불가"
+    },
+    "channel": {
+      "stable": "안정",
+      "preview": "미리보기",
+      "rolling": "롤링",
+      "createdAt": "{{date}} 생성"
+    },
+    "action": {
+      "title": "작업",
+      "install": "버전 설치",
+      "use": "버전 전환",
+      "upgrade": "업그레이드",
+      "uninstallVersion": "버전 제거",
+      "uninstallTool": "도구 제거",
+      "inspectSource": "출처 검사",
+      "showCurrent": "현재 표시",
+      "busy": "실행 중…",
+      "preview": "명령 미리보기"
+    },
+    "impact": {
+      "title": "프로젝트 영향",
+      "empty": "이 도구를 재정의하는 프로젝트가 없습니다.",
+      "count": "프로젝트 {{count}}개",
+      "project": "프로젝트",
+      "path": "경로",
+      "requested": "요청",
+      "resolved": "해결",
+      "reason": {
+        "global": "전역",
+        "project": "프로젝트 재정의"
+      }
+    },
+    "notice": {
+      "title": "참고",
+      "windowsShimMissing": "mise shim 디렉터리가 PATH에 없어 터미널에서 도구가 확인되지 않을 수 있습니다.",
+      "remoteUnavailable": "원격 버전을 불러올 수 없습니다. 대신 마지막으로 확인된 업데이트 정보를 표시합니다.",
+      "projectTrust": "폴더가 신뢰되지 않아 일부 프로젝트 파일을 스캔하지 않았습니다.",
+      "other": "mise가 이 도구에 대한 참고 사항을 보고했습니다."
+    },
+    "install": {
+      "title": "도구 설치",
+      "description": "도구를 설치하고 전역 버전으로 만듭니다.",
+      "tool": "도구",
+      "toolPlaceholder": "node",
+      "version": "버전",
+      "versionPlaceholder": "22",
+      "command": "실행할 명령",
+      "confirm": "설치",
+      "invalid": "도구 이름과 버전을 입력하세요.",
+      "search": "버전 불러오기",
+      "searching": "버전 로딩 중…",
+      "searchHint": "mise ls-remote로 레지스트리를 읽습니다. 도구가 설치되어 있지 않아도 됩니다.",
+      "searchFailed": "버전 목록을 불러올 수 없습니다.",
+      "searchResult": "{{total}}개 버전 중 {{shown}}개",
+      "filterPlaceholder": "필터, 예: 8 또는 temurin",
+      "filterLabel": "버전 필터",
+      "clearFilter": "필터 지우기",
+      "noMatches": "일치하는 버전이 없습니다.",
+      "noVersions": "{{tool}}의 원격 버전을 찾을 수 없습니다. 버전을 직접 입력하세요."
+    },
+    "progress": {
+      "title": "mise 실행 중",
+      "command": "명령 {{total}}개 중 {{index}}",
+      "starting": "시작 중…",
+      "running": "실행 중",
+      "finished": "종료 코드 {{code}}로 완료됨",
+      "output": "출력",
+      "completed": "명령 {{total}}개 중 {{completed}}개 완료",
+      "jumpToLatest": "최신으로 이동",
+      "lockfileCleanup": "mise 잠금 파일 제거됨",
+      "lockfileRemoved": "잠금 파일 {{count}}개 제거됨",
+      "lockfileFailed": "잠금 파일 {{count}}개를 제거할 수 없음",
+      "close": "닫기",
+      "success": "mise 작업이 완료되었습니다.",
+      "failure": "mise 작업이 실패했습니다. 아래 출력을 확인하세요."
+    },
+    "uninstall": {
+      "title": "제거",
+      "versionDescription": "{{tool}}의 {{version}}을(를) 제거합니다.",
+      "toolDescription": "{{tool}} 및 설치된 모든 버전을 제거합니다."
+    },
+    "fields": {
+      "id": "도구",
+      "name": "이름",
+      "installedVersions": "설치된 버전",
+      "remoteVersions": "원격 버전",
+      "requested": "요청",
+      "installPath": "설치 경로",
+      "notInstalled": "설치 안 됨",
+      "updateAvailable": "업데이트 가능: {{version}}",
+      "upToDate": "최신 상태"
+    }
+  },
+  "projects": {
+    "title": "프로젝트",
+    "subtitle": "mise 구성이 도구 버전을 재정의하는 프로젝트로, 열린 프로젝트 창과 사용자 지정 스캔 루트에서 수집합니다.",
+    "opened": "열린 프로젝트",
+    "openedHint": "현재 열려 있는 모든 프로젝트 창이 포함됩니다.",
+    "openedEmpty": "열린 프로젝트 창이 없습니다.",
+    "empty": "프로젝트 구성을 찾지 못했습니다.",
+    "emptyHint": "프로젝트를 열거나 스캔 루트를 추가하세요.",
+    "emptyScanHint": "스캔 루트에서 프로젝트 구성을 찾지 못했습니다. 구성 파일 이름을 확인하세요.",
+    "loading": "프로젝트 스캔 중…",
+    "scan": "지금 스캔",
+    "table": {
+      "title": "프로젝트 범위",
+      "project": "프로젝트",
+      "path": "경로",
+      "tools": "도구",
+      "declared": "선언됨",
+      "overrides": "재정의",
+      "modified": "마지막 변경",
+      "status": "상태",
+      "expand": "{{project}}의 바인딩 표시",
+      "collapse": "{{project}}의 바인딩 숨기기",
+      "copyPath": "{{project}}의 경로 복사"
+    },
+    "notes": {
+      "overrides": "전역 버전 재정의",
+      "projectOnly": "프로젝트 전용 도구",
+      "none": "mise 구성 없음",
+      "consistent": "전역 버전과 일치"
+    },
+    "issue": {
+      "notTrusted": "프로젝트 폴더가 신뢰되지 않았습니다",
+      "unavailable": "작업 공간 버전을 읽지 못했습니다"
+    },
+    "source": {
+      "opened": "열린 프로젝트 창",
+      "scanRoot": "사용자 지정 스캔 루트",
+      "global": "전역",
+      "project": "프로젝트 구성",
+      "projectFile": "프로젝트 버전 파일",
+      "inherited": "전역에서 상속됨",
+      "resolved": "mise가 해석함"
+    },
+    "scanRoot": {
+      "title": "스캔 루트",
+      "hint": "이 폴더와 이미 열린 프로젝트만 스캔합니다.",
+      "add": "폴더 추가",
+      "removeNamed": "{{path}} 제거",
+      "disabled": "비활성화됨",
+      "empty": "사용자 지정 스캔 루트가 없습니다.",
+      "limit": "스캔 루트는 최대 50개까지 추가할 수 있습니다.",
+      "summary": "프로젝트 {{count}}개에서 재정의 {{overrides}}개",
+      "toggleAria": "{{path}} 활성화 또는 비활성화"
+    },
+    "bindings": {
+      "title": "버전 바인딩",
+      "tool": "도구",
+      "projectVersion": "프로젝트 버전",
+      "globalVersion": "전역 버전",
+      "source": "출처",
+      "sourceFile": "원본 파일",
+      "declaredInProject": "프로젝트에 선언됨",
+      "declaredInGlobal": "전역에 선언됨",
+      "overridesGlobal": "전역 재정의",
+      "empty": "이 프로젝트는 도구를 선언하지 않았습니다."
+    },
+    "risk": {
+      "title": "이 폴더를 추가할까요?",
+      "body": "{{path}}은(는) 파일 시스템 루트입니다. 스캔이 느릴 수 있으며 관련 없는 많은 디렉터리를 읽을 수 있습니다.",
+      "confirm": "그래도 추가"
+    }
+  },
+  "config": {
+    "title": "구성",
+    "subtitle": "전역 mise 구성과 선택한 프로젝트의 TOML을 편집하며, 쓰기 전에 차이를 확인합니다.",
+    "document": {
+      "title": "문서",
+      "global": "전역",
+      "project": "프로젝트",
+      "projectSelect": "프로젝트",
+      "projectPlaceholder": "프로젝트 선택",
+      "noProject": "선택한 프로젝트가 없습니다.",
+      "exists": "있음",
+      "missing": "없음",
+      "path": "경로",
+      "content": "내용",
+      "edit": "문서 편집",
+      "hint": "파일은 탭이 열릴 때 읽히며 외부 변경을 감시하지 않습니다.",
+      "discardTitle": "저장되지 않은 변경 사항을 버릴까요?",
+      "discardDescription": "편집 내용은 구성 파일에 기록되지 않습니다. 계속 편집하려면 취소를 선택하세요."
+    },
+    "discardConfirm": "변경 사항 버리기",
+    "runtime": {
+      "title": "런타임 설정",
+      "subtitle": "전역 구성에 기록되는 값.",
+      "key": "설정",
+      "value": "값",
+      "default": "기본값",
+      "set": "설정됨",
+      "notSet": "설정 안 됨",
+      "edit": "런타임 설정 편집",
+      "httpTimeout": "원격 가져오기 시간 제한",
+      "fetchRemoteVersionsTimeout": "원격 버전 시간 제한",
+      "httpRetries": "HTTP 재시도",
+      "offline": "오프라인 모드",
+      "terminalProgress": "터미널 진행률"
+    },
+    "proxy": {
+      "title": "프록시",
+      "subtitle": "전역 구성에 기록되는 프록시 환경 변수.",
+      "key": "변수",
+      "value": "값",
+      "placeholder": "값",
+      "set": "설정됨",
+      "notSet": "설정 안 됨",
+      "edit": "프록시 편집",
+      "httpProxy": "HTTP 프록시",
+      "httpsProxy": "HTTPS 프록시",
+      "allProxy": "전체 프로토콜 프록시",
+      "noProxy": "프록시 제외",
+      "requiresUri": "프록시 URL을 입력하세요."
+    },
+    "aliases": {
+      "title": "Java 별칭",
+      "subtitle": "[tool_alias.java.versions]의 별칭.",
+      "alias": "별칭",
+      "target": "대상 버전",
+      "empty": "구성된 Java 별칭이 없습니다.",
+      "edit": "Java 별칭 편집",
+      "add": "별칭 추가",
+      "remove": "별칭 제거",
+      "aliasRequired": "별칭을 입력하세요.",
+      "aliasDuplicate": "이 별칭은 이미 존재합니다."
+    },
+    "diff": {
+      "title": "변경 사항 검토",
+      "description": "저장하기 전까지는 아무것도 기록되지 않습니다.",
+      "noChanges": "저장할 변경 사항이 없습니다.",
+      "createsFile": "이 저장으로 파일이 생성됩니다.",
+      "path": "파일",
+      "backupPath": "백업",
+      "back": "편집으로 돌아가기"
+    },
+    "save": {
+      "confirm": "저장",
+      "saving": "저장 중…",
+      "saved": "구성을 저장했습니다.",
+      "savedWithBackup": "구성을 저장했습니다. 백업이 {{path}}에 보관되었습니다.",
+      "failed": "구성을 저장하지 못했습니다.",
+      "previewFirst": "먼저 변경 사항을 미리 보세요."
+    },
+    "create": {
+      "title": "이 문서를 만들까요?",
+      "body": "{{path}}이(가) 아직 존재하지 않습니다. 저장하면 생성됩니다.",
+      "confirm": "만들고 저장"
+    }
+  }
+}

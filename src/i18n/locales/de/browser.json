@@ -1,0 +1,123 @@
+{
+  "title": "Browser",
+  "common": {
+    "retry": "Erneut versuchen",
+    "loading": "Wird geladen…"
+  },
+  "subtitle": "Besuche jede Adresse und starte lokale Apps.",
+  "views": {
+    "web": "Web",
+    "apps": "Apps"
+  },
+  "tabs": {
+    "new": "Neuer Tab",
+    "closeNamed": "{{title}} schließen",
+    "untitled": "Neuer Tab"
+  },
+  "address": {
+    "label": "Adresse",
+    "placeholder": "Adresse eingeben",
+    "back": "Zurück",
+    "forward": "Vorwärts",
+    "reload": "Neu laden",
+    "devtools": "Entwicklertools öffnen",
+    "openExternal": "Im Systembrowser öffnen",
+    "invalid": "Diese Adresse kann nicht geöffnet werden."
+  },
+  "blank": {
+    "title": "Mit dem Surfen beginnen",
+    "hint": "Gib oben eine Adresse ein oder wähle unten ein Lesezeichen.",
+    "addBookmark": "Lesezeichen hinzufügen",
+    "loading": "Lesezeichen werden geladen…"
+  },
+  "bookmark": {
+    "title": "Lesezeichen",
+    "url": "Adresse",
+    "label": "Name",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "added": "Lesezeichen hinzugefügt",
+    "updated": "Lesezeichen aktualisiert",
+    "urlRequired": "Gib eine Adresse ein."
+  },
+  "apps": {
+    "add": "App hinzufügen",
+    "search": "Apps durchsuchen",
+    "empty": "Noch keine lokalen Apps.",
+    "loading": "Apps werden geladen…",
+    "missingBadge": "Fehlt",
+    "missingSummary": "{{count}} App(s) haben einen fehlenden Pfad.",
+    "noResults": "Keine Apps passen zu deiner Suche.",
+    "clearSearch": "Suche leeren",
+    "label": "Name",
+    "labelRequired": "Gib einen Namen ein.",
+    "path": "Pfad",
+    "pathInvalid": "Wähle eine .exe- oder .lnk-Datei.",
+    "args": "Argumente",
+    "workdir": "Arbeitsverzeichnis",
+    "choose": "Datei wählen",
+    "chooseFolder": "Ordner wählen",
+    "launch": "Öffnen",
+    "edit": "Bearbeiten",
+    "delete": "App löschen",
+    "deleteConfirm": "„{{label}}“ aus der Liste entfernen?"
+  },
+  "credentials": {
+    "title": "Gespeicherte Passwörter",
+    "locked": "Entsperre den Tresor, um gespeicherte Passwörter zu verwenden.",
+    "unlock": "Entsperren",
+    "notInitialized": "Der Tresor wurde noch nicht eingerichtet.",
+    "openVault": "Tresor öffnen",
+    "empty": "Für diese Website sind keine Konten gespeichert.",
+    "add": "Konto speichern",
+    "manage": "Im Tresor verwalten",
+    "insecure": "Diese Seite wird nicht über HTTPS bereitgestellt. Ein Einfügen hier überträgt das Passwort im Klartext.",
+    "fill": "Einfügen",
+    "filling": "Wird eingefügt…",
+    "fillRequested": "Einfügen angefordert.",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "editNamed": "{{name}} bearbeiten",
+    "deleteNamed": "{{name}} löschen",
+    "deleteConfirm": "„{{label}}“ aus dem Tresor löschen?",
+    "username": "Benutzername",
+    "usernameUnset": "Kein Benutzername",
+    "usernamePlaceholder": "name@example.com",
+    "password": "Passwort",
+    "passwordRequired": "Gib ein Passwort ein.",
+    "showPassword": "Passwort anzeigen",
+    "hidePassword": "Passwort verbergen",
+    "passwordKeep": "Leer lassen, um das aktuelle Passwort zu behalten",
+    "label": "Name",
+    "labelPlaceholder": "z. B. Arbeitskonto",
+    "save": "Speichern",
+    "saved": "Im Tresor gespeichert.",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "import": "CSV importieren",
+    "importTitle": "Passwörter aus CSV importieren",
+    "importDescription": "Von Chrome, Edge oder Firefox exportierte Passwörter werden in den Tresor importiert. Vorhandene Einträge bleiben erhalten und die CSV-Datei wird nicht kopiert. Die CSV ist Klartext – lösche die Quelldatei nach dem Import.",
+    "importPick": "CSV-Datei wählen",
+    "importTruncated": "Die Datei war größer als das Importlimit; nur die ersten Datensätze wurden gelesen."
+  },
+  "clear": {
+    "action": "Browserdaten löschen",
+    "title": "Browserdaten löschen?",
+    "description": "Cookies, Websitedaten und der Cache werden für alle Browser-Tabs gelöscht. Die Anfrage wird nach dem Neustart der App wirksam.",
+    "confirm": "Löschen anfordern",
+    "clearing": "Wird angefordert…",
+    "requested": "Löschen angefordert. Starte die App neu, um abzuschließen.",
+    "empty": "Es gibt nichts zu löschen."
+  },
+  "error": {
+    "notFound": "Dieses Element existiert nicht mehr.",
+    "blockedNavigation": "Diese Adresse ist hier nicht erlaubt.",
+    "unsupportedVersion": "Diese Datei wurde von einer neueren Version geschrieben.",
+    "appMissing": "Die App-Datei existiert nicht mehr.",
+    "spawnFailed": "Die App konnte nicht gestartet werden.",
+    "webviewUnavailable": "Die Seite konnte nicht geöffnet werden.",
+    "vaultLocked": "Der Tresor ist gesperrt. Entsperre ihn, um fortzufahren.",
+    "originMismatch": "Der Tab hat die gespeicherte Website verlassen, daher wurde das Passwort nicht eingefügt.",
+    "internal": "Etwas ist schiefgelaufen."
+  }
+}

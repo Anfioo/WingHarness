@@ -1,0 +1,516 @@
+{
+  "title": "Backup e restauração",
+  "loading": "Carregando…",
+  "tabs": {
+    "backup": "Fazer backup",
+    "restore": "Restaurar",
+    "project": "Projeto"
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "back": "Voltar",
+    "close": "Fechar",
+    "browse": "Procurar…",
+    "cancelTask": "Cancelar tarefa",
+    "restart": "Reiniciar",
+    "restartNow": "Reiniciar agora",
+    "confirm": "Confirmar",
+    "done": "Concluir",
+    "dismiss": "Dispensar",
+    "busyClose": "Uma tarefa de backup ainda está em execução. Cancele-a antes de fechar a janela.",
+    "busyHint": "As abas ficam indisponíveis enquanto um backup está em execução.",
+    "archivePath": "Arquivo: {{path}}"
+  },
+  "steps": {
+    "completed": "Concluído"
+  },
+  "tier": {
+    "label": "Nível de backup",
+    "light": "Leve",
+    "standard": "Padrão",
+    "full": "Completo",
+    "lightHint": "Apenas configurações e preferências de interface.",
+    "standardHint": "Configurações, notas, emails, downloads e dados de espaço de trabalho. Senhas e chaves de API não estão incluídas.",
+    "fullHint": "Tudo, incluindo o cofre de credenciais e outros segredos salvos. Requer confirmação dupla."
+  },
+  "sensitivity": {
+    "public": "Público",
+    "normal": "Normal",
+    "private": "Privado",
+    "secret": "Segredo"
+  },
+  "group": {
+    "core": "Núcleo",
+    "content": "Conteúdo",
+    "workspace": "Espaço de trabalho",
+    "dev": "Desenvolvimento",
+    "connection": "Conexões",
+    "platform": "Plataforma",
+    "ai": "IA",
+    "external": "Externo"
+  },
+  "item": {
+    "core": {
+      "config": {
+        "title": "Configurações globais",
+        "note": "Caminhos personalizados do Codeg/CCS e um proxy personalizado são redefinidos na restauração; o nível padrão remove as credenciais do proxy."
+      },
+      "projects": {
+        "title": "Projetos recentes",
+        "note": "Caminhos de projeto que não existem nesta máquina são descartados na restauração."
+      },
+      "sidebar": {
+        "title": "Layout da barra lateral",
+        "note": "Mantido junto com os ícones personalizados."
+      },
+      "icons": {
+        "title": "Ícones personalizados",
+        "note": "Mantidos junto com o layout da barra lateral."
+      },
+      "tray": {
+        "title": "Menu da bandeja",
+        "note": "O menu da bandeja curado."
+      },
+      "plugins": {
+        "title": "Estado dos plugins",
+        "note": "Apenas IDs e chaves de plugins; os dados dos plugins são um item separado."
+      },
+      "uiSettings": {
+        "title": "Preferências de interface",
+        "note": "Tema, idioma e preferências do editor. Aplicadas uma vez após a restauração."
+      },
+      "preview": {
+        "title": "Preferências de visualização de arquivos",
+        "note": "Preferências de visualização e da tecla Espaço."
+      },
+      "systools": {
+        "title": "Preferências de ferramentas do sistema",
+        "note": "Exclusões de varredura e preferências semelhantes."
+      },
+      "mdSettings": {
+        "title": "Configurações do editor Markdown",
+        "note": "Apenas preferências do editor; os documentos ficam em suas próprias pastas."
+      }
+    },
+    "content": {
+      "notes": {
+        "title": "Notas",
+        "note": "Todas as notas e anexos. A pasta antiga de notas é movida para .whbak na restauração."
+      },
+      "mailDb": {
+        "title": "Banco de dados de email",
+        "note": "Contas, mensagens em cache e a caixa de saída. As senhas das contas ficam no cofre, não aqui."
+      },
+      "mailSettings": {
+        "title": "Configurações de email",
+        "note": "Preferências de email."
+      },
+      "moinDb": {
+        "title": "Banco de dados de downloads",
+        "note": "Tarefas e histórico. Os cabeçalhos de requisição são limpos no nível padrão."
+      },
+      "moinSettings": {
+        "title": "Configurações de download",
+        "note": "O token RPC do aria2 nunca é empacotado."
+      },
+      "moinCategories": {
+        "title": "Categorias de download",
+        "note": "Categorias cujas pastas não existem nesta máquina são limpas."
+      },
+      "claudeHistory": {
+        "title": "Histórico de fluxos de trabalho do Claude",
+        "note": "Famílias de fluxos de trabalho e seus forks."
+      },
+      "mdRecent": {
+        "title": "Documentos abertos recentemente",
+        "note": "Arquivos ausentes são filtrados na restauração."
+      },
+      "mdSession": {
+        "title": "Sessão do editor",
+        "note": "Abas abertas e o documento ativo."
+      }
+    },
+    "workspace": {
+      "db": {
+        "title": "Espaço de trabalho de bancos de dados",
+        "note": "Fontes de dados, consultas salvas, histórico e abas de janela."
+      },
+      "git": {
+        "title": "Espaço de trabalho do Git",
+        "note": "Repositórios, contas e rascunhos. Os tokens ficam no cofre de chaves do Windows."
+      },
+      "svn": {
+        "title": "Espaço de trabalho do SVN",
+        "note": "Cópias recentes, stashes e rascunhos de commit."
+      },
+      "api": {
+        "title": "Espaço de trabalho do cliente API",
+        "note": "Coleções e histórico de requisições. O nível padrão limpa a autenticação."
+      }
+    },
+    "dev": {
+      "mise": {
+        "title": "Histórico do mise e pastas de varredura",
+        "note": "Versões de ferramentas e as pastas que são verificadas."
+      },
+      "miseGlobal": {
+        "title": "Configuração global do mise",
+        "note": "~/.config/mise/config.toml. Pode conter tokens ou credenciais de proxy."
+      },
+      "scoopInventory": {
+        "title": "Lista de buckets e aplicativos do Scoop",
+        "note": "O relatório de restauração fornece os comandos para adicionar buckets novamente e reinstalar aplicativos."
+      },
+      "scoopPersist": {
+        "title": "Dados dos aplicativos Scoop",
+        "note": "Toda a pasta persist. É grande e pode conter cookies e tokens."
+      },
+      "scoopPersistGlobal": {
+        "title": "Dados dos aplicativos Scoop (global)",
+        "note": "Toda a pasta persist global."
+      },
+      "pluginsPersist": {
+        "title": "Dados dos plugins",
+        "note": "Pastas de plugins em persist do Scoop. Podem conter chaves de API."
+      },
+      "scoopConfig": {
+        "title": "Configuração global do Scoop",
+        "note": "~/.config/scoop/config.json. Pode conter um proxy com credenciais."
+      }
+    },
+    "conn": {
+      "servers": {
+        "title": "Perfis de servidores",
+        "note": "Perfis SSH/SFTP. Senhas e chaves ficam no cofre."
+      },
+      "hostKeys": {
+        "title": "Chaves de host SSH",
+        "note": "Impressões digitais de hosts conhecidos."
+      },
+      "frp": {
+        "title": "Perfis FRP",
+        "note": "Perfis de túnel. Os tokens ficam no cofre; os caminhos de runtime são limpos."
+      }
+    },
+    "platform": {
+      "argus": {
+        "title": "Configurações do gerenciador de tarefas",
+        "note": "O monitoramento em segundo plano começa desativado após uma restauração."
+      },
+      "clash": {
+        "title": "Configurações do Clash",
+        "note": "Configurações do núcleo e testes."
+      },
+      "clashProfiles": {
+        "title": "Perfis e assinaturas do Clash",
+        "note": "Podem conter credenciais de nós e tokens de assinatura."
+      },
+      "codeg": {
+        "title": "Dados do Codeg",
+        "note": "Banco de dados, tokens e sessões. O servidor Codeg é parado enquanto é copiado."
+      }
+    },
+    "ai": {
+      "ccs": {
+        "title": "Biblioteca do CC Switch",
+        "note": "Contém chaves de API em texto puro; apenas o nível completo a inclui."
+      },
+      "mcphub": {
+        "title": "Configuração do MCP Hub",
+        "note": "Contém valores de ambiente e tokens."
+      }
+    },
+    "vault": {
+      "file": {
+        "title": "Cofre de credenciais",
+        "note": "O arquivo criptografado do cofre. Sua senha é separada e nunca está neste arquivo de backup."
+      }
+    },
+    "project": {
+      "db": {
+        "title": "Espaço de trabalho de bancos de dados do projeto",
+        "note": "O espaço de trabalho .wh/db do projeto: fontes de dados, consultas, histórico e abas de janela."
+      }
+    }
+  },
+  "external": {
+    "system": {
+      "gitKeychain": {
+        "title": "Credenciais do Git",
+        "detail": "Armazenadas no cofre de chaves do Windows e não podem ser exportadas. Reconecte cada conta do Git."
+      },
+      "serverKeychain": {
+        "title": "Credenciais de servidores (v1)",
+        "detail": "Armazenadas no cofre de chaves do Windows e não podem ser exportadas. Informe-as novamente no cofre."
+      },
+      "argusService": {
+        "title": "Serviço do gerenciador de tarefas",
+        "detail": "Instale o serviço opcional novamente pela página do gerenciador de tarefas."
+      },
+      "argusStartup": {
+        "title": "Inicialização do gerenciador de tarefas",
+        "detail": "Não é restaurada. Ative-a novamente se você a utiliza."
+      },
+      "scoopLinks": {
+        "title": "Links e ambiente do Scoop",
+        "detail": "A página do Scoop recria os links fixos e as variáveis SCOOP."
+      },
+      "scoopApps": {
+        "title": "Aplicativos Scoop",
+        "detail": "Reinstale-os com a lista de buckets e aplicativos do relatório de restauração."
+      },
+      "clashSysProxy": {
+        "title": "Proxy do sistema",
+        "detail": "Aplique o proxy do sistema novamente pela página do Clash."
+      },
+      "miseTools": {
+        "title": "Ferramentas mise",
+        "detail": "Execute 'mise install' e 'mise reshim' após a restauração."
+      },
+      "ccsProjection": {
+        "title": "Projeção de configuração das CLIs",
+        "detail": "Troque o provedor ativo novamente no CC Switch."
+      },
+      "browserExtension": {
+        "title": "Emparelhamento da extensão do navegador",
+        "detail": "Emparelhe a extensão com o aplicativo novamente."
+      },
+      "codegServer": {
+        "title": "Servidor Codeg",
+        "detail": "Baixe ou reinstale o servidor Codeg em sua página."
+      },
+      "frpRuntime": {
+        "title": "Runtime FRP",
+        "detail": "Baixe o frpc novamente; os perfis de túnel são restaurados."
+      },
+      "vaultUnlock": {
+        "title": "Desbloqueio do cofre",
+        "detail": "Desbloqueie o cofre com sua senha; a chave não está no arquivo de backup."
+      },
+      "dataDirPointer": {
+        "title": "Indicador do diretório de dados",
+        "detail": "Recriado automaticamente na próxima inicialização."
+      },
+      "windowState": {
+        "title": "Geometria de janelas",
+        "detail": "Não restaurada; as janelas reabrem no tamanho padrão."
+      },
+      "sshKeys": {
+        "title": "Chaves privadas SSH",
+        "detail": "Não incluídas. Copie-as você mesmo se precisar delas."
+      },
+      "webviewProfile": {
+        "title": "Perfil do WebView",
+        "detail": "Não restaurado; os caches são recriados sob demanda."
+      },
+      "machineState": {
+        "title": "Configurações da máquina",
+        "detail": "Registro, serviços e tarefas agendadas nunca são alterados."
+      },
+      "claudeSessions": {
+        "title": "Sessões do Claude",
+        "detail": "Não incluídas por design. Use a exportação da própria CLI."
+      },
+      "mcphubTokens": {
+        "title": "Tokens do MCP Hub",
+        "detail": "Nunca empacotados. Autorize os serviços conectados novamente."
+      },
+      "logs": {
+        "title": "Logs",
+        "detail": "Não restaurados; eles pertencem à máquina antiga."
+      },
+      "runtimeCaches": {
+        "title": "Runtimes e caches",
+        "detail": "Baixados novamente por cada recurso quando necessário."
+      }
+    },
+    "dev": {
+      "scoopInventory": {
+        "title": "Lista de buckets e aplicativos do Scoop",
+        "detail": "Reinstale estes buckets e aplicativos com o Scoop após uma restauração."
+      }
+    }
+  },
+  "plan": {
+    "title": "O que fazer backup",
+    "size": "Tamanho",
+    "files": "Arquivos",
+    "scanning": "Verificando…",
+    "empty": "Nada para fazer backup.",
+    "selected": "{{count}} selecionados",
+    "warning": "Avisos"
+  },
+  "warning": {
+    "scoopPersistReplacesPlugins": "Os dados do aplicativo Scoop substituem toda a pasta persist, incluindo os dados dos plugins. Selecione também os dados dos plugins, ou seus arquivos permanecerão apenas na cópia .whbak.",
+    "too-many-files": "Um item contém mais arquivos do que o limite do backup permite.",
+    "file-too-large": "Um arquivo é maior do que o limite do backup permite.",
+    "item-missing": "Estes dados não foram encontrados nesta máquina.",
+    "scan-failed": "Não foi possível ler uma pasta; parte de seu conteúdo pode estar ausente.",
+    "scoop-not-installed": "Scoop não está instalado, então este item é ignorado.",
+    "data-dir-differs": "O arquivo foi criado em um diretório de dados diferente. Seus itens são restaurados no diretório atual.",
+    "scoop-unavailable": "Scoop não está instalado, então este item é ignorado.",
+    "scoop-global-unavailable": "A raiz global do Scoop não está disponível, então este item é ignorado.",
+    "target-unavailable": "O local de destino não está disponível, então este item é ignorado.",
+    "space-unknown": "Não foi possível determinar o espaço livre em disco."
+  },
+  "password": {
+    "label": "Senha do backup (pelo menos 12 caracteres)",
+    "confirm": "Confirmar senha",
+    "mismatch": "As senhas não coincidem.",
+    "tooShort": "Use pelo menos 12 caracteres.",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "deriving": "Derivando chave…"
+  },
+  "create": {
+    "output": "Salvar em",
+    "choose": "Escolher arquivo",
+    "outputRequired": "Escolha um destino antes de começar.",
+    "start": "Criar backup",
+    "progress": "Progresso",
+    "cancel": "Cancelar",
+    "cancelling": "Cancelando…",
+    "done": "Backup criado."
+  },
+  "confirm": {
+    "title": "Incluir credenciais salvas?",
+    "body": "Este arquivo conterá o cofre de credenciais e outros segredos salvos. Qualquer pessoa com o arquivo e a senha pode lê-los.",
+    "acknowledge": "Entendo que este arquivo contém credenciais salvas e que perder a senha significa perdê-las.",
+    "typeInclude": "Digite INCLUDE para confirmar",
+    "missing": "Marque a caixa de seleção e digite INCLUDE.",
+    "action": "Incluir itens sensíveis e fazer backup"
+  },
+  "history": {
+    "title": "Backups recentes",
+    "empty": "Nenhum backup ainda.",
+    "loadFailed": "Não foi possível carregar o histórico de backups.",
+    "retry": "Tentar novamente",
+    "tier": "Nível",
+    "verify": "Verificar",
+    "restore": "Restaurar",
+    "forget": "Remover registro",
+    "confirmForget": "Remover esta entrada da lista? O arquivo de backup não é excluído."
+  },
+  "verify": {
+    "title": "Verificar um backup",
+    "headerOnly": "Ler o cabeçalho sem a senha",
+    "decrypt": "Verificar com a senha",
+    "summary": "Arquivo",
+    "items": "Itens",
+    "files": "Arquivos",
+    "bytes": "Tamanho",
+    "created": "Criado",
+    "version": "Versão do aplicativo",
+    "identifier": "Identificador do aplicativo",
+    "ok": "O arquivo é válido."
+  },
+  "restore": {
+    "title": "Restaurar",
+    "pickPackage": "Escolher um arquivo de backup",
+    "schedule": "Restaurar após reiniciar",
+    "scheduleAction": "Agendar restauração",
+    "scheduled": "A restauração será executada após o aplicativo reiniciar.",
+    "restartRequired": "Reinicie o aplicativo para restaurar.",
+    "noPending": "Nenhuma restauração agendada.",
+    "cancelRestore": "Cancelar restauração",
+    "cancelScheduled": "Cancelar agendamento",
+    "cancelRestoreAction": "Cancelar agendamento e reiniciar",
+    "confirmCancel": "Cancelar a restauração agendada e reiniciar normalmente?",
+    "selectedSummary": "Itens a restaurar: {{items}}"
+  },
+  "preflight": {
+    "title": "Pré-visualização da restauração",
+    "create": "Criar",
+    "replace": "Substituir",
+    "skip": "Pular",
+    "conflict": "Dados existentes",
+    "conflictCount": "Dados existentes ({{count}})",
+    "moreConflicts": "Mostrar mais {{count}}",
+    "required": "Necessário",
+    "spaceRequired": "Espaço necessário",
+    "spaceFree": "Espaço disponível",
+    "noSpace": "Espaço livre insuficiente na unidade de destino.",
+    "warning": "Avisos",
+    "nothingSelected": "Nenhum item restaurável está selecionado, então não há nada a confirmar."
+  },
+  "apply": {
+    "confirm": "Substituir os dados selecionados?",
+    "action": "Substituir dados selecionados",
+    "replaceNote": "Arquivos e pastas existentes são renomeados para .whbak-<timestamp>; o arquivo os substitui.",
+    "applying": "Restaurando…",
+    "cancelling": "Cancelando…"
+  },
+  "report": {
+    "applied": "Restaurado",
+    "skipped": "Ignorado",
+    "backups": "Dados anteriores (.whbak)",
+    "external": "O que fazer em seguida",
+    "restart": "Reiniciar o aplicativo"
+  },
+  "cleanup": {
+    "title": "Limpar",
+    "preRestore": "Cópias .whbak",
+    "tmp": "Arquivos temporários",
+    "history": "Histórico",
+    "all": "Tudo",
+    "confirm": "Excluir os arquivos selecionados? Isso não pode ser desfeito.",
+    "preRestoreAction": "Excluir cópias .whbak",
+    "tmpAction": "Excluir arquivos temporários",
+    "historyAction": "Remover registros do histórico",
+    "allAction": "Excluir todos os itens listados",
+    "preRestoreHint": "Apenas as cópias .whbak nomeadas no último relatório de restauração são excluídas; arquivos de backup nunca são tocados.",
+    "done": "Limpeza concluída.",
+    "deleted": "Limpeza concluída. {{count}} item(ns) removido(s).",
+    "failedCount": "{{count}} item(ns) não puderam ser removidos."
+  },
+  "project": {
+    "title": "Espaço de trabalho do banco de dados do projeto",
+    "root": "Pasta do projeto",
+    "choose": "Escolher pasta",
+    "empty": "Nenhum projeto selecionado.",
+    "onlyWorkspace": "Apenas o espaço de trabalho .wh/db do projeto é incluído no backup, não seus arquivos-fonte.",
+    "noWorkspace": "Este projeto ainda não tem um espaço de trabalho .wh/db.",
+    "vaultNote": "As senhas de bancos de dados ficam no diretório de dados, não no backup do projeto."
+  },
+  "status": {
+    "done": "Concluído",
+    "failed": "Falhou",
+    "cancelled": "Cancelado",
+    "phase": {
+      "idle": "Ocioso",
+      "plan": "Planejando",
+      "prepare": "Preparando",
+      "collect": "Coletando arquivos",
+      "write": "Gravando arquivo",
+      "finalize": "Finalizando",
+      "read": "Lendo arquivo",
+      "preflight": "Verificando",
+      "apply": "Restaurando",
+      "rewrite": "Ajustando caminhos",
+      "report": "Gravando relatório",
+      "cleanup": "Limpando"
+    }
+  },
+  "error": {
+    "not-found": "O arquivo ou a pasta de destino não foi encontrado.",
+    "invalid-input": "A solicitação está ausente ou tem um valor inválido.",
+    "already-running": "Outra tarefa de backup já está em execução.",
+    "weak-password": "Use uma senha com pelo menos 12 caracteres.",
+    "confirmation-required": "Confirme que o arquivo incluirá credenciais salvas.",
+    "wrong-password": "A senha está incorreta ou o arquivo está danificado.",
+    "corrupt": "O arquivo está danificado ou incompleto.",
+    "unsupported-version": "O arquivo foi criado por uma versão mais recente do aplicativo.",
+    "identifier-mismatch": "O arquivo pertence a uma compilação diferente do aplicativo.",
+    "app-too-new": "O arquivo foi criado por uma versão mais recente do aplicativo.",
+    "too-large": "O backup excede um limite de tamanho ou de quantidade de arquivos.",
+    "unsafe-path": "O arquivo contém um caminho inseguro.",
+    "no-space": "Não há espaço livre suficiente na unidade de destino.",
+    "credential-in-standard": "Este backup padrão contém credenciais. Use o nível completo em vez disso.",
+    "unsafe-sqlite-sidecar": "O arquivo contém arquivos de journal do SQLite que não devem ser restaurados.",
+    "busy": "Um banco de dados está ocupado. Feche o que estiver usando-o e tente novamente.",
+    "cancelled": "A tarefa foi cancelada.",
+    "not-implemented": "Este recurso de backup ainda não está disponível.",
+    "io": "Uma operação de arquivo falhou.",
+    "internal": "Ocorreu um erro inesperado."
+  }
+}

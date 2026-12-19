@@ -1,0 +1,344 @@
+{
+  "groupWorkspace": "Espace de travail",
+  "groupEcosystem": "Écosystème avancé",
+  "groupAgents": "Agent",
+  "groupPlugins": "Plugins",
+  "groupServers": "Serveurs",
+  "groupFrp": "FRP",
+  "groupMdEditor": "Markdown",
+  "groupTaskManager": "Gestionnaire de tâches",
+  "groupOneMail": "Messagerie",
+  "groupMoin": "Téléchargements",
+  "groupMise": "Environnement",
+  "groupCodeg": "Codeg",
+  "groupOther": "Autre",
+  "labelFields": {
+    "name": "Nom",
+    "scope": "Résumé",
+    "notes": "Note",
+    "nameHint": "Laissez vide pour conserver le nom d'origine. Remplissez une seule langue ; l'autre reprend ce que vous avez saisi.",
+    "textHint": "Laissez vide pour conserver le texte d'origine. Remplissez une seule langue ; l'autre reprend ce que vous avez saisi.",
+    "editTranslation": "Modifier les traductions",
+    "translationTitle": "Traductions",
+    "translationHint": "Chaque ligne est enregistrée dans sidebar.json. Laissez une case vide pour reprendre l'autre langue.",
+    "translationDone": "Terminé"
+  },
+  "routes": {
+    "project": {
+      "navLabel": "Projets",
+      "title": "Projets",
+      "scope": "Page de la barre latérale + une fenêtre par projet",
+      "description": "Ouvrez des projets locaux : le sélecteur liste les projets ouverts et récents, et chaque projet s'ouvre dans sa propre fenêtre — une nouvelle ouverture ne fait que mettre au premier plan la fenêtre existante. Son arborescence de fichiers se charge niveau par niveau, et les fichiers peuvent être consultés, modifiés et réécrits directement sur le disque.",
+      "items": [
+        "Projets ouverts / récents",
+        "Arborescence à la demande",
+        "Éditeur à onglets",
+        "Panneaux déplaçables"
+      ]
+    },
+    "svnWorkspace": {
+      "navLabel": "Copie de travail SVN",
+      "title": "Copie de travail SVN",
+      "scope": "Page de la barre latérale + une fenêtre par copie de travail",
+      "description": "Ouvrez une copie de travail SVN locale : filtrez l'état de l'espace de travail, validez des fichiers ou dossiers sélectivement, mettez à jour, extrayez, consultez l'historique et les différences, exécutez le blame ligne par ligne et conservez des remisages locaux (y compris les fichiers non suivis). Cette page liste les copies ouvertes et récentes ; chacune s'ouvre dans sa propre fenêtre, et une nouvelle ouverture met au premier plan celle qui existe déjà. Elle appelle directement le client en ligne de commande svn local.",
+      "items": [
+        "Ouvrir / extraire une copie de travail",
+        "État de l'espace de travail et validations partielles",
+        "Historique, différences et blame",
+        "Remisages locaux"
+      ]
+    },
+    "gitRepo": {
+      "navLabel": "Dépôts Git",
+      "title": "Dépôts Git",
+      "scope": "Page de la barre latérale + une fenêtre par dépôt",
+      "description": "Ouvrez des dépôts Git locaux : branches, graphe des validations, copie de travail, différences et résolution des conflits. Cette page liste les dépôts ouverts et récents ; chacun s'ouvre dans sa propre fenêtre, et une nouvelle ouverture met au premier plan celle qui existe déjà.",
+      "items": [
+        "Ouvrir / cloner un dépôt",
+        "Branches et graphe des validations",
+        "Copie de travail et différences",
+        "Résolution des conflits"
+      ]
+    },
+    "apiClient": {
+      "navLabel": "Client API",
+      "title": "Client API",
+      "scope": "Page de la barre latérale + une fenêtre par espace de travail",
+      "description": "Importez une spécification OpenAPI / Swagger ou partez d'un espace de travail vide, puis envoyez des requêtes REST depuis trois volets : une arborescence de collection, un éditeur de requête et une visionneuse de réponse. Cette page liste les espaces de travail ouverts et récents ; chacun s'ouvre dans sa propre fenêtre, et une nouvelle ouverture met au premier plan celle qui existe déjà.",
+      "items": [
+        "Importer OpenAPI / Swagger",
+        "Arborescence de collection et de requêtes",
+        "Édition et envoi de requêtes",
+        "Visionneuse de réponses"
+      ]
+    },
+    "archive": {
+      "navLabel": "Archive",
+      "title": "Archive",
+      "scope": "Archives locales",
+      "description": "Extrayez et compressez des archives locales : une file de tâches, l'extraction imbriquée, six formats de compression, et une intégration au menu contextuel de l'Explorateur et à Ouvrir avec.",
+      "items": [
+        "File d'extraction",
+        "Imbrication profonde",
+        "Six formats de compression",
+        "Intégration à l'Explorateur"
+      ]
+    },
+    "database": {
+      "navLabel": "Bases de données",
+      "title": "Bases de données",
+      "scope": "Page de la barre latérale + une fenêtre par source de données",
+      "description": "Gérez des sources de données : SQLite, PostgreSQL, MySQL, SQL Server, ClickHouse et Oracle. Cette page liste et teste les sources ; chacune ouvre sa propre fenêtre avec une console SQL, une arborescence d'objets et une grille de résultats, et une nouvelle ouverture met au premier plan celle qui existe déjà.",
+      "items": ["Sources de données", "Arborescence d'objets", "Console SQL", "Grille de résultats"]
+    },
+    "systools": {
+      "navLabel": "Outils système",
+      "title": "Outils système",
+      "scope": "Outils système Windows / cinq onglets",
+      "description": "Rassemblez le nettoyage et la maintenance Windows courants sur une page : restes de désinstallation, réglages système, analyse de disque, fichiers en double et gros fichiers. Chaque onglet analyse indépendamment et conserve son état lorsque vous basculez ; la page peut aussi s'ouvrir dans sa propre fenêtre, où une nouvelle ouverture met au premier plan celle qui existe déjà.",
+      "items": [
+        "Désinstallation et restes",
+        "Réglages système",
+        "Analyse de disque",
+        "Fichiers en double",
+        "Gros fichiers"
+      ]
+    },
+    "browser": {
+      "navLabel": "Navigateur",
+      "title": "Navigateur",
+      "scope": "Outil / navigation",
+      "description": "Parcourez n'importe quelle adresse et lancez des applications locales.",
+      "items": ["Onglets", "Signets", "Applications locales"]
+    },
+    "taskManager": {
+      "navLabel": "Gestionnaire de tâches",
+      "title": "Gestionnaire de tâches",
+      "scope": "Une page de la barre latérale / six onglets",
+      "description": "Inspectez processus, processeur, mémoire, disque, réseau et GPU, gérez les services, les éléments de démarrage et les connexions réseau, rejouez les graphiques historiques et terminez des processus ou modifiez leur priorité.",
+      "items": [
+        "Trois vues des processus",
+        "Graphiques de performance",
+        "Services",
+        "Éléments de démarrage",
+        "Connexions",
+        "Historique et surveillance en arrière-plan"
+      ]
+    },
+    "oneMail": {
+      "navLabel": "Messagerie",
+      "title": "Messagerie",
+      "scope": "Page de la barre latérale / comptes + conversations + fil",
+      "description": "Une boîte aux lettres regroupée par correspondant : le rail des comptes change de compte et de dossier, la colonne centrale liste les conversations et le volet de droite développe un fil. Le courrier est récupéré depuis le serveur dans le répertoire de données local, les corps se chargent lorsqu'ils entrent dans la zone visible, et le HTML est assaini avec les images distantes bloquées par défaut.",
+      "items": [
+        "Synchronisation des comptes et dossiers",
+        "Conversations par correspondant",
+        "Composition Markdown et boîte d'envoi",
+        "Recherche FTS5 et filtres"
+      ]
+    },
+    "mise": {
+      "navLabel": "Environnement",
+      "title": "Environnement",
+      "scope": "Runtime mise local / outils / projets / config",
+      "description": "Inspectez le runtime mise local, les outils et versions installés, les remplacements au niveau du projet, et modifiez la configuration mise globale et de projet.",
+      "items": [
+        "Versions des outils et distantes",
+        "Analyse des remplacements de projet",
+        "TOML global et de projet",
+        "Historique des opérations"
+      ]
+    },
+    "servers": {
+      "navLabel": "Serveurs",
+      "title": "Serveurs",
+      "scope": "Terminal SSH / XFTP à deux volets",
+      "description": "Gérez des profils de serveurs SSH : l'unique fenêtre de gestion des serveurs ouvre un onglet par serveur, avec un terminal interactif et un gestionnaire de fichiers XFTP à deux volets dans chacun. Les identifiants sont conservés dans le coffre chiffré local et la liste indique seulement s'ils existent ; la première connexion vous demande de confirmer l'empreinte de la clé d'hôte.",
+      "items": [
+        "Profils de serveurs",
+        "Terminal interactif",
+        "Fichiers locaux / distants à deux volets",
+        "File de transfert"
+      ]
+    },
+    "frp": {
+      "navLabel": "Console FRP",
+      "title": "Console FRP",
+      "scope": "Processus frpc / tunnels",
+      "description": "Gérez les profils de serveurs frpc, les tunnels et le runtime : un processus par profil, générez et validez frpc.toml, et affichez l'état des connexions en direct, la latence et les journaux. Pointez vers un binaire frpc que vous possédez déjà localement ; rien n'est téléchargé.",
+      "items": ["Vue d'ensemble", "Serveurs", "Tunnels", "Journaux", "Runtimes"]
+    },
+    "privateRegistry": {
+      "navLabel": "Registre privé",
+      "title": "Registre privé",
+      "scope": "Non disponible / exemples de backend",
+      "description": "Le registre privé n'est pas encore disponible ; cette page ne contient que deux exemples de capacités du backend Rust et ne gère ni dépôts, ni authentification, ni index de paquets.",
+      "items": ["Non disponible", "Exemple de salutation", "Exemple de progression"]
+    },
+    "localTerminal": {
+      "navLabel": "Terminal",
+      "title": "Terminal",
+      "scope": "PTY local / cmd.exe",
+      "description": "Ouvrez une ligne de commande locale (Windows cmd) dans l'application et exécutez des commandes interactives directement.",
+      "items": ["Ligne de commande locale", "Saisie interactive", "Sortie en direct"]
+    },
+    "scoop": {
+      "navLabel": "Scoop",
+      "title": "Scoop",
+      "scope": "Local / gestionnaire de paquets Windows",
+      "description": "Installez et utilisez Scoop : définissez ses dossiers, ses variables SCOOP / SCOOP_GLOBAL et son proxy de téléchargement ici. Après l'installation, consultez les versions, les applications installées et les buckets, recherchez et installez de nouvelles applications, et choisissez quelles applications Scoop apparaissent dans le menu de la zone de notification et dans quel ordre sur son onglet. Chaque action affiche la commande exécutée, le proxy et la sortie du terminal.",
+      "items": [
+        "Installation en un clic",
+        "Dossiers et proxy",
+        "Applications installées et buckets",
+        "Recherche et installation",
+        "Ordre du menu de la zone de notification"
+      ]
+    },
+    "clash": {
+      "navLabel": "Moteur de règles Clash",
+      "title": "Moteur de règles Clash",
+      "scope": "Build Prism / cœur mihomo",
+      "description": "Utilisez Prism pour compiler une configuration source et des correctifs de règles en ce que mihomo charge réellement : gérez les correctifs .prism.yaml à gauche, modifiez la configuration source à droite, prévisualisez ou appliquez pour écrire run/config.yaml, et rechargez à chaud un cœur en cours d'exécution via external-controller. Placez vous-même le binaire du cœur dans le répertoire de données de l'application.",
+      "items": [
+        "Configuration source et correctifs de règles",
+        "Aperçu et détail d'exécution",
+        "Appliquer et recharger à chaud",
+        "Démarrage et validation du cœur"
+      ]
+    },
+    "plugins": {
+      "navLabel": "Plugins",
+      "title": "Panneau des plugins",
+      "scope": "Pages de plugins / intégrées",
+      "description": "Intégrez dans l'application les pages que les plugins ouvrent eux-mêmes, un onglet par adresse ui déclarée. Un plugin en cours d'exécution affiche sa page directement ; un plugin arrêté ne démarre que lorsque vous appuyez sur Démarrer. Les plugins placés dans la barre latérale n'apparaissent pas de nouveau ici.",
+      "items": [
+        "Onglets de plugins",
+        "Démarrage et arrêt manuels",
+        "Actualisation et fenêtre autonome"
+      ]
+    },
+    "mcpHub": {
+      "navLabel": "MCP Hub",
+      "title": "MCP Hub",
+      "scope": "Agent / passerelle MCP",
+      "description": "Regroupez des serveurs MCP locaux et distants en un seul point de terminaison avec interrupteurs, journaux et jetons unifiés.",
+      "items": ["Gestion des serveurs", "Interrupteurs d'outils", "Journal des appels", "Jeton"]
+    },
+    "ccSwitch": {
+      "navLabel": "CC Switch",
+      "title": "CC Switch",
+      "scope": "Agent / basculement de fournisseurs",
+      "description": "Gérez les fournisseurs des CLI de codage IA comme Claude Code, Codex, Gemini et OpenCode, basculez les routes en un clic et écrivez les fichiers de configuration correspondants. Les interrupteurs d'application et les vérifications de version se trouvent dans Paramètres - Configuration des applications.",
+      "items": [
+        "Gestion des fournisseurs",
+        "Basculement en un clic",
+        "Écriture des fichiers de configuration"
+      ]
+    },
+    "aiConfig": {
+      "navLabel": "Synchronisation de la config IA",
+      "title": "Synchronisation de la config IA",
+      "scope": "Dépôt de ressources global / installation et synchronisation",
+      "description": "Rassemblez les compétences, serveurs MCP et agents locaux dans un dépôt git : initialisez-le ou clonez-le, analysez et normalisez, vérifiez, puis publiez dans l'ordre métadonnées avant ressources et poussez. Vous pouvez aussi installer une sélection dans le dossier global de chaque outil IA et suivre le distant selon une planification.",
+      "items": [
+        "Dépôt global et liste des ressources",
+        "Analyse locale et publication en deux étapes",
+        "Rapport de vérification",
+        "Sélection d'installation et synchronisation planifiée"
+      ]
+    },
+    "claudeChat": {
+      "navLabel": "Claude chat",
+      "title": "Claude chat",
+      "scope": "Agent / CLI Claude locale",
+      "description": "Discutez directement avec la CLI Claude Code installée localement : les messages s'affichent en flux jeton par jeton, le contexte est conservé entre les messages et le répertoire de travail provient du projet ouvert le plus récemment.",
+      "items": ["Chat en flux", "Contexte multi-tours", "Choix du modèle"]
+    },
+    "claudeHistory": {
+      "navLabel": "Historique Claude",
+      "title": "Historique Claude",
+      "scope": "Agent / historique des sessions locales",
+      "description": "Lisez les sessions que Claude Code stocke sous .claude/projects et parcourez-les par projet : les messages se développent en nœuds, les appels d'outils intermédiaires peuvent être omis, une session entière peut être clonée et un nouveau chat peut dériver de n'importe quelle réponse. Navigation en lecture seule ; aucune conversation n'est démarrée.",
+      "items": [
+        "Parcourir par projet",
+        "Vue en nœuds",
+        "Cloner une session",
+        "Créer une branche à une réponse"
+      ]
+    },
+    "claudeWorkflow": {
+      "navLabel": "Workflow Claude",
+      "title": "Workflow Claude",
+      "scope": "Agent / relations de fork des sessions",
+      "description": "Dessinez un graphe de relations pour une conversation et celles qui en dérivent : la colonne de gauche liste les projets ayant des sessions dérivées, et le canevas affiche chaque tour comme un nœud (votre invite et la dernière réponse de Claude dans ce tour). Les branches partagent les nœuds avant le point de fork ; les clones forment leur propre ligne, et les branches sous un clone pendent à cette ligne. Seules les relations sont dessinées ici et stockées dans le répertoire de données ; les messages proviennent toujours des fichiers de session locaux.",
+      "items": [
+        "Choisir une session par projet",
+        "Navigation sur le canevas",
+        "Fusion des forks",
+        "Clone sur sa propre ligne"
+      ]
+    },
+    "notes": {
+      "navLabel": "Notes",
+      "title": "Notes",
+      "scope": "Notes Markdown locales",
+      "description": "Conservez chaque réunion, tâche ou idée sous forme de fichier Markdown, avec une expérience de modification complète : arborescence de fichiers, éditeur à onglets et panneaux déplaçables, écrite directement dans le dossier notes du répertoire de données.",
+      "items": ["Arborescence de fichiers", "Éditeur à onglets", "Panneaux déplaçables"]
+    },
+    "filePreview": {
+      "navLabel": "Aperçu de fichiers",
+      "title": "Aperçu de fichiers",
+      "scope": "Projet sélectionné / aperçu en lecture seule",
+      "description": "Aperçu en lecture seule des fichiers du projet sélectionné : Word, Excel, PowerPoint, PDF, images, archives, audio/vidéo et formats texte courants sont analysés ici, l'arborescence de fichiers à gauche se développe à la demande, et le contenu n'est jamais réécrit sur le disque. Choisissez le projet en haut de la page.",
+      "items": [
+        "Arborescence de fichiers à la demande",
+        "Office / PDF / images",
+        "Archives et audio/vidéo"
+      ]
+    },
+    "mdEditor": {
+      "navLabel": "Éditeur Markdown",
+      "title": "Éditeur Markdown",
+      "scope": "Document / aperçu / export",
+      "description": "Ouvrez et modifiez des documents Markdown locaux : onglets, plan avec niveaux filtrables, vues lecture / source / fractionnée et export vers HTML, images longues et PDF. Les documents restent où ils sont ; paramètres, fichiers récents et sessions vivent dans le dossier md-editor du répertoire de données.",
+      "items": ["Onglets", "Plan", "Lecture", "Source", "Vue fractionnée", "Export"]
+    },
+    "moin": {
+      "navLabel": "Téléchargements",
+      "title": "Téléchargements",
+      "scope": "Téléchargements HTTP/HTTPS / file d'attente / catégories",
+      "description": "Gérez les files d'attente de téléchargement HTTP/HTTPS, la progression et les paramètres de téléchargement.",
+      "items": [
+        "Téléchargements segmentés multi-connexions",
+        "File d'attente et reprise",
+        "Règles de catégorie",
+        "Extension de navigateur"
+      ]
+    },
+    "codeg": {
+      "navLabel": "Codeg",
+      "title": "Codeg",
+      "scope": "Codeg intégré / installé",
+      "description": "Intégrez Codeg dans l'application sous forme de fenêtre autonome : l'application démarre et héberge le serveur, et la page est une webview native, pas une iframe. Le codeg-server et son site statique sont téléchargés depuis les versions de Codeg, vérifiés avec sha256 et décompressés sous codeg-server dans le répertoire de données ; Paramètres - Codeg peut vérifier les mises à jour. Naviguer dans Codeg (par exemple vers ses paramètres) ajoute un onglet, et cliquer sur retour revient à cette route. Il n'y a jamais qu'une seule webview pour un même Codeg. Apparence, préréglage de couleur et langue suivent cette application dans un seul sens.",
+      "items": [
+        "Télécharger et mettre à jour codeg-server",
+        "Démarrage automatique du serveur",
+        "Route → onglet",
+        "Apparence et langue suivies"
+      ]
+    },
+    "codegDev": {
+      "navLabel": "Codeg dev",
+      "title": "Codeg (dev)",
+      "scope": "Codeg intégré / développement",
+      "description": "La même page Codeg exécutant un codeg-server que vous avez compilé vous-même et un site statique exporté par next depuis une copie locale de Codeg : modifier le code de Codeg ne nécessite aucune version, redémarrer le serveur suffit. Les chemins du dépôt, de l'export statique et de l'exécutable sont configurés dans Paramètres - Codeg (dev) ; le port et le répertoire de données sont partagés avec la version installée. Les versions empaquetées n'ont ni cette page ni sa section de paramètres.",
+      "items": [
+        "Pointer vers une copie locale",
+        "codeg-server auto-compilé",
+        "Route → onglet",
+        "Versions de développement uniquement"
+      ]
+    }
+  }
+}

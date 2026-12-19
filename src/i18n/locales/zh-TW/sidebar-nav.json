@@ -1,0 +1,249 @@
+{
+  "groupWorkspace": "工作區",
+  "groupEcosystem": "進階生態系",
+  "groupAgents": "代理",
+  "groupPlugins": "外掛",
+  "groupServers": "伺服器",
+  "groupFrp": "FRP",
+  "groupMdEditor": "Markdown",
+  "groupTaskManager": "工作管理員",
+  "groupOneMail": "郵件",
+  "groupMoin": "下載",
+  "groupMise": "環境",
+  "groupCodeg": "Codeg",
+  "groupOther": "其他",
+  "labelFields": {
+    "name": "名稱",
+    "scope": "摘要",
+    "notes": "備註",
+    "nameHint": "留空則保留原始名稱。填寫任一語言即可；另一語言會沿用您輸入的內容。",
+    "textHint": "留空則保留原始文字。填寫任一語言即可；另一語言會沿用您輸入的內容。",
+    "editTranslation": "編輯翻譯",
+    "translationTitle": "翻譯",
+    "translationHint": "每一列儲存於 sidebar.json。留空其中一種語言則沿用另一語言。",
+    "translationDone": "完成"
+  },
+  "routes": {
+    "project": {
+      "navLabel": "專案",
+      "title": "專案",
+      "scope": "側邊欄頁面 + 每個專案一個視窗",
+      "description": "開啟本機專案：選擇器列出已開啟與最近的專案，每個專案會在自己的視窗開啟 — 重新開啟只會聚焦既有視窗。其檔案樹一次載入一層，檔案可檢視、編輯並直接寫回磁碟。",
+      "items": ["開啟／最近專案", "隨選檔案樹", "分頁編輯器", "可拖曳面板"]
+    },
+    "svnWorkspace": {
+      "navLabel": "SVN 工作複本",
+      "title": "SVN 工作複本",
+      "scope": "側邊欄頁面 + 每個工作複本一個視窗",
+      "description": "開啟本機 SVN 工作複本：篩選工作區狀態、選擇性提交檔案或資料夾、更新、簽出、檢視歷史與差異、逐行追溯，以及保存本機暫存架（包括未追蹤的檔案）。此頁面列出已開啟與最近的工作複本；每個會在自己的視窗開啟，重新開啟會聚焦既有的視窗。它直接呼叫本機 svn 命令列用戶端。",
+      "items": ["開啟／簽出工作複本", "工作區狀態與部分提交", "歷史、差異與追溯", "本機暫存架"]
+    },
+    "gitRepo": {
+      "navLabel": "Git 儲存庫",
+      "title": "Git 儲存庫",
+      "scope": "側邊欄頁面 + 每個儲存庫一個視窗",
+      "description": "開啟本機 Git 儲存庫：分支、提交圖、工作複本、差異與衝突解決。此頁面列出已開啟與最近的儲存庫；每個會在自己的視窗開啟，重新開啟會聚焦既有的視窗。",
+      "items": ["開啟／複製儲存庫", "分支與提交圖", "工作複本與差異", "衝突解決"]
+    },
+    "apiClient": {
+      "navLabel": "API 用戶端",
+      "title": "API 用戶端",
+      "scope": "側邊欄頁面 + 每個工作區一個視窗",
+      "description": "匯入 OpenAPI／Swagger 規格或從空白工作區開始，然後透過三個窗格傳送 REST 請求：集合樹、請求編輯器與回應檢視器。此頁面列出已開啟與最近的工作區；每個會在自己的視窗開啟，重新開啟會聚焦既有的視窗。",
+      "items": ["匯入 OpenAPI／Swagger", "集合與請求樹", "請求編輯與傳送", "回應檢視器"]
+    },
+    "archive": {
+      "navLabel": "封存",
+      "title": "封存",
+      "scope": "本機封存檔",
+      "description": "解壓縮與壓縮本機封存檔：工作佇列、巢狀解壓縮、六種壓縮格式，以及檔案總管的右鍵選單與開啟方式整合。",
+      "items": ["解壓縮佇列", "深度巢狀", "六種壓縮格式", "檔案總管整合"]
+    },
+    "database": {
+      "navLabel": "資料庫",
+      "title": "資料庫",
+      "scope": "側邊欄頁面 + 每個資料來源一個視窗",
+      "description": "管理資料庫來源：SQLite、PostgreSQL、MySQL、SQL Server、ClickHouse 與 Oracle。此頁面列出並測試來源；每個來源會在自己的視窗開啟，包含 SQL 主控台、物件樹與結果格線，重新開啟會聚焦既有的視窗。",
+      "items": ["資料來源", "物件樹", "SQL 主控台", "結果格線"]
+    },
+    "systools": {
+      "navLabel": "系統工具",
+      "title": "系統工具",
+      "scope": "Windows 系統工具／五個分頁",
+      "description": "將常用的 Windows 清理與維護集中在同一頁：解除安裝殘留、系統調校、磁碟分析、重複檔案與大型檔案。每個分頁會獨立掃描並在切換時保留其狀態；此頁面也可以在專屬視窗開啟，重新開啟會聚焦既有的視窗。",
+      "items": ["解除安裝與殘留", "系統調校", "磁碟分析", "重複檔案", "大型檔案"]
+    },
+    "browser": {
+      "navLabel": "瀏覽器",
+      "title": "瀏覽器",
+      "scope": "工具／瀏覽",
+      "description": "瀏覽任何網址並啟動本機應用程式。",
+      "items": ["分頁", "書籤", "本機應用程式"]
+    },
+    "taskManager": {
+      "navLabel": "工作管理員",
+      "title": "工作管理員",
+      "scope": "單一側邊欄頁面／六個分頁",
+      "description": "檢視程序、CPU、記憶體、磁碟、網路與 GPU，管理服務、啟動項目與網路連線，重播歷史圖表，以及結束程序或變更其優先順序。",
+      "items": ["三種程序檢視", "效能圖表", "服務", "啟動項目", "連線", "歷史與背景監控"]
+    },
+    "oneMail": {
+      "navLabel": "郵件",
+      "title": "郵件",
+      "scope": "側邊欄頁面／帳號 + 對話 + 討論串",
+      "description": "以通信對象分組的信箱：帳號列切換帳號與資料夾，中間欄列出對話，右側窗格展開討論串。郵件從伺服器擷取至本機資料目錄，內文進入視窗範圍時才載入，HTML 會經過清理且預設封鎖遠端圖片。",
+      "items": ["帳號與資料夾同步", "依通信對象的對話", "Markdown 撰寫與寄件匣", "FTS5 搜尋與篩選"]
+    },
+    "mise": {
+      "navLabel": "環境",
+      "title": "環境",
+      "scope": "本機 mise 執行階段／工具／專案／設定",
+      "description": "檢視本機 mise 執行階段、已安裝的工具與版本、專案層級覆寫，並編輯全域與專案的 mise 設定。",
+      "items": ["工具與遠端版本", "專案覆寫掃描", "全域與專案 TOML", "操作歷史"]
+    },
+    "servers": {
+      "navLabel": "伺服器",
+      "title": "伺服器",
+      "scope": "SSH 終端機／XFTP 雙窗格",
+      "description": "管理 SSH 伺服器設定檔：單一伺服器管理視窗為每個伺服器開啟一個分頁，各自包含互動式終端機與雙窗格 XFTP 檔案管理員。憑證保存在本機加密保險庫中，清單只顯示是否存在；首次連線時會要求您確認主機金鑰指紋。",
+      "items": ["伺服器設定檔", "互動式終端機", "本機／遠端雙窗格檔案", "傳輸佇列"]
+    },
+    "frp": {
+      "navLabel": "FRP 主控台",
+      "title": "FRP 主控台",
+      "scope": "frpc 程序／通道",
+      "description": "管理 frpc 伺服器設定檔、通道與執行階段：每個設定檔一個程序，產生並驗證 frpc.toml，並顯示即時連線狀態、延遲與記錄。請指向您本機已有的 frpc 執行檔；不會下載任何內容。",
+      "items": ["概覽", "伺服器", "通道", "記錄", "執行階段"]
+    },
+    "privateRegistry": {
+      "navLabel": "私人登錄",
+      "title": "私人登錄",
+      "scope": "尚不可用／後端範例",
+      "description": "私人登錄尚不可用；此頁面僅包含兩個 Rust 後端能力範例，不會管理儲存庫、驗證或套件索引。",
+      "items": ["尚不可用", "問候範例", "進度範例"]
+    },
+    "localTerminal": {
+      "navLabel": "終端機",
+      "title": "終端機",
+      "scope": "本機 PTY／cmd.exe",
+      "description": "在應用程式內開啟本機命令列（Windows cmd）並直接執行互動式命令。",
+      "items": ["本機命令列", "互動式輸入", "即時輸出"]
+    },
+    "scoop": {
+      "navLabel": "Scoop",
+      "title": "Scoop",
+      "scope": "本機／Windows 套件管理員",
+      "description": "安裝並使用 Scoop：在此設定其資料夾、SCOOP／SCOOP_GLOBAL 變數與下載代理。安裝後可檢視版本、已安裝的應用程式與 buckets、搜尋並安裝新應用程式，並在其分頁選擇哪些 Scoop 應用程式會出現在系統匣選單及其順序。每個操作都會顯示其執行的命令、代理與終端機輸出。",
+      "items": [
+        "一鍵安裝",
+        "資料夾與代理",
+        "已安裝的應用程式與 buckets",
+        "搜尋與安裝",
+        "系統匣選單順序"
+      ]
+    },
+    "clash": {
+      "navLabel": "Clash 規則引擎",
+      "title": "Clash 規則引擎",
+      "scope": "Prism 建置／mihomo 核心",
+      "description": "使用 Prism 將來源設定與規則修補編譯成 mihomo 實際載入的內容：在左側管理 .prism.yaml 修補、右側編輯來源設定、預覽或套用以寫入 run/config.yaml，並透過 external-controller 熱重新載入執行中的核心。請自行將核心執行檔放入應用程式資料目錄。",
+      "items": ["來源設定與規則修補", "預覽與執行詳細資料", "套用與熱重新載入", "核心啟動與驗證"]
+    },
+    "plugins": {
+      "navLabel": "外掛",
+      "title": "外掛面板",
+      "scope": "外掛頁面／內嵌",
+      "description": "將外掛自行開啟的頁面內嵌於應用程式中，每個宣告的 ui 位址一個分頁。執行中的外掛會直接顯示其頁面；停止的外掛只在您按下「啟動」時才會啟動。放在側邊欄的外掛不會再次顯示於此。",
+      "items": ["外掛分頁", "手動啟動與停止", "重新整理與獨立視窗"]
+    },
+    "mcpHub": {
+      "navLabel": "MCP Hub",
+      "title": "MCP Hub",
+      "scope": "代理／MCP 閘道",
+      "description": "將本機／遠端 MCP 伺服器彙整為單一端點，具備統一的開關、記錄與 token。",
+      "items": ["伺服器管理", "工具開關", "呼叫記錄", "Token"]
+    },
+    "ccSwitch": {
+      "navLabel": "CC Switch",
+      "title": "CC Switch",
+      "scope": "代理／供應商切換",
+      "description": "管理 Claude Code、Codex、Gemini、OpenCode 等 AI 程式設計 CLI 的供應商，一鍵切換路由並寫入對應的設定檔。應用程式開關與版本檢查位於設定 - 應用程式設定。",
+      "items": ["供應商管理", "一鍵切換", "設定檔寫入"]
+    },
+    "aiConfig": {
+      "navLabel": "AI 設定同步",
+      "title": "AI 設定同步",
+      "scope": "全域資產儲存庫／安裝同步",
+      "description": "將本機的技能、MCP 伺服器與代理集中到一個 git 儲存庫：初始化或複製它、掃描並正規化、檢查，然後依中繼資料先於資產的順序發佈並推送。您也可以選擇項目安裝到每個 AI 工具的全域資料夾，並依排程跟隨遠端。",
+      "items": [
+        "全域儲存庫與資產清單",
+        "本機掃描與兩階段發佈",
+        "檢查報告",
+        "安裝選取項目與排程同步"
+      ]
+    },
+    "claudeChat": {
+      "navLabel": "Claude 對話",
+      "title": "Claude 對話",
+      "scope": "代理／本機 Claude CLI",
+      "description": "直接與本機安裝的 Claude Code CLI 對話：訊息會逐 token 串流回傳，訊息間會保留上下文，工作目錄來自最近開啟的專案。",
+      "items": ["串流對話", "多輪上下文", "模型選擇"]
+    },
+    "claudeHistory": {
+      "navLabel": "Claude 歷史",
+      "title": "Claude 歷史",
+      "scope": "代理／本機工作階段歷史",
+      "description": "閱讀 Claude Code 儲存在 .claude/projects 下的工作階段並依專案瀏覽：訊息會展開為節點，其間的工具呼叫可以省略，整個工作階段可以複製，新的對話可以從任何回覆分支。唯讀瀏覽；不會啟動對話。",
+      "items": ["依專案瀏覽", "節點檢視", "複製工作階段", "從回覆分支"]
+    },
+    "claudeWorkflow": {
+      "navLabel": "Claude 工作流程",
+      "title": "Claude 工作流程",
+      "scope": "代理／工作階段分支關係",
+      "description": "為一段對話及其衍生的對話繪製關係圖：左欄列出有衍生工作階段的專案，畫布將每個回合顯示為節點（該回合中您的提示與 Claude 的最後回覆）。分支在分岔點之前共用節點；複製會形成自己的線，複製之下的分支則掛在該線上。此處只繪製關係並儲存於資料目錄；訊息仍來自本機工作階段檔案。",
+      "items": ["依專案選擇工作階段", "畫布瀏覽", "分岔合併", "複製為獨立線"]
+    },
+    "notes": {
+      "navLabel": "筆記",
+      "title": "筆記",
+      "scope": "本機 Markdown 筆記",
+      "description": "將每場會議、任務或想法保存為 Markdown 檔案，擁有檔案樹、分頁編輯器與可拖曳面板的完整編輯體驗，直接寫入資料目錄的 notes 資料夾。",
+      "items": ["檔案樹", "分頁編輯器", "可拖曳面板"]
+    },
+    "filePreview": {
+      "navLabel": "檔案預覽",
+      "title": "檔案預覽",
+      "scope": "所選專案／唯讀預覽",
+      "description": "唯讀預覽所選專案中的檔案：Word、Excel、PowerPoint、PDF、圖片、封存檔、音訊／視訊與常見文字格式皆在此解析，左側檔案樹隨選展開，內容永遠不會寫回磁碟。請在頁面頂端選擇專案。",
+      "items": ["隨選檔案樹", "Office／PDF／圖片", "封存檔與音訊／視訊"]
+    },
+    "mdEditor": {
+      "navLabel": "Markdown 編輯器",
+      "title": "Markdown 編輯器",
+      "scope": "文件／預覽／匯出",
+      "description": "開啟並編輯本機 Markdown 文件：分頁、可篩選層級的目錄、閱讀／原始碼／分割檢視，以及匯出為 HTML、長圖片與 PDF。文件留在原處；設定、最近檔案與工作階段位於資料目錄的 md-editor 資料夾。",
+      "items": ["分頁", "目錄", "閱讀", "原始碼", "分割檢視", "匯出"]
+    },
+    "moin": {
+      "navLabel": "下載",
+      "title": "下載",
+      "scope": "HTTP/HTTPS 下載／佇列／分類",
+      "description": "管理 HTTP/HTTPS 下載佇列、進度與下載設定。",
+      "items": ["多連線分段下載", "佇列與續傳", "分類規則", "瀏覽器擴充功能"]
+    },
+    "codeg": {
+      "navLabel": "Codeg",
+      "title": "Codeg",
+      "scope": "內嵌 Codeg／已安裝",
+      "description": "以獨立視窗將 Codeg 內嵌於應用程式中：應用程式啟動並託管伺服器，頁面是原生 webview 而非 iframe。codeg-server 及其靜態網站會從 Codeg releases 下載，以 sha256 驗證並解壓縮至資料目錄的 codeg-server 目錄；設定 - Codeg 可檢查更新。在 Codeg 內導覽（例如前往其設定）會新增分頁，點擊返回會回到該路由。同一個 Codeg 永遠只有一個 webview。外觀、色彩預設與語言單向跟隨此應用程式。",
+      "items": ["下載並更新 codeg-server", "自動啟動伺服器", "路由 → 分頁", "外觀與語言跟隨"]
+    },
+    "codegDev": {
+      "navLabel": "Codeg 開發",
+      "title": "Codeg（開發）",
+      "scope": "內嵌 Codeg／開發",
+      "description": "相同的 Codeg 頁面，執行您自行建置的 codeg-server 與來自本機 Codeg 簽出項目的 next 匯出靜態網站：編輯 Codeg 程式碼無需發行版本，重新啟動伺服器即可。儲存庫、靜態匯出與執行檔路徑在設定 - Codeg（開發）中設定；連接埠與資料目錄與已安裝版本共用。封裝版本沒有此頁面與其設定區段。",
+      "items": ["指向本機簽出項目", "自行建置的 codeg-server", "路由 → 分頁", "僅限開發版本"]
+    }
+  }
+}

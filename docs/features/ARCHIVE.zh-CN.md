@@ -25,7 +25,7 @@
 | `src/hooks/use-archive-settings.ts` | 设置、工具状态与集成状态；保存前先读取已持久化的文档再合并，避免旧快照覆盖更新的值 |
 | `src/hooks/use-archive-ui.ts` | 模块级 UI 状态：压缩对话框与控制台 |
 | `src/commands/services/archive/` | 17 条 `archive_*` 命令及其 DTO 的类型化封装 |
-| `src/i18n/locales/archive/` | `archive.*` 命名空间，中英文逐键一致 |
+| `src/i18n/locales/<code>/archive.json` | 所有内置语言的 `archive.*` 命名空间，逐键一致 |
 | `src-tauri/archive-core/src/` | `detect`、`store`、`queue`、`extract`、`compress`、`formats`、`targets`、`launch`、`integration`、`proc`、`trash` |
 | `src-tauri/resources/archive-icons/` | 每种归档格式一个 `.ico`，随安装包用于资源管理器的文件图标 |
 | `src-tauri/windows/installer-hooks.nsh` | `NSIS_HOOK_PREUNINSTALL`：删除集成写入的全部 HKCU 键 |

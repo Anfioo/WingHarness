@@ -1,0 +1,758 @@
+{
+  "tabs": {
+    "processes": "العمليات",
+    "performance": "الأداء",
+    "services": "الخدمات",
+    "startup": "بدء التشغيل",
+    "connections": "الاتصالات",
+    "history": "السجل"
+  },
+  "actions": {
+    "refresh": "تحديث",
+    "settings": "الإعدادات",
+    "cancel": "إلغاء",
+    "kill": "إنهاء المهمة",
+    "killTree": "إنهاء شجرة العمليات",
+    "priority": "الأولوية",
+    "efficiencyOn": "تشغيل وضع الكفاءة",
+    "efficiencyOff": "إيقاف وضع الكفاءة",
+    "resume": "استئناف"
+  },
+  "snapshot": {
+    "refreshing": "جارٍ التحديث…"
+  },
+  "paused": {
+    "title": "عرض أخذ العينات المباشر متوقف مؤقتًا",
+    "body": "تبقى القيم مجمّدة حتى تستأنف؛ يستمر أخذ العينات في الخلفية."
+  },
+  "trace": {
+    "now": "الآن",
+    "ago": "قبل {{seconds}}ث",
+    "missing": "لا قراءة",
+    "value": "{{label}} {{value}}"
+  },
+  "service": {
+    "label": "الخدمة ذات الامتيازات",
+    "state": {
+      "notInstalled": "غير مثبّتة",
+      "stopped": "متوقفة",
+      "running": "قيد التشغيل",
+      "startPending": "جارٍ البدء",
+      "stopPending": "جارٍ الإيقاف",
+      "unavailable": "غير متاحة",
+      "incompatible": "غير متوافقة",
+      "unknown": "غير معروفة"
+    },
+    "actions": {
+      "install": "تثبيت",
+      "uninstall": "إلغاء التثبيت",
+      "update": "تحديث الخدمة",
+      "recheck": "إعادة الفحص"
+    },
+    "install": {
+      "title": "تثبيت الخدمة ذات الامتيازات؟",
+      "body": "يطلب التثبيت من Windows إذن المسؤول (UAC). إذا ألغيت المطالبة، لا يتغيّر شيء.\n\nبعد التثبيت، يمكن لهذا الحساب في Windows استخدام الخدمة لإنهاء عمليات أي مستخدم (باستثناء عمليات النظام الحرجة)، وتغيير أولويتها ووضع الكفاءة فيها، ورؤية حركة الشبكة والقرص لكل عملية. يمكن لبرامج أخرى تعمل تحت هذا الحساب استخدام العمليات نفسها، لذا ثبّتها فقط على حساب تستخدمه أنت.\n\nتبدأ الخدمة مع Windows. يمكن إلغاء تثبيتها من هنا في أي وقت.",
+      "action": "تثبيت"
+    },
+    "uninstall": {
+      "title": "إلغاء تثبيت الخدمة ذات الامتيازات؟",
+      "body": "يطلب إلغاء التثبيت من Windows إذن المسؤول (UAC). إذا ألغيت المطالبة، تستمر الخدمة في العمل.\n\nتُوقف الخدمة وتُزال. يستمر التطبيق في العمل: تعود الإجراءات على عمليات النظام إلى الأذونات الحالية، وتصبح حركة الشبكة لكل عملية غير متاحة.",
+      "action": "إلغاء التثبيت"
+    }
+  },
+  "error": {
+    "not-found": "العملية خرجت بالفعل أو أُعيد استخدام PID الخاص بها.",
+    "invalid-input": "كان الطلب غير صالح.",
+    "access-denied": "تلزم حقوق المسؤول أو الخدمة ذات الامتيازات.",
+    "service-unavailable": "الخدمة ذات الامتيازات غير مثبّتة أو لا تعمل.",
+    "internal": "حدث خطأ ما أثناء قراءة بيانات النظام."
+  },
+  "empty": {
+    "processes": "ستظهر بيانات العمليات هنا بمجرد بدء أخذ العينات.",
+    "performance": "ستظهر مخططات الأداء هنا بمجرد بدء أخذ العينات."
+  },
+  "settings": {
+    "title": "إعدادات مدير المهام",
+    "menuLabel": "مدير المهام",
+    "description": "عدد مرات جمع هذه الصفحة للبيانات، والمنافذ المفضلة في الاتصالات، والخدمة الاختيارية ذات الامتيازات.",
+    "save": "حفظ",
+    "saveFailed": "تعذّر حفظ الإعدادات.",
+    "loadFailed": "تعذّرت قراءة إعدادات مدير المهام.",
+    "retry": "إعادة المحاولة",
+    "interval": {
+      "label": "فاصل أخذ العينات",
+      "option": "{{ms}} مللي ثانية",
+      "description": "عدد مرات جمع لقطة جديدة. الفواصل الأقصر تحدّث أسرع وتستهلك CPU أكثر.",
+      "lifecycle": "يعمل أخذ العينات فقط أثناء فتح صفحة مدير المهام. مغادرة الصفحة توقفه؛ وفتحها مجددًا يبدأ عينة جديدة."
+    },
+    "background": {
+      "label": "المراقبة في الخلفية",
+      "description": "استمر في أخذ العينات وتسجيل السجل بينما صفحة مدير المهام مغلقة. يمكن لقائمة نظام الحالة تبديل هذا أيضًا.",
+      "intervalLabel": "فاصل أخذ العينات في الخلفية",
+      "intervalDescription": "عدد مرات جمع البيانات بينما الصفحة مغلقة.",
+      "intervalOption": "{{seconds}} ث"
+    },
+    "history": {
+      "title": "تخزين السجل",
+      "usage": "السجل المسجّل",
+      "size": "{{size}} على القرص",
+      "first": "أقدم سجل: {{time}}",
+      "clear": "مسح السجل",
+      "empty": "لم يُسجَّل أي سجل.",
+      "clearTitle": "مسح السجل المسجّل؟",
+      "clearBody": "يحذف هذا كل إطار مسجّل من الأيام السبعة الماضية. لا يمكن التراجع عن هذا.",
+      "clearAction": "مسح",
+      "cleared": "تم مسح السجل.",
+      "clearFailed": "تعذّر مسح السجل.",
+      "loadFailed": "تعذّرت قراءة استخدام السجل."
+    },
+    "pinned": {
+      "title": "المنافذ المفضلة",
+      "description": "المنافذ المحلية المعروضة تحت المفضلة في تبويب الاتصالات.",
+      "add": "إضافة",
+      "addPlaceholder": "رقم المنفذ",
+      "invalid": "أدخل رقم منفذ بين 1 و65535.",
+      "duplicate": "هذا المنفذ موجود بالفعل في القائمة.",
+      "full": "وصلت إلى حد 50 منفذًا مفضلًا.",
+      "empty": "لا توجد منافذ مفضلة بعد.",
+      "reset": "إعادة التعيين إلى الافتراضي",
+      "count": "{{count}}/{{max}}"
+    },
+    "service": {
+      "description": "ثبّت الخدمة الاختيارية للتصرف في عمليات النظام ورؤية حركة الشبكة لكل عملية."
+    }
+  },
+  "services": {
+    "title": "الخدمات",
+    "filter": {
+      "all": "الكل",
+      "running": "قيد التشغيل",
+      "stopped": "متوقفة"
+    },
+    "search": {
+      "placeholder": "بحث بالاسم أو الوصف أو PID",
+      "aria": "بحث في الخدمات",
+      "clear": "مسح البحث"
+    },
+    "column": {
+      "display": "الخدمة",
+      "name": "اسم الخدمة",
+      "pid": "PID",
+      "status": "الحالة",
+      "startType": "نوع البدء",
+      "description": "الوصف"
+    },
+    "state": {
+      "stopped": "متوقفة",
+      "startPending": "جارٍ البدء",
+      "stopPending": "جارٍ الإيقاف",
+      "running": "قيد التشغيل",
+      "continuePending": "جارٍ الاستئناف",
+      "pausePending": "جارٍ الإيقاف المؤقت",
+      "paused": "متوقفة مؤقتًا"
+    },
+    "startType": {
+      "boot": "الإقلاع",
+      "system": "النظام",
+      "auto": "تلقائي",
+      "autoDelayed": "تلقائي (بدء مؤجل)",
+      "manual": "يدوي",
+      "disabled": "معطّل"
+    },
+    "actions": {
+      "start": "بدء",
+      "stop": "إيقاف",
+      "restart": "إعادة التشغيل",
+      "openConsole": "فتح الخدمات",
+      "refresh": "تحديث"
+    },
+    "menu": {
+      "startType": "نوع البدء",
+      "copyName": "نسخ اسم الخدمة",
+      "openLocation": "فتح موقع الملف"
+    },
+    "toast": {
+      "started": "تم بدء \"{{name}}\".",
+      "stopped": "تم إيقاف \"{{name}}\".",
+      "restarted": "أُعيد تشغيل \"{{name}}\".",
+      "startFailed": "تعذّر بدء \"{{name}}\".",
+      "stopFailed": "تعذّر إيقاف \"{{name}}\".",
+      "restartFailed": "تعذّر إعادة تشغيل \"{{name}}\".",
+      "startTypeChanged": "تم تغيير نوع بدء \"{{name}}\" إلى {{type}}.",
+      "startTypeFailed": "تعذّر تغيير نوع بدء \"{{name}}\".",
+      "nameCopied": "نُسخ اسم الخدمة"
+    },
+    "summary": "{{running}} من {{total}} قيد التشغيل",
+    "target": "الهدف: {{display}} ({{name}})",
+    "manageHint": "بدء أو إيقاف أو تغيير نوع بدء بعض الخدمات يحتاج الخدمة ذات الامتيازات أو حقوق المسؤول.",
+    "empty": {
+      "loading": "جارٍ قراءة الخدمات…",
+      "error": "تعذّرت قراءة قائمة الخدمات.",
+      "noMatch": "لا توجد خدمات تطابق عوامل التصفية الحالية.",
+      "clear": "مسح عوامل التصفية"
+    }
+  },
+  "startup": {
+    "search": {
+      "placeholder": "بحث بالاسم أو الناشر أو الأمر",
+      "aria": "بحث في عناصر بدء التشغيل",
+      "clear": "مسح البحث"
+    },
+    "column": {
+      "name": "الاسم",
+      "publisher": "الناشر",
+      "status": "الحالة",
+      "location": "الموقع",
+      "command": "الأمر"
+    },
+    "status": {
+      "enabled": "ممكّن",
+      "disabled": "معطّل",
+      "missing": "الملف مفقود"
+    },
+    "location": {
+      "hkcuRun": "مفتاح Run للمستخدم الحالي",
+      "hklmRun": "مفتاح Run لكل المستخدمين",
+      "hklmRun32": "مفتاح Run لكل المستخدمين (32-بت)",
+      "userFolder": "مجلد بدء التشغيل (المستخدم الحالي)",
+      "commonFolder": "مجلد بدء التشغيل (كل المستخدمين)",
+      "package": "تطبيق حزم"
+    },
+    "blocked": {
+      "managed": "يُدار هذا المدخل بالسياسة ولا يمكن تغييره.",
+      "unavailable": "لا يمكن تغيير هذا المدخل الآن."
+    },
+    "actions": {
+      "enable": "تمكين",
+      "disable": "تعطيل",
+      "openLocation": "فتح موقع الملف",
+      "copyCommand": "نسخ الأمر"
+    },
+    "summary": "{{enabled}} من {{total}} ممكّن",
+    "stale": "تعذّر تحديث عناصر بدء التشغيل. يُعرض آخر قائمة.",
+    "unconfirmedHint": "تعذّر تأكيد التغيير. حدّث للتحقق من الحالة الحالية.",
+    "menu": {
+      "more": "المزيد من الإجراءات لـ {{name}}"
+    },
+    "empty": {
+      "loading": "جارٍ قراءة عناصر بدء التشغيل…",
+      "error": "تعذّرت قراءة عناصر بدء التشغيل.",
+      "none": "لم يُعثر على عناصر بدء تشغيل.",
+      "noMatch": "لا يوجد عنصر بدء تشغيل يطابق البحث الحالي.",
+      "clear": "مسح البحث"
+    },
+    "toast": {
+      "enabled": "تم تمكين \"{{name}}\".",
+      "disabled": "تم تعطيل \"{{name}}\".",
+      "failed": "تعذّر تغيير \"{{name}}\".",
+      "commandCopied": "نُسخ الأمر"
+    }
+  },
+  "connections": {
+    "title": "الاتصالات",
+    "filter": {
+      "all": "الكل",
+      "listen": "يستمع",
+      "established": "مُنشأ",
+      "udp": "UDP",
+      "pinned": "المفضلة"
+    },
+    "search": {
+      "placeholder": "ابحث بالعنوان أو المنفذ أو PID أو العملية",
+      "aria": "البحث في الاتصالات",
+      "clear": "مسح البحث"
+    },
+    "column": {
+      "process": "العملية",
+      "protocol": "البروتوكول",
+      "local": "العنوان المحلي",
+      "remote": "العنوان البعيد",
+      "state": "الحالة",
+      "pid": "PID"
+    },
+    "protocol": {
+      "tcp": "TCP",
+      "udp": "UDP",
+      "ipv6": "IPv6"
+    },
+    "state": {
+      "listen": "يستمع",
+      "established": "مُنشأ",
+      "synSent": "SYN مرسل",
+      "synReceived": "SYN مستلم",
+      "finWait1": "انتظار FIN 1",
+      "finWait2": "انتظار FIN 2",
+      "closeWait": "انتظار الإغلاق",
+      "closing": "جارٍ الإغلاق",
+      "lastAck": "آخر ACK",
+      "timeWait": "انتظار الوقت",
+      "closed": "مغلق",
+      "notListening": "لا يستمع"
+    },
+    "actions": {
+      "pin": "إضافة المنفذ المحلي {{port}} إلى المفضلة",
+      "unpin": "إزالة المنفذ المحلي {{port}} من المفضلة",
+      "gotoProcess": "الانتقال إلى العملية",
+      "killProcess": "إنهاء العملية",
+      "close": "إغلاق الاتصال",
+      "copyLocal": "نسخ النقطة الطرفية المحلية",
+      "copyRemote": "نسخ النقطة الطرفية البعيدة"
+    },
+    "menu": {
+      "more": "إجراءات أخرى لـ {{name}}",
+      "port": "*:{{port}}"
+    },
+    "pinnedLabel": "في المفضلة",
+    "summary": {
+      "listening": "{{count}} يستمع",
+      "established": "{{count}} مُنشأ",
+      "udp": "{{count}} UDP",
+      "total": "{{count}} إجمالًا"
+    },
+    "hints": {
+      "closeNeedsService": "إغلاق اتصال يحتاج الخدمة ذات الصلاحيات.",
+      "closeUnsupported": "يمكن إغلاق اتصالات TCP IPv4 المُنشأة فقط.",
+      "processExited": "خرجت العملية بالفعل.",
+      "notListening": "لم تكن أي عملية تستمع على هذا المنفذ في آخر فحص."
+    },
+    "empty": {
+      "loading": "قراءة الاتصالات…",
+      "none": "لم يُعثر على اتصالات.",
+      "noMatch": "لا اتصال يطابق الفلاتر الحالية.",
+      "pinned": "لا منافذ في المفضلة بعد. أضفها ضمن الإعدادات > مدير المهام.",
+      "pinnedHint": "يمكنك أيضًا النقر بزر الماوس الأيمن على اتصال لإضافة منفذه المحلي إلى المفضلة.",
+      "openSettings": "فتح الإعدادات",
+      "clear": "مسح الفلاتر"
+    },
+    "toast": {
+      "closed": "تم إغلاق الاتصال",
+      "closeFailed": "تعذر إغلاق الاتصال.",
+      "endpointCopied": "تم نسخ النقطة الطرفية",
+      "copyFailed": "فشل النسخ إلى الحافظة.",
+      "pinned": "أُضيف المنفذ {{port}} إلى المفضلة.",
+      "unpinned": "أُزيل المنفذ {{port}} من المفضلة.",
+      "pinFailed": "تعذر تغيير المفضلة للمنفذ {{port}}."
+    }
+  },
+  "history": {
+    "title": "السجل",
+    "range": {
+      "hour1": "1س",
+      "hour6": "6س",
+      "hour24": "24س",
+      "day7": "7ي"
+    },
+    "latest": "الأحدث",
+    "chart": {
+      "label": "السجل المسجل",
+      "cursor": "مؤشر الوقت",
+      "loading": "قراءة السجل…"
+    },
+    "metric": {
+      "cpu": "CPU",
+      "cpuPeak": "ذروة CPU",
+      "gpu": "GPU",
+      "memory": "الذاكرة",
+      "disk": "القرص",
+      "network": "الشبكة",
+      "battery": "البطارية"
+    },
+    "process": {
+      "title": "أكثر العمليات انشغالًا",
+      "column": {
+        "name": "الاسم",
+        "pid": "PID",
+        "cpu": "CPU",
+        "mem": "الذاكرة",
+        "io": "I/O",
+        "gpu": "GPU",
+        "net": "الشبكة"
+      },
+      "loading": "قراءة العمليات…",
+      "updating": "جارٍ التحديث…",
+      "loadFailed": "تعذر قراءة العمليات في هذه اللحظة.",
+      "empty": "لم تُسجَّل بيانات عمليات في هذه اللحظة.",
+      "exited": "خرجت هذه العملية بالفعل."
+    },
+    "actions": {
+      "refresh": "تحديث",
+      "gotoProcess": "الانتقال إلى العملية",
+      "enable": "فتح الإعدادات"
+    },
+    "empty": {
+      "disabled": "تسجيل السجل متوقف.",
+      "disabledHint": "فعّل المراقبة في الخلفية لتسجيل السجل.",
+      "none": "لم يُسجل أي سجل بعد.",
+      "error": "تعذر قراءة السجل المسجل."
+    }
+  },
+  "performance": {
+    "devices": {
+      "label": "الأجهزة"
+    },
+    "chart": {
+      "label": "آخر {{seconds}} ثوانٍ"
+    },
+    "cpu": {
+      "title": "CPU",
+      "utilization": "الاستخدام",
+      "speed": "السرعة",
+      "pCoreSpeed": "سرعة نوى P",
+      "eCoreSpeed": "سرعة نوى E",
+      "cores": "المعالجات المنطقية",
+      "total": "الإجمالي",
+      "kernel": "النواة",
+      "mode": "مخطط CPU",
+      "overall": "إجمالي",
+      "logical": "المعالجات المنطقية",
+      "coreType": "نوع النواة",
+      "filter": {
+        "all": "الكل",
+        "p": "نوى P",
+        "e": "نوى E"
+      },
+      "coreCount": "الأنوية",
+      "coresHybrid": "{{cores}} أنوية ({{performance}} P + {{efficiency}} E)",
+      "processes": "العمليات",
+      "threads": "الخيوط",
+      "handles": "المقابض",
+      "uptime": "مدة التشغيل",
+      "baseSpeed": "السرعة الأساسية",
+      "sockets": "المقابس",
+      "logicalProcessors": "المعالجات المنطقية",
+      "virtualization": "المحاكاة الافتراضية",
+      "enabled": "مفعّلة",
+      "notEnabled": "غير مفعّلة",
+      "cache": "ذاكرة L{{level}}"
+    },
+    "memory": {
+      "title": "الذاكرة",
+      "usage": "استخدام الذاكرة",
+      "used": "قيد الاستخدام",
+      "available": "متاح",
+      "commit": "ملتزم",
+      "cached": "مخزّن مؤقتًا",
+      "pagedPool": "المجمع الصفحي",
+      "nonPagedPool": "المجمع غير الصفحي",
+      "installed": "مثبت",
+      "speed": "السرعة",
+      "slots": "الفتحات",
+      "formFactor": "عامل الشكل",
+      "type": "النوع",
+      "onboard": "مدمج",
+      "reserved": "محجوز للعتاد",
+      "composition": "التركيب",
+      "segment": {
+        "used": "قيد الاستخدام",
+        "modified": "معدّل",
+        "standby": "احتياطي",
+        "free": "حر"
+      }
+    },
+    "disk": {
+      "read": "قراءة",
+      "write": "كتابة",
+      "active": "وقت النشاط",
+      "transferRate": "معدل النقل",
+      "responseTime": "زمن الاستجابة",
+      "temperature": "الحرارة",
+      "removed": "أُزيل هذا القرص.",
+      "volume": "القرص {{index}}",
+      "capacity": "السعة",
+      "type": "النوع",
+      "volumes": "وحدات التخزين",
+      "removable": "قابل للإزالة",
+      "removableMedia": "قابل للإزالة",
+      "yes": "نعم",
+      "warningTemperature": "حرارة التحذير"
+    },
+    "network": {
+      "received": "استقبال",
+      "sent": "إرسال",
+      "throughput": "الإنتاجية",
+      "connectionType": "نوع الاتصال",
+      "linkSpeed": "سرعة الوصلة",
+      "ipv4": "IPv4",
+      "ipv6": "IPv6",
+      "mac": "عنوان MAC",
+      "kind": {
+        "ethernet": "إيثرنت",
+        "wifi": "Wi-Fi",
+        "virtual": "افتراضي",
+        "other": "أخرى"
+      },
+      "disconnected": "لم يعد هذا المحوّل متصلًا.",
+      "showAll": "إظهار كل {{count}}",
+      "showFewer": "إظهار أقل"
+    },
+    "gpu": {
+      "utilization": "الاستخدام",
+      "engineUtilization": "استخدام المحرك",
+      "utilizationHint": "يأخذ الاستخدام الإجمالي أكثر المحركات انشغالًا، مدعومًا بعدادات محركات العمليات واستخدام نواة NVIDIA GPU.",
+      "utilSource": {
+        "windows": "محركات Windows",
+        "process": "محركات العمليات",
+        "nvml": "نواة NVIDIA GPU"
+      },
+      "engines": "المحركات",
+      "engineCount": "المحركات المعروضة",
+      "engineCountOption_one": "{{count}} محرك",
+      "engineCountOption_other": "{{count}} محركات",
+      "engineCountAll": "كل المحركات ({{count}})",
+      "engineType": "المحرك في هذا المخطط",
+      "engineSmart": "ذكي",
+      "engineSmartTitle": "المحركات المنشغلة فقط ضمن نافذة المخطط",
+      "layout": "تخطيط مخطط المحرك",
+      "layouts": {
+        "grid": "شبكة",
+        "focus": "تركيز",
+        "rows": "قائمة"
+      },
+      "layoutTitles": {
+        "grid": "مخططات المحركات في شبكة متساوية",
+        "focus": "المحرك الأول كبير والبقية بجانبه",
+        "rows": "صف لكل محرك، لسهولة المقارنة عبر الزمن"
+      },
+      "resize": "تغيير حجم مخططات المحركات",
+      "dedicatedMemory": "ذاكرة GPU المخصصة",
+      "sharedMemory": "ذاكرة GPU المشتركة",
+      "temperature": "حرارة GPU",
+      "fan": "المروحة",
+      "coreClock": "تردد النواة",
+      "memoryClock": "تردد الذاكرة",
+      "coreVoltage": "جهد النواة",
+      "power": "الطاقة",
+      "powerSource": "مصدر الطاقة",
+      "powerLimit": "حد الطاقة",
+      "maxTemperature": "أقصى حرارة",
+      "maxCoreClock": "أقصى تردد للنواة",
+      "sources": {
+        "nvml": "NVML",
+        "adlBoard": "ADL (اللوحة)",
+        "adlChip": "ADL (الشريحة)",
+        "igcl": "IGCL"
+      },
+      "notFound": "لم يعد هذا GPU موجودًا."
+    },
+    "battery": {
+      "title": "البطارية",
+      "titleNumbered": "البطارية {{id}}",
+      "timeLeft": "متبقٍ {{time}}",
+      "level": "مستوى الشحن",
+      "status": "الحالة",
+      "state": {
+        "charging": "جارٍ الشحن",
+        "discharging": "جارٍ التفريغ",
+        "full": "ممتلئة",
+        "idle": "لا تشحن"
+      },
+      "chargeRate": "معدل الشحن",
+      "dischargeRate": "معدل التفريغ",
+      "voltage": "الجهد",
+      "remaining": "الوقت المتبقي",
+      "health": "الصحة",
+      "cycles": "الدورات",
+      "temperature": "الحرارة",
+      "capacity": "السعة المتبقية",
+      "fullCapacity": "سعة الشحن الكاملة",
+      "designCapacity": "السعة التصميمية",
+      "chemistry": "الكيمياء",
+      "chemistries": {
+        "liIon": "ليثيوم-أيون",
+        "liPoly": "ليثيوم بوليمر",
+        "leadAcid": "رصاص حمضي",
+        "niCd": "نيكل-كادميوم",
+        "niMh": "نيكل-هيدريد معدني",
+        "alkaline": "قلوي"
+      },
+      "manufacturer": "الشركة المصنعة",
+      "model": "الطراز",
+      "serial": "الرقم التسلسلي",
+      "manufactured": "تاريخ التصنيع",
+      "removed": "أُزيلت هذه البطارية.",
+      "wornNote": "تحتفظ البطارية بـ {{percent}}% فقط من سعتها التصميمية."
+    }
+  },
+  "process": {
+    "view": {
+      "label": "العرض",
+      "apps": "التطبيقات",
+      "tree": "شجرة العمليات",
+      "list": "القائمة"
+    },
+    "search": {
+      "placeholder": "بحث بالاسم أو PID أو المسار",
+      "aria": "بحث في العمليات",
+      "clear": "مسح البحث"
+    },
+    "sort": {
+      "label": "الفرز حسب",
+      "key": {
+        "name": "الاسم",
+        "pid": "PID",
+        "cpu": "CPU",
+        "mem": "الذاكرة",
+        "diskRead": "قراءة القرص",
+        "diskWrite": "كتابة القرص",
+        "io": "I/O",
+        "net": "الشبكة",
+        "gpu": "GPU",
+        "threads": "الخيوط",
+        "handles": "المقابض"
+      },
+      "ascending": "تصاعدي",
+      "descending": "تنازلي"
+    },
+    "pause": "إيقاف مؤقت",
+    "count": "{{count}} عملية",
+    "tableLabel": "العمليات",
+    "overview": "نظرة عامة على العتاد",
+    "revealExited": "العملية (PID {{pid}}) خرجت بالفعل.",
+    "revealedNotice": "عرض كل العمليات لإظهار PID {{pid}}.",
+    "restoreFilter": "استعادة التصفية",
+    "column": {
+      "name": "الاسم",
+      "pid": "PID",
+      "cpu": "CPU",
+      "mem": "الذاكرة",
+      "diskRead": "قراءة القرص",
+      "diskWrite": "كتابة القرص",
+      "io": "I/O",
+      "net": "الشبكة",
+      "gpu": "GPU",
+      "threads": "الخيوط",
+      "handles": "المقابض",
+      "diskUnavailable": "لا معدل قرص لهذه العملية بعد."
+    },
+    "netRates": "مُرسل {{sent}} · مُستلم {{received}}",
+    "expand": "توسيع",
+    "collapse": "طي",
+    "efficiency": "وضع الكفاءة",
+    "status": {
+      "suspended": "موقوفة مؤقتًا"
+    },
+    "serviceHint": "ثبّت الخدمة ذات الامتيازات لرؤية حركة الشبكة لكل عملية والتصرف في عمليات النظام.",
+    "selfHint": "هذا هو التطبيق المشغّل لمدير المهام؛ لا يمكن إنهاؤه من هنا.",
+    "systemNeedsService": "إنهاء عمليات النظام يحتاج الخدمة ذات الامتيازات.",
+    "empty": {
+      "title": "لا توجد بيانات عمليات"
+    },
+    "error": {
+      "title": "تعذّرت قراءة العمليات"
+    },
+    "noMatch": {
+      "title": "لا عمليات مطابقة",
+      "body": "لا توجد عملية تطابق \"{{query}}\"."
+    }
+  },
+  "vitals": {
+    "label": "مؤشرات النظام الحيوية",
+    "open": "فتح {{device}} في الأداء",
+    "disk": "القرص",
+    "network": "الشبكة",
+    "diskActive": "{{value}}% نشط",
+    "netRates": "↓ {{received}} · ↑ {{sent}}"
+  },
+  "overview": {
+    "title": "هذا الكمبيوتر",
+    "hint": "اختر عملية لرؤية تفاصيلها وسجلها هنا.",
+    "kind": {
+      "cpu": "المعالج",
+      "memory": "الذاكرة",
+      "disk": "التخزين",
+      "network": "الشبكة",
+      "gpu": "الرسومات",
+      "battery": "البطارية"
+    },
+    "cpuDetail": "{{cores}} نوى · {{threads}} خيوط",
+    "slots": "{{used}} من {{total}} فتحات",
+    "vram": "{{size}} غيغابايت VRAM",
+    "sharedMemory": "ذاكرة مشتركة"
+  },
+  "details": {
+    "title": "تفاصيل العملية",
+    "section": {
+      "process": "العملية",
+      "resources": "الموارد",
+      "version": "الإصدار"
+    },
+    "pid": "PID",
+    "parent": "PID الأب",
+    "started": "بدأت",
+    "cpuTime": "وقت CPU",
+    "session": "الجلسة",
+    "user": "المستخدم",
+    "integrityLevel": "مستوى التكامل",
+    "integrity": {
+      "untrusted": "غير موثوق",
+      "low": "منخفض",
+      "medium": "متوسط",
+      "mediumPlus": "متوسط زائد",
+      "high": "مرتفع",
+      "system": "النظام",
+      "protected": "محمي"
+    },
+    "architecture": "المعمارية",
+    "arch": {
+      "x64": "64-بت (x64)",
+      "x86": "32-بت (x86)",
+      "arm64": "64-بت (ARM64)",
+      "arm": "32-بت (ARM)"
+    },
+    "priorityLabel": "الأولوية",
+    "priority": {
+      "idle": "خاملة",
+      "belowNormal": "أقل من العادية",
+      "normal": "عادية",
+      "aboveNormal": "أعلى من العادية",
+      "high": "عالية",
+      "realtime": "فورية"
+    },
+    "efficiency": "وضع الكفاءة",
+    "efficiencyOn": "مفعّل",
+    "efficiencyOff": "متوقف",
+    "path": "المسار",
+    "commandLine": "سطر الأوامر",
+    "privateWs": "مجموعة العمل الخاصة",
+    "workingSet": "مجموعة العمل",
+    "commit": "حجم الالتزام",
+    "diskRead": "قراءة القرص",
+    "diskWrite": "كتابة القرص",
+    "gpu": "GPU",
+    "net": "الشبكة",
+    "netUnavailable": "يحتاج الخدمة ذات الامتيازات",
+    "threads": "الخيوط",
+    "handles": "المقابض",
+    "noAccess": "هذه العملية محمية. تلزم حقوق المسؤول لقراءة سطر أوامرها ومستخدمها وإصدارها.",
+    "unknown": "—",
+    "copyPid": "نسخ PID",
+    "copyPath": "نسخ المسار",
+    "resize": "تغيير حجم لوحة التفاصيل",
+    "deselect": "إغلاق التفاصيل",
+    "back": "العودة إلى القائمة",
+    "product": "المنتج",
+    "version": "الإصدار",
+    "description": "الوصف",
+    "company": "الشركة"
+  },
+  "confirm": {
+    "killTitle": "إنهاء هذه العملية؟",
+    "killBody": "ستُنهى {{name}} (PID {{pid}}) فورًا. ستفقد البيانات غير المحفوظة.",
+    "treeTitle": "إنهاء شجرة هذه العملية؟",
+    "treeBody": "ستُنهى {{name}} (PID {{pid}}) و{{count}} عملية فرعية لها فورًا.",
+    "priorityTitle": "استخدام الأولوية الفورية؟",
+    "priorityBody": "قد تجعل الأولوية الفورية النظام غير مستجيب. تطبيقها على {{name}} على أي حال؟",
+    "priorityConfirm": "تطبيق"
+  },
+  "toast": {
+    "killDone": "أُنهيت {{name}}",
+    "killTreeDone": "أُنهيت {{name}} و{{count}} عمليات فرعية",
+    "killTreePartial": "أُنهيت {{name}} و{{count}} عمليات فرعية؛ تعذّر إنهاء {{failed}}.",
+    "priorityDone": "{{name}} الآن {{priority}}",
+    "efficiencyOn": "وضع الكفاءة مفعّل لـ {{name}}",
+    "efficiencyOff": "وضع الكفاءة متوقف لـ {{name}}",
+    "pidCopied": "نُسخ PID",
+    "pathCopied": "نُسخ المسار",
+    "copyFailed": "تعذّر النسخ إلى الحافظة"
+  }
+}

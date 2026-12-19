@@ -1,0 +1,142 @@
+{
+  "title": "Coffre",
+  "subtitle": "Les identifiants de serveurs, messagerie, bases de données, FRP et navigateur sont chiffrés sur cette machine. Déverrouillez le coffre pour les consulter.",
+  "badge": {
+    "inVault": "Dans le coffre",
+    "unlocked": "Déverrouillé",
+    "locked": "Verrouillé",
+    "openHint": "Ouvrir cet identifiant dans la fenêtre du coffre"
+  },
+  "action": {
+    "lock": "Verrouiller",
+    "forgetDevice": "Oublier cet appareil et verrouiller"
+  },
+  "locked": {
+    "title": "Déverrouiller le coffre",
+    "description": "Saisissez le mot de passe du coffre pour voir les identifiants enregistrés. Le verrouillage manuel, le verrouillage automatique ou la fermeture de cette fenêtre met fin à cette session de consultation.",
+    "password": "Mot de passe du coffre",
+    "unlock": "Déverrouiller"
+  },
+  "setup": {
+    "title": "Créer le coffre",
+    "description": "Choisissez un mot de passe qui protège chaque identifiant enregistré. Si vous le perdez, le coffre ne peut pas être récupéré.",
+    "password": "Mot de passe (au moins 12 caractères)",
+    "confirm": "Confirmer le mot de passe",
+    "remember": "Se souvenir de cet appareil",
+    "rememberHint": "Stocke une clé d'appareil pour que cet ordinateur puisse déverrouiller le coffre à nouveau. Utilisez « Oublier cet appareil et verrouiller » pour la supprimer.",
+    "warning": "Si vous oubliez le mot de passe, le coffre ne peut pas être récupéré. Chaque identifiant enregistré devra être saisi à nouveau.",
+    "submit": "Créer le coffre"
+  },
+  "unlock": {
+    "title": "Déverrouiller le coffre",
+    "description": "Le coffre est verrouillé. Saisissez le mot de passe pour continuer.",
+    "password": "Mot de passe",
+    "submit": "Déverrouiller",
+    "cancel": "Annuler",
+    "checkingTitle": "Vérification du coffre",
+    "checkingDescription": "Vérification de la configuration du coffre.",
+    "checking": "Vérification de l'état du coffre…",
+    "checkFailed": "Impossible de vérifier l'état du coffre.",
+    "checkFailedHint": "Réessayez la vérification, ou annulez et relancez l'action plus tard.",
+    "retry": "Réessayer",
+    "setupTitle": "Configurer d'abord le coffre",
+    "setupDescription": "Ouvrez la fenêtre du coffre pour le créer, puis relancez cette action.",
+    "goToSetup": "Aller à la configuration du coffre",
+    "submitting": "Déverrouillage…"
+  },
+  "list": {
+    "empty": "Rien n'est encore stocké dans le coffre.",
+    "search": "Rechercher des identifiants",
+    "updatedAt": "Mis à jour {{time}}",
+    "owner": "Propriétaire",
+    "noMatch": "Aucun identifiant ne correspond à la recherche.",
+    "actionHint": "Affichez un identifiant pour le modifier ou le supprimer.",
+    "clearSearch": "Effacer la recherche",
+    "locateMissing": "L'identifiant demandé ne se trouve pas dans ce coffre."
+  },
+  "module": {
+    "servers": "Serveurs",
+    "mail": "Messagerie",
+    "database": "Bases de données",
+    "frp": "FRP",
+    "browser": "Navigateur"
+  },
+  "kind": {
+    "password": "Mot de passe",
+    "privateKey": "Clé privée",
+    "passphrase": "Phrase secrète",
+    "token": "Jeton",
+    "secretKey": "Clé secrète"
+  },
+  "field": {
+    "password": "Mot de passe",
+    "passphrase": "Phrase secrète",
+    "privateKey": "Clé privée",
+    "token": "Jeton",
+    "secretKey": "Clé secrète"
+  },
+  "entry": {
+    "name": "Nom",
+    "username": "Nom d'utilisateur",
+    "reveal": "Afficher",
+    "hide": "Masquer",
+    "copy": "Copier",
+    "copied": "Copié",
+    "copyFailed": "Impossible de copier la valeur.",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "deleteConfirm": "Supprimer cet identifiant ? Le module qui le possède le considérera comme non défini.",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "deleting": "Suppression…"
+  },
+  "autoLock": {
+    "label": "Verrouillage automatique",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "never": "Jamais",
+    "loading": "Lecture du paramètre…",
+    "unavailable": "Le paramètre de verrouillage automatique est indisponible.",
+    "saveFailed": "Impossible d'enregistrer le paramètre de verrouillage automatique."
+  },
+  "changePassword": {
+    "title": "Changer le mot de passe du coffre",
+    "old": "Mot de passe actuel",
+    "new": "Nouveau mot de passe",
+    "confirm": "Confirmer le nouveau mot de passe",
+    "remember": "Se souvenir de cet appareil",
+    "submit": "Changer le mot de passe",
+    "success": "Le mot de passe du coffre a été changé."
+  },
+  "migration": {
+    "title": "Déplacer des identifiants dans le coffre",
+    "description": "Les identifiants stockés en texte clair sont déplacés dans le coffre chiffré. Les fichiers des modules ne conservent qu'un indicateur indiquant qu'une valeur existe.",
+    "found": "{{count}} identifiants trouvés en texte clair.",
+    "start": "Lancer la migration",
+    "running": "Migration…",
+    "done": "Migration terminée.",
+    "failed": "La migration n'a pas pu aboutir. Rien n'a été supprimé ; réessayez.",
+    "moduleCounts": "{{found}} trouvés · {{migrated}} migrés · {{skipped}} ignorés",
+    "retry": "Réessayer",
+    "close": "Fermer"
+  },
+  "import": {
+    "summary": "{{imported}} importés sur {{total}}.",
+    "details": "Déjà dans le coffre : {{present}} · Doublon dans le fichier : {{duplicate}} · URL invalide : {{invalidUrl}} · Ligne invalide : {{invalidRow}}"
+  },
+  "error": {
+    "retry": "Réessayer",
+    "locked": "Le coffre est verrouillé. Déverrouillez-le pour continuer.",
+    "notInitialized": "Le coffre n'est pas encore configuré.",
+    "alreadyInitialized": "Le coffre existe déjà.",
+    "wrongPassword": "Le mot de passe n'est pas correct.",
+    "corrupt": "Le fichier du coffre est endommagé.",
+    "invalidPassword": "Le mot de passe doit contenir au moins 12 caractères.",
+    "mismatch": "Les mots de passe ne correspondent pas.",
+    "notFound": "Cet identifiant n'existe plus.",
+    "unsupportedVersion": "Ce coffre a été écrit par une version plus récente de l'application.",
+    "keychainUnavailable": "Le trousseau système n'est pas disponible sur cette machine.",
+    "io": "Le fichier du coffre n'a pas pu être lu ou écrit.",
+    "internal": "Un problème est survenu dans le coffre."
+  }
+}

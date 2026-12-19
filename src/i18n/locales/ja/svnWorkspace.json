@@ -1,0 +1,579 @@
+{
+  "common": {
+    "tabs": {
+      "changes": "変更",
+      "commit": "コミット",
+      "update": "更新",
+      "checkout": "チェックアウト",
+      "log": "ログ",
+      "diff": "差分",
+      "blame": "Blame",
+      "stash": "スタッシュ",
+      "settings": "設定"
+    },
+    "groups": {
+      "workingCopy": "作業コピー",
+      "repository": "リポジトリ",
+      "application": "アプリケーション"
+    },
+    "status": {
+      "added": "追加",
+      "modified": "変更",
+      "deleted": "削除",
+      "unversioned": "バージョン管理外",
+      "missing": "欠落",
+      "conflicted": "競合",
+      "replaced": "置換",
+      "obstructed": "妨害",
+      "ignored": "無視",
+      "external": "外部",
+      "incomplete": "不完全",
+      "normal": "通常"
+    },
+    "refresh": "更新",
+    "cancel": "キャンセル",
+    "confirm": "確認",
+    "loading": "読み込み中...",
+    "error": "エラー",
+    "all": "すべて",
+    "open": "開く",
+    "remove": "削除",
+    "checkout": "チェックアウト",
+    "commit": "コミット",
+    "update": "更新",
+    "diff": "差分",
+    "blame": "Blame",
+    "back": "戻る",
+    "revision": "リビジョン",
+    "selected": "{{count}} 件選択中",
+    "noWorkspace": "作業コピーが開かれていません",
+    "staleStatus": "前回の状態を表示中。更新しています",
+    "closeWorkspace": "作業コピーを閉じる",
+    "copyError": "エラーテキストをコピー",
+    "errorCopied": "エラーテキストをコピーしました",
+    "errorCopyFailed": "エラーをコピーできませんでした",
+    "expandError": "エラー全文を表示",
+    "collapseError": "エラーを折りたたむ",
+    "openIn": "開き方",
+    "openInExplorer": "エクスプローラー",
+    "openInVscode": "VS Code",
+    "openInTerminal": "ターミナル",
+    "panelPending": "このパネルはまだ準備中です。",
+    "changesCount_one": "{{count}} 件の変更",
+    "changesCount_other": "{{count}} 件の変更"
+  },
+  "welcome": {
+    "header": {
+      "brand": "SVN 作業コピー",
+      "tagline": "ローカルの SVN 作業コピーを開くか、新しいものをチェックアウトします。"
+    },
+    "actions": {
+      "open": "作業コピーを開く",
+      "openHint": "既に SVN 作業コピーであるフォルダーを指定します。",
+      "checkout": "チェックアウト",
+      "checkoutHint": "リポジトリを新しい作業コピーとして取得します。"
+    },
+    "openCard": {
+      "pathPlaceholder": "作業コピーフォルダーへのパス",
+      "pathLabel": "作業コピーのパス",
+      "browse": "参照",
+      "open": "開く",
+      "opening": "開いています",
+      "dialogTitle": "SVN 作業コピーディレクトリを選択"
+    },
+    "checkoutCard": {
+      "urlPlaceholder": "https://svn.example.com/repo/trunk",
+      "urlLabel": "リポジトリ URL",
+      "intoPlaceholder": "対象ディレクトリ",
+      "intoLabel": "対象ディレクトリ",
+      "browse": "参照",
+      "revisionPlaceholder": "最新",
+      "revisionLabel": "リビジョン",
+      "checkout": "チェックアウト",
+      "checkingOut": "チェックアウト中"
+    },
+    "recent": {
+      "title": "最近の作業コピー",
+      "searchPlaceholder": "検索",
+      "searchLabel": "最近の作業コピーを検索",
+      "emptyTitle": "作業コピーはまだありません",
+      "emptyDescription": "既存の SVN 作業コピーを開くか、チェックアウトして始めましょう。",
+      "loading": "最近の作業コピーを読み込み中…",
+      "loadFailedTitle": "最近の作業コピーを読み込めませんでした",
+      "loadFailedDescription": "最近の一覧を読み取れませんでした。パスを参照または入力して作業コピーを開くことはできます。",
+      "retry": "再試行",
+      "noMatch": "「{{query}}」に一致する作業コピーはありません。",
+      "open": "開く",
+      "focus": "ウィンドウにフォーカス",
+      "remove": "一覧から削除",
+      "menuAria": "{{name}} の操作",
+      "alreadyOpen": "開いています",
+      "missing": "見つかりません",
+      "removeFailed": "作業コピーを一覧から削除できませんでした。",
+      "reveal": "フォルダーを開く",
+      "revealFailed": "フォルダーを開けませんでした。"
+    },
+    "svnMissing": {
+      "title": "SVN コマンドラインが見つかりません",
+      "description": "svn 実行ファイルが見つかりませんでした。Subversion をインストールして svn を PATH に通すか、SVN ワークスペース設定でパスを設定してください。",
+      "retry": "再確認"
+    },
+    "noWorkspace": {
+      "title": "作業コピーが開かれていません",
+      "description": "このウィンドウは 1 つの SVN 作業コピーを表示します。メインウィンドウのピッカーから開くと、ここで状態、履歴、スタッシュを確認できます。",
+      "openList": "作業コピー一覧へ移動"
+    },
+    "window": {
+      "title": "SVN"
+    },
+    "toast": {
+      "notAWorkingCopy": "そのフォルダーは SVN 作業コピーではありません。",
+      "openFailed": "作業コピーを開けませんでした。",
+      "missingFolder": "そのフォルダーは既に存在しません。",
+      "checkoutDone": "{{name}} をチェックアウトしました。",
+      "checkoutFailed": "リポジトリをチェックアウトできませんでした。"
+    }
+  },
+  "changes": {
+    "title": "変更",
+    "subtitle": "この作業コピーのローカル変更",
+    "loading": "変更を読み込み中…",
+    "cached": "キャッシュされた状態を表示中。新しいスキャンを待機しています。",
+    "refresh": "更新",
+    "searchPlaceholder": "ファイルを検索…",
+    "clearSearch": "検索をクリア",
+    "selectAll": "すべて選択",
+    "deselectAll": "選択を解除",
+    "selected": "{{count}} 件選択中",
+    "selectedWithHidden": "{{count}} 件選択中、{{hidden}} 件非表示",
+    "expandAll": "すべて展開",
+    "collapseAll": "すべて折りたたむ",
+    "empty": {
+      "noChanges": "この作業コピーに変更はありません",
+      "noChangesHint": "作業コピーはベースリビジョンと一致しています。",
+      "noMatches": "現在のフィルターに一致するファイルはありません",
+      "noMatchesHint": "別のフィルターを試すか、検索をクリアしてください。"
+    },
+    "filter": {
+      "all": "すべて",
+      "modified": "変更",
+      "added": "追加",
+      "deleted": "削除",
+      "unversioned": "バージョン管理外",
+      "conflicted": "競合",
+      "missing": "欠落"
+    },
+    "status": {
+      "added": "追加",
+      "modified": "変更",
+      "deleted": "削除",
+      "replaced": "置換",
+      "unversioned": "バージョン管理外",
+      "missing": "欠落",
+      "conflicted": "競合",
+      "obstructed": "妨害"
+    },
+    "actions": {
+      "diff": "差分を表示",
+      "blame": "Blame",
+      "add": "バージョン管理に追加",
+      "delete": "削除",
+      "revert": "リバート",
+      "resolve": "競合を解決",
+      "reveal": "エクスプローラーで表示",
+      "copyPath": "パスをコピー",
+      "copyAbsolutePath": "絶対パスをコピー",
+      "more": "その他の操作"
+    },
+    "resolve": {
+      "working": "作業バージョンを保持",
+      "mine": "自分のバージョンを保持",
+      "theirs": "相手のバージョンを保持"
+    },
+    "confirm": {
+      "addTitle": "バージョン管理に追加",
+      "addDescription": "このファイルをバージョン管理に追加しますか？",
+      "revertTitle": "変更をリバート",
+      "revertDescription": "このファイルの SVN 変更をリバートしますか？未コミットの内容やプロパティの変更は失われ、SVN から復元できない場合があります。",
+      "deleteTitle": "バージョン管理外ファイルを削除",
+      "deleteDescription": "このバージョン管理外のファイルまたはディレクトリを完全に削除しますか？ディレクトリの内容もごみ箱を経ずに削除され、元に戻せません。"
+    },
+    "toast": {
+      "added": "バージョン管理に追加しました",
+      "deleted": "バージョン管理外ファイルを削除しました",
+      "reverted": "リバートしました",
+      "resolved": "競合を解決しました",
+      "pathCopied": "パスをコピーしました",
+      "copyFailed": "パスをコピーできませんでした",
+      "failed": "操作に失敗しました: {{error}}"
+    }
+  },
+  "commit": {
+    "title": "コミット",
+    "selectedCount": "{{count}} 件選択中",
+    "selectedWithHidden": "{{count}} 件選択中、{{hidden}} 件非表示",
+    "searchPlaceholder": "ファイルを検索…",
+    "clearSearch": "検索をクリア",
+    "selectAll": "すべて選択",
+    "deselectAll": "選択を解除",
+    "author": "作成者",
+    "partial": "選択したパスのみ",
+    "messageLabel": "コミットメッセージ",
+    "messagePlaceholder": "変更内容を記述…",
+    "output": "出力",
+    "noWorkspaceHint": "変更をコミットするには作業コピーを開いてください。",
+    "filter": {
+      "all": "すべて",
+      "committable": "コミット可能",
+      "unversioned": "バージョン管理外"
+    },
+    "actions": {
+      "commit": "コミット",
+      "commitCount": "{{count}} 件をコミット",
+      "commitWhole": "作業コピー全体をコミット",
+      "addAndReview": "追加して確認",
+      "reset": "リセット",
+      "diff": "差分を表示",
+      "discard": "破棄",
+      "resolve": "競合を解決"
+    },
+    "resolve": {
+      "working": "作業バージョンを保持",
+      "mine": "自分のバージョンを保持",
+      "theirs": "相手のバージョンを保持"
+    },
+    "conflicts": {
+      "hint": "コミットする前に各競合を解決してください。競合したパスは記録できません。",
+      "title_one": "競合したパス {{count}} 件がコミットを妨げています",
+      "title_other": "競合したパス {{count}} 件がコミットを妨げています"
+    },
+    "confirm": {
+      "title": "変更をコミット",
+      "descriptionWhole": "作業コピー全体をコミットしますか？",
+      "discardTitle": "バージョン管理外ファイルを破棄",
+      "discardDescription": "このバージョン管理外のファイルまたはディレクトリを完全に削除しますか？ディレクトリの内容もごみ箱を経ずに削除され、元に戻せません。",
+      "descriptionSelected_one": "選択した {{count}} 件のパスをコミットしますか？",
+      "descriptionSelected_other": "選択した {{count}} 件のパスをコミットしますか？",
+      "descriptionAdd_one": "選択したバージョン管理外の {{count}} 件のパスを先にバージョン管理へ追加してから確認しますか？",
+      "descriptionAdd_other": "選択したバージョン管理外の {{count}} 件のパスを先にバージョン管理へ追加してから確認しますか？"
+    },
+    "empty": {
+      "noChanges": "コミットするものはありません",
+      "noChangesHint": "作業コピーに記録すべき変更パスはありません。",
+      "noMatches": "現在のフィルターに一致するファイルはありません",
+      "noMatchesHint": "別のフィルターを試すか、検索をクリアしてください。"
+    },
+    "toast": {
+      "success": "コミットしました",
+      "discarded": "バージョン管理外ファイルを削除しました",
+      "resolved": "競合を解決しました",
+      "failed": "コミットに失敗しました: {{error}}",
+      "added_one": "{{count}} 件のパスをバージョン管理に追加しました",
+      "added_other": "{{count}} 件のパスをバージョン管理に追加しました"
+    },
+    "reviewAdded_one": "バージョン管理外の {{count}} 件のパスを追加しました。一覧を確認して再度コミットしてください。",
+    "reviewAdded_other": "バージョン管理外の {{count}} 件のパスを追加しました。一覧を確認して再度コミットしてください。"
+  },
+  "update": {
+    "title": "更新",
+    "check": "確認",
+    "revisionPlaceholder": "リビジョン",
+    "updateToRevision": "リビジョンへ更新",
+    "updateLatest": "最新へ更新",
+    "invalidRevision": "有効なリビジョン番号を入力してください。",
+    "localRevision": "ローカルリビジョン",
+    "remoteRevision": "リモートリビジョン",
+    "incomingCount": "受信",
+    "localChangeCount": "ローカル変更",
+    "upToDate": "作業コピーは最新です。",
+    "incomingTitle": "受信リビジョン",
+    "incomingHint": "リポジトリにあって作業コピーにないリビジョン",
+    "noIncoming": "受信するリビジョンはありません。",
+    "localTitle": "ローカル変更",
+    "localHint": "受信リビジョンとマージされるパス",
+    "noLocalChanges": "ローカル変更はありません。",
+    "output": "出力",
+    "table": {
+      "revision": "リビジョン",
+      "author": "作成者",
+      "date": "日付",
+      "message": "メッセージ",
+      "changedFiles": "ファイル",
+      "status": "状態",
+      "file": "ファイル",
+      "action": "操作"
+    },
+    "confirm": {
+      "title": "作業コピーを更新",
+      "description": "この作業コピーを最新リビジョンに更新しますか？",
+      "descriptionRevision": "この作業コピーをリビジョン r{{revision}} に更新しますか？"
+    },
+    "cleanup": {
+      "label": "クリーンアップ",
+      "success": "作業コピーをクリーンアップしました",
+      "failed": "クリーンアップに失敗しました：{{error}}"
+    },
+    "toast": {
+      "success": "更新が完了しました",
+      "failed": "更新に失敗しました：{{error}}"
+    }
+  },
+  "checkout": {
+    "title": "チェックアウト",
+    "url": {
+      "label": "リポジトリ URL",
+      "placeholder": "https://svn.example.com/repo/trunk",
+      "required": "リポジトリ URL を入力してください。",
+      "invalid": "リポジトリ URL ではないようです。"
+    },
+    "target": {
+      "label": "ターゲットディレクトリ",
+      "placeholder": "ターゲットディレクトリを選択または入力",
+      "browse": "参照",
+      "dialogTitle": "ターゲットディレクトリを選択",
+      "required": "ターゲットディレクトリを入力してください。",
+      "probeFailed": "ターゲットディレクトリの存在を確認できませんでした。何もチェックアウトされていません。"
+    },
+    "revision": {
+      "label": "リビジョン",
+      "placeholder": "最新",
+      "hint": "空欄の場合は最新リビジョンをチェックアウトします。"
+    },
+    "invalidRevision": "有効なリビジョン番号を入力してください。",
+    "destination": {
+      "label": "保存先",
+      "none": "リポジトリ名が使用されます"
+    },
+    "start": "チェックアウト",
+    "checkingOut": "チェックアウト中…",
+    "reset": "リセット",
+    "output": "出力",
+    "confirm": {
+      "title": "リポジトリをチェックアウト",
+      "description": "このリポジトリをターゲットディレクトリにチェックアウトしますか？",
+      "descriptionRevision": "リビジョン r{{revision}} をターゲットディレクトリにチェックアウトしますか？"
+    },
+    "confirmExisting": {
+      "title": "ターゲットディレクトリはすでに存在します",
+      "description": "そのディレクトリにはすでにファイルがあります。SVN はそこへリポジトリを書き込みます。既存内容が上書きされたり、チェックアウトが失敗したりする可能性があります。続行しますか？"
+    },
+    "toast": {
+      "success": "{{name}} をチェックアウトしました。",
+      "failed": "チェックアウトに失敗しました：{{error}}"
+    }
+  },
+  "log": {
+    "title": "ログ",
+    "subtitle": "この作業コピーのリビジョン履歴",
+    "loading": "リビジョンを読み込み中…",
+    "error": "ログを読み込めませんでした。",
+    "authorPlaceholder": "作成者で絞り込み",
+    "keywordPlaceholder": "コミットメッセージを検索…",
+    "dateRangePlaceholder": "日付範囲",
+    "query": "検索",
+    "reset": "リセット",
+    "filtered": "絞り込み中",
+    "revision": "リビジョン",
+    "author": "作成者",
+    "date": "日付",
+    "message": "メッセージ",
+    "changedFiles": "ファイル",
+    "close": "閉じる",
+    "empty": {
+      "noLogs": "リビジョンなし",
+      "noLogsHint": "この作業コピーには表示できる履歴がありません。",
+      "noMatches": "フィルターに一致するリビジョンはありません",
+      "noMatchesHint": "フィルターを調整して再度検索してください。"
+    },
+    "previousPage": "前へ",
+    "nextPage": "次へ",
+    "pageNumber": "ページ {{page}}",
+    "pageSize": "1ページあたり",
+    "detail": {
+      "title": "リビジョン r{{revision}}",
+      "copyRevision": "リビジョンをコピー",
+      "copyMessage": "メッセージをコピー",
+      "copyRevisionOf": "リビジョン r{{revision}} をコピー",
+      "copyMessageOf": "r{{revision}} のコミットメッセージをコピー",
+      "changedPaths": "変更されたパス",
+      "noChangedPaths": "このリビジョンには変更されたパスがありません。",
+      "openDiff": "差分を表示",
+      "openBlame": "Blame",
+      "reveal": "エクスプローラーで表示",
+      "openDiffFailed": "差分ウィンドウを開けませんでした。",
+      "revealFailed": "パスをエクスプローラーで表示できませんでした。",
+      "retry": "再試行"
+    },
+    "toast": {
+      "revisionCopied": "リビジョンをコピーしました",
+      "messageCopied": "メッセージをコピーしました",
+      "copyFailed": "コピーできませんでした"
+    },
+    "loadedCount_one": "{{count}} リビジョン",
+    "loadedCount_other": "{{count}} リビジョン",
+    "matchedCount_one": "{{count}} 件一致",
+    "matchedCount_other": "{{count}} 件一致"
+  },
+  "diff": {
+    "title": "差分",
+    "loading": "差分を読み込み中…",
+    "error": "差分を計算できませんでした。",
+    "noTarget": "ファイルが選択されていません",
+    "noTargetHint": "変更またはログパネルでファイルを選択すると差分が表示されます。",
+    "empty": "差分なし",
+    "emptyHint": "このファイルは選択した比較と一致しています。",
+    "file": "ファイル",
+    "revisionRange": "リビジョン {{old}} → {{new}}",
+    "workingCopy": "作業コピー",
+    "betweenRevisions": "リビジョン間",
+    "oldRevision": "旧リビジョン",
+    "newRevision": "新リビジョン",
+    "compare": "比較",
+    "invalidRevision": "有効な非負のリビジョンを2つ入力してください。",
+    "copyPath": "パスをコピー",
+    "reveal": "エクスプローラーで表示",
+    "findText": "差分内を検索",
+    "previousMatch": "前の一致",
+    "nextMatch": "次の一致",
+    "noMatch": "一致なし",
+    "copyAll": "差分をコピー",
+    "added": "{{count}} 行追加",
+    "removed": "{{count}} 行削除",
+    "toast": {
+      "pathCopied": "パスをコピーしました",
+      "copied": "差分をコピーしました",
+      "copyFailed": "コピーできませんでした"
+    }
+  },
+  "blame": {
+    "title": "Blame",
+    "loading": "Blame を読み込み中…",
+    "error": "Blame を読み込めませんでした。",
+    "noTarget": "ファイルが選択されていません",
+    "noTargetHint": "変更またはログパネルでファイルを選択すると行の帰属が表示されます。",
+    "line": "行",
+    "revision": "リビジョン",
+    "author": "作成者",
+    "content": "内容",
+    "empty": "帰属情報なし",
+    "emptyHint": "このファイルには表示する行がありません。",
+    "copyPath": "パスをコピー",
+    "reveal": "エクスプローラーで表示",
+    "copyRevisionOf": "リビジョン r{{revision}} をコピー",
+    "copyAuthor": "作成者をコピー",
+    "openDiff": "このリビジョンの差分を表示",
+    "viewFullLine": "行全体を表示",
+    "fullLineTitle": "行 {{line}} · r{{revision}}",
+    "toast": {
+      "pathCopied": "パスをコピーしました",
+      "revisionCopied": "リビジョンをコピーしました",
+      "authorCopied": "作成者をコピーしました",
+      "copyFailed": "コピーできませんでした"
+    },
+    "lines_one": "{{count}} 行",
+    "lines_other": "{{count}} 行"
+  },
+  "stash": {
+    "title": "スタッシュ",
+    "subtitle": "ローカル変更を一時退避し、後で復元します",
+    "create": "スタッシュを作成",
+    "openWorkspaceFirst": "先に作業コピーを開いてください",
+    "cachedStatus": "キャッシュされた状態を表示中。新しいスキャンを待機しています。",
+    "unsupportedChanges": "変更、追加、削除、未バージョン管理のパスのみスタッシュできます。",
+    "empty": "この作業コピーのスタッシュはありません",
+    "emptyHint": "スタッシュを作成して選択した変更を退避します。",
+    "unversionedFiles": "{{count}} 件未バージョン管理",
+    "actions": {
+      "apply": "適用",
+      "pop": "ポップ",
+      "more": "その他の操作",
+      "copy": "パッチをコピー",
+      "export": "パッチをエクスポート…",
+      "delete": "スタッシュを削除",
+      "clear": "リストをクリア"
+    },
+    "createTitle": "スタッシュを作成",
+    "selectHunks": "スタッシュする変更を選択",
+    "selectHunksHint": "チェックしていないハンクとファイルは作業コピーに残ります。",
+    "selectedItems": "{{count}} 件選択中",
+    "selectAll": "すべて選択",
+    "clearSelection": "選択をクリア",
+    "loadingDiffs": "差分を読み込み中…",
+    "noDiffs": "スタッシュするものがありません",
+    "unversionedTitle": "未バージョン管理ファイル",
+    "unversionedHint": "これらのファイルは取り込まれた後、作業コピーから削除されます。",
+    "directory": "ディレクトリ",
+    "binaryFile": "バイナリファイル",
+    "name": "スタッシュ名",
+    "namePlaceholder": "このスタッシュの説明",
+    "defaultName": "WIP",
+    "saveAndHide": "変更をスタッシュ",
+    "noSelection": "スタッシュする変更を1つ以上選択してください。",
+    "created": "スタッシュを作成しました",
+    "createFailed": "スタッシュを作成できませんでした",
+    "savedButNotHidden": "スタッシュは保存されましたが、作業コピーを元に戻せませんでした",
+    "toast": {
+      "applied": "スタッシュを適用しました",
+      "popped": "スタッシュを適用して削除しました",
+      "applyFailed": "スタッシュを適用できませんでした",
+      "copied": "パッチをコピーしました",
+      "copyFailed": "パッチをコピーできませんでした",
+      "exported": "パッチをエクスポートしました",
+      "exportFailed": "パッチをエクスポートできませんでした",
+      "cleared": "スタッシュをクリアしました"
+    },
+    "confirm": {
+      "applyTitle": "スタッシュを適用",
+      "applyDescription": "「{{name}}」を作業コピーに適用しますか？既存のローカル変更と競合する可能性があります。",
+      "popTitle": "スタッシュを適用して削除",
+      "popDescription": "「{{name}}」を適用してリストから削除しますか？既存のローカル変更と競合する可能性があります。",
+      "deleteTitle": "スタッシュを削除",
+      "deleteDescription": "スタッシュ「{{name}}」を削除しますか？元に戻せません。",
+      "clearTitle": "スタッシュをクリア",
+      "clearDescription": "この作業コピーのすべてのスタッシュを削除しますか？元に戻せません。"
+    },
+    "files_one": "{{count}} ファイル",
+    "files_other": "{{count}} ファイル",
+    "hunks_one": "{{count}} ハンク",
+    "hunks_other": "{{count}} ハンク",
+    "workingCopyHint_one": "変更または未バージョン管理の {{count}} パスをスタッシュできます。",
+    "workingCopyHint_other": "変更または未バージョン管理の {{count}} パスをスタッシュできます。"
+  },
+  "settings": {
+    "svnSection": "SVN",
+    "svnSectionHint": "エンジンが svn コマンドラインクライアントを見つけて実行する方法。",
+    "svnPath": "svn 実行ファイル",
+    "svnPathPlaceholder": "空欄の場合は PATH の svn を使用",
+    "browse": "参照…",
+    "test": "テスト",
+    "svnPathApplied": "svn {{version}} を使用できます",
+    "svnPathInvalid": "この svn を使用できませんでした：{{error}}",
+    "encoding": "エンコーディング",
+    "encodingHint": "エンジンがコマンド出力に想定するエンコーディング。",
+    "logLimit": "ログのページサイズ",
+    "logLimitHint": "ログパネルが1回のバッチで読み込むリビジョン数。",
+    "gitignore": ".gitignore ルールを適用",
+    "gitignoreHint": "変更一覧の未バージョン管理ファイルを、作業コピーの .gitignore で絞り込みます。",
+    "workspaceSection": "作業コピー",
+    "path": "パス",
+    "url": "URL",
+    "repositoryRoot": "リポジトリルート",
+    "revision": "リビジョン",
+    "nodeKind": "種類",
+    "schedule": "スケジュール",
+    "user": "ユーザー",
+    "userHint": "svn がこの作業コピーに使用する認証情報（認識できる場合）。",
+    "noUser": "キャッシュされた認証情報なし",
+    "maintenance": "メンテナンス",
+    "maintenanceHint": "作業コピーとこの機能の設定の復旧操作。",
+    "cleanup": "作業コピーをクリーンアップ",
+    "cleanupHint": "古いロックを解除して作業コピーを再び使用可能にします。",
+    "cleanupDone": "作業コピーをクリーンアップしました",
+    "cleanupFailed": "クリーンアップに失敗しました：{{error}}",
+    "reset": "既定にリセット",
+    "resetHint": "svn パス、エンコーディング、ログサイズ、gitignore フィルターを既定値に戻します。",
+    "resetConfirm": "すべての SVN 設定を既定値にリセットしますか？",
+    "resetDone": "設定を既定値にリセットしました",
+    "footer": "SVN 設定はこのアプリ内のすべての作業コピーで共有されます。"
+  }
+}

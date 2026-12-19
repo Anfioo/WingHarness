@@ -1,0 +1,483 @@
+{
+  "title": "البيئة",
+  "subtitle": "افحص بيئة mise والأدوات المثبّتة وتجاوزات إصدار المشروع وتكوين mise العام أو الخاص بالمشروع.",
+  "tabs": {
+    "overview": "نظرة عامة",
+    "tools": "الأدوات",
+    "projects": "المشاريع",
+    "config": "التكوين"
+  },
+  "actions": {
+    "refresh": "تحديث",
+    "recheck": "إعادة فحص البيئة",
+    "refreshOverview": "تحديث النظرة العامة",
+    "refreshTools": "تحديث الأدوات",
+    "refreshConfig": "تحديث التكوين",
+    "retry": "إعادة المحاولة",
+    "close": "إغلاق",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "preview": "معاينة التغييرات",
+    "edit": "تعديل",
+    "copy": "نسخ",
+    "openScoop": "فتح Scoop"
+  },
+  "actionPreview": {
+    "affectedFiles": "الملفات المتأثرة",
+    "impactScope": "الأثر",
+    "riskNotes": "المخاطر"
+  },
+  "level": {
+    "healthy": "سليمة",
+    "info": "معلومات",
+    "warning": "تحذير",
+    "critical": "حرج"
+  },
+  "common": {
+    "unknown": "غير معروف",
+    "loading": "جارٍ التحميل…",
+    "empty": "لا شيء للعرض",
+    "notSet": "غير مضبوط",
+    "inherit": "موروث",
+    "on": "تشغيل",
+    "off": "إيقاف",
+    "count": "{{count}}"
+  },
+  "shell": {
+    "runtimeBadge": "mise {{version}}",
+    "runtimeMissing": "لم يُعثر على mise",
+    "runtimeUnknown": "حالة mise غير معروفة",
+    "runtimeStale": "{{label}} (آخر معروف)",
+    "guideTitle": "mise غير مثبّت",
+    "guideBody": "ثبّت mise بالأمر أدناه ثم افحص مجددًا. تستخدم هذه الصفحة mise المثبّت بالفعل على هذا الجهاز فقط.",
+    "guideCopy": "نسخ الأمر",
+    "guideCopied": "نُسخ الأمر",
+    "guideRetry": "الفحص مجددًا"
+  },
+  "runtime": {
+    "title": "بيئة تشغيل mise",
+    "available": "متاح",
+    "missing": "غير موجود",
+    "version": "الإصدار",
+    "path": "الملف التنفيذي",
+    "source": "المصدر",
+    "detail": "التفاصيل",
+    "sources": {
+      "path": "PATH",
+      "scoop": "Scoop",
+      "direct": "تثبيت مباشر",
+      "unknown": "غير معروف"
+    },
+    "shims": {
+      "present": "Shims في PATH",
+      "missing": "Shims مفقودة من PATH",
+      "unsupported": "Shims متاحة على Windows فقط",
+      "directory": "دليل Shims",
+      "detail": "تفاصيل Shim"
+    },
+    "install": {
+      "title": "تثبيت mise",
+      "hint": "أمر التثبيت",
+      "command": "الأمر",
+      "scoopNote": "يدير Scoop برنامج mise على هذا الجهاز؛ ثبّته أو حدّثه من صفحة Scoop."
+    }
+  },
+  "error": {
+    "miseNotFound": "لم يُعثر على mise على هذا الجهاز.",
+    "notFound": "العنصر المطلوب غير موجود.",
+    "invalidInput": "رُفض الطلب باعتباره غير صالح.",
+    "unsafeCommand": "رُفض الأمر لأنه ليس أمر mise عاديًا.",
+    "busy": "إجراء mise آخر قيد التشغيل بالفعل.",
+    "timeout": "انتهت مهلة أمر mise.",
+    "io": "تعذّرت قراءة ملف أو كتابته.",
+    "cancelled": "أُلغي الطلب.",
+    "notImplemented": "هذا الجزء من صفحة البيئة غير متاح بعد.",
+    "internal": "حدث خطأ ما أثناء العمل مع mise.",
+    "load": "تعذّر تحميل معلومات البيئة."
+  },
+  "overview": {
+    "title": "نظرة عامة",
+    "metrics": {
+      "system": {
+        "label": "النظام",
+        "caption": "{{os}} / {{arch}}"
+      },
+      "tools": {
+        "label": "الأدوات المثبّتة",
+        "caption": "{{active}} نشطة"
+      },
+      "projects": {
+        "label": "تغطية المشاريع",
+        "caption": "{{overrides}} تجاوزات عبر {{count}} مشاريع"
+      },
+      "version": {
+        "label": "mise",
+        "caption": "{{source}}"
+      }
+    },
+    "version": {
+      "title": "إصدار mise",
+      "installed": "مثبّت",
+      "executable": "الملف التنفيذي",
+      "source": "المصدر",
+      "upgrade": "ترقية mise",
+      "upgradeUnavailable": "ترقية mise من هذه الصفحة غير متاحة بعد.",
+      "openScoop": "الترقية في Scoop"
+    },
+    "signals": {
+      "title": "إشارات البيئة",
+      "empty": "لم تُبلَّغ أي إشارات بيئة."
+    },
+    "history": {
+      "title": "الإجراءات الأخيرة",
+      "empty": "لم يُنفَّذ أي إجراء بعد.",
+      "viewAll": "عرض الكل",
+      "count": "{{count}} إجراء"
+    },
+    "system": {
+      "title": "معلومات النظام",
+      "os": "نظام التشغيل",
+      "osVersion": "إصدار نظام التشغيل",
+      "kernel": "النواة",
+      "host": "اسم المضيف",
+      "arch": "المعمارية",
+      "cpu": "CPU",
+      "cpuCount": "{{count}} أنوية",
+      "memory": "الذاكرة",
+      "memoryValue": "{{available}} حر من {{total}}",
+      "disk": "القرص",
+      "diskValue": "{{available}} حر من {{total}}",
+      "diskMount": "نقطة التحميل"
+    }
+  },
+  "signal": {
+    "runtime": {
+      "title": "بيئة التشغيل",
+      "detail": "من أين تأتي mise وأي إصدار يعمل."
+    },
+    "activeTools": {
+      "title": "الأدوات النشطة",
+      "detail": "الأدوات النشطة حاليًا من التكوين العام."
+    },
+    "pathExport": {
+      "title": "تصدير PATH",
+      "detail": "ما إذا كان دليل shims الخاص بـ mise موجودًا في PATH."
+    },
+    "javaHome": {
+      "title": "JAVA_HOME",
+      "detail": "ما إذا كانت بيئة تشغيل Java تأتي من mise."
+    },
+    "configSource": {
+      "title": "مصدر التكوين",
+      "detail": "أي ملف تكوين mise يسري."
+    }
+  },
+  "history": {
+    "title": "سجل الإجراءات",
+    "recent": "الإجراءات الأخيرة",
+    "viewAll": "عرض الكل",
+    "empty": "لم يُنفَّذ أي إجراء بعد.",
+    "loading": "جارٍ تحميل السجل…",
+    "loadFailed": "تعذّر تحميل سجل الإجراءات.",
+    "stale": "يُعرض آخر سجل محمّل.",
+    "close": "إغلاق",
+    "noOutput": "لا مخرجات",
+    "truncated": "المخرجات مقطوعة.",
+    "recordCanceled": "سُجّل الطلب الملغى في السجل.",
+    "durationMs": "{{value}} مللي ثانية",
+    "status": {
+      "success": "نجح",
+      "failure": "فشل",
+      "canceled": "أُلغي"
+    },
+    "field": {
+      "command": "الأمر",
+      "detail": "التفاصيل",
+      "time": "الوقت",
+      "duration": "المدة",
+      "exitCode": "رمز الخروج",
+      "stdout": "المخرجات القياسية",
+      "stderr": "الخطأ القياسي",
+      "level": "المستوى"
+    }
+  },
+  "tools": {
+    "title": "الأدوات",
+    "subtitle": "الأدوات المثبّتة وإصداراتها المهيأة والإصدارات البعيدة التي يمكن الانتقال إليها.",
+    "searchPlaceholder": "بحث في الأدوات",
+    "empty": "لم تُثبَّت أي أدوات عبر mise بعد.",
+    "emptyHint": "ثبّت أداة لتراها هنا.",
+    "noMatch": "لا توجد أداة تطابق البحث.",
+    "loading": "جارٍ تحميل الأدوات…",
+    "cancel": "إلغاء التحميل",
+    "retry": "إعادة المحاولة",
+    "listTitle": "الأدوات المثبّتة",
+    "detailTitle": "تفاصيل الأداة",
+    "selectHint": "اختر أداة لرؤية إصداراتها وإجراءاتها.",
+    "activeVersion": "الإصدار النشط",
+    "requestedVersion": "الإصدار المطلوب",
+    "commandPreview": "الأمر",
+    "source": {
+      "title": "المصدر",
+      "global": "عام",
+      "project": "المشروع",
+      "unknown": "غير معروف",
+      "path": "ملف المصدر"
+    },
+    "state": {
+      "installed": "مثبّت",
+      "active": "نشط",
+      "remotePending": "جارٍ تحميل الإصدارات البعيدة…",
+      "remoteReady": "حُمّلت الإصدارات البعيدة",
+      "remoteUnavailable": "الإصدارات البعيدة غير متاحة"
+    },
+    "channel": {
+      "stable": "مستقر",
+      "preview": "معاينة",
+      "rolling": "متجدّد",
+      "createdAt": "أُنشئ {{date}}"
+    },
+    "action": {
+      "title": "الإجراءات",
+      "install": "تثبيت الإصدار",
+      "use": "تبديل الإصدار",
+      "upgrade": "ترقية",
+      "uninstallVersion": "إلغاء تثبيت الإصدار",
+      "uninstallTool": "إلغاء تثبيت الأداة",
+      "inspectSource": "فحص المصدر",
+      "showCurrent": "عرض الحالي",
+      "busy": "جارٍ التشغيل…",
+      "preview": "معاينة الأمر"
+    },
+    "impact": {
+      "title": "أثر المشروع",
+      "empty": "لا مشروع يتجاوز هذه الأداة.",
+      "count": "{{count}} مشاريع",
+      "project": "المشروع",
+      "path": "المسار",
+      "requested": "المطلوب",
+      "resolved": "المحلول",
+      "reason": {
+        "global": "عام",
+        "project": "تجاوز المشروع"
+      }
+    },
+    "notice": {
+      "title": "ملاحظات",
+      "windowsShimMissing": "دليل shims الخاص بـ mise ليس في PATH، لذا قد لا تُحل الأدوات في طرفيتك.",
+      "remoteUnavailable": "تعذّر تحميل الإصدارات البعيدة. تُعرض آخر معلومات تحديث معروفة بدلًا من ذلك.",
+      "projectTrust": "لم تُفحص بعض ملفات المشروع لأن المجلد غير موثوق.",
+      "other": "أبلغ mise عن ملاحظة لهذه الأداة."
+    },
+    "install": {
+      "title": "تثبيت أداة",
+      "description": "ثبّت أداة واجعلها الإصدار العام.",
+      "tool": "الأداة",
+      "toolPlaceholder": "node",
+      "version": "الإصدار",
+      "versionPlaceholder": "22",
+      "command": "الأوامر للتشغيل",
+      "confirm": "تثبيت",
+      "invalid": "أدخل اسم أداة وإصدارًا.",
+      "search": "تحميل الإصدارات",
+      "searching": "جارٍ تحميل الإصدارات…",
+      "searchHint": "يقرأ السجل بـ mise ls-remote؛ لا يلزم أن تكون الأداة مثبّتة.",
+      "searchFailed": "تعذّر تحميل قائمة الإصدارات.",
+      "searchResult": "{{shown}} من {{total}} إصدار",
+      "filterPlaceholder": "تصفية، مثل 8 أو temurin",
+      "filterLabel": "تصفية الإصدارات",
+      "clearFilter": "مسح التصفية",
+      "noMatches": "لا إصدار مطابق.",
+      "noVersions": "لم يُعثر على إصدارات بعيدة لـ {{tool}}. أدخل إصدارًا يدويًا."
+    },
+    "progress": {
+      "title": "تشغيل mise",
+      "command": "الأمر {{index}} من {{total}}",
+      "starting": "جارٍ البدء…",
+      "running": "قيد التشغيل",
+      "finished": "انتهى برمز الخروج {{code}}",
+      "output": "المخرجات",
+      "completed": "اكتمل {{completed}} من {{total}} أوامر",
+      "jumpToLatest": "الانتقال إلى الأحدث",
+      "lockfileCleanup": "أُزيلت ملفات قفل mise",
+      "lockfileRemoved": "أُزيلت {{count}} ملفات قفل",
+      "lockfileFailed": "تعذّر إزالة {{count}} ملفات قفل",
+      "close": "إغلاق",
+      "success": "انتهى إجراء mise.",
+      "failure": "فشل إجراء mise. راجع المخرجات أدناه."
+    },
+    "uninstall": {
+      "title": "إلغاء التثبيت",
+      "versionDescription": "إزالة {{version}} من {{tool}}.",
+      "toolDescription": "إزالة {{tool}} وكل إصداراته المثبّتة."
+    },
+    "fields": {
+      "id": "الأداة",
+      "name": "الاسم",
+      "installedVersions": "الإصدارات المثبّتة",
+      "remoteVersions": "الإصدارات البعيدة",
+      "requested": "المطلوب",
+      "installPath": "مسار التثبيت",
+      "notInstalled": "غير مثبّت",
+      "updateAvailable": "تحديث متاح: {{version}}",
+      "upToDate": "محدّث"
+    }
+  },
+  "projects": {
+    "title": "المشاريع",
+    "subtitle": "المشاريع التي تتجاوز إعدادات mise فيها إصدارات الأدوات، من نوافذ المشاريع المفتوحة وجذور الفحص المخصصة.",
+    "opened": "المشاريع المفتوحة",
+    "openedHint": "تُضمَّن كل نافذة مشروع مفتوحة الآن.",
+    "openedEmpty": "لا توجد نافذة مشروع مفتوحة.",
+    "empty": "لم يُعثر على إعدادات مشروع.",
+    "emptyHint": "افتح مشروعًا أو أضف جذر فحص.",
+    "emptyScanHint": "لم يُعثر على إعدادات مشروع تحت جذور الفحص. تحقق من أسماء ملفات الإعدادات.",
+    "loading": "جارٍ فحص المشاريع…",
+    "scan": "افحص الآن",
+    "table": {
+      "title": "تغطية المشاريع",
+      "project": "المشروع",
+      "path": "المسار",
+      "tools": "الأدوات",
+      "declared": "المعلنة",
+      "overrides": "التجاوزات",
+      "modified": "آخر تغيير",
+      "status": "الحالة",
+      "expand": "إظهار الارتباطات لـ {{project}}",
+      "collapse": "إخفاء الارتباطات لـ {{project}}",
+      "copyPath": "نسخ مسار {{project}}"
+    },
+    "notes": {
+      "overrides": "تتجاوز الإصدارات العامة",
+      "projectOnly": "أدوات المشروع فقط",
+      "none": "لا إعدادات mise",
+      "consistent": "تطابق الإصدارات العامة"
+    },
+    "issue": {
+      "notTrusted": "مجلد المشروع غير موثوق",
+      "unavailable": "تعذّرت قراءة إصدارات مساحة العمل"
+    },
+    "source": {
+      "opened": "نافذة مشروع مفتوحة",
+      "scanRoot": "جذر فحص مخصص",
+      "global": "عام",
+      "project": "إعداد المشروع",
+      "projectFile": "ملف إصدار المشروع",
+      "inherited": "موروث من العام",
+      "resolved": "محلول بواسطة mise"
+    },
+    "scanRoot": {
+      "title": "جذور الفحص",
+      "hint": "تُفحص فقط هذه المجلدات والمشاريع المفتوحة بالفعل.",
+      "add": "إضافة مجلد",
+      "removeNamed": "إزالة {{path}}",
+      "disabled": "معطّل",
+      "empty": "لا يوجد جذر فحص مخصص.",
+      "limit": "يمكن إضافة 50 جذر فحص كحد أقصى.",
+      "summary": "{{overrides}} تجاوزًا عبر {{count}} مشاريع",
+      "toggleAria": "تفعيل أو تعطيل {{path}}"
+    },
+    "bindings": {
+      "title": "ارتباطات الإصدارات",
+      "tool": "الأداة",
+      "projectVersion": "إصدار المشروع",
+      "globalVersion": "الإصدار العام",
+      "source": "المصدر",
+      "sourceFile": "ملف المصدر",
+      "declaredInProject": "معلن في المشروع",
+      "declaredInGlobal": "معلن عامًا",
+      "overridesGlobal": "يتجاوز العام",
+      "empty": "هذا المشروع لا يعلن عن أي أدوات."
+    },
+    "risk": {
+      "title": "إضافة هذا المجلد؟",
+      "body": "{{path}} هو جذر نظام الملفات. قد يكون فحصه بطيئًا وقد يقرأ أدلة كثيرة غير ذات صلة.",
+      "confirm": "إضافة على أي حال"
+    }
+  },
+  "config": {
+    "title": "الإعدادات",
+    "subtitle": "حرّر إعدادات mise العامة وملف TOML للمشروع المحدّد، مع فرق قبل كتابة أي شيء.",
+    "document": {
+      "title": "المستندات",
+      "global": "عام",
+      "project": "المشروع",
+      "projectSelect": "المشروع",
+      "projectPlaceholder": "اختر مشروعًا",
+      "noProject": "لم يُختر مشروع.",
+      "exists": "موجود",
+      "missing": "مفقود",
+      "path": "المسار",
+      "content": "المحتوى",
+      "edit": "تحرير المستند",
+      "hint": "يُقرأ الملف عند فتح التبويب؛ لا يُراقَب للتغييرات الخارجية.",
+      "discardTitle": "تجاهل التغييرات غير المحفوظة؟",
+      "discardDescription": "لن تُكتب تعديلاتك إلى ملف الإعدادات. اختر إلغاء لمواصلة التحرير."
+    },
+    "discardConfirm": "تجاهل التغييرات",
+    "runtime": {
+      "title": "إعدادات بيئة التشغيل",
+      "subtitle": "قيم تُكتب إلى الإعدادات العامة.",
+      "key": "الإعداد",
+      "value": "القيمة",
+      "default": "الافتراضي",
+      "set": "مضبوط",
+      "notSet": "غير مضبوط",
+      "edit": "تحرير إعدادات بيئة التشغيل",
+      "httpTimeout": "مهلة الجلب البعيد",
+      "fetchRemoteVersionsTimeout": "مهلة الإصدارات البعيدة",
+      "httpRetries": "إعادات HTTP",
+      "offline": "الوضع دون اتصال",
+      "terminalProgress": "تقدّم الطرفية"
+    },
+    "proxy": {
+      "title": "الوكيل",
+      "subtitle": "متغيرات بيئة الوكيل المكتوبة في الإعدادات العامة.",
+      "key": "المتغير",
+      "value": "القيمة",
+      "placeholder": "القيمة",
+      "set": "مضبوط",
+      "notSet": "غير مضبوط",
+      "edit": "تحرير الوكيل",
+      "httpProxy": "وكيل HTTP",
+      "httpsProxy": "وكيل HTTPS",
+      "allProxy": "وكيل جميع البروتوكولات",
+      "noProxy": "بلا وكيل",
+      "requiresUri": "أدخل عنوان URL للوكيل."
+    },
+    "aliases": {
+      "title": "أسماء Java المستعارة",
+      "subtitle": "أسماء مستعارة من [tool_alias.java.versions].",
+      "alias": "الاسم المستعار",
+      "target": "الإصدار الهدف",
+      "empty": "لم يُضبط أي اسم مستعار لـ Java.",
+      "edit": "تحرير أسماء Java المستعارة",
+      "add": "إضافة اسم مستعار",
+      "remove": "إزالة الاسم المستعار",
+      "aliasRequired": "أدخل اسمًا مستعارًا.",
+      "aliasDuplicate": "هذا الاسم المستعار موجود بالفعل."
+    },
+    "diff": {
+      "title": "مراجعة التغييرات",
+      "description": "لا يُكتب شيء حتى تحفظ.",
+      "noChanges": "لا توجد تغييرات للحفظ.",
+      "createsFile": "هذا الحفظ ينشئ الملف.",
+      "path": "الملف",
+      "backupPath": "النسخة الاحتياطية",
+      "back": "العودة إلى التحرير"
+    },
+    "save": {
+      "confirm": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "saved": "حُفظت الإعدادات.",
+      "savedWithBackup": "حُفظت الإعدادات. احتُفظ بنسخة احتياطية في {{path}}.",
+      "failed": "تعذّر حفظ الإعدادات.",
+      "previewFirst": "عاين التغييرات أولًا."
+    },
+    "create": {
+      "title": "إنشاء هذا المستند؟",
+      "body": "{{path}} غير موجود بعد. الحفظ ينشئه.",
+      "confirm": "إنشاء وحفظ"
+    }
+  }
+}

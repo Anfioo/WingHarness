@@ -1,0 +1,1496 @@
+{
+  "tabs": {
+    "uninstall": "Désinstaller",
+    "optimize": "Optimiser",
+    "analysis": "Analyse",
+    "duplicates": "Doublons",
+    "largeFiles": "Fichiers volumineux"
+  },
+  "common": {
+    "title": "Outils système",
+    "openInNewWindow": "Ouvrir dans une nouvelle fenêtre",
+    "cancel": "Annuler",
+    "refresh": "Actualiser",
+    "loading": "Chargement…",
+    "empty": "Rien à afficher pour le moment.",
+    "notImplemented": "Pas encore implémenté.",
+    "retry": "Réessayer",
+    "open": "Ouvrir",
+    "showInFileManager": "Afficher dans le gestionnaire de fichiers",
+    "deletePermanently": "Supprimer définitivement",
+    "toolsNav": "Sections des outils système",
+    "deletePreview": {
+      "showAll": "Afficher les {{count}} éléments",
+      "showFewer": "Afficher moins",
+      "more": "{{count}} de plus",
+      "kept": "Conservé",
+      "toDelete": "À supprimer"
+    },
+    "deleteOutcome": {
+      "summary": "{{removed}} supprimé(s), {{absent}} déjà absent(s), {{failed}} en échec.",
+      "released": "{{bytes}} libérés.",
+      "refreshFailed": "La liste n'a pas pu être actualisée après la suppression. Analysez à nouveau pour voir les fichiers actuels.",
+      "showFailed": "Afficher les {{count}} éléments en échec",
+      "hideFailed": "Masquer les éléments en échec",
+      "rescan": "Analyser à nouveau",
+      "dismiss": "Fermer",
+      "reasons": {
+        "accessDenied": "L'accès a été refusé.",
+        "resourceBusy": "L'élément est utilisé ou verrouillé.",
+        "itemChanged": "L'élément a changé après son listage.",
+        "protected": "L'élément est protégé.",
+        "notFound": "L'élément n'existe plus.",
+        "other": "L'élément n'a pas pu être supprimé."
+      }
+    }
+  },
+  "errors": {
+    "notImplemented": "Cette fonctionnalité n'est pas encore implémentée.",
+    "permissionDenied": "Autorisation refusée.",
+    "operationFailed": "L'opération a échoué.",
+    "invalidInput": "Saisie invalide.",
+    "operationBusy": "Une autre opération est déjà en cours.",
+    "operationCancelled": "L'opération a été annulée.",
+    "persistenceFailed": "Le résultat n'a pas pu être enregistré.",
+    "taskJoinFailed": "L'opération n'a pas pu aboutir.",
+    "unknown": "Une erreur s'est produite."
+  },
+  "optimize": {
+    "title": "Optimiser",
+    "subtitle": "Ajustez les paramètres Windows qui affectent la vitesse, la confidentialité et le confort.",
+    "scan": "Analyser les paramètres",
+    "rescan": "Analyser à nouveau",
+    "cancelScan": "Annuler l'analyse",
+    "scanning": "Lecture des paramètres système…",
+    "empty": "Aucun paramètre système trouvé.",
+    "error": "L'analyse des paramètres a échoué.",
+    "summary": {
+      "total": "{{count}} paramètres",
+      "recommended": "Recommandés",
+      "optimized": "Optimisés",
+      "unavailable": "Indisponibles",
+      "selected": "{{count}} sélectionnés"
+    },
+    "categories": {
+      "appearance": "Apparence",
+      "gaming": "Jeu",
+      "performance": "Performances",
+      "privacy": "Confidentialité",
+      "productivity": "Productivité",
+      "storage": "Stockage",
+      "other": "Autre"
+    },
+    "items": {
+      "windows_explorer_show-file-extensions": {
+        "name": "Afficher les extensions de fichiers",
+        "description": "Identifier les vrais types de fichiers et réduire les erreurs"
+      },
+      "windows_explorer_show-hidden-files": {
+        "name": "Afficher les fichiers cachés",
+        "description": "Afficher les éléments cachés ordinaires dans l'Explorateur de fichiers"
+      },
+      "windows_explorer_launch-this-pc": {
+        "name": "Ouvrir l'Explorateur de fichiers sur Ce PC",
+        "description": "Démarrer les nouvelles fenêtres sur les lecteurs et les emplacements courants"
+      },
+      "windows_explorer_compact-mode": {
+        "name": "Utiliser un espacement compact des fichiers",
+        "description": "Afficher plus de fichiers dans la même fenêtre de l'Explorateur"
+      },
+      "windows_explorer_show-full-path": {
+        "name": "Afficher les chemins complets dans les barres de titre",
+        "description": "Identifier plus clairement l'emplacement du dossier actuel"
+      },
+      "windows_explorer_show-item-checkboxes": {
+        "name": "Afficher les cases à cocher des éléments",
+        "description": "Sélectionner plusieurs fichiers avec des cases visibles"
+      },
+      "windows_explorer_hide-recent-files": {
+        "name": "Masquer les fichiers récents",
+        "description": "Ne pas afficher les fichiers récemment ouverts sur l'Accueil de l'Explorateur"
+      },
+      "windows_explorer_hide-frequent-folders": {
+        "name": "Masquer les dossiers fréquents",
+        "description": "Ne pas afficher les dossiers fréquemment visités sur l'Accueil de l'Explorateur"
+      },
+      "windows_taskbar_show-seconds": {
+        "name": "Afficher les secondes dans l'horloge de la barre des tâches",
+        "description": "Ajouter les secondes à l'horloge système"
+      },
+      "windows_taskbar_hide-task-view": {
+        "name": "Masquer le bouton Affichage des tâches",
+        "description": "Retirer un bouton de la barre des tâches que vous n'utilisez peut-être pas"
+      },
+      "windows_taskbar_hide-widgets": {
+        "name": "Désactiver les widgets Windows",
+        "description": "Retirer l'entrée de la barre des tâches et empêcher l'ouverture du panneau Widgets"
+      },
+      "windows_taskbar_disable-widgets-board": {
+        "name": "Désactiver les widgets Windows",
+        "description": "Retirer l'entrée et désactiver le panneau Widgets sur les versions plus récentes de Windows 11"
+      },
+      "windows_taskbar_enable-end-task": {
+        "name": "Autoriser la fin des tâches depuis la barre des tâches",
+        "description": "Terminer un processus directement depuis le menu contextuel de l'icône de l'application"
+      },
+      "windows_taskbar_hide-search": {
+        "name": "Masquer la recherche de la barre des tâches",
+        "description": "Libérer de l'espace dans la barre des tâches tout en gardant la recherche du menu Démarrer"
+      },
+      "windows_taskbar_align-left": {
+        "name": "Aligner les icônes de la barre des tâches à gauche",
+        "description": "Déplacer le bouton Démarrer et les icônes d'applications vers la gauche"
+      },
+      "windows_taskbar_disable-animations": {
+        "name": "Désactiver les animations de la barre des tâches",
+        "description": "Réduire les transitions de la barre des tâches pour un retour plus immédiat"
+      },
+      "windows_desktop_prefer-performance-effects": {
+        "name": "Réduire les effets visuels de Windows",
+        "description": "Désactiver certaines animations et la transparence pour réduire la charge de rendu"
+      },
+      "windows_personalization_dark-apps": {
+        "name": "Utiliser le mode sombre pour les applications",
+        "description": "Utiliser des surfaces sombres dans les applications prises en charge"
+      },
+      "windows_personalization_dark-system": {
+        "name": "Utiliser le mode sombre pour Windows",
+        "description": "Utiliser une barre des tâches et une interface système sombres"
+      },
+      "windows_gaming_enable-game-mode": {
+        "name": "Activer le mode Jeu",
+        "description": "Prioriser les ressources système pendant qu'un jeu s'exécute"
+      },
+      "windows_gaming_disable-capture": {
+        "name": "Désactiver la capture de jeu en arrière-plan",
+        "description": "Réduire la charge de capture lorsque l'enregistrement n'est pas nécessaire"
+      },
+      "windows_gaming_optimize-windowed-games": {
+        "name": "Optimiser les jeux en fenêtre",
+        "description": "Activer un mode de présentation à latence réduite pour les jeux compatibles"
+      },
+      "windows_performance_disable-background-store-apps": {
+        "name": "Limiter les applications Store en arrière-plan",
+        "description": "Réduire l'utilisation du processeur et de la mémoire par les applications Store inutilisées"
+      },
+      "windows_privacy_disable-advertising-id": {
+        "name": "Désactiver l'ID de publicité",
+        "description": "Empêcher les applications d'utiliser un ID pour des annonces personnalisées"
+      },
+      "windows_privacy_disable-tailored-experiences": {
+        "name": "Désactiver la personnalisation des données de diagnostic",
+        "description": "Ne pas utiliser les données de diagnostic pour des astuces et recommandations personnalisées"
+      },
+      "windows_privacy_disable-activity-publishing": {
+        "name": "Arrêter le partage des activités avec d'autres appareils",
+        "description": "Ne pas publier l'historique d'activité de cet utilisateur vers d'autres appareils"
+      },
+      "windows_privacy_disable-activity-upload": {
+        "name": "Arrêter l'envoi de l'historique d'activité",
+        "description": "Ne pas envoyer l'historique d'activité de cet utilisateur dans le cloud"
+      },
+      "windows_content_disable-silent-app-installs": {
+        "name": "Bloquer les installations automatiques d'applications suggérées",
+        "description": "Empêcher Windows d'ajouter des applications suggérées pour l'utilisateur actuel en arrière-plan"
+      },
+      "windows_content_disable-suggestions": {
+        "name": "Désactiver les suggestions système",
+        "description": "Réduire les suggestions promotionnelles dans le menu Démarrer et Windows"
+      },
+      "windows_content_disable-lock-screen-tips": {
+        "name": "Désactiver les astuces de l'écran de verrouillage",
+        "description": "Réduire les astuces et recommandations sur l'écran de verrouillage"
+      },
+      "windows_content_disable-welcome-experience": {
+        "name": "Désactiver l'écran de bienvenue après mise à jour",
+        "description": "Ignorer les pages de présentation de fonctionnalités après une mise à jour ou une connexion"
+      },
+      "windows_content_disable-usage-tips": {
+        "name": "Désactiver les astuces d'utilisation",
+        "description": "Réduire les astuces et recommandations affichées pendant l'utilisation de Windows"
+      },
+      "windows_content_disable-notification-suggestions": {
+        "name": "Désactiver les suggestions de notification",
+        "description": "Ne pas afficher de recommandations système dans le Centre de notifications"
+      },
+      "windows_content_disable-device-setup-suggestions": {
+        "name": "Désactiver les suggestions de configuration d'appareil",
+        "description": "Arrêter les invites à terminer la configuration ou à activer des services supplémentaires"
+      },
+      "windows_search_disable-web-suggestions": {
+        "name": "Désactiver les suggestions web dans le menu Démarrer",
+        "description": "Réduire les résultats et suggestions web dans les recherches du menu Démarrer"
+      },
+      "windows_storage_enable-storage-sense": {
+        "name": "Activer l'Assistant de rangement",
+        "description": "Laisser Windows supprimer automatiquement les fichiers temporaires pour libérer de l'espace"
+      },
+      "windows_desktop_reduce-menu-delay": {
+        "name": "Réduire le délai d'ouverture des menus",
+        "description": "Ouvrir les sous-menus plus tôt après le survol du pointeur"
+      },
+      "windows_explorer_enable-auto-suggest": {
+        "name": "Activer les suggestions de chemins et de commandes",
+        "description": "Afficher des suggestions correspondantes dans la barre d'adresse de l'Explorateur et la boîte Exécuter"
+      },
+      "windows_explorer_disable-aero-shake": {
+        "name": "Désactiver la réduction des fenêtres par secousse",
+        "description": "Éviter de réduire accidentellement d'autres fenêtres en faisant glisser une fenêtre"
+      },
+      "windows_explorer_show-operation-details": {
+        "name": "Développer les détails des opérations de fichiers",
+        "description": "Afficher la vitesse et le temps restant lors de la copie ou du déplacement de fichiers"
+      },
+      "windows_explorer_hide-sync-notifications": {
+        "name": "Désactiver les promotions de synchronisation de l'Explorateur",
+        "description": "Masquer les recommandations de services cloud dans l'Explorateur de fichiers"
+      },
+      "windows_explorer_classic-context-menu": {
+        "name": "Utiliser le menu contextuel classique",
+        "description": "Afficher directement le menu contextuel complet sous Windows 11"
+      },
+      "windows_explorer_remove-cast-to-device": {
+        "name": "Retirer « Diffuser sur l'appareil »",
+        "description": "Masquer l'entrée héritée de diffusion multimédia dans les menus contextuels de fichiers"
+      },
+      "windows_taskbar_show-all-tray-icons": {
+        "name": "Afficher toutes les icônes de la zone de notification",
+        "description": "Garder les icônes d'applications visibles dans la zone de notification"
+      },
+      "windows_taskbar_hide-weather": {
+        "name": "Masquer la météo de la barre des tâches",
+        "description": "Retirer l'entrée météo et actualités sous Windows 10"
+      },
+      "windows_taskbar_hide-search-policy": {
+        "name": "Masquer la recherche de la barre des tâches",
+        "description": "Masquer l'entrée de recherche de la barre des tâches sous Windows 11 24H2 et versions ultérieures"
+      },
+      "windows_taskbar_hide-chat": {
+        "name": "Masquer le bouton Chat de la barre des tâches",
+        "description": "Retirer les raccourcis de chat ou de réunion inutilisés"
+      },
+      "windows_taskbar_hide-copilot": {
+        "name": "Masquer Copilot dans la barre des tâches",
+        "description": "Retirer l'entrée Copilot de la barre des tâches"
+      },
+      "windows_windowing_disable-snap-assist": {
+        "name": "Désactiver les suggestions Snap Assist",
+        "description": "Ne pas afficher les dispositions d'accrochage lors du glissement ou du survol des fenêtres"
+      },
+      "windows_gaming_disable-game-dvr": {
+        "name": "Désactiver Game DVR",
+        "description": "Réduire l'activité de capture en arrière-plan lorsque l'enregistrement n'est pas nécessaire"
+      },
+      "windows_privacy_disable-input-personalization": {
+        "name": "Désactiver la personnalisation de la saisie",
+        "description": "Ne pas utiliser le contenu saisi pour entraîner la saisie personnalisée"
+      },
+      "windows_privacy_disable-ink-personalization": {
+        "name": "Désactiver la personnalisation de l'écriture manuscrite",
+        "description": "Ne pas utiliser l'écriture manuscrite pour entraîner la reconnaissance personnalisée"
+      },
+      "windows_privacy_disable-feedback-requests": {
+        "name": "Réduire les demandes de commentaires Windows",
+        "description": "Réduire les enquêtes d'expérience et demandes de commentaires affichées par Windows"
+      },
+      "windows_privacy_disable-nearby-sharing": {
+        "name": "Désactiver le partage à proximité",
+        "description": "Désactiver la découverte et le partage à proximité lorsqu'ils ne sont pas nécessaires"
+      },
+      "windows_privacy_disable-cross-device-experiences": {
+        "name": "Désactiver les expériences entre appareils",
+        "description": "Empêcher les applications de reprendre des activités sur d'autres appareils"
+      },
+      "windows_privacy_disable-language-list-sharing": {
+        "name": "Arrêter le partage de la liste des langues",
+        "description": "Ne pas envoyer les langues préférées aux sites web à des fins de personnalisation"
+      },
+      "windows_clipboard_disable-history": {
+        "name": "Désactiver l'historique du presse-papiers",
+        "description": "Ne pas conserver plusieurs éléments copiés dans Windows"
+      },
+      "windows_content_disable-spotlight": {
+        "name": "Désactiver Windows Spotlight sur l'écran de verrouillage",
+        "description": "Arrêter la rotation d'images et de contenus recommandés sur l'écran de verrouillage"
+      },
+      "windows_content_disable-phone-link-suggestions": {
+        "name": "Désactiver les suggestions Phone Link",
+        "description": "Réduire les invites à connecter un téléphone à Windows"
+      },
+      "windows_content_disable-service-suggestions": {
+        "name": "Désactiver les suggestions de services Microsoft",
+        "description": "Masquer les notifications système faisant la promotion des services Microsoft"
+      },
+      "windows_content_disable-preinstalled-app-suggestions": {
+        "name": "Désactiver les suggestions d'applications préinstallées",
+        "description": "Réduire les applications recommandées préparées pour l'utilisateur actuel"
+      },
+      "windows_edge_disable-sidebar": {
+        "name": "Désactiver la barre latérale d'Edge",
+        "description": "Masquer la barre latérale et l'entrée Découvrir dans Microsoft Edge"
+      },
+      "windows_edge_disable-personalization": {
+        "name": "Désactiver la personnalisation d'Edge",
+        "description": "Ne pas utiliser les données de navigation pour personnaliser les services Microsoft"
+      },
+      "windows_edge_disable-recommendations": {
+        "name": "Désactiver les recommandations d'Edge",
+        "description": "Réduire les promotions de fonctionnalités et expériences recommandées dans Edge"
+      },
+      "windows_edge_disable-web-widget": {
+        "name": "Désactiver les widgets web d'Edge",
+        "description": "Empêcher Edge de fournir des widgets d'actualités et de recherche sur le bureau"
+      },
+      "windows_office_disable-optional-telemetry": {
+        "name": "Désactiver les diagnostics facultatifs d'Office",
+        "description": "Ne pas envoyer de données de diagnostic client facultatives depuis les applications Microsoft 365"
+      },
+      "windows_firefox_disable-telemetry": {
+        "name": "Désactiver la télémétrie de Firefox",
+        "description": "Empêcher Firefox d'envoyer la télémétrie et de conserver des archives de télémétrie locales"
+      },
+      "windows_ai_disable-recall-snapshots": {
+        "name": "Désactiver les instantanés Recall",
+        "description": "Empêcher Recall d'enregistrer et d'analyser des traces d'activité à l'écran"
+      },
+      "windows_ai_disable-copilot": {
+        "name": "Désactiver Windows Copilot",
+        "description": "Désactiver l'entrée Copilot du système lorsqu'il n'est pas utilisé"
+      },
+      "windows_typing_disable-autocorrect": {
+        "name": "Désactiver la correction automatique de la saisie",
+        "description": "Empêcher Windows de modifier automatiquement les mots saisis"
+      },
+      "windows_typing_disable-spellcheck": {
+        "name": "Désactiver la vérification orthographique de la saisie",
+        "description": "Ne pas signaler les fautes d'orthographe dans les surfaces de saisie Windows"
+      },
+      "windows_typing_disable-text-prediction": {
+        "name": "Désactiver la prédiction de texte",
+        "description": "Ne pas afficher de suggestions de texte prédit pendant la saisie"
+      },
+      "windows_typing_disable-double-space-period": {
+        "name": "Désactiver le point après double espace",
+        "description": "Ne pas insérer de point après avoir appuyé deux fois sur Espace"
+      },
+      "windows_accessibility_disable-sticky-keys-shortcut": {
+        "name": "Désactiver le raccourci Touches rémanentes",
+        "description": "Éviter l'ouverture des Touches rémanentes après avoir appuyé plusieurs fois sur Maj"
+      },
+      "windows_accessibility_disable-filter-keys-shortcut": {
+        "name": "Désactiver le raccourci Touches filtrantes",
+        "description": "Éviter l'activation des Touches filtrantes après avoir maintenu Maj"
+      },
+      "windows_accessibility_disable-toggle-keys-shortcut": {
+        "name": "Désactiver le raccourci Touches bascule",
+        "description": "Éviter l'activation des Touches bascule après avoir maintenu Verr. Num"
+      },
+      "windows_desktop_reduce-hover-delay": {
+        "name": "Réduire le délai de survol du pointeur",
+        "description": "Rendre plus réactifs les contrôles système qui utilisent le survol du pointeur"
+      },
+      "windows_performance_reduce-crash-dump": {
+        "name": "Utiliser des vidages de plantage plus petits",
+        "description": "Économiser de l'espace disque avec des minidumps, au prix de moins de détails de diagnostic"
+      },
+      "windows_privacy_disable-remote-assistance": {
+        "name": "Désactiver l'Assistance à distance",
+        "description": "Empêcher d'autres personnes de se connecter via l'Assistance à distance Windows"
+      },
+      "windows_performance_reduce-service-shutdown-timeout": {
+        "name": "Réduire le délai d'attente des services à l'arrêt",
+        "description": "Attendre moins longtemps les services en arrière-plan lors de l'arrêt ; les services qui ne répondent pas peuvent être arrêtés plus tôt"
+      },
+      "windows_performance_disable-network-throttling": {
+        "name": "Supprimer les limites de débit réseau multimédia",
+        "description": "Réduire les limites Windows sur le trafic réseau multimédia ; les résultats dépendent du réseau et de l'application"
+      },
+      "windows_performance_remove-reserved-bandwidth": {
+        "name": "Définir la bande passante réservable QoS à zéro",
+        "description": "N'affecte que le trafic système ou applicatif utilisant QoS et n'améliore généralement pas la vitesse Internet générale"
+      },
+      "windows_performance_multimedia-responsiveness": {
+        "name": "Augmenter la priorité des jeux et du multimédia",
+        "description": "Réserver moins de temps processeur aux tâches en arrière-plan, ce qui peut affecter d'autres travaux en arrière-plan"
+      },
+      "windows_performance_multimedia-no-lazy-mode": {
+        "name": "Planifier les tâches multimédia plus agressivement",
+        "description": "Réduire la planification différée des tâches multimédia, ce qui peut augmenter l'utilisation du processeur et la consommation d'énergie"
+      },
+      "windows_performance_multimedia-always-on": {
+        "name": "Garder le planificateur multimédia actif",
+        "description": "Maintenir la planification des tâches multimédia active, ce qui peut augmenter l'utilisation des ressources au repos"
+      },
+      "windows_gaming_enable-hardware-gpu-scheduling": {
+        "name": "Activer la planification GPU accélérée par le matériel",
+        "description": "Déplacer davantage de planification vers le GPU ; les résultats dépendent du pilote graphique et un redémarrage est requis"
+      },
+      "windows_compatibility_disable-camera-frame-server": {
+        "name": "Utiliser le mode de compatibilité hérité pour la caméra",
+        "description": "Peut corriger les aperçus de certaines anciennes applications de caméra, mais peut affecter l'accès simultané à la caméra par plusieurs applications"
+      },
+      "windows_services_print-spooler-manual": {
+        "name": "Définir le service d'impression en démarrage manuel",
+        "description": "Empêcher le service de s'exécuter en continu ; il peut devoir être démarré avant d'imprimer ou d'utiliser une imprimante virtuelle"
+      },
+      "windows_services_disable-sysmain": {
+        "name": "Désactiver le préchargement SysMain",
+        "description": "Réduire le préchargement en arrière-plan et l'activité disque, mais les lancements d'applications à froid peuvent être plus lents"
+      },
+      "windows_services_disable-compatibility-assistant": {
+        "name": "Désactiver l'Assistant de compatibilité des programmes",
+        "description": "Arrêter la détection de compatibilité et les invites pour les anciennes applications"
+      },
+      "windows_services_disable-search-indexing": {
+        "name": "Désactiver l'indexation de Windows Search",
+        "description": "Réduire l'indexation en arrière-plan, mais rendre les recherches de fichiers et de courrier beaucoup plus lentes"
+      },
+      "windows_services_disable-diagnostic-tracking": {
+        "name": "Désactiver le suivi des diagnostics",
+        "description": "Réduire la collecte des données de diagnostic Windows et certaines capacités de dépannage"
+      },
+      "windows_services_disable-error-reporting": {
+        "name": "Désactiver le Rapport d'erreurs Windows",
+        "description": "Arrêter la collecte et l'envoi des rapports de plantage, réduisant les diagnostics disponibles"
+      },
+      "windows_services_disable-sensors": {
+        "name": "Désactiver les services de capteurs",
+        "description": "Désactiver les capteurs de localisation et d'orientation ; les fonctionnalités des appareils convertibles peuvent être affectées"
+      },
+      "windows_services_disable-insider": {
+        "name": "Désactiver le service Windows Insider",
+        "description": "Désactiver la prise en charge d'Insider lorsque les versions d'aperçu ne sont pas utilisées"
+      },
+      "windows_services_disable-xbox-auth": {
+        "name": "Désactiver l'authentification Xbox Live",
+        "description": "Réduire les services Xbox en arrière-plan ; Game Pass et la connexion Xbox peuvent cesser de fonctionner"
+      },
+      "windows_services_disable-fax": {
+        "name": "Désactiver le service de télécopie",
+        "description": "Empêcher le service de démarrer lorsque la télécopie Windows n'est pas utilisée"
+      },
+      "windows_services_disable-media-player-sharing": {
+        "name": "Désactiver le partage du lecteur multimédia",
+        "description": "Arrêter le service en arrière-plan lorsque le partage multimédia en réseau local n'est pas utilisé"
+      },
+      "windows_security_disable-system-restore": {
+        "name": "Désactiver la Restauration système",
+        "description": "Empêcher la création de nouveaux points de restauration ; la Restauration système ne pourra plus être utilisée après une défaillance"
+      },
+      "windows_security_disable-defender": {
+        "name": "Désactiver la stratégie antivirus Microsoft Defender",
+        "description": "Réduire fortement la protection contre les logiciels malveillants ; à sélectionner uniquement avec une autre solution de sécurité"
+      },
+      "windows_security_disable-smartscreen": {
+        "name": "Désactiver Windows SmartScreen",
+        "description": "Arrêter les vérifications de réputation pour les applications et téléchargements inconnus, réduisant la protection contre les fichiers malveillants"
+      },
+      "windows_network_disable-smb1": {
+        "name": "Désactiver SMB 1.0",
+        "description": "Désactiver le protocole de partage hérité ; les anciens appareils NAS peuvent ne plus se connecter"
+      },
+      "windows_network_disable-smb2": {
+        "name": "Désactiver SMB 2/3",
+        "description": "Rompre le partage de fichiers et d'imprimantes Windows moderne ; à utiliser uniquement lorsque SMB n'est pas nécessaire"
+      },
+      "windows_security_disable-vbs": {
+        "name": "Désactiver la sécurité basée sur la virtualisation",
+        "description": "Peut améliorer les performances de certains jeux mais réduit l'isolation des identifiants et du noyau"
+      },
+      "windows_storage_disable-ntfs-last-access": {
+        "name": "Désactiver les mises à jour du dernier accès NTFS",
+        "description": "Réduire les écritures de métadonnées ; les logiciels qui dépendent des heures d'accès peuvent être affectés"
+      },
+      "windows_update_notify-before-download": {
+        "name": "Notifier avant de télécharger les mises à jour Windows",
+        "description": "Exiger une action avant le téléchargement ; les mises à jour de sécurité doivent être gérées manuellement"
+      },
+      "windows_update_disable-peer-sharing": {
+        "name": "Désactiver le partage de mises à jour entre appareils",
+        "description": "Télécharger depuis les serveurs de mise à jour sans échanger de mises à jour Windows avec d'autres PC"
+      },
+      "windows_update_disable-preview-builds": {
+        "name": "Désactiver les versions d'aperçu de Windows",
+        "description": "Rester sur le canal de version publique au lieu de recevoir les builds Insider"
+      },
+      "windows_update_prevent-restart-when-logged-on": {
+        "name": "Ne pas redémarrer automatiquement lors d'une session ouverte",
+        "description": "Empêcher les mises à jour planifiées de redémarrer le PC lorsqu'un utilisateur est connecté"
+      },
+      "windows_update_disable-automatic-updates": {
+        "name": "Désactiver les mises à jour Windows automatiques",
+        "description": "Ne récupérer les mises à jour qu'après une vérification manuelle, ce qui peut retarder d'importants correctifs de sécurité"
+      },
+      "windows_privacy_limit-diagnostic-data": {
+        "name": "Limiter les données de diagnostic Windows",
+        "description": "N'envoyer que les données de diagnostic nécessaires à la sécurité, aux mises à jour et à la fiabilité"
+      },
+      "windows_update_exclude-driver-updates": {
+        "name": "Exclure les pilotes de Windows Update",
+        "description": "Empêcher le remplacement automatique des pilotes et les gérer manuellement"
+      },
+      "windows_update_disable-store-auto-updates": {
+        "name": "Désactiver les mises à jour automatiques du Microsoft Store",
+        "description": "Exiger l'installation manuelle des mises à jour d'applications et correctifs de sécurité"
+      },
+      "windows_cloud_disable-onedrive-sync": {
+        "name": "Désactiver la stratégie de synchronisation OneDrive",
+        "description": "Bloquer la synchronisation OneDrive sans désinstaller le client ni supprimer les fichiers existants"
+      },
+      "windows_search_disable-cortana-policy": {
+        "name": "Désactiver la stratégie Cortana",
+        "description": "Désactiver Cortana ; certaines fonctions de recherche des anciennes versions de Windows peuvent être affectées"
+      },
+      "windows_input_disable-windows-ink": {
+        "name": "Désactiver l'espace de travail Windows Ink",
+        "description": "Réduire les fonctions de stylet ; déconseillé aux utilisateurs de stylet et d'écriture manuscrite"
+      },
+      "windows_clipboard_disable-cross-device-policy": {
+        "name": "Désactiver la stratégie de presse-papiers entre appareils",
+        "description": "Empêcher la synchronisation du contenu du presse-papiers entre appareils d'un compte Microsoft"
+      },
+      "windows_filesystem_enable-long-paths": {
+        "name": "Activer les chemins longs Win32",
+        "description": "Permettre aux applications compatibles d'accéder aux chemins de plus de 260 caractères"
+      },
+      "windows_setup_bypass-hardware-checks": {
+        "name": "Autoriser le contournement des vérifications matérielles de Windows 11",
+        "description": "Autoriser les mises à niveau sur du matériel avec processeur ou TPM non pris en charge, au risque de perdre la prise en charge officielle"
+      },
+      "windows_time_use-utc-hardware-clock": {
+        "name": "Utiliser UTC pour l'horloge matérielle",
+        "description": "Utile en double démarrage Windows/Linux ; généralement inutile sur les systèmes uniquement Windows"
+      },
+      "windows_power_disable-modern-standby": {
+        "name": "Désactiver Modern Standby",
+        "description": "Tenter d'utiliser la veille héritée ; les appareils qui ne la prennent pas en charge peuvent ne pas s'endormir correctement"
+      },
+      "windows_power_disable-hibernation": {
+        "name": "Désactiver la mise en veille prolongée",
+        "description": "Réduire l'utilisation du disque liée à la veille prolongée, mais la veille prolongée et le démarrage rapide peuvent devenir indisponibles"
+      },
+      "windows_recovery_enable-registry-backups": {
+        "name": "Activer les sauvegardes périodiques du Registre",
+        "description": "Laisser Windows créer des sauvegardes du Registre en utilisant un peu d'espace du lecteur système"
+      },
+      "windows_login_enable-verbose-status": {
+        "name": "Afficher l'état détaillé de la connexion",
+        "description": "Afficher les étapes système pendant la connexion et l'arrêt pour aider à diagnostiquer les lenteurs"
+      },
+      "windows_explorer_show-status-bar": {
+        "name": "Afficher la barre d'état de l'Explorateur de fichiers",
+        "description": "Afficher le nombre d'éléments et les informations du fichier sélectionné en bas"
+      },
+      "windows_explorer_separate-process": {
+        "name": "Exécuter les fenêtres de dossiers dans un processus séparé",
+        "description": "Limiter l'impact du plantage d'une fenêtre au prix d'un peu de mémoire"
+      },
+      "windows_explorer_restore-folders-at-login": {
+        "name": "Restaurer les fenêtres de dossiers après la connexion",
+        "description": "Rouvrir les fenêtres de l'Explorateur restées ouvertes avant la déconnexion"
+      },
+      "windows_explorer_disable-sharing-wizard": {
+        "name": "Utiliser les paramètres de partage avancés",
+        "description": "Désactiver l'assistant de partage simplifié et gérer le partage via les autorisations avancées"
+      },
+      "windows_taskbar_hide-badges": {
+        "name": "Masquer les badges des applications de la barre des tâches",
+        "description": "Ne pas afficher de compteurs non lus ni de marques d'alerte sur les icônes d'applications"
+      },
+      "windows_taskbar_disable-flashing": {
+        "name": "Désactiver le clignotement de la barre des tâches",
+        "description": "Ne pas faire clignoter les icônes de la barre des tâches lorsqu'une application demande l'attention"
+      },
+      "windows_taskbar_hide-window-sharing": {
+        "name": "Masquer le partage de fenêtre de la barre des tâches",
+        "description": "Ne pas proposer le partage direct de fenêtre depuis la barre des tâches pendant les appels"
+      },
+      "windows_taskbar_show-desktop-corner": {
+        "name": "Activer le coin Afficher le bureau de la barre des tâches",
+        "description": "Cliquer sur le coin extrême droit de la barre des tâches pour afficher rapidement le bureau"
+      },
+      "windows_personalization_disable-transparency": {
+        "name": "Désactiver les effets de transparence",
+        "description": "Réduire le rendu translucide dans le menu Démarrer, la barre des tâches et les surfaces système"
+      },
+      "windows_search_disable-highlights": {
+        "name": "Désactiver les points forts de la recherche",
+        "description": "Retirer les contenus tendance et suggestions de la recherche Windows"
+      },
+      "windows_start_disable-recommendations": {
+        "name": "Désactiver les recommandations du menu Démarrer",
+        "description": "Réduire les astuces, raccourcis et suggestions d'applications dans le menu Démarrer"
+      },
+      "windows_start_disable-account-notifications": {
+        "name": "Désactiver les notifications de compte du menu Démarrer",
+        "description": "Masquer les suggestions de compte Microsoft et de synchronisation du menu Démarrer"
+      },
+      "windows_explorer_confirm-file-delete": {
+        "name": "Confirmer avant de supprimer des fichiers",
+        "description": "Afficher une confirmation avant de supprimer des fichiers ou de les déplacer vers la Corbeille"
+      },
+      "windows_explorer_use-manual-default-printer": {
+        "name": "Conserver l'imprimante par défaut sélectionnée",
+        "description": "Empêcher Windows de la changer selon l'imprimante utilisée le plus récemment"
+      },
+      "windows_taskbar_show-on-all-displays": {
+        "name": "Afficher la barre des tâches sur tous les écrans",
+        "description": "Garder la barre des tâches disponible sur chaque écran dans les configurations multi-écrans"
+      },
+      "windows_gaming_disable-game-bar-controller": {
+        "name": "Ne pas ouvrir Game Bar depuis une manette",
+        "description": "Empêcher les boutons de manette d'ouvrir Game Bar accidentellement"
+      },
+      "windows_gaming_disable-game-bar-tips": {
+        "name": "Désactiver les astuces de Game Bar",
+        "description": "Masquer les suggestions de fonctionnalités et d'enregistrement de Game Bar"
+      },
+      "windows_gaming_disable-dynamic-lighting": {
+        "name": "Désactiver Windows Dynamic Lighting",
+        "description": "Réduire le contrôle de l'éclairage et l'activité en arrière-plan lorsque le RGB n'est pas nécessaire"
+      },
+      "windows_gaming_disable-app-lighting-control": {
+        "name": "Empêcher les applications de contrôler Dynamic Lighting",
+        "description": "Empêcher les applications au premier plan de prendre le contrôle de l'éclairage des appareils"
+      },
+      "windows_start_hide-recently-added-apps": {
+        "name": "Masquer les applications récemment ajoutées",
+        "description": "Ne pas mettre en avant les applications nouvellement installées dans le menu Démarrer"
+      },
+      "windows_start_hide-most-used-apps": {
+        "name": "Masquer les applications les plus utilisées",
+        "description": "Ne pas exposer les habitudes d'utilisation des applications dans le menu Démarrer"
+      },
+      "windows_start_hide-recent-items": {
+        "name": "Masquer les éléments récemment ouverts",
+        "description": "Ne pas afficher les fichiers récents dans le menu Démarrer ni les listes de raccourcis"
+      },
+      "windows_edge_limit-diagnostic-data": {
+        "name": "N'envoyer que les diagnostics Edge requis",
+        "description": "Ne pas envoyer les données de diagnostic facultatives d'utilisation du navigateur et des sites"
+      },
+      "windows_security_disable-autorun": {
+        "name": "Désactiver l'exécution automatique pour tous les lecteurs",
+        "description": "Empêcher les programmes de s'exécuter automatiquement à l'insertion d'un support"
+      },
+      "windows_network_disable-llmnr": {
+        "name": "Désactiver la résolution de noms locale LLMNR",
+        "description": "Désactiver la résolution de noms multicast locale pour réduire les risques d'usurpation et d'exposition d'identifiants"
+      },
+      "windows_update_enable-microsoft-product-updates": {
+        "name": "Mettre à jour les autres produits Microsoft",
+        "description": "Obtenir les mises à jour d'Office et d'autres produits via Windows Update"
+      },
+      "windows_update_enable-restart-notifications": {
+        "name": "Notifier lorsqu'une mise à jour nécessite un redémarrage",
+        "description": "Afficher un rappel clair lorsqu'un redémarrage est nécessaire pour terminer la mise à jour"
+      },
+      "windows_explorer_remove-shortcut-suffix": {
+        "name": "Ne pas ajouter « Raccourci » aux nouveaux noms de raccourcis",
+        "description": "S'applique aux nouveaux raccourcis créés dans l'Explorateur de fichiers pour l'utilisateur actuel. Les noms existants restent inchangés. Le paramètre d'origine peut être restauré. Déconnectez-vous puis reconnectez-vous ou redémarrez pour appliquer"
+      },
+      "windows_explorer_hide-shortcut-arrows": {
+        "name": "Masquer les flèches des raccourcis",
+        "description": "Masquer les flèches des raccourcis sur le bureau et dans l'Explorateur de fichiers, avec une option pour les restaurer. Nécessite l'approbation d'un administrateur, affecte tous les utilisateurs et prend effet après un redémarrage de Windows. Indisponible lorsqu'un autre outil a configuré les flèches"
+      }
+    },
+    "status": {
+      "recommended": "Peut être optimisé",
+      "optimized": "Optimisé",
+      "unavailable": "Indisponible",
+      "unknown": "Inconnu"
+    },
+    "risk": {
+      "standard": "Standard",
+      "caution": "Prudence",
+      "high": "Risque élevé"
+    },
+    "kind": {
+      "oneClick": "En un clic",
+      "custom": "Personnalisé"
+    },
+    "badges": {
+      "requiresRestart": "Redémarrage requis",
+      "requiresElevation": "Admin requis",
+      "restoreAvailable": "Restauration disponible"
+    },
+    "actions": {
+      "optimize": "Optimiser",
+      "restore": "Rétablir par défaut",
+      "details": "Détails",
+      "selectAll": "Tout sélectionner",
+      "clear": "Effacer la sélection",
+      "apply": "Vérifier les modifications"
+    },
+    "categorySummary": "{{optimized}} / {{total}} optimisés",
+    "queue": {
+      "title": "Modifications en attente",
+      "empty": "Aucune modification en attente.",
+      "count": "{{count}} élément(s)"
+    },
+    "plan": {
+      "title": "Vérifier l'optimisation",
+      "description": "{{count}} paramètre(s) seront modifiés.",
+      "confirm": "Appliquer",
+      "cancel": "Annuler",
+      "requiresRestart": "Certaines modifications nécessitent un redémarrage.",
+      "requiresElevation": "Windows demandera l'approbation d'un administrateur.",
+      "skipped": "{{count}} ignorés",
+      "applying": "Application des modifications…",
+      "applyingDescription": "Gardez cette fenêtre ouverte jusqu'à la fin des modifications.",
+      "recoveryTitle": "Confirmer la restauration ({{count}})",
+      "recoveryDescription": "Les paramètres ci-dessous seront restaurés aux valeurs enregistrées avant la dernière modification.",
+      "recoveryConfirm": "Restaurer les paramètres listés",
+      "recoveryPreparingDescription": "Lecture des paramètres enregistrés avant la dernière modification.",
+      "recovering": "Restauration…",
+      "recoveringDescription": "Gardez cette fenêtre ouverte jusqu'à la fin de la restauration.",
+      "recordedTarget": "Valeur enregistrée"
+    },
+    "skipReasons": {
+      "alreadyOptimized": "Déjà optimisé.",
+      "alreadyDefault": "Déjà à la valeur par défaut.",
+      "catalogExpired": "L'analyse est obsolète ; analysez à nouveau.",
+      "settingChanged": "Le paramètre a changé après l'analyse.",
+      "settingMissing": "Le paramètre n'est plus disponible.",
+      "stateUnavailable": "La valeur actuelle n'a pas pu être lue.",
+      "unsupported": "Ce paramètre ne peut pas être modifié ici."
+    },
+    "riskDialog": {
+      "title": "Appliquer un paramètre à risque élevé ?",
+      "description": "Ce paramètre peut affecter le comportement du système. Ne continuez que si vous comprenez la modification.",
+      "confirm": "Continuer",
+      "cancel": "Annuler"
+    },
+    "result": {
+      "title": "Optimisation terminée",
+      "changed": "{{count}} modifiés",
+      "restored": "{{count}} restaurés",
+      "failed": "{{count}} échoués",
+      "restartRequired": "Redémarrez Windows pour terminer.",
+      "recoveryAvailable": "Les valeurs précédentes sont disponibles pour restauration.",
+      "recoveryTitle": "Récupération terminée",
+      "recoveryDescription": "Consultez ci-dessous les paramètres restaurés et en échec."
+    },
+    "failureReasons": {
+      "settingChanged": "Le paramètre a changé.",
+      "permissionDenied": "Autorisation refusée.",
+      "unsupported": "Paramètre non pris en charge.",
+      "verificationFailed": "La modification n'a pas pu être vérifiée.",
+      "platformFailure": "Windows a signalé un échec.",
+      "userCancelled": "L'approbation administrateur a été annulée."
+    },
+    "rollback": {
+      "title": "Récupération",
+      "description": "Consultez les valeurs enregistrées avant la dernière modification, puis restaurez-les.",
+      "restore": "Restaurer les valeurs précédentes",
+      "restoring": "Restauration…",
+      "restored": "Valeurs précédentes restaurées.",
+      "failed": "Impossible de restaurer les valeurs précédentes.",
+      "unavailable": "Aucune valeur enregistrée disponible pour restauration.",
+      "review": "Vérifier les éléments récupérables",
+      "preparing": "Préparation…"
+    },
+    "toast": {
+      "scanFailed": "Impossible d'analyser les paramètres système.",
+      "scanCancelled": "Analyse annulée.",
+      "planFailed": "Impossible de préparer la modification.",
+      "applied": "Paramètres système mis à jour.",
+      "applyFailed": "Impossible de mettre à jour les paramètres système.",
+      "rollbackApplied": "Valeurs précédentes restaurées.",
+      "rollbackFailed": "Impossible de restaurer les valeurs précédentes."
+    },
+    "detail": {
+      "title": "Paramètre système",
+      "settingId": "ID du paramètre",
+      "category": "Catégorie",
+      "risk": "Risque",
+      "status": "Statut",
+      "recommended": "Recommandé",
+      "requiresRestart": "Redémarrage requis",
+      "close": "Fermer",
+      "yes": "Oui",
+      "no": "Non"
+    }
+  },
+  "uninstall": {
+    "actions": {
+      "scan": "Analyser les applications installées",
+      "rescan": "Analyser à nouveau",
+      "scanning": "Analyse…",
+      "cancel": "Annuler",
+      "openWindowsApps": "Ouvrir Applications installées de Windows",
+      "clearFilters": "Effacer les filtres",
+      "clearSelection": "Effacer la sélection",
+      "uninstall": "Désinstaller",
+      "preview": "Aperçu",
+      "cancelExecution": "Annuler la désinstallation",
+      "done": "Terminé",
+      "selectApplication": "Sélectionner {{name}}",
+      "viewDetails": "Voir les détails de {{name}}",
+      "close": "Fermer"
+    },
+    "columns": {
+      "name": "Application",
+      "version": "v{{version}}",
+      "installed": "Installée",
+      "size": "Taille",
+      "status": "Statut",
+      "unknownDate": "Inconnue",
+      "unknownSize": "—"
+    },
+    "filters": {
+      "searchPlaceholder": "Rechercher un nom, un éditeur ou un identifiant",
+      "publisher": "Éditeur",
+      "allPublishers": "Tous les éditeurs",
+      "source": "Source",
+      "sources": {
+        "all": "Toutes les sources",
+        "registry": "Registre",
+        "store": "Microsoft Store",
+        "winget": "Gestionnaires de paquets"
+      },
+      "sort": "Trier par",
+      "sortName": "Nom",
+      "sortSize": "Taille",
+      "sortInstallDate": "Date d'installation",
+      "ascending": "Croissant",
+      "descending": "Décroissant",
+      "ascendingShort": "Croiss.",
+      "descendingShort": "Décroiss."
+    },
+    "summary": {
+      "total": "{{count}} applications",
+      "ready": "{{count}} prêtes",
+      "blocked": "{{count}} bloquées",
+      "estimatedSize": "{{bytes}} sur le disque",
+      "selected": "{{count}} sélectionnées",
+      "selectedSize": "{{bytes}} sélectionnés"
+    },
+    "capabilities": {
+      "ready": "Prête",
+      "applicationRunning": "En cours",
+      "requiresElevation": "Admin requis",
+      "protectedApplication": "Protégée",
+      "viewOnly": "Lecture seule"
+    },
+    "sources": {
+      "windowsRegistry": "Registre",
+      "windowsMsi": "MSI",
+      "windowsAppx": "Microsoft Store",
+      "winget": "WinGet",
+      "steam": "Steam",
+      "scoop": "Scoop",
+      "chocolatey": "Chocolatey"
+    },
+    "systemKinds": {
+      "unclassified": "Application",
+      "windowsSystemPackage": "Paquet système Windows",
+      "windowsBuiltinApp": "Application intégrée Windows",
+      "windowsSharedPackage": "Paquet partagé Windows",
+      "sharedRuntime": "Runtime partagé"
+    },
+    "installerKinds": {
+      "windowsMsi": "Windows Installer",
+      "windowsAppx": "Application Microsoft Store",
+      "windowsScoop": "Scoop",
+      "windowsChocolatey": "Chocolatey",
+      "windowsRegistered": "Application enregistrée",
+      "unknown": "Programme d'installation inconnu"
+    },
+    "executionModes": {
+      "silent": "Silencieux",
+      "interactive": "Interactif",
+      "externalClient": "Désinstalleur externe"
+    },
+    "recordStates": {
+      "installed": "Installée",
+      "orphanedRegistration": "Inscription orpheline"
+    },
+    "componentKinds": {
+      "applicationBinary": "Fichiers de l'application",
+      "nativeInstaller": "Désinstalleur",
+      "cache": "Cache",
+      "applicationSupport": "Données d'application",
+      "preferences": "Préférences",
+      "logs": "Journaux",
+      "savedState": "État enregistré",
+      "sandboxContainer": "Conteneur sandbox",
+      "webData": "Données web"
+    },
+    "componentRisks": {
+      "required": "Requis",
+      "rebuildable": "Reconstructible",
+      "userData": "Données utilisateur"
+    },
+    "diagnostics": {
+      "commandMissing": "La commande de désinstallation est manquante.",
+      "commandUnreadable": "La commande de désinstallation n'a pas pu être lue.",
+      "invalidCommand": "La commande de désinstallation est invalide.",
+      "relativeExecutable": "Le chemin du désinstalleur est relatif.",
+      "unresolvedEnvironment": "Le chemin du désinstalleur contient une variable d'environnement non résolue.",
+      "executableMissing": "L'exécutable du désinstalleur est manquant.",
+      "executableAccessDenied": "L'accès au désinstalleur a été refusé.",
+      "executableProbeFailed": "Le désinstalleur n'a pas pu être vérifié.",
+      "invalidExecutable": "L'exécutable du désinstalleur est invalide.",
+      "unsupportedCommandHost": "Le désinstalleur utilise un hôte de commande non pris en charge.",
+      "registrationConflict": "Une autre inscription entre en conflit avec cette application."
+    },
+    "reasons": {
+      "applicationUnavailable": "L'application n'est plus disponible.",
+      "applicationRunning": "L'application est toujours en cours d'exécution.",
+      "processStateUnavailable": "L'état du processus n'a pas pu être lu.",
+      "catalogChanged": "Le catalogue a changé après la création du plan.",
+      "componentUnavailable": "Un composant n'existe plus.",
+      "componentChanged": "Un composant a changé après la création du plan.",
+      "unsupportedExecutor": "Cet élément ne peut pas être supprimé par l'exécuteur.",
+      "executionAborted": "La désinstallation a été arrêtée.",
+      "externalUninstallerContinuing": "Le désinstalleur de l'application est toujours en cours.",
+      "permanentDeleteFailed": "Un fichier ou un dossier n'a pas pu être supprimé.",
+      "recoveryRequired": "Un nettoyage manuel est requis.",
+      "nativeInstallerFailed": "Le désinstalleur de l'application a échoué.",
+      "removalUnconfirmed": "La suppression n'a pas pu être confirmée.",
+      "nativeInstallerFailedAfterRemoval": "Le désinstalleur a échoué après la suppression des fichiers.",
+      "verificationFailed": "Le résultat n'a pas pu être vérifié."
+    },
+    "scanning": {
+      "title": "Analyse des applications installées",
+      "description": "Lecture de l'inventaire Windows, des composants et des processus en cours.",
+      "cancelling": "Annulation…",
+      "stages": {
+        "discoveringApplications": "Découverte des applications",
+        "checkingProcesses": "Vérification des processus en cours",
+        "validatingApplications": "Validation des inscriptions"
+      }
+    },
+    "notices": {
+      "catalogUnavailableTitle": "La désinstallation est indisponible",
+      "catalogUnavailable": "Ce catalogue est en lecture seule. Analysez à nouveau pour actualiser la liste des applications.",
+      "executionUnsupportedTitle": "La désinstallation n'est pas prise en charge",
+      "executionUnsupported": "La désinstallation d'applications n'est pas disponible sur ce système.",
+      "inventoryIncompleteTitle": "Inventaire incomplet",
+      "inventoryIncomplete": "Certaines applications installées n'ont pas pu être lues ; la liste peut comporter des entrées manquantes.",
+      "protectedApplication": "Windows protège cette application et ne laissera pas la désinstaller.",
+      "viewOnly": "Cette application ne peut pas être désinstallée d'ici.",
+      "noComponents": "Aucun composant amovible trouvé pour cette application."
+    },
+    "empty": {
+      "title": "Aucune application trouvée",
+      "description": "Lancez une analyse pour lister les applications installées et supprimer les restes qu'elles laissent derrière elles."
+    },
+    "emptyFiltered": {
+      "title": "Aucune application correspondante",
+      "description": "Essayez un autre terme de recherche ou effacez les filtres."
+    },
+    "plan": {
+      "title": "Vérifier la désinstallation ({{count}})",
+      "description": "Les applications sélectionnées et leurs composants seront supprimés.",
+      "preparing": "Préparation du plan de désinstallation…",
+      "preparingDescription": "Vérification des composants et création d'un plan vérifiable.",
+      "authorizationPrompt": "Désinstaller les applications sélectionnées",
+      "applications": "Applications",
+      "expectedBytes": "Taille du plan",
+      "estimatedLeftover": "Estimation des restes",
+      "perApplication": "Par application",
+      "files": "{{count}} fichiers",
+      "processes": "Processus à fermer",
+      "processIdsUnavailable": "Les ID de processus ne sont pas disponibles ; les processus concernés sont associés par nom.",
+      "processesNone": "Aucun processus en cours détecté.",
+      "risks": "Risques",
+      "riskNativeInstaller": "Cette application utilise son propre désinstalleur ; Windows peut afficher des invites supplémentaires.",
+      "riskUserData": "Les composants sélectionnés incluent des données utilisateur.",
+      "riskIncompleteData": "Les données associées n'ont pas pu être entièrement inspectées ; des restes peuvent subsister.",
+      "riskRelatedPaths": "{{count}} chemins associés possibles sont hors de ce plan et resteront.",
+      "risksNone": "Aucun risque supplémentaire détecté.",
+      "riskSummary": "{{count}} indicateur(s) de risque",
+      "previewNotRun": "Pas encore prévisualisé",
+      "previewRunning": "Aperçu…",
+      "previewPassed": "Aperçu réussi",
+      "previewFailedSummary": "Échec de l'aperçu : {{count}} élément(s)",
+      "viewRisks": "Voir les risques",
+      "viewFailures": "Voir les éléments en échec",
+      "previewSummary": "{{applications}} applications et {{items}} éléments prévisualisés.",
+      "previewBytes": "Environ {{bytes}} peuvent être libérés.",
+      "previewFailed": "{{count}} éléments ne peuvent pas être supprimés.",
+      "executingTitle": "Désinstallation de {{name}}…",
+      "executingTitleGeneric": "Désinstallation des applications…",
+      "executingDescription": "Gardez cette fenêtre ouverte jusqu'à la fin de la désinstallation.",
+      "doneTitle": "Désinstallation terminée",
+      "doneDescription": "Consultez ci-dessous les résultats par application.",
+      "progress": "{{completed}} sur {{total}} applications",
+      "doneStage": "Terminé",
+      "released": "Libéré",
+      "failedApplications": "Échecs",
+      "skippedApplications": "Ignorées",
+      "restartRequired": "Redémarrez Windows pour finir de supprimer certains composants.",
+      "cancelling": "Annulation…",
+      "pending": "En attente",
+      "executingStageItem": "Désinstallation…",
+      "resultCompleted": "Terminée",
+      "resultCancelled": "Annulée",
+      "resultFailed": "Échouée",
+      "unknownApplication": "Application inconnue",
+      "states": {
+        "pending": "En attente",
+        "active": "En cours",
+        "completed": "Terminée",
+        "cancelled": "Annulée",
+        "failed": "Échouée"
+      },
+      "stages": {
+        "validating": "Validation",
+        "uninstalling": "Désinstallation",
+        "finalizing": "Finalisation"
+      }
+    },
+    "details": {
+      "identity": "Preuves d'identité",
+      "productName": "Nom du produit",
+      "fileDescription": "Description du fichier",
+      "companyName": "Société",
+      "packageIdentity": "Identité du paquet",
+      "identityFailed": "Les détails d'identité n'ont pas pu être lus.",
+      "identityUnavailable": "Aucun détail d'identité disponible.",
+      "catalog": "Catalogue",
+      "primaryIdentifier": "Identifiant",
+      "systemKind": "Type",
+      "executionMode": "Exécution",
+      "applicationPath": "Chemin de l'application",
+      "installed": "Installée",
+      "lastUsed": "Dernière utilisation",
+      "estimatedSize": "Taille estimée",
+      "totalSize": "Taille mesurée",
+      "sources": "Sources",
+      "components": "Composants",
+      "componentsEmpty": "Aucun composant détecté.",
+      "fileCount": "{{count}} fichiers",
+      "runningProcesses": "Processus en cours",
+      "runningProcessesEmpty": "Aucun processus en cours détecté.",
+      "possibleRelatedPaths": "Chemins associés possibles",
+      "possibleRelatedPathsDescription": "Ces chemins peuvent appartenir à l'application et ne sont pas inclus dans le plan de désinstallation."
+    },
+    "leftovers": {
+      "title": "Restes",
+      "summary": "{{count}} éléments · {{bytes}}",
+      "scan": "Rechercher les restes",
+      "rescan": "Analyser à nouveau",
+      "scanning": "Analyse…",
+      "cancelling": "Annulation…",
+      "cancelScan": "Annuler l'analyse",
+      "cancelDelete": "Annuler la suppression",
+      "empty": "Recherchez les fichiers et paramètres laissés par les applications supprimées.",
+      "counts": "{{count}} restes · {{files}} fichiers · {{bytes}}",
+      "skipped": "{{count}} ignorés",
+      "accessLimited": "Certains emplacements n'ont pas pu être lus.",
+      "resultSummary": "{{affected}} éléments supprimés, {{bytes}} libérés ; {{failed}} échecs.",
+      "deleteFailed": "Échec de la suppression.",
+      "emptyGroups": "Aucun reste trouvé.",
+      "stages": {
+        "preparing": "Préparation",
+        "uninstallRegistry": "Lecture du registre de désinstallation",
+        "orphanRegistryGroups": "Vérification des groupes de registre orphelins",
+        "dataDirectories": "Analyse des répertoires de données",
+        "shortcuts": "Vérification des raccourcis"
+      },
+      "groupSummary": "{{count}} · {{bytes}}",
+      "groups": {
+        "files": "Fichiers",
+        "settings": "Paramètres",
+        "logs": "Journaux"
+      },
+      "sources": {
+        "sandboxContainer": "Conteneur",
+        "applicationSupport": "Données d'application",
+        "preferences": "Registre / préférences",
+        "logs": "Journaux",
+        "savedState": "État enregistré",
+        "webData": "Données web",
+        "applicationScripts": "Raccourcis / scripts"
+      },
+      "reasons": {
+        "candidateChanged": "L'élément a changé après l'analyse.",
+        "ownerReappeared": "L'application est installée à nouveau.",
+        "applicationRunning": "L'application est en cours d'exécution.",
+        "permanentDeleteFailed": "Certains fichiers n'ont pas pu être supprimés."
+      },
+      "selected": "{{count}} sélectionnés · {{bytes}}",
+      "deleteSelected": "Supprimer la sélection ({{count}})",
+      "confirmTitle": "Supprimer définitivement les restes ?",
+      "confirmDescription": "{{count}} éléments ({{bytes}}) seront supprimés définitivement. Cette action est irréversible.",
+      "confirmWarning": "Cette action est irréversible.",
+      "confirmAction": "Supprimer définitivement",
+      "scanningLabel": "Analyse des restes",
+      "deleting": "Suppression…"
+    },
+    "errors": {
+      "unknown": "Un problème est survenu.",
+      "cancelled": "L'opération a été annulée.",
+      "invalidInput": "La demande était invalide.",
+      "operationBusy": "Une autre opération est déjà en cours.",
+      "operationCancelled": "L'opération a été annulée.",
+      "operationFailed": "L'opération a échoué.",
+      "permissionDenied": "L'autorisation administrateur a été refusée.",
+      "persistenceFailed": "Le résultat n'a pas pu être enregistré.",
+      "taskJoinFailed": "La tâche en arrière-plan a échoué.",
+      "notImplemented": "Cette fonctionnalité n'est pas encore implémentée."
+    }
+  },
+  "duplicates": {
+    "actions": {
+      "addDrive": "Lecteurs",
+      "addFolder": "Choisir un dossier…",
+      "addLocation": "Ajouter un emplacement",
+      "cancelling": "Annulation…",
+      "cancelScan": "Annuler l'analyse",
+      "loadMore": "Charger plus ({{count}} restants)",
+      "rescan": "Réanalyser",
+      "scan": "Rechercher les doublons"
+    },
+    "cancelledBanner": "L'analyse a été annulée. Les résultats ci-dessous sont incomplets et ne peuvent pas être supprimés.",
+    "delete": {
+      "confirm": "Supprimer la sélection",
+      "deleting": "Suppression…",
+      "description": "Supprimer définitivement les {{count}} copies sélectionnées et récupérer {{bytes}}. Cette action est irréversible.",
+      "safety": "Les fichiers supprimés ne passent pas par la Corbeille. Chaque groupe conserve au moins une copie, mais les copies sélectionnées sont irrécupérables.",
+      "title": "Supprimer définitivement {{count}} fichiers ?"
+    },
+    "directoryGroupSummary": "{{count}} dossiers en double · {{files}} fichiers chacun · {{reclaimable}} récupérables",
+    "emptyIdle": {
+      "title": "Trouver les fichiers en double",
+      "description": "Choisissez les dossiers ou lecteurs à comparer, puis lancez une analyse."
+    },
+    "emptyResult": {
+      "title": "Aucun doublon trouvé",
+      "description": "Aucun fichier identique d'au moins {{size}} n'a été trouvé dans les emplacements sélectionnés."
+    },
+    "entry": {
+      "keepLast": "Chaque groupe conserve au moins une copie.",
+      "protected": "Cette copie se trouve dans un emplacement protégé.",
+      "protectedReason": "Les copies dans des emplacements protégés ne peuvent pas être supprimées.",
+      "reveal": "Afficher dans l'Explorateur de fichiers",
+      "revealPath": "Afficher {{path}} dans l'Explorateur de fichiers"
+    },
+    "group": {
+      "clearHint": "Effacer la sélection de ce groupe.",
+      "kinds": {
+        "file": "Fichiers",
+        "directory": "Dossiers"
+      },
+      "protected": "Tous protégés",
+      "protectedHint": "Chaque copie se trouve dans un emplacement protégé.",
+      "select": "Sélectionner {{count}}",
+      "selected": "{{count}} sélectionnés",
+      "selectHint": "Sélectionner les copies suggérées dans ce groupe."
+    },
+    "groupSummary": "{{count}} copies · {{size}} chacune · {{reclaimable}} récupérables",
+    "locations": {
+      "empty": "Ajoutez au moins un dossier ou un lecteur à analyser.",
+      "exclusions": "Les préférences excluent {{paths}} chemins et {{names}} noms.",
+      "exclusionsNone": "Aucune exclusion configurée.",
+      "modeHints": {
+        "cleanable": "Les copies ici peuvent être sélectionnées pour suppression.",
+        "protected": "Les copies ici sont conservées et jamais sélectionnées."
+      },
+      "modes": {
+        "cleanable": "Nettoyables",
+        "protected": "Protégés"
+      },
+      "remove": "Retirer {{path}}",
+      "toggleMode": "Basculer la protection de {{path}}"
+    },
+    "minimumSize": "Taille minimale",
+    "minimumUnit": "Unité de taille",
+    "scanning": {
+      "stages": {
+        "analyzing": "Analyse des dossiers…",
+        "hashingFiles": "Calcul des empreintes…",
+        "validatingFiles": "Validation des fichiers…"
+      },
+      "stats": "{{files}} fichiers · {{read}} lus · {{groups}} groupes",
+      "title": "Analyse",
+      "waiting": "Préparation…"
+    },
+    "selection": {
+      "bytes": "{{bytes}} récupérables",
+      "count": "{{count}} sélectionnés",
+      "incomplete": "Analyse incomplète : suppression désactivée."
+    },
+    "smartSelect": {
+      "clear": "Effacer la sélection",
+      "hint": "Sélectionnez une copie par groupe et marquez le reste pour suppression.",
+      "menuLabel": "Quelle copie conserver ?",
+      "rules": {
+        "newestModified": "Conserver la copie la plus récente",
+        "oldestModified": "Conserver la copie la plus ancienne",
+        "shortestPath": "Conserver la copie au chemin le plus court"
+      },
+      "safety": "Chaque groupe conserve au moins une copie ; les emplacements protégés ne sont jamais sélectionnés.",
+      "select": "Sélection intelligente"
+    },
+    "summary": {
+      "files": "{{count}} fichiers en double",
+      "groups": "{{count}} groupes",
+      "reclaimable": "{{bytes}} récupérables",
+      "reclaimableScanning": "{{bytes}} récupérables jusqu'ici",
+      "skipped": "{{count}} ignorés",
+      "truncated": "Le résultat a été tronqué ; seuls les premiers groupes sont listés."
+    },
+    "toast": {
+      "cancelFailed": "L'analyse n'a pas pu être annulée.",
+      "deleted": "{{count}} fichiers supprimés et {{bytes}} récupérés.",
+      "folderPickerFailed": "Le dossier n'a pas pu être ajouté.",
+      "openFailed": "Le fichier n'a pas pu être affiché dans l'Explorateur de fichiers.",
+      "pageFailed": "D'autres groupes n'ont pas pu être chargés.",
+      "scanCancelled": "Analyse annulée.",
+      "scanFailed": "L'analyse a échoué."
+    },
+    "units": {
+      "kb": "Ko",
+      "mb": "Mo",
+      "gb": "Go"
+    }
+  },
+  "analysis": {
+    "scanMode": {
+      "standard": "Standard",
+      "fast": "Rapide",
+      "standardHint": "Utilise la taille allouée, correspondant à l'usage disque.",
+      "fastHint": "Utilise la taille logique et ignore la recherche des blocs alloués."
+    },
+    "toolbar": {
+      "pathLabel": "Dossier à analyser",
+      "pathPlaceholder": "Choisissez un dossier à analyser…",
+      "browse": "Choisir un dossier…",
+      "browseTitle": "Choisir un dossier à analyser",
+      "scan": "Analyser",
+      "rescan": "Analyser à nouveau",
+      "cancel": "Annuler",
+      "cancelling": "Annulation…",
+      "refresh": "Actualiser le cache",
+      "refreshLabel": "Ignorer les résultats d'analyse en cache",
+      "export": "Exporter…",
+      "scanModeLabel": "Mode d'analyse"
+    },
+    "stage": {
+      "analyzing": "Analyse du contenu du dossier",
+      "validatingFiles": "Validation des fichiers",
+      "hashingFiles": "Calcul des empreintes des fichiers volumineux"
+    },
+    "progress": {
+      "steps": "{{completed}} sur {{total}} étapes",
+      "indeterminate": "Préparation…",
+      "scanned": "Analysés",
+      "found": "Trouvés",
+      "items": "{{count}} éléments"
+    },
+    "coverage": {
+      "summary": "{{count}} entrées n'ont pas été comptées",
+      "complete": "Toutes les entrées ont été comptées",
+      "elevationHint": "Indique si ce processus peut lire les emplacements système protégés.",
+      "title": "Couverture de l'analyse",
+      "description": "Certaines entrées n'ont pas pu être comptées. Leurs tailles manquent dans ce résultat.",
+      "permissionDenied": "Autorisation refusée",
+      "readErrors": "Erreurs de lecture",
+      "excluded": "Exclues par stratégie",
+      "linkOrMount": "Liens et points de montage",
+      "other": "Autre",
+      "countHint": "Les compteurs concernent les entrées ignorées, pas leur contenu inconnu.",
+      "administrator": "Exécuté en administrateur",
+      "administratorHint": "Les emplacements protégés étaient lisibles pendant cette analyse.",
+      "standardUser": "Exécuté en utilisateur standard",
+      "standardUserHint": "Redémarrez l'application en administrateur pour compter les emplacements système protégés.",
+      "unavailable": "Élévation inconnue"
+    },
+    "treemap": "Treemap",
+    "sunburst": "Sunburst",
+    "treemapLabel": "Treemap de {{path}}",
+    "sunburstLabel": "Sunburst de {{path}}",
+    "depthLabel": "Profondeur du graphique",
+    "depth": "{{count}} niveaux",
+    "other": "Autre",
+    "remainderBytes": "{{bytes}} dans des entrées omises",
+    "totalSummary": "{{size}} · {{count}} entrées",
+    "entryCount": "{{count}} entrées",
+    "folderSpaceSummary": "{{size}} · {{count}} entrées",
+    "folderTruncated": "Affichage de {{visible}} sur {{total}} entrées",
+    "folderFileSummary": "{{count}} fichiers",
+    "fileCount": "{{count}} fichiers",
+    "shareOfCurrentFolder": "Du dossier actuel",
+    "shareOfParentFolder": "Du dossier parent",
+    "emptyFolder": "Ce dossier ne contient aucune entrée mesurable.",
+    "back": "Remonter d'un niveau",
+    "home": "Retour au dossier analysé",
+    "open": "Ouvrir",
+    "reveal": "Afficher dans l'Explorateur de fichiers",
+    "delete": {
+      "action": "Supprimer",
+      "title": "Supprimer définitivement ?",
+      "description": "Supprime définitivement ces fichiers. Cette action est irréversible.",
+      "items": "Entrées",
+      "size": "Taille totale",
+      "protectedWarning": "{{count}} entrées sélectionnées sont protégées ; Windows peut refuser de les supprimer.",
+      "note": "Les fichiers sont retirés du disque immédiatement. Vérifiez la liste avant de continuer.",
+      "confirm": "Supprimer définitivement",
+      "deleting": "Suppression…"
+    },
+    "deleteResult": {
+      "title": "Suppression terminée",
+      "description": "Vérifiez ce qui a été supprimé, ce qui a échoué ou ce qui n'a pas été tenté.",
+      "removed": "Supprimés",
+      "failed": "Échec",
+      "notAttempted": "Ignorés",
+      "released": "{{size}} retirés du résultat d'analyse",
+      "notAttemptedHint": "{{count}} entrées n'ont pas été tentées.",
+      "rescanHint": "Certains chemins ont changé ; le dossier sera analysé à nouveau.",
+      "unknownReason": "Raison inconnue"
+    },
+    "export": {
+      "title": "Exporter l'analyse",
+      "description": "Écrire l'analyse actuelle dans un rapport JSON ou Markdown.",
+      "depthLabel": "Profondeur",
+      "entryLimitLabel": "Limite d'entrées",
+      "entryLimitAll": "Toutes les entrées",
+      "entryLimit": "{{count}} entrées",
+      "formatLabel": "Format",
+      "formatJson": "JSON",
+      "formatMarkdown": "Markdown",
+      "includeFullPaths": "Inclure les chemins complets",
+      "includeFullPathsHint": "Les rapports peuvent contenir des noms de dossiers personnels lorsque les chemins sont inclus.",
+      "note": "Le rapport reflète l'instantané de l'analyse, pas l'usage disque en direct.",
+      "saveTitle": "Enregistrer le rapport d'analyse",
+      "nativeTitle": "Enregistrer le rapport d'analyse",
+      "cancelled": "Le rapport n'a pas été enregistré.",
+      "success": "{{count}} entrées enregistrées dans {{path}}",
+      "confirm": "Exporter…",
+      "exporting": "Export…"
+    },
+    "remainder": {
+      "title": "Entrées omises",
+      "description": "Enfants directs non inclus dans le graphique pour {{path}}.",
+      "total": "{{count}} entrées · {{size}}",
+      "loaded": "{{count}} chargées",
+      "loading": "Chargement des entrées…",
+      "retry": "Réessayer",
+      "retryPage": "Réessayer cette page",
+      "reloadFromStart": "Recharger depuis le début",
+      "restarted": "La liste a été actualisée depuis le début.",
+      "empty": "Aucune entrée omise n'a été trouvée.",
+      "loadMore": "Charger plus"
+    },
+    "errors": {
+      "unknown": "Une erreur s'est produite.",
+      "cancelled": "L'opération a été annulée.",
+      "invalidInput": "La demande était invalide.",
+      "busy": "Une autre opération est déjà en cours.",
+      "operationFailed": "L'opération a échoué.",
+      "permissionDenied": "L'accès a été refusé.",
+      "persistenceFailed": "Le résultat n'a pas pu être enregistré.",
+      "notImplemented": "Cette fonctionnalité n'est pas encore implémentée.",
+      "openFailed": "Cette entrée n'a pas pu être ouverte.",
+      "dialogFailed": "La boîte de dialogue de sélection de dossier n'a pas pu s'ouvrir."
+    },
+    "emptyTitle": "Analyser l'usage disque",
+    "emptyDescription": "Choisissez un dossier pour voir quels fichiers et sous-dossiers occupent le plus d'espace.",
+    "cancelled": "Analyse annulée.",
+    "close": "Fermer"
+  },
+  "largeFiles": {
+    "actions": {
+      "scan": "Analyser",
+      "rescan": "Réanalyser",
+      "cancelScan": "Annuler l'analyse",
+      "cancelling": "Annulation…",
+      "deleteSelected": "Supprimer la sélection"
+    },
+    "roots": {
+      "empty": "Aucun dossier ou lecteur sélectionné.",
+      "addDrive": "Ajouter un lecteur",
+      "noDrives": "Aucun lecteur trouvé.",
+      "browse": "Parcourir…",
+      "pickTitle": "Choisir les dossiers à analyser",
+      "remove": "Retirer {{path}}"
+    },
+    "minimumSize": "Taille minimale",
+    "minimumUnit": "Unité de taille",
+    "units": {
+      "mb": "Mo",
+      "gb": "Go"
+    },
+    "scanMode": {
+      "label": "Mode d'analyse",
+      "quick": "Rapide",
+      "complete": "Complète",
+      "quickHint": "Rapide ignore plus vite les métadonnées stockées et les dossiers illisibles.",
+      "completeHint": "Complète parcourt chaque dossier pour un résultat plus précis."
+    },
+    "scanning": {
+      "label": "Analyse des fichiers",
+      "title": "Recherche des fichiers volumineux",
+      "waiting": "En attente du premier résultat…",
+      "scanned": "Analysés",
+      "found": "Trouvés",
+      "elapsed": "Écoulé",
+      "seconds": "{{seconds}} s",
+      "description": "Vous pouvez annuler à tout moment ; les résultats trouvés jusque-là sont conservés."
+    },
+    "summary": {
+      "count": "{{files}} fichiers de plus de {{size}}",
+      "totalSize": "{{bytes}} au total",
+      "truncated": "Affichage des {{shown}} premiers fichiers.",
+      "returned": "Affichage de {{shown}} sur {{total}} fichiers.",
+      "skipped": "{{files}} éléments ignorés",
+      "filtering": "Mise à jour…"
+    },
+    "list": {
+      "selectAll": "Tout sélectionner",
+      "name": "Nom",
+      "location": "Emplacement",
+      "size": "Taille",
+      "modified": "Modifié",
+      "revealEntry": "Afficher {{name}} dans l'Explorateur de fichiers",
+      "deleteEntry": "Supprimer {{name}}",
+      "revealLocation": "Afficher l'emplacement {{path}} dans l'Explorateur de fichiers"
+    },
+    "sort": {
+      "label": "Trier par",
+      "keys": {
+        "size": "Taille",
+        "name": "Nom",
+        "modified": "Modifié"
+      },
+      "ascending": "Croissant",
+      "descending": "Décroissant"
+    },
+    "selection": {
+      "count": "{{files}} sélectionnés",
+      "size": "{{bytes}}",
+      "clear": "Effacer la sélection"
+    },
+    "delete": {
+      "title": "Supprimer définitivement les fichiers ?",
+      "description": "Ces fichiers sont supprimés immédiatement et ne peuvent pas être restaurés depuis la Corbeille.",
+      "filesLabel": "Fichiers",
+      "sizeLabel": "Taille totale",
+      "note": "Cette action est définitive et irréversible.",
+      "confirm": "Supprimer définitivement",
+      "deleting": "Suppression…"
+    },
+    "empty": {
+      "title": "Trouver les fichiers les plus volumineux",
+      "description": "Choisissez les dossiers ou lecteurs à analyser, puis lancez une analyse pour lister les fichiers dépassant la taille minimale.",
+      "resultTitle": "Aucun fichier volumineux trouvé",
+      "resultDescription": "Rien de plus volumineux que {{size}} n'a été trouvé dans les dossiers analysés."
+    },
+    "notices": {
+      "cancelled": "Analyse annulée.",
+      "cancelledWithResults": "Analyse annulée ; les résultats précédents sont toujours affichés.",
+      "dismiss": "Fermer"
+    },
+    "toast": {
+      "scanComplete": "{{files}} fichiers trouvés · {{bytes}}",
+      "deleteComplete": "{{files}} fichiers supprimés · {{bytes}}"
+    },
+    "errors": {
+      "invalidRoots": "Aucun des dossiers sélectionnés n'existe."
+    }
+  }
+}

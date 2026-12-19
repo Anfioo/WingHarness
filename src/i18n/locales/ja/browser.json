@@ -1,0 +1,123 @@
+{
+  "title": "ブラウザー",
+  "common": {
+    "retry": "再試行",
+    "loading": "読み込み中…"
+  },
+  "subtitle": "任意のアドレスを閲覧し、ローカルアプリを起動します。",
+  "views": {
+    "web": "Web",
+    "apps": "アプリ"
+  },
+  "tabs": {
+    "new": "新しいタブ",
+    "closeNamed": "{{title}} を閉じる",
+    "untitled": "新しいタブ"
+  },
+  "address": {
+    "label": "アドレス",
+    "placeholder": "アドレスを入力",
+    "back": "戻る",
+    "forward": "進む",
+    "reload": "再読み込み",
+    "devtools": "開発者ツールを開く",
+    "openExternal": "システムのブラウザーで開く",
+    "invalid": "そのアドレスは開けません。"
+  },
+  "blank": {
+    "title": "閲覧を開始",
+    "hint": "上にアドレスを入力するか、下のブックマークを選択してください。",
+    "addBookmark": "ブックマークを追加",
+    "loading": "ブックマークを読み込み中…"
+  },
+  "bookmark": {
+    "title": "ブックマーク",
+    "url": "アドレス",
+    "label": "名前",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "added": "ブックマークを追加しました",
+    "updated": "ブックマークを更新しました",
+    "urlRequired": "アドレスを入力してください。"
+  },
+  "apps": {
+    "add": "アプリを追加",
+    "search": "アプリを検索",
+    "empty": "ローカルアプリはまだありません。",
+    "loading": "アプリを読み込み中…",
+    "missingBadge": "見つかりません",
+    "missingSummary": "{{count}} 個のアプリのパスが見つかりません。",
+    "noResults": "検索に一致するアプリはありません。",
+    "clearSearch": "検索をクリア",
+    "label": "名前",
+    "labelRequired": "名前を入力してください。",
+    "path": "パス",
+    "pathInvalid": ".exe または .lnk ファイルを選択してください。",
+    "args": "引数",
+    "workdir": "作業ディレクトリ",
+    "choose": "ファイルを選択",
+    "chooseFolder": "フォルダーを選択",
+    "launch": "開く",
+    "edit": "編集",
+    "delete": "アプリを削除",
+    "deleteConfirm": "「{{label}}」を一覧から削除しますか？"
+  },
+  "credentials": {
+    "title": "保存されたパスワード",
+    "locked": "保存されたパスワードを使用するにはボールトをロック解除してください。",
+    "unlock": "ロック解除",
+    "notInitialized": "ボールトはまだセットアップされていません。",
+    "openVault": "ボールトを開く",
+    "empty": "このサイトに保存されたアカウントはありません。",
+    "add": "アカウントを保存",
+    "manage": "ボールトで管理",
+    "insecure": "このページは HTTPS で配信されていません。ここで入力するとパスワードが平文で送信されます。",
+    "fill": "入力",
+    "filling": "入力中…",
+    "fillRequested": "入力を要求しました。",
+    "edit": "編集",
+    "delete": "削除",
+    "editNamed": "{{name}} を編集",
+    "deleteNamed": "{{name}} を削除",
+    "deleteConfirm": "「{{label}}」をボールトから削除しますか？",
+    "username": "ユーザー名",
+    "usernameUnset": "ユーザー名なし",
+    "usernamePlaceholder": "name@example.com",
+    "password": "パスワード",
+    "passwordRequired": "パスワードを入力してください。",
+    "showPassword": "パスワードを表示",
+    "hidePassword": "パスワードを隠す",
+    "passwordKeep": "空のままにすると現在のパスワードを保持します",
+    "label": "名前",
+    "labelPlaceholder": "例: 仕事用アカウント",
+    "save": "保存",
+    "saved": "ボールトに保存しました。",
+    "cancel": "キャンセル",
+    "close": "閉じる",
+    "import": "CSV をインポート",
+    "importTitle": "CSV からパスワードをインポート",
+    "importDescription": "Chrome、Edge、Firefox でエクスポートしたパスワードをボールトにインポートします。既存の項目は保持され、CSV ファイルはコピーされません。CSV は平文なので、インポート後に元のファイルを削除してください。",
+    "importPick": "CSV ファイルを選択",
+    "importTruncated": "ファイルがインポート上限を超えたため、最初のレコードのみ読み込みました。"
+  },
+  "clear": {
+    "action": "閲覧データをクリア",
+    "title": "閲覧データをクリアしますか？",
+    "description": "すべてのブラウザータブの Cookie、サイトストレージ、キャッシュがクリアされます。要求はアプリの再起動後に有効になります。",
+    "confirm": "クリアを要求",
+    "clearing": "要求中…",
+    "requested": "クリアを要求しました。完了するにはアプリを再起動してください。",
+    "empty": "クリアするものはありません。"
+  },
+  "error": {
+    "notFound": "その項目はもう存在しません。",
+    "blockedNavigation": "このアドレスはここでは許可されていません。",
+    "unsupportedVersion": "このファイルは新しいバージョンで書き込まれました。",
+    "appMissing": "アプリのファイルはもう存在しません。",
+    "spawnFailed": "アプリを起動できませんでした。",
+    "webviewUnavailable": "ページを開けませんでした。",
+    "vaultLocked": "ボールトはロックされています。続行するにはロック解除してください。",
+    "originMismatch": "タブが保存されたサイトを離れたため、パスワードは入力されませんでした。",
+    "internal": "問題が発生しました。"
+  }
+}

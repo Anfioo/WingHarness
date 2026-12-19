@@ -1,0 +1,56 @@
+{
+  "title": "ランタイム",
+  "description": "Clash と FRP 機能が実行する実行ファイルをダウンロードして展開します。公式アーカイブはこのプロジェクトから公開されています。",
+  "clash": {
+    "title": "Clash ランタイム",
+    "description": "mihomo コアとその Geo データベース。"
+  },
+  "frp": {
+    "title": "FRP ランタイム",
+    "description": "公式の frpc 実行ファイル。他のビルドもファイルからインポートできます。"
+  },
+  "official": "公式",
+  "status": {
+    "installed": "インストール済み",
+    "missing": "未インストール",
+    "checking": "確認中…",
+    "unknown": "状態不明"
+  },
+  "version": "バージョン {{version}}",
+  "action": {
+    "official": "公式をインストール",
+    "reinstall": "公式を再インストール",
+    "url": "URL からインストール",
+    "archive": "アーカイブからインストール",
+    "openDir": "フォルダーを開く",
+    "refresh": "更新"
+  },
+  "hint": {
+    "archive": ".7z および .zip アーカイブに対応しています。"
+  },
+  "dialog": {
+    "urlTitle": "URL からインストール",
+    "urlDescription": "URL はルートに {{binary}} を含む .7z または .zip アーカイブを返す必要があります。",
+    "urlLabel": "アーカイブ URL",
+    "urlPlaceholder": "https://example.com/runtime.7z",
+    "install": "ダウンロードしてインストール",
+    "cancel": "キャンセル"
+  },
+  "progress": {
+    "download": "ダウンロード中…",
+    "extract": "展開中…",
+    "write": "ファイルを書き込み中…",
+    "bytes": "{{received}} / {{total}}",
+    "bytesUnknown": "{{received}} 受信"
+  },
+  "messages": {
+    "installed": "{{name}} がインストールされました。"
+  },
+  "errors": {
+    "invalidUrl": "http(s) URL を入力してください。",
+    "statusFailed": "ランタイムの状態を読み取れません: {{detail}}",
+    "installFailed": "インストールに失敗しました: {{detail}}",
+    "binaryMissing": "アーカイブのルートに {{binary}} が含まれていません。"
+  },
+  "frpHint": "この項目は削除できません。公式の frpc が存在するかどうかのみを報告します。"
+}

@@ -1,0 +1,483 @@
+{
+  "title": "Ambiente",
+  "subtitle": "Inspecione o runtime do mise, as ferramentas instaladas, as substituições de versão por projeto e a configuração global ou de projeto do mise.",
+  "tabs": {
+    "overview": "Visão geral",
+    "tools": "Ferramentas",
+    "projects": "Projetos",
+    "config": "Configuração"
+  },
+  "actions": {
+    "refresh": "Atualizar",
+    "recheck": "Verificar ambiente novamente",
+    "refreshOverview": "Atualizar visão geral",
+    "refreshTools": "Atualizar ferramentas",
+    "refreshConfig": "Atualizar configuração",
+    "retry": "Tentar novamente",
+    "close": "Fechar",
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "preview": "Visualizar alterações",
+    "edit": "Editar",
+    "copy": "Copiar",
+    "openScoop": "Abrir Scoop"
+  },
+  "actionPreview": {
+    "affectedFiles": "Arquivos afetados",
+    "impactScope": "Impacto",
+    "riskNotes": "Riscos"
+  },
+  "level": {
+    "healthy": "Íntegro",
+    "info": "Info",
+    "warning": "Aviso",
+    "critical": "Crítico"
+  },
+  "common": {
+    "unknown": "Desconhecido",
+    "loading": "Carregando…",
+    "empty": "Nada para mostrar",
+    "notSet": "Não definido",
+    "inherit": "Herdado",
+    "on": "Ativado",
+    "off": "Desativado",
+    "count": "{{count}}"
+  },
+  "shell": {
+    "runtimeBadge": "mise {{version}}",
+    "runtimeMissing": "mise não encontrado",
+    "runtimeUnknown": "Status do mise desconhecido",
+    "runtimeStale": "{{label}} (último conhecido)",
+    "guideTitle": "O mise não está instalado",
+    "guideBody": "Instale o mise com o comando abaixo e verifique novamente. Esta página usa apenas o mise já instalado nesta máquina.",
+    "guideCopy": "Copiar comando",
+    "guideCopied": "Comando copiado",
+    "guideRetry": "Verificar novamente"
+  },
+  "runtime": {
+    "title": "Runtime do mise",
+    "available": "Disponível",
+    "missing": "Não encontrado",
+    "version": "Versão",
+    "path": "Executável",
+    "source": "Origem",
+    "detail": "Detalhe",
+    "sources": {
+      "path": "PATH",
+      "scoop": "Scoop",
+      "direct": "Instalação direta",
+      "unknown": "Desconhecida"
+    },
+    "shims": {
+      "present": "Shims no PATH",
+      "missing": "Shims ausentes do PATH",
+      "unsupported": "Shims são apenas para Windows",
+      "directory": "Diretório de shims",
+      "detail": "Detalhe do shim"
+    },
+    "install": {
+      "title": "Instalar mise",
+      "hint": "Comando de instalação",
+      "command": "Comando",
+      "scoopNote": "O Scoop gerencia o mise nesta máquina; instale ou atualize-o pela página do Scoop."
+    }
+  },
+  "error": {
+    "miseNotFound": "mise não foi encontrado nesta máquina.",
+    "notFound": "O item solicitado não existe.",
+    "invalidInput": "A solicitação foi rejeitada por ser inválida.",
+    "unsafeCommand": "O comando foi rejeitado porque não é um comando mise simples.",
+    "busy": "Outra ação do mise já está em execução.",
+    "timeout": "O comando mise atingiu o tempo limite.",
+    "io": "Não foi possível ler ou gravar um arquivo.",
+    "cancelled": "A solicitação foi cancelada.",
+    "notImplemented": "Esta parte da página de ambiente ainda não está disponível.",
+    "internal": "Algo deu errado ao trabalhar com o mise.",
+    "load": "Não foi possível carregar as informações do ambiente."
+  },
+  "overview": {
+    "title": "Visão geral",
+    "metrics": {
+      "system": {
+        "label": "Sistema",
+        "caption": "{{os}} / {{arch}}"
+      },
+      "tools": {
+        "label": "Ferramentas instaladas",
+        "caption": "{{active}} ativas"
+      },
+      "projects": {
+        "label": "Cobertura de projetos",
+        "caption": "{{overrides}} substituições em {{count}} projetos"
+      },
+      "version": {
+        "label": "mise",
+        "caption": "{{source}}"
+      }
+    },
+    "version": {
+      "title": "Versão do mise",
+      "installed": "Instalado",
+      "executable": "Executável",
+      "source": "Origem",
+      "upgrade": "Atualizar mise",
+      "upgradeUnavailable": "Atualizar o mise a partir desta página ainda não está disponível.",
+      "openScoop": "Atualizar no Scoop"
+    },
+    "signals": {
+      "title": "Sinais do ambiente",
+      "empty": "Nenhum sinal de ambiente foi relatado."
+    },
+    "history": {
+      "title": "Ações recentes",
+      "empty": "Nenhuma ação executada ainda.",
+      "viewAll": "Ver tudo",
+      "count": "{{count}} ações"
+    },
+    "system": {
+      "title": "Informações do sistema",
+      "os": "Sistema operacional",
+      "osVersion": "Versão do SO",
+      "kernel": "Kernel",
+      "host": "Nome do host",
+      "arch": "Arquitetura",
+      "cpu": "CPU",
+      "cpuCount": "{{count}} núcleos",
+      "memory": "Memória",
+      "memoryValue": "{{available}} livres de {{total}}",
+      "disk": "Disco",
+      "diskValue": "{{available}} livres de {{total}}",
+      "diskMount": "Ponto de montagem"
+    }
+  },
+  "signal": {
+    "runtime": {
+      "title": "Runtime",
+      "detail": "De onde vem o mise e qual versão está em execução."
+    },
+    "activeTools": {
+      "title": "Ferramentas ativas",
+      "detail": "Ferramentas atualmente ativas a partir da configuração global."
+    },
+    "pathExport": {
+      "title": "Exportação de PATH",
+      "detail": "Se o diretório de shims do mise está no PATH."
+    },
+    "javaHome": {
+      "title": "JAVA_HOME",
+      "detail": "Se o runtime Java vem do mise."
+    },
+    "configSource": {
+      "title": "Origem da configuração",
+      "detail": "Qual arquivo de configuração do mise está em vigor."
+    }
+  },
+  "history": {
+    "title": "Histórico de ações",
+    "recent": "Ações recentes",
+    "viewAll": "Ver tudo",
+    "empty": "Nenhuma ação executada ainda.",
+    "loading": "Carregando histórico…",
+    "loadFailed": "Não foi possível carregar o histórico de ações.",
+    "stale": "Mostrando o último histórico carregado.",
+    "close": "Fechar",
+    "noOutput": "Sem saída",
+    "truncated": "A saída está truncada.",
+    "recordCanceled": "A solicitação cancelada foi registrada no histórico.",
+    "durationMs": "{{value}} ms",
+    "status": {
+      "success": "Concluída",
+      "failure": "Falhou",
+      "canceled": "Cancelada"
+    },
+    "field": {
+      "command": "Comando",
+      "detail": "Detalhe",
+      "time": "Hora",
+      "duration": "Duração",
+      "exitCode": "Código de saída",
+      "stdout": "Saída padrão",
+      "stderr": "Erro padrão",
+      "level": "Nível"
+    }
+  },
+  "tools": {
+    "title": "Ferramentas",
+    "subtitle": "Ferramentas instaladas, suas versões configuradas e as versões remotas para as quais podem mudar.",
+    "searchPlaceholder": "Pesquisar ferramentas",
+    "empty": "Nenhuma ferramenta instalada pelo mise ainda.",
+    "emptyHint": "Instale uma ferramenta para vê-la aqui.",
+    "noMatch": "Nenhuma ferramenta corresponde à pesquisa.",
+    "loading": "Carregando ferramentas…",
+    "cancel": "Cancelar carregamento",
+    "retry": "Tentar novamente",
+    "listTitle": "Ferramentas instaladas",
+    "detailTitle": "Detalhes da ferramenta",
+    "selectHint": "Selecione uma ferramenta para ver suas versões e ações.",
+    "activeVersion": "Versão ativa",
+    "requestedVersion": "Versão solicitada",
+    "commandPreview": "Comando",
+    "source": {
+      "title": "Origem",
+      "global": "Global",
+      "project": "Projeto",
+      "unknown": "Desconhecida",
+      "path": "Arquivo de origem"
+    },
+    "state": {
+      "installed": "Instalada",
+      "active": "Ativa",
+      "remotePending": "Carregando versões remotas…",
+      "remoteReady": "Versões remotas carregadas",
+      "remoteUnavailable": "Versões remotas indisponíveis"
+    },
+    "channel": {
+      "stable": "Estável",
+      "preview": "Prévia",
+      "rolling": "Rolling",
+      "createdAt": "Criado em {{date}}"
+    },
+    "action": {
+      "title": "Ações",
+      "install": "Instalar versão",
+      "use": "Trocar versão",
+      "upgrade": "Atualizar",
+      "uninstallVersion": "Desinstalar versão",
+      "uninstallTool": "Desinstalar ferramenta",
+      "inspectSource": "Inspecionar origem",
+      "showCurrent": "Mostrar atual",
+      "busy": "Executando…",
+      "preview": "Visualizar comando"
+    },
+    "impact": {
+      "title": "Impacto no projeto",
+      "empty": "Nenhum projeto substitui esta ferramenta.",
+      "count": "{{count}} projetos",
+      "project": "Projeto",
+      "path": "Caminho",
+      "requested": "Solicitada",
+      "resolved": "Resolvida",
+      "reason": {
+        "global": "Global",
+        "project": "Substituição do projeto"
+      }
+    },
+    "notice": {
+      "title": "Notas",
+      "windowsShimMissing": "O diretório de shims do mise não está no PATH, então as ferramentas podem não ser resolvidas no seu terminal.",
+      "remoteUnavailable": "Não foi possível carregar as versões remotas. As últimas informações de atualização conhecidas são exibidas no lugar.",
+      "projectTrust": "Alguns arquivos de projeto não foram verificados porque a pasta não é confiável.",
+      "other": "O mise relatou uma nota para esta ferramenta."
+    },
+    "install": {
+      "title": "Instalar ferramenta",
+      "description": "Instale uma ferramenta e torne-a a versão global.",
+      "tool": "Ferramenta",
+      "toolPlaceholder": "node",
+      "version": "Versão",
+      "versionPlaceholder": "22",
+      "command": "Comandos a executar",
+      "confirm": "Instalar",
+      "invalid": "Informe um nome de ferramenta e uma versão.",
+      "search": "Carregar versões",
+      "searching": "Carregando versões…",
+      "searchHint": "Lê o registro com mise ls-remote; a ferramenta não precisa estar instalada.",
+      "searchFailed": "Não foi possível carregar a lista de versões.",
+      "searchResult": "{{shown}} de {{total}} versões",
+      "filterPlaceholder": "Filtrar, ex.: 8 ou temurin",
+      "filterLabel": "Filtrar versões",
+      "clearFilter": "Limpar filtro",
+      "noMatches": "Nenhuma versão corresponde.",
+      "noVersions": "Nenhuma versão remota encontrada para {{tool}}. Informe uma versão manualmente."
+    },
+    "progress": {
+      "title": "Executando mise",
+      "command": "Comando {{index}} de {{total}}",
+      "starting": "Iniciando…",
+      "running": "Em execução",
+      "finished": "Concluído com código de saída {{code}}",
+      "output": "Saída",
+      "completed": "{{completed}} de {{total}} comandos concluídos",
+      "jumpToLatest": "Ir para o mais recente",
+      "lockfileCleanup": "Arquivos de lock do mise removidos",
+      "lockfileRemoved": "{{count}} arquivos de lock removidos",
+      "lockfileFailed": "Não foi possível remover {{count}} arquivos de lock",
+      "close": "Fechar",
+      "success": "A ação do mise foi concluída.",
+      "failure": "A ação do mise falhou. Revise a saída abaixo."
+    },
+    "uninstall": {
+      "title": "Desinstalar",
+      "versionDescription": "Remover {{version}} de {{tool}}.",
+      "toolDescription": "Remover {{tool}} e todas as suas versões instaladas."
+    },
+    "fields": {
+      "id": "Ferramenta",
+      "name": "Nome",
+      "installedVersions": "Versões instaladas",
+      "remoteVersions": "Versões remotas",
+      "requested": "Solicitada",
+      "installPath": "Caminho de instalação",
+      "notInstalled": "Não instalada",
+      "updateAvailable": "Atualização disponível: {{version}}",
+      "upToDate": "Em dia"
+    }
+  },
+  "projects": {
+    "title": "Projetos",
+    "subtitle": "Projetos cuja configuração do mise substitui versões de ferramentas, a partir de janelas de projeto abertas e raízes de verificação personalizadas.",
+    "opened": "Projetos abertos",
+    "openedHint": "Todas as janelas de projeto abertas no momento estão incluídas.",
+    "openedEmpty": "Nenhuma janela de projeto está aberta.",
+    "empty": "Nenhuma configuração de projeto foi encontrada.",
+    "emptyHint": "Abra um projeto ou adicione uma raiz de verificação.",
+    "emptyScanHint": "Nenhuma configuração de projeto foi encontrada nas raízes de verificação. Verifique os nomes dos arquivos de configuração.",
+    "loading": "Verificando projetos…",
+    "scan": "Verificar agora",
+    "table": {
+      "title": "Cobertura de projetos",
+      "project": "Projeto",
+      "path": "Caminho",
+      "tools": "Ferramentas",
+      "declared": "Declaradas",
+      "overrides": "Substituições",
+      "modified": "Última alteração",
+      "status": "Status",
+      "expand": "Mostrar vínculos de {{project}}",
+      "collapse": "Ocultar vínculos de {{project}}",
+      "copyPath": "Copiar caminho de {{project}}"
+    },
+    "notes": {
+      "overrides": "Substitui versões globais",
+      "projectOnly": "Ferramentas apenas do projeto",
+      "none": "Sem configuração do mise",
+      "consistent": "Corresponde às versões globais"
+    },
+    "issue": {
+      "notTrusted": "A pasta do projeto não é confiável",
+      "unavailable": "Não foi possível ler as versões do espaço de trabalho"
+    },
+    "source": {
+      "opened": "Janela de projeto aberta",
+      "scanRoot": "Raiz de verificação personalizada",
+      "global": "Global",
+      "project": "Configuração do projeto",
+      "projectFile": "Arquivo de versão do projeto",
+      "inherited": "Herdada da global",
+      "resolved": "Resolvida pelo mise"
+    },
+    "scanRoot": {
+      "title": "Raízes de verificação",
+      "hint": "Apenas estas pastas e os projetos já abertos são verificados.",
+      "add": "Adicionar pasta",
+      "removeNamed": "Remover {{path}}",
+      "disabled": "Desativada",
+      "empty": "Nenhuma raiz de verificação personalizada.",
+      "limit": "No máximo 50 raízes de verificação podem ser adicionadas.",
+      "summary": "{{overrides}} substituições em {{count}} projetos",
+      "toggleAria": "Ativar ou desativar {{path}}"
+    },
+    "bindings": {
+      "title": "Vínculos de versão",
+      "tool": "Ferramenta",
+      "projectVersion": "Versão do projeto",
+      "globalVersion": "Versão global",
+      "source": "Origem",
+      "sourceFile": "Arquivo de origem",
+      "declaredInProject": "Declarada no projeto",
+      "declaredInGlobal": "Declarada globalmente",
+      "overridesGlobal": "Substitui a global",
+      "empty": "Este projeto não declara ferramentas."
+    },
+    "risk": {
+      "title": "Adicionar esta pasta?",
+      "body": "{{path}} é uma raiz do sistema de arquivos. Verificá-la pode ser lento e pode ler muitos diretórios não relacionados.",
+      "confirm": "Adicionar mesmo assim"
+    }
+  },
+  "config": {
+    "title": "Configuração",
+    "subtitle": "Edite a configuração global do mise e o TOML do projeto selecionado, com um diff antes de qualquer gravação.",
+    "document": {
+      "title": "Documentos",
+      "global": "Global",
+      "project": "Projeto",
+      "projectSelect": "Projeto",
+      "projectPlaceholder": "Selecione um projeto",
+      "noProject": "Nenhum projeto selecionado.",
+      "exists": "Existe",
+      "missing": "Ausente",
+      "path": "Caminho",
+      "content": "Conteúdo",
+      "edit": "Editar documento",
+      "hint": "O arquivo é lido quando a aba abre; ele não é monitorado para alterações externas.",
+      "discardTitle": "Descartar alterações não salvas?",
+      "discardDescription": "Suas edições não serão gravadas no arquivo de configuração. Escolha Cancelar para continuar editando."
+    },
+    "discardConfirm": "Descartar alterações",
+    "runtime": {
+      "title": "Configurações de runtime",
+      "subtitle": "Valores gravados na configuração global.",
+      "key": "Configuração",
+      "value": "Valor",
+      "default": "Padrão",
+      "set": "Definido",
+      "notSet": "Não definido",
+      "edit": "Editar configurações de runtime",
+      "httpTimeout": "Tempo limite de busca remota",
+      "fetchRemoteVersionsTimeout": "Tempo limite de versões remotas",
+      "httpRetries": "Tentativas HTTP",
+      "offline": "Modo offline",
+      "terminalProgress": "Progresso no terminal"
+    },
+    "proxy": {
+      "title": "Proxy",
+      "subtitle": "Variáveis de ambiente de proxy gravadas na configuração global.",
+      "key": "Variável",
+      "value": "Valor",
+      "placeholder": "Valor",
+      "set": "Definido",
+      "notSet": "Não definido",
+      "edit": "Editar proxy",
+      "httpProxy": "Proxy HTTP",
+      "httpsProxy": "Proxy HTTPS",
+      "allProxy": "Proxy de todos os protocolos",
+      "noProxy": "Sem proxy",
+      "requiresUri": "Digite uma URL de proxy."
+    },
+    "aliases": {
+      "title": "Aliases Java",
+      "subtitle": "Aliases de [tool_alias.java.versions].",
+      "alias": "Alias",
+      "target": "Versão de destino",
+      "empty": "Nenhum alias Java configurado.",
+      "edit": "Editar aliases Java",
+      "add": "Adicionar alias",
+      "remove": "Remover alias",
+      "aliasRequired": "Digite um alias.",
+      "aliasDuplicate": "Este alias já existe."
+    },
+    "diff": {
+      "title": "Revisar alterações",
+      "description": "Nada é gravado até você salvar.",
+      "noChanges": "Não há alterações para salvar.",
+      "createsFile": "Este salvamento cria o arquivo.",
+      "path": "Arquivo",
+      "backupPath": "Backup",
+      "back": "Voltar à edição"
+    },
+    "save": {
+      "confirm": "Salvar",
+      "saving": "Salvando…",
+      "saved": "Configuração salva.",
+      "savedWithBackup": "Configuração salva. Um backup foi mantido em {{path}}.",
+      "failed": "Não foi possível salvar a configuração.",
+      "previewFirst": "Pré-visualize as alterações primeiro."
+    },
+    "create": {
+      "title": "Criar este documento?",
+      "body": "{{path}} ainda não existe. Salvar irá criá-lo.",
+      "confirm": "Criar e salvar"
+    }
+  }
+}
