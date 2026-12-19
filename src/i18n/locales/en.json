@@ -482,9 +482,6 @@
     "nameHint": "Must start with {{prefix}}."
   },
   "pluginPanel": {
-    "title": "Plugin panel",
-    "scope": "Embedded plugin pages",
-    "description": "Each plugin page opens in a tab. Select Start to run a stopped plugin. Plugins assigned to the sidebar appear there instead.",
     "loading": "Loading plugins…",
     "empty": "No plugin has a page to show yet.",
     "emptyHint": "Enable a plugin in Settings → Plugins and give it a ui address in its plugin.json, and its tab will appear here.",
