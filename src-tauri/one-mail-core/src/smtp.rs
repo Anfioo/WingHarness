@@ -2,23 +2,30 @@
 // (https://github.com/zhihui-hu/one-mail), AGPL-3.0-only.
 // See `UPSTREAM.md` in this crate for the porting record.
 
-//! Message assembly and sending through `lettre`, plus the optional copy into
-//! the account's Sent folder.
+//! Message assembly and sending over SMTP, plus the optional copy into the
+//! account's Sent folder.
+//!
+//! The SMTP conversation is spoken here rather than through `lettre`'s
+//! transport: `lettre` opens its own TCP socket and cannot be handed a
+//! proxied stream, while every mail connection goes through `crate::proxy`.
+//! `lettre` still builds and formats the message.
 //!
 //! A copy that cannot be appended is a warning, never a failed send: SMTP has
 //! already accepted the message and telling the user it failed would be a lie.
 
+use std::fmt;
 use std::fs;
 use std::time::Duration;
 
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine as _;
 use lettre::message::{header::ContentType, Attachment, Mailbox, Message, MultiPart, SinglePart};
-use lettre::transport::smtp::authentication::Credentials;
-use lettre::transport::smtp::AsyncSmtpTransport;
-use lettre::{AsyncTransport, Tokio1Executor};
 use sqlx::Row;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use crate::error::{OneMailError, OneMailResult};
 use crate::models::{MailAddress, OutboxStatus, Security, SendInput, SendResult};
+use crate::proxy::{self, MailConnection};
 use crate::state::OneMailState;
 use crate::transport::MailAccount;
 
@@ -34,84 +41,325 @@ pub(crate) fn default_port(security: Security) -> u16 {
     }
 }
 
-/// Build the async SMTP transport for a plain-text credential.
-pub(crate) fn build_transport(
+// ---------------------------------------------------------------------------
+// Client
+// ---------------------------------------------------------------------------
+
+/// One reply line group: `code` of the first line and the text of every line.
+#[derive(Debug)]
+struct Reply {
+    code: u16,
+    lines: Vec<String>,
+}
+
+impl Reply {
+    fn summary(&self) -> String {
+        let text = self.lines.join(" ");
+        let text = text.trim();
+        if text.is_empty() {
+            self.code.to_string()
+        } else {
+            format!("{} {text}", self.code)
+        }
+    }
+}
+
+/// One open SMTP conversation and the authentication mechanisms the server
+/// advertised in its last EHLO.
+struct SmtpSession {
+    host: String,
+    port: u16,
+    reader: BufReader<MailConnection>,
+    auth_mechanisms: Vec<String>,
+}
+
+impl SmtpSession {
+    async fn connect(
+        host: &str,
+        port: u16,
+        security: Security,
+        hello_name: &str,
+        proxy_enabled: bool,
+    ) -> OneMailResult<Self> {
+        let stream = proxy::connect("SMTP", host, port, proxy_enabled).await?;
+        let stream = match security {
+            Security::SslTls => tls_connect(host, port, stream).await?,
+            Security::Starttls | Security::None => stream,
+        };
+        let mut session = Self {
+            host: host.to_string(),
+            port,
+            reader: BufReader::new(stream),
+            auth_mechanisms: Vec::new(),
+        };
+        let greeting = session.read_reply().await?;
+        if greeting.code != 220 {
+            return Err(session.reply_error("greeting", &greeting));
+        }
+        session.ehlo(hello_name).await?;
+        if security == Security::Starttls {
+            let reply = session.command("STARTTLS").await?;
+            if reply.code != 220 {
+                return Err(session.reply_error("STARTTLS", &reply));
+            }
+            let stream = session.reader.into_inner();
+            let stream = tls_connect(host, port, stream).await?;
+            session.reader = BufReader::new(stream);
+            session.ehlo(hello_name).await?;
+        }
+        Ok(session)
+    }
+
+    async fn read_reply(&mut self) -> OneMailResult<Reply> {
+        read_reply(&mut self.reader, &self.host, self.port).await
+    }
+
+    async fn write_raw(&mut self, bytes: &[u8]) -> OneMailResult<()> {
+        self.reader
+            .write_all(bytes)
+            .await
+            .map_err(|error| talk_error(&self.host, self.port, &error))?;
+        self.reader
+            .flush()
+            .await
+            .map_err(|error| talk_error(&self.host, self.port, &error))
+    }
+
+    async fn command(&mut self, line: &str) -> OneMailResult<Reply> {
+        self.write_raw(format!("{line}\r\n").as_bytes()).await?;
+        self.read_reply().await
+    }
+
+    async fn ehlo(&mut self, hello_name: &str) -> OneMailResult<()> {
+        let reply = self.command(&format!("EHLO {hello_name}")).await?;
+        if reply.code != 250 {
+            return Err(self.reply_error("EHLO", &reply));
+        }
+        // The first line names the server; the rest are its extensions.
+        let mut mechanisms = Vec::new();
+        for line in reply.lines.iter().skip(1) {
+            let upper = line.to_ascii_uppercase();
+            let rest = upper
+                .strip_prefix("AUTH ")
+                .or_else(|| upper.strip_prefix("AUTH="));
+            if let Some(rest) = rest {
+                mechanisms.extend(rest.split_whitespace().map(str::to_string));
+            }
+        }
+        self.auth_mechanisms = mechanisms;
+        Ok(())
+    }
+
+    async fn authenticate(&mut self, username: &str, password: &str) -> OneMailResult<()> {
+        if self.auth_mechanisms.iter().any(|mechanism| mechanism == "PLAIN") {
+            let token = BASE64.encode(format!("\0{username}\0{password}"));
+            let mut reply = self.command(&format!("AUTH PLAIN {token}")).await?;
+            // A server that ignores the initial response sends an empty
+            // challenge; answer it with the same token.
+            let mut challenges = 0;
+            while reply.code == 334 && challenges < 10 {
+                challenges += 1;
+                reply = self.command(&token).await?;
+            }
+            if reply.code == 235 {
+                return Ok(());
+            }
+            return Err(self.reply_error("AUTH", &reply));
+        }
+        if self.auth_mechanisms.iter().any(|mechanism| mechanism == "LOGIN") {
+            let mut reply = self.command("AUTH LOGIN").await?;
+            if reply.code == 334 {
+                reply = self.command(&BASE64.encode(username)).await?;
+            }
+            if reply.code == 334 {
+                reply = self.command(&BASE64.encode(password)).await?;
+            }
+            if reply.code == 235 {
+                return Ok(());
+            }
+            return Err(self.reply_error("AUTH", &reply));
+        }
+        Err(OneMailError::auth_failed(format!(
+            "The SMTP server at {}:{} does not offer a supported authentication mechanism.",
+            self.host, self.port
+        )))
+    }
+
+    fn reply_error(&self, stage: &str, reply: &Reply) -> OneMailError {
+        if matches!(reply.code, 530 | 534 | 535) {
+            return OneMailError::auth_failed(format!(
+                "The SMTP server at {}:{} rejected the credentials: {}",
+                self.host,
+                self.port,
+                reply.summary()
+            ));
+        }
+        OneMailError::protocol(format!(
+            "The SMTP server at {}:{} refused the {stage} command: {}",
+            self.host,
+            self.port,
+            reply.summary()
+        ))
+    }
+}
+
+async fn read_reply(
+    reader: &mut BufReader<MailConnection>,
+    host: &str,
+    port: u16,
+) -> OneMailResult<Reply> {
+    let mut lines = Vec::new();
+    let mut code = 0u16;
+    loop {
+        let mut raw = Vec::new();
+        let read = reader
+            .read_until(b'\n', &mut raw)
+            .await
+            .map_err(|error| talk_error(host, port, &error))?;
+        if read == 0 {
+            return Err(talk_error(host, port, "the server closed the connection"));
+        }
+        let text = String::from_utf8_lossy(&raw);
+        let line = text.trim_end_matches(['\r', '\n']);
+        if line.len() < 3 || !line.as_bytes()[..3].iter().all(|byte| byte.is_ascii_digit()) {
+            return Err(OneMailError::protocol(format!(
+                "The SMTP server at {host}:{port} sent an unexpected reply: {line}"
+            )));
+        }
+        let this_code: u16 = line[..3].parse().unwrap_or(0);
+        if lines.is_empty() {
+            code = this_code;
+        }
+        let continuation = line.as_bytes().get(3) == Some(&b'-');
+        lines.push(line.get(4..).unwrap_or("").trim().to_string());
+        if !continuation {
+            break;
+        }
+    }
+    Ok(Reply { code, lines })
+}
+
+fn talk_error(host: &str, port: u16, error: impl fmt::Display) -> OneMailError {
+    OneMailError::network(format!(
+        "Could not talk to the SMTP server at {host}:{port}: {error}"
+    ))
+}
+
+async fn tls_connect(
+    host: &str,
+    port: u16,
+    stream: MailConnection,
+) -> OneMailResult<MailConnection> {
+    let connector = async_native_tls::TlsConnector::new();
+    let stream = connector
+        .connect(host, stream)
+        .await
+        .map_err(|error| {
+            OneMailError::tls(format!(
+                "TLS handshake with the SMTP server at {host}:{port} failed: {error}"
+            ))
+        })?;
+    Ok(Box::new(stream))
+}
+
+/// The name announced in EHLO: the sender's domain, or `localhost` when the
+/// address has no usable domain.
+fn hello_name(email: &str) -> String {
+    match email.rsplit_once('@') {
+        Some((_, domain))
+            if !domain.is_empty() && domain.is_ascii() && domain.contains('.') =>
+        {
+            domain.to_string()
+        }
+        _ => "localhost".to_string(),
+    }
+}
+
+/// Normalize line endings to CRLF, double a leading dot on every line and end
+/// with the `<CRLF>.<CRLF>` data terminator.
+fn dot_stuffed(raw: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(raw.len() + raw.len() / 64 + 8);
+    let mut rest = raw;
+    while !rest.is_empty() {
+        let (line, next) = match rest.iter().position(|byte| *byte == b'\n') {
+            Some(index) => (&rest[..index], &rest[index + 1..]),
+            None => (rest, &[][..]),
+        };
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        if line.first() == Some(&b'.') {
+            out.push(b'.');
+        }
+        out.extend_from_slice(line);
+        out.extend_from_slice(b"\r\n");
+        rest = next;
+    }
+    out.extend_from_slice(b".\r\n");
+    out
+}
+
+/// Check that the server accepts a connection, the credentials and a NOOP —
+/// without sending a message.
+pub(crate) async fn test_connection(
     host: &str,
     port: u16,
     security: Security,
     email: &str,
     password: &str,
-) -> OneMailResult<AsyncSmtpTransport<Tokio1Executor>> {
-    if host.trim().is_empty() {
-        return Err(OneMailError::not_configured("The SMTP host is not set."));
+    proxy_enabled: bool,
+) -> OneMailResult<()> {
+    let mut session =
+        SmtpSession::connect(host, port, security, &hello_name(email), proxy_enabled).await?;
+    session.authenticate(email, password).await?;
+    let reply = session.command("NOOP").await?;
+    if reply.code != 250 {
+        return Err(OneMailError::protocol(format!(
+            "The SMTP server at {host}:{port} rejected NOOP: {}",
+            reply.summary()
+        )));
     }
-    if port == 0 {
-        return Err(OneMailError::invalid_input(
-            "smtpPort",
-            "The SMTP port must be between 1 and 65535.",
-        ));
-    }
-    let builder = match security {
-        Security::SslTls => AsyncSmtpTransport::<Tokio1Executor>::relay(host),
-        Security::Starttls => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host),
-        Security::None => Ok(AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(
-            host,
-        )),
-    }
-    .map_err(|error| {
-        OneMailError::tls(format!(
-            "Could not prepare the SMTP TLS settings for {host}:{port}: {error}"
-        ))
-    })?;
-    Ok(builder
-        .port(port)
-        .credentials(Credentials::new(email.to_string(), password.to_string()))
-        .timeout(Some(SMTP_TIMEOUT))
-        .build())
+    let _ = session.command("QUIT").await;
+    Ok(())
 }
 
-/// Map a `lettre` failure onto a stable code. The message names the server and
-/// the phase only — never the credential that was used.
-pub(crate) fn map_error(
+/// Send one message over a fresh SMTP session.
+async fn deliver(
     host: &str,
     port: u16,
-    error: &lettre::transport::smtp::Error,
-) -> OneMailError {
-    let description = describe_error(host, port, error);
-    if error.is_tls() {
-        return OneMailError::tls(description);
+    security: Security,
+    email: &str,
+    password: &str,
+    proxy_enabled: bool,
+    sender: &str,
+    recipients: &[String],
+    raw: &[u8],
+) -> OneMailResult<()> {
+    let mut session =
+        SmtpSession::connect(host, port, security, &hello_name(email), proxy_enabled).await?;
+    session.authenticate(email, password).await?;
+    let reply = session.command(&format!("MAIL FROM:<{sender}>")).await?;
+    if reply.code != 250 {
+        return Err(session.reply_error("MAIL FROM", &reply));
     }
-    if let Some(code) = error.status() {
-        if matches!(u16::from(code), 530 | 534 | 535) {
-            return OneMailError::auth_failed(description);
+    for recipient in recipients {
+        let reply = session.command(&format!("RCPT TO:<{recipient}>")).await?;
+        if !matches!(reply.code, 250 | 251) {
+            return Err(OneMailError::protocol(format!(
+                "The SMTP server at {host}:{port} refused the recipient {recipient}: {}",
+                reply.summary()
+            )));
         }
     }
-    if error.is_timeout() {
-        return OneMailError::network(description);
+    let reply = session.command("DATA").await?;
+    if reply.code != 354 {
+        return Err(session.reply_error("DATA", &reply));
     }
-    if error.is_permanent() || error.is_response() || error.is_client() {
-        return OneMailError::protocol(description);
+    session.write_raw(&dot_stuffed(raw)).await?;
+    let reply = session.read_reply().await?;
+    if reply.code != 250 {
+        return Err(session.reply_error("message", &reply));
     }
-    OneMailError::network(description)
-}
-
-/// The sanitized one-line form of an SMTP failure, for warnings and for the
-/// connection test's `smtp_error`.
-pub(crate) fn describe_error(
-    host: &str,
-    port: u16,
-    error: &lettre::transport::smtp::Error,
-) -> String {
-    if error.is_tls() {
-        return format!("TLS handshake with the SMTP server at {host}:{port} failed: {error}");
-    }
-    match error.status() {
-        Some(code) if matches!(u16::from(code), 530 | 534 | 535) => {
-            format!("The SMTP server at {host}:{port} rejected the credentials: {error}")
-        }
-        Some(_) => format!("The SMTP server at {host}:{port} refused the message: {error}"),
-        None => format!("Could not talk to the SMTP server at {host}:{port}: {error}"),
-    }
+    let _ = session.command("QUIT").await;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -164,12 +412,36 @@ pub async fn send(
     // Format before sending: the same bytes go to the server and later to the
     // Sent folder, so the stored copy is byte-identical to what was delivered.
     let raw = message.formatted();
+    let sender = message
+        .envelope()
+        .from()
+        .map(|address| address.to_string())
+        .unwrap_or_else(|| account.email.clone());
+    let recipients: Vec<String> = message
+        .envelope()
+        .to()
+        .iter()
+        .map(|address| address.to_string())
+        .collect();
 
-    let transport = build_transport(&host, port, security, &account.email, &account.password)?;
-    let outcome = tokio::time::timeout(SMTP_TIMEOUT, transport.send(message)).await;
+    let outcome = tokio::time::timeout(
+        SMTP_TIMEOUT,
+        deliver(
+            &host,
+            port,
+            security,
+            &account.email,
+            &account.password,
+            account.proxy_enabled,
+            &sender,
+            &recipients,
+            &raw,
+        ),
+    )
+    .await;
     match outcome {
-        Ok(Ok(_response)) => {}
-        Ok(Err(error)) => return Err(map_error(&host, port, &error)),
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => return Err(error),
         Err(_) => {
             return Err(OneMailError::network(format!(
                 "Sending through the SMTP server at {host}:{port} timed out after {}s.",
@@ -315,10 +587,7 @@ pub(crate) fn build_message(
         .map_err(|_| {
             OneMailError::invalid_input(
                 "attachments",
-                format!(
-                    "The attachment {} has an unsupported MIME type.",
-                    attachment.filename
-                ),
+                format!("The attachment {} has an unsupported MIME type.", attachment.filename),
             )
         })?;
         mixed = mixed
@@ -352,11 +621,14 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{build_message, parse_address};
+    use super::{build_message, default_port, deliver, dot_stuffed, hello_name, parse_address, test_connection};
+    use crate::error::OneMailErrorCode;
     use crate::models::{
         AuthKind, ComposeKind, DraftAttachmentInput, MailAddress, Security, SendInput,
     };
     use crate::transport::MailAccount;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use tokio::net::{TcpListener, TcpStream};
 
     fn account() -> MailAccount {
         MailAccount {
@@ -376,6 +648,7 @@ mod tests {
             smtp_enabled: true,
             password: zeroize::Zeroizing::new("secret".to_string()),
             sync_enabled: true,
+            proxy_enabled: true,
         }
     }
 
@@ -408,6 +681,20 @@ mod tests {
 
     fn formatted(message: &lettre::Message) -> String {
         String::from_utf8_lossy(&message.formatted()).into_owned()
+    }
+
+    async fn server_read_line(reader: &mut BufReader<TcpStream>) -> String {
+        let mut line = String::new();
+        reader.read_line(&mut line).await.expect("read line");
+        line.trim_end_matches(['\r', '\n']).to_string()
+    }
+
+    async fn server_write(reader: &mut BufReader<TcpStream>, text: &str) {
+        reader
+            .get_mut()
+            .write_all(text.as_bytes())
+            .await
+            .expect("write");
     }
 
     #[test]
@@ -477,5 +764,152 @@ mod tests {
         let error = parse_address("not-an-address").expect_err("must be rejected");
         assert!(error.message.contains("not-an-address"));
         assert!(parse_address(" owner@example.com ").is_ok());
+    }
+
+    #[test]
+    fn default_ports_follow_the_security_mode() {
+        assert_eq!(default_port(Security::SslTls), 465);
+        assert_eq!(default_port(Security::Starttls), 587);
+        assert_eq!(default_port(Security::None), 587);
+    }
+
+    #[test]
+    fn hello_name_uses_the_sender_domain() {
+        assert_eq!(hello_name("owner@example.com"), "example.com");
+        assert_eq!(hello_name("owner@localhost"), "localhost");
+        assert_eq!(hello_name("broken"), "localhost");
+    }
+
+    #[test]
+    fn dot_stuffing_normalizes_newlines_and_terminates() {
+        let stuffed = dot_stuffed(b"Subject: hi\r\n\r\n.leading\nsecond\r\n..double");
+        assert_eq!(
+            stuffed,
+            b"Subject: hi\r\n\r\n..leading\r\nsecond\r\n...double\r\n.\r\n".to_vec()
+        );
+    }
+
+    #[tokio::test]
+    async fn test_connection_authenticates_with_plain_and_sends_noop() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.expect("accept");
+            let mut reader = BufReader::new(socket);
+            server_write(&mut reader, "220 fake.test ESMTP\r\n").await;
+            let ehlo = server_read_line(&mut reader).await;
+            assert_eq!(ehlo, "EHLO example.com");
+            server_write(&mut reader, "250-fake.test\r\n250 AUTH PLAIN LOGIN\r\n").await;
+            let auth = server_read_line(&mut reader).await;
+            // base64("\0owner@example.com\0secret")
+            assert_eq!(auth, "AUTH PLAIN AG93bmVyQGV4YW1wbGUuY29tAHNlY3JldA==");
+            server_write(&mut reader, "235 2.7.0 accepted\r\n").await;
+            assert_eq!(server_read_line(&mut reader).await, "NOOP");
+            server_write(&mut reader, "250 ok\r\n").await;
+            assert_eq!(server_read_line(&mut reader).await, "QUIT");
+            server_write(&mut reader, "221 bye\r\n").await;
+        });
+
+        test_connection(
+            "127.0.0.1",
+            port,
+            Security::None,
+            "owner@example.com",
+            "secret",
+            true,
+        )
+        .await
+        .expect("test connection");
+        server.await.expect("server");
+    }
+
+    #[tokio::test]
+    async fn a_rejected_password_is_an_auth_failure() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.expect("accept");
+            let mut reader = BufReader::new(socket);
+            server_write(&mut reader, "220 fake.test ESMTP\r\n").await;
+            server_read_line(&mut reader).await;
+            server_write(&mut reader, "250-fake.test\r\n250 AUTH PLAIN\r\n").await;
+            server_read_line(&mut reader).await;
+            server_write(&mut reader, "535 5.7.8 bad credentials\r\n").await;
+        });
+
+        let error = test_connection(
+            "127.0.0.1",
+            port,
+            Security::None,
+            "owner@example.com",
+            "wrong",
+            true,
+        )
+        .await
+        .expect_err("must fail");
+        assert_eq!(error.code, OneMailErrorCode::AuthFailed);
+        assert!(error.message.contains("rejected the credentials"));
+        server.await.expect("server");
+    }
+
+    #[tokio::test]
+    async fn deliver_uses_login_auth_and_dot_stuffs_the_message() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let server = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.expect("accept");
+            let mut reader = BufReader::new(socket);
+            server_write(&mut reader, "220 fake.test ESMTP\r\n").await;
+            assert_eq!(server_read_line(&mut reader).await, "EHLO example.com");
+            server_write(&mut reader, "250-fake.test\r\n250 AUTH LOGIN\r\n").await;
+            assert_eq!(server_read_line(&mut reader).await, "AUTH LOGIN");
+            server_write(&mut reader, "334 VXNlcm5hbWU6\r\n").await;
+            assert_eq!(
+                server_read_line(&mut reader).await,
+                "b3duZXJAZXhhbXBsZS5jb20="
+            );
+            server_write(&mut reader, "334 UGFzc3dvcmQ6\r\n").await;
+            assert_eq!(server_read_line(&mut reader).await, "c2VjcmV0");
+            server_write(&mut reader, "235 ok\r\n").await;
+            assert_eq!(
+                server_read_line(&mut reader).await,
+                "MAIL FROM:<owner@example.com>"
+            );
+            server_write(&mut reader, "250 ok\r\n").await;
+            assert_eq!(
+                server_read_line(&mut reader).await,
+                "RCPT TO:<receiver@example.com>"
+            );
+            server_write(&mut reader, "250 ok\r\n").await;
+            assert_eq!(server_read_line(&mut reader).await, "DATA");
+            server_write(&mut reader, "354 go\r\n").await;
+            let mut body = Vec::new();
+            loop {
+                let line = server_read_line(&mut reader).await;
+                if line == "." {
+                    break;
+                }
+                body.push(line);
+            }
+            assert_eq!(body, vec!["Subject: hi", "", "..leading", "second", "..double"]);
+            server_write(&mut reader, "250 queued\r\n").await;
+            assert_eq!(server_read_line(&mut reader).await, "QUIT");
+            server_write(&mut reader, "221 bye\r\n").await;
+        });
+
+        deliver(
+            "127.0.0.1",
+            port,
+            Security::None,
+            "owner@example.com",
+            "secret",
+            true,
+            "owner@example.com",
+            &["receiver@example.com".to_string()],
+            b"Subject: hi\r\n\r\n.leading\nsecond\r\n.double",
+        )
+        .await
+        .expect("deliver");
+        server.await.expect("server");
     }
 }

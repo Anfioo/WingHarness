@@ -26,6 +26,8 @@ mailparse = "0.16"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }
 log = "0.4"
+base64 = "0.22"
+url = "2"
 tauri-plugin-dialog = "2"
 # Account passwords live in the encrypted credential vault, never in the row.
 vault-core = { path = "../vault-core", features = ["test-support"] }

@@ -21,10 +21,10 @@ use sqlx::SqlitePool;
 use crate::error::{OneMailError, OneMailResult};
 
 /// The schema version this build writes.
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 /// Everything version 1 creates, in dependency order.
-const STATEMENTS: &[&str] = &[
+const STATEMENTS_V1: &[&str] = &[
     // The A0 placeholder table. Dropping it keeps a database opened by the
     // baseline build clean instead of leaving a stray table behind.
     "DROP TABLE IF EXISTS one_mail_smoke",
@@ -220,6 +220,18 @@ const STATEMENTS: &[&str] = &[
     )",
 ];
 
+/// Version 2: the per-account proxy switch. Existing accounts start with it on,
+/// matching the app-level default, so a database upgraded from version 1
+/// behaves like a fresh install.
+const STATEMENTS_V2: &[&str] = &[
+    "ALTER TABLE accounts ADD COLUMN proxy_enabled INTEGER NOT NULL DEFAULT 1
+        CHECK (proxy_enabled IN (0, 1))",
+];
+
+/// Every forward migration, in version order. A database at version N applies
+/// only the entries above N.
+const MIGRATIONS: &[(i64, &[&str])] = &[(1, STATEMENTS_V1), (2, STATEMENTS_V2)];
+
 /// Apply every forward migration this build knows about. Idempotent: a
 /// database already at [SCHEMA_VERSION] is left alone, and a newer one is not
 /// touched at all.
@@ -241,14 +253,23 @@ pub async fn migrate(pool: &SqlitePool) -> OneMailResult<()> {
         OneMailError::database("The mail database could not start a migration.")
     })?;
 
-    for &statement in STATEMENTS {
-        sqlx::query(statement)
-            .execute(&mut *transaction)
-            .await
-            .map_err(|error| {
-                log::warn!("one_mail_schema_statement_failed error={error}");
-                OneMailError::database(format!("The mail schema could not be created: {error}"))
-            })?;
+    for &(version, statements) in MIGRATIONS {
+        if version <= current {
+            continue;
+        }
+        for &statement in statements {
+            sqlx::query(statement)
+                .execute(&mut *transaction)
+                .await
+                .map_err(|error| {
+                    log::warn!(
+                        "one_mail_schema_statement_failed version={version} error={error}"
+                    );
+                    OneMailError::database(format!(
+                        "The mail schema could not be created: {error}"
+                    ))
+                })?;
+        }
     }
 
     // `PRAGMA user_version` takes a literal, never a bind parameter. The value
@@ -285,8 +306,58 @@ async fn read_version(pool: &SqlitePool) -> OneMailResult<i64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{migrate, read_version, SCHEMA_VERSION};
+    use super::{migrate, read_version, SCHEMA_VERSION, STATEMENTS_V1};
     use crate::store;
+    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+    use sqlx::SqlitePool;
+
+    async fn open_unmigrated(path: &std::path::Path) -> SqlitePool {
+        SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(
+                SqliteConnectOptions::new()
+                    .filename(path)
+                    .create_if_missing(true),
+            )
+            .await
+            .unwrap()
+    }
+
+    /// A database written by version 1 gains the `proxy_enabled` column, and
+    /// existing accounts default to using the proxy.
+    #[tokio::test]
+    async fn version_one_databases_gain_the_proxy_switch() {
+        let directory = tempfile::tempdir().unwrap();
+        let pool = open_unmigrated(&directory.path().join("onemail.db")).await;
+        for &statement in STATEMENTS_V1 {
+            sqlx::query(statement).execute(&pool).await.unwrap();
+        }
+        sqlx::query("PRAGMA user_version = 1")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO accounts (account_id, provider_key, email, normalized_email,
+               account_label, avatar_text, color_key, auth_type, imap_host, imap_port,
+               imap_security, password, created_at, updated_at)
+             VALUES (1, '163', 'a@163.com', 'a@163.com', 'a', 'A', 'blue', 'app_password',
+               'imap.163.com', 993, 'ssl_tls', 'secret', '2026-01-01T00:00:00+00:00',
+               '2026-01-01T00:00:00+00:00')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        migrate(&pool).await.unwrap();
+
+        assert_eq!(read_version(&pool).await.unwrap(), SCHEMA_VERSION);
+        let proxy_enabled: i64 =
+            sqlx::query_scalar("SELECT proxy_enabled FROM accounts WHERE account_id = 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(proxy_enabled, 1);
+    }
 
     #[tokio::test]
     async fn creates_every_table_and_records_the_version() {

@@ -68,7 +68,9 @@
       "hostRequired": "Укажите хост.",
       "portRange": "Порт должен быть от 1 до 65535.",
       "passwordRequired": "Введите пароль."
-    }
+    },
+    "proxyEnabled": "Использовать прокси",
+    "proxyEnabledHint": "Подключаться через прокси из Настройки → Прокси; выкл. — напрямую."
   },
   "folders": {
     "inbox": "Входящие",
@@ -263,7 +265,17 @@
     "notifyOnNewMail": "Уведомлять о новой почте",
     "dataDirHint": "Данные почты хранятся в {{path}}.",
     "vaultNotice": "Пароли почты хранятся в хранилище паролей.",
-    "saveFailed": "Не удалось сохранить настройки почты."
+    "saveFailed": "Не удалось сохранить настройки почты.",
+    "proxy": "Прокси",
+    "proxyHint": "Только для чтения; измените в «Настройки → Прокси».",
+    "proxyModeLabel": "Режим",
+    "proxyAddress": "Адрес",
+    "proxyBypass": "Список исключений",
+    "proxyBypassHint": "Хосты, обходящие прокси; экспортируются как NO_PROXY.",
+    "proxyModeNone": "Без прокси",
+    "proxyModeSystem": "Системный прокси",
+    "proxyModeCustom": "Пользовательский",
+    "proxyDirect": "Напрямую (без адреса прокси)"
   },
   "notifications": {
     "newMailTitle": "Новая почта",

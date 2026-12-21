@@ -68,7 +68,9 @@
       "hostRequired": "L'host è obbligatorio.",
       "portRange": "La porta deve essere compresa tra 1 e 65535.",
       "passwordRequired": "La password è obbligatoria."
-    }
+    },
+    "proxyEnabled": "Usa proxy",
+    "proxyEnabledHint": "Connetti tramite il proxy in Impostazioni → Proxy; spento connette direttamente."
   },
   "folders": {
     "inbox": "Posta in arrivo",
@@ -263,7 +265,17 @@
     "notifyOnNewMail": "Notifica nuova posta",
     "dataDirHint": "I dati della posta sono memorizzati in {{path}}.",
     "vaultNotice": "Le password della posta sono memorizzate nell'archivio delle credenziali.",
-    "saveFailed": "Impossibile salvare le impostazioni della posta."
+    "saveFailed": "Impossibile salvare le impostazioni della posta.",
+    "proxy": "Proxy",
+    "proxyHint": "Sola lettura; modificalo in Impostazioni → Proxy.",
+    "proxyModeLabel": "Modalità",
+    "proxyAddress": "Indirizzo",
+    "proxyBypass": "Elenco esclusioni",
+    "proxyBypassHint": "Host che ignorano il proxy; esportati come NO_PROXY.",
+    "proxyModeNone": "Nessun proxy",
+    "proxyModeSystem": "Proxy di sistema",
+    "proxyModeCustom": "Personalizzato",
+    "proxyDirect": "Diretta (nessun indirizzo proxy)"
   },
   "notifications": {
     "newMailTitle": "Nuova posta",

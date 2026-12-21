@@ -68,7 +68,9 @@
       "hostRequired": "L'hôte est requis.",
       "portRange": "Le port doit être compris entre 1 et 65535.",
       "passwordRequired": "Le mot de passe est requis."
-    }
+    },
+    "proxyEnabled": "Utiliser le proxy",
+    "proxyEnabledHint": "Se connecter via le proxy de Paramètres → Proxy ; désactivé, la connexion est directe."
   },
   "folders": {
     "inbox": "Boîte de réception",
@@ -263,7 +265,17 @@
     "notifyOnNewMail": "Notifier les nouveaux messages",
     "dataDirHint": "Les données de messagerie sont stockées dans {{path}}.",
     "vaultNotice": "Les mots de passe de messagerie sont stockés dans le coffre de mots de passe.",
-    "saveFailed": "Impossible d'enregistrer les paramètres de messagerie."
+    "saveFailed": "Impossible d'enregistrer les paramètres de messagerie.",
+    "proxy": "Proxy",
+    "proxyHint": "Lecture seule ; modifiez-le dans Paramètres → Proxy.",
+    "proxyModeLabel": "Mode",
+    "proxyAddress": "Adresse",
+    "proxyBypass": "Liste d'exclusion",
+    "proxyBypassHint": "Hôtes qui contournent le proxy ; exportés en NO_PROXY.",
+    "proxyModeNone": "Sans proxy",
+    "proxyModeSystem": "Proxy système",
+    "proxyModeCustom": "Personnalisé",
+    "proxyDirect": "Direct (aucune adresse de proxy)"
   },
   "notifications": {
     "newMailTitle": "Nouveau courrier",

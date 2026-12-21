@@ -88,9 +88,10 @@ to this document. The feature guide is
 | `src/provider.rs` | New static table derived from the upstream account form's provider list (19 services plus custom). 126 is a separate key because it has its own hosts. |
 | `src/account.rs` | Reworked from `src-tauri/src/commands/data/accounts/mod.rs`; sqlx queries, folder selection and redacted errors. |
 | `src/settings.rs` | Rewritten from the general part of `src-tauri/src/commands/data/settings.rs`; backend and AI settings dropped, bounds validated. |
-| `src/transport.rs` | Adapted from `src-tauri/src/mail/transport/mod.rs` and `folders.rs`; OAuth removed, connection and TLS timeouts added, a small modified-UTF-7 decoder replaces the upstream base64 dependency. |
+| `src/transport.rs` | Adapted from `src-tauri/src/mail/transport/mod.rs` and `folders.rs`; OAuth removed, connection and TLS timeouts added, connections opened through `proxy.rs`, a small modified-UTF-7 decoder replaces the upstream base64 dependency. |
+| `src/proxy.rs` | New: the app's Settings → Proxy choice for raw TCP mail connections (HTTP CONNECT, SOCKS5, `NO_PROXY` bypass). |
 | `src/imap.rs` | Adapted from `src-tauri/src/mail/sync/imap.rs`; UID selection and batching kept, sqlx persistence and the event/error model rewritten. |
-| `src/smtp.rs` | Adapted from `src-tauri/src/mail/smtp.rs`; lettre 0.11 API, this crate's errors, `APPEND` via the formatted message. |
+| `src/smtp.rs` | Adapted from `src-tauri/src/mail/smtp.rs`; lettre 0.11 builds and formats the message, this crate speaks SMTP itself over `proxy.rs`, its own errors, `APPEND` via the formatted message. |
 | `src/mime.rs` | Adapted from `src-tauri/src/mail/body/{mod,participants,format}.rs`; metadata-only attachments, a header-only entry point for sync, and this crate's types. |
 | `src/sync.rs` | Adapted from `src-tauri/src/mail/sync/mod.rs`; Gmail / Graph branches removed, the lock and progress events rewritten, cancellation added. |
 | `src/conversation.rs` | Reworked from `src-tauri/src/commands/data/conversations.rs`; sqlx, participant-set keys, reference grouping and the truncation flag. |

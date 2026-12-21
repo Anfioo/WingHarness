@@ -86,6 +86,8 @@ export interface AccountSummary {
   smtpAuthType: AuthKind | null;
   smtpEnabled: boolean;
   syncEnabled: boolean;
+  /** Whether this account goes through the app proxy (Settings → Proxy). */
+  proxyEnabled: boolean;
   status: AccountStatus;
   lastSyncAt: string | null;
   lastError: string | null;
@@ -110,6 +112,7 @@ export interface AccountInput {
   smtpAuthType: AuthKind | null;
   password: string;
   syncEnabled: boolean;
+  proxyEnabled: boolean;
 }
 
 export interface AccountUpdateInput {
@@ -127,6 +130,7 @@ export interface AccountUpdateInput {
   /** `null` keeps the stored password unchanged. */
   password: string | null;
   syncEnabled: boolean | null;
+  proxyEnabled: boolean | null;
 }
 
 export interface AccountTestInput {
@@ -144,6 +148,7 @@ export interface AccountTestInput {
   smtpSecurity: Security | null;
   smtpAuthType: AuthKind | null;
   password: string;
+  proxyEnabled: boolean;
 }
 
 export interface ConnectionTestResult {
@@ -161,6 +166,7 @@ export interface FolderDiscoveryInput {
   imapPort: number;
   imapSecurity: Security;
   password: string;
+  proxyEnabled: boolean;
 }
 
 export interface FolderCandidate {

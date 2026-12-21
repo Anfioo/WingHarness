@@ -45,7 +45,7 @@ const ACCOUNT_SELECT_BY: &str = "
 SELECT a.account_id, a.provider_key, a.email, a.display_name, a.account_label,
        a.avatar_text, a.color_key, a.auth_type, a.imap_host, a.imap_port, a.imap_security,
        a.smtp_host, a.smtp_port, a.smtp_security, a.smtp_auth_type, a.smtp_enabled,
-       a.sync_enabled, a.status, a.last_sync_at, a.last_error,
+       a.sync_enabled, a.proxy_enabled, a.status, a.last_sync_at, a.last_error,
        (SELECT COUNT(*) FROM messages m
          WHERE m.account_id = a.account_id AND m.is_draft = 0) AS total_count,
        (SELECT COUNT(*) FROM messages m
@@ -126,9 +126,9 @@ pub async fn create(pool: &SqlitePool, input: AccountInput) -> OneMailResult<Acc
            provider_key, email, normalized_email, display_name, account_label, avatar_text,
            color_key, auth_type, imap_host, imap_port, imap_security,
            smtp_host, smtp_port, smtp_security, smtp_auth_type, smtp_enabled,
-           password, sync_enabled, status, sort_order, created_at, updated_at
+           password, sync_enabled, proxy_enabled, status, sort_order, created_at, updated_at
          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, '', ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-                   ?16, ?17, 'active', ?18, ?19, ?19)",
+                   ?16, ?17, ?18, 'active', ?19, ?20, ?20)",
     )
     .bind(&provider_key)
     .bind(&email)
@@ -149,6 +149,7 @@ pub async fn create(pool: &SqlitePool, input: AccountInput) -> OneMailResult<Acc
     // exists; the column only ever holds the empty string.
     .bind("")
     .bind(input.sync_enabled)
+    .bind(input.proxy_enabled)
     .bind(sort_order)
     .bind(&now)
     .execute(&mut *transaction)
@@ -192,6 +193,7 @@ pub async fn create(pool: &SqlitePool, input: AccountInput) -> OneMailResult<Acc
             imap_port: input.imap_port,
             imap_security: input.imap_security,
             password: password.to_string(),
+            proxy_enabled: input.proxy_enabled,
         };
         discover_and_store(pool, account_id, &discovery).await?;
     }
@@ -244,6 +246,7 @@ pub async fn update(pool: &SqlitePool, input: AccountUpdateInput) -> OneMailResu
     validate_smtp(smtp_enabled, smtp_host.as_deref(), smtp_port, smtp_security)?;
 
     let sync_enabled = input.sync_enabled.unwrap_or(current.sync_enabled);
+    let proxy_enabled = input.proxy_enabled.unwrap_or(current.proxy_enabled);
     let password = match input.password.as_deref() {
         Some(value) => Some(Zeroizing::new(required_text(
             value,
@@ -264,7 +267,7 @@ pub async fn update(pool: &SqlitePool, input: AccountUpdateInput) -> OneMailResu
            display_name = ?2, account_label = ?3, avatar_text = ?4,
            imap_host = ?5, imap_port = ?6, imap_security = ?7,
            smtp_host = ?8, smtp_port = ?9, smtp_security = ?10, smtp_auth_type = ?11,
-           smtp_enabled = ?12, sync_enabled = ?13, updated_at = ?14
+           smtp_enabled = ?12, sync_enabled = ?13, proxy_enabled = ?14, updated_at = ?15
          WHERE account_id = ?1",
     )
     .bind(input.account_id)
@@ -280,6 +283,7 @@ pub async fn update(pool: &SqlitePool, input: AccountUpdateInput) -> OneMailResu
     .bind(smtp_auth_type.map(auth_kind_str))
     .bind(smtp_enabled)
     .bind(sync_enabled)
+    .bind(proxy_enabled)
     .bind(&now)
     .execute(&mut *transaction)
     .await
@@ -640,12 +644,14 @@ struct StoredAccount {
     smtp_auth_type: Option<AuthKind>,
     smtp_enabled: bool,
     sync_enabled: bool,
+    proxy_enabled: bool,
 }
 
 async fn load_account(pool: &SqlitePool, account_id: i64) -> OneMailResult<Option<StoredAccount>> {
     let row = sqlx::query(
         "SELECT email, display_name, account_label, imap_host, imap_port, imap_security,
-                smtp_host, smtp_port, smtp_security, smtp_auth_type, smtp_enabled, sync_enabled
+                smtp_host, smtp_port, smtp_security, smtp_auth_type, smtp_enabled, sync_enabled,
+                proxy_enabled
          FROM accounts WHERE account_id = ?1",
     )
     .bind(account_id)
@@ -676,6 +682,7 @@ async fn load_account(pool: &SqlitePool, account_id: i64) -> OneMailResult<Optio
         },
         smtp_enabled: column_bool(&row, "smtp_enabled")?,
         sync_enabled: column_bool(&row, "sync_enabled")?,
+        proxy_enabled: column_bool(&row, "proxy_enabled")?,
     }))
 }
 
@@ -724,6 +731,7 @@ fn map_account_summary(row: &SqliteRow) -> OneMailResult<AccountSummary> {
         },
         smtp_enabled: column_bool(row, "smtp_enabled")?,
         sync_enabled: column_bool(row, "sync_enabled")?,
+        proxy_enabled: column_bool(row, "proxy_enabled")?,
         status: parse_account_status(&column_text(row, "status")?)?,
         last_sync_at: column_optional_text(row, "last_sync_at")?,
         last_error: column_optional_text(row, "last_error")?,
@@ -1051,6 +1059,7 @@ mod tests {
             smtp_auth_type: Some(AuthKind::AppPassword),
             password: "authorization-code".to_string(),
             sync_enabled: true,
+            proxy_enabled: true,
         }
     }
 
@@ -1069,6 +1078,7 @@ mod tests {
             smtp_auth_type: None,
             password: None,
             sync_enabled: None,
+            proxy_enabled: None,
         }
     }
 
@@ -1321,6 +1331,28 @@ mod tests {
                     vault_secrets::read(created.account_id).unwrap().is_none(),
                     "the vault entry went with the account"
                 );
+            })
+        });
+    }
+
+    #[test]
+    fn stores_and_updates_the_proxy_switch() {
+        with_vault("proxy-switch", || {
+            block_on(async {
+                let (_directory, pool) = test_pool().await;
+                let mut direct = input("ann@163.com");
+                direct.proxy_enabled = false;
+                let created = create(&pool, direct).await.unwrap();
+                assert!(!created.proxy_enabled);
+
+                let mut patch = update_input(created.account_id);
+                patch.proxy_enabled = Some(true);
+                let updated = update(&pool, patch).await.unwrap();
+                assert!(updated.proxy_enabled);
+
+                // Omitting the field keeps the stored value.
+                let kept = update(&pool, update_input(created.account_id)).await.unwrap();
+                assert!(kept.proxy_enabled);
             })
         });
     }

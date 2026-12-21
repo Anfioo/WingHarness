@@ -68,7 +68,9 @@
       "hostRequired": "The host is required.",
       "portRange": "The port must be between 1 and 65535.",
       "passwordRequired": "The password is required."
-    }
+    },
+    "proxyEnabled": "Use proxy",
+    "proxyEnabledHint": "Connect through the proxy in Settings → Proxy; off connects directly."
   },
   "folders": {
     "inbox": "Inbox",
@@ -263,7 +265,17 @@
     "notifyOnNewMail": "Notify about new mail",
     "dataDirHint": "Mail data is stored in {{path}}.",
     "vaultNotice": "Mail passwords are stored in the password vault.",
-    "saveFailed": "Could not save the mail settings."
+    "saveFailed": "Could not save the mail settings.",
+    "proxy": "Proxy",
+    "proxyHint": "Read-only; change it in Settings → Proxy.",
+    "proxyModeLabel": "Mode",
+    "proxyAddress": "Address",
+    "proxyBypass": "Bypass list",
+    "proxyBypassHint": "Hosts that skip the proxy; exported as NO_PROXY.",
+    "proxyModeNone": "No proxy",
+    "proxyModeSystem": "System proxy",
+    "proxyModeCustom": "Custom",
+    "proxyDirect": "Direct (no proxy address)"
   },
   "notifications": {
     "newMailTitle": "New mail",

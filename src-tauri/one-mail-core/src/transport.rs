@@ -17,7 +17,6 @@ use async_imap::{Client, Session};
 use futures_util::TryStreamExt;
 use sqlx::Row;
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::net::TcpStream;
 use zeroize::Zeroizing;
 
 use crate::error::{OneMailError, OneMailResult};
@@ -25,6 +24,7 @@ use crate::models::{
     AccountTestInput, AuthKind, ConnectionTestResult, FolderCandidate, FolderDiscoveryInput,
     FolderRole, Security,
 };
+use crate::proxy::{self, MailConnection};
 use crate::state::OneMailState;
 use crate::vault_secrets;
 
@@ -36,13 +36,9 @@ pub(crate) const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
 const IMAP_CLIENT_NAME: &str = "WingHarness";
 const IMAP_CLIENT_VENDOR: &str = "WingHarness";
 
-/// Either a raw TCP stream or a TLS one; `async-imap` needs a single concrete
-/// type, so both go behind one boxed trait object.
-pub(crate) trait ImapStream: AsyncRead + AsyncWrite + Unpin + Send + fmt::Debug {}
-
-impl<T> ImapStream for T where T: AsyncRead + AsyncWrite + Unpin + Send + fmt::Debug {}
-
-pub(crate) type ImapSession = Session<Box<dyn ImapStream>>;
+/// Either a direct socket, a proxy tunnel or a TLS one; `async-imap` needs a
+/// single concrete type, so all of them sit behind `MailConnection`.
+pub(crate) type ImapSession = Session<MailConnection>;
 
 /// Where to connect, and as whom. Deliberately without the password.
 #[derive(Clone, Debug)]
@@ -51,6 +47,8 @@ pub struct ImapConnectionConfig {
     pub host: String,
     pub port: u16,
     pub security: Security,
+    /// Whether the account asked to go through the app proxy.
+    pub proxy_enabled: bool,
 }
 
 impl ImapConnectionConfig {
@@ -82,6 +80,7 @@ pub struct MailAccount {
     pub smtp_enabled: bool,
     pub password: Zeroizing<String>,
     pub sync_enabled: bool,
+    pub proxy_enabled: bool,
 }
 
 impl std::fmt::Debug for MailAccount {
@@ -110,6 +109,7 @@ impl MailAccount {
             host: self.imap_host.clone(),
             port: self.imap_port,
             security: self.imap_security,
+            proxy_enabled: self.proxy_enabled,
         }
     }
 }
@@ -174,7 +174,7 @@ pub(crate) async fn load_account(
     let row = sqlx::query(
         "SELECT account_id, provider_key, email, display_name, account_label, auth_type,
                 imap_host, imap_port, imap_security, smtp_host, smtp_port, smtp_security,
-                smtp_auth_type, smtp_enabled, sync_enabled
+                smtp_auth_type, smtp_enabled, sync_enabled, proxy_enabled
          FROM accounts WHERE account_id = ?1",
     )
     .bind(account_id)
@@ -220,6 +220,7 @@ pub(crate) async fn load_account(
         smtp_enabled: row.try_get::<i64, _>("smtp_enabled").unwrap_or(0) != 0,
         password,
         sync_enabled: row.try_get::<i64, _>("sync_enabled").unwrap_or(0) != 0,
+        proxy_enabled: row.try_get::<i64, _>("proxy_enabled").unwrap_or(1) != 0,
     })
 }
 
@@ -247,9 +248,7 @@ pub(crate) async fn connect_authenticated(
 }
 
 /// `Client::new` only parses the greeting; the caller still has to log in.
-async fn connect_client(
-    config: &ImapConnectionConfig,
-) -> OneMailResult<Client<Box<dyn ImapStream>>> {
+async fn connect_client(config: &ImapConnectionConfig) -> OneMailResult<Client<MailConnection>> {
     if config.port == 0 {
         return Err(OneMailError::invalid_input(
             "port",
@@ -262,32 +261,25 @@ async fn connect_client(
             "The IMAP host must not be empty.",
         ));
     }
-    let tcp = tokio::time::timeout(
+    // The socket open and the proxy tunnel (when one is configured) share the
+    // same 30 s budget.
+    let stream = tokio::time::timeout(
         CONNECT_TIMEOUT,
-        TcpStream::connect((config.host.as_str(), config.port)),
+        proxy::connect("IMAP", &config.host, config.port, config.proxy_enabled),
     )
     .await
     .map_err(|_| {
         OneMailError::network(format!("Connecting to IMAP {} timed out.", config.target()))
-    })?
-    .map_err(|error| {
-        OneMailError::network(format!(
-            "Could not connect to IMAP {}: {error}",
-            config.target()
-        ))
-    })?;
-    // Fail fast on a silent socket instead of letting the greeting hang.
-    let _ = tcp.set_nodelay(true);
+    })??;
 
     match config.security {
         Security::None => {
-            let stream: Box<dyn ImapStream> = Box::new(tcp);
             let mut client = Client::new(stream);
             read_greeting(&mut client, config).await?;
             Ok(client)
         }
         Security::Starttls => {
-            let mut client = Client::new(tcp);
+            let mut client = Client::new(stream);
             read_greeting(&mut client, config).await?;
             tokio::time::timeout(
                 COMMAND_TIMEOUT,
@@ -303,7 +295,7 @@ async fn connect_client(
             Ok(Client::new(stream))
         }
         Security::SslTls => {
-            let stream = tls_connect(config, tcp).await?;
+            let stream = tls_connect(config, stream).await?;
             let mut client = Client::new(stream);
             read_greeting(&mut client, config).await?;
             Ok(client)
@@ -311,31 +303,28 @@ async fn connect_client(
     }
 }
 
-async fn tls_connect(
-    config: &ImapConnectionConfig,
-    stream: TcpStream,
-) -> OneMailResult<Box<dyn ImapStream>> {
+async fn tls_connect<S>(config: &ImapConnectionConfig, stream: S) -> OneMailResult<MailConnection>
+where
+    S: AsyncRead + AsyncWrite + Unpin + fmt::Debug + Send + 'static,
+{
     let connector = async_native_tls::TlsConnector::new();
     // The handshake counts towards the 30 s connect budget: a server that
     // accepts the socket and then stalls would otherwise hang the sync.
-    let stream = tokio::time::timeout(
-        CONNECT_TIMEOUT,
-        connector.connect(&config.host, stream),
-    )
-    .await
-    .map_err(|_| {
-        OneMailError::network(format!(
-            "The TLS handshake with IMAP {} timed out after {}s.",
-            config.target(),
-            CONNECT_TIMEOUT.as_secs()
-        ))
-    })?
-    .map_err(|error| {
-        OneMailError::tls(format!(
-            "TLS handshake with IMAP {} failed: {error}",
-            config.target()
-        ))
-    })?;
+    let stream = tokio::time::timeout(CONNECT_TIMEOUT, connector.connect(&config.host, stream))
+        .await
+        .map_err(|_| {
+            OneMailError::network(format!(
+                "The TLS handshake with IMAP {} timed out after {}s.",
+                config.target(),
+                CONNECT_TIMEOUT.as_secs()
+            ))
+        })?
+        .map_err(|error| {
+            OneMailError::tls(format!(
+                "TLS handshake with IMAP {} failed: {error}",
+                config.target()
+            ))
+        })?;
     Ok(Box::new(stream))
 }
 
@@ -481,6 +470,7 @@ pub async fn test_connection(input: &AccountTestInput) -> OneMailResult<Connecti
         host: input.imap_host.trim().to_string(),
         port: input.imap_port,
         security: input.imap_security,
+        proxy_enabled: input.proxy_enabled,
     };
     let mut result = ConnectionTestResult {
         imap_ok: false,
@@ -525,18 +515,21 @@ async fn test_smtp(input: &AccountTestInput) -> (bool, Option<String>) {
     let port = input
         .smtp_port
         .unwrap_or(crate::smtp::default_port(security));
-    let transport =
-        match crate::smtp::build_transport(host, port, security, &input.email, &input.password) {
-            Ok(transport) => transport,
-            Err(error) => return (false, Some(error.message)),
-        };
-    match tokio::time::timeout(crate::smtp::SMTP_TIMEOUT, transport.test_connection()).await {
-        Ok(Ok(true)) => (true, None),
-        Ok(Ok(false)) => (
-            false,
-            Some(format!("The SMTP server at {host}:{port} rejected NOOP.")),
+    match tokio::time::timeout(
+        crate::smtp::SMTP_TIMEOUT,
+        crate::smtp::test_connection(
+            host,
+            port,
+            security,
+            &input.email,
+            &input.password,
+            input.proxy_enabled,
         ),
-        Ok(Err(error)) => (false, Some(crate::smtp::describe_error(host, port, &error))),
+    )
+    .await
+    {
+        Ok(Ok(())) => (true, None),
+        Ok(Err(error)) => (false, Some(error.message)),
         Err(_) => (
             false,
             Some(format!(
@@ -559,6 +552,7 @@ pub async fn discover_folders(input: &FolderDiscoveryInput) -> OneMailResult<Vec
         host: input.imap_host.trim().to_string(),
         port: input.imap_port,
         security: input.imap_security,
+        proxy_enabled: input.proxy_enabled,
     };
     let mut session = connect_authenticated(&config, &input.password).await?;
     let outcome = list_folders(&config, &mut session).await;
@@ -965,6 +959,7 @@ mod tests {
             imap_port: port,
             imap_security: Security::SslTls,
             password,
+            proxy_enabled: false,
         })
         .await
         .expect("folder discovery");
