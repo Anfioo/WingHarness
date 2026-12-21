@@ -10,7 +10,7 @@
       "description": "OpenAI Codex CLI"
     },
     "gemini": {
-      "description": "Google Gemini AI coding CLI"
+      "description": "CLI для программирования с ИИ Google Gemini"
     },
     "grokbuild": {
       "description": "xAI Grok Build CLI"
@@ -28,10 +28,10 @@
       "description": "Pi AI CLI"
     },
     "mcode": {
-      "description": "MiniMax AI coding CLI"
+      "description": "CLI для программирования с ИИ MiniMax"
     },
     "kimi": {
-      "description": "Moonshot Kimi coding CLI"
+      "description": "CLI для программирования Moonshot Kimi"
     },
     "dsh": {
       "description": "DeepSeek Harness CLI"
@@ -214,7 +214,7 @@
     "notesPlaceholder": "напр. Рабочая учётная запись",
     "websitePlaceholder": "https://example.com (необязательно)",
     "rawConfig": "Исходная конфигурация (JSON)",
-    "wireApi": "Wire API",
+    "wireApi": "Протокол API",
     "wireApiHint": "Протокол, который Codex использует при обращении к этому эндпоинту.",
     "reasoningEffort": "Усилие рассуждения",
     "reasoningEffortHint": "Оставьте «По умолчанию», чтобы использовать встроенное значение Codex.",

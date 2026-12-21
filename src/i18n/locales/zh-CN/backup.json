@@ -312,7 +312,7 @@
         "detail": "按设计不包含。请使用 CLI 自带的导出。"
       },
       "mcphubTokens": {
-        "title": "MCP Hub token",
+        "title": "MCP Hub 令牌",
         "detail": "永不进包。请重新授权已连接的服务。"
       },
       "logs": {

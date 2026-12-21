@@ -42,7 +42,7 @@
   "accountForm": {
     "provider": "Провайдер",
     "custom": "Свой IMAP",
-    "email": "Email",
+    "email": "Эл. почта",
     "displayName": "Отображаемое имя",
     "accountLabel": "Метка аккаунта",
     "password": "Пароль или пароль приложения",

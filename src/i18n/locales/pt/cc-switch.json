@@ -214,7 +214,7 @@
     "notesPlaceholder": "ex.: Conta de trabalho",
     "websitePlaceholder": "https://example.com (opcional)",
     "rawConfig": "Configuração bruta (JSON)",
-    "wireApi": "Wire API",
+    "wireApi": "API de transporte",
     "wireApiHint": "Protocolo que o Codex usa ao falar com este endpoint.",
     "reasoningEffort": "Esforço de raciocínio",
     "reasoningEffortHint": "Deixe em Padrão para usar o esforço integrado do Codex.",

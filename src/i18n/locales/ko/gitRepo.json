@@ -1597,7 +1597,7 @@
       "languageZh": "중국어",
       "languageEn": "영어",
       "presets": {
-        "conventional": "Conventional commits",
+        "conventional": "컨벤셔널 커밋",
         "conventionalDesc": "type(scope): summary — feat, fix, refactor…",
         "plain": "일반 요약",
         "plainDesc": "명령형 한 줄, 유형 접두사 없음",

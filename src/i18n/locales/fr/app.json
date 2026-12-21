@@ -1961,7 +1961,7 @@
       "swap": "Swap",
       "diskIo": "E/S disque",
       "iowait": "Attente E/S",
-      "steal": "Steal",
+      "steal": "Vol",
       "inodeUsage": "Utilisation des inodes",
       "download": "Desc.",
       "upload": "Envoi",

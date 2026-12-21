@@ -1212,16 +1212,16 @@
   "remote": {
     "actions": {
       "labels": {
-        "fetch": "Fetch",
-        "pull": "Pull",
-        "push": "Push",
-        "pullMerge": "Pull (merge)",
-        "pullRebase": "Pull (rebase)",
-        "pullFromRemote": "Pull из {{remote}}",
+        "fetch": "Получить",
+        "pull": "Забрать",
+        "push": "Отправить",
+        "pullMerge": "Забрать (слияние)",
+        "pullRebase": "Забрать (rebase)",
+        "pullFromRemote": "Забрать из {{remote}}",
         "pushForce": "Принудительный push",
         "pushWithTags": "Push с тегами",
-        "pushToRemote": "Push в {{remote}}",
-        "fetchTags": "Fetch тегов"
+        "pushToRemote": "Отправить в {{remote}}",
+        "fetchTags": "Получить теги"
       },
       "complete": "{{label}} выполнено",
       "failed": "{{label}} не удалось: {{error}}",
@@ -1252,7 +1252,7 @@
       "forcePush": "Принудительный push",
       "pushWithTags": "Push с тегами",
       "pushTo": "Push в",
-      "fetchTags": "Fetch тегов",
+      "fetchTags": "Получить теги",
       "editRemote": "Редактировать удалённый репозиторий",
       "editRemoteHint": "Изменить имя и URL этого удалённого репозитория."
     },
@@ -1357,7 +1357,7 @@
         "titleGlobal": "Глобальная личность",
         "description": "Имя и адрес электронной почты, прикреплённые к вашим коммитам.",
         "name": "Имя",
-        "placeholderName": "Jane Doe",
+        "placeholderName": "Иван Иванов",
         "email": "Эл. почта",
         "placeholderEmail": "jane@example.com",
         "noteRepo": "Применяется только к этому репозиторию.",
@@ -1840,9 +1840,9 @@
     "item": {
       "fileHistory": "История файла…",
       "blame": "Blame…",
-      "pull": "Pull",
+      "pull": "Забрать",
       "pullRebase": "Pull с rebase",
-      "push": "Push",
+      "push": "Отправить",
       "pullFrom": "Pull из {{name}}",
       "pushTo": "Push в {{name}}",
       "openRemoteInBrowser": "Открыть {{name}} в браузере",
@@ -1872,10 +1872,10 @@
       "openInEditor": "Открыть репозиторий в {{editor}}"
     },
     "action": {
-      "pull": "Pull",
-      "pullRebase": "Pull (rebase)",
-      "push": "Push",
-      "fetch": "Fetch",
+      "pull": "Забрать",
+      "pullRebase": "Забрать (rebase)",
+      "push": "Отправить",
+      "fetch": "Получить",
       "popStash": "Достать stash",
       "checkout": "Переключиться на {{name}}"
     },
