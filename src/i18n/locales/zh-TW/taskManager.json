@@ -666,7 +666,7 @@
     },
     "cpuDetail": "{{cores}} 個核心 · {{threads}} 個執行緒",
     "slots": "{{total}} 個插槽中的 {{used}} 個",
-    "vram": "{{size}} GB VRAM",
+    "vram": "{{size}} GB 顯示記憶體",
     "sharedMemory": "共用記憶體"
   },
   "details": {

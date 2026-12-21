@@ -68,7 +68,9 @@
       "hostRequired": "必須填寫主機。",
       "portRange": "連接埠必須介於 1 與 65535 之間。",
       "passwordRequired": "必須填寫密碼。"
-    }
+    },
+    "proxyEnabled": "使用代理",
+    "proxyEnabledHint": "透過 設定 → 代理 中設定的代理連線；關閉則直連。"
   },
   "folders": {
     "inbox": "收件匣",
@@ -81,7 +83,7 @@
   },
   "providers": {
     "gmail": "Gmail",
-    "yahoo": "Yahoo Mail",
+    "yahoo": "Yahoo 郵件",
     "outlook": "Outlook",
     "netease": "網易郵箱",
     "qq": "QQ 郵件",
@@ -263,7 +265,17 @@
     "notifyOnNewMail": "新郵件通知",
     "dataDirHint": "郵件資料儲存於 {{path}}。",
     "vaultNotice": "郵件密碼儲存於密碼保險庫。",
-    "saveFailed": "無法儲存郵件設定。"
+    "saveFailed": "無法儲存郵件設定。",
+    "proxy": "代理",
+    "proxyHint": "唯讀；請在設定 → 代理中變更。",
+    "proxyModeLabel": "模式",
+    "proxyAddress": "位址",
+    "proxyBypass": "略過清單",
+    "proxyBypassHint": "不經過代理的主機；會匯出為 NO_PROXY。",
+    "proxyModeNone": "不使用代理",
+    "proxyModeSystem": "系統代理",
+    "proxyModeCustom": "自訂",
+    "proxyDirect": "直接連線（無代理位址）"
   },
   "notifications": {
     "newMailTitle": "新郵件",

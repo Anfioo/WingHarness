@@ -68,7 +68,9 @@
       "hostRequired": "호스트가 필요합니다.",
       "portRange": "포트는 1에서 65535 사이여야 합니다.",
       "passwordRequired": "비밀번호가 필요합니다."
-    }
+    },
+    "proxyEnabled": "프록시 사용",
+    "proxyEnabledHint": "설정 → 프록시 의 프록시로 연결합니다. 끄면 직접 연결합니다."
   },
   "folders": {
     "inbox": "받은 편지함",
@@ -263,7 +265,17 @@
     "notifyOnNewMail": "새 메일 알림",
     "dataDirHint": "메일 데이터는 {{path}}에 저장됩니다.",
     "vaultNotice": "메일 비밀번호는 비밀번호 보관함에 저장됩니다.",
-    "saveFailed": "메일 설정을 저장할 수 없습니다."
+    "saveFailed": "메일 설정을 저장할 수 없습니다.",
+    "proxy": "프록시",
+    "proxyHint": "읽기 전용, 설정 → 프록시에서 변경하세요.",
+    "proxyModeLabel": "모드",
+    "proxyAddress": "주소",
+    "proxyBypass": "바이패스 목록",
+    "proxyBypassHint": "프록시를 건너뛸 호스트이며 NO_PROXY로 내보내집니다.",
+    "proxyModeNone": "프록시 없음",
+    "proxyModeSystem": "시스템 프록시",
+    "proxyModeCustom": "사용자 지정",
+    "proxyDirect": "직접 (프록시 주소 없음)"
   },
   "notifications": {
     "newMailTitle": "새 메일",

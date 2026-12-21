@@ -43,7 +43,7 @@ wrapped by `src/commands/services/one-mail/`.
 └── settings.json     refresh interval, body display, remote images, notifications
 ```
 
-`onemail.db` is SQLite in WAL mode with foreign keys on and `user_version = 1`.
+`onemail.db` is SQLite in WAL mode with foreign keys on and `user_version = 2`.
 Migration is forward only: a database written by a newer build is left
 untouched rather than downgraded. Deleting an account is one `DELETE`; the
 folders, messages, addresses, bodies, attachments and outbox rows cascade, and
@@ -55,6 +55,30 @@ out-of-range document is renamed to `settings.json.bak-<unix seconds>` and
 replaced with the defaults.
 
 Nothing is kept in `localStorage`.
+
+## Network and proxy
+
+IMAP and SMTP are raw TCP protocols, so they never read the `HTTP_PROXY`
+variables the root crate exports for the HTTP clients. Instead the root crate
+installs a resolver (`one_mail_core::proxy::install`) that reports the same
+**Settings → Proxy** choice the rest of the app uses, re-read for every
+connection so a saved change or a system-proxy toggle applies without a
+restart: `none` connects directly, `custom` uses the configured address, and
+`system` uses the Windows proxy (which the built-in Clash page writes when its
+system-proxy switch is on). HTTP and HTTPS proxies are reached with `CONNECT`
+(the HTTPS one over TLS), SOCKS5 with no-auth or username/password (RFC 1929),
+and a bare `host:port` is read as an HTTP proxy. The exported `NO_PROXY` bypass
+list is honoured, so loopback and any excluded host stay direct. Connection
+tests, folder discovery, sync and sending all share the same tunnel; proxy
+failures are reported as network, TLS or auth errors naming the proxy
+`host:port`, never its credentials.
+
+Whether a single account uses the proxy is its own switch (`proxy_enabled`,
+on by default and set in the account form as **Use proxy**): off means that
+account's IMAP and SMTP connections go direct even while the app proxy is
+configured. The **Mail** partition of the Settings window shows the resolved
+proxy read-only — mode, address and bypass list — the same way the download
+settings do.
 
 ## Accounts and providers
 
@@ -251,7 +275,7 @@ of a refresh; the page shows the notification only when it is visible and
 | `lib.rs`, `error.rs`, `models.rs` | exports, `OneMailError { code, message, detail? }`, every DTO |
 | `paths.rs`, `store.rs`, `schema.rs` | data directory, SQLite pool, DDL and `user_version` migration |
 | `provider.rs`, `account.rs`, `settings.rs` | provider table, account CRUD / folder selection / connection test, `settings.json` |
-| `transport.rs`, `imap.rs`, `smtp.rs`, `mime.rs` | IMAP connect / fetch, UID selection and sync, lettre send, mailparse |
+| `proxy.rs`, `transport.rs`, `imap.rs`, `smtp.rs`, `mime.rs` | proxied connections (direct, HTTP CONNECT, SOCKS5), IMAP connect / fetch, UID selection and sync, SMTP client and message assembly, mailparse |
 | `sync.rs`, `conversation.rs`, `search.rs`, `message.rs`, `compose.rs` | orchestration and events, grouping, FTS5, body loading, drafts / outbox |
 | `commands.rs`, `state.rs` | the 32 Tauri commands, the pool and sync state, event emission |
 

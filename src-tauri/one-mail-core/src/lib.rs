@@ -22,6 +22,7 @@ pub mod migrate;
 pub mod models;
 pub mod paths;
 pub mod provider;
+pub mod proxy;
 pub mod schema;
 pub mod search;
 pub mod settings;

@@ -1961,7 +1961,7 @@
       "swap": "Swap",
       "diskIo": "I/O disco",
       "iowait": "Attesa I/O",
-      "steal": "Steal",
+      "steal": "Rubato",
       "inodeUsage": "Utilizzo inode",
       "download": "Down",
       "upload": "Up",

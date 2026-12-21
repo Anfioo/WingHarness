@@ -312,7 +312,7 @@
         "detail": "依設計不包含。請使用 CLI 本身的匯出功能。"
       },
       "mcphubTokens": {
-        "title": "MCP Hub token",
+        "title": "MCP Hub 權杖",
         "detail": "永遠不會打包。請重新授權已連線的服務。"
       },
       "logs": {

@@ -38,7 +38,7 @@ crate；页面只调用 `src/commands/services/one-mail/` 包装的 32 条 `one_
 └── settings.json     刷新间隔、正文显示、远程图片、通知
 ```
 
-`onemail.db` 是 WAL 模式、开启外键、`user_version = 1` 的 SQLite。迁移只向前：
+`onemail.db` 是 WAL 模式、开启外键、`user_version = 2` 的 SQLite。迁移只向前：
 更新版本写出的数据库会被原样保留，不会被降级。删除账号只需一条 `DELETE`，
 文件夹、邮件、地址、正文、附件与发件箱随之级联；FTS5 行单独删除，因为 SQLite
 虚拟表不能带外键。
@@ -47,6 +47,24 @@ crate；页面只调用 `src/commands/services/one-mail/` 包装的 32 条 `one_
 为 `settings.json.bak-<Unix 秒>`，然后回落到默认值。
 
 任何内容都不写入 `localStorage`。
+
+## 网络与代理
+
+IMAP 与 SMTP 是裸 TCP 协议，不会读取根 crate 为 HTTP 客户端导出的 `HTTP_PROXY`
+环境变量。根 crate 改为安装一个解析器（`one_mail_core::proxy::install`），
+报告与其余模块相同的**设置 → 代理**选择，并在每次连接时重新读取，因此保存的设置
+或系统代理开关无需重启即可生效：`none` 直连，`custom` 使用填写的地址，`system`
+使用 Windows 系统代理（内置 Clash 页面打开系统代理开关时写的就是它）。HTTP 与
+HTTPS 代理使用 `CONNECT`（HTTPS 代理先与代理建立 TLS），SOCKS5 支持无认证或
+用户名/密码（RFC 1929），裸 `host:port` 按 HTTP 代理解析。导出的 `NO_PROXY`
+绕过列表同样生效，回环地址和被排除的主机保持直连。测试连接、发现文件夹、同步与
+发信共用同一条隧道；代理失败按网络、TLS 或认证错误上报，只写代理的 `host:port`，
+从不包含凭据。
+
+单个账号是否走代理由账号自己的开关决定（`proxy_enabled`，默认开启，即账号表单里的
+**使用代理**）：关闭后，即使应用配置了代理，该账号的 IMAP 与 SMTP 仍走直连。设置
+窗口的**邮件**分区与下载设置一样，以只读方式展示当前解析出的代理——模式、地址与
+直连列表。
 
 ## 账号与服务商
 
@@ -200,7 +218,7 @@ crate 另外提供 `one_mail_messages_search`（`MessageSearchPage`）：基于 
 | `lib.rs`、`error.rs`、`models.rs` | 导出、`OneMailError { code, message, detail? }`、全部 DTO |
 | `paths.rs`、`store.rs`、`schema.rs` | 数据目录、SQLite 连接池、DDL 与 `user_version` 迁移 |
 | `provider.rs`、`account.rs`、`settings.rs` | 服务商表、账号增删改查 / 文件夹勾选 / 连接测试、`settings.json` |
-| `transport.rs`、`imap.rs`、`smtp.rs`、`mime.rs` | IMAP 连接与取信、UID 选择与同步、lettre 发送、mailparse |
+| `proxy.rs`、`transport.rs`、`imap.rs`、`smtp.rs`、`mime.rs` | 直连 / HTTP CONNECT / SOCKS5 代理连接、IMAP 连接与取信、UID 选择与同步、SMTP 客户端与邮件组装、mailparse |
 | `sync.rs`、`conversation.rs`、`search.rs`、`message.rs`、`compose.rs` | 编排与事件、会话聚合、FTS5、正文加载、草稿 / 发件箱 |
 | `commands.rs`、`state.rs` | 32 条 Tauri 命令、连接池与同步状态、事件发送 |
 

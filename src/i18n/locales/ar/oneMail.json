@@ -68,7 +68,9 @@
       "hostRequired": "المضيف مطلوب.",
       "portRange": "يجب أن يكون المنفذ بين 1 و65535.",
       "passwordRequired": "كلمة المرور مطلوبة."
-    }
+    },
+    "proxyEnabled": "استخدام البروكسي",
+    "proxyEnabledHint": "الاتصال عبر البروكسي المحدد في الإعدادات ← البروكسي؛ عند الإيقاف يتصل مباشرة."
   },
   "folders": {
     "inbox": "البريد الوارد",
@@ -263,7 +265,17 @@
     "notifyOnNewMail": "الإشعار بالبريد الجديد",
     "dataDirHint": "تُخزَّن بيانات البريد في {{path}}.",
     "vaultNotice": "تُخزَّن كلمات مرور البريد في خزنة كلمات المرور.",
-    "saveFailed": "تعذر حفظ إعدادات البريد."
+    "saveFailed": "تعذر حفظ إعدادات البريد.",
+    "proxy": "البروكسي",
+    "proxyHint": "للقراءة فقط؛ غيّره في الإعدادات → البروكسي.",
+    "proxyModeLabel": "النمط",
+    "proxyAddress": "العنوان",
+    "proxyBypass": "قائمة التجاوز",
+    "proxyBypassHint": "المضيفات التي تتجاوز البروكسي؛ تُصدَّر كـ NO_PROXY.",
+    "proxyModeNone": "بلا بروكسي",
+    "proxyModeSystem": "بروكسي النظام",
+    "proxyModeCustom": "مخصص",
+    "proxyDirect": "مباشر (بلا عنوان بروكسي)"
   },
   "notifications": {
     "newMailTitle": "بريد جديد",

@@ -68,7 +68,9 @@
       "hostRequired": "请填写主机。",
       "portRange": "端口必须在 1 到 65535 之间。",
       "passwordRequired": "请填写密码。"
-    }
+    },
+    "proxyEnabled": "使用代理",
+    "proxyEnabledHint": "通过 设置 → 代理 中配置的代理连接；关闭则直连。"
   },
   "folders": {
     "inbox": "收件箱",
@@ -94,9 +96,9 @@
     "cm139": "移动 139",
     "cn21": "21CN 邮箱",
     "perfect": "完美邮箱",
-    "icloud": "iCloud Mail",
-    "aol": "AOL Mail",
-    "yandex": "Yandex Mail",
+    "icloud": "iCloud 邮箱",
+    "aol": "AOL 邮箱",
+    "yandex": "Yandex 邮箱",
     "mailru": "Mail.ru",
     "custom": "自定义 IMAP"
   },
@@ -263,7 +265,17 @@
     "notifyOnNewMail": "新邮件通知",
     "dataDirHint": "邮件数据保存在 {{path}}。",
     "vaultNotice": "邮箱密码保存在保险库中。",
-    "saveFailed": "保存邮件设置失败。"
+    "saveFailed": "保存邮件设置失败。",
+    "proxy": "代理",
+    "proxyHint": "只读显示；请在 设置 → 代理 中修改。",
+    "proxyModeLabel": "模式",
+    "proxyAddress": "地址",
+    "proxyBypass": "直连列表",
+    "proxyBypassHint": "不经过代理的地址；以 NO_PROXY 导出。",
+    "proxyModeNone": "不使用代理",
+    "proxyModeSystem": "使用系统代理",
+    "proxyModeCustom": "自定义",
+    "proxyDirect": "直连（没有代理地址）"
   },
   "notifications": {
     "newMailTitle": "新邮件",

@@ -297,6 +297,27 @@ pub fn run() {
                 // directory is sensitive: it holds mailbox passwords in clear
                 // text, so it is named here once and never written elsewhere.
                 let _ = one_mail_core::paths::CONFIG_DIR.set(config::dir().join("one-mail"));
+                // one-mail opens raw TCP sockets for IMAP and SMTP, which never
+                // see the proxy environment `apply_proxy_env` exports, so the
+                // engine gets a live resolver instead: every connection reads
+                // the same Settings → Proxy choice, including the Windows
+                // system proxy the Clash page writes. Reading it per connection
+                // means a saved change or a Clash toggle applies immediately.
+                one_mail_core::proxy::install(|| {
+                    let proxy = config::load().proxy;
+                    let url = match proxy.resolved_mode() {
+                        config::ProxyMode::None => None,
+                        config::ProxyMode::Custom => {
+                            let url = proxy.url.trim();
+                            (!url.is_empty()).then(|| url.to_string())
+                        }
+                        config::ProxyMode::System => config::system_proxy_url(),
+                    };
+                    one_mail_core::proxy::ProxySettings {
+                        url,
+                        no_proxy: config::bypass_list(&proxy),
+                    }
+                });
                 app.manage(one_mail_core::state::OneMailState::new(
                     app.handle().clone(),
                 ));

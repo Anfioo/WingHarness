@@ -2,13 +2,17 @@
 // (https://github.com/zhihui-hu/one-mail), AGPL-3.0-only.
 // See `src-tauri/one-mail-core/UPSTREAM.md` for the porting record.
 
+import { listen } from "@tauri-apps/api/event";
 import { Loader2, RefreshCw, TriangleAlert } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
+  CONFIG_CHANGED_EVENT,
   getConfig,
+  proxyStatus,
   type BodyDisplayMode,
   type OneMailSettings,
+  type ProxyStatus,
   type RemoteImagesPolicy,
 } from "@/commands";
 import { Button } from "@/components/ui/button";
@@ -30,6 +34,13 @@ const REFRESH_MAX = 1440;
 const WINDOW_MIN = 1;
 const WINDOW_MAX = 3650;
 
+/** Copy for each proxy mode reported by `proxy_status`. */
+const PROXY_MODE_KEYS: Record<ProxyStatus["mode"], string> = {
+  none: "oneMail.settings.proxyModeNone",
+  system: "oneMail.settings.proxyModeSystem",
+  custom: "oneMail.settings.proxyModeCustom",
+};
+
 /**
  * The mail partition of the Settings window.
  *
@@ -46,6 +57,24 @@ export function OneMailSection() {
   const [refreshInvalid, setRefreshInvalid] = useState(false);
   const [windowInvalid, setWindowInvalid] = useState(false);
   const [dataDir, setDataDir] = useState<string | null>(null);
+  const [proxy, setProxy] = useState<ProxyStatus | null>(null);
+
+  // The proxy itself lives in the Proxy partition; this page only reports it.
+  const loadProxy = useCallback(() => {
+    void proxyStatus()
+      .then(setProxy)
+      .catch(() => setProxy(null));
+  }, []);
+
+  // The Proxy partition emits this after saving; keep the read-only card in
+  // step without polling.
+  useEffect(() => {
+    loadProxy();
+    const pending = listen(CONFIG_CHANGED_EVENT, () => loadProxy());
+    return () => {
+      void pending.then((off) => off());
+    };
+  }, [loadProxy]);
 
   useEffect(() => {
     if (!settings) return;
@@ -222,6 +251,31 @@ export function OneMailSection() {
               />
             </FieldRow>
           </Section>
+
+          <section className="space-y-1">
+            <div>
+              <h3 className="text-sm font-semibold">{t("oneMail.settings.proxy")}</h3>
+              <p className="text-muted-foreground mt-0.5 text-xs">
+                {t("oneMail.settings.proxyHint")}
+              </p>
+            </div>
+            <div className="divide-y">
+              <FieldRow label={t("oneMail.settings.proxyModeLabel")}>
+                <span className="text-sm">{proxy ? t(PROXY_MODE_KEYS[proxy.mode]) : "—"}</span>
+              </FieldRow>
+              <FieldRow label={t("oneMail.settings.proxyAddress")}>
+                <span className="font-mono text-xs">
+                  {proxy ? (proxy.url ?? t("oneMail.settings.proxyDirect")) : "—"}
+                </span>
+              </FieldRow>
+              <FieldRow
+                label={t("oneMail.settings.proxyBypass")}
+                hint={t("oneMail.settings.proxyBypassHint")}
+              >
+                <span className="font-mono text-xs">{proxy?.noProxy ?? "—"}</span>
+              </FieldRow>
+            </div>
+          </section>
 
           <section className="space-y-1.5 rounded-lg border px-3 py-2.5">
             <p className="text-sm">{t("oneMail.settings.dataDirHint", { path: dataDir ?? "…" })}</p>

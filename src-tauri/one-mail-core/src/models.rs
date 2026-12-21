@@ -382,6 +382,9 @@ pub struct AccountSummary {
     pub smtp_auth_type: Option<AuthKind>,
     pub smtp_enabled: bool,
     pub sync_enabled: bool,
+    /// Whether this account's IMAP and SMTP connections go through the app
+    /// proxy (Settings → Proxy); `false` connects directly.
+    pub proxy_enabled: bool,
     pub status: AccountStatus,
     pub last_sync_at: Option<String>,
     pub last_error: Option<String>,
@@ -408,6 +411,12 @@ pub struct AccountInput {
     pub smtp_auth_type: Option<AuthKind>,
     pub password: String,
     pub sync_enabled: bool,
+    #[serde(default = "default_proxy_enabled")]
+    pub proxy_enabled: bool,
+}
+
+fn default_proxy_enabled() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -427,6 +436,7 @@ pub struct AccountUpdateInput {
     /// `None` keeps the stored password unchanged.
     pub password: Option<String>,
     pub sync_enabled: Option<bool>,
+    pub proxy_enabled: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -448,6 +458,9 @@ pub struct AccountTestInput {
     /// then means "use the one in the credential vault".
     #[serde(default)]
     pub account_id: Option<i64>,
+    /// Whether the test should go through the app proxy.
+    #[serde(default = "default_proxy_enabled")]
+    pub proxy_enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -469,6 +482,8 @@ pub struct FolderDiscoveryInput {
     pub imap_port: u16,
     pub imap_security: Security,
     pub password: String,
+    #[serde(default = "default_proxy_enabled")]
+    pub proxy_enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

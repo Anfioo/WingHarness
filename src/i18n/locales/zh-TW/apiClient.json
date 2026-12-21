@@ -44,11 +44,11 @@
   },
   "welcome": {
     "header": {
-      "brand": "API Client",
+      "brand": "API 用戶端",
       "tagline": "匯入規格、傳送請求、閱讀回應。"
     },
     "window": {
-      "title": "API Client",
+      "title": "API 用戶端",
       "loading": "正在開啟工作區…"
     },
     "openFailed": {

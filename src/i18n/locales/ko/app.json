@@ -1458,7 +1458,7 @@
       "run": "실행",
       "runAll": "모두 실행",
       "runAtCursor": "커서 위치의 문 실행",
-      "explain": "Explain",
+      "explain": "실행 계획",
       "format": "서식",
       "stop": "중지",
       "history": "기록",

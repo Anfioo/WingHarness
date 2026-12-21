@@ -1357,7 +1357,7 @@
         "titleGlobal": "Identité globale",
         "description": "Le nom et l'e-mail associés à vos commits.",
         "name": "Nom",
-        "placeholderName": "Jane Doe",
+        "placeholderName": "Jean Dupont",
         "email": "E-mail",
         "placeholderEmail": "jane@example.com",
         "noteRepo": "S'applique à ce dépôt uniquement.",

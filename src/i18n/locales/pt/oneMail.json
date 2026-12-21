@@ -68,7 +68,9 @@
       "hostRequired": "O host é obrigatório.",
       "portRange": "A porta deve estar entre 1 e 65535.",
       "passwordRequired": "A senha é obrigatória."
-    }
+    },
+    "proxyEnabled": "Usar proxy",
+    "proxyEnabledHint": "Conectar pelo proxy de Configurações → Proxy; desligado conecta diretamente."
   },
   "folders": {
     "inbox": "Caixa de entrada",
@@ -263,7 +265,17 @@
     "notifyOnNewMail": "Notificar sobre novo email",
     "dataDirHint": "Os dados de email são armazenados em {{path}}.",
     "vaultNotice": "As senhas de email são armazenadas no cofre de senhas.",
-    "saveFailed": "Não foi possível salvar as configurações de email."
+    "saveFailed": "Não foi possível salvar as configurações de email.",
+    "proxy": "Proxy",
+    "proxyHint": "Somente leitura; altere em Configurações → Proxy.",
+    "proxyModeLabel": "Modo",
+    "proxyAddress": "Endereço",
+    "proxyBypass": "Lista de exceções",
+    "proxyBypassHint": "Hosts que ignoram o proxy; exportados como NO_PROXY.",
+    "proxyModeNone": "Sem proxy",
+    "proxyModeSystem": "Proxy do sistema",
+    "proxyModeCustom": "Personalizado",
+    "proxyDirect": "Direto (sem endereço de proxy)"
   },
   "notifications": {
     "newMailTitle": "Novo email",

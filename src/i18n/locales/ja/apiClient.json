@@ -44,11 +44,11 @@
   },
   "welcome": {
     "header": {
-      "brand": "API Client",
+      "brand": "API クライアント",
       "tagline": "仕様をインポートし、リクエストを送信し、レスポンスを確認します。"
     },
     "window": {
-      "title": "API Client",
+      "title": "API クライアント",
       "loading": "ワークスペースを開いています…"
     },
     "openFailed": {
@@ -250,7 +250,7 @@
       },
       "jsonPlaceholder": "{\n  \"key\": \"value\"\n}",
       "rawPlaceholder": "生のリクエストボディ",
-      "contentType": "Content type",
+      "contentType": "コンテンツタイプ",
       "contentTypePlaceholder": "text/plain",
       "keyPlaceholder": "フィールド",
       "valuePlaceholder": "値",

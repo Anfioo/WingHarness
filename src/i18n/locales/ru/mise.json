@@ -234,7 +234,7 @@
     "channel": {
       "stable": "Стабильная",
       "preview": "Предпросмотр",
-      "rolling": "Rolling",
+      "rolling": "Скользящая",
       "createdAt": "Создано {{date}}"
     },
     "action": {

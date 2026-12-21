@@ -84,6 +84,7 @@ const CONNECTION_FIELDS = new Set<keyof AccountForm>([
   "imapHost",
   "imapPort",
   "imapSecurity",
+  "proxyEnabled",
 ]);
 
 type AccountForm = {
@@ -102,6 +103,7 @@ type AccountForm = {
   smtpSecurity: Security;
   smtpAuthType: OneMailAuthKind | null;
   syncEnabled: boolean;
+  proxyEnabled: boolean;
 };
 
 type FormErrors = Partial<
@@ -127,6 +129,7 @@ function emptyForm(): AccountForm {
     smtpSecurity: "ssl_tls",
     smtpAuthType: null,
     syncEnabled: true,
+    proxyEnabled: true,
   };
 }
 
@@ -148,6 +151,7 @@ function formFromAccount(account: AccountSummary): AccountForm {
     smtpSecurity: account.smtpSecurity ?? "ssl_tls",
     smtpAuthType: account.smtpAuthType,
     syncEnabled: account.syncEnabled,
+    proxyEnabled: account.proxyEnabled,
   };
 }
 
@@ -203,6 +207,7 @@ function toCreateInput(form: AccountForm) {
     smtpAuthType: form.smtpAuthType,
     password: form.password,
     syncEnabled: form.syncEnabled,
+    proxyEnabled: form.proxyEnabled,
   };
 }
 
@@ -222,6 +227,7 @@ function toUpdateInput(form: AccountForm, accountId: number): AccountUpdateInput
     // An empty box keeps the stored password; the backend treats "" as invalid.
     password: form.password === "" ? null : form.password,
     syncEnabled: form.syncEnabled,
+    proxyEnabled: form.proxyEnabled,
   };
 }
 
@@ -240,6 +246,7 @@ function toTestInput(form: AccountForm, accountId: number | null): AccountTestIn
     smtpSecurity: form.smtpEnabled ? form.smtpSecurity : null,
     smtpAuthType: form.smtpAuthType,
     password: form.password,
+    proxyEnabled: form.proxyEnabled,
   };
 }
 
@@ -252,6 +259,7 @@ function toDiscoveryInput(form: AccountForm): FolderDiscoveryInput {
     imapPort: Number(form.imapPort),
     imapSecurity: form.imapSecurity,
     password: form.password,
+    proxyEnabled: form.proxyEnabled,
   };
 }
 
@@ -785,6 +793,23 @@ export default function AccountDialog() {
                 checked={form.syncEnabled}
                 disabled={disabled}
                 onCheckedChange={(checked) => patch({ syncEnabled: checked })}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-md border px-2.5 py-2">
+              <div className="min-w-0 space-y-0.5">
+                <label htmlFor="one-mail-account-proxy" className="block text-xs font-medium">
+                  {t("oneMail.accountForm.proxyEnabled")}
+                </label>
+                <p className="text-muted-foreground text-[11px]">
+                  {t("oneMail.accountForm.proxyEnabledHint")}
+                </p>
+              </div>
+              <Switch
+                id="one-mail-account-proxy"
+                checked={form.proxyEnabled}
+                disabled={disabled}
+                onCheckedChange={(checked) => patch({ proxyEnabled: checked })}
               />
             </div>
 

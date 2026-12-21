@@ -1959,7 +1959,7 @@
       "swap": "Swap",
       "diskIo": "Festplatten-E/A",
       "iowait": "E/A-Wartezeit",
-      "steal": "Steal",
+      "steal": "Steal-Zeit",
       "inodeUsage": "Inode-Nutzung",
       "download": "Runter",
       "upload": "Hoch",

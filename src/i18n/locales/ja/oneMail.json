@@ -68,7 +68,9 @@
       "hostRequired": "ホストは必須です。",
       "portRange": "ポートは 1 から 65535 の範囲で入力してください。",
       "passwordRequired": "パスワードは必須です。"
-    }
+    },
+    "proxyEnabled": "プロキシを使用",
+    "proxyEnabledHint": "設定 → プロキシ のプロキシ経由で接続します。オフにすると直接接続します。"
   },
   "folders": {
     "inbox": "受信トレイ",
@@ -263,7 +265,17 @@
     "notifyOnNewMail": "新着メールを通知",
     "dataDirHint": "メールデータは {{path}} に保存されます。",
     "vaultNotice": "メールのパスワードはパスワード Vault に保存されます。",
-    "saveFailed": "メール設定を保存できませんでした。"
+    "saveFailed": "メール設定を保存できませんでした。",
+    "proxy": "プロキシ",
+    "proxyHint": "読み取り専用です。設定 → プロキシで変更してください。",
+    "proxyModeLabel": "モード",
+    "proxyAddress": "アドレス",
+    "proxyBypass": "バイパスリスト",
+    "proxyBypassHint": "プロキシをスキップするホスト。NO_PROXY としてエクスポートされます。",
+    "proxyModeNone": "プロキシなし",
+    "proxyModeSystem": "システムプロキシ",
+    "proxyModeCustom": "カスタム",
+    "proxyDirect": "直接接続（プロキシアドレスなし）"
   },
   "notifications": {
     "newMailTitle": "新着メール",
