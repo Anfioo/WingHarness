@@ -81,7 +81,7 @@
   },
   "providers": {
     "gmail": "Gmail",
-    "yahoo": "Yahoo Mail",
+    "yahoo": "Yahoo 郵件",
     "outlook": "Outlook",
     "netease": "網易郵箱",
     "qq": "QQ 郵件",

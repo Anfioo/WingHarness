@@ -22,7 +22,7 @@
   "tabs": {
     "overview": "概覽",
     "search": "搜尋與安裝",
-    "buckets": "Buckets",
+    "buckets": "桶",
     "tray": "系統匣選單",
     "diagnostics": "診斷",
     "settings": "設定"
@@ -32,8 +32,8 @@
     "user": "使用者資料夾",
     "custom": "自訂",
     "unknown": "未知",
-    "customPlaceholder": "e.g. D:\\Tools\\scoop",
-    "globalPlaceholder": "e.g. C:\\ProgramData\\scoop"
+    "customPlaceholder": "例如 D:Toolsscoop",
+    "globalPlaceholder": "例如 C:ProgramDatascoop"
   },
   "path": {
     "scoop": "SCOOP 資料夾（scoop）",
@@ -90,7 +90,7 @@
     "version": "Scoop 版本",
     "unknownVersion": "未知",
     "apps": "已安裝的應用程式",
-    "buckets": "Buckets",
+    "buckets": "桶",
     "pathsTitle": "資料夾、連結與變數",
     "pathsReady": "已就位",
     "pathsShow": "顯示資料夾、連結與變數。",
@@ -132,7 +132,7 @@
     "uninstallCancel": "取消"
   },
   "search": {
-    "placeholder": "7zip, extras/7zip or scoop install extras/7zip",
+    "placeholder": "7zip、extras/7zip 或 scoop install extras/7zip",
     "install": "安裝",
     "online": "線上搜尋",
     "hint": "輸入名稱會在已複製的 bucket 清單中本機搜尋。名稱可帶上 bucket（extras/7zip），讓安裝來自該複本。線上搜尋會執行 scoop search 並將其輸出串流至下方終端機。",
@@ -159,7 +159,7 @@
       "url": "「{{value}}」不是儲存庫位址。請使用 git URL，例如 https://github.com/ScoopInstaller/Extras。",
       "tooMany": "每行一個 bucket：名稱與儲存庫 URL。若要安裝多個應用程式，請以 scoop install 開頭。"
     },
-    "title": "Buckets",
+    "title": "桶",
     "count": "總計 {{count}} 個",
     "empty": "尚未複製任何 bucket。",
     "apps": "{{count}} 個清單",
@@ -201,7 +201,7 @@
     "field": {
       "version": "版本",
       "installedVersion": "已安裝版本",
-      "bucket": "Bucket",
+      "bucket": "桶",
       "homepage": "首頁",
       "license": "授權",
       "depends": "相依",

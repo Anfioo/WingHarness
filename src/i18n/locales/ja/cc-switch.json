@@ -214,7 +214,7 @@
     "notesPlaceholder": "例: 仕事用アカウント",
     "websitePlaceholder": "https://example.com (任意)",
     "rawConfig": "生の設定 (JSON)",
-    "wireApi": "Wire API",
+    "wireApi": "通信 API",
     "wireApiHint": "Codex がこのエンドポイントと通信するときに使用するプロトコル。",
     "reasoningEffort": "推論の強さ",
     "reasoningEffortHint": "デフォルトのままにすると Codex の組み込みの強さを使用します。",

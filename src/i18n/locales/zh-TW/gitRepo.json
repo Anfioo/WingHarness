@@ -59,7 +59,7 @@
       "createPullRequest": "建立提取請求"
     },
     "refs": {
-      "detached": "detached HEAD"
+      "detached": "分離的 HEAD"
     },
     "terminal": {
       "title": "終端機",
@@ -320,7 +320,7 @@
       "fileHistory": "檔案歷程",
       "blameUnavailable": "檔案有提交歷程後即可使用 Blame",
       "blameAtCommit": "此提交的 Blame",
-      "blame": "Blame",
+      "blame": "追溯",
       "previousFile": "上一個檔案",
       "nextFile": "下一個檔案",
       "filePosition": "{{current}} / {{total}}",
@@ -877,7 +877,7 @@
         "recordOriginHint": "新增一行註明提交的來源。",
         "conflicts": "Cherry-pick 因衝突而停止 — 請解決衝突後提交。",
         "upToDate": "沒有可套用的內容 — 變更已存在。",
-        "submit": "Cherry-pick"
+        "submit": "揀選"
       }
     },
     "fetch": {
@@ -1071,7 +1071,7 @@
     "viewAll": "顯示所有檔案",
     "label": {
       "commit": "提交",
-      "stash": "Stash",
+      "stash": "暫存",
       "workingCopy": "工作複本"
     },
     "blame": {
@@ -1089,7 +1089,7 @@
       "diffView": "差異檢視",
       "diffTab": "差異",
       "blameView": "Blame 檢視",
-      "blameTab": "Blame",
+      "blameTab": "追溯",
       "errorTitle": "無法載入檔案歷程：{{error}}",
       "retry": "重試",
       "noHistoryTitle": "沒有歷程",
@@ -1357,7 +1357,7 @@
         "titleGlobal": "全域身分",
         "description": "附加至你提交的名稱與電子郵件。",
         "name": "名稱",
-        "placeholderName": "Jane Doe",
+        "placeholderName": "王小明",
         "email": "電子郵件",
         "placeholderEmail": "jane@example.com",
         "noteRepo": "僅套用於此儲存庫。",
@@ -1412,10 +1412,10 @@
       },
       "hint": {
         "githubPre": "建立具有 ",
-        "githubLink": "repo scope",
+        "githubLink": "repo 權限",
         "githubPost": " 的個人存取權杖並貼上於此。",
         "gitlabPre": "建立具有 ",
-        "gitlabLink": "api scope",
+        "gitlabLink": "api 權限",
         "gitlabPost": " 的個人存取權杖並貼上於此。",
         "bitbucketPre": "建立 ",
         "bitbucketLink": "應用程式密碼",
@@ -1597,8 +1597,8 @@
       "languageZh": "中文",
       "languageEn": "英文",
       "presets": {
-        "conventional": "Conventional Commits",
-        "conventionalDesc": "type(scope): summary — feat、fix、refactor…",
+        "conventional": "約定式提交",
+        "conventionalDesc": "type(scope): 摘要 — feat、fix、refactor…",
         "plain": "純摘要",
         "plainDesc": "祈使句單行，不含類型前綴",
         "strict": "結構化範本",
