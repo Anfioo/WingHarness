@@ -61,7 +61,8 @@ def prepare(dist, tag, store_id, candidate=None, *, edge_id=None):
     if candidate:
         check_xpi(source, candidate)
         xpi = source.with_suffix(".xpi")
-        xpi.write_bytes(candidate.read_bytes())
+        if candidate != xpi:
+            xpi.write_bytes(candidate.read_bytes())
         firefox = asset(version, xpi)
     manifest = {"release": tag, "storeId": store_id or None, "edgeStoreId": edge_id or None, "chrome": chrome, "edge": edge,
                 "firefoxZip": asset(version, source), "firefox": firefox}
@@ -69,8 +70,9 @@ def prepare(dist, tag, store_id, candidate=None, *, edge_id=None):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--xpi-name"]:
-        print(package(DIST, "firefox")[1].with_suffix(".xpi").name)
+    if sys.argv[1:] == ["--verify-xpi"]:
+        source = package(DIST, "firefox")[1]
+        check_xpi(source, source.with_suffix(".xpi"))
     else:
         candidates = [Path(arg) for arg in sys.argv[1:]]
         if len(candidates) > 1:
