@@ -9,6 +9,19 @@ from zipfile import ZipFile
 
 import assets
 from release import prepare
+from sign_firefox import already_exists
+
+
+class SigningTest(unittest.TestCase):
+    def test_only_the_requested_version_conflict_is_nonfatal(self):
+        output = """Waiting for validation...
+WebExtError: Submission failed (2): Conflict
+{"version": ["Version 0.1.1 already exists."]}
+    at sign.js:102"""
+        self.assertTrue(already_exists(output, '0.1.1'))
+        self.assertFalse(already_exists(output, '0.1.2'))
+        self.assertFalse(already_exists(output.replace('Conflict', 'Unauthorized'), '0.1.1'))
+        self.assertFalse(already_exists(output.replace('already exists', 'is invalid'), '0.1.1'))
 
 
 class ReleaseAssetsTest(unittest.TestCase):
@@ -62,6 +75,10 @@ class ReleaseAssetsTest(unittest.TestCase):
         self.fetch('firefox')
         self.assertIn('reuse=true', self.out.read_text())
         self.assertNotIn('attached=true', self.out.read_text())
+
+    def test_reuse_prior_draft_but_verify_before_reattaching(self):
+        self.old['draft'] = True
+        self.test_reuse_signed_version()
 
     def test_rerun_with_signed_draft(self):
         self.add(self.draft, 'firefox', signed=True)

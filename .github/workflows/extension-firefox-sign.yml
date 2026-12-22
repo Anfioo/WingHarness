@@ -60,6 +60,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/signing" --ignore-scripts --no-audit --no-fund web-ext@10.10.0
           echo 'ready=true' >> "$GITHUB_OUTPUT"
       - name: Sign unlisted Firefox extension
+        id: signing
         if: steps.tool.outputs.ready == 'true'
         timeout-minutes: 20
         env:
@@ -68,14 +69,12 @@ jobs:
           XPI: ${{ steps.package.outputs.name }}
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/signing/node_modules/.bin/web-ext" sign --channel=unlisted \
-            --source-dir=extension/dist/firefox --artifacts-dir="$RUNNER_TEMP/signed"
-          cp "$RUNNER_TEMP/signed"/*.xpi "extension/dist/$XPI"
+          python3 -I extension/sign_firefox.py
       - name: Verify the signed payload
-        if: steps.tool.outputs.ready == 'true' || steps.package.outputs.reuse == 'true'
+        if: steps.signing.outputs.signed == 'true' || steps.package.outputs.reuse == 'true'
         run: python3 -I extension/release.py --verify-xpi
       - name: Attach XPI to the draft
-        if: steps.package.outputs.attached != 'true' && (steps.tool.outputs.ready == 'true' || steps.package.outputs.reuse == 'true')
+        if: steps.package.outputs.attached != 'true' && (steps.signing.outputs.signed == 'true' || steps.package.outputs.reuse == 'true')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$TAG" extension/dist/*.xpi --repo "$GITHUB_REPOSITORY"

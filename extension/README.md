@@ -127,8 +127,10 @@ In **GitHub → Settings → Secrets and variables → Actions**, optionally con
 Bump each browser manifest's version when its packaged contents change, including
 shared files. After `publish-extension` uploads all three ZIPs, the desktop matrix,
 Firefox signing and Edge submission run in parallel. Edge downloads the ZIP from the same Actions run without draft access;
-a standalone Edge run rebuilds it from the specified tag. Firefox uses the draft ZIP. Firefox reuses a matching signed version from this draft or a prior
-published release. Missing credentials skip new signing. Only `extension-manifest.yml`
+a standalone Edge run rebuilds it from the specified tag. Firefox uses the draft ZIP. Firefox reuses a matching signed version from this draft, a published release or an earlier draft, in that order.
+The signed payload must match the current ZIP. If AMO already has that exact version
+but no XPI is available, the job warns and leaves the release ZIP-only. Attach the
+signed XPI under its expected name and rerun signing to verify and refresh the manifest. Missing credentials skip new signing. Only `extension-manifest.yml`
 writes `extensions.json`, after both browser jobs finish, independently of the desktop
 matrix. A failed store job remains visible; the manifest can still describe valid
 attachments. Store IDs describe existing listings, not approval of an update.

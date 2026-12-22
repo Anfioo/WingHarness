@@ -63,13 +63,16 @@ def main(mode):
     xpi = path.with_suffix('.xpi')
     sources = [release]
     if mode == 'firefox':
-        sources += [r for r in releases if not r['draft']]
+        # A previous desktop release may still be a draft even after AMO signed it.
+        sources += [r for r in releases if r != release and not r['draft']]
+        sources += [r for r in releases if r != release and r['draft']]
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
         print(f'name={xpi.name}', file=out)
         for source in sources:
-            candidate = next((a for a in source['assets'] if a['name'] == xpi.name), None)
+            candidate = next((a for a in source['assets'] if a['name'] == xpi.name and a['state'] == 'uploaded'), None)
             if candidate:
                 fetch(repo, candidate, xpi)
+                print(f"Reusing {xpi.name} from {source['tag_name']} pending payload verification")
                 print('reuse=true', file=out)
                 if source == release:
                     print('attached=true', file=out)
