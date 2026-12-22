@@ -126,8 +126,8 @@ In **GitHub → Settings → Secrets and variables → Actions**, optionally con
 
 Bump each browser manifest's version when its packaged contents change, including
 shared files. After `publish-extension` uploads all three ZIPs, the desktop matrix,
-Firefox signing and Edge submission run in parallel. The browser jobs consume the
-attached ZIPs. Firefox reuses a matching signed version from this draft or a prior
+Firefox signing and Edge submission run in parallel. Edge downloads the ZIP from the same Actions run without draft access;
+a standalone Edge run rebuilds it from the specified tag. Firefox uses the draft ZIP. Firefox reuses a matching signed version from this draft or a prior
 published release. Missing credentials skip new signing. Only `extension-manifest.yml`
 writes `extensions.json`, after both browser jobs finish, independently of the desktop
 matrix. A failed store job remains visible; the manifest can still describe valid

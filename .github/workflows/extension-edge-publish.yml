@@ -6,6 +6,9 @@ on:
       tag:
         required: true
         type: string
+      use_artifact:
+        type: boolean
+        default: false
       product_id:
         required: false
         type: string
@@ -31,17 +34,32 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Download the exact Edge ZIP from the release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 -I extension/assets.py edge
+      - name: Download the Edge ZIP from this run
+        if: inputs.use_artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: wingharness-edge-${{ inputs.tag }}
+          path: extension/dist
+      - name: Check out the requested tag for a standalone build
+        if: ${{ !inputs.use_artifact }}
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: tagged
+          persist-credentials: false
+          sparse-checkout: extension
+      - name: Build the standalone ZIP without reading draft releases
+        if: ${{ !inputs.use_artifact }}
+        run: |
+          node tagged/extension/build.mjs
+          mkdir -p extension/dist
+          cp tagged/extension/dist/wingharness-edge-*.zip extension/dist/
       - uses: actions/upload-artifact@v6
+        if: ${{ !inputs.use_artifact }}
         with:
           name: wingharness-edge-${{ inputs.tag }}
           path: extension/dist/wingharness-edge-*.zip

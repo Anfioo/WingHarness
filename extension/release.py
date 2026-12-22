@@ -36,11 +36,29 @@ def check_xpi(source, candidate):
             if name not in names or not signed.getinfo(name).file_size:
                 raise ValueError("Missing Mozilla signature files")
         payload = {n for n in names if not n.startswith("META-INF/") and not n.endswith("/")}
-        if len(names) != len(set(names)) or payload != set(original.namelist()) or any(
-            signed.getinfo(n).file_size != original.getinfo(n).file_size
-            or signed.read(n) != original.read(n) for n in payload
-        ):
+        if len(names) != len(set(names)) or payload != set(original.namelist()):
             raise ValueError("Firefox payload changed; bump the Firefox extension version")
+        for name in payload:
+            if name == "manifest.json":
+                # Mozilla reserializes the manifest. Ignore whitespace and key order only.
+                if signed.getinfo(name).file_size > 65536:
+                    raise ValueError("Oversized signed manifest")
+                if canonical_manifest(signed.read(name)) == canonical_manifest(original.read(name)):
+                    continue
+            elif (signed.getinfo(name).file_size == original.getinfo(name).file_size
+                  and signed.read(name) == original.read(name)):
+                continue
+            raise ValueError(f"Firefox payload changed: {name}; bump the Firefox extension version")
+
+
+def canonical_manifest(data):
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("Duplicate manifest key")
+        return obj
+
+    return json.dumps(json.loads(data, object_pairs_hook=unique), sort_keys=True, allow_nan=False)
 
 
 def prepare(dist, tag, store_id, candidate=None, *, edge_id=None):

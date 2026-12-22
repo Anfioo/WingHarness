@@ -123,6 +123,14 @@ jobs:
           TAG: ${{ needs.create-release.outputs.tag }}
         run: gh release upload "$TAG" extension/dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
 
+      - name: Share the Edge ZIP with the read-only publishing job
+        uses: actions/upload-artifact@v6
+        with:
+          name: wingharness-edge-${{ needs.create-release.outputs.tag }}
+          path: extension/dist/wingharness-edge-*.zip
+          if-no-files-found: error
+          overwrite: true
+
   sign-firefox:
     needs: [create-release, publish-extension]
     permissions:
@@ -141,6 +149,7 @@ jobs:
     uses: ./.github/workflows/extension-edge-publish.yml
     with:
       tag: ${{ needs.create-release.outputs.tag }}
+      use_artifact: true
       product_id: ${{ vars.EDGE_AUTO_PUBLISH == 'true' && vars.EDGE_PRODUCT_ID || '' }}
     secrets:
       EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}

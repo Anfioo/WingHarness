@@ -67,6 +67,21 @@ class ExtensionReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "signature"):
             prepare(self.dist, "v1", None, self.candidate)
 
+    def test_signed_manifest_formatting_only(self):
+        with ZipFile(self.candidate, "w") as archive:
+            archive.writestr("manifest.json", '{"version":"2.0"}')
+        self.add_signature_markers()
+        prepare(self.dist, "v1", None, self.candidate)
+
+    def test_rejects_changed_or_ambiguous_manifest(self):
+        for data in ['{"version":"2.0","permissions":["tabs"]}',
+                     '{"version":"1.0","version":"2.0"}']:
+            with ZipFile(self.candidate, "w") as archive:
+                archive.writestr("manifest.json", data)
+            self.add_signature_markers()
+            with self.assertRaises(ValueError):
+                prepare(self.dist, "v1", None, self.candidate)
+
     def test_rejects_changed_payload(self):
         self.add_signature_markers()
         with ZipFile(self.firefox, "a") as archive:
