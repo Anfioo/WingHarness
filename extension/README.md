@@ -102,7 +102,7 @@ Then in `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…**
 `pnpm build:extension` (or `node build.mjs`) also writes zips to `dist/`
 (`wingharness-chrome-<version>.zip`, `wingharness-firefox-<version>.zip`) for
 handing a build to someone else. That is all the build does — it never touches the
-app's `pnpm build`. The release workflow packages the same two zips and attaches
+app's `pnpm build`. The release workflow packages the Chrome, Edge and Firefox ZIPs and attaches
 them to the GitHub release for each `v*` tag, so a published build can be
 downloaded without running anything.
 
@@ -111,9 +111,11 @@ downloaded without running anything.
 In **GitHub → Settings → Secrets and variables → Actions**, optionally configure:
 
 - **Variable** `EDGE_ADDONS_ID`: the 32-letter extension ID from the Microsoft
-  Edge Add-ons listing URL, not the Partner Center product ID. It is metadata
-  only; Edge publication is intentionally manual until publisher credentials and
-  the exact Partner Center product contract are configured.
+  Edge Add-ons listing URL, not the Partner Center product ID.
+- **Variables** `EDGE_AUTO_PUBLISH=true` and `EDGE_PRODUCT_ID` plus **Secrets**
+  `EDGE_CLIENT_ID` and `EDGE_API_KEY` enable [Edge updates](https://learn.microsoft.com/microsoft-edge/extensions-chromium/publish/api/using-addons-api)
+  after initial manual listing. Enable only for a new extension version: submitting
+  the same version again may fail. Without these settings the ZIP is still available.
 - **Variable** `CHROME_WEB_STORE_ID`: the 32-letter extension ID (`a`–`p`), not
   the store URL. Leave it unset for `storeId: null`. This does not upload to the store.
 - **Secrets** `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`: the JWT issuer and secret
@@ -123,21 +125,22 @@ In **GitHub → Settings → Secrets and variables → Actions**, optionally con
   --channel=unlisted`; signing does not publish a public AMO listing.
 
 Bump each browser manifest's version when its packaged contents change, including
-shared files. The main `publish` workflow tests and packages the extension, then
-uploads the Chrome/Edge-compatible ZIPs and an unsigned `extensions.json` baseline
-without blocking the application release. After it succeeds, it independently
-triggers `extension-firefox-sign.yml` and `extension-edge-publish.yml` through
-`workflow_run`. Firefox signing can also be called directly with `workflow_call`
-and a `tag`; it uploads the signed XPI and refreshes `extensions.json` in the
-matching draft release. A signing failure does not undo the application release.
+shared files. After `publish-extension` uploads all three ZIPs, the desktop matrix,
+Firefox signing and Edge submission run in parallel. The browser jobs consume the
+attached ZIPs. Firefox reuses a matching signed version from this draft or a prior
+published release. Missing credentials skip new signing. Only `extension-manifest.yml`
+writes `extensions.json`, after both browser jobs finish, independently of the desktop
+matrix. A failed store job remains visible; the manifest can still describe valid
+attachments. Store IDs describe existing listings, not approval of an update.
 
-`extension-edge-publish.yml` currently produces an artifact and a Partner Center
-upload link for manual submission. It does not guess the Microsoft API's required
-credential names or product fields. Automatic publication can be added after the
-publisher's documented API contract and secrets are provided.
+Use **Run workflow** with an existing draft tag for each browser or to refresh the
+manifest alone. Firefox refreshes the manifest by default on standalone runs. For
+Edge, leave `product_id` blank for ZIP only, or enter the Partner Center product ID
+to submit an update. Review the draft and manifest before publishing; R2 mirrors
+published releases, not drafts.
 
-`extensions.json` contains the app tag (`release`), `edgeStoreId`, `storeId`, the Chrome ZIP
-(`chrome`) and the signed XPI if available (`firefox`). Each non-null package
+`extensions.json` contains the app tag (`release`), `edgeStoreId`, `storeId`, the ZIPs
+(`chrome`, `edge`, `firefoxZip`) and the signed XPI if available (`firefox`). Each non-null package
 has its own `version`, `filename` and lowercase hex `sha256`. The R2 sync copies
 this file unchanged to `WingHarness/<tag>/extensions.json` and, only for the
 newest release, `WingHarness/latest/extensions.json`. Resolve package names
@@ -146,7 +149,7 @@ under `WingHarness/<release>/`, **not** `WingHarness/latest/`.
 Test locally from the repository root (Python 3, Node.js; no signing or upload):
 
 ```sh
-python3 -I -B -m unittest discover -s extension -p test_release.py
+python3 -I -B -m unittest discover -s extension -p 'test_release*.py'
 node extension/build.mjs
 TAG=v0.0.48 python3 -I extension/release.py
 ```

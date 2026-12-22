@@ -1,0 +1,44 @@
+name: extension-manifest
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing draft release tag
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  finalize:
+    runs-on: ubuntu-latest
+    concurrency: extension-manifest-${{ inputs.tag }}
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch draft ZIPs and optional signed XPI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 -I extension/assets.py finalize
+      - name: Generate extensions.json from the attached packages
+        env:
+          EDGE_ADDONS_ID: ${{ vars.EDGE_ADDONS_ID }}
+          CHROME_WEB_STORE_ID: ${{ vars.CHROME_WEB_STORE_ID }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          python3 -I extension/release.py extension/dist/*.xpi
+      - name: Publish final manifest to the draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" extension/dist/extensions.json --repo "$GITHUB_REPOSITORY" --clobber
