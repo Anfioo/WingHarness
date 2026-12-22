@@ -11,10 +11,6 @@ on:
       tag:
         required: true
         type: string
-    inputs:
-      tag:
-        required: true
-        type: string
       product_id:
         description: Partner Center product ID for an existing Edge listing
         required: false
