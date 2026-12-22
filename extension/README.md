@@ -106,6 +106,51 @@ app's `pnpm build`. The release workflow packages the same two zips and attaches
 them to the GitHub release for each `v*` tag, so a published build can be
 downloaded without running anything.
 
+## Release configuration
+
+In **GitHub → Settings → Secrets and variables → Actions**, optionally configure:
+
+- **Variable** `EDGE_ADDONS_ID`: the 32-letter extension ID from the Microsoft
+  Edge Add-ons listing URL, not the Partner Center product ID. It is metadata
+  only; Edge publication is intentionally manual until publisher credentials and
+  the exact Partner Center product contract are configured.
+- **Variable** `CHROME_WEB_STORE_ID`: the 32-letter extension ID (`a`–`p`), not
+  the store URL. Leave it unset for `storeId: null`. This does not upload to the store.
+- **Secrets** `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`: the JWT issuer and secret
+  from [Mozilla's API credentials page](https://addons.mozilla.org/developers/addon/api/key/).
+  Use the account that owns the Firefox add-on ID in `manifest.firefox.json`.
+  The `extension-firefox-sign.yml` workflow passes them only to `web-ext sign
+  --channel=unlisted`; signing does not publish a public AMO listing.
+
+Bump each browser manifest's version when its packaged contents change, including
+shared files. The main `publish` workflow tests and packages the extension, then
+uploads the Chrome/Edge-compatible ZIPs and an unsigned `extensions.json` baseline
+without blocking the application release. After it succeeds, it independently
+triggers `extension-firefox-sign.yml` and `extension-edge-publish.yml` through
+`workflow_run`. Firefox signing can also be called directly with `workflow_call`
+and a `tag`; it uploads the signed XPI and refreshes `extensions.json` in the
+matching draft release. A signing failure does not undo the application release.
+
+`extension-edge-publish.yml` currently produces an artifact and a Partner Center
+upload link for manual submission. It does not guess the Microsoft API's required
+credential names or product fields. Automatic publication can be added after the
+publisher's documented API contract and secrets are provided.
+
+`extensions.json` contains the app tag (`release`), `edgeStoreId`, `storeId`, the Chrome ZIP
+(`chrome`) and the signed XPI if available (`firefox`). Each non-null package
+has its own `version`, `filename` and lowercase hex `sha256`. The R2 sync copies
+this file unchanged to `WingHarness/<tag>/extensions.json` and, only for the
+newest release, `WingHarness/latest/extensions.json`. Resolve package names
+under `WingHarness/<release>/`, **not** `WingHarness/latest/`.
+
+Test locally from the repository root (Python 3, Node.js; no signing or upload):
+
+```sh
+python3 -I -B -m unittest discover -s extension -p test_release.py
+node extension/build.mjs
+TAG=v0.0.48 python3 -I extension/release.py
+```
+
 ## How it talks to WingHarness
 
 Everything goes over WingHarness's **loopback-only** RPC

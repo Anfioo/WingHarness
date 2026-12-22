@@ -119,7 +119,7 @@ returns the app name and version. `POST /add` requires
 incorrect token is always rejected. The listener starts once during setup; a
 port conflict is logged without crashing the app.
 
-The extension is source-only and is not included in the NSIS installer. It
+Start extension installation in Settings → Downloads. The extension is not included in the NSIS installer. It
 cannot launch WingHarness through a deep link. Pairing, browser loading,
 permissions and privacy are documented in
 [MOIN_EXTENSION.md](./MOIN_EXTENSION.md).

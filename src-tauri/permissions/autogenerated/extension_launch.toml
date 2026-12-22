@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-extension-launch"
+description = "Enables the extension_launch command without any pre-configured scope."
+commands.allow = ["extension_launch"]
+
+[[permission]]
+identifier = "deny-extension-launch"
+description = "Denies the extension_launch command without any pre-configured scope."
+commands.deny = ["extension_launch"]

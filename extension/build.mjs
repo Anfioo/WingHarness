@@ -132,13 +132,16 @@ function zipDirectory(sourceDir, outFile) {
   console.log(`zipped ${files.length} files → ${outFile.slice(root.length + 1)}`);
 }
 
-const version = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8")).version;
 mkdirSync(dist, { recursive: true });
 
 for (const [name, manifest] of [
   ["chrome", "manifest.json"],
   ["firefox", "manifest.firefox.json"],
 ]) {
+  const version = JSON.parse(readFileSync(join(root, manifest), "utf8")).version;
+  if (!/^\d+(?:\.\d+){0,3}$/.test(version)) throw new Error(`Invalid ${name} version`);
   const out = assemble(name, manifest);
-  zipDirectory(out, join(dist, `wingharness-${name}-${version}.zip`));
+  const archive = join(dist, `wingharness-${name}-${version}.zip`);
+  zipDirectory(out, archive);
+  if (name === "chrome") cpSync(archive, join(dist, `wingharness-edge-${version}.zip`));
 }

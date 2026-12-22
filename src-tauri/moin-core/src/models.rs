@@ -277,6 +277,7 @@ pub struct RpcStatus {
     pub enabled: bool,
     pub port: u16,
     pub bound: bool,
+    pub last_authenticated_ms: Option<i64>,
     pub address: Option<String>,
 }
 

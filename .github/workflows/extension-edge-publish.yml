@@ -1,0 +1,105 @@
+name: extension-edge-publish
+
+# Edge Add-ons publication is opt-in. Without the documented Partner Center
+# values this workflow only produces the exact ZIP for manual upload.
+on:
+  workflow_run:
+    workflows: [publish]
+    types: [completed]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    inputs:
+      tag:
+        required: true
+        type: string
+      product_id:
+        description: Partner Center product ID for an existing Edge listing
+        required: false
+        type: string
+    secrets:
+      EDGE_CLIENT_ID:
+        required: false
+      EDGE_API_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to package
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test and package Edge-compatible ZIP
+        run: |
+          python3 -I -B -m unittest discover -s extension -p test_release.py
+          node extension/build.mjs
+      - name: Upload Edge ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wingharness-edge-${{ env.TAG }}
+          path: extension/dist/wingharness-edge-*.zip
+          if-no-files-found: error
+      - name: Upload package to Edge Add-ons draft
+        if: inputs.product_id != '' && secrets.EDGE_CLIENT_ID != '' && secrets.EDGE_API_KEY != ''
+        env:
+          EDGE_PRODUCT_ID: ${{ inputs.product_id }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: |
+          set -euo pipefail
+          token="$(curl --fail --silent --show-error -X POST \
+            -H 'Content-Type: application/x-www-form-urlencoded' \
+            --data-urlencode "client_id=${EDGE_CLIENT_ID}" \
+            --data-urlencode 'scope=https://api.addons.microsoftedge.microsoft.com/.default' \
+            --data-urlencode "client_secret=${EDGE_API_KEY}" \
+            --data-urlencode 'grant_type=client_credentials' \
+            'https://login.microsoftonline.com/5c9eedce-81bc-42f3-8823-48ba6258b391/oauth2/v2.0/token' | jq -r '.access_token')"
+          test -n "$token" && test "$token" != null
+          response_headers="$RUNNER_TEMP/edge.headers"
+          edge_zip=(extension/dist/wingharness-edge-*.zip)
+          test "${#edge_zip[@]}" -eq 1
+          curl --fail --silent --show-error -D "$response_headers" -o /dev/null -X POST \
+            -H "Authorization: Bearer $token" -H 'Content-Type: application/zip' \
+            --data-binary "@${edge_zip[0]}" \
+            "https://api.addons.microsoftedge.microsoft.com/v1/products/${EDGE_PRODUCT_ID}/submissions/draft/package"
+          operation="$(awk 'tolower($1)=="location:" {print $2}' "$response_headers" | tr -d '\r')"
+          test -n "$operation"
+          for attempt in {1..30}; do
+            status="$(curl --fail --silent -H "Authorization: Bearer $token" "$operation" | jq -r '.status')"
+            case "$status" in Succeeded) break;; Failed) echo "Edge package upload failed" >&2; exit 1;; esac
+            sleep 10
+          done
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $token" \
+            -H 'Content-Type: application/json' -d '{"notes":"WingHarness browser extension update"}' \
+            "https://api.addons.microsoftedge.microsoft.com/v1/products/${EDGE_PRODUCT_ID}/submissions"
+
+      - name: Print manual Edge Add-ons upload link
+        run: |
+          {
+            echo "## Microsoft Edge Add-ons"
+            echo ""
+            echo "Automatic Partner Center submission is opt-in after product registration and API credentials are configured."
+            echo ""
+            echo "Download the \\`wingharness-edge-${TAG}\\` artifact and upload it at:"
+            echo "https://partner.microsoft.com/dashboard/microsoftedge/overview"
+          } >> "$GITHUB_STEP_SUMMARY"

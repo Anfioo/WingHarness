@@ -33,6 +33,18 @@ WingHarness must already be running. There is no custom URL scheme or deep link
 to launch it. When the app is unreachable, the prompt can wait while you start
 it manually; declining the prompt leaves the download to the browser.
 
+## Install from Settings (Windows)
+
+In Settings → Downloads → Browser extensions, choose Cloudflare or GitHub and check for a release. Opening Settings only reads the cache and scans the registry, common paths and Scoop. You can pick a supported portable browser executable for the current session.
+
+- **Edge**: open Microsoft Edge Add-ons, select Get and confirm. No Chrome Web Store account is needed.
+- **Other Chromium browsers**: the Chrome Web Store listing requires its own ID in the release manifest.
+- **Firefox**: download the signed XPI first, then install and confirm in the browser. Downloads are checked against the SHA-256, extension ID and version; Firefox verifies the signature. Start installation again after downloading an update. Removing the cached file does not uninstall the extension.
+
+`<data dir>/runtime/browser-extension/` holds the release metadata and Firefox package for offline Firefox installation. Missing store IDs or signed packages disable the corresponding actions. Older releases lack `extensions.json`. See the [release setup](../../extension/README.md). The manual loading steps below are for development.
+
+Pairing is still required. The last authenticated request includes connection tests and download submissions since startup, not proof of installation or a live connection in any particular browser.
+
 ## Pairing
 
 1. Start WingHarness and open **Settings → Downloads → Browser integration**.

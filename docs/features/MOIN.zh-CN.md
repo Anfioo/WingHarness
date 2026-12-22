@@ -99,7 +99,7 @@ RPC 只绑定 `127.0.0.1`。`GET /ping` 免鉴权并返回应用名与版本；
 链接。空令牌或错误令牌一律拒绝。监听器在应用初始化时启动一次；端口冲突
 只记录日志，不会导致应用崩溃。
 
-扩展只以源码提供，不随 NSIS 安装包分发，也不能通过 deep link 拉起
+可在「设置 → 下载」发起扩展安装。扩展不随 NSIS 安装包分发，也不能通过 deep link 拉起
 WingHarness。配对、浏览器加载、权限与隐私说明见
 [MOIN_EXTENSION.zh-CN.md](./MOIN_EXTENSION.zh-CN.md)。
 

@@ -121,6 +121,7 @@ export interface MoinRpcStatus {
   enabled: boolean;
   port: number;
   bound: boolean;
+  last_authenticated_ms: number | null;
   address: string | null;
 }
 

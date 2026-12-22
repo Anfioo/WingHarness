@@ -22,6 +22,8 @@ pub mod plugins;
 pub mod progress;
 pub mod project_fs;
 pub mod projects;
+pub mod extension_browsers;
+pub mod extension_runtime;
 pub mod runtime;
 pub mod scoop;
 pub mod sidebar;

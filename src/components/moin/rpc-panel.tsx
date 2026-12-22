@@ -202,6 +202,13 @@ export function RpcPanel({ settings, saving, onPatch, onReload }: RpcPanelProps)
           </Badge>
         </div>
 
+        {status?.last_authenticated_ms && (
+          <p className="text-muted-foreground text-right text-xs">
+            {t("moin.rpc.lastAuthenticated", {
+              time: new Date(status.last_authenticated_ms).toLocaleString(),
+            })}
+          </p>
+        )}
         {restartPending && (
           <p className="text-muted-foreground text-right text-xs">
             {t("moin.settings.hint.restartRequired")}

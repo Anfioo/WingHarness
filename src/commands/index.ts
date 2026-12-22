@@ -1,3 +1,17 @@
+export type {
+  Browser as ExtensionBrowser,
+  Source as ExtensionSource,
+  Status as ExtensionStatus,
+} from "./services/moin/extensions";
+export {
+  extensionBrowsers,
+  extensionPickBrowser,
+  extensionLaunch,
+  extensionStatus,
+  extensionCheck,
+  extensionDownload,
+  extensionRemove,
+} from "./services/moin/extensions";
 export { autostartErrorKey, isAutostartError } from "./services/autostart/types";
 export type {
   AutostartActionError,

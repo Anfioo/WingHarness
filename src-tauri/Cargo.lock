@@ -10660,6 +10660,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "tempfile",
  "thiserror 1.0.69",
  "tokio",
  "tokio-util",
@@ -10671,6 +10672,7 @@ dependencies = [
  "windows 0.62.2",
  "windows-registry",
  "windows-sys 0.59.0",
+ "zip",
 ]
 
 [[package]]
@@ -11213,6 +11215,7 @@ checksum = "2d8dbe089cf6b0448b78f5fc50139ab5aaa40d08ac07cdc1baf2c13add35fcce"
 dependencies = [
  "constant_time_eq 0.6.2",
  "crc32fast",
+ "flate2",
  "getrandom 0.4.3",
  "indexmap 2.14.2",
  "libc",

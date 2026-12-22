@@ -27,6 +27,7 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
@@ -508,6 +509,14 @@ struct Ping {
     version: &'static str,
 }
 
+// A successful probe also counts, even though its empty payload returns 400.
+static LAST_AUTHENTICATED: AtomicI64 = AtomicI64::new(0);
+
+pub fn last_authenticated_ms() -> Option<i64> {
+    let ms = LAST_AUTHENTICATED.load(Ordering::Relaxed);
+    (ms > 0).then_some(ms)
+}
+
 async fn handle_add(request: &HttpRequest, sink: &dyn CaptureSink) -> Response {
     let settings = match sink.settings().await {
         Ok(settings) => settings,
@@ -523,6 +532,8 @@ async fn handle_add(request: &HttpRequest, sink: &dyn CaptureSink) -> Response {
     if !authorize(request.header("authorization"), &settings.rpc_token) {
         return Response::error(401, "bad or missing token");
     }
+
+    LAST_AUTHENTICATED.store(crate::models::now_ms(), Ordering::Relaxed);
 
     let payload: AddPayload = match serde_json::from_slice(&request.body) {
         Ok(payload) => payload,

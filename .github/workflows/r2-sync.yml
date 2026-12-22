@@ -5,7 +5,7 @@ run-name: r2-sync ${{ inputs.tag || 'auto latest' }}
 # Mirrors a release into the Cloudflare R2 bucket as
 #   WingHarness/<tag>/<asset>
 # with latest.json rewritten to the public domain. The newest release is also
-# copied to the fixed WingHarness/latest/latest.json pointer.
+# copied to WingHarness/latest/ (latest.json and, when present, extensions.json).
 # Scheduled and manual runs both skip a release that is already in the bucket;
 # a missing fixed pointer still triggers a run for the newest release.
 on:
@@ -77,6 +77,24 @@ jobs:
             exit 0
           fi
 
+          # Old releases need not have extension metadata. Check the actual
+          # release digest so a stale pointer or a republished tag is repaired.
+          digest="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
+            --jq '.assets[] | select(.name == "extensions.json") | (.digest // "present")')"
+          if [[ -n "$digest" ]]; then
+            keys=("$tag")
+            if [[ "$latest_tag" == "$tag" ]]; then keys+=(latest); fi
+            for key in "${keys[@]}"; do
+              if ! aws s3 cp "s3://$R2_BUCKET/$R2_PREFIX/$key/extensions.json" "$RUNNER_TEMP/extensions.json" \
+                --endpoint-url "$endpoint" --only-show-errors ||
+                ! jq -e --arg tag "$tag" '.release == $tag' "$RUNNER_TEMP/extensions.json" > /dev/null ||
+                [[ "$digest" != present && "$digest" != "sha256:$(sha256sum "$RUNNER_TEMP/extensions.json" | cut -d' ' -f1)" ]]; then
+                echo "tag=$tag" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done
+          fi
+
           echo "R2 already has ${tag}; nothing to mirror."
           echo "skip=true" >> "$GITHUB_OUTPUT"
 
@@ -97,9 +115,8 @@ jobs:
           dir="${RUNNER_TEMP}/r2-assets"
           mkdir -p "${dir}"
 
-          # gh exits non-zero when the release has no attachments; an empty
-          # release is still worth mirroring.
-          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir "${dir}" --clobber || true
+          # Never publish a pointer after a partial download.
+          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir "${dir}" --clobber
 
           echo "Downloaded $(find "${dir}" -maxdepth 1 -type f | wc -l) file(s) from the GitHub release."
           echo "dir=${dir}" >> "$GITHUB_OUTPUT"
@@ -153,9 +170,8 @@ jobs:
 
           upload() {
             local file="$1" name="$2" key="$3"
-            # Manifests are always refreshed; the versioned assets are
-            # immutable, so an existing object is left alone.
-            if [ "${name}" != "latest.json" ] && aws s3api head-object \
+            # Refresh extension packages together with their hashes on a rerun.
+            if [[ "$name" != latest.json && "$name" != extensions.json && "$name" != wingharness-*.zip && "$name" != wingharness-*.xpi ]] && aws s3api head-object \
               --bucket "${R2_BUCKET}" --key "${key}" \
               --endpoint-url "${endpoint}" > /dev/null 2>&1; then
               echo "Already in R2: ${key}"
@@ -163,7 +179,7 @@ jobs:
             fi
 
             echo "Uploading ${key} (${name})..."
-            if [ "${name}" = "latest.json" ]; then
+            if [[ "$name" == latest.json || "$name" == extensions.json ]]; then
               # The manifest must never be served stale.
               aws s3 cp "${file}" "s3://${R2_BUCKET}/${key}" \
                 --endpoint-url "${endpoint}" --only-show-errors \
@@ -179,20 +195,17 @@ jobs:
           while IFS= read -r file; do
             name="$(basename "${file}")"
             upload "${file}" "${name}" "${R2_PREFIX}/${TAG}/${name}"
-          done < <(find "${DIR}" -maxdepth 1 -type f ! -name 'latest.json' | sort)
+          done < <(find "${DIR}" -maxdepth 1 -type f ! -name 'latest.json' ! -name 'extensions.json' | sort)
 
-          if [ -f "${DIR}/latest.json" ]; then
-            upload "${DIR}/latest.json" "latest.json" "${R2_PREFIX}/${TAG}/latest.json"
-
-            # The fixed pointer follows the newest release only, so syncing an
-            # older tag on demand cannot roll it back.
-            latest_tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name' 2>/dev/null || true)"
-            if [ -n "${latest_tag}" ] && [ "${latest_tag}" = "${TAG}" ]; then
-              upload "${DIR}/latest.json" "latest.json" "${R2_PREFIX}/latest/latest.json"
-            else
-              echo "Not the latest release (${latest_tag:-unknown}); leaving ${R2_PREFIX}/latest/latest.json alone."
+          # Only the newest release owns the fixed pointers.
+          latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')"
+          for name in extensions.json latest.json; do
+            [[ -f "$DIR/$name" ]] || continue
+            upload "$DIR/$name" "$name" "$R2_PREFIX/$TAG/$name"
+            if [[ "$latest_tag" == "$TAG" ]]; then
+              upload "$DIR/$name" "$name" "$R2_PREFIX/latest/$name"
             fi
-          fi
+          done
 
       - name: Summarize
         shell: bash

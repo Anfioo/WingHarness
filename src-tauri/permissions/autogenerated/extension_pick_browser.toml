@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-extension-pick-browser"
+description = "Enables the extension_pick_browser command without any pre-configured scope."
+commands.allow = ["extension_pick_browser"]
+
+[[permission]]
+identifier = "deny-extension-pick-browser"
+description = "Denies the extension_pick_browser command without any pre-configured scope."
+commands.deny = ["extension_pick_browser"]

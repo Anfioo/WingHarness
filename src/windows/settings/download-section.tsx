@@ -16,6 +16,7 @@ import {
   type ProxyStatus,
 } from "@/commands";
 import { Aria2Row } from "@/components/moin/aria2-row";
+import { ExtensionPanel } from "@/components/moin/extension-panel";
 import { RpcPanel } from "@/components/moin/rpc-panel";
 import {
   Field,
@@ -376,6 +377,7 @@ export function DownloadSection() {
           </Section>
 
           <RpcPanel settings={settings} saving={saving} onPatch={patch} onReload={reload} />
+          <ExtensionPanel />
         </>
       )}
     </div>
