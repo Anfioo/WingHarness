@@ -180,6 +180,70 @@ jobs:
       EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
       EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
 
+  finalize-extension:
+    name: Finalize browser extension manifest
+    needs: [create-release, sign-firefox, publish-edge]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.create-release.outputs.tag }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Rebuild extension metadata inputs
+        run: node extension/build.mjs
+      - name: Download signed Firefox asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.create-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p extension/dist
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.id')"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" \
+            --jq '.[] | select(.name | startswith("wingharness-") and (endswith(".zip") or endswith(".xpi"))) | [.id, .name] | @tsv' \
+            | while IFS=$'\t' read -r asset_id asset_name; do
+                gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > "extension/dist/$asset_name";
+              done
+          test -f extension/dist/wingharness-chrome-*.zip
+      - name: Generate final extensions.json
+        env:
+          TAG: ${{ needs.create-release.outputs.tag }}
+          EDGE_ADDONS_ID: ${{ vars.EDGE_ADDONS_ID }}
+          CHROME_WEB_STORE_ID: ${{ vars.CHROME_WEB_STORE_ID }}
+        run: |
+          set -euo pipefail
+          xpi=(extension/dist/wingharness-firefox-*.xpi)
+          if [ "${#xpi[@]}" -eq 1 ]; then
+            python3 -I extension/release.py "${xpi[0]}"
+          else
+            python3 -I extension/release.py
+          fi
+      - name: Replace final manifest asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.create-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.id')"
+          asset_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" --jq '.[] | select(.name == "extensions.json") | .id')"
+          [ -z "$asset_id" ] || gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id"
+          upload_url="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq '.upload_url' | sed 's/{?name,label}$//')"
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Content-Type: application/json' --data-binary '@extension/dist/extensions.json' \
+            "$upload_url?name=extensions.json"
+
   publish-tauri:
     # Neither browser workflow gates the desktop build.
     needs: [create-release, publish-extension]
