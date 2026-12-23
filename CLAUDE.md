@@ -161,6 +161,7 @@ Features — one per directory under `docs/features/`, each with a `.zh-CN.md`:
 - [FRP.md](./docs/features/FRP.md) — the FRP console, `frpc` processes and generated configs
 - [GIT.md](./docs/features/GIT.md) — the local Git client
 - [MCP_HUB.md](./docs/features/MCP_HUB.md) — the local MCP gateway
+- [MCP_SERVERS.md](./docs/features/MCP_SERVERS.md) — the built-in `servers` MCP tools and AI terminal
 - [MD_EDITOR.md](./docs/features/MD_EDITOR.md) — the multi-tab Markdown editor
 - [MEMORY.md](./docs/features/MEMORY.md) — the title bar's memory figure and its working-set cleanup
 - [MISE.md](./docs/features/MISE.md) — the mise runtime, tools, project coverage and configuration editing

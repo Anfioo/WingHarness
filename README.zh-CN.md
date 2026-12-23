@@ -165,6 +165,7 @@ pnpm dlx shadcn@latest add button
 | [FRP.zh-CN.md](./docs/features/FRP.zh-CN.md)                                   | FRP 控制台：生成 `frpc` 配置、子进程与日志                                                                              |
 | [GIT.zh-CN.md](./docs/features/GIT.zh-CN.md)                                   | 本地 Git 客户端，每个仓库一个窗口                                                                                       |
 | [MCP_HUB.zh-CN.md](./docs/features/MCP_HUB.zh-CN.md)                           | 用一个本地端点聚合本地 MCP 服务器                                                                                       |
+| [MCP_SERVERS.zh-CN.md](./docs/features/MCP_SERVERS.zh-CN.md)                   | 内置 MCP 服务器 `servers`：SSH/SFTP 工具、AI 终端、权限策略、令牌范围与存储                                             |
 | [MD_EDITOR.zh-CN.md](./docs/features/MD_EDITOR.zh-CN.md)                       | 多标签 Markdown 编辑器，文件留在原处                                                                                    |
 | [MEMORY.zh-CN.md](./docs/features/MEMORY.zh-CN.md)                             | 标题栏中的应用内存数字与工作集清理                                                                                      |
 | [MISE.zh-CN.md](./docs/features/MISE.zh-CN.md)                                 | mise 运行时、已装工具与版本、项目覆盖，以及全局与项目 mise 配置编辑                                                     |

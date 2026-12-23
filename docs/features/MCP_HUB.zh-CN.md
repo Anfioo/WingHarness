@@ -32,15 +32,23 @@
 Token 保存在 `<data dir>/.mcphub/tokens.json`：
 
 ```json
-{ "tokens": { "mcphub_<uuid>": { "name": "laptop", "allowed_servers": [], "created_at": 0 } } }
+{ "tokens": { "mcphub_<uuid>": { "name": "laptop", "allowed_servers": null, "created_at": 0 } } }
 ```
 
 - **全新安装、没有任何 token 时是开放的。** 一旦存在一个 token，每个请求都需要
-  `Authorization: Bearer mcphub_<uuid>`，未认证的客户端得到 401。
+  `Authorization: Bearer mcphub_<uuid>`，未认证的客户端得到 401。开放的全新安装
+  仍无法访问内置 `servers` 提供者：它需要带内置范围的已认证 SSE 会话。详见
+  [MCP_SERVERS.zh-CN.md](./MCP_SERVERS.zh-CN.md)。
 - `.mcphub/auth-token` 处的旧式单 token 仍然有效，在 Unix 上会以 mode 600 自动
-  创建。
-- `allowed_servers` 会被保存并显示，但**不强制执行** —— 一个 token 可以调用任何
-  服务器。
+  创建；它没有范围，因此也授予内置服务器。
+- `allowed_servers` 会被保存并在 Token 表中显示。对外部（stdio）服务器它仍只是
+  展示信息，**不强制执行** —— 一个 token 可以调用任何外部服务器；外部调用保持
+  逐请求认证，因此请求可以携带与建连 SSE 时不同的有效 token。
+- 对内置 `servers` 提供者，`allowed_servers` 决定内置能力：未设置（`null` / 省略）
+  即授予，显式列表必须包含 `"servers"`，显式空列表 `[]` 不授予任何权限。SSE 建连
+  与该会话上的每个 POST 还必须使用同一有效令牌指纹且具备该范围。Token 表把未设置
+  范围显示为「全部服务器」，把显式空列表显示为 `[]`；创建令牌时未选择服务器发送
+  的是未设置范围。展示名只是标签，从不用于授权。
 
 ## 工具调用如何流转
 
@@ -48,11 +56,14 @@ Token 保存在 `<data dir>/.mcphub/tokens.json`：
 client ── POST /message ──▶ ProxyServer::handle_request
             → tools/call
                reject disabled server → reject disabled tool
-               → execute cache (60 s)
-               → ChildManager::call_tool
-                    lazily start the server's pool, round-robin instances
-                    retry once on a transport error
-               → metrics, cache, JSON-RPC result
+               → 内置 `servers`？（需要内置能力）
+                    builtin::call_tool → server_core::commands（不走缓存）
+               → 外部服务器：
+                    execute cache (60 s)
+                    ChildManager::call_tool
+                         lazily start the server's pool, round-robin instances
+                         retry once on a transport error
+               → metrics, cache（仅外部）、JSON-RPC result
 ```
 
 有两种暴露模式：
@@ -73,7 +84,8 @@ client ── POST /message ──▶ ProxyServer::handle_request
 ## AI 看到什么
 
 `initialize` 的 instructions 与两个元工具的描述都在连接时按当前配置动态生成。
-它们只列出已启用的服务器（不包含已禁用的），示例取自索引中最多三个真实工具，
+它们只列出已启用的服务器（不包含已禁用的；内置 `servers` 提供者仅在该会话持有
+其令牌能力时出现），示例取自索引中最多三个真实工具，
 没有写死的示例服务器名。在 `passthrough` 模式下，instructions 描述的是
 `tools/list` 返回的 `server__tool` 名称，而不是元工具。instructions 不会要求模型
 跳过用户确认。
@@ -105,6 +117,28 @@ client ── POST /message ──▶ ProxyServer::handle_request
 | 引导（`initialize`、`tools/list`） | 60 秒 |
 | 健康 ping | 5 秒 |
 | 执行缓存 / 发现缓存 | 60 秒 / 30 秒 |
+
+## 内置服务器
+
+hub 内置一个进程内提供者 `servers`，用于暴露服务器管理器的 SSH 档案、SFTP、传输
+与 AI 终端。它不是子进程，也不保存在 `config.json` 中：
+
+- 「服务器」列表显示带「内置」徽标的只读行，共 16 个工具；编辑、删除与启用开关
+  均不可用，`mcphub_add_server`、`mcphub_update_server`、`mcphub_remove_server`
+  与 `mcphub_set_server_enabled` 都会拒绝保留名 `servers`；配置中同名的条目会被
+  跳过。
+- 「工具」列表列出内置工具：默认启用 12 个，4 个 SFTP 写工具（`sftp_mkdir`、
+  `sftp_rename`、`sftp_delete`、`sftp_write_text`）默认关闭，需手动开启。逐工具
+  覆盖与外部服务器相同；内置工具的缺省值取自目录定义，而不是一律 `true`。
+- `mcphub_start` 会把 `AppHandle` 传给代理，使内置工具能调用 `server_core` 并
+  打开/激活 `server-manager` 窗口。`mcphub_list_tools`、`mcphub_list_servers`、
+  `mcphub_regenerate_cache` 与发现索引都会合并内置定义；内置工具只对持有内置
+  令牌能力的会话可见。
+- 内置调用跳过 60 秒执行缓存，但仍计入指标与 hub 日志（只记工具名、状态与耗时）。
+  发现缓存键包含授权状态与当前工具策略快照，因此切换内置工具会使旧的发现缓存失效。
+
+工具名、策略、AI 终端行为、错误码与存储见
+[MCP_SERVERS.zh-CN.md](./MCP_SERVERS.zh-CN.md)。
 
 ## 配置
 
@@ -148,7 +182,8 @@ JSON 行写入 `logs/mcphub.log`。**轮转即截断**：文件超过 5 MiB 时�
 
 - 仅 SSE，一个端点，一个端口。同一台机器上的第二个实例无法绑定 24680。
 - 服务器没有 `cwd`，不做 shell 环境探测，没有按服务器的标签。
-- `allowed_servers` 不强制执行。
+- `allowed_servers` 对外部服务器不强制执行；对内置 `servers` 提供者则决定内置能力
+  （见上文）。
 - 日志是单个会被截断的文件，没有归档。
 - 指标不跨重启保留。
 

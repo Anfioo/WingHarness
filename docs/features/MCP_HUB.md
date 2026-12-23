@@ -33,16 +33,30 @@ A client is configured with type "SSE" and the URL `http://127.0.0.1:24680/sse`.
 Tokens live in `<data dir>/.mcphub/tokens.json`:
 
 ```json
-{ "tokens": { "mcphub_<uuid>": { "name": "laptop", "allowed_servers": [], "created_at": 0 } } }
+{ "tokens": { "mcphub_<uuid>": { "name": "laptop", "allowed_servers": null, "created_at": 0 } } }
 ```
 
 - **A fresh install with no tokens is open.** The moment one token exists, every
   request needs `Authorization: Bearer mcphub_<uuid>` and an unauthenticated
-  client gets 401.
+  client gets 401. An open fresh install still cannot reach the built-in
+  `servers` provider: it needs an authenticated SSE session with the built-in
+  scope. See [MCP_SERVERS.md](./MCP_SERVERS.md).
 - A legacy single token at `.mcphub/auth-token` is still honoured and is created
-  automatically with mode 600 on Unix.
-- `allowed_servers` is stored and shown but **not enforced** — a token can call
-  any server.
+  automatically with mode 600 on Unix; it has no scope and therefore grants the
+  built-in server too.
+- `allowed_servers` is stored and shown in the Tokens table. For external
+  (stdio) servers it remains informational and is not enforced — a token can
+  call any external server, and external calls keep per-request authentication
+  so a request may carry a different valid token than the one that opened the
+  SSE stream.
+- For the built-in `servers` provider, `allowed_servers` gates the built-in
+  capability: unset (`null` / omitted) grants it, an explicit list must contain
+  `"servers"`, and an explicit empty list `[]` grants nothing. The SSE
+  connection and every POST on it must also use the same valid token
+  fingerprint with that scope. The Tokens table shows an unset scope as "All
+  servers" and an explicit empty list as `[]`; creating a token without
+  selecting servers sends no scope. Display names are labels only and never
+  grant access.
 
 ## How a tool call travels
 
@@ -50,11 +64,14 @@ Tokens live in `<data dir>/.mcphub/tokens.json`:
 client ── POST /message ──▶ ProxyServer::handle_request
             → tools/call
                reject disabled server → reject disabled tool
-               → execute cache (60 s)
-               → ChildManager::call_tool
-                    lazily start the server's pool, round-robin instances
-                    retry once on a transport error
-               → metrics, cache, JSON-RPC result
+               → built-in `servers`? (requires built-in capability)
+                    builtin::call_tool → server_core::commands (no cache)
+               → external server:
+                    execute cache (60 s)
+                    ChildManager::call_tool
+                         lazily start the server's pool, round-robin instances
+                         retry once on a transport error
+               → metrics, cache (external only), JSON-RPC result
 ```
 
 There are two exposure modes:
@@ -78,7 +95,8 @@ misroutes — that is the one naming rule an operator has to respect.
 
 The `initialize` instructions and the two meta-tool descriptions are generated
 from the live configuration at connection time. They list only the enabled
-servers (disabled ones are omitted) and take up to three sample tools from the
+servers (disabled ones are omitted; the built-in `servers` provider is included
+only when the session holds its token capability) and take up to three sample tools from the
 index for their examples, so no example server names are hardcoded. In
 `passthrough` mode the instructions describe the `server__tool` names returned
 by `tools/list` instead of the meta-tools. The instructions do not instruct the
@@ -113,6 +131,34 @@ running" — `running` is a separate field.
 | Bootstrap (`initialize`, `tools/list`) | 60 s |
 | Health ping | 5 s |
 | Execute cache / discover cache | 60 s / 30 s |
+
+## Built-in servers
+
+The hub ships one in-process provider, `servers`, which exposes the server
+manager's SSH profiles, SFTP, transfers and AI terminals. It is not a child
+process and is not stored in `config.json`:
+
+- **Servers** shows a read-only row with a `Built-in` badge and 16 tools; edit,
+  delete and the enable switch are unavailable, and `mcphub_add_server` /
+  `mcphub_update_server` / `mcphub_remove_server` / `mcphub_set_server_enabled`
+  reject the reserved name `servers`. A config entry with that name is skipped.
+- **Tools** lists the built-in tools; 12 are enabled by default and the four
+  SFTP write tools (`sftp_mkdir`, `sftp_rename`, `sftp_delete`,
+  `sftp_write_text`) are off until switched on. Per-tool overrides work the same
+  way as for external servers; the default for a built-in tool is its catalog
+  default rather than `true`.
+- `mcphub_start` passes the `AppHandle` to the proxy so built-in tools can call
+  `server_core` and open/activate the `server-manager` window. Built-in
+  definitions are merged by `mcphub_list_tools`, `mcphub_list_servers`,
+  `mcphub_regenerate_cache`, and the discovery index; built-in tools only appear
+  to a session that holds the built-in token capability.
+- Built-in calls bypass the 60-second execute cache; metrics and the hub log
+  still record them (tool name, status, duration only). The discovery cache key
+  includes the authorization state and the current tool policy snapshot, so
+  toggling a built-in tool invalidates stale discovery results.
+
+Tool names, policies, AI terminal behaviour, errors and storage are described in
+[MCP_SERVERS.md](./MCP_SERVERS.md).
 
 ## Configuration
 
@@ -161,7 +207,8 @@ endpoint live, and the app-exit hook stops it.
 - SSE only, one endpoint, one port. A second instance on the same machine cannot
   bind 24680.
 - No `cwd` per server, no shell environment introspection, no per-server tags.
-- `allowed_servers` is not enforced.
+- `allowed_servers` is not enforced for external servers; for the built-in
+  `servers` provider it gates the built-in capability (see above).
 - Logs are a single truncated file, no archive.
 - Metrics do not survive a restart.
 

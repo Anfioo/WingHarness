@@ -96,6 +96,25 @@ server_transfer_start { profileId, direction, sources, targetDir, conflictPolicy
 历史保留 300 个样本；连续三次失败后采样器停止，直到连接重新打开才恢复。它随
 连接启动，而不是随标签页打开启动。
 
+## AI 终端
+
+shell 区域还承载由 MCP Hub 内置 `servers` 提供者打开的 AI 控制终端（见
+[MCP_SERVERS.zh-CN.md](./MCP_SERVERS.zh-CN.md)）。每个 AI 会话是该档案连接上的
+真实 PTY shell 通道，显示为标题 `<agent>-<name>-<seq>` 的标签页；序号按档案在
+内存中递增，应用重启后归零。打开会话或产生待审批时，窗口会聚焦并切到该标签。
+
+- AI 标签上方的遮罩显示 AI 徽标、标题、档位选择（全权 / 只读 / 审批）、接管开关，
+  以及待审批时的命令文本、「允许」/「拒绝」按钮与倒计时（110 秒超时）。
+- 只有接管开启时 xterm 输入才会发送；否则按键被忽略，遮罩提示由 AI 控制。
+- AI 会话消息与输出经后端和 `server-manager` webview 之间的私有 IPC 通道传递
+  （`server_agent_shell_subscribe` / `server_agent_shell_presented`），不走应用级
+  事件。在显示审批卡片或执行任何 AI 写入前，后端要求可见标签确认一次新的展示；
+  切换标签或隐藏窗口会撤销确认。
+- 关闭 AI 标签会关闭会话；断开档案或关闭窗口会关闭该档案上的所有 AI 会话。重连
+  只重连手动 shell；已结束的 AI 标签保持结束状态，AI 需重新打开会话。
+- 档位、白名单与黑名单在 `/servers` 页头的「AI 终端设置」按钮中编辑，保存在
+  `server/agent.json`（见 [MCP_SERVERS.zh-CN.md](./MCP_SERVERS.zh-CN.md)）。
+
 ## 命令与事件
 
 | 分组 | 命令 |
@@ -107,6 +126,7 @@ server_transfer_start { profileId, direction, sources, targetDir, conflictPolicy
 | 本地 | `server_local_home`、`_list`、`_mkdir`、`_rename`、`_delete` |
 | 传输 | `server_transfer_start`、`_pause`、`_resume`、`_cancel`、`_list` |
 | 监控与偏好 | `server_metrics_history`、`server_prefs_get`、`server_prefs_set` |
+| AI 终端 | `server_agent_shell_open`、`_run`、`_interrupt`、`_close`、`_takeover`、`_set_policy`、`_approve`、`_list`、`_state`、`_subscribe`、`_presented`；`server_agent_prefs_get`、`server_agent_prefs_set` |
 
 | 事件 | 载荷 |
 | --- | --- |
@@ -117,14 +137,17 @@ server_transfer_start { profileId, direction, sources, targetDir, conflictPolicy
 | `server:metrics` | `{ profileId, sample }` |
 
 连接状态靠轮询而非事件（选择器每 5 s，监控标签每 2 s）。shell 输出是每帧数据
-一个事件——大量输出时事件很密，因为没有做批处理。
+一个事件——大量输出时事件很密，因为没有做批处理。AI 终端消息**不**走这些事件：
+它们使用 `server_agent_shell_subscribe` 注册的私有 IPC 通道（见
+[MCP_SERVERS.zh-CN.md](./MCP_SERVERS.zh-CN.md)）。
 
 ## 数据布局
 
 ```
 <data dir>/server/
 ├── servers.json       # { version: 2, profiles: [...], prefs: {...} }
-└── known_hosts.json   # { version: 1, records: { <profileId>: HostKeyRecord } }
+├── known_hosts.json   # { version: 1, records: { <profileId>: HostKeyRecord } }
+└── agent.json         # AI 终端规则：默认档位、档案覆盖、白名单、黑名单
 ```
 
 `servers.json` 不保存任何秘密。密码、口令与内嵌私钥保存在凭据保险库
@@ -152,11 +175,14 @@ OS 钥匙串只在一次性的 v1 迁移中读取：v1 条目移入保险库后�
   仍可支持按偏移续传。
 - **主机被修改的档案会保留旧主机密钥**，直到被忘记。
 - `server_write` 每次调用接受 1 MiB；文本预览为 2 MiB。
+- AI 终端只随 shell 通道存在：不持久化、不重连、应用重启不恢复；单条命令输出在
+  ANSI/CRLF 清理后上限 256 KiB；只读模式只允许内置的安全命令与参数子集。
 
 ## 把本模块接入其他应用
 
 1. 把 `server-core` 加入 `src-tauri/Cargo.toml`，并通过 `invoke.rs`、`build.rs` 与
-   `capabilities/default.json` 暴露 `server_*` 命令。
+   `capabilities/default.json` 暴露 `server_*` 与 `server_agent_*` 命令，同时保留
+   把终端命令限制在 `server-manager`（偏好命令限制在 `main`）的 invoke 守卫。
 2. 把 `server-manager` 加入能力窗口列表。
 3. 在 setup 中设置 `server_core::paths::CONFIG_DIR` 并注册 `ServerState`。
 4. 复制 `src/pages/servers`、`src/pages/server-window` 与 `src/lib/servers`。
@@ -178,4 +204,6 @@ OS 钥匙串只在一次性的 v1 迁移中读取：v1 条目移入保险库后�
 | "The remote file is not valid UTF-8." | 在文本编辑器中打开了二进制文件 |
 | 传输停留在 `pending` | 所有并发槽位都被其他传输占用 |
 | `conflict-requires-choice` | `ask` 策略直接到达了后端 |
+| AI 命令报 `taken-over` / `policy-denied` | 接管已开启，或会话档位阻止该命令；释放接管或检查规则 |
+| 重连后 AI 标签消失 | AI 会话不持久化；只有手动 shell 会重连——请重新打开 AI 会话 |
 | "not allowed by ACL" | 未在 `build.rs` 或 `capabilities/default.json` 中注册 |
