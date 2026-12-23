@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AgentOverlay } from "@/components/servers/agent-terminal/agent-overlay";
+import { TerminalFocus } from "@/components/servers/agent-terminal/terminal-focus";
 import { confirmTerminalDisplay } from "@/lib/servers/terminal-display";
 import { useServerAgentShells } from "@/hooks/use-server-agent-shells";
 import { AlertTriangle, Loader2, Plus, RefreshCw } from "lucide-react";
@@ -153,7 +154,8 @@ export function SshTab({
   const [initialized, setInitialized] = useState(false);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const earlyOutput = useRef(new Map<string, Uint8Array[]>());
-  const requested = useRef(agentTarget?.sessionId);
+  const [focus] = useState(() => new TerminalFocus());
+  const wasActive = useRef(active);
 
   const tabsRef = useRef(tabs);
   useEffect(() => {
@@ -274,26 +276,47 @@ export function SshTab({
     [applyAutoWrap, patchTab, profileId]
   );
 
+  const cancelFocus = useCallback(() => {
+    const target = focus.cancel();
+    if (target?.displayId)
+      void serverAgentShellPresented(target.sessionId, target.displayId, false).catch(() => {});
+  }, [focus]);
+
+  const selectTab = useCallback(
+    (id: string) => {
+      if (id !== activeTabId) cancelFocus();
+      setActiveTabId(id);
+    },
+    [activeTabId, cancelFocus]
+  );
+
   const addTab = useCallback(() => {
     seqRef.current += 1;
     const tab = makeShellTab(seqRef.current);
     setTabs((prev) => [...prev, tab]);
-    setActiveTabId(tab.id);
-  }, []);
+    selectTab(tab.id);
+  }, [selectTab]);
 
-  useEffect(() => {
-    requested.current = agentTarget?.sessionId;
+  useLayoutEffect(() => {
+    if (agentTarget && focus.matches(agentTarget)) return;
+    cancelFocus();
+    focus.request(agentTarget);
     if (agentTarget && tabBySessionRef.current.has(agentTarget.sessionId)) {
+      focus.select(agentTarget.sessionId, true);
       setActiveTabId(`agent-${agentTarget.sessionId}`);
-      requested.current = undefined;
     }
-  }, [agentTarget]);
+  }, [agentTarget, focus, cancelFocus]);
+
+  useLayoutEffect(() => {
+    if (wasActive.current && !active) cancelFocus();
+    wasActive.current = active;
+  }, [active, cancelFocus]);
 
   const { sessions, remove, replace, error, listening } = useServerAgentShells(profileId, {
     targetId: agentTarget?.sessionId,
     initialized(hasAgents) {
       setInitialized(true);
-      if (!hasAgents && !requested.current && seqRef.current === 0) addTab();
+      if (!hasAgents && !agentTarget && seqRef.current === 0) addTab();
     },
     update(agent, select) {
       const { sessionId } = agent;
@@ -308,8 +331,7 @@ export function SshTab({
               { id, kind: "agent", agent, sessionId, status: "ready", reason: null, error: null },
             ]
       );
-      if (requested.current === sessionId || (select && !requested.current)) {
-        requested.current = undefined;
+      if (focus.select(sessionId, select)) {
         setActiveTabId(id);
         onAgentFocus?.();
       }
@@ -317,7 +339,7 @@ export function SshTab({
     exit(sessionId, reason) {
       // Keep the scrollback until dismissed. Exit and closed can arrive in either order.
       const id = tabBySessionRef.current.get(sessionId) ?? `agent-${sessionId}`;
-      if (requested.current === sessionId) requested.current = undefined;
+      if (focus.pending === sessionId) cancelFocus();
       tabBySessionRef.current.delete(sessionId);
       sessionByTabRef.current.delete(id);
       setTabs((prev) =>
@@ -485,12 +507,18 @@ export function SshTab({
   }, [visibleAgent, sendResize]);
 
   useLayoutEffect(() => {
-    if (!agentTarget?.displayId || visibleAgent !== `agent-${agentTarget.sessionId}`) return;
+    if (
+      !agentTarget?.displayId ||
+      !focus.matches(agentTarget) ||
+      visibleAgent !== `agent-${agentTarget.sessionId}`
+    )
+      return;
     const { sessionId, displayId } = agentTarget;
     return confirmTerminalDisplay(
       () => {
         const el = panesRef.current.get(visibleAgent)?.term.element;
         return (
+          focus.matches(agentTarget) &&
           sessionByTabRef.current.get(visibleAgent) === sessionId &&
           sessions.current.has(sessionId) &&
           !!el?.isConnected &&
@@ -498,12 +526,15 @@ export function SshTab({
           el.clientHeight > 0
         );
       },
-      (shown) =>
-        void serverAgentShellPresented(sessionId, displayId, shown).catch((failure) => {
-          if (shown) onErrorRef.current?.(failure);
-        })
+      (shown) => {
+        if (!focus.matches(agentTarget)) return;
+        if (!shown) return cancelFocus();
+        void serverAgentShellPresented(sessionId, displayId, true).catch((failure) => {
+          onErrorRef.current?.(failure);
+        });
+      }
     );
-  }, [agentTarget, sessions, visibleAgent]);
+  }, [agentTarget, sessions, visibleAgent, focus, cancelFocus]);
   const [statusOpen, setStatusOpen] = useState(false);
   useEffect(() => {
     setStatusOpen(false);
@@ -537,7 +568,7 @@ export function SshTab({
           controlsId: `shell-pane-${tab.id}`,
         }))}
         activeId={activeTabId}
-        onSelect={setActiveTabId}
+        onSelect={selectTab}
         onClose={closeTab}
         onAdd={initialized ? addTab : undefined}
         addLabel={t("servers.window.newShell", { defaultValue: "New shell" })}
