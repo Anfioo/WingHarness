@@ -1,5 +1,5 @@
 use super::*;
-use crate::{AgentPolicy::*, ServerErrorCode::*};
+use crate::{events, AgentPolicy::*, ServerErrorCode::*};
 use std::sync::Arc;
 
 #[test]
@@ -74,13 +74,7 @@ fn command_subset_and_precedence() {
     }
 }
 fn create(registry: &AgentRegistry, profile: &str) -> Arc<Control> {
-    let c = registry.create(
-        None,
-        profile.into(),
-        "agent".into(),
-        "name".into(),
-        Approval,
-    );
+    let c = registry.create(profile.into(), "agent".into(), "name".into(), Approval);
     c.register().unwrap();
     c
 }
@@ -136,6 +130,7 @@ async fn takeover_freezes_output_and_invalidates_writes() {
     let deadline = start + Duration::from_secs(1);
     c.inner.lock().unwrap().capture = Some((run.epoch, capture::SessionCapture::new("abc")));
     c.append(b"public");
+    let _display = confirm_display(&c, run.epoch).await;
     let write = c.guarded(run.epoch, false, deadline, std::future::pending::<()>());
     let transfer = async {
         c.update(Some(true), None).unwrap();
@@ -177,13 +172,12 @@ async fn timeout_and_split_boundary() {
 async fn cancellation_revokes_pending_and_stale_writer() {
     let registry = AgentRegistry::default();
     let c = create(&registry, "one");
-    c.ready();
     let run = c.begin().unwrap();
-    wait_ready(&c, run.epoch).await.unwrap();
+    let display = c.presentation(run.epoch).unwrap();
     let (_, reply) = c.request(run.epoch, "pwd".into(), APPROVAL).unwrap();
     c.window_lost();
     assert_eq!(reply.await.unwrap().unwrap_err().code, ApprovalDenied);
-    assert!(wait_ready(&c, run.epoch).await.is_err());
+    assert!(display.wait().await.is_err());
     drop(run);
     let old = c.interrupt().unwrap();
     let next = c.begin().unwrap();
@@ -201,25 +195,163 @@ async fn cancellation_revokes_pending_and_stale_writer() {
         .is_err());
 }
 
+fn test_channel(
+    receive: impl Fn(serde_json::Value) + Send + Sync + 'static,
+) -> tauri::ipc::Channel<TerminalMessage> {
+    tauri::ipc::Channel::new(move |body| {
+        let tauri::ipc::InvokeResponseBody::Json(json) = body else {
+            panic!("Expected JSON")
+        };
+        receive(serde_json::from_str(&json).unwrap());
+        Ok(())
+    })
+}
+
+async fn confirm_display(c: &Arc<Control>, epoch: u64) -> Presentation<'_> {
+    let weak = Arc::downgrade(c);
+    c.view.attach(test_channel(move |event| {
+        if event["kind"] == "focus" {
+            let target = weak.upgrade().unwrap();
+            assert_eq!(event["payload"]["sessionId"], target.id());
+            target.set_presented(event["payload"]["displayId"].as_str().unwrap(), true);
+        }
+    }));
+    let display = c.presentation(epoch).unwrap();
+    tokio::time::timeout(Duration::from_secs(1), display.wait())
+        .await
+        .unwrap()
+        .unwrap();
+    display
+}
+
+#[tokio::test]
+async fn each_input_needs_its_own_visible_pane() {
+    let registry = AgentRegistry::default();
+    let c = create(&registry, "one");
+    let run = c.begin().unwrap();
+    let first = confirm_display(&c, run.epoch).await;
+    let deadline = Instant::now() + Duration::from_secs(2);
+    c.guarded(run.epoch, false, deadline, async {})
+        .await
+        .unwrap();
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    registry.view.attach(test_channel(move |event| {
+        if event["kind"] == "focus" {
+            tx.send(event["payload"]["displayId"].as_str().unwrap().to_owned())
+                .unwrap();
+        }
+    }));
+    let next = c.presentation(run.epoch).unwrap();
+    drop(first);
+    let waiting = next.wait();
+    tokio::pin!(waiting);
+    let request = tokio::select! {
+        _ = &mut waiting => panic!("Old confirmation satisfied a new request"),
+        request = rx.recv() => request.unwrap(),
+    };
+    c.set_presented("stale", true);
+    assert!(c
+        .guarded(run.epoch, false, deadline, async { panic!() })
+        .await
+        .is_err());
+    c.set_presented(&request, true);
+    tokio::time::timeout_at(deadline, &mut waiting)
+        .await
+        .unwrap()
+        .unwrap();
+    c.set_presented(&request, false);
+    c.set_presented(&request, true);
+    assert!(c
+        .guarded(run.epoch, false, deadline, async { panic!() })
+        .await
+        .is_err());
+    let epoch = c.interrupt().unwrap();
+    assert!(c
+        .guarded(epoch, false, deadline, async { panic!() })
+        .await
+        .is_err());
+    let interrupt = confirm_display(&c, epoch).await;
+    c.guarded(epoch, false, deadline, async {}).await.unwrap();
+    drop(interrupt);
+    assert!(c
+        .guarded(epoch, false, deadline, async { panic!() })
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn missing_receiver_and_cancelled_display_never_authorize_writes() {
+    let registry = AgentRegistry::default();
+    let c = create(&registry, "one");
+    let run = c.begin().unwrap();
+    let display = c.presentation(run.epoch).unwrap();
+    assert!(
+        tokio::time::timeout(Duration::from_millis(5), display.wait())
+            .await
+            .is_err()
+    );
+    drop(display);
+    assert!(c
+        .guarded(
+            run.epoch,
+            false,
+            Instant::now() + Duration::from_secs(1),
+            async { panic!() }
+        )
+        .await
+        .is_err());
+    let display = c.presentation(run.epoch).unwrap();
+    let cancel = async {
+        tokio::task::yield_now().await;
+        c.update(Some(true), None).unwrap();
+    };
+    let (result, _) = tokio::join!(display.wait(), cancel);
+    assert_eq!(result.unwrap_err().code, TakenOver);
+}
+
+#[test]
+fn approvals_and_output_only_reach_the_current_private_channel() {
+    let registry = AgentRegistry::default();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let old = test_channel(|_| panic!("Replaced channel received terminal data"));
+    let old_id = old.id();
+    registry.view.attach(old);
+    let channel = test_channel(move |msg| tx.send(msg).unwrap());
+    let id = channel.id();
+    registry.view.attach(channel);
+    registry.view.detach(old_id);
+    let c = create(&registry, "p");
+    assert_eq!(rx.recv().unwrap()["kind"], "session");
+    let run = c.begin().unwrap();
+    let (_, _approval) = c.request(run.epoch, "pwd".into(), APPROVAL).unwrap();
+    let event = rx.recv().unwrap();
+    assert_eq!(event["kind"], "state");
+    assert_eq!(event["payload"]["pendingApproval"]["command"], "pwd");
+    c.output(events::OutputEvent {
+        session_id: c.id(),
+        data: "test".into(),
+    });
+    assert_eq!(rx.recv().unwrap()["kind"], "output");
+    registry.view.detach(id);
+    c.output(events::OutputEvent {
+        session_id: c.id(),
+        data: "private".into(),
+    });
+    assert!(rx.try_recv().is_err());
+}
+
 #[test]
 fn close_event_is_idempotent() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let count = Arc::new(AtomicUsize::new(0));
     let events_seen = count.clone();
     let registry = AgentRegistry::default();
-    let c = registry.create(
-        Some(Box::new(move |_, action| {
-            if matches!(action, Some(events::AgentSessionAction::Closed)) {
-                events_seen.fetch_add(1, Ordering::Relaxed);
-            }
-            Ok(())
-        })),
-        "one".into(),
-        "agent".into(),
-        "name".into(),
-        Approval,
-    );
-    c.register().unwrap();
+    registry.view.attach(test_channel(move |event| {
+        if event["payload"]["action"] == "closed" {
+            events_seen.fetch_add(1, Ordering::Relaxed);
+        }
+    }));
+    let c = create(&registry, "one");
     c.close();
     c.close();
     assert_eq!(count.load(Ordering::Relaxed), 1);

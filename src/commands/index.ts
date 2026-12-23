@@ -893,6 +893,8 @@ export {
   serverTransferResume,
   serverTransferStart,
   serverWrite,
+  serverAgentShellPresented,
+  serverAgentShellSubscribe,
 } from "./services/servers";
 export type {
   AuthKind,

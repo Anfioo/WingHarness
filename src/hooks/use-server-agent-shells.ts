@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { serverAgentShellList } from "@/commands/services/servers";
 import type {
-  AgentSessionEvent,
+  AgentTerminalMessage,
   AgentShellSession,
   ServerExitEvent,
   ServerOutputEvent,
@@ -17,7 +17,14 @@ type Handlers = {
   targetId?: string;
 };
 
-/** Install output routing before exposing any AI terminal to the resize/ready handshake. */
+// Local to the server-manager webview. No Tauri event bus carries AI output or approvals.
+const subscribers = new Set<(message: AgentTerminalMessage) => void>();
+
+export function dispatchAgentMessage(message: AgentTerminalMessage) {
+  for (const receive of subscribers) receive(message);
+}
+
+/** Register the display route before taking a snapshot of the active terminals. */
 export function useServerAgentShells(profileId: string, handlers: Handlers) {
   const callbacks = useRef(handlers);
   useEffect(() => {
@@ -73,13 +80,36 @@ export function useServerAgentShells(profileId: string, handlers: Handlers) {
       if (disposed) stop();
       else subscriptions.push(stop);
     };
+    const receive = (message: AgentTerminalMessage) => {
+      if (disposed) return;
+      switch (message.kind) {
+        case "session": {
+          const { action, session } = message.payload;
+          if (session.profileId !== profileId) break;
+          if (action === "closed") remove(session.sessionId);
+          else upsert(live.get(session.sessionId) ?? session, true);
+          break;
+        }
+        case "state":
+          upsert(message.payload);
+          break;
+        case "output":
+          if (live.has(message.payload.sessionId)) callbacks.current.output(message.payload);
+          break;
+        case "exit":
+          if (live.has(message.payload.sessionId))
+            remove(message.payload.sessionId, message.payload.reason);
+          break;
+      }
+    };
+    subscribers.add(receive);
     const start = async () => {
       const results = await Promise.allSettled([
         subscribe(
           listen<ServerOutputEvent>(
             "server:output",
             ({ payload }) => {
-              if (!disposed) callbacks.current.output(payload);
+              if (!disposed && !live.has(payload.sessionId)) callbacks.current.output(payload);
             },
             target
           )
@@ -88,29 +118,8 @@ export function useServerAgentShells(profileId: string, handlers: Handlers) {
           listen<ServerExitEvent>(
             "server:exit",
             ({ payload }) => {
-              if (disposed) return;
-              if (live.has(payload.sessionId)) remove(payload.sessionId, payload.reason);
-              else callbacks.current.exit(payload.sessionId, payload.reason);
-            },
-            target
-          )
-        ),
-        subscribe(
-          listen<AgentSessionEvent>(
-            "server:agent-session",
-            ({ payload: { action, session } }) => {
-              if (disposed || session.profileId !== profileId) return;
-              if (action === "closed") remove(session.sessionId);
-              else if (action === "opened") upsert(live.get(session.sessionId) ?? session, true);
-            },
-            target
-          )
-        ),
-        subscribe(
-          listen<AgentShellSession>(
-            "server:agent-state",
-            ({ payload }) => {
-              if (!disposed) upsert(payload);
+              if (disposed || live.has(payload.sessionId) || closed.has(payload.sessionId)) return;
+              callbacks.current.exit(payload.sessionId, payload.reason);
             },
             target
           )
@@ -145,6 +154,7 @@ export function useServerAgentShells(profileId: string, handlers: Handlers) {
     void start();
     return () => {
       disposed = true;
+      subscribers.delete(receive);
       subscriptions.forEach((stop) => stop());
       live.clear();
       closed.clear();

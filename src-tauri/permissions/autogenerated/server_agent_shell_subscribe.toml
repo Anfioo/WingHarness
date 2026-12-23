@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-server-agent-shell-subscribe"
+description = "Enables the server_agent_shell_subscribe command without any pre-configured scope."
+commands.allow = ["server_agent_shell_subscribe"]
+
+[[permission]]
+identifier = "deny-server-agent-shell-subscribe"
+description = "Denies the server_agent_shell_subscribe command without any pre-configured scope."
+commands.deny = ["server_agent_shell_subscribe"]

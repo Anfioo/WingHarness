@@ -2,29 +2,25 @@ mod capture;
 mod policy;
 mod prefs;
 mod session;
+pub(crate) mod view;
+
+use view::Presentation;
+pub use view::TerminalMessage;
 
 use crate::{
-    events, AgentPolicy, AgentRunResult, AgentShellSession, AgentTerminalPrefs, ServerError,
-    ServerResult, ServerState,
+    AgentPolicy, AgentRunResult, AgentShellSession, AgentTerminalPrefs, ServerError, ServerResult,
+    ServerState,
 };
 pub use session::AgentRegistry;
 pub(crate) use session::Control;
 use std::time::Duration;
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 use tokio::time::{timeout_at, Instant};
 
 const WINDOW: &str = "server-manager";
 const APPROVAL: Duration = Duration::from_secs(110);
 fn unavailable() -> ServerError {
     ServerError::internal("The server terminal window is unavailable.")
-}
-pub(crate) fn send(
-    app: &tauri::AppHandle,
-    event: &str,
-    payload: impl serde::Serialize + Clone,
-) -> ServerResult<()> {
-    app.emit_to(tauri::EventTarget::webview_window(WINDOW), event, payload)
-        .map_err(|_| unavailable())
 }
 fn visible(app: &tauri::AppHandle) -> ServerResult<()> {
     let window = app.get_webview_window(WINDOW).ok_or_else(unavailable)?;
@@ -70,11 +66,6 @@ fn ensure_server_window(
         .and_then(|_| window.show())
         .and_then(|_| window.set_focus())
         .map_err(|_| unavailable())?;
-    send(
-        app,
-        events::SERVER_OPEN_PROFILE,
-        serde_json::json!({"profileId":profile,"sessionId":session_id}),
-    )?;
     visible(app)
 }
 
@@ -103,24 +94,9 @@ pub async fn shell_open(
         .and_then(|m| m.get(&profile_id))
         .copied()
         .unwrap_or(prefs.default_policy);
-    let app = state.app.clone();
-    let control = state.agents.create(
-        Some(Box::new(move |session, action| match action {
-            Some(action) => send(
-                &app,
-                events::SERVER_AGENT_SESSION,
-                events::AgentSessionEvent {
-                    action,
-                    session: session.clone(),
-                },
-            ),
-            None => send(&app, events::SERVER_AGENT_STATE, session.clone()),
-        })),
-        profile_id.clone(),
-        agent.into(),
-        name.into(),
-        policy,
-    );
+    let control = state
+        .agents
+        .create(profile_id.clone(), agent.into(), name.into(), policy);
     state.connections.attach_app(state.app.clone());
     let outcome = state
         .connections
@@ -158,21 +134,20 @@ fn bind_window(state: &ServerState, control: &std::sync::Arc<Control>) -> Server
     Ok(())
 }
 
-async fn wait_ready(control: &Control, epoch: u64) -> ServerResult<()> {
-    let deadline = Instant::now() + Duration::from_secs(15);
-    loop {
-        let changed = control.changed.notified();
-        {
-            let s = control.inner.lock().unwrap();
-            s.check(epoch, false)?;
-            if s.ready {
-                return Ok(());
-            }
-        }
-        timeout_at(deadline, changed)
-            .await
-            .map_err(|_| unavailable())?;
-    }
+async fn present<'a>(
+    state: &ServerState,
+    control: &'a std::sync::Arc<Control>,
+    epoch: u64,
+) -> ServerResult<Presentation<'a>> {
+    let session = control.snapshot()?;
+    let display = control.presentation(epoch)?;
+    ensure_server_window(&state.app, &session.profile_id, &session.session_id)?;
+    bind_window(state, control)?;
+    tokio::time::timeout(Duration::from_secs(15), display.wait())
+        .await
+        .map_err(|_| unavailable())??;
+    visible(&state.app)?;
+    Ok(display)
 }
 
 pub async fn shell_run(
@@ -184,11 +159,12 @@ pub async fn shell_run(
     let control = state.agents.get(&session_id)?;
     let run = control.begin()?;
     let verdict = policy::evaluate(run.session.policy, &prefs_get(state).await?, &command)?;
-    ensure_server_window(&state.app, &run.session.profile_id, &run.session.session_id)?;
-    bind_window(state, &control)?;
-    wait_ready(&control, run.epoch).await?;
     if verdict == policy::Verdict::NeedsApproval {
+        // The approval may be open for a long time. Re-check the actual pane
+        // with a new request after consent, immediately before writing.
+        let prompt = present(state, &control, run.epoch).await?;
         let (deadline, reply) = control.request(run.epoch, command.clone(), APPROVAL)?;
+        drop(prompt);
         timeout_at(deadline, reply)
             .await
             .map_err(|_| ServerError::approval_timeout())?
@@ -197,7 +173,7 @@ pub async fn shell_run(
             return Err(ServerError::approval_timeout());
         }
     }
-    visible(&state.app)?;
+    let display = present(state, &control, run.epoch).await?;
     let token = uuid::Uuid::new_v4().simple().to_string();
     let mut data = format!("{command}\n{}\n", capture::marker_command(&token));
     let start = Instant::now();
@@ -219,6 +195,7 @@ pub async fn shell_run(
         .connections
         .write_checked(&session_id, data.as_bytes(), Some((run.epoch, deadline)))
         .await;
+    drop(display);
     if let Err(error) = write {
         if !matches!(
             error.code,
@@ -274,8 +251,7 @@ pub async fn shell_interrupt(
 ) -> ServerResult<AgentShellSession> {
     let c = state.agents.get(&session_id)?;
     let epoch = c.interrupt()?;
-    wait_ready(&c, epoch).await?;
-    visible(&state.app)?;
+    let _display = present(state, &c, epoch).await?;
     state
         .connections
         .write_checked(

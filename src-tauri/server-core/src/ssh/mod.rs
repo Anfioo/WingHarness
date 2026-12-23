@@ -346,17 +346,7 @@ impl ConnectionManager {
         drop(writer);
 
         match result {
-            Ok(Ok(())) => {
-                let agent = self
-                    .sessions
-                    .lock()
-                    .ok()
-                    .and_then(|map| map.get(session_id)?.agent.clone());
-                if let Some(a) = agent {
-                    a.ready();
-                }
-                Ok(())
-            }
+            Ok(Ok(())) => Ok(()),
             Ok(Err(error)) => {
                 log::warn!("server_ssh_resize_failed session={session_id} error={error}");
                 Err(ServerError::not_connected())
@@ -377,11 +367,13 @@ impl ConnectionManager {
         }
         close_channel(session_id, entry.write_half.clone()).await;
         entry.read_task.abort();
-        session::emit_exit(
-            &self.app_handle(),
-            session_id,
-            Some("The session was closed.".to_string()),
-        );
+        if entry.agent.is_none() {
+            session::emit_exit(
+                &self.app_handle(),
+                session_id,
+                Some("The session was closed.".to_string()),
+            );
+        }
         Ok(())
     }
 
@@ -399,11 +391,13 @@ impl ConnectionManager {
         for (session_id, entry) in entries {
             close_channel(&session_id, entry.write_half.clone()).await;
             entry.read_task.abort();
-            session::emit_exit(
-                &self.app_handle(),
-                &session_id,
-                Some("The connection was closed.".to_string()),
-            );
+            if entry.agent.is_none() {
+                session::emit_exit(
+                    &self.app_handle(),
+                    &session_id,
+                    Some("The connection was closed.".to_string()),
+                );
+            }
         }
 
         let connection = self
@@ -597,10 +591,11 @@ impl ConnectionManager {
     fn tear_down(&self, session_id: &str, reason: &str) {
         if let Some(entry) = self.take_session(session_id) {
             if let Some(a) = &entry.agent {
-                a.close();
+                a.exit(Some(reason.to_string()));
+            } else {
+                session::emit_exit(&self.app_handle(), session_id, Some(reason.to_string()));
             }
             entry.read_task.abort();
-            session::emit_exit(&self.app_handle(), session_id, Some(reason.to_string()));
         }
     }
 

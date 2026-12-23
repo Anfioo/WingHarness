@@ -7,8 +7,10 @@
 // Rejected calls throw the engine's `{ code, message, detail }` object; use
 // `isServerError` / `serverErrorCode` from `./types` to branch on `code`.
 
+import { Channel } from "@tauri-apps/api/core";
 import { invokeCommand } from "../../base";
 import type {
+  AgentTerminalMessage,
   AgentPolicy,
   AgentRunResult,
   AgentShellSession,
@@ -400,6 +402,22 @@ export async function serverAgentShellApprove(
     "server_agent_shell_approve",
     { sessionId, requestId, allow }
   );
+}
+
+export function serverAgentShellSubscribe(
+  receive: (message: AgentTerminalMessage) => void
+): Promise<void> {
+  const channel = new Channel<AgentTerminalMessage>();
+  channel.onmessage = receive;
+  return invokeCommand("server_agent_shell_subscribe", { channel });
+}
+
+export function serverAgentShellPresented(
+  sessionId: string,
+  displayId: string,
+  visible: boolean
+): Promise<void> {
+  return invokeCommand("server_agent_shell_presented", { sessionId, displayId, visible });
 }
 
 export async function serverAgentShellList(): Promise<AgentShellSession[]> {

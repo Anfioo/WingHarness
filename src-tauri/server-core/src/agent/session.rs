@@ -1,4 +1,5 @@
 use super::capture::SessionCapture;
+use super::view::{Display, TerminalMessage, TerminalView};
 use crate::{
     events, AgentPendingApproval, AgentPolicy, AgentShellSession, ServerError, ServerResult,
 };
@@ -12,14 +13,10 @@ use tokio::{
     time::Instant,
 };
 
-type Emit = Box<
-    dyn Fn(&AgentShellSession, Option<events::AgentSessionAction>) -> ServerResult<()>
-        + Send
-        + Sync,
->;
 type Sessions = Mutex<HashMap<String, Arc<Control>>>;
 #[derive(Default)]
 pub struct AgentRegistry {
+    pub(super) view: Arc<TerminalView>,
     sessions: Arc<Sessions>,
     sequences: Mutex<HashMap<String, u32>>,
 }
@@ -34,7 +31,6 @@ pub(super) fn now() -> i64 {
 impl AgentRegistry {
     pub(super) fn create(
         &self,
-        app: Option<Emit>,
         profile_id: String,
         agent: String,
         name: String,
@@ -56,14 +52,14 @@ impl AgentRegistry {
             started_at: now(),
         };
         Arc::new(Control {
-            app,
+            view: self.view.clone(),
             registry: Arc::downgrade(&self.sessions),
             run_lock: Default::default(),
             changed: Notify::new(),
             inner: Mutex::new(Inner {
                 session,
                 closed: false,
-                ready: false,
+                display: None,
                 window_bound: false,
                 epoch: 0,
                 last_takeover: 0,
@@ -89,7 +85,7 @@ impl AgentRegistry {
 }
 
 pub(crate) struct Control {
-    app: Option<Emit>,
+    pub(super) view: Arc<TerminalView>,
     registry: Weak<Sessions>,
     pub(super) inner: Mutex<Inner>,
     pub(super) changed: Notify,
@@ -102,7 +98,7 @@ struct Pending {
 pub(super) struct Inner {
     pub session: AgentShellSession,
     closed: bool,
-    pub ready: bool,
+    pub display: Option<Display>,
     pub window_bound: bool,
     pub epoch: u64,
     pub last_takeover: u64,
@@ -152,16 +148,26 @@ impl Control {
         self.event(&s, events::AgentSessionAction::Opened)
     }
     fn event(&self, s: &Inner, action: events::AgentSessionAction) -> ServerResult<()> {
-        if let Some(emit) = &self.app {
-            emit(&s.session, Some(action))?;
-        }
-        Ok(())
+        self.view
+            .send(TerminalMessage::Session(events::AgentSessionEvent {
+                session: s.session.clone(),
+                action,
+            }))
     }
     fn emit(&self, s: &Inner) -> ServerResult<()> {
-        if let Some(emit) = &self.app {
-            emit(&s.session, None)?;
+        self.view.send(TerminalMessage::State(s.session.clone()))
+    }
+    pub(crate) fn output(&self, output: events::OutputEvent) {
+        if self.view.send(TerminalMessage::Output(output)).is_err() {
+            self.window_lost();
         }
-        Ok(())
+    }
+    pub(crate) fn exit(&self, reason: Option<String>) {
+        let _ = self.view.send(TerminalMessage::Exit(events::ExitEvent {
+            session_id: self.id(),
+            reason,
+        }));
+        self.close();
     }
     pub(crate) fn close(&self) {
         let mut s = self.inner.lock().unwrap();
@@ -180,15 +186,11 @@ impl Control {
     }
     pub(super) fn window_lost(&self) {
         let mut s = self.inner.lock().unwrap();
-        s.ready = false;
+        s.display = None;
         s.session.takeover = false;
         s.window_bound = false;
         s.epoch += 1;
         s.resolve(Err(ServerError::approval_denied()));
-        self.changed.notify_waiters();
-    }
-    pub(crate) fn ready(&self) {
-        self.inner.lock().unwrap().ready = true;
         self.changed.notify_waiters();
     }
     pub(crate) fn append(&self, bytes: &[u8]) {
@@ -362,6 +364,12 @@ impl Control {
                 }
                 if manual {
                     s.manual = true;
+                } else if !s
+                    .display
+                    .as_ref()
+                    .is_some_and(|display| display.confirmed(epoch))
+                {
+                    return std::task::Poll::Ready(Err(super::unavailable()));
                 }
                 write.as_mut().poll(cx).map(Ok)
             });

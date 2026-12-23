@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   serverErrorCode,
+  type AgentTarget,
   type ConnectionState,
   type ServerProfile,
 } from "@/commands/services/servers/types";
@@ -40,7 +41,7 @@ const STATE_TEXT: Record<ConnectionState, string> = {
 
 export type ServerTabProps = {
   profile: ServerProfile;
-  agentTarget?: { sessionId: string };
+  agentTarget?: AgentTarget;
   /** This server's top-level tab is the visible one. */
   active: boolean;
   onStateChange?: (profileId: string, state: ConnectionState) => void;

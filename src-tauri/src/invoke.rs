@@ -1,3 +1,30 @@
+fn trusted_terminal_caller(command: &str, webview: &str, window: &str) -> bool {
+    let expected = if command.starts_with("server_agent_prefs_") {
+        "main"
+    } else {
+        "server-manager"
+    };
+    webview == expected && window == expected
+}
+
+#[test]
+fn terminal_data_is_only_available_to_the_manager_webview() {
+    for command in [
+        "server_agent_shell_subscribe",
+        "server_agent_shell_presented",
+        "server_agent_shell_state",
+        "server_agent_shell_list",
+        "server_agent_shell_approve",
+        "server_write",
+    ] {
+        assert!(trusted_terminal_caller(command, "server-manager", "server-manager"));
+        assert!(!trusted_terminal_caller(command, "main", "main"));
+        assert!(!trusted_terminal_caller(command, "child", "server-manager"));
+        assert!(!trusted_terminal_caller(command, "server-manager", "other"));
+    }
+    assert!(trusted_terminal_caller("server_agent_prefs_set", "main", "main"));
+}
+
 pub(crate) fn guard_agent_commands<R: tauri::Runtime>(
     handler: impl Fn(tauri::ipc::Invoke<R>) -> bool,
 ) -> impl Fn(tauri::ipc::Invoke<R>) -> bool {
@@ -8,13 +35,8 @@ pub(crate) fn guard_agent_commands<R: tauri::Runtime>(
         if command.starts_with("server_agent_")
             || matches!(command, "server_write" | "server_resize")
         {
-            let expected = if command.starts_with("server_agent_prefs_") {
-                "main"
-            } else {
-                "server-manager"
-            };
             let caller = invoke.message.webview();
-            if caller.label() != expected || caller.window().label() != expected {
+            if !trusted_terminal_caller(command, caller.label(), caller.window().label()) {
                 invoke.resolver.reject(server_core::ServerError::new(
                     server_core::ServerErrorCode::PermissionDenied,
                     "This window cannot access the agent terminal command.",
@@ -844,6 +866,8 @@ macro_rules! all_commands {
             server_core::commands::server_transfer_cancel,
             server_core::commands::server_transfer_list,
             server_core::commands::server_agent_shell_open,
+            server_core::commands::server_agent_shell_presented,
+            server_core::commands::server_agent_shell_subscribe,
             server_core::commands::server_agent_shell_run,
             server_core::commands::server_agent_shell_interrupt,
             server_core::commands::server_agent_shell_close,
