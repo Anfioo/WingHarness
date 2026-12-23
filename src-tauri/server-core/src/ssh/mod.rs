@@ -15,10 +15,10 @@ use crate::error::{ServerError, ServerResult};
 use crate::host_keys::{self, HostKeyVerdict};
 use crate::models::{ConnectOutcome, MetricsSample, ServerProfile, SessionInfo};
 use crate::monitor::{self, MetricsHandle};
-use crate::store::{self, unix_now, Store};
 use crate::sftp::SftpHandle;
+use crate::store::{self, unix_now, Store};
 
-use self::client::{PresentedHostKey, HostKeyProbe};
+use self::client::{HostKeyProbe, PresentedHostKey};
 
 /// Lifecycle of one profile's connection, mirrored by the tab's status dot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -33,8 +33,10 @@ pub enum ConnectionState {
 /// One live shell. The write half is behind its own async mutex so a write
 /// never holds the registry while it waits on the network.
 pub(crate) struct SessionEntry {
+    agent: Option<Arc<crate::agent::Control>>,
     pub(crate) info: SessionInfo,
     pub(crate) write_half: Arc<tokio::sync::Mutex<russh::ChannelWriteHalf<Msg>>>,
+    start: Option<tokio::sync::oneshot::Sender<()>>,
     read_task: tauri::async_runtime::JoinHandle<()>,
 }
 
@@ -85,18 +87,19 @@ impl Connection {
 
         let collected = tokio::time::timeout(timeout, async move {
             let mut channel = channel;
-            channel.exec(true, command.to_string()).await.map_err(|error| {
-                log::warn!("server_ssh_exec_failed error={error}");
-                ServerError::internal("The remote command could not be started.")
-            })?;
+            channel
+                .exec(true, command.to_string())
+                .await
+                .map_err(|error| {
+                    log::warn!("server_ssh_exec_failed error={error}");
+                    ServerError::internal("The remote command could not be started.")
+                })?;
 
             let mut output: Vec<u8> = Vec::new();
             while let Some(message) = channel.wait().await {
                 match message {
                     russh::ChannelMsg::Data { data } => output.extend_from_slice(&data),
-                    russh::ChannelMsg::ExtendedData { data, .. } => {
-                        output.extend_from_slice(&data)
-                    }
+                    russh::ChannelMsg::ExtendedData { data, .. } => output.extend_from_slice(&data),
                     russh::ChannelMsg::Eof | russh::ChannelMsg::Close => break,
                     _ => {}
                 }
@@ -213,6 +216,29 @@ impl ConnectionManager {
         rows: u16,
         trust_host_key: bool,
     ) -> ServerResult<ConnectOutcome> {
+        self.connect_with_agent(profile_id, cols, rows, trust_host_key, None)
+            .await
+    }
+
+    pub(crate) async fn connect_agent(
+        &self,
+        profile_id: &str,
+        cols: u16,
+        rows: u16,
+        agent: Arc<crate::agent::Control>,
+    ) -> ServerResult<ConnectOutcome> {
+        self.connect_with_agent(profile_id, cols, rows, false, Some(agent))
+            .await
+    }
+
+    async fn connect_with_agent(
+        &self,
+        profile_id: &str,
+        cols: u16,
+        rows: u16,
+        trust_host_key: bool,
+        agent: Option<Arc<crate::agent::Control>>,
+    ) -> ServerResult<ConnectOutcome> {
         if profile_id.trim().is_empty() {
             return Err(ServerError::not_found(profile_id));
         }
@@ -226,7 +252,9 @@ impl ConnectionManager {
         let _guard = connect_lock.lock().await;
 
         let (connection, reused) = self.ensure_connection(&profile, trust_host_key).await?;
-        let (session_id, entry) = self.open_shell(&connection, &profile, cols, rows).await?;
+        let (session_id, mut entry) = self
+            .open_shell(&connection, &profile, cols, rows, agent)
+            .await?;
         let outcome = ConnectOutcome {
             session_id: session_id.clone(),
             connection_id: connection.id.clone(),
@@ -236,7 +264,9 @@ impl ConnectionManager {
             .sessions
             .lock()
             .map_err(|_| ServerError::internal("The session registry is unavailable."))?;
+        let start = entry.start.take().unwrap();
         sessions.insert(session_id, entry);
+        let _ = start.send(());
         drop(sessions);
         self.set_state(profile_id, ConnectionState::Ready);
         Ok(outcome)
@@ -246,15 +276,47 @@ impl ConnectionManager {
         if data.is_empty() {
             return Ok(());
         }
-        let Some(write_half) = self.write_half(session_id) else {
-            return Err(ServerError::not_connected());
+        self.write_checked(session_id, data, None).await
+    }
+
+    pub(crate) async fn write_checked(
+        &self,
+        session_id: &str,
+        data: &[u8],
+        ticket: Option<(u64, tokio::time::Instant)>,
+    ) -> ServerResult<()> {
+        let (write_half, agent) = {
+            let sessions = self
+                .sessions
+                .lock()
+                .map_err(|_| ServerError::not_connected())?;
+            let entry = sessions
+                .get(session_id)
+                .ok_or_else(ServerError::not_connected)?;
+            (entry.write_half.clone(), entry.agent.clone())
         };
-
-        let writer = write_half.lock().await;
-        let result =
-            tokio::time::timeout(session::WRITE_TIMEOUT, writer.data_bytes(data.to_vec())).await;
-        drop(writer);
-
+        let result = if let Some(control) = agent {
+            let (epoch, deadline) = match ticket {
+                Some(t) => t,
+                None => (
+                    control.manual_epoch()?,
+                    tokio::time::Instant::now() + session::WRITE_TIMEOUT,
+                ),
+            };
+            let bytes = data.to_vec();
+            let writer = tokio::time::timeout_at(deadline, write_half.lock())
+                .await
+                .map_err(|_| ServerError::connect_timeout())?;
+            Ok(control
+                .guarded(epoch, ticket.is_none(), deadline, writer.data_bytes(bytes))
+                .await?)
+        } else {
+            if ticket.is_some() {
+                return Err(ServerError::not_connected());
+            }
+            let writer = write_half.lock().await;
+            tokio::time::timeout(session::WRITE_TIMEOUT, writer.data_bytes(data.to_vec())).await
+        };
         match result {
             Ok(Ok(())) => Ok(()),
             Ok(Err(error)) => {
@@ -284,7 +346,17 @@ impl ConnectionManager {
         drop(writer);
 
         match result {
-            Ok(Ok(())) => Ok(()),
+            Ok(Ok(())) => {
+                let agent = self
+                    .sessions
+                    .lock()
+                    .ok()
+                    .and_then(|map| map.get(session_id)?.agent.clone());
+                if let Some(a) = agent {
+                    a.ready();
+                }
+                Ok(())
+            }
             Ok(Err(error)) => {
                 log::warn!("server_ssh_resize_failed session={session_id} error={error}");
                 Err(ServerError::not_connected())
@@ -300,6 +372,9 @@ impl ConnectionManager {
             return Err(ServerError::not_connected());
         };
 
+        if let Some(a) = &entry.agent {
+            a.close();
+        }
         close_channel(session_id, entry.write_half.clone()).await;
         entry.read_task.abort();
         session::emit_exit(
@@ -315,7 +390,13 @@ impl ConnectionManager {
         self.stop_metrics(profile_id);
         self.set_state(profile_id, ConnectionState::Idle);
 
-        for (session_id, entry) in self.take_profile_sessions(profile_id) {
+        let entries = self.take_profile_sessions(profile_id);
+        for (_, entry) in &entries {
+            if let Some(a) = &entry.agent {
+                a.close();
+            }
+        }
+        for (session_id, entry) in entries {
             close_channel(&session_id, entry.write_half.clone()).await;
             entry.read_task.abort();
             session::emit_exit(
@@ -350,13 +431,18 @@ impl ConnectionManager {
 
         for (session_id, entry) in self.take_all_sessions() {
             entry.read_task.abort();
+            if let Some(a) = &entry.agent {
+                a.close();
+            }
             let _ = session_id;
         }
     }
 
     /// The SFTP subsystem of a profile's connection, opened on first use.
     pub async fn sftp(&self, profile_id: &str) -> ServerResult<Arc<SftpHandle>> {
-        let connection = self.connection(profile_id).ok_or_else(ServerError::not_connected)?;
+        let connection = self
+            .connection(profile_id)
+            .ok_or_else(ServerError::not_connected)?;
         if !connection.is_alive().await {
             return Err(ServerError::not_connected());
         }
@@ -394,12 +480,7 @@ impl ConnectionManager {
     pub fn sessions(&self) -> Vec<SessionInfo> {
         self.sessions
             .lock()
-            .map(|sessions| {
-                sessions
-                    .values()
-                    .map(|entry| entry.info.clone())
-                    .collect()
-            })
+            .map(|sessions| sessions.values().map(|entry| entry.info.clone()).collect())
             .unwrap_or_default()
     }
 
@@ -465,11 +546,15 @@ impl ConnectionManager {
             .and_then(|connections| connections.get(profile_id).cloned())
     }
 
-    fn write_half(&self, session_id: &str) -> Option<Arc<tokio::sync::Mutex<russh::ChannelWriteHalf<Msg>>>> {
-        self.sessions
-            .lock()
-            .ok()
-            .and_then(|sessions| sessions.get(session_id).map(|entry| entry.write_half.clone()))
+    fn write_half(
+        &self,
+        session_id: &str,
+    ) -> Option<Arc<tokio::sync::Mutex<russh::ChannelWriteHalf<Msg>>>> {
+        self.sessions.lock().ok().and_then(|sessions| {
+            sessions
+                .get(session_id)
+                .map(|entry| entry.write_half.clone())
+        })
     }
 
     fn take_session(&self, session_id: &str) -> Option<SessionEntry> {
@@ -505,15 +590,15 @@ impl ConnectionManager {
             .connect_locks
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        locks
-            .entry(profile_id.to_string())
-            .or_default()
-            .clone()
+        locks.entry(profile_id.to_string()).or_default().clone()
     }
 
     /// Tear a session down after a failed write, so the actor does not linger.
     fn tear_down(&self, session_id: &str, reason: &str) {
         if let Some(entry) = self.take_session(session_id) {
+            if let Some(a) = &entry.agent {
+                a.close();
+            }
             entry.read_task.abort();
             session::emit_exit(&self.app_handle(), session_id, Some(reason.to_string()));
         }
@@ -623,10 +708,13 @@ impl ConnectionManager {
         // Collection starts as soon as the connection is usable, whether or
         // not the window has opened the monitor tab.
         self.start_metrics(&profile.id, connection.clone());
-        if let Err(error) = Store::open().and_then(|store| {
-            store.touch_connected(&profile.id, unix_now())
-        }) {
-            log::warn!("server_ssh_touch_profile_failed profile={} error={error}", profile.id);
+        if let Err(error) =
+            Store::open().and_then(|store| store.touch_connected(&profile.id, unix_now()))
+        {
+            log::warn!(
+                "server_ssh_touch_profile_failed profile={} error={error}",
+                profile.id
+            );
         }
         log::info!(
             "server_ssh_connected profile={} host={} port={} connection={}",
@@ -687,6 +775,7 @@ impl ConnectionManager {
         profile: &ServerProfile,
         cols: u16,
         rows: u16,
+        agent: Option<Arc<crate::agent::Control>>,
     ) -> ServerResult<(String, SessionEntry)> {
         let terminal = if profile.terminal_type.trim().is_empty() {
             store::DEFAULT_TERMINAL_TYPE
@@ -696,16 +785,13 @@ impl ConnectionManager {
 
         let channel = {
             let handle = connection.handle.lock().await;
-            tokio::time::timeout(
-                session::CONNECT_TIMEOUT,
-                handle.channel_open_session(),
-            )
-            .await
-            .map_err(|_| ServerError::connect_timeout())?
-            .map_err(|error| {
-                log::warn!("server_ssh_channel_open_failed error={error}");
-                ServerError::internal("The shell channel could not be opened.")
-            })?
+            tokio::time::timeout(session::CONNECT_TIMEOUT, handle.channel_open_session())
+                .await
+                .map_err(|_| ServerError::connect_timeout())?
+                .map_err(|error| {
+                    log::warn!("server_ssh_channel_open_failed error={error}");
+                    ServerError::internal("The shell channel could not be opened.")
+                })?
         };
 
         tokio::time::timeout(
@@ -727,7 +813,10 @@ impl ConnectionManager {
                 ServerError::internal("The shell could not be started.")
             })?;
 
-        let session_id = uuid::Uuid::new_v4().to_string();
+        let session_id = agent
+            .as_ref()
+            .map(|a| a.id())
+            .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let (read_half, write_half) = channel.split();
         let info = SessionInfo {
             session_id: session_id.clone(),
@@ -736,13 +825,18 @@ impl ConnectionManager {
             rows,
             started_at: unix_now(),
         };
+        let (start, started) = tokio::sync::oneshot::channel();
         let read_task = session::spawn_reader(
             self.app_handle(),
             session_id.clone(),
             read_half,
             self.sessions.clone(),
+            agent.clone(),
+            started,
         );
         let entry = SessionEntry {
+            start: Some(start),
+            agent,
             info,
             write_half: Arc::new(tokio::sync::Mutex::new(write_half)),
             read_task,

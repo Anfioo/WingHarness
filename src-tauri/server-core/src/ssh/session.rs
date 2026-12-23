@@ -24,15 +24,22 @@ pub(crate) fn spawn_reader(
     session_id: String,
     mut read_half: russh::ChannelReadHalf,
     sessions: SessionRegistry,
+    agent: Option<std::sync::Arc<crate::agent::Control>>,
+    started: tokio::sync::oneshot::Receiver<()>,
 ) -> tauri::async_runtime::JoinHandle<()> {
     tauri::async_runtime::spawn(async move {
+        if started.await.is_err() {
+            return;
+        }
         let mut reason: Option<String> = None;
 
         while let Some(message) = read_half.wait().await {
             match message {
-                russh::ChannelMsg::Data { data } => emit_output(&app, &session_id, &data),
-                russh::ChannelMsg::ExtendedData { data, .. } => {
-                    emit_output(&app, &session_id, &data)
+                russh::ChannelMsg::Data { data } | russh::ChannelMsg::ExtendedData { data, .. } => {
+                    emit_output(&app, &session_id, &data, agent.is_some());
+                    if let Some(a) = &agent {
+                        a.append(&data);
+                    }
                 }
                 russh::ChannelMsg::ExitStatus { exit_status } => {
                     reason = Some(format!("The shell exited with status {exit_status}."));
@@ -54,10 +61,15 @@ pub(crate) fn spawn_reader(
             }
         }
 
-        if let Ok(mut map) = sessions.lock() {
-            map.remove(&session_id);
+        if let Some(a) = agent {
+            a.close();
         }
-        emit_exit(&app, &session_id, reason);
+        if sessions
+            .lock()
+            .is_ok_and(|mut map| map.remove(&session_id).is_some())
+        {
+            emit_exit(&app, &session_id, reason);
+        }
     })
 }
 
@@ -76,16 +88,17 @@ pub(crate) fn emit_exit(app: &Option<tauri::AppHandle>, session_id: &str, reason
     );
 }
 
-fn emit_output(app: &Option<tauri::AppHandle>, session_id: &str, data: &[u8]) {
+fn emit_output(app: &Option<tauri::AppHandle>, session_id: &str, data: &[u8], agent: bool) {
     let Some(app) = app else {
         return;
     };
-    events::emit(
-        app,
-        events::SERVER_OUTPUT,
-        events::OutputEvent {
-            session_id: session_id.to_string(),
-            data: STANDARD.encode(data),
-        },
-    );
+    let payload = events::OutputEvent {
+        session_id: session_id.to_string(),
+        data: STANDARD.encode(data),
+    };
+    if agent {
+        let _ = crate::agent::send(app, events::SERVER_OUTPUT, payload);
+    } else {
+        events::emit(app, events::SERVER_OUTPUT, payload);
+    }
 }
