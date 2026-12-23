@@ -2099,7 +2099,6 @@
         "save": "Guardar",
         "cancel": "Cancelar",
         "saved": "Ajustes guardados",
-        "saveFailed": "No se pudieron guardar los ajustes",
         "loadFailed": "No se pudieron cargar los ajustes",
         "invalidPattern": "Expresión regular no válida en la línea {{line}}"
       },
@@ -2109,8 +2108,7 @@
         "approvalDenied": "El usuario denegó este comando",
         "approvalTimeout": "Se agotó el tiempo de aprobación",
         "sessionBusy": "El comando anterior sigue en curso",
-        "invalidInput": "Entrada no válida",
-        "unknownSession": "No se encontró la sesión de terminal"
+        "invalidInput": "Entrada no válida"
       }
     }
   },

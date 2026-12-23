@@ -2097,7 +2097,6 @@
         "save": "保存",
         "cancel": "キャンセル",
         "saved": "設定を保存しました",
-        "saveFailed": "設定を保存できませんでした",
         "loadFailed": "設定を読み込めませんでした",
         "invalidPattern": "{{line}} 行目の正規表現が無効です"
       },
@@ -2107,8 +2106,7 @@
         "approvalDenied": "ユーザーが拒否しました",
         "approvalTimeout": "承認がタイムアウトしました",
         "sessionBusy": "前のコマンドを実行中です",
-        "invalidInput": "入力が無効です",
-        "unknownSession": "セッションが見つかりません"
+        "invalidInput": "入力が無効です"
       }
     }
   },

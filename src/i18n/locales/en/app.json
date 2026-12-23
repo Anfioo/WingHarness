@@ -2097,7 +2097,6 @@
         "save": "Save",
         "cancel": "Cancel",
         "saved": "Settings saved",
-        "saveFailed": "Could not save settings",
         "loadFailed": "Could not load settings",
         "invalidPattern": "Invalid regular expression on line {{line}}"
       },
@@ -2107,8 +2106,7 @@
         "approvalDenied": "The user denied this command",
         "approvalTimeout": "Approval timed out",
         "sessionBusy": "The previous command is still in progress",
-        "invalidInput": "Invalid input",
-        "unknownSession": "Terminal session not found"
+        "invalidInput": "Invalid input"
       }
     }
   },

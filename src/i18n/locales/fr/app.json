@@ -2099,7 +2099,6 @@
         "save": "Enregistrer",
         "cancel": "Annuler",
         "saved": "Paramètres enregistrés",
-        "saveFailed": "Échec de l’enregistrement",
         "loadFailed": "Échec du chargement",
         "invalidPattern": "Expression régulière incorrecte à la ligne {{line}}"
       },
@@ -2109,8 +2108,7 @@
         "approvalDenied": "L’utilisateur a refusé cette commande",
         "approvalTimeout": "Délai d’approbation dépassé",
         "sessionBusy": "La commande précédente est toujours en cours",
-        "invalidInput": "Saisie incorrecte",
-        "unknownSession": "Session de terminal introuvable"
+        "invalidInput": "Saisie incorrecte"
       }
     }
   },

@@ -2095,7 +2095,6 @@
         "save": "保存",
         "cancel": "取消",
         "saved": "设置已保存",
-        "saveFailed": "保存设置失败",
         "loadFailed": "加载设置失败",
         "invalidPattern": "第 {{line}} 行的正则表达式无效"
       },
@@ -2105,8 +2104,7 @@
         "approvalDenied": "用户拒绝了该命令",
         "approvalTimeout": "审批超时",
         "sessionBusy": "该终端正在执行上一条命令",
-        "invalidInput": "输入无效",
-        "unknownSession": "终端会话不存在"
+        "invalidInput": "输入无效"
       }
     }
   },
