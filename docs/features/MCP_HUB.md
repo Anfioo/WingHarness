@@ -61,12 +61,28 @@ There are two exposure modes:
 
 | Mode | Behaviour |
 | --- | --- |
-| `discover` (default) | Two meta-tools only: `discover(query, server?, top_k?)` and `execute(server, tool, arguments)`. A BM25 index (k1 1.2, b 0.75) ranks tools; top_k defaults to 10, maximum 50 |
+| `discover` (default) | Two meta-tools only: `discover(query, server?, top_k?, offset?)` and `execute(server, tool, arguments)`. A BM25 index (k1 1.2, b 0.75) ranks tools; top_k defaults to 10, maximum 50; offset defaults to 0 |
 | `passthrough` | Every tool exposed directly, named `server__tool` |
+
+`discover` pages through matches so a large catalog can be walked completely.
+Its JSON result carries `offset`, `returned`, `total_matches`, `has_more` and
+`next_offset` (pass that as `offset` for the next page, or `null` when done).
+An empty `query` lists indexed tools in stored order, which together with
+`offset` enumerates every indexed tool.
 
 Tool names are namespaced with a double underscore, which is also how collisions
 are resolved. A server or tool name that itself contains `__` therefore
 misroutes — that is the one naming rule an operator has to respect.
+
+## What the AI sees
+
+The `initialize` instructions and the two meta-tool descriptions are generated
+from the live configuration at connection time. They list only the enabled
+servers (disabled ones are omitted) and take up to three sample tools from the
+index for their examples, so no example server names are hardcoded. In
+`passthrough` mode the instructions describe the `server__tool` names returned
+by `tools/list` instead of the meta-tools. The instructions do not instruct the
+model to skip user confirmation.
 
 ## Child servers
 
