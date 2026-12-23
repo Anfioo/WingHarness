@@ -18,6 +18,7 @@ export interface McpHubStatus {
 }
 
 export interface ServerView {
+  builtin?: boolean;
   name: string;
   command: string;
   args: string[];
