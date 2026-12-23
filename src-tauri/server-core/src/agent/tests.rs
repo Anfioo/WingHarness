@@ -314,12 +314,10 @@ fn approvals_and_output_only_reach_the_current_private_channel() {
     let registry = AgentRegistry::default();
     let (tx, rx) = std::sync::mpsc::channel();
     let old = test_channel(|_| panic!("Replaced channel received terminal data"));
-    let old_id = old.id();
-    registry.view.attach(old);
+    let old_id = registry.view.attach(old);
     let channel = test_channel(move |msg| tx.send(msg).unwrap());
-    let id = channel.id();
-    registry.view.attach(channel);
-    registry.view.detach(old_id);
+    let id = registry.view.attach(channel);
+    registry.view.detach(&old_id);
     let c = create(&registry, "p");
     assert_eq!(rx.recv().unwrap()["kind"], "session");
     let run = c.begin().unwrap();
@@ -332,7 +330,7 @@ fn approvals_and_output_only_reach_the_current_private_channel() {
         data: "test".into(),
     });
     assert_eq!(rx.recv().unwrap()["kind"], "output");
-    registry.view.detach(id);
+    registry.view.detach(&id);
     c.output(events::OutputEvent {
         session_id: c.id(),
         data: "private".into(),
@@ -356,4 +354,56 @@ fn close_event_is_idempotent() {
     c.close();
     assert_eq!(count.load(Ordering::Relaxed), 1);
     assert!(registry.list().is_empty());
+}
+
+#[tokio::test]
+async fn replacement_revokes_a_backpressured_write_after_approval() {
+    let registry = AgentRegistry::default();
+    let c = create(&registry, "one");
+    let run = c.begin().unwrap();
+    let prompt = confirm_display(&c, run.epoch).await;
+    let (_, reply) = c.request(run.epoch, "pwd".into(), APPROVAL).unwrap();
+    drop(prompt);
+    let id = c.snapshot().unwrap().pending_approval.unwrap().request_id;
+    c.approve(&id, true).unwrap();
+    reply.await.unwrap().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    assert!(c
+        .guarded(run.epoch, false, deadline, async { panic!() })
+        .await
+        .is_err());
+    let _display = confirm_display(&c, run.epoch).await;
+    let (started, ready) = tokio::sync::oneshot::channel();
+    let write = c.guarded(run.epoch, false, deadline, async {
+        started.send(()).unwrap();
+        std::future::pending::<()>().await;
+    });
+    let replace = async {
+        ready.await.unwrap();
+        registry.view.attach(test_channel(|_| {}));
+    };
+    let (result, _) = tokio::join!(write, replace);
+    assert_eq!(result.unwrap_err().code, super::unavailable().code);
+}
+
+#[tokio::test]
+async fn reader_exit_cancels_approval_and_delivers_private_close() {
+    let registry = AgentRegistry::default();
+    let (tx, rx) = std::sync::mpsc::channel();
+    registry
+        .view
+        .attach(test_channel(move |event| tx.send(event).unwrap()));
+    let c = create(&registry, "one");
+    let run = c.begin().unwrap();
+    let (_, reply) = c.request(run.epoch, "pwd".into(), APPROVAL).unwrap();
+    c.exit(Some("Shell ended.".into()));
+    c.close();
+    assert_eq!(reply.await.unwrap().unwrap_err().code, NotConnected);
+    assert!(registry.list().is_empty());
+    let messages: Vec<_> = rx.try_iter().collect();
+    assert_eq!(messages.len(), 4);
+    assert_eq!(messages[2]["kind"], "exit");
+    assert_eq!(messages[2]["payload"]["sessionId"], c.id());
+    assert_eq!(messages[3]["payload"]["action"], "closed");
+    assert!(messages[3]["payload"]["session"]["pendingApproval"].is_null());
 }
