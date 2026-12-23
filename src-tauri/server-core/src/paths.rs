@@ -40,3 +40,7 @@ pub fn servers_path() -> ServerResult<PathBuf> {
 pub fn known_hosts_path() -> ServerResult<PathBuf> {
     Ok(dir()?.join("known_hosts.json"))
 }
+
+pub fn agent_path() -> ServerResult<PathBuf> {
+    Ok(dir()?.join("agent.json"))
+}

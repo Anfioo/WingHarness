@@ -1,6 +1,5 @@
-//! Shell channel actor: reads the channel, forwards output as `server:output`
-//! events, and bounds every write / disconnect so a dead peer cannot hang the
-//! UI thread.
+//! Forward interactive output to the manual shell listener or the private AI
+//! channel. Never fall back to public events if that channel is unavailable.
 
 use std::time::Duration;
 
@@ -24,15 +23,28 @@ pub(crate) fn spawn_reader(
     session_id: String,
     mut read_half: russh::ChannelReadHalf,
     sessions: SessionRegistry,
+    agent: Option<std::sync::Arc<crate::agent::Control>>,
+    started: tokio::sync::oneshot::Receiver<()>,
 ) -> tauri::async_runtime::JoinHandle<()> {
     tauri::async_runtime::spawn(async move {
+        if started.await.is_err() {
+            return;
+        }
         let mut reason: Option<String> = None;
 
         while let Some(message) = read_half.wait().await {
             match message {
-                russh::ChannelMsg::Data { data } => emit_output(&app, &session_id, &data),
-                russh::ChannelMsg::ExtendedData { data, .. } => {
-                    emit_output(&app, &session_id, &data)
+                russh::ChannelMsg::Data { data } | russh::ChannelMsg::ExtendedData { data, .. } => {
+                    let output = events::OutputEvent {
+                        session_id: session_id.clone(),
+                        data: STANDARD.encode(&data),
+                    };
+                    if let Some(a) = &agent {
+                        a.output(output);
+                        a.append(&data);
+                    } else if let Some(app) = &app {
+                        events::emit(app, events::SERVER_OUTPUT, output);
+                    }
                 }
                 russh::ChannelMsg::ExitStatus { exit_status } => {
                     reason = Some(format!("The shell exited with status {exit_status}."));
@@ -54,10 +66,16 @@ pub(crate) fn spawn_reader(
             }
         }
 
-        if let Ok(mut map) = sessions.lock() {
-            map.remove(&session_id);
+        if sessions
+            .lock()
+            .is_ok_and(|mut map| map.remove(&session_id).is_some())
+        {
+            if let Some(a) = agent {
+                a.exit(reason);
+            } else {
+                emit_exit(&app, &session_id, reason);
+            }
         }
-        emit_exit(&app, &session_id, reason);
     })
 }
 
@@ -72,20 +90,6 @@ pub(crate) fn emit_exit(app: &Option<tauri::AppHandle>, session_id: &str, reason
         events::ExitEvent {
             session_id: session_id.to_string(),
             reason,
-        },
-    );
-}
-
-fn emit_output(app: &Option<tauri::AppHandle>, session_id: &str, data: &[u8]) {
-    let Some(app) = app else {
-        return;
-    };
-    events::emit(
-        app,
-        events::SERVER_OUTPUT,
-        events::OutputEvent {
-            session_id: session_id.to_string(),
-            data: STANDARD.encode(data),
         },
     );
 }

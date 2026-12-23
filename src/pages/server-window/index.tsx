@@ -2,8 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { AlertTriangle, Loader2, RefreshCw, Server } from "lucide-react";
-import { serverConnectionClose, serverProfilesList } from "@/commands/services/servers";
-import type { ConnectionState, ServerProfile } from "@/commands/services/servers/types";
+import {
+  serverAgentShellList,
+  serverAgentShellSubscribe,
+  serverConnectionClose,
+  serverProfilesList,
+} from "@/commands/services/servers";
+import type {
+  AgentTarget,
+  ConnectionState,
+  ServerProfile,
+} from "@/commands/services/servers/types";
 import { SessionTabStrip } from "@/components/terminal/session-tab-strip";
 import { TitleBar } from "@/components/title-bar";
 import { Button } from "@/components/ui/button";
@@ -12,8 +21,13 @@ import { WindowFrame } from "@/components/window-frame";
 import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { errorText } from "@/lib/servers/format";
-import { SERVER_OPEN_PROFILE_EVENT, type ServerOpenProfilePayload } from "@/lib/servers/windows";
+import {
+  SERVER_WINDOW_LABEL,
+  SERVER_OPEN_PROFILE_EVENT,
+  type ServerOpenProfilePayload,
+} from "@/lib/servers/windows";
 import { cn } from "@/lib/utils";
+import { dispatchAgentMessage } from "@/hooks/use-server-agent-shells";
 import { ServerTab } from "./server-tab";
 
 const STATE_DOT: Record<ConnectionState, string> = {
@@ -48,62 +62,136 @@ export default function ServerWindow() {
     openIdsRef.current = openIds;
   }, [openIds]);
 
+  const [targets, setTargets] = useState<Record<string, AgentTarget | undefined>>({});
+  const touched = useRef(new Set<string>());
+  const loadVersion = useRef(0);
   const bootedRef = useRef(false);
   const closingRef = useRef(false);
 
   const loadProfiles = useCallback(async () => {
+    const version = ++loadVersion.current;
     setLoadingProfiles(true);
     try {
       const view = await serverProfilesList();
+      if (version !== loadVersion.current) return;
       setProfiles(Object.fromEntries(view.profiles.map((profile) => [profile.id, profile])));
       setLoadError(null);
       setProfilesLoaded(true);
     } catch (failure) {
-      setLoadError(errorText(failure));
+      if (version === loadVersion.current) setLoadError(errorText(failure));
     } finally {
-      setLoadingProfiles(false);
+      if (version === loadVersion.current) setLoadingProfiles(false);
     }
   }, []);
 
-  const openProfile = useCallback((profileId: string) => {
-    if (!profileId) return;
-    setOpenIds((prev) => (prev.includes(profileId) ? prev : [...prev, profileId]));
-    setActiveId(profileId);
-  }, []);
+  const openProfile = useCallback(
+    (profileId: string, sessionId?: string, restore = false, displayId?: string) => {
+      if (!profileId || closingRef.current) return;
+      if (restore && touched.current.has(profileId)) return;
+      touched.current.add(profileId);
+      setTargets((prev) => ({
+        ...prev,
+        [profileId]: sessionId ? { sessionId, displayId } : undefined,
+      }));
+      setOpenIds((prev) => (prev.includes(profileId) ? prev : [...prev, profileId]));
+      setActiveId((current) => (restore ? (current ?? profileId) : profileId));
+    },
+    []
+  );
 
-  // First mount: the window may have been created with `?profile=`, which is
-  // the only way the very first tab can arrive before the listener below.
   useEffect(() => {
     if (bootedRef.current) return;
     bootedRef.current = true;
     void loadProfiles();
-    const initial = new URLSearchParams(window.location.search).get("profile");
-    if (initial) openProfile(initial);
+    const params = new URLSearchParams(window.location.search);
+    const initial = params.get("profile");
+    if (initial) openProfile(initial, params.get("sessionId") || undefined);
   }, [loadProfiles, openProfile]);
 
-  // An already-open window is told to add or focus a profile through this event.
   useEffect(() => {
     let disposed = false;
-    let unlisten: UnlistenFn | undefined;
-
-    void listen<ServerOpenProfilePayload>(SERVER_OPEN_PROFILE_EVENT, (event) => {
-      const profileId = event.payload?.profileId;
-      if (typeof profileId !== "string" || !profileId) return;
-      openProfile(profileId);
-      // The list may have gained the profile (or a rename) since last load.
+    const stops: UnlistenFn[] = [];
+    const closed = new Set<string>();
+    const pending = new Map<string, string>();
+    const subscribe = async <T,>(name: string, receive: (payload: T) => void) => {
+      const stop = await listen<T>(
+        name,
+        ({ payload }) => {
+          if (!disposed) receive(payload);
+        },
+        { target: SERVER_WINDOW_LABEL }
+      );
+      if (disposed) stop();
+      else stops.push(stop);
+    };
+    const focus = ({ profileId, sessionId }: ServerOpenProfilePayload & { sessionId?: string }) => {
+      if (typeof profileId !== "string" || !profileId || (sessionId && closed.has(sessionId)))
+        return;
+      openProfile(profileId, sessionId);
       void loadProfiles();
-    }).then((fn) => {
-      if (disposed) fn();
-      else unlisten = fn;
+    };
+    const start = async () => {
+      await Promise.all([
+        serverAgentShellSubscribe((message) => {
+          if (disposed) return;
+          if (message.kind === "focus") {
+            const { profileId, sessionId, displayId } = message.payload;
+            if (!closed.has(sessionId)) openProfile(profileId, sessionId, false, displayId);
+            return;
+          }
+          dispatchAgentMessage(message);
+          if (message.kind === "session") {
+            const { action, session } = message.payload;
+            if (action === "opened") focus(session);
+            else {
+              closed.add(session.sessionId);
+              pending.delete(session.sessionId);
+              setTargets((prev) =>
+                prev[session.profileId]?.sessionId === session.sessionId
+                  ? { ...prev, [session.profileId]: undefined }
+                  : prev
+              );
+            }
+          } else if (message.kind === "state") {
+            const session = message.payload;
+            const request = session.pendingApproval?.requestId;
+            if (!request) pending.delete(session.sessionId);
+            else if (pending.get(session.sessionId) !== request) {
+              pending.set(session.sessionId, request);
+              focus(session);
+            }
+          }
+        }),
+        subscribe<ServerOpenProfilePayload>(SERVER_OPEN_PROFILE_EVENT, ({ profileId }) =>
+          focus({ profileId })
+        ),
+      ]);
+      if (disposed) return;
+      const sessions = await serverAgentShellList();
+      if (disposed) return;
+      // A late snapshot must not replace a URL, a live request or a user close.
+      sessions.sort(
+        (a, b) =>
+          Number(!!b.pendingApproval) - Number(!!a.pendingApproval) || b.startedAt - a.startedAt
+      );
+      for (const session of sessions) {
+        if (!closed.has(session.sessionId)) openProfile(session.profileId, session.sessionId, true);
+      }
+      if (sessions.length) void loadProfiles();
+      closed.clear();
+    };
+    void start().catch((failure) => {
+      if (!disposed) setLoadError(errorText(failure));
     });
-
     return () => {
       disposed = true;
-      unlisten?.();
+      stops.forEach((stop) => stop());
     };
   }, [loadProfiles, openProfile]);
 
   const closeProfile = useCallback((profileId: string) => {
+    touched.current.add(profileId);
+    setTargets((prev) => ({ ...prev, [profileId]: undefined }));
     setOpenIds((prev) => prev.filter((id) => id !== profileId));
     setActiveId((current) => {
       if (current !== profileId) return current;
@@ -215,6 +303,7 @@ export default function ServerWindow() {
                   {profile ? (
                     <ServerTab
                       profile={profile}
+                      agentTarget={targets[profileId]}
                       active={profileId === activeId}
                       onStateChange={handleState}
                     />

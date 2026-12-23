@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Loader2, Plus, RefreshCw, Search, Server, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  Server,
+  Settings2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   serverConnectionClose,
@@ -15,6 +24,7 @@ import type {
   ServerProfileInput,
   ServerProfilesView,
 } from "@/commands/services/servers/types";
+import { AgentSettingsDialog } from "@/components/servers/agent-settings-dialog";
 import { ServerFormDialog } from "@/components/servers/server-form";
 import { ServerList } from "@/components/servers/server-list";
 import { Button } from "@/components/ui/button";
@@ -52,6 +62,7 @@ export default function ServersPage() {
   const [pendingDelete, setPendingDelete] = useState<ServerProfile | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [agentSettingsOpen, setAgentSettingsOpen] = useState(false);
 
   const describe = useCallback(
     (failure: unknown) => {
@@ -132,7 +143,7 @@ export default function ServersPage() {
     };
   }, [idsKey]);
 
-  const profiles = view?.profiles ?? [];
+  const profiles = useMemo(() => view?.profiles ?? [], [view]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -274,12 +285,18 @@ export default function ServersPage() {
           <h1 className="text-xl font-semibold">{t("servers.title")}</h1>
           <p className="text-muted-foreground text-sm">{t("servers.subtitle")}</p>
         </div>
-        {hasProfiles && (
-          <Button onClick={handleCreate}>
-            <Plus />
-            {t("servers.action.create")}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setAgentSettingsOpen(true)}>
+            <Settings2 />
+            {t("servers.agent.settings.open")}
           </Button>
-        )}
+          {hasProfiles && (
+            <Button onClick={handleCreate}>
+              <Plus />
+              {t("servers.action.create")}
+            </Button>
+          )}
+        </div>
       </header>
 
       {hasProfiles && (
@@ -391,6 +408,8 @@ export default function ServersPage() {
           </Button>
         </div>
       )}
+
+      <AgentSettingsDialog open={agentSettingsOpen} onOpenChange={setAgentSettingsOpen} />
 
       <ServerFormDialog
         open={formOpen}

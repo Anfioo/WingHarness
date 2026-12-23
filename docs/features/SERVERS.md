@@ -102,6 +102,32 @@ process/thread counts. History holds 300 samples; the sampler stops after three
 consecutive failures and does not restart until the connection is reopened. It
 starts with the connection, not when the tab is opened.
 
+## AI terminals
+
+The shell area also hosts AI-controlled terminals opened through MCP Hub's
+built-in `servers` provider (see [MCP_SERVERS.md](./MCP_SERVERS.md)). Each AI
+session is a real PTY shell channel on the profile's connection, shown as a tab
+titled `<agent>-<name>-<seq>`; the sequence counts per profile in memory and
+resets on app restart. Opening a session or raising an approval focuses the
+window and switches to the tab.
+
+- The overlay above an AI tab shows an AI badge, the title, the policy selector
+  (full / read-only / approval), the takeover toggle and, while an approval is
+  pending, the command text with Allow / Deny and a countdown (110 s timeout).
+- xterm input is sent only while takeover is on; otherwise keystrokes are
+  ignored and the overlay says AI is in control.
+- AI session messages and output travel over a private IPC channel between the
+  backend and the `server-manager` webview (`server_agent_shell_subscribe` /
+  `server_agent_shell_presented`), not on app-wide events. Before an approval
+  card or any AI write, the backend requires the visible tab to confirm a fresh
+  presentation; switching tabs or hiding the window cancels it.
+- Closing an AI tab closes the session; disconnecting the profile or closing the
+  window closes every AI session on it. Reconnect only reconnects manual shells;
+  ended AI tabs stay ended and the AI must open a new session.
+- Policies, allowlist and blocklist are edited from the **AI 终端设置** (AI
+  terminal settings) button in the `/servers` page header and stored in
+  `server/agent.json` (see [MCP_SERVERS.md](./MCP_SERVERS.md)).
+
 ## Commands and events
 
 | Group | Commands |
@@ -113,6 +139,7 @@ starts with the connection, not when the tab is opened.
 | Local | `server_local_home`, `_list`, `_mkdir`, `_rename`, `_delete` |
 | Transfers | `server_transfer_start`, `_pause`, `_resume`, `_cancel`, `_list` |
 | Monitor and prefs | `server_metrics_history`, `server_prefs_get`, `server_prefs_set` |
+| AI terminal | `server_agent_shell_open`, `_run`, `_interrupt`, `_close`, `_takeover`, `_set_policy`, `_approve`, `_list`, `_state`, `_subscribe`, `_presented`; `server_agent_prefs_get`, `server_agent_prefs_set` |
 
 | Event | Payload |
 | --- | --- |
@@ -124,14 +151,17 @@ starts with the connection, not when the tab is opened.
 
 Connection state is polled rather than emitted (the picker every 5 s, the metrics
 tab every 2 s). Shell output is one event per data frame — heavy output is chatty
-because nothing batches it.
+because nothing batches it. AI terminal messages are **not** on these events: they
+use the private IPC channel registered by `server_agent_shell_subscribe` (see
+[MCP_SERVERS.md](./MCP_SERVERS.md)).
 
 ## Data layout
 
 ```
 <data dir>/server/
 ├── servers.json       # { version: 2, profiles: [...], prefs: {...} }
-└── known_hosts.json   # { version: 1, records: { <profileId>: HostKeyRecord } }
+├── known_hosts.json   # { version: 1, records: { <profileId>: HostKeyRecord } }
+└── agent.json         # AI terminal rules: default policy, profile overrides, allowlist, blocklist
 ```
 
 `servers.json` holds no secret. Passwords, passphrases and inline private keys
@@ -165,11 +195,17 @@ algorithm, host, port and the time it was trusted.
   again.
 - **A profile whose host changed keeps the old host key** until it is forgotten.
 - `server_write` accepts 1 MiB per call; text preview is 2 MiB.
+- AI terminals live only as long as the shell channel: no persistence, no
+  reconnect and no restore after restart; per-command output is capped at
+  256 KiB after ANSI/CRLF cleanup; read-only mode allows only the built-in safe
+  command and argument subset.
 
 ## Wiring this module into another app
 
-1. Add `server-core` to `src-tauri/Cargo.toml` and expose the `server_*` commands
-   through `invoke.rs`, `build.rs` and `capabilities/default.json`.
+1. Add `server-core` to `src-tauri/Cargo.toml` and expose the `server_*` and
+   `server_agent_*` commands through `invoke.rs`, `build.rs` and
+   `capabilities/default.json`, keeping the invoke guard that limits terminal
+   commands to `server-manager` (and preferences to `main`).
 2. Add `server-manager` to the capability window list.
 3. Set `server_core::paths::CONFIG_DIR` in setup and register `ServerState`.
 4. Copy `src/pages/servers`, `src/pages/server-window` and `src/lib/servers`.
@@ -191,4 +227,6 @@ algorithm, host, port and the time it was trusted.
 | "The remote file is not valid UTF-8." | A binary file was opened in the text editor |
 | A transfer stays `pending` | Every concurrency slot is held by other transfers |
 | `conflict-requires-choice` | The `ask` policy reached the backend directly |
+| AI commands fail with `taken-over` / `policy-denied` | Takeover is on, or the session policy blocks the command; release takeover or review the rules |
+| An AI tab disappears after reconnect | AI sessions are not persisted; only manual shells reconnect — open a new AI session |
 | "not allowed by ACL" | Missing from `build.rs` or `capabilities/default.json` |

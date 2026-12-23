@@ -17,16 +17,17 @@ use serde::Serialize;
 use crate::mcphub::auth;
 use crate::mcphub::cache;
 use crate::mcphub::child::{ChildManager, ServerConfig};
-use crate::mcphub::config;
 use crate::mcphub::log_store::LogStore;
 use crate::mcphub::protocol::ToolDef;
 use crate::mcphub::state::{McpHubState, DEFAULT_SSE_PORT};
+use crate::mcphub::{builtin, config};
 
 // ─── View types (outgoing; camelCase on the wire) ────────────────────────────
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerView {
+    builtin: bool,
     name: String,
     command: String,
     args: Vec<String>,
@@ -76,8 +77,11 @@ pub struct EndpointInfo {
 
 /// Start the MCP Hub gateway (detect servers, load cache, bind SSE port).
 #[tauri::command]
-pub async fn mcphub_start(state: tauri::State<'_, McpHubState>) -> Result<(), String> {
-    state.start().await
+pub async fn mcphub_start(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, McpHubState>,
+) -> Result<(), String> {
+    state.start(app).await
 }
 
 /// Stop the MCP Hub gateway (kill child MCP processes, release the SSE port).
@@ -95,7 +99,7 @@ pub fn mcphub_status(state: tauri::State<'_, McpHubState>) -> serde_json::Value 
 
     // Prefer the live in-memory config while running (it tracks hot-reloads);
     // fall back to disk detection when the gateway is stopped. Either way the
-    // cache file is the source of truth for tool counts.
+    // cache file supplies external tools; builtins are always local.
     let cfg = match state.proxy() {
         Some(proxy) => {
             let store = proxy.config_store();
@@ -111,10 +115,11 @@ pub fn mcphub_status(state: tauri::State<'_, McpHubState>) -> serde_json::Value 
         crate::mcphub::config::Mode::Passthrough => "passthrough",
         crate::mcphub::config::Mode::Discover => "discover",
     };
-    let server_count = cfg.servers.values().filter(|s| s.enabled).count();
-    let tool_count = cache::load_cache()
-        .map(|c| c.servers.values().map(|v| v.len()).sum())
-        .unwrap_or(0);
+    let server_count =
+        cfg.servers.values().filter(|s| s.enabled).count() + builtin::server_names().len();
+    let mut servers = cache::load_cache().map(|c| c.servers).unwrap_or_default();
+    builtin::merge(&mut servers);
+    let tool_count: usize = servers.values().map(Vec::len).sum();
 
     serde_json::json!({
         "running": running,
@@ -151,6 +156,7 @@ pub async fn mcphub_metrics(
                 .cloned()
                 .collect();
             let mut all_names: std::collections::BTreeSet<String> = config_names;
+            all_names.extend(builtin::server_names().into_iter().map(str::to_owned));
             for name in metrics.servers.keys() {
                 all_names.insert(name.clone());
             }
@@ -166,7 +172,8 @@ pub async fn mcphub_metrics(
                     .and_then(|x| x.last_call_time)
                     .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                     .map(|d| d.as_millis() as u64);
-                let running = p.child_manager().is_running(&name).await;
+                let running =
+                    builtin::is_builtin(&name) || p.child_manager().is_running(&name).await;
                 // "Healthy" means no recorded call errors — NOT "currently
                 // running". Child servers start lazily, so an idle server must
                 // not be flagged unhealthy just because it is not spawned yet.
@@ -187,7 +194,12 @@ pub async fn mcphub_metrics(
             // the same detection as the running path so self-like and
             // `_`-prefixed entries are filtered out identically.
             let cfg = config::auto_detect();
-            let mut names: Vec<&String> = cfg.servers.keys().collect();
+            let mut names: Vec<&str> = cfg
+                .servers
+                .keys()
+                .map(String::as_str)
+                .chain(builtin::server_names())
+                .collect();
             names.sort();
             for name in names {
                 server_entries.push(serde_json::json!({
@@ -196,8 +208,8 @@ pub async fn mcphub_metrics(
                     "errors": 0u64,
                     "avgLatencyMs": serde_json::Value::Null,
                     "lastCallAt": serde_json::Value::Null,
-                    "healthy": false,
-                    "running": false,
+                    "healthy": builtin::is_builtin(name),
+                    "running": builtin::is_builtin(name),
                 }));
             }
         }
@@ -361,9 +373,26 @@ fn normalize_level(raw: &str) -> String {
     .to_string()
 }
 
-/// Read all persisted per-tool enabled overrides as `"<server>/<tool>" -> bool`.
-fn tool_overrides() -> HashMap<String, bool> {
-    config::tool_enabled_overrides()
+fn require_external(name: &str) -> Result<(), String> {
+    if builtin::is_builtin(name.trim()) {
+        return Err("The server name 'servers' is reserved.".into());
+    }
+    Ok(())
+}
+
+fn builtin_view(name: &str) -> ServerView {
+    ServerView {
+        builtin: true,
+        name: name.into(),
+        command: String::new(),
+        args: vec![],
+        enabled: true,
+        running: true,
+        healthy: true,
+        tool_count: builtin::tool_defs(name).len(),
+        last_latency_ms: None,
+        last_call_at: None,
+    }
 }
 
 fn is_self_like(name: &str, command: &str) -> bool {
@@ -429,6 +458,7 @@ pub async fn mcphub_list_servers(
                 }
             };
             views.push(ServerView {
+                builtin: false,
                 name,
                 command: sc.command,
                 args: sc.args,
@@ -461,7 +491,7 @@ pub async fn mcphub_list_servers(
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
                     .to_string();
-                if is_self_like(name, &command) {
+                if builtin::is_builtin(name) || is_self_like(name, &command) {
                     continue;
                 }
                 let args: Vec<String> = entry
@@ -492,6 +522,7 @@ pub async fn mcphub_list_servers(
                     .map(|t| t.len())
                     .unwrap_or(0);
                 views.push(ServerView {
+                    builtin: false,
                     name: name.clone(),
                     command,
                     args,
@@ -506,6 +537,19 @@ pub async fn mcphub_list_servers(
         }
     }
 
+    for name in builtin::server_names() {
+        let mut row = builtin_view(name);
+        if let Some(p) = &proxy {
+            if let Some(m) = p.metrics.lock().await.servers.get(name) {
+                row.last_latency_ms = m.total_latency_ms.checked_div(m.call_count);
+                row.last_call_at = m
+                    .last_call_time
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as u64);
+            }
+        }
+        views.push(row);
+    }
     views.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(views)
 }
@@ -521,6 +565,7 @@ pub async fn mcphub_add_server(
     env: HashMap<String, String>,
     pool: u32,
 ) -> Result<(), String> {
+    require_external(&name)?;
     if name.trim().is_empty() {
         return Err("server name is required".into());
     }
@@ -630,7 +675,7 @@ pub async fn mcphub_import_servers(
         if name.trim().is_empty() || name.starts_with('_') {
             name = derive_name_from_command(&entry);
         }
-        if is_self_like(&name, command) {
+        if builtin::is_builtin(&name) || is_self_like(&name, command) {
             failed += 1;
             continue;
         }
@@ -688,6 +733,7 @@ pub async fn mcphub_update_server(
     env: HashMap<String, String>,
     pool: u32,
 ) -> Result<(), String> {
+    require_external(&name)?;
     if command.trim().is_empty() {
         return Err("command is required".into());
     }
@@ -705,6 +751,7 @@ pub async fn mcphub_remove_server(
     state: tauri::State<'_, McpHubState>,
     name: String,
 ) -> Result<(), String> {
+    require_external(&name)?;
     if let Some(proxy) = state.proxy() {
         proxy.child_manager().stop_server(&name).await;
     }
@@ -722,6 +769,7 @@ pub async fn mcphub_set_server_enabled(
     name: String,
     enabled: bool,
 ) -> Result<(), String> {
+    require_external(&name)?;
     config::set_server_enabled_flag(&name, enabled)?;
     if let Some(proxy) = state.proxy() {
         if !enabled {
@@ -742,7 +790,7 @@ pub async fn mcphub_list_tools(
     server_name: Option<String>,
 ) -> Result<Vec<ToolView>, String> {
     let proxy = state.proxy();
-    let overrides = tool_overrides();
+    let policy = config::ToolPolicy::load();
 
     let mut views = Vec::new();
 
@@ -754,9 +802,11 @@ pub async fn mcphub_list_tools(
                     continue;
                 }
             }
-            let key = format!("{}/{}", entry.server, entry.name);
+            if builtin::is_builtin(&entry.server) {
+                continue;
+            }
             views.push(ToolView {
-                enabled: overrides.get(&key).copied().unwrap_or(true),
+                enabled: policy.is_tool_enabled(&entry.server, &entry.name),
                 server: entry.server,
                 name: entry.name,
                 description: entry.description,
@@ -770,9 +820,11 @@ pub async fn mcphub_list_tools(
                 }
             }
             for t in tools {
-                let key = format!("{}/{}", srv, t.name);
+                if builtin::is_builtin(&srv) {
+                    continue;
+                }
                 views.push(ToolView {
-                    enabled: overrides.get(&key).copied().unwrap_or(true),
+                    enabled: policy.is_tool_enabled(&srv, &t.name),
                     server: srv.clone(),
                     name: t.name,
                     description: t.description,
@@ -781,6 +833,17 @@ pub async fn mcphub_list_tools(
         }
     }
 
+    for server in builtin::server_names() {
+        if server_name.as_deref().is_some_and(|f| f != server) {
+            continue;
+        }
+        views.extend(builtin::tool_defs(server).into_iter().map(|t| ToolView {
+            enabled: policy.is_tool_enabled(server, &t.name),
+            server: server.into(),
+            name: t.name,
+            description: t.description,
+        }));
+    }
     views.sort_by(|a, b| a.server.cmp(&b.server).then(a.name.cmp(&b.name)));
     Ok(views)
 }
@@ -884,6 +947,7 @@ pub async fn mcphub_regenerate_cache() -> Result<(), String> {
         }
     }
 
+    builtin::merge(&mut servers);
     let total: usize = servers.values().map(|v| v.len()).sum();
     cache::save_cache_with_errors(&servers, &errors);
     manager.stop_all().await;
@@ -953,4 +1017,12 @@ pub async fn mcphub_endpoint_info(
         // Tauri drives the gateway via SSE only; stdio transport is not exposed.
         stdio_available: false,
     })
+}
+
+#[test]
+fn builtin_server_view() {
+    let row = serde_json::to_value(builtin_view("servers")).unwrap();
+    assert_eq!(row["builtin"], true);
+    assert_eq!(row["toolCount"], 16);
+    assert!(require_external("servers").is_err());
 }

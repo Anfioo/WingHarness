@@ -73,6 +73,8 @@ pub struct ToolDef {
     pub description: String,
     #[serde(rename = "inputSchema", default)]
     pub input_schema: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub annotations: Option<Value>,
 }
 
 #[derive(Debug, Serialize)]

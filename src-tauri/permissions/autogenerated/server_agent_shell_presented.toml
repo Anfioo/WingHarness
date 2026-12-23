@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-server-agent-shell-presented"
+description = "Enables the server_agent_shell_presented command without any pre-configured scope."
+commands.allow = ["server_agent_shell_presented"]
+
+[[permission]]
+identifier = "deny-server-agent-shell-presented"
+description = "Denies the server_agent_shell_presented command without any pre-configured scope."
+commands.deny = ["server_agent_shell_presented"]

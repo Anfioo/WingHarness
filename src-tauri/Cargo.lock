@@ -7491,6 +7491,7 @@ dependencies = [
  "base64 0.22.1",
  "keyring 3.6.3",
  "log",
+ "regex",
  "ring",
  "russh",
  "russh-sftp",

@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "Built-in"
+    }
   },
   "about": {
     "title": "About",
@@ -2054,6 +2057,57 @@
       "connectTimeout": "The connection timed out.",
       "fileTooLarge": "The file is too large for this operation.",
       "notImplemented": "This feature is not implemented yet."
+    },
+    "agent": {
+      "title": "AI terminal",
+      "overlay": {
+        "takeoverOn": "Take control",
+        "takeoverOff": "Release control",
+        "takenOverHint": "You have control. AI input is paused.",
+        "aiControlHint": "AI is in control. Take control to type.",
+        "policyLabel": "Permissions",
+        "policyFull": "Full access",
+        "policyReadonly": "Read-only",
+        "policyApproval": "Approval",
+        "policyFullHint": "Skip the blocklist and approval",
+        "policyReadonlyHint": "Only allow listed commands and arguments from the built-in safe set",
+        "policyApprovalHint": "Confirm each command manually",
+        "policyChangedHint": "Applies only to subsequent commands",
+        "approvalTitle": "AI wants to run a command",
+        "approvalAllow": "Allow",
+        "approvalDeny": "Deny",
+        "approvalCountdown": "{{seconds}} s left",
+        "approvalSending": "Submitting…",
+        "sessionEnded": "Session ended",
+        "deniedNotice": "Last command denied",
+        "timeoutNotice": "Last approval request expired"
+      },
+      "settings": {
+        "open": "AI terminal settings",
+        "title": "AI terminal settings",
+        "description": "Set permissions for new sessions. The blocklist applies in read-only and approval modes.",
+        "defaultPolicy": "Default permissions",
+        "profilePolicies": "Server profile defaults",
+        "profilePoliciesHint": "Choose a default for new sessions on each server. Existing sessions keep their permissions.",
+        "inherit": "Inherit global default",
+        "whitelistLabel": "Command allowlist",
+        "whitelistHint": "One command or prefix per line. In read-only mode this list can only narrow the built-in safe set. An empty list blocks all commands.",
+        "blacklistLabel": "Command blocklist",
+        "blacklistHint": "One regular expression per line",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saved": "Settings saved",
+        "loadFailed": "Could not load settings",
+        "invalidPattern": "Invalid regular expression on line {{line}}"
+      },
+      "error": {
+        "takenOver": "The user has taken control of the terminal",
+        "policyDenied": "The current policy blocks this command",
+        "approvalDenied": "The user denied this command",
+        "approvalTimeout": "Approval timed out",
+        "sessionBusy": "The previous command is still in progress",
+        "invalidInput": "Invalid input"
+      }
     }
   },
   "frp": {

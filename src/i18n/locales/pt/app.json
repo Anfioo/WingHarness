@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "Integrado"
+    }
   },
   "about": {
     "title": "Sobre",
@@ -2056,6 +2059,57 @@
       "connectTimeout": "A conexão expirou.",
       "fileTooLarge": "O arquivo é grande demais para esta operação.",
       "notImplemented": "Este recurso ainda não foi implementado."
+    },
+    "agent": {
+      "title": "Terminal de IA",
+      "overlay": {
+        "takeoverOn": "Assumir controle",
+        "takeoverOff": "Devolver controle",
+        "takenOverHint": "Você está no controle. A entrada da IA está pausada.",
+        "aiControlHint": "A IA está no controle. Assuma o controle para digitar.",
+        "policyLabel": "Permissões",
+        "policyFull": "Acesso total",
+        "policyReadonly": "Somente leitura",
+        "policyApproval": "Aprovação",
+        "policyFullHint": "Ignorar a lista de bloqueio e dispensar aprovação",
+        "policyReadonlyHint": "Permitir apenas comandos e argumentos seguros predefinidos que correspondam à lista",
+        "policyApprovalHint": "Confirmar cada comando manualmente",
+        "policyChangedHint": "Aplica-se apenas aos próximos comandos",
+        "approvalTitle": "A IA quer executar um comando",
+        "approvalAllow": "Permitir",
+        "approvalDeny": "Negar",
+        "approvalCountdown": "Restam {{seconds}} s",
+        "approvalSending": "Enviando…",
+        "sessionEnded": "Sessão encerrada",
+        "deniedNotice": "O último comando foi negado",
+        "timeoutNotice": "A última solicitação expirou"
+      },
+      "settings": {
+        "open": "Configurações do terminal de IA",
+        "title": "Configurações do terminal de IA",
+        "description": "Defina as permissões das novas sessões. A lista de bloqueio vale nos modos de somente leitura e aprovação.",
+        "defaultPolicy": "Permissões padrão",
+        "profilePolicies": "Permissões por servidor",
+        "profilePoliciesHint": "Defina as permissões das novas sessões de cada servidor. As sessões atuais mantêm o modo de permissão.",
+        "inherit": "Herdar padrão global",
+        "whitelistLabel": "Comandos permitidos",
+        "whitelistHint": "Um comando ou prefixo por linha. No modo somente leitura, a lista só pode restringir o conjunto seguro predefinido. Uma lista vazia bloqueia todos os comandos.",
+        "blacklistLabel": "Comandos bloqueados",
+        "blacklistHint": "Uma expressão regular por linha",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "saved": "Configurações salvas",
+        "loadFailed": "Falha ao carregar as configurações",
+        "invalidPattern": "Expressão regular inválida na linha {{line}}"
+      },
+      "error": {
+        "takenOver": "O usuário assumiu o controle do terminal",
+        "policyDenied": "A política atual bloqueia este comando",
+        "approvalDenied": "O usuário negou este comando",
+        "approvalTimeout": "Tempo de aprovação esgotado",
+        "sessionBusy": "O comando anterior ainda está em andamento",
+        "invalidInput": "Entrada inválida"
+      }
     }
   },
   "frp": {
