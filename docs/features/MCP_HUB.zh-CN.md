@@ -59,11 +59,24 @@ client ── POST /message ──▶ ProxyServer::handle_request
 
 | 模式 | 行为 |
 | --- | --- |
-| `discover`（默认） | 只有两个元工具：`discover(query, server?, top_k?)` 与 `execute(server, tool, arguments)`。BM25 索引（k1 1.2，b 0.75）对工具排序；top_k 默认 10，最大 50 |
+| `discover`（默认） | 只有两个元工具：`discover(query, server?, top_k?, offset?)` 与 `execute(server, tool, arguments)`。BM25 索引（k1 1.2，b 0.75）对工具排序；top_k 默认 10，最大 50；offset 默认 0 |
 | `passthrough` | 每个工具直接暴露，命名为 `server__tool` |
+
+`discover` 会对匹配结果分页，因此工具很多时也能完整遍历。其 JSON 结果包含
+`offset`、`returned`、`total_matches`、`has_more` 与 `next_offset`（把后者作为
+下一页的 `offset` 传入，没有下一页时为 `null`）。空 `query` 会按存储顺序列出已
+索引的工具，配合 `offset` 可枚举全部工具。
 
 工具名以双下划线作命名空间，冲突也以同样方式解决。因此自身含有 `__` 的服务器
 或工具名会路由错误——这是运维者必须遵守的唯一命名规则。
+
+## AI 看到什么
+
+`initialize` 的 instructions 与两个元工具的描述都在连接时按当前配置动态生成。
+它们只列出已启用的服务器（不包含已禁用的），示例取自索引中最多三个真实工具，
+没有写死的示例服务器名。在 `passthrough` 模式下，instructions 描述的是
+`tools/list` 返回的 `server__tool` 名称，而不是元工具。instructions 不会要求模型
+跳过用户确认。
 
 ## 子服务器
 
