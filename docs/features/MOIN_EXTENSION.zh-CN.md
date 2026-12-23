@@ -20,7 +20,7 @@ WingHarness。源码位于 `extension/`，使用纯 JavaScript，无运行时依
    对话框之前取消，并转发最终响应 URL。
 
 每条路径都可携带目标 URL 的 Cookie、Referer 与 User-Agent。自动捕获默认关闭；
-如需普通链接点击也交给 WingHarness，请在扩展选项中开启。Chromium 可能会先弹出
+如需普通链接点击也交给 WingHarness，请在扩展弹窗或选项页中开启。Chromium 可能会先弹出
 保存对话框，再把解析后的下载交给扩展；关闭 **Ask where to save each file before
 downloading** 可避免该对话框。`blob:`、`data:`、流媒体和非 HTTP URL 仍交给浏览器，
 因为 WingHarness 无法把它们作为普通 HTTP 资源重新获取。
@@ -46,22 +46,23 @@ deep link。应用不可达时，提示框可以等待你手动启动；拒绝�
 1. 启动 WingHarness，打开「设置 → 下载 → 浏览器集成」。
 2. 启用浏览器集成，记录端口（默认 `47653`）并复制访问令牌。令牌由应用生成
    并保存，扩展不会自行生成。
-3. 点击扩展工具栏图标打开选项页，粘贴令牌并填写相同端口。
-4. 点击 **Test connection**，成功时会显示 WingHarness 版本。
+3. 点击扩展工具栏图标打开弹窗，粘贴令牌并填写相同端口。
+4. 弹窗打开时会自动检测连接；**测试连接**可随时重新检测。**打开设置**会打开完整选项页。
 
 修改应用内开关或端口后需要重启应用。重新生成令牌会立即生效并使旧令牌失效，
 同时必须把新值复制到扩展选项页。
 
 ## 界面、语言与关于
 
-选项页沿用桌面应用的中性色、10px 圆角与系统字体栈（`extension/src/theme.css`
+工具栏弹窗显示连接状态、快速配对字段与捕获开关；其中的**打开设置**按钮打开选项页。
+选项页沿用桌面应用的中性色、圆角变量与系统字体栈（`extension/src/theme.css`
 对应应用的 `src/index.css`）。其中的**关于**卡片链接到 WingHarness 仓库与上游
 moin 仓库，列出两种许可证（AGPL-3.0-only 与 MIT），并同时展示两个图标：
 WingHarness 标志与原始 moin 图标。
 
 扩展的所有界面都通过标准的 `_locales/` 机制跟随浏览器自身的界面语言：默认语言
-为英语，并内置简体中文（`zh_CN`）。清单名称与描述、选项页、页内提示、回退提示
-窗口、右键菜单和通知都读取同一组消息文件，没有单独的语言开关。
+为英语，并内置简体中文（`zh_CN`）。清单名称与描述、弹窗、选项页、页内提示、
+回退提示窗口、右键菜单和通知都读取同一组消息文件，没有单独的语言开关。
 
 Chromium 不支持把 SVG 用作清单图标，因此 `icons/icon.svg` 随包提供
 16/32/48/128 的 PNG 渲染；Firefox 直接使用 SVG。
@@ -156,7 +157,8 @@ extension/
     content.js             点击拦截与页内启动应用提示
     background.js          菜单、捕获路径、通知与重试提示
     prompt.html/.css/.js   受限页面使用的弹窗提示
-    options.html/.css/.js  配对、捕获偏好与关于
+    popup.html/.css/.js    工具栏弹窗：连接状态、配对与捕获开关
+    options.html/.css/.js  完整选项页：配对、捕获偏好与关于
 ```
 
 ## 归属

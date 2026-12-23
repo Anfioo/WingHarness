@@ -92,6 +92,12 @@
   "statusSaveFailed": {
     "message": "无法保存设置——再次修改该值即可重试。"
   },
+  "popupNotPaired": {
+    "message": "尚未配对——请在下方粘贴访问令牌。"
+  },
+  "popupOpenSettings": {
+    "message": "打开设置"
+  },
   "promptWindowTitle": {
     "message": "启动 WingHarness？"
   },

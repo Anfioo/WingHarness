@@ -54,11 +54,6 @@ function setupMenus() {
 B.runtime.onInstalled.addListener(setupMenus);
 B.runtime.onStartup.addListener(setupMenus);
 
-// Clicking the toolbar icon opens the options page (there's no default popup).
-B.action.onClicked.addListener(() => {
-  B.runtime.openOptionsPage();
-});
-
 function queueManualCapture(request) {
   const requests = pendingManualCaptures.get(request.url) || [];
   requests.push(request);

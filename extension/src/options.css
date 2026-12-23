@@ -1,7 +1,7 @@
 /* Adapted from moin (MIT), https://github.com/exxvius/moin — see PRIVACY.md.
  *
  * Options page layout on top of theme.css, which carries the shared palette,
- * typography and button styles.
+ * typography, buttons, form fields and switches.
  */
 
 @import url("theme.css");
@@ -64,20 +64,6 @@ h2 {
   font-size: 13.5px;
 }
 
-.badge {
-  display: inline-block;
-  flex: none;
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--muted);
-  color: var(--foreground);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-
 .badge-quiet {
   background: transparent;
 }
@@ -116,69 +102,10 @@ h2 {
 
 /* ---- Cards and fields -------------------------------------------------- */
 
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 20px;
-  margin-bottom: 16px;
-}
-
 .card > .desc {
   margin: 0 0 18px;
   color: var(--muted-foreground);
   font-size: 13px;
-}
-
-.field {
-  display: block;
-  margin-bottom: 14px;
-}
-
-.field:last-of-type {
-  margin-bottom: 0;
-}
-
-.label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-input[type="number"],
-input[type="text"] {
-  width: 100%;
-  min-height: 38px;
-  padding: 8px 12px;
-  border: 1px solid var(--input);
-  border-radius: 8px;
-  background: var(--background);
-  color: var(--foreground);
-  font: inherit;
-  transition:
-    border-color 150ms ease,
-    box-shadow 150ms ease;
-}
-
-input[type="number"] {
-  width: 8.5rem;
-}
-
-input[type="text"] {
-  font-family: var(--font-mono);
-  font-size: 13px;
-}
-
-input[type="number"]:focus,
-input[type="text"]:focus {
-  outline: 2px solid var(--foreground);
-  outline-offset: 2px;
-  border-color: var(--foreground);
-}
-
-input[aria-invalid="true"] {
-  border-color: var(--destructive);
 }
 
 .hint {
@@ -193,33 +120,10 @@ input[aria-invalid="true"] + .hint {
   font-weight: 500;
 }
 
-.test-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 18px;
-}
-
-.test-row .btn {
-  flex: none;
-}
-
 .status {
   flex: 1 1 12rem;
   min-width: 0;
   font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.save-error {
-  margin: 0 0 16px;
-  padding: 8px 12px;
-  border-left: 3px solid var(--foreground);
-  background: var(--card);
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -231,79 +135,6 @@ input[aria-invalid="true"] + .hint {
 .status.bad {
   color: var(--destructive);
   font-weight: 500;
-}
-
-/* ---- Toggles ----------------------------------------------------------- */
-
-.toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 14px 0;
-  border-top: 1px solid var(--border);
-}
-
-.toggle-row:first-of-type {
-  padding-top: 8px;
-  border-top: none;
-}
-
-.toggle-copy {
-  display: block;
-}
-
-.toggle-copy .label {
-  margin-bottom: 2px;
-}
-
-.toggle-copy .muted {
-  display: block;
-  font-size: 13px;
-}
-
-.switch {
-  position: relative;
-  flex: none;
-  width: 36px;
-  height: 20px;
-  margin: 0;
-  appearance: none;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--muted);
-  cursor: pointer;
-  transition:
-    background 150ms ease,
-    border-color 150ms ease;
-}
-
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--card);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.24);
-  transition: transform 150ms ease;
-}
-
-.switch:checked {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-
-.switch:checked::after {
-  background: var(--primary-foreground);
-  transform: translateX(16px);
-}
-
-.switch:focus-visible {
-  outline: 2px solid var(--foreground);
-  outline-offset: 2px;
 }
 
 /* ---- About ------------------------------------------------------------- */
@@ -420,34 +251,8 @@ input[aria-invalid="true"] + .hint {
 
 @media (forced-colors: active) {
   .icon-button:focus-visible,
-  .about-link:focus-visible,
-  .switch:focus-visible,
-  input[type="number"]:focus,
-  input[type="text"]:focus {
+  .about-link:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
-  }
-
-  .switch {
-    appearance: auto;
-    width: auto;
-    height: auto;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .switch::after {
-    content: none;
-    display: none;
-  }
-
-  .switch:checked {
-    background: transparent;
-    border-color: transparent;
-  }
-
-  .switch:checked::after {
-    transform: none;
   }
 }

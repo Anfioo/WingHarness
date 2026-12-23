@@ -1,9 +1,9 @@
 /* Adapted from moin (MIT), https://github.com/exxvius/moin — see PRIVACY.md.
  *
- * The extension's design tokens. Values mirror the desktop app's neutral
- * shadcn palette and 10px radius (src/index.css), so the options page, the
- * fallback prompt and the in-page prompt all read as part of WingHarness.
- * Keep them in step when the app's theme changes.
+ * The extension's design tokens and shared primitives. Values mirror the
+ * desktop app's neutral shadcn palette and 10px radius (src/index.css), so the
+ * popup, the options page, the fallback prompt and the in-page prompt all read
+ * as part of WingHarness. Keep them in step when the app's theme changes.
  */
 
 :root {
@@ -21,6 +21,12 @@
   --success: oklch(0.55 0.15 150);
   --destructive: oklch(0.577 0.245 27.325);
   --radius: 0.625rem;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   --font-sans:
     Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     "Noto Sans", sans-serif;
@@ -64,7 +70,7 @@ body {
   min-height: 36px;
   padding: 0 14px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--primary);
   color: var(--primary-foreground);
   font: inherit;
@@ -95,9 +101,210 @@ body {
   outline-offset: 2px;
 }
 
+/* ---- Shared page primitives (options page and popup) -------------------- */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 20px;
+}
+
+.badge {
+  display: inline-block;
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.field {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.field:last-of-type {
+  margin-bottom: 0;
+}
+
+.label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+input[type="number"],
+input[type="text"] {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+input[type="number"] {
+  width: 8.5rem;
+}
+
+input[type="text"] {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+input[type="number"]:focus,
+input[type="text"]:focus {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+  border-color: var(--foreground);
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.test-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 18px;
+}
+
+.test-row .btn {
+  flex: none;
+}
+
+.save-error {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--foreground);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Capture switches --------------------------------------------------- */
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.toggle-row:first-of-type {
+  padding-top: 8px;
+  border-top: none;
+}
+
+.toggle-copy {
+  display: block;
+}
+
+.toggle-copy .label {
+  margin-bottom: 2px;
+}
+
+.toggle-copy .muted {
+  display: block;
+  font-size: 13px;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.24);
+  transition: transform 150ms ease;
+}
+
+.switch:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.switch:checked::after {
+  background: var(--primary-foreground);
+  transform: translateX(16px);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
 @media (forced-colors: active) {
   .btn:focus-visible {
     outline-color: Highlight;
+  }
+
+  input[type="number"]:focus,
+  input[type="text"]:focus,
+  .switch:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .switch {
+    appearance: auto;
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .switch::after {
+    content: none;
+    display: none;
+  }
+
+  .switch:checked {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .switch:checked::after {
+    transform: none;
   }
 }
 
