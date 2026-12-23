@@ -57,6 +57,23 @@ impl ExecuteCache {
     }
 }
 
+fn execution_key(
+    cache: bool,
+    server: &str,
+    tool: &str,
+    arguments: &serde_json::Value,
+) -> Option<String> {
+    (cache && !builtin::is_builtin(server)).then(|| execute_cache_key(server, tool, arguments))
+}
+#[test]
+fn builtin_never_uses_execute_cache() {
+    for cache in [true, false] {
+        assert!(
+            execution_key(cache, "servers", "profiles_list", &serde_json::Value::Null).is_none()
+        );
+    }
+    assert!(execution_key(true, "other", "profiles_list", &serde_json::Value::Null).is_some());
+}
 fn execute_cache_key(server: &str, tool: &str, arguments: &serde_json::Value) -> String {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
@@ -78,7 +95,7 @@ fn discover_cache_key(
     words.sort_unstable();
     let normalized = words.join(" ").to_lowercase();
     let server = server_filter.unwrap_or("");
-    format!("discover/{}/{}/{}/{}", normalized, server, top_k, offset)
+    serde_json::json!([normalized, server, top_k, offset]).to_string()
 }
 
 /// Slice one page out of a list. Returns the page, the total number of items
@@ -95,13 +112,16 @@ fn paginate<T>(items: Vec<T>, offset: usize, top_k: usize) -> (Vec<T>, usize, Op
     (page, total, next_offset)
 }
 
-fn enabled_server_names(config: &ProxyConfig) -> Vec<String> {
+fn enabled_server_names(config: &ProxyConfig, authorized: bool) -> Vec<String> {
     let mut names: Vec<String> = config
         .servers
         .iter()
         .filter(|(_, sc)| sc.enabled)
         .map(|(name, _)| name.clone())
         .collect();
+    if authorized {
+        names.extend(builtin::server_names().into_iter().map(str::to_owned));
+    }
     names.sort();
     names
 }
@@ -262,6 +282,10 @@ fn build_meta_tools(servers: &[String], samples: &[(String, String)]) -> serde_j
     ])
 }
 
+use super::{
+    builtin::{self, Client},
+    config::ToolPolicy,
+};
 use crate::mcphub::child::ChildManager;
 use crate::mcphub::config::{Mode, Preload, ProxyConfig};
 use crate::mcphub::health::HealthMonitor;
@@ -309,7 +333,26 @@ impl GlobalMetrics {
     }
 }
 
+fn build_catalog(engine: &mut SearchEngine, mut servers: HashMap<String, Vec<ToolDef>>) {
+    builtin::merge(&mut servers);
+    let mut all = Vec::new();
+    for (server_name, tools) in servers {
+        for tool in tools {
+            all.push(IndexedTool {
+                name: format!("{}__{}", server_name, tool.name),
+                original_name: tool.name.clone(),
+                server_name: server_name.clone(),
+                description: tool.description.clone(),
+                tool_def: tool,
+            });
+        }
+    }
+    engine.build_index(all);
+}
+
 pub struct ProxyServer {
+    app: tauri::AppHandle,
+    stopped: std::sync::atomic::AtomicBool,
     config: Arc<Mutex<ProxyConfig>>,
     child_manager: Arc<ChildManager>,
     search_engine: Arc<Mutex<SearchEngine>>,
@@ -327,7 +370,7 @@ pub struct ProxyServer {
 }
 
 impl ProxyServer {
-    pub fn new(config: ProxyConfig) -> Self {
+    pub fn new(config: ProxyConfig, app: tauri::AppHandle) -> Self {
         let log_store = Arc::new(LogStore::with_file(
             crate::mcphub::paths::logs_dir().join("mcphub.log"),
         ));
@@ -339,6 +382,8 @@ impl ProxyServer {
         ));
 
         Self {
+            app,
+            stopped: false.into(),
             config: Arc::new(Mutex::new(config)),
             child_manager,
             search_engine: Arc::new(Mutex::new(SearchEngine::new())),
@@ -412,31 +457,10 @@ impl ProxyServer {
     /// Initialize proxy: load cache, start background tasks.
     /// Call this before stdio_loop() or serving SSE.
     pub async fn init(&self) {
-        // 1. Load cache synchronously FIRST (instant, <1ms)
-        if let Some(cached) = crate::mcphub::cache::load_cache() {
-            let mut all_tools: Vec<IndexedTool> = Vec::new();
-            for (server_name, tools) in &cached.servers {
-                for tool in tools {
-                    all_tools.push(IndexedTool {
-                        name: format!("{}__{}", server_name, tool.name),
-                        original_name: tool.name.clone(),
-                        server_name: server_name.to_string(),
-                        description: tool.description.clone(),
-                        tool_def: tool.clone(),
-                    });
-                }
-            }
-            if !all_tools.is_empty() {
-                let mut eng = self.search_engine.lock().await;
-                eng.build_index(all_tools);
-                eprintln!(
-                    "[McpHub][INFO] Ready: {} tools from cache",
-                    eng.tool_count()
-                );
-            }
-        } else {
-            eprintln!("[McpHub][WARN] No cache found. Run 'McpHub generate' for instant startup.");
-        }
+        let servers = crate::mcphub::cache::load_cache()
+            .map(|c| c.servers)
+            .unwrap_or_default();
+        build_catalog(&mut *self.search_engine.lock().await, servers);
 
         // 2. Start idle reaper
         let manager_reap = self.child_manager.clone();
@@ -503,6 +527,7 @@ impl ProxyServer {
     }
 
     pub async fn shutdown(&self) {
+        self.stopped.store(true, Ordering::Release);
         self.child_manager.stop_all().await;
     }
 
@@ -550,15 +575,23 @@ impl ProxyServer {
     }
 
     pub async fn handle_request(&self, req: JsonRpcRequest) -> Option<JsonRpcResponse> {
+        self.handle_request_with_client(req, None).await
+    }
+    pub(super) async fn handle_request_with_client(
+        &self,
+        req: JsonRpcRequest,
+        client: Option<&Client>,
+    ) -> Option<JsonRpcResponse> {
+        let client = client.filter(|_| !self.stopped.load(Ordering::Acquire));
         // Count every inbound request (including notifications) for the metrics
         // command. Per-server call counts are still tallied where the call is
         // actually dispatched.
         self.total_requests.fetch_add(1, Ordering::Relaxed);
         match req.method.as_str() {
-            "initialize" => Some(self.handle_initialize(req.id, req.params).await),
+            "initialize" => Some(self.handle_initialize(req.id, req.params, client).await),
             "notifications/initialized" => None,
-            "tools/list" => Some(self.handle_tools_list(req.id).await),
-            "tools/call" => Some(self.handle_tools_call(req.id, req.params).await),
+            "tools/list" => Some(self.handle_tools_list(req.id, client).await),
+            "tools/call" => Some(self.handle_tools_call(req.id, req.params, client).await),
             "prompts/list" => Some(self.handle_prompts_list(req.id).await),
             "prompts/get" => Some(self.handle_prompts_get(req.id, req.params).await),
             "resources/list" => Some(self.handle_resources_list(req.id).await),
@@ -588,10 +621,14 @@ impl ProxyServer {
         &self,
         id: Option<serde_json::Value>,
         params: serde_json::Value,
+        client: Option<&Client>,
     ) -> JsonRpcResponse {
         let (mode, server_names) = {
             let config = self.config.lock().await;
-            (config.mode.clone(), enabled_server_names(&config))
+            (
+                config.mode.clone(),
+                enabled_server_names(&config, client.is_some()),
+            )
         };
         let mode_str = match mode {
             Mode::Discover => "discover",
@@ -641,7 +678,7 @@ impl ProxyServer {
             return Vec::new();
         }
         let engine = self.search_engine.lock().await;
-        let overrides = crate::mcphub::config::tool_enabled_overrides();
+        let policy = ToolPolicy::load();
         let mut samples: Vec<(String, String)> = Vec::new();
         let mut seen_servers: Vec<String> = Vec::new();
         for entry in engine.get_catalog() {
@@ -654,8 +691,7 @@ impl ProxyServer {
             if seen_servers.contains(&entry.server) {
                 continue;
             }
-            let key = format!("{}/{}", entry.server, entry.name);
-            if !overrides.get(&key).copied().unwrap_or(true) {
+            if !policy.is_tool_enabled(&entry.server, &entry.name) {
                 continue;
             }
             seen_servers.push(entry.server.clone());
@@ -664,39 +700,45 @@ impl ProxyServer {
         samples
     }
 
-    async fn handle_tools_list(&self, id: Option<serde_json::Value>) -> JsonRpcResponse {
+    async fn handle_tools_list(
+        &self,
+        id: Option<serde_json::Value>,
+        client: Option<&Client>,
+    ) -> JsonRpcResponse {
         let mode = {
             let config = self.config.lock().await;
             config.mode.clone()
         };
 
         let tools = match mode {
-            Mode::Discover => self.get_discover_tools().await,
-            Mode::Passthrough => self.get_passthrough_tools().await,
+            Mode::Discover => self.get_discover_tools(client).await,
+            Mode::Passthrough => self.get_passthrough_tools(client).await,
         };
 
         JsonRpcResponse::success(id, serde_json::json!({ "tools": tools }))
     }
 
-    async fn get_discover_tools(&self) -> serde_json::Value {
+    async fn get_discover_tools(&self, client: Option<&Client>) -> serde_json::Value {
         let server_names = {
             let config = self.config.lock().await;
-            enabled_server_names(&config)
+            enabled_server_names(&config, client.is_some())
         };
         let samples = self.sample_tools(&server_names).await;
         build_meta_tools(&server_names, &samples)
     }
 
-    async fn get_passthrough_tools(&self) -> serde_json::Value {
+    async fn get_passthrough_tools(&self, client: Option<&Client>) -> serde_json::Value {
         let engine = self.search_engine.lock().await;
         let catalog = engine.get_catalog();
-        let overrides = crate::mcphub::config::tool_enabled_overrides();
+        let policy = ToolPolicy::load();
 
         // Expose all tools with prefixed names, skipping ones toggled off.
         let mut tools = Vec::new();
         for entry in &catalog {
-            let key = format!("{}/{}", entry.server, entry.name);
-            if !overrides.get(&key).copied().unwrap_or(true) {
+            if builtin::is_builtin(&entry.server) && client.is_none() {
+                continue;
+            }
+            if !policy.is_tool_enabled(&entry.server, &entry.name) {
                 continue;
             }
             if let Some(indexed) = engine.find_tool(&entry.server, &entry.name) {
@@ -718,6 +760,7 @@ impl ProxyServer {
         &self,
         id: Option<serde_json::Value>,
         params: serde_json::Value,
+        client: Option<&Client>,
     ) -> JsonRpcResponse {
         let tool_name = params.get("name").and_then(|v| v.as_str()).unwrap_or("");
         let arguments = params
@@ -732,15 +775,18 @@ impl ProxyServer {
 
         match mode {
             Mode::Discover => match tool_name {
-                "discover" => self.handle_discover(id, arguments).await,
-                "execute" => self.handle_execute(id, arguments).await,
+                "discover" => self.handle_discover(id, arguments, client).await,
+                "execute" => self.handle_execute(id, arguments, client).await,
                 _ => JsonRpcResponse::error(
                     id,
                     -32602,
                     format!("Unknown tool: {}. Use 'discover' first.", tool_name),
                 ),
             },
-            Mode::Passthrough => self.handle_passthrough_call(id, tool_name, arguments).await,
+            Mode::Passthrough => {
+                self.handle_passthrough_call(id, tool_name, arguments, client)
+                    .await
+            }
         }
     }
 
@@ -748,6 +794,7 @@ impl ProxyServer {
         &self,
         id: Option<serde_json::Value>,
         args: serde_json::Value,
+        client: Option<&Client>,
     ) -> JsonRpcResponse {
         let query = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
         let top_k = args
@@ -766,7 +813,13 @@ impl ProxyServer {
             .map(|s| s.to_lowercase());
 
         // Semantic cache check: normalized query + server_filter + top_k + offset → same results
-        let cache_key = discover_cache_key(query, server_filter.as_deref(), top_k, offset);
+        let policy = ToolPolicy::load();
+        let cache_key = serde_json::json!([
+            client.is_some(),
+            policy,
+            discover_cache_key(query, server_filter.as_deref(), top_k, offset)
+        ])
+        .to_string();
         {
             let cache = self.discover_cache.lock().await;
             if let Some(cached) = cache.get(&cache_key) {
@@ -776,17 +829,18 @@ impl ProxyServer {
 
         let all_server_names: Vec<String> = {
             let config = self.config.lock().await;
-            enabled_server_names(&config)
+            enabled_server_names(&config, client.is_some())
         };
 
         // If index is empty, wait up to 5s for the background preload to finish
         // before falling back to the degraded response.
         {
-            let count = self.search_engine.lock().await.tool_count();
-            if count == 0 {
+            let waiting = all_server_names.iter().any(|n| !builtin::is_builtin(n))
+                && !server_filter.as_deref().is_some_and(builtin::is_builtin);
+            if waiting && self.search_engine.lock().await.external_count() == 0 {
                 for _ in 0..10 {
                     tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
-                    if self.search_engine.lock().await.tool_count() > 0 {
+                    if self.search_engine.lock().await.external_count() > 0 {
                         break;
                     }
                 }
@@ -794,11 +848,14 @@ impl ProxyServer {
         }
 
         let engine = self.search_engine.lock().await;
-        if engine.tool_count() > 0 {
+        if engine.external_count() > 0
+            || (client.is_some()
+                && (!all_server_names.iter().any(|n| !builtin::is_builtin(n))
+                    || server_filter.as_deref().is_some_and(builtin::is_builtin)))
+        {
             // Pull every match so offset paging is stable across pages, then
             // filter and slice the requested page out of it.
             let results = engine.search(query, usize::MAX);
-            let overrides = crate::mcphub::config::tool_enabled_overrides();
 
             // Filter by server if requested, and drop tools toggled off.
             let filtered: Vec<IndexedTool> = results
@@ -809,8 +866,8 @@ impl ProxyServer {
                             return false;
                         }
                     }
-                    let key = format!("{}/{}", t.server_name, t.original_name);
-                    overrides.get(&key).copied().unwrap_or(true)
+                    (!builtin::is_builtin(&t.server_name) || client.is_some())
+                        && policy.is_tool_enabled(&t.server_name, &t.original_name)
                 })
                 .cloned()
                 .collect();
@@ -837,7 +894,7 @@ impl ProxyServer {
             let text = serde_json::to_string(&serde_json::json!({
                 "query": query,
                 "server_filter": server_filter,
-                "total_indexed": engine.tool_count(),
+            "total_indexed": if client.is_some(){engine.tool_count()}else{engine.external_count()},
                 "total_servers": all_server_names.len(),
                 "available_servers": all_server_names,
                 "offset": offset,
@@ -865,7 +922,7 @@ impl ProxyServer {
         // matching server(s) so the fallback is useful rather than generic.
         let server_names: Vec<String> = {
             let config = self.config.lock().await;
-            enabled_server_names(&config)
+            enabled_server_names(&config, client.is_some())
         };
 
         // Determine which servers to probe: if server_filter is set, probe only that one;
@@ -887,15 +944,23 @@ impl ProxyServer {
 
         let mut live_tools: Vec<serde_json::Value> = Vec::new();
         for server_name in &servers_to_probe {
-            // Attempt to fetch real tool list from the child server (non-blocking, 2s timeout)
-            let fetch = tokio::time::timeout(
-                tokio::time::Duration::from_secs(2),
-                self.child_manager.list_tools(server_name),
-            )
-            .await;
-
-            if let Ok(Ok(tools)) = fetch {
+            let fetch = if builtin::is_builtin(server_name) {
+                Some(builtin::tool_defs(server_name))
+            } else {
+                tokio::time::timeout(
+                    Duration::from_secs(2),
+                    self.child_manager.list_tools(server_name),
+                )
+                .await
+                .ok()
+                .and_then(Result::ok)
+            };
+            if let Some(tools) = fetch {
                 for tool in tools {
+                    if !policy.is_tool_enabled(server_name, &tool.name) {
+                        continue;
+                    }
+
                     let desc: String = tool.description.chars().take(200).collect();
                     live_tools.push(serde_json::json!({
                         "server": server_name,
@@ -944,6 +1009,7 @@ impl ProxyServer {
         &self,
         id: Option<serde_json::Value>,
         args: serde_json::Value,
+        client: Option<&Client>,
     ) -> JsonRpcResponse {
         let server = match args.get("server").and_then(|v| v.as_str()) {
             Some(s) => s.to_string(),
@@ -959,99 +1025,32 @@ impl ProxyServer {
             .get("arguments")
             .cloned()
             .unwrap_or(serde_json::json!({}));
-
-        // Disabled servers (persisted as `disabled: true`) stay in the config map
-        // for the dashboard, but must not be routed to at runtime.
-        {
-            let config = self.config.lock().await;
-            if let Some(sc) = config.servers.get(&server) {
-                if !sc.enabled {
-                    return JsonRpcResponse::error(
-                        id,
-                        -32602,
-                        format!("Server '{}' is disabled", server),
-                    );
-                }
-            }
-        }
-
-        // A tool switched off in the dashboard is not callable.
-        if !self.tool_enabled(&server, &tool) {
-            return JsonRpcResponse::error(
-                id,
-                -32602,
-                format!("Tool '{}' on server '{}' is disabled", tool, server),
-            );
-        }
-
-        let cache_key = execute_cache_key(&server, &tool, &arguments);
-
-        // Return cached result if still valid
-        {
-            let cache = self.execute_cache.lock().await;
-            if let Some(cached) = cache.get(&cache_key) {
-                return JsonRpcResponse::success(id, cached.clone());
-            }
-        }
-
-        let start_time = Instant::now();
-        let res = self
-            .child_manager
-            .call_tool(&server, &tool, arguments)
-            .await;
-        let elapsed = start_time.elapsed().as_millis() as u64;
-
-        {
-            let mut m = self.metrics.lock().await;
-            let sm = m.servers.entry(server.clone()).or_default();
-            sm.call_count += 1;
-            sm.total_latency_ms += elapsed;
-            sm.last_call_time = Some(SystemTime::now());
-            if let Err(ref e) = res {
-                sm.error_count += 1;
-                sm.last_error = Some(e.clone());
-            }
-        }
-
-        match res {
-            Ok(result) => {
-                // Cache successful results only
-                self.execute_cache
-                    .lock()
-                    .await
-                    .insert(cache_key, result.clone());
-                JsonRpcResponse::success(id, result)
-            }
-            Err(e) => JsonRpcResponse::error(id, -32000, e),
-        }
+        self.dispatch_tool(id, &server, &tool, arguments, client, true)
+            .await
     }
-
-    /// Whether a server/tool pair is enabled per the persisted overrides.
-    /// Disabled tools are hidden from listings and rejected at call time.
-    fn tool_enabled(&self, server: &str, tool: &str) -> bool {
-        crate::mcphub::config::is_tool_enabled(server, tool)
-    }
-
-    async fn handle_passthrough_call(
+    async fn dispatch_tool(
         &self,
         id: Option<serde_json::Value>,
-        prefixed_name: &str,
+        server: &str,
+        tool: &str,
         arguments: serde_json::Value,
+        client: Option<&Client>,
+        cache: bool,
     ) -> JsonRpcResponse {
-        // Parse "server__tool" format
-        let parts: Vec<&str> = prefixed_name.splitn(2, "__").collect();
-        if parts.len() != 2 {
-            return JsonRpcResponse::error(
-                id,
-                -32602,
-                format!("Invalid tool name format: {}", prefixed_name),
-            );
-        }
-
-        let server = parts[0];
-        let tool = parts[1];
-
-        // Same runtime guard as discover/execute: disabled servers are not routed.
+        let internal = builtin::is_builtin(server);
+        let caller = match (internal, client) {
+            (true, None) => {
+                return JsonRpcResponse::error(
+                    id,
+                    -32000,
+                    "forbidden: Authorized SSE session required".into(),
+                )
+            }
+            (true, c) => c,
+            _ => None,
+        };
+        // Disabled servers (persisted as `disabled: true`) stay in the config map
+        // for the dashboard, but must not be routed to at runtime.
         {
             let config = self.config.lock().await;
             if let Some(sc) = config.servers.get(server) {
@@ -1066,7 +1065,7 @@ impl ProxyServer {
         }
 
         // A tool switched off in the dashboard is not callable.
-        if !self.tool_enabled(server, tool) {
+        if !super::config::is_tool_enabled(server, tool) {
             return JsonRpcResponse::error(
                 id,
                 -32602,
@@ -1074,26 +1073,86 @@ impl ProxyServer {
             );
         }
 
+        let key = execution_key(cache, server, tool, &arguments);
+        if let Some(key) = &key {
+            if let Some(cached) = self.execute_cache.lock().await.get(key) {
+                return JsonRpcResponse::success(id, cached.clone());
+            }
+        }
         let start_time = Instant::now();
-        let res = self.child_manager.call_tool(server, tool, arguments).await;
+        let res = if let Some(client) = caller {
+            builtin::call_tool(&self.app, server, tool, arguments, client).await
+        } else {
+            self.child_manager.call_tool(server, tool, arguments).await
+        };
+
         let elapsed = start_time.elapsed().as_millis() as u64;
 
         {
             let mut m = self.metrics.lock().await;
-            let sm = m.servers.entry(server.to_string()).or_default();
+            let sm = m.servers.entry(server.to_owned()).or_default();
             sm.call_count += 1;
             sm.total_latency_ms += elapsed;
             sm.last_call_time = Some(SystemTime::now());
             if let Err(ref e) = res {
                 sm.error_count += 1;
-                sm.last_error = Some(e.clone());
+                sm.last_error = Some(if internal {
+                    "Builtin tool failed".into()
+                } else {
+                    e.clone()
+                });
             }
         }
 
+        if internal {
+            let label = if builtin::default_enabled(server, tool).is_some() {
+                tool
+            } else {
+                "unknown"
+            };
+            let status = if res.is_ok() { "success" } else { "failure" };
+            self.log_store
+                .push(
+                    server,
+                    if res.is_ok() { "info" } else { "error" },
+                    None,
+                    format!("{label}: {status} ({elapsed} ms)"),
+                )
+                .await;
+        }
         match res {
-            Ok(result) => JsonRpcResponse::success(id, result),
+            Ok(result) => {
+                if let Some(key) = key {
+                    self.execute_cache.lock().await.insert(key, result.clone());
+                }
+                JsonRpcResponse::success(id, result)
+            }
             Err(e) => JsonRpcResponse::error(id, -32000, e),
         }
+    }
+
+    async fn handle_passthrough_call(
+        &self,
+        id: Option<serde_json::Value>,
+        prefixed_name: &str,
+        arguments: serde_json::Value,
+        client: Option<&Client>,
+    ) -> JsonRpcResponse {
+        // Parse "server__tool" format
+        let parts: Vec<&str> = prefixed_name.splitn(2, "__").collect();
+        if parts.len() != 2 {
+            return JsonRpcResponse::error(
+                id,
+                -32602,
+                format!("Invalid tool name format: {}", prefixed_name),
+            );
+        }
+
+        let server = parts[0];
+        let tool = parts[1];
+
+        self.dispatch_tool(id, server, tool, arguments, client, false)
+            .await
     }
 
     async fn handle_prompts_list(&self, id: Option<serde_json::Value>) -> JsonRpcResponse {
@@ -1324,41 +1383,14 @@ async fn preload_servers(
     );
 
     // Seed from the cache so tools for servers we fail to start stay indexed.
-    let mut by_server: HashMap<String, Vec<IndexedTool>> = HashMap::new();
-    if let Some(cached) = crate::mcphub::cache::load_cache() {
-        for (server_name, tools) in &cached.servers {
-            by_server.insert(
-                server_name.clone(),
-                tools
-                    .iter()
-                    .map(|tool| IndexedTool {
-                        name: format!("{}__{}", server_name, tool.name),
-                        original_name: tool.name.clone(),
-                        server_name: server_name.clone(),
-                        description: tool.description.clone(),
-                        tool_def: tool.clone(),
-                    })
-                    .collect(),
-            );
-        }
-    }
+    let mut by_server = crate::mcphub::cache::load_cache()
+        .map(|c| c.servers)
+        .unwrap_or_default();
 
     for (i, name) in names.iter().enumerate() {
         match manager.start_server(name).await {
             Ok(tools) => {
-                by_server.insert(
-                    name.clone(),
-                    tools
-                        .into_iter()
-                        .map(|tool| IndexedTool {
-                            name: format!("{}__{}", name, tool.name),
-                            original_name: tool.name.clone(),
-                            server_name: name.clone(),
-                            description: tool.description.clone(),
-                            tool_def: tool,
-                        })
-                        .collect(),
-                );
+                by_server.insert(name.clone(), tools);
             }
             Err(e) => {
                 eprintln!("[McpHub][ERROR] Failed to start '{}': {}", name, e);
@@ -1371,9 +1403,7 @@ async fn preload_servers(
         }
     }
 
-    let all_tools: Vec<IndexedTool> = by_server.into_values().flatten().collect();
-    let mut eng = engine.lock().await;
-    eng.build_index(all_tools);
+    build_catalog(&mut *engine.lock().await, by_server);
 }
 
 /// Watches schema-cache.json and config.json for changes and hot-reloads them.
@@ -1402,20 +1432,9 @@ async fn config_and_cache_watcher(
                     last_cache_modified = Some(current_modified);
 
                     if let Some(cached) = crate::mcphub::cache::load_cache() {
-                        let mut all_tools: Vec<IndexedTool> = Vec::new();
-                        for (server_name, tools) in &cached.servers {
-                            for tool in tools {
-                                all_tools.push(IndexedTool {
-                                    name: format!("{}__{}", server_name, tool.name),
-                                    original_name: tool.name.clone(),
-                                    server_name: server_name.to_string(),
-                                    description: tool.description.clone(),
-                                    tool_def: tool.clone(),
-                                });
-                            }
-                        }
                         let mut eng = engine.lock().await;
-                        eng.build_index(all_tools);
+                        build_catalog(&mut eng, cached.servers);
+
                         eprintln!(
                             "[McpHub][INFO] Cache hot-reloaded: {} tools",
                             eng.tool_count()

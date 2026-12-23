@@ -6,6 +6,7 @@
 //! commands rather than the original embedded HTTP dashboard.
 
 pub mod auth;
+mod builtin;
 pub mod cache;
 pub mod child;
 pub mod commands;

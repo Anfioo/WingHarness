@@ -48,6 +48,13 @@ impl SearchEngine {
         self.tools.len()
     }
 
+    pub fn external_count(&self) -> usize {
+        self.tools
+            .iter()
+            .filter(|t| !super::builtin::is_builtin(&t.server_name))
+            .count()
+    }
+
     /// Build the BM25 index from a list of tools.
     /// Typically <0.5ms for 200 tools in release mode.
     pub fn build_index(&mut self, tools: Vec<IndexedTool>) {
@@ -252,6 +259,7 @@ mod tests {
             tool_def: ToolDef {
                 name: name.to_string(),
                 description: desc.to_string(),
+                annotations: None,
                 input_schema: json!({"type": "object"}),
             },
         }
