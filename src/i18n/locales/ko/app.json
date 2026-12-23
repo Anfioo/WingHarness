@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "기본 제공"
+    }
   },
   "about": {
     "title": "정보",
@@ -2066,8 +2069,8 @@
         "policyFull": "전체 권한",
         "policyReadonly": "읽기 전용",
         "policyApproval": "승인",
-        "policyFullHint": "차단된 명령을 포함한 모든 명령 허용",
-        "policyReadonlyHint": "허용 목록의 명령만 허용",
+        "policyFullHint": "차단 목록 검사 및 승인 생략",
+        "policyReadonlyHint": "기본 안전 범위 내에서 허용 목록에 일치하는 명령과 인수만 허용",
         "policyApprovalHint": "명령마다 직접 확인",
         "policyChangedHint": "다음 명령부터 적용됩니다",
         "approvalTitle": "AI가 명령 실행을 요청합니다",
@@ -2084,8 +2087,11 @@
         "title": "AI 터미널 설정",
         "description": "새 세션의 권한을 설정합니다. 차단 목록은 읽기 전용 및 승인 모드에 적용됩니다.",
         "defaultPolicy": "기본 권한",
+        "profilePolicies": "서버별 기본 권한",
+        "profilePoliciesHint": "서버마다 새 세션의 기본 권한을 설정합니다. 기존 세션의 권한 모드는 바뀌지 않습니다.",
+        "inherit": "전역 기본값 상속",
         "whitelistLabel": "명령 허용 목록",
-        "whitelistHint": "한 줄에 명령이나 접두사를 하나씩 입력하세요. 비워 두면 읽기 전용 모드에서 모든 명령이 차단됩니다.",
+        "whitelistHint": "한 줄에 명령이나 접두사를 하나씩 입력하세요. 읽기 전용 모드에서는 기본 안전 범위를 좁힐 수만 있습니다. 비워 두면 모든 명령을 차단합니다.",
         "blacklistLabel": "명령 차단 목록",
         "blacklistHint": "한 줄에 정규식 하나씩 입력하세요",
         "save": "저장",

@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "Built-in"
+    }
   },
   "about": {
     "title": "About",
@@ -2066,8 +2069,8 @@
         "policyFull": "Full access",
         "policyReadonly": "Read-only",
         "policyApproval": "Approval",
-        "policyFullHint": "Allow any command, even blocked ones",
-        "policyReadonlyHint": "Only allow listed commands",
+        "policyFullHint": "Skip the blocklist and approval",
+        "policyReadonlyHint": "Only allow listed commands and arguments from the built-in safe set",
         "policyApprovalHint": "Confirm each command manually",
         "policyChangedHint": "Applies only to subsequent commands",
         "approvalTitle": "AI wants to run a command",
@@ -2084,8 +2087,11 @@
         "title": "AI terminal settings",
         "description": "Set permissions for new sessions. The blocklist applies in read-only and approval modes.",
         "defaultPolicy": "Default permissions",
+        "profilePolicies": "Server profile defaults",
+        "profilePoliciesHint": "Choose a default for new sessions on each server. Existing sessions keep their permissions.",
+        "inherit": "Inherit global default",
         "whitelistLabel": "Command allowlist",
-        "whitelistHint": "One command or prefix per line. An empty list blocks all commands in read-only mode.",
+        "whitelistHint": "One command or prefix per line. In read-only mode this list can only narrow the built-in safe set. An empty list blocks all commands.",
         "blacklistLabel": "Command blocklist",
         "blacklistHint": "One regular expression per line",
         "save": "Save",

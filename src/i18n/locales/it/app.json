@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "Integrato"
+    }
   },
   "about": {
     "title": "Informazioni",
@@ -2068,8 +2071,8 @@
         "policyFull": "Accesso completo",
         "policyReadonly": "Sola lettura",
         "policyApproval": "Approvazione",
-        "policyFullHint": "Consenti tutti i comandi, anche quelli bloccati",
-        "policyReadonlyHint": "Consenti solo i comandi in elenco",
+        "policyFullHint": "Ignora l’elenco di blocco e salta l’approvazione",
+        "policyReadonlyHint": "Consenti solo comandi e argomenti sicuri predefiniti che corrispondono all’elenco",
         "policyApprovalHint": "Conferma manualmente ogni comando",
         "policyChangedHint": "Vale solo per i comandi successivi",
         "approvalTitle": "L’IA vuole eseguire un comando",
@@ -2086,8 +2089,11 @@
         "title": "Impostazioni terminale IA",
         "description": "Imposta i permessi delle nuove sessioni. L’elenco di blocco vale in modalità sola lettura e approvazione.",
         "defaultPolicy": "Permessi predefiniti",
+        "profilePolicies": "Permessi per server",
+        "profilePoliciesHint": "Imposta i permessi delle nuove sessioni per ogni server. Le sessioni esistenti mantengono la loro modalità.",
+        "inherit": "Eredita il valore globale",
         "whitelistLabel": "Comandi consentiti",
-        "whitelistHint": "Un comando o prefisso per riga. Un elenco vuoto blocca tutto in sola lettura.",
+        "whitelistHint": "Un comando o prefisso per riga. In sola lettura, l’elenco può solo restringere l’insieme sicuro predefinito. Se vuoto, blocca tutti i comandi.",
         "blacklistLabel": "Comandi bloccati",
         "blacklistHint": "Un’espressione regolare per riga",
         "save": "Salva",
