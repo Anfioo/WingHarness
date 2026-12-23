@@ -2054,6 +2054,56 @@
       "connectTimeout": "Die Verbindung hat das Zeitlimit überschritten.",
       "fileTooLarge": "Die Datei ist zu groß für diesen Vorgang.",
       "notImplemented": "Diese Funktion ist noch nicht implementiert."
+    },
+    "agent": {
+      "title": "KI-Terminal",
+      "overlay": {
+        "takeoverOn": "Übernehmen",
+        "takeoverOff": "Freigeben",
+        "takenOverHint": "Sie haben die Kontrolle. KI-Eingaben pausieren.",
+        "aiControlHint": "Die KI steuert das Terminal. Zum Tippen übernehmen.",
+        "policyLabel": "Berechtigungen",
+        "policyFull": "Vollzugriff",
+        "policyReadonly": "Nur lesen",
+        "policyApproval": "Genehmigung",
+        "policyFullHint": "Alle Befehle erlauben, auch gesperrte",
+        "policyReadonlyHint": "Nur erlaubte Befehle ausführen",
+        "policyApprovalHint": "Jeden Befehl manuell bestätigen",
+        "policyChangedHint": "Gilt nur für nachfolgende Befehle",
+        "approvalTitle": "Die KI möchte einen Befehl ausführen",
+        "approvalAllow": "Erlauben",
+        "approvalDeny": "Ablehnen",
+        "approvalCountdown": "Noch {{seconds}} s",
+        "approvalSending": "Wird gesendet…",
+        "sessionEnded": "Sitzung beendet",
+        "deniedNotice": "Letzter Befehl abgelehnt",
+        "timeoutNotice": "Letzte Anfrage abgelaufen"
+      },
+      "settings": {
+        "open": "KI-Terminaleinstellungen",
+        "title": "KI-Terminaleinstellungen",
+        "description": "Rechte für neue Sitzungen festlegen. Die Sperrliste gilt im Lese- und Genehmigungsmodus.",
+        "defaultPolicy": "Standardberechtigungen",
+        "whitelistLabel": "Erlaubte Befehle",
+        "whitelistHint": "Ein Befehl oder Präfix pro Zeile. Eine leere Liste sperrt im Lesemodus alle Befehle.",
+        "blacklistLabel": "Gesperrte Befehle",
+        "blacklistHint": "Ein regulärer Ausdruck pro Zeile",
+        "save": "Speichern",
+        "cancel": "Abbrechen",
+        "saved": "Einstellungen gespeichert",
+        "saveFailed": "Speichern fehlgeschlagen",
+        "loadFailed": "Laden fehlgeschlagen",
+        "invalidPattern": "Ungültiger regulärer Ausdruck in Zeile {{line}}"
+      },
+      "error": {
+        "takenOver": "Der Benutzer hat das Terminal übernommen",
+        "policyDenied": "Die aktuelle Richtlinie blockiert diesen Befehl",
+        "approvalDenied": "Der Benutzer hat den Befehl abgelehnt",
+        "approvalTimeout": "Zeit für die Genehmigung abgelaufen",
+        "sessionBusy": "Der vorherige Befehl läuft noch",
+        "invalidInput": "Ungültige Eingabe",
+        "unknownSession": "Terminalsitzung nicht gefunden"
+      }
     }
   },
   "frp": {

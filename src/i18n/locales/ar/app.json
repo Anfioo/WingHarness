@@ -2062,6 +2062,56 @@
       "connectTimeout": "انتهت مهلة الاتصال.",
       "fileTooLarge": "الملف كبير جدًا لهذه العملية.",
       "notImplemented": "هذه الميزة غير منفّذة بعد."
+    },
+    "agent": {
+      "title": "طرفية الذكاء الاصطناعي",
+      "overlay": {
+        "takeoverOn": "تولّي التحكم",
+        "takeoverOff": "إعادة التحكم",
+        "takenOverHint": "أنت تتحكم الآن. تم إيقاف إدخال الذكاء الاصطناعي مؤقتًا.",
+        "aiControlHint": "يتحكم الذكاء الاصطناعي الآن. تولَّ التحكم للكتابة.",
+        "policyLabel": "الأذونات",
+        "policyFull": "وصول كامل",
+        "policyReadonly": "قراءة فقط",
+        "policyApproval": "موافقة",
+        "policyFullHint": "السماح بجميع الأوامر حتى المحظورة",
+        "policyReadonlyHint": "السماح بالأوامر المدرجة في قائمة السماح فقط",
+        "policyApprovalHint": "تأكيد كل أمر يدويًا",
+        "policyChangedHint": "ينطبق على الأوامر التالية فقط",
+        "approvalTitle": "يريد الذكاء الاصطناعي تنفيذ أمر",
+        "approvalAllow": "سماح",
+        "approvalDeny": "رفض",
+        "approvalCountdown": "المتبقي {{seconds}} ث",
+        "approvalSending": "جارٍ الإرسال…",
+        "sessionEnded": "انتهت الجلسة",
+        "deniedNotice": "رُفض الأمر الأخير",
+        "timeoutNotice": "انتهت مهلة الطلب الأخير"
+      },
+      "settings": {
+        "open": "إعدادات طرفية الذكاء الاصطناعي",
+        "title": "إعدادات طرفية الذكاء الاصطناعي",
+        "description": "حدّد أذونات الجلسات الجديدة. تنطبق قائمة الحظر في وضعي القراءة فقط والموافقة.",
+        "defaultPolicy": "الأذونات الافتراضية",
+        "whitelistLabel": "الأوامر المسموح بها",
+        "whitelistHint": "أمر أو بادئة واحدة في كل سطر. القائمة الفارغة تمنع جميع الأوامر في وضع القراءة فقط.",
+        "blacklistLabel": "الأوامر المحظورة",
+        "blacklistHint": "تعبير نمطي واحد في كل سطر",
+        "save": "حفظ",
+        "cancel": "إلغاء",
+        "saved": "تم حفظ الإعدادات",
+        "saveFailed": "تعذّر حفظ الإعدادات",
+        "loadFailed": "تعذّر تحميل الإعدادات",
+        "invalidPattern": "تعبير نمطي غير صالح في السطر {{line}}"
+      },
+      "error": {
+        "takenOver": "تولّى المستخدم التحكم في الطرفية",
+        "policyDenied": "تمنع السياسة الحالية هذا الأمر",
+        "approvalDenied": "رفض المستخدم هذا الأمر",
+        "approvalTimeout": "انتهت مهلة الموافقة",
+        "sessionBusy": "الأمر السابق لا يزال قيد التنفيذ",
+        "invalidInput": "إدخال غير صالح",
+        "unknownSession": "لم يتم العثور على جلسة الطرفية"
+      }
     }
   },
   "frp": {
