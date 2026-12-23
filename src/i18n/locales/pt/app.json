@@ -2099,7 +2099,6 @@
         "save": "Salvar",
         "cancel": "Cancelar",
         "saved": "Configurações salvas",
-        "saveFailed": "Falha ao salvar as configurações",
         "loadFailed": "Falha ao carregar as configurações",
         "invalidPattern": "Expressão regular inválida na linha {{line}}"
       },
@@ -2109,8 +2108,7 @@
         "approvalDenied": "O usuário negou este comando",
         "approvalTimeout": "Tempo de aprovação esgotado",
         "sessionBusy": "O comando anterior ainda está em andamento",
-        "invalidInput": "Entrada inválida",
-        "unknownSession": "Sessão de terminal não encontrada"
+        "invalidInput": "Entrada inválida"
       }
     }
   },

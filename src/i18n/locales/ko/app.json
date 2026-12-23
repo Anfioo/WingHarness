@@ -2097,7 +2097,6 @@
         "save": "저장",
         "cancel": "취소",
         "saved": "설정을 저장했습니다",
-        "saveFailed": "설정을 저장하지 못했습니다",
         "loadFailed": "설정을 불러오지 못했습니다",
         "invalidPattern": "{{line}}번째 줄의 정규식이 잘못되었습니다"
       },
@@ -2107,8 +2106,7 @@
         "approvalDenied": "사용자가 명령을 거부했습니다",
         "approvalTimeout": "승인 시간이 초과되었습니다",
         "sessionBusy": "이전 명령을 실행 중입니다",
-        "invalidInput": "잘못된 입력입니다",
-        "unknownSession": "터미널 세션을 찾을 수 없습니다"
+        "invalidInput": "잘못된 입력입니다"
       }
     }
   },

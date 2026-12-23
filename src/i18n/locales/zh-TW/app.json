@@ -2097,7 +2097,6 @@
         "save": "儲存",
         "cancel": "取消",
         "saved": "已儲存設定",
-        "saveFailed": "無法儲存設定",
         "loadFailed": "無法載入設定",
         "invalidPattern": "第 {{line}} 行的正規表示式無效"
       },
@@ -2107,8 +2106,7 @@
         "approvalDenied": "使用者拒絕了此指令",
         "approvalTimeout": "審核逾時",
         "sessionBusy": "終端機仍在執行上一條指令",
-        "invalidInput": "輸入無效",
-        "unknownSession": "找不到終端機工作階段"
+        "invalidInput": "輸入無效"
       }
     }
   },

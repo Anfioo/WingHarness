@@ -2097,7 +2097,6 @@
         "save": "Speichern",
         "cancel": "Abbrechen",
         "saved": "Einstellungen gespeichert",
-        "saveFailed": "Speichern fehlgeschlagen",
         "loadFailed": "Laden fehlgeschlagen",
         "invalidPattern": "Ungültiger regulärer Ausdruck in Zeile {{line}}"
       },
@@ -2107,8 +2106,7 @@
         "approvalDenied": "Der Benutzer hat den Befehl abgelehnt",
         "approvalTimeout": "Zeit für die Genehmigung abgelaufen",
         "sessionBusy": "Der vorherige Befehl läuft noch",
-        "invalidInput": "Ungültige Eingabe",
-        "unknownSession": "Terminalsitzung nicht gefunden"
+        "invalidInput": "Ungültige Eingabe"
       }
     }
   },
