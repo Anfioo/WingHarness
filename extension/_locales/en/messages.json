@@ -92,6 +92,12 @@
   "statusSaveFailed": {
     "message": "Couldn't save settings — change the value again to retry."
   },
+  "popupNotPaired": {
+    "message": "Not paired yet — paste the access token below."
+  },
+  "popupOpenSettings": {
+    "message": "Open settings"
+  },
   "promptWindowTitle": {
     "message": "Start WingHarness?"
   },
