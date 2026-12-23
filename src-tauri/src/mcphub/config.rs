@@ -103,6 +103,10 @@ fn parse_servers(json: &Value) -> HashMap<String, ServerConfig> {
     };
 
     for (name, config) in servers {
+        if super::builtin::is_builtin(name) {
+            eprintln!("[McpHub][WARN] Ignoring reserved server name: servers");
+            continue;
+        }
         if name.starts_with('_') {
             continue;
         }
@@ -507,32 +511,65 @@ pub fn set_tool_enabled_override(server: &str, tool: &str, enabled: bool) -> Res
     write_config_value(&root)
 }
 
-/// Read the `toolEnabled` override map as `"<server>/<tool>" -> bool`.
-pub fn tool_enabled_overrides() -> HashMap<String, bool> {
-    let root = read_config_value();
-    let mut map = HashMap::new();
-    if let Some(obj) = root.get("toolEnabled").and_then(|v| v.as_object()) {
-        for (k, v) in obj {
-            if let Some(b) = v.as_bool() {
-                map.insert(k.clone(), b);
-            }
-        }
-    }
-    map
+/// One policy snapshot per listing, including the discovery cache key.
+#[derive(Default, serde::Serialize)]
+pub struct ToolPolicy {
+    overrides: std::collections::BTreeMap<String, bool>,
+    unavailable: bool,
 }
 
-/// Whether a server/tool pair is enabled. Absent override → enabled.
+impl ToolPolicy {
+    pub fn load() -> Self {
+        let root: Value = match std::fs::read(paths::config_path()) {
+            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Self::default(),
+            Err(_) => Value::Null,
+        };
+        let mut policy = Self::default();
+        policy.unavailable =
+            !root.is_object() || root.get("toolEnabled").is_some_and(|v| !v.is_object());
+        if let Some(obj) = root.get("toolEnabled").and_then(Value::as_object) {
+            for (k, v) in obj {
+                if let Some(b) = v.as_bool() {
+                    policy.overrides.insert(k.clone(), b);
+                }
+            }
+        }
+        policy
+    }
+
+    pub fn is_tool_enabled(&self, server: &str, tool: &str) -> bool {
+        if self.unavailable && super::builtin::is_builtin(server) {
+            return false;
+        }
+        self.overrides
+            .get(&tool_key(server, tool))
+            .copied()
+            .or_else(|| super::builtin::default_enabled(server, tool))
+            .unwrap_or(true)
+    }
+}
+
 pub fn is_tool_enabled(server: &str, tool: &str) -> bool {
-    tool_enabled_overrides()
-        .get(&tool_key(server, tool))
-        .copied()
-        .unwrap_or(true)
+    ToolPolicy::load().is_tool_enabled(server, tool)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn reserved_server_and_overrides() {
+        assert!(parse_servers(&json!({"servers":{"servers":{"command":"ignored"}}})).is_empty());
+        let mut p = ToolPolicy::default();
+        assert!(!p.is_tool_enabled("servers", "sftp_delete"));
+        assert!(p.is_tool_enabled("external", "sftp_delete"));
+        p.overrides.insert("servers/sftp_delete".into(), true);
+        p.overrides.insert("servers/shell_run".into(), false);
+        assert!(p.is_tool_enabled("servers", "sftp_delete"));
+        assert!(!p.is_tool_enabled("servers", "shell_run"));
+    }
 
     #[test]
     fn test_is_self() {

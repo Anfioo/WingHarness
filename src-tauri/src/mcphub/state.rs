@@ -42,7 +42,7 @@ impl McpHubState {
 
     /// Build the proxy, init background tasks, and spawn the SSE server.
     /// Idempotent — calling start while already running is a no-op.
-    pub async fn start(&self) -> Result<(), String> {
+    pub async fn start(&self, app: tauri::AppHandle) -> Result<(), String> {
         if self.is_running() {
             eprintln!(
                 "[McpHub] start() called but already running on port {:?}",
@@ -57,7 +57,7 @@ impl McpHubState {
             proxy_config.servers.len()
         );
 
-        let proxy = Arc::new(ProxyServer::new(proxy_config));
+        let proxy = Arc::new(ProxyServer::new(proxy_config, app));
         proxy.init().await;
 
         let port = DEFAULT_SSE_PORT;
