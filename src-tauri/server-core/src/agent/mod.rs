@@ -33,27 +33,37 @@ fn visible(app: &tauri::AppHandle) -> ServerResult<()> {
     }
     Ok(())
 }
-fn ensure_server_window(app: &tauri::AppHandle, profile: &str) -> ServerResult<()> {
+fn ensure_server_window(
+    app: &tauri::AppHandle,
+    profile: &str,
+    session_id: &str,
+) -> ServerResult<()> {
     let window = if let Some(w) = app.get_webview_window(WINDOW) {
         w
     } else {
-        let encoded: String = profile.bytes().map(|b| format!("%{b:02X}")).collect();
-        tauri::WebviewWindowBuilder::new(
-            app,
-            WINDOW,
-            tauri::WebviewUrl::App(format!("/server-window?profile={encoded}").into()),
-        )
-        .title("Server manager")
-        .inner_size(1280., 860.)
-        .min_inner_size(1024., 700.)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .resizable(true)
-        .minimizable(true)
-        .maximizable(true)
-        .build()
-        .map_err(|_| unavailable())?
+        let encode = |value: &str| {
+            value
+                .bytes()
+                .map(|b| format!("%{b:02X}"))
+                .collect::<String>()
+        };
+        let url = format!(
+            "/server-window?profile={}&sessionId={}",
+            encode(profile),
+            encode(session_id)
+        );
+        tauri::WebviewWindowBuilder::new(app, WINDOW, tauri::WebviewUrl::App(url.into()))
+            .title("Server manager")
+            .inner_size(1280., 860.)
+            .min_inner_size(1024., 700.)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .resizable(true)
+            .minimizable(true)
+            .maximizable(true)
+            .build()
+            .map_err(|_| unavailable())?
     };
     window
         .unminimize()
@@ -63,7 +73,7 @@ fn ensure_server_window(app: &tauri::AppHandle, profile: &str) -> ServerResult<(
     send(
         app,
         events::SERVER_OPEN_PROFILE,
-        serde_json::json!({"profileId":profile}),
+        serde_json::json!({"profileId":profile,"sessionId":session_id}),
     )?;
     visible(app)
 }
@@ -116,7 +126,7 @@ pub async fn shell_open(
         .connections
         .connect_agent(&profile_id, cols, rows, control.clone())
         .await?;
-    let opened = ensure_server_window(&state.app, &profile_id)
+    let opened = ensure_server_window(&state.app, &profile_id, &outcome.session_id)
         .and_then(|_| {
             bind_window(state, &control)?;
             control.register()
@@ -174,7 +184,7 @@ pub async fn shell_run(
     let control = state.agents.get(&session_id)?;
     let run = control.begin()?;
     let verdict = policy::evaluate(run.session.policy, &prefs_get(state).await?, &command)?;
-    ensure_server_window(&state.app, &run.session.profile_id)?;
+    ensure_server_window(&state.app, &run.session.profile_id, &run.session.session_id)?;
     bind_window(state, &control)?;
     wait_ready(&control, run.epoch).await?;
     if verdict == policy::Verdict::NeedsApproval {
