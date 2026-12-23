@@ -29,11 +29,18 @@ impl SseSession {
     ) -> Result<Option<Client>, ()> {
         if self.tx.is_closed()
             || self.last_activity.elapsed() >= std::time::Duration::from_secs(SESSION_TIMEOUT_SECS)
-            || self.principal.map(|p| p.fingerprint) != principal.map(|p| p.fingerprint)
         {
             return Err(());
         }
         self.last_activity = Instant::now();
+        // HTTP has already authenticated this request for external servers. Only
+        // the builtin capability (including its display name) belongs to the opener.
+        let (Some(open), Some(current)) = (self.principal, principal) else {
+            return Ok(None);
+        };
+        if !open.servers || !current.servers || open.fingerprint != current.fingerprint {
+            return Ok(None);
+        }
         if req.method == "initialize" {
             self.client.name = req
                 .params
@@ -45,12 +52,7 @@ impl SseSession {
                 })
                 .map(str::to_owned);
         }
-        Ok(match (self.principal, principal) {
-            (Some(open), Some(current)) if open.servers && current.servers => {
-                Some(self.client.clone())
-            }
-            _ => None,
-        })
+        Ok(Some(self.client.clone()))
     }
 }
 
@@ -349,6 +351,42 @@ fn http_response(status: u16, status_text: &str, body: &str) -> Vec<u8> {
     .into_bytes()
 }
 #[test]
+fn external_calls_survive_token_rotation_without_inheriting_builtin_access() {
+    let opener = Principal {
+        fingerprint: [1; 32],
+        servers: true,
+    };
+    let current = Principal {
+        fingerprint: [2; 32],
+        servers: true,
+    };
+    let (tx, _rx) = mpsc::channel(1);
+    let mut session = SseSession {
+        tx,
+        principal: Some(opener),
+        client: Client::default(),
+        last_activity: Instant::now(),
+    };
+    for name in [
+        "external__list",
+        "discover",
+        "execute",
+        "servers__shell_list",
+    ] {
+        let request = serde_json::from_value(serde_json::json!({
+            "jsonrpc": "2.0", "method": "tools/call", "id": 1, "params": {"name": name}
+        }))
+        .unwrap();
+        // Ok(None) routes through the normal external proxy, with no builtin client.
+        assert!(session
+            .authorize(Some(current), &request)
+            .unwrap()
+            .is_none());
+        assert!(session.authorize(Some(opener), &request).unwrap().is_some());
+    }
+}
+
+#[test]
 fn live_session_and_current_scope_required() {
     let (tx, rx) = mpsc::channel(1);
     let req:JsonRpcRequest=serde_json::from_value(serde_json::json!({"jsonrpc":"2.0","method":"initialize","id":1,"params":{"clientInfo":{"name":" demo "}}})).unwrap();
@@ -363,18 +401,15 @@ fn live_session_and_current_scope_required() {
         last_activity: Instant::now(),
     };
     assert!(session.authorize(None, &req).unwrap().is_none());
-    assert!(session.authorize(Some(principal), &req).is_err());
+    assert!(session.authorize(Some(principal), &req).unwrap().is_none());
     session.principal = Some(principal);
-    assert!(session.authorize(None, &req).is_err());
-    assert!(session
-        .authorize(
-            Some(Principal {
-                fingerprint: [2; 32],
-                ..principal
-            }),
-            &req
-        )
-        .is_err());
+    assert!(session.authorize(None, &req).unwrap().is_none());
+    let different = Principal {
+        fingerprint: [2; 32],
+        ..principal
+    };
+    assert!(session.authorize(Some(different), &req).unwrap().is_none());
+    assert!(session.client.name.is_none());
     assert!(session
         .authorize(
             Some(Principal {
