@@ -263,8 +263,8 @@ export function TokensTab() {
                         </td>
                         <td className="px-3 py-2 font-medium break-words">{token.name}</td>
                         <td className="px-3 py-2 text-xs break-words">
-                          {token.allowedServers && token.allowedServers.length > 0
-                            ? token.allowedServers.join(", ")
+                          {token.allowedServers != null
+                            ? token.allowedServers.join(", ") || "[]"
                             : t("mcphub.tokens.allServers")}
                         </td>
                         <td className="px-3 py-2 text-xs whitespace-nowrap tabular-nums">
