@@ -2052,6 +2052,56 @@
       "connectTimeout": "连接超时。",
       "fileTooLarge": "文件超出此操作的大小上限。",
       "notImplemented": "该功能尚未实现。"
+    },
+    "agent": {
+      "title": "AI 终端",
+      "overlay": {
+        "takeoverOn": "接管",
+        "takeoverOff": "不接管",
+        "takenOverHint": "用户已接管，AI 输入已暂停",
+        "aiControlHint": "AI 控制中，接管后可手动输入",
+        "policyLabel": "权限",
+        "policyFull": "全权",
+        "policyReadonly": "只读",
+        "policyApproval": "审批",
+        "policyFullHint": "允许执行任何命令，包括黑名单中的命令",
+        "policyReadonlyHint": "仅允许白名单中的命令",
+        "policyApprovalHint": "每条命令都需手动确认",
+        "policyChangedHint": "仅对后续命令生效",
+        "approvalTitle": "AI 请求运行命令",
+        "approvalAllow": "允许",
+        "approvalDeny": "拒绝",
+        "approvalCountdown": "剩余 {{seconds}} 秒",
+        "approvalSending": "正在提交…",
+        "sessionEnded": "会话已结束",
+        "deniedNotice": "上一条命令已被拒绝",
+        "timeoutNotice": "上一条审批已超时"
+      },
+      "settings": {
+        "open": "AI 终端设置",
+        "title": "AI 终端设置",
+        "description": "设置新会话的默认权限。黑名单仅在只读和审批模式下生效。",
+        "defaultPolicy": "默认权限",
+        "whitelistLabel": "命令白名单",
+        "whitelistHint": "每行一条命令或前缀。留空时只读模式拒绝所有命令。",
+        "blacklistLabel": "命令黑名单",
+        "blacklistHint": "每行一条正则表达式",
+        "save": "保存",
+        "cancel": "取消",
+        "saved": "设置已保存",
+        "saveFailed": "保存设置失败",
+        "loadFailed": "加载设置失败",
+        "invalidPattern": "第 {{line}} 行的正则表达式无效"
+      },
+      "error": {
+        "takenOver": "终端已被用户接管",
+        "policyDenied": "当前权限策略禁止执行该命令",
+        "approvalDenied": "用户拒绝了该命令",
+        "approvalTimeout": "审批超时",
+        "sessionBusy": "该终端正在执行上一条命令",
+        "invalidInput": "输入无效",
+        "unknownSession": "终端会话不存在"
+      }
     }
   },
   "frp": {

@@ -2056,6 +2056,56 @@
       "connectTimeout": "Le délai de connexion a expiré.",
       "fileTooLarge": "Le fichier est trop volumineux pour cette opération.",
       "notImplemented": "Cette fonctionnalité n'est pas encore implémentée."
+    },
+    "agent": {
+      "title": "Terminal IA",
+      "overlay": {
+        "takeoverOn": "Prendre la main",
+        "takeoverOff": "Rendre la main",
+        "takenOverHint": "Vous avez la main. La saisie de l’IA est suspendue.",
+        "aiControlHint": "L’IA a la main. Reprenez-la pour saisir du texte.",
+        "policyLabel": "Autorisations",
+        "policyFull": "Accès total",
+        "policyReadonly": "Lecture seule",
+        "policyApproval": "Approbation",
+        "policyFullHint": "Autoriser toutes les commandes, même celles qui sont bloquées",
+        "policyReadonlyHint": "Autoriser uniquement les commandes de la liste blanche",
+        "policyApprovalHint": "Confirmer chaque commande manuellement",
+        "policyChangedHint": "S’applique uniquement aux commandes suivantes",
+        "approvalTitle": "L’IA souhaite exécuter une commande",
+        "approvalAllow": "Autoriser",
+        "approvalDeny": "Refuser",
+        "approvalCountdown": "Temps restant : {{seconds}} s",
+        "approvalSending": "Envoi…",
+        "sessionEnded": "Session terminée",
+        "deniedNotice": "Dernière commande refusée",
+        "timeoutNotice": "La dernière demande a expiré"
+      },
+      "settings": {
+        "open": "Paramètres du terminal IA",
+        "title": "Paramètres du terminal IA",
+        "description": "Définissez les droits des nouvelles sessions. La liste de blocage s’applique en lecture seule et en mode approbation.",
+        "defaultPolicy": "Autorisations par défaut",
+        "whitelistLabel": "Commandes autorisées",
+        "whitelistHint": "Une commande ou un préfixe par ligne. Une liste vide bloque tout en lecture seule.",
+        "blacklistLabel": "Commandes bloquées",
+        "blacklistHint": "Une expression régulière par ligne",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "saved": "Paramètres enregistrés",
+        "saveFailed": "Échec de l’enregistrement",
+        "loadFailed": "Échec du chargement",
+        "invalidPattern": "Expression régulière incorrecte à la ligne {{line}}"
+      },
+      "error": {
+        "takenOver": "L’utilisateur a repris la main sur le terminal",
+        "policyDenied": "La politique actuelle bloque cette commande",
+        "approvalDenied": "L’utilisateur a refusé cette commande",
+        "approvalTimeout": "Délai d’approbation dépassé",
+        "sessionBusy": "La commande précédente est toujours en cours",
+        "invalidInput": "Saisie incorrecte",
+        "unknownSession": "Session de terminal introuvable"
+      }
     }
   },
   "frp": {

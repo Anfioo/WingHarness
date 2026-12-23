@@ -2056,6 +2056,56 @@
       "connectTimeout": "La connessione è scaduta.",
       "fileTooLarge": "Il file è troppo grande per questa operazione.",
       "notImplemented": "Questa funzione non è ancora implementata."
+    },
+    "agent": {
+      "title": "Terminale IA",
+      "overlay": {
+        "takeoverOn": "Prendi il controllo",
+        "takeoverOff": "Cedi il controllo",
+        "takenOverHint": "Hai il controllo. L’input dell’IA è sospeso.",
+        "aiControlHint": "L’IA ha il controllo. Prendi il controllo per digitare.",
+        "policyLabel": "Permessi",
+        "policyFull": "Accesso completo",
+        "policyReadonly": "Sola lettura",
+        "policyApproval": "Approvazione",
+        "policyFullHint": "Consenti tutti i comandi, anche quelli bloccati",
+        "policyReadonlyHint": "Consenti solo i comandi in elenco",
+        "policyApprovalHint": "Conferma manualmente ogni comando",
+        "policyChangedHint": "Vale solo per i comandi successivi",
+        "approvalTitle": "L’IA vuole eseguire un comando",
+        "approvalAllow": "Consenti",
+        "approvalDeny": "Nega",
+        "approvalCountdown": "{{seconds}} s rimanenti",
+        "approvalSending": "Invio…",
+        "sessionEnded": "Sessione terminata",
+        "deniedNotice": "Ultimo comando negato",
+        "timeoutNotice": "L’ultima richiesta è scaduta"
+      },
+      "settings": {
+        "open": "Impostazioni terminale IA",
+        "title": "Impostazioni terminale IA",
+        "description": "Imposta i permessi delle nuove sessioni. L’elenco di blocco vale in modalità sola lettura e approvazione.",
+        "defaultPolicy": "Permessi predefiniti",
+        "whitelistLabel": "Comandi consentiti",
+        "whitelistHint": "Un comando o prefisso per riga. Un elenco vuoto blocca tutto in sola lettura.",
+        "blacklistLabel": "Comandi bloccati",
+        "blacklistHint": "Un’espressione regolare per riga",
+        "save": "Salva",
+        "cancel": "Annulla",
+        "saved": "Impostazioni salvate",
+        "saveFailed": "Salvataggio non riuscito",
+        "loadFailed": "Caricamento non riuscito",
+        "invalidPattern": "Espressione regolare non valida alla riga {{line}}"
+      },
+      "error": {
+        "takenOver": "L’utente ha preso il controllo del terminale",
+        "policyDenied": "I criteri attuali bloccano il comando",
+        "approvalDenied": "L’utente ha negato il comando",
+        "approvalTimeout": "Tempo di approvazione scaduto",
+        "sessionBusy": "Il comando precedente è ancora in corso",
+        "invalidInput": "Input non valido",
+        "unknownSession": "Sessione del terminale non trovata"
+      }
     }
   },
   "frp": {
