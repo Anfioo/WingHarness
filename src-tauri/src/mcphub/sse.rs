@@ -17,12 +17,48 @@ use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, Mutex};
 
+use super::{auth::Principal, builtin::Client};
 use crate::mcphub::protocol::JsonRpcRequest;
 use crate::mcphub::proxy::ProxyServer;
+
+impl SseSession {
+    fn authorize(
+        &mut self,
+        principal: Option<Principal>,
+        req: &JsonRpcRequest,
+    ) -> Result<Option<Client>, ()> {
+        if self.tx.is_closed()
+            || self.last_activity.elapsed() >= std::time::Duration::from_secs(SESSION_TIMEOUT_SECS)
+            || self.principal.map(|p| p.fingerprint) != principal.map(|p| p.fingerprint)
+        {
+            return Err(());
+        }
+        self.last_activity = Instant::now();
+        if req.method == "initialize" {
+            self.client.name = req
+                .params
+                .pointer("/clientInfo/name")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|n| {
+                    !n.is_empty() && n.chars().count() <= 64 && !n.chars().any(char::is_control)
+                })
+                .map(str::to_owned);
+        }
+        Ok(match (self.principal, principal) {
+            (Some(open), Some(current)) if open.servers && current.servers => {
+                Some(self.client.clone())
+            }
+            _ => None,
+        })
+    }
+}
 
 /// A single SSE client session.
 struct SseSession {
     tx: mpsc::Sender<String>,
+    principal: Option<Principal>,
+    client: Client,
     last_activity: Instant,
 }
 
@@ -60,8 +96,8 @@ impl SseManager {
 
     /// Handle GET /sse — establish long-lived SSE connection.
     /// Sends endpoint event, then streams responses until client disconnects.
-    pub async fn handle_connect(&self, mut stream: TcpStream) {
-        let session_id = generate_session_id();
+    pub async fn handle_connect(&self, mut stream: TcpStream, principal: Option<Principal>) {
+        let session_id = uuid::Uuid::new_v4().to_string();
 
         // SSE response headers
         let headers = "HTTP/1.1 200 OK\r\n\
@@ -75,20 +111,6 @@ impl SseManager {
             return;
         }
 
-        // Send endpoint event — tells client where to POST messages
-        let endpoint_event = format!(
-            "event: endpoint\ndata: /message?sessionId={}\n\n",
-            session_id
-        );
-        if write_and_flush(&mut stream, endpoint_event.as_bytes())
-            .await
-            .is_err()
-        {
-            return;
-        }
-
-        eprintln!("[McpHub][SSE] Client connected: {}", session_id);
-
         // Create channel for this session (bounded: backpressure if client is slow)
         let (tx, mut rx) = mpsc::channel::<String>(64);
 
@@ -98,16 +120,39 @@ impl SseManager {
                 session_id.clone(),
                 SseSession {
                     tx,
+                    principal,
+                    client: Client::default(),
                     last_activity: Instant::now(),
                 },
             );
             self.active_sessions.fetch_add(1, Ordering::Relaxed);
+        }
+        // Send endpoint event — tells client where to POST messages
+        let endpoint_event = format!(
+            "event: endpoint\ndata: /message?sessionId={}\n\n",
+            session_id
+        );
+        if write_and_flush(&mut stream, endpoint_event.as_bytes())
+            .await
+            .is_err()
+        {
+            if self.sessions.lock().await.remove(&session_id).is_some() {
+                self.active_sessions.fetch_sub(1, Ordering::Relaxed);
+            }
+            return;
         }
 
         // Stream events until disconnect.
         // Keepalive every 15s to detect dead connections.
         loop {
             tokio::select! {
+                _ = stream.readable() => {
+                    let mut byte = [0];
+                    match stream.try_read(&mut byte) {
+                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
+                        _ => break,
+                    }
+                }
                 msg = rx.recv() => {
                     match msg {
                         Some(event) => {
@@ -135,7 +180,6 @@ impl SseManager {
         }
         // Explicitly shutdown the socket
         let _ = stream.shutdown().await;
-        eprintln!("[McpHub][SSE] Client disconnected: {}", session_id);
     }
 
     /// Handle POST /message?sessionId=xxx — process JSON-RPC and send response via SSE.
@@ -145,6 +189,7 @@ impl SseManager {
         session_id: &str,
         body: &str,
         proxy: &Arc<ProxyServer>,
+        principal: Option<Principal>,
     ) -> Vec<u8> {
         // Parse JSON-RPC request
         let request: JsonRpcRequest = match serde_json::from_str(body) {
@@ -160,8 +205,21 @@ impl SseManager {
 
         let has_id = request.id.is_some();
 
-        // Process through proxy
-        let response = proxy.handle_request(request).await;
+        let client = {
+            let mut sessions = self.sessions.lock().await;
+            let Some(session) = sessions.get_mut(session_id) else {
+                return http_response(404, "Not Found", r#"{"error":"Session not found"}"#);
+            };
+            match session.authorize(principal, &request) {
+                Ok(client) => client,
+                Err(()) => {
+                    return http_response(403, "Forbidden", r#"{"error":"Invalid session"}"#)
+                }
+            }
+        };
+        let response = proxy
+            .handle_request_with_client(request, client.as_ref())
+            .await;
 
         // Send response through SSE stream
         if let Some(resp) = response {
@@ -187,10 +245,8 @@ impl SseManager {
                 match session.tx.try_send(event) {
                     Ok(_) => {}
                     Err(mpsc::error::TrySendError::Full(_)) => {
-                        eprintln!(
-                            "[McpHub][SSE] Session {} channel full, dropping message",
-                            session_id
-                        );
+                        eprintln!("[McpHub][SSE] Channel full, dropping message");
+
                         // Don't kill the session, just drop this message
                     }
                     Err(mpsc::error::TrySendError::Closed(_)) => {
@@ -270,22 +326,8 @@ async fn session_reaper(
             if map.remove(id).is_some() {
                 active_sessions.fetch_sub(1, Ordering::Relaxed);
             }
-            eprintln!("[McpHub][SSE] Reaped stale session: {}", id);
         }
     }
-}
-
-/// Generate a random session ID (no uuid crate needed).
-fn generate_session_id() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    let pid = std::process::id();
-    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let count = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    format!("{:x}-{:x}-{:x}", nanos, pid, count)
 }
 
 fn http_response(status: u16, status_text: &str, body: &str) -> Vec<u8> {
@@ -305,4 +347,56 @@ fn http_response(status: u16, status_text: &str, body: &str) -> Vec<u8> {
         body
     )
     .into_bytes()
+}
+#[test]
+fn live_session_and_current_scope_required() {
+    let (tx, rx) = mpsc::channel(1);
+    let req:JsonRpcRequest=serde_json::from_value(serde_json::json!({"jsonrpc":"2.0","method":"initialize","id":1,"params":{"clientInfo":{"name":" demo "}}})).unwrap();
+    let principal = Principal {
+        fingerprint: [1; 32],
+        servers: true,
+    };
+    let mut session = SseSession {
+        tx,
+        principal: None,
+        client: Client::default(),
+        last_activity: Instant::now(),
+    };
+    assert!(session.authorize(None, &req).unwrap().is_none());
+    assert!(session.authorize(Some(principal), &req).is_err());
+    session.principal = Some(principal);
+    assert!(session.authorize(None, &req).is_err());
+    assert!(session
+        .authorize(
+            Some(Principal {
+                fingerprint: [2; 32],
+                ..principal
+            }),
+            &req
+        )
+        .is_err());
+    assert!(session
+        .authorize(
+            Some(Principal {
+                servers: false,
+                ..principal
+            }),
+            &req
+        )
+        .unwrap()
+        .is_none());
+    assert_eq!(
+        session
+            .authorize(Some(principal), &req)
+            .unwrap()
+            .unwrap()
+            .name
+            .as_deref(),
+        Some("demo")
+    );
+    session.last_activity -= std::time::Duration::from_secs(SESSION_TIMEOUT_SECS);
+    assert!(session.authorize(Some(principal), &req).is_err());
+    session.last_activity = Instant::now();
+    drop(rx);
+    assert!(session.authorize(Some(principal), &req).is_err());
 }

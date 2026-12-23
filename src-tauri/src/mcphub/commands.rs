@@ -99,7 +99,7 @@ pub fn mcphub_status(state: tauri::State<'_, McpHubState>) -> serde_json::Value 
 
     // Prefer the live in-memory config while running (it tracks hot-reloads);
     // fall back to disk detection when the gateway is stopped. Either way the
-    // cache file is the source of truth for tool counts.
+    // cache file supplies external tools; builtins are always local.
     let cfg = match state.proxy() {
         Some(proxy) => {
             let store = proxy.config_store();
@@ -115,10 +115,11 @@ pub fn mcphub_status(state: tauri::State<'_, McpHubState>) -> serde_json::Value 
         crate::mcphub::config::Mode::Passthrough => "passthrough",
         crate::mcphub::config::Mode::Discover => "discover",
     };
-    let server_count = cfg.servers.values().filter(|s| s.enabled).count();
-    let tool_count = cache::load_cache()
-        .map(|c| c.servers.values().map(|v| v.len()).sum())
-        .unwrap_or(0);
+    let server_count =
+        cfg.servers.values().filter(|s| s.enabled).count() + builtin::server_names().len();
+    let mut servers = cache::load_cache().map(|c| c.servers).unwrap_or_default();
+    builtin::merge(&mut servers);
+    let tool_count: usize = servers.values().map(Vec::len).sum();
 
     serde_json::json!({
         "running": running,
@@ -155,6 +156,7 @@ pub async fn mcphub_metrics(
                 .cloned()
                 .collect();
             let mut all_names: std::collections::BTreeSet<String> = config_names;
+            all_names.extend(builtin::server_names().into_iter().map(str::to_owned));
             for name in metrics.servers.keys() {
                 all_names.insert(name.clone());
             }
@@ -170,7 +172,8 @@ pub async fn mcphub_metrics(
                     .and_then(|x| x.last_call_time)
                     .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                     .map(|d| d.as_millis() as u64);
-                let running = p.child_manager().is_running(&name).await;
+                let running =
+                    builtin::is_builtin(&name) || p.child_manager().is_running(&name).await;
                 // "Healthy" means no recorded call errors — NOT "currently
                 // running". Child servers start lazily, so an idle server must
                 // not be flagged unhealthy just because it is not spawned yet.
@@ -191,7 +194,12 @@ pub async fn mcphub_metrics(
             // the same detection as the running path so self-like and
             // `_`-prefixed entries are filtered out identically.
             let cfg = config::auto_detect();
-            let mut names: Vec<&String> = cfg.servers.keys().collect();
+            let mut names: Vec<&str> = cfg
+                .servers
+                .keys()
+                .map(String::as_str)
+                .chain(builtin::server_names())
+                .collect();
             names.sort();
             for name in names {
                 server_entries.push(serde_json::json!({
@@ -200,8 +208,8 @@ pub async fn mcphub_metrics(
                     "errors": 0u64,
                     "avgLatencyMs": serde_json::Value::Null,
                     "lastCallAt": serde_json::Value::Null,
-                    "healthy": false,
-                    "running": false,
+                    "healthy": builtin::is_builtin(name),
+                    "running": builtin::is_builtin(name),
                 }));
             }
         }

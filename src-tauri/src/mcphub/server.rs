@@ -202,34 +202,32 @@ async fn handle_connection(
     // legacy auth-token file). A brand-new install with no tokens stays open so
     // existing Cursor / Claude Desktop configs keep working.
     let needs_auth = crate::mcphub::auth::any_tokens_configured();
-    if needs_auth {
-        let authorized = req
-            .authorization
-            .as_deref()
-            .and_then(crate::mcphub::auth::validate_authorization)
-            .is_some();
-        if !authorized {
-            let resp = http_simple(
-                401,
-                "Unauthorized",
-                "{\"error\":\"Missing or invalid token\"}",
-            );
-            stream.write_all(&resp).await.map_err(|e| e.to_string())?;
-            let _ = stream.shutdown().await;
-            return Ok(());
-        }
+    let principal = req
+        .authorization
+        .as_deref()
+        .and_then(crate::mcphub::auth::validate_authorization);
+    if needs_auth && principal.is_none() {
+        let resp = http_simple(
+            401,
+            "Unauthorized",
+            "{\"error\":\"Missing or invalid token\"}",
+        );
+        stream.write_all(&resp).await.map_err(|e| e.to_string())?;
+        let _ = stream.shutdown().await;
+        return Ok(());
     }
 
     // GET /sse → long-lived SSE connection.
     if req.method == "GET" && (path == "/sse" || path == "/sse/") {
-        sse.handle_connect(stream).await;
+        sse.handle_connect(stream, principal).await;
         return Ok(());
     }
 
     // POST /message?sessionId=xxx → JSON-RPC dispatch.
     if req.method == "POST" && path == "/message" {
         let body = if let Some(session_id) = extract_session_id(&req.path) {
-            sse.handle_message(&session_id, &req.body, &proxy).await
+            sse.handle_message(&session_id, &req.body, &proxy, principal)
+                .await
         } else {
             http_simple(
                 400,

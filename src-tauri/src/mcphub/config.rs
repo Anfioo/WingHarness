@@ -565,7 +565,9 @@ mod tests {
         let mut p = ToolPolicy::default();
         assert!(!p.is_tool_enabled("servers", "sftp_delete"));
         assert!(p.is_tool_enabled("external", "sftp_delete"));
+        let before = serde_json::to_string(&p).unwrap();
         p.overrides.insert("servers/sftp_delete".into(), true);
+        assert_ne!(before, serde_json::to_string(&p).unwrap());
         p.overrides.insert("servers/shell_run".into(), false);
         assert!(p.is_tool_enabled("servers", "sftp_delete"));
         assert!(!p.is_tool_enabled("servers", "shell_run"));
