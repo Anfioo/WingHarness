@@ -110,4 +110,19 @@ mod tests {
         assert_eq!(text.len(), LIMIT);
         assert!(text.ends_with(SUFFIX));
     }
+    #[test]
+    fn utf8_truncation_and_marker_after_wrap() {
+        let mut c = SessionCapture::new("abcd");
+        let mut data = vec![b'a'];
+        data.extend("é".repeat(LIMIT).as_bytes());
+        c.append(&data);
+        let text = c.output();
+        assert!(text.len() <= LIMIT);
+        assert!(text.ends_with(SUFFIX));
+
+        let mut c = SessionCapture::new("abcd");
+        c.append(&vec![b'x'; CAPACITY]);
+        c.append(b"\x1eWHabcd:\x1f");
+        assert_eq!(c.code, Some(None));
+    }
 }

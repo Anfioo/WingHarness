@@ -571,6 +571,10 @@ mod tests {
         p.overrides.insert("servers/shell_run".into(), false);
         assert!(p.is_tool_enabled("servers", "sftp_delete"));
         assert!(!p.is_tool_enabled("servers", "shell_run"));
+        p.unavailable = true;
+        assert!(!p.is_tool_enabled("servers", "sftp_delete"));
+        assert!(!p.is_tool_enabled("servers", "shell_list"));
+        assert!(p.is_tool_enabled("external", "sftp_delete"));
     }
 
     #[test]
