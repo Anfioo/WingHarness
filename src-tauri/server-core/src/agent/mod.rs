@@ -1,3 +1,5 @@
+mod capture;
+
 use crate::{
     AgentPolicy, AgentRunResult, AgentShellSession, AgentTerminalPrefs, ServerError, ServerResult,
     ServerState,
