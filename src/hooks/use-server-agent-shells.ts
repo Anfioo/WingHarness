@@ -97,7 +97,7 @@ export function useServerAgentShells(profileId: string, handlers: Handlers) {
           if (live.has(message.payload.sessionId)) callbacks.current.output(message.payload);
           break;
         case "exit":
-          if (live.has(message.payload.sessionId))
+          if (live.has(message.payload.sessionId) || closed.has(message.payload.sessionId))
             remove(message.payload.sessionId, message.payload.reason);
           break;
       }
