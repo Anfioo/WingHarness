@@ -184,4 +184,42 @@ mod tests {
             .starts_with("agent.json.bak-")));
         fs::remove_dir_all(dir).unwrap();
     }
+    #[test]
+    fn defaults_fallback_and_rule_limits() {
+        let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        let path = dir.join("agent.json");
+        let defaults = access(&path, None).unwrap();
+        assert_eq!(defaults.default_policy, AgentPolicy::Approval);
+        assert!(defaults.whitelist.iter().any(|e| e == "ls"));
+        assert!(defaults.blacklist.iter().any(|e| e == "\\bshutdown\\b"));
+        assert!(defaults.profile_policies.is_none());
+
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&path, r#"{"version":1,"defaultPolicy":"bogus"}"#).unwrap();
+        let loaded = access(&path, None).unwrap();
+        assert_eq!(loaded.default_policy, AgentPolicy::Approval);
+        assert_eq!(loaded.whitelist, defaults.whitelist);
+        assert_eq!(loaded.blacklist, defaults.blacklist);
+
+        let mut long = defaults.clone();
+        long.whitelist = vec!["a".repeat(201)];
+        assert_eq!(
+            access(&path, Some(long)).unwrap_err().code,
+            crate::ServerErrorCode::InvalidInput
+        );
+        let mut many = defaults.clone();
+        many.whitelist = (0..201).map(|i| format!("c{i}")).collect();
+        assert_eq!(
+            access(&path, Some(many)).unwrap_err().code,
+            crate::ServerErrorCode::InvalidInput
+        );
+        let mut scoped = defaults.clone();
+        scoped.profile_policies = Some([("p".to_owned(), AgentPolicy::Full)].into());
+        access(&path, Some(scoped)).unwrap();
+        assert_eq!(
+            access(&path, None).unwrap().profile_policies.unwrap()["p"],
+            AgentPolicy::Full
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

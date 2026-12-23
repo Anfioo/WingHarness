@@ -84,4 +84,18 @@ fn catalog_defaults_annotations_and_cache_replacement() {
         assert_eq!(flags["destructiveHint"], !read);
     }
     assert_eq!((names.len(), enabled), (16, 12));
+    assert_eq!(server_names(), vec!["servers"]);
+    assert!(tool_defs("external").is_empty());
+    assert_eq!(default_enabled("external", "profiles_list"), None);
+    assert_eq!(default_enabled("servers", "shell_run"), Some(true));
+    assert_eq!(default_enabled("servers", "sftp_write_text"), Some(false));
+    let shell = tool_defs("servers")
+        .into_iter()
+        .find(|t| t.name == "shell_open")
+        .unwrap();
+    assert_eq!(
+        shell.input_schema["required"],
+        serde_json::json!(["profile_id", "name"])
+    );
+    assert!(shell.input_schema["properties"].get("agent").is_some());
 }
