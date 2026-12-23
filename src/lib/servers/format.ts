@@ -153,6 +153,18 @@ export function serverErrorKey(code: string | null): string | null {
       return "servers.error.connectTimeout";
     case "file-too-large":
       return "servers.error.fileTooLarge";
+    case "taken-over":
+      return "servers.agent.error.takenOver";
+    case "policy-denied":
+      return "servers.agent.error.policyDenied";
+    case "approval-denied":
+      return "servers.agent.error.approvalDenied";
+    case "approval-timeout":
+      return "servers.agent.error.approvalTimeout";
+    case "session-busy":
+      return "servers.agent.error.sessionBusy";
+    case "invalid-input":
+      return "servers.agent.error.invalidInput";
     case "not-implemented":
       return "servers.error.notImplemented";
     default:

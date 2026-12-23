@@ -6,6 +6,7 @@
 //! The root crate hands in the data directory (`paths::CONFIG_DIR`) and an
 //! `AppHandle` (`ServerState`); everything else resolves from there.
 
+pub mod agent;
 pub mod commands;
 pub mod error;
 pub mod events;
@@ -27,6 +28,7 @@ pub use models::*;
 
 /// State registered by the root crate and injected into every command.
 pub struct ServerState {
+    pub agents: agent::AgentRegistry,
     pub connections: ssh::ConnectionManager,
     /// Used to emit `server:*` events to the manager window.
     pub app: tauri::AppHandle,
@@ -35,6 +37,7 @@ pub struct ServerState {
 impl ServerState {
     pub fn new(app: tauri::AppHandle) -> Self {
         Self {
+            agents: agent::AgentRegistry::default(),
             connections: ssh::ConnectionManager::new(),
             app,
         }

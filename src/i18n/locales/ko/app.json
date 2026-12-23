@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "기본 제공"
+    }
   },
   "about": {
     "title": "정보",
@@ -2054,6 +2057,57 @@
       "connectTimeout": "연결 시간이 초과되었습니다.",
       "fileTooLarge": "이 작업에는 파일이 너무 큽니다.",
       "notImplemented": "이 기능은 아직 구현되지 않았습니다."
+    },
+    "agent": {
+      "title": "AI 터미널",
+      "overlay": {
+        "takeoverOn": "제어권 가져오기",
+        "takeoverOff": "제어권 반환",
+        "takenOverHint": "사용자가 제어 중입니다. AI 입력이 일시 중지되었습니다.",
+        "aiControlHint": "AI가 제어 중입니다. 입력하려면 제어권을 가져오세요.",
+        "policyLabel": "권한",
+        "policyFull": "전체 권한",
+        "policyReadonly": "읽기 전용",
+        "policyApproval": "승인",
+        "policyFullHint": "차단 목록 검사 및 승인 생략",
+        "policyReadonlyHint": "기본 안전 범위 내에서 허용 목록에 일치하는 명령과 인수만 허용",
+        "policyApprovalHint": "명령마다 직접 확인",
+        "policyChangedHint": "다음 명령부터 적용됩니다",
+        "approvalTitle": "AI가 명령 실행을 요청합니다",
+        "approvalAllow": "허용",
+        "approvalDeny": "거부",
+        "approvalCountdown": "{{seconds}}초 남음",
+        "approvalSending": "제출 중…",
+        "sessionEnded": "세션 종료됨",
+        "deniedNotice": "이전 명령이 거부되었습니다",
+        "timeoutNotice": "이전 승인 요청이 만료되었습니다"
+      },
+      "settings": {
+        "open": "AI 터미널 설정",
+        "title": "AI 터미널 설정",
+        "description": "새 세션의 권한을 설정합니다. 차단 목록은 읽기 전용 및 승인 모드에 적용됩니다.",
+        "defaultPolicy": "기본 권한",
+        "profilePolicies": "서버별 기본 권한",
+        "profilePoliciesHint": "서버마다 새 세션의 기본 권한을 설정합니다. 기존 세션의 권한 모드는 바뀌지 않습니다.",
+        "inherit": "전역 기본값 상속",
+        "whitelistLabel": "명령 허용 목록",
+        "whitelistHint": "한 줄에 명령이나 접두사를 하나씩 입력하세요. 읽기 전용 모드에서는 기본 안전 범위를 좁힐 수만 있습니다. 비워 두면 모든 명령을 차단합니다.",
+        "blacklistLabel": "명령 차단 목록",
+        "blacklistHint": "한 줄에 정규식 하나씩 입력하세요",
+        "save": "저장",
+        "cancel": "취소",
+        "saved": "설정을 저장했습니다",
+        "loadFailed": "설정을 불러오지 못했습니다",
+        "invalidPattern": "{{line}}번째 줄의 정규식이 잘못되었습니다"
+      },
+      "error": {
+        "takenOver": "사용자가 터미널 제어권을 가져왔습니다",
+        "policyDenied": "현재 정책에서 차단된 명령입니다",
+        "approvalDenied": "사용자가 명령을 거부했습니다",
+        "approvalTimeout": "승인 시간이 초과되었습니다",
+        "sessionBusy": "이전 명령을 실행 중입니다",
+        "invalidInput": "잘못된 입력입니다"
+      }
     }
   },
   "frp": {

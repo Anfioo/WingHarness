@@ -7,8 +7,14 @@
 // Rejected calls throw the engine's `{ code, message, detail }` object; use
 // `isServerError` / `serverErrorCode` from `./types` to branch on `code`.
 
+import { Channel } from "@tauri-apps/api/core";
 import { invokeCommand } from "../../base";
 import type {
+  AgentTerminalMessage,
+  AgentPolicy,
+  AgentRunResult,
+  AgentShellSession,
+  AgentTerminalPrefs,
   ConflictPolicy,
   ConnectOutcome,
   ConnectionState,
@@ -328,4 +334,115 @@ export async function serverTransferCancel(transferId: string): Promise<void> {
 
 export async function serverTransferList(): Promise<TransferSnapshot[]> {
   return await invokeCommand<Record<string, never>, TransferSnapshot[]>("server_transfer_list", {});
+}
+
+export async function serverAgentShellOpen(
+  profileId: string,
+  agent: string,
+  name: string,
+  cols?: number,
+  rows?: number
+): Promise<AgentShellSession> {
+  return await invokeCommand<
+    { profileId: string; agent: string; name: string; cols?: number; rows?: number },
+    AgentShellSession
+  >("server_agent_shell_open", { profileId, agent, name, cols, rows });
+}
+
+export async function serverAgentShellRun(
+  sessionId: string,
+  command: string,
+  timeoutMs?: number
+): Promise<AgentRunResult> {
+  return await invokeCommand<
+    { sessionId: string; command: string; timeoutMs?: number },
+    AgentRunResult
+  >("server_agent_shell_run", { sessionId, command, timeoutMs });
+}
+
+export async function serverAgentShellInterrupt(sessionId: string): Promise<AgentShellSession> {
+  return await invokeCommand<{ sessionId: string }, AgentShellSession>(
+    "server_agent_shell_interrupt",
+    { sessionId }
+  );
+}
+
+export async function serverAgentShellClose(sessionId: string): Promise<void> {
+  return await invokeCommand<{ sessionId: string }, void>("server_agent_shell_close", {
+    sessionId,
+  });
+}
+
+export async function serverAgentShellTakeover(
+  sessionId: string,
+  takeover: boolean
+): Promise<AgentShellSession> {
+  return await invokeCommand<{ sessionId: string; takeover: boolean }, AgentShellSession>(
+    "server_agent_shell_takeover",
+    { sessionId, takeover }
+  );
+}
+
+export async function serverAgentShellSetPolicy(
+  sessionId: string,
+  policy: AgentPolicy
+): Promise<AgentShellSession> {
+  return await invokeCommand<{ sessionId: string; policy: AgentPolicy }, AgentShellSession>(
+    "server_agent_shell_set_policy",
+    { sessionId, policy }
+  );
+}
+
+export async function serverAgentShellApprove(
+  sessionId: string,
+  requestId: string,
+  allow: boolean
+): Promise<void> {
+  return await invokeCommand<{ sessionId: string; requestId: string; allow: boolean }, void>(
+    "server_agent_shell_approve",
+    { sessionId, requestId, allow }
+  );
+}
+
+export function serverAgentShellSubscribe(
+  receive: (message: AgentTerminalMessage) => void
+): Promise<void> {
+  const channel = new Channel<AgentTerminalMessage>();
+  channel.onmessage = receive;
+  return invokeCommand("server_agent_shell_subscribe", { channel });
+}
+
+export function serverAgentShellPresented(
+  sessionId: string,
+  displayId: string,
+  visible: boolean
+): Promise<void> {
+  return invokeCommand("server_agent_shell_presented", { sessionId, displayId, visible });
+}
+
+export async function serverAgentShellList(): Promise<AgentShellSession[]> {
+  return await invokeCommand<Record<string, never>, AgentShellSession[]>(
+    "server_agent_shell_list",
+    {}
+  );
+}
+
+export async function serverAgentShellState(sessionId: string): Promise<AgentShellSession> {
+  return await invokeCommand<{ sessionId: string }, AgentShellSession>("server_agent_shell_state", {
+    sessionId,
+  });
+}
+
+export async function serverAgentPrefsGet(): Promise<AgentTerminalPrefs> {
+  return await invokeCommand<Record<string, never>, AgentTerminalPrefs>(
+    "server_agent_prefs_get",
+    {}
+  );
+}
+
+export async function serverAgentPrefsSet(prefs: AgentTerminalPrefs): Promise<AgentTerminalPrefs> {
+  return await invokeCommand<{ prefs: AgentTerminalPrefs }, AgentTerminalPrefs>(
+    "server_agent_prefs_set",
+    { prefs }
+  );
 }

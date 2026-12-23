@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "內建"
+    }
   },
   "about": {
     "title": "關於",
@@ -2054,6 +2057,57 @@
       "connectTimeout": "連線逾時。",
       "fileTooLarge": "檔案對此操作來說過大。",
       "notImplemented": "此功能尚未實作。"
+    },
+    "agent": {
+      "title": "AI 終端機",
+      "overlay": {
+        "takeoverOn": "接管",
+        "takeoverOff": "不接管",
+        "takenOverHint": "使用者已接管，AI 輸入已暫停",
+        "aiControlHint": "AI 控制中，接管後可手動輸入",
+        "policyLabel": "權限",
+        "policyFull": "完整權限",
+        "policyReadonly": "唯讀",
+        "policyApproval": "審核",
+        "policyFullHint": "略過封鎖清單檢查與審核",
+        "policyReadonlyHint": "僅允許符合白名單且在內建安全範圍內的指令與參數",
+        "policyApprovalHint": "每條指令都需手動確認",
+        "policyChangedHint": "僅對後續指令生效",
+        "approvalTitle": "AI 要求執行指令",
+        "approvalAllow": "允許",
+        "approvalDeny": "拒絕",
+        "approvalCountdown": "剩餘 {{seconds}} 秒",
+        "approvalSending": "正在送出…",
+        "sessionEnded": "工作階段已結束",
+        "deniedNotice": "上一條指令已遭拒絕",
+        "timeoutNotice": "上一次審核已逾時"
+      },
+      "settings": {
+        "open": "AI 終端機設定",
+        "title": "AI 終端機設定",
+        "description": "設定新工作階段的預設權限。封鎖清單僅適用於唯讀與審核模式。",
+        "defaultPolicy": "預設權限",
+        "profilePolicies": "各伺服器的預設權限",
+        "profilePoliciesHint": "為每台伺服器的新工作階段指定預設權限。現有工作階段的權限模式不變。",
+        "inherit": "沿用全域預設值",
+        "whitelistLabel": "指令白名單",
+        "whitelistHint": "每行一個指令或前綴。白名單只能縮小唯讀模式的內建安全範圍，留空則拒絕所有唯讀指令。",
+        "blacklistLabel": "指令封鎖清單",
+        "blacklistHint": "每行一個正規表示式",
+        "save": "儲存",
+        "cancel": "取消",
+        "saved": "已儲存設定",
+        "loadFailed": "無法載入設定",
+        "invalidPattern": "第 {{line}} 行的正規表示式無效"
+      },
+      "error": {
+        "takenOver": "使用者已接管終端機",
+        "policyDenied": "目前的權限原則禁止執行此指令",
+        "approvalDenied": "使用者拒絕了此指令",
+        "approvalTimeout": "審核逾時",
+        "sessionBusy": "終端機仍在執行上一條指令",
+        "invalidInput": "輸入無效"
+      }
     }
   },
   "frp": {

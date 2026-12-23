@@ -68,3 +68,18 @@ where
         log::warn!("server_event_emit_failed event={event} error={error}");
     }
 }
+
+/// Agent lifecycle is private to the server manager's IPC channel.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AgentSessionAction {
+    Opened,
+    Closed,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSessionEvent {
+    pub action: AgentSessionAction,
+    pub session: crate::AgentShellSession,
+}

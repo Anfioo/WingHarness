@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   serverErrorCode,
+  type AgentTarget,
   type ConnectionState,
   type ServerProfile,
 } from "@/commands/services/servers/types";
@@ -40,6 +41,7 @@ const STATE_TEXT: Record<ConnectionState, string> = {
 
 export type ServerTabProps = {
   profile: ServerProfile;
+  agentTarget?: AgentTarget;
   /** This server's top-level tab is the visible one. */
   active: boolean;
   onStateChange?: (profileId: string, state: ConnectionState) => void;
@@ -53,7 +55,7 @@ export type ServerTabProps = {
  * mounted on first use only, so opening a server costs one shell connection
  * and nothing else.
  */
-export function ServerTab({ profile, active, onStateChange }: ServerTabProps) {
+export function ServerTab({ profile, active, agentTarget, onStateChange }: ServerTabProps) {
   const { t } = useAppTranslation();
 
   const [view, setView] = useState<"terminal" | "sftp" | "metrics">("terminal");
@@ -64,6 +66,10 @@ export function ServerTab({ profile, active, onStateChange }: ServerTabProps) {
   const [hostKey, setHostKey] = useState<HostKeyRequest | null>(null);
   const [prefs, setPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
   const sshRef = useRef<SshTabHandle | null>(null);
+
+  useEffect(() => {
+    if (agentTarget) setView("terminal");
+  }, [agentTarget]);
 
   // Settings are edited in the main window; `storage` is the cross-window
   // signal that they changed.
@@ -214,6 +220,8 @@ export function ServerTab({ profile, active, onStateChange }: ServerTabProps) {
           <SshTab
             profileId={profile.id}
             active={active && view === "terminal"}
+            agentTarget={agentTarget}
+            onAgentFocus={() => setView("terminal")}
             prefs={prefs}
             onStateChange={handleState}
             onError={(failure) => setError(failure)}

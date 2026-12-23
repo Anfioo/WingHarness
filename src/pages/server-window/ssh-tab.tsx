@@ -1,8 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AgentOverlay } from "@/components/servers/agent-terminal/agent-overlay";
+import { TerminalFocus } from "@/components/servers/agent-terminal/terminal-focus";
+import { confirmTerminalDisplay } from "@/lib/servers/terminal-display";
+import { useServerAgentShells } from "@/hooks/use-server-agent-shells";
 import { AlertTriangle, Loader2, Plus, RefreshCw } from "lucide-react";
 import {
   base64ToBytes,
+  serverAgentShellClose,
+  serverAgentShellPresented,
   serverConnect,
   serverConnectionClose,
   serverDisconnect,
@@ -14,8 +19,8 @@ import {
   serverErrorCode,
   type ConnectOutcome,
   type ConnectionState,
-  type ServerExitEvent,
-  type ServerOutputEvent,
+  type AgentShellSession,
+  type AgentTarget,
 } from "@/commands/services/servers/types";
 import type { HostKeyRequest } from "@/components/servers/host-key-dialog";
 import {
@@ -32,10 +37,6 @@ import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
 import { cn } from "@/lib/utils";
 import type { TerminalPrefs } from "@/pages/local-terminal/prefs";
 
-/** Mirrors `server_core::events`; the names are frozen on the Rust side. */
-const OUTPUT_EVENT = "server:output";
-const EXIT_EVENT = "server:exit";
-
 const ENCODER = new TextEncoder();
 /**
  * DECAWM, the terminal's own wrap mode. It belongs to the local xterm: writing
@@ -47,9 +48,14 @@ const AUTO_WRAP_OFF = "\x1b[?7l";
 
 type ShellStatus = "idle" | "connecting" | "ready" | "exited" | "failed";
 
-type ShellTab = {
+function closeSession(tabId: string, sessionId: string) {
+  return tabId === `agent-${sessionId}`
+    ? serverAgentShellClose(sessionId)
+    : serverDisconnect(sessionId);
+}
+
+type ShellState = {
   id: string;
-  seq: number;
   sessionId: string | null;
   status: ShellStatus;
   /** Reason the remote side gave when the shell ended, if any. */
@@ -57,8 +63,12 @@ type ShellTab = {
   error: unknown;
 };
 
+type ShellTab = ShellState &
+  ({ kind: "user"; seq: number } | { kind: "agent"; agent: AgentShellSession });
+
 function makeShellTab(seq: number): ShellTab {
   return {
+    kind: "user",
     id: `shell-${Date.now()}-${seq}`,
     seq,
     sessionId: null,
@@ -108,6 +118,9 @@ export type SshTabProps = {
   /** Visible on screen: the terminal can only be measured and focused then. */
   active: boolean;
   prefs: TerminalPrefs;
+  /** A fresh object for each request, even when refocusing the same session. */
+  agentTarget?: AgentTarget;
+  onAgentFocus?: () => void;
   onStateChange?: (state: ConnectionState) => void;
   onError?: (error: unknown) => void;
   onHostKeyRequired?: (request: HostKeyRequest) => void;
@@ -126,6 +139,8 @@ export function SshTab({
   profileId,
   active,
   prefs,
+  agentTarget,
+  onAgentFocus,
   onStateChange,
   onError,
   onHostKeyRequired,
@@ -134,10 +149,13 @@ export function SshTab({
   const { t } = useAppTranslation();
   const theme = useTerminalTheme();
 
-  const seqRef = useRef(1);
-  const [tabs, setTabs] = useState<ShellTab[]>(() => [makeShellTab(1)]);
-  // The first shell has no user gesture to switch to it.
-  const [activeTabId, setActiveTabId] = useState<string | null>(() => tabs[0]?.id ?? null);
+  const seqRef = useRef(0);
+  const [tabs, setTabs] = useState<ShellTab[]>([]);
+  const [initialized, setInitialized] = useState(false);
+  const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const earlyOutput = useRef(new Map<string, Uint8Array[]>());
+  const [focus] = useState(() => new TerminalFocus());
+  const wasActive = useRef(active);
 
   const tabsRef = useRef(tabs);
   useEffect(() => {
@@ -187,24 +205,31 @@ export function SshTab({
 
   useEffect(() => {
     disposedRef.current = false;
+    const channels = sessionByTabRef.current;
+    const routes = tabBySessionRef.current;
     return () => {
       disposedRef.current = true;
-      sessionByTabRef.current.forEach((sessionId) => {
-        void serverDisconnect(sessionId).catch(() => {});
+      channels.forEach((sessionId, tabId) => {
+        void closeSession(tabId, sessionId).catch(() => {});
       });
-      sessionByTabRef.current.clear();
-      tabBySessionRef.current.clear();
+      channels.clear();
+      routes.clear();
     };
   }, []);
 
-  const patchTab = useCallback((tabId: string, patch: Partial<ShellTab>) => {
+  const patchTab = useCallback((tabId: string, patch: Partial<ShellState>) => {
     setTabs((prev) => prev.map((tab) => (tab.id === tabId ? { ...tab, ...patch } : tab)));
   }, []);
 
   const connectTab = useCallback(
     async (tabId: string) => {
       const handle = panesRef.current.get(tabId);
-      if (!handle || inFlightRef.current.has(tabId) || sessionByTabRef.current.has(tabId)) {
+      if (
+        !tabId.startsWith("shell-") ||
+        !handle ||
+        inFlightRef.current.has(tabId) ||
+        sessionByTabRef.current.has(tabId)
+      ) {
         return;
       }
       inFlightRef.current.add(tabId);
@@ -251,39 +276,95 @@ export function SshTab({
     [applyAutoWrap, patchTab, profileId]
   );
 
-  // Output/exit events are window-wide; each server tab drops the ids it does
-  // not own, which also discards events left over from closed tabs.
-  useEffect(() => {
-    let disposed = false;
-    let unlistenOutput: UnlistenFn | undefined;
-    let unlistenExit: UnlistenFn | undefined;
+  const cancelFocus = useCallback(() => {
+    const target = focus.cancel();
+    if (target?.displayId)
+      void serverAgentShellPresented(target.sessionId, target.displayId, false).catch(() => {});
+  }, [focus]);
 
-    void listen<ServerOutputEvent>(OUTPUT_EVENT, (event) => {
-      const tabId = tabBySessionRef.current.get(event.payload.sessionId);
-      if (!tabId) return;
-      panesRef.current.get(tabId)?.write(base64ToBytes(event.payload.data));
-    }).then((fn) => {
-      if (disposed) fn();
-      else unlistenOutput = fn;
-    });
+  const selectTab = useCallback(
+    (id: string) => {
+      if (id !== activeTabId) cancelFocus();
+      setActiveTabId(id);
+    },
+    [activeTabId, cancelFocus]
+  );
 
-    void listen<ServerExitEvent>(EXIT_EVENT, (event) => {
-      const tabId = tabBySessionRef.current.get(event.payload.sessionId);
-      if (!tabId) return;
-      tabBySessionRef.current.delete(event.payload.sessionId);
-      sessionByTabRef.current.delete(tabId);
-      patchTab(tabId, { status: "exited", reason: event.payload.reason });
-    }).then((fn) => {
-      if (disposed) fn();
-      else unlistenExit = fn;
-    });
+  const addTab = useCallback(() => {
+    seqRef.current += 1;
+    const tab = makeShellTab(seqRef.current);
+    setTabs((prev) => [...prev, tab]);
+    selectTab(tab.id);
+  }, [selectTab]);
 
-    return () => {
-      disposed = true;
-      unlistenOutput?.();
-      unlistenExit?.();
-    };
-  }, [patchTab]);
+  useLayoutEffect(() => {
+    if (agentTarget && focus.matches(agentTarget)) return;
+    cancelFocus();
+    focus.request(agentTarget);
+    if (agentTarget && tabBySessionRef.current.has(agentTarget.sessionId)) {
+      focus.select(agentTarget.sessionId, true);
+      setActiveTabId(`agent-${agentTarget.sessionId}`);
+    }
+  }, [agentTarget, focus, cancelFocus]);
+
+  useLayoutEffect(() => {
+    if (wasActive.current && !active) cancelFocus();
+    wasActive.current = active;
+  }, [active, cancelFocus]);
+
+  const { sessions, remove, replace, error, listening } = useServerAgentShells(profileId, {
+    targetId: agentTarget?.sessionId,
+    initialized(hasAgents) {
+      setInitialized(true);
+      if (!hasAgents && !agentTarget && seqRef.current === 0) addTab();
+    },
+    update(agent, select) {
+      const { sessionId } = agent;
+      const id = `agent-${sessionId}`;
+      sessionByTabRef.current.set(id, sessionId);
+      tabBySessionRef.current.set(sessionId, id);
+      setTabs((prev) =>
+        prev.some((tab) => tab.id === id)
+          ? prev.map((tab) => (tab.id === id && tab.kind === "agent" ? { ...tab, agent } : tab))
+          : [
+              ...prev,
+              { id, kind: "agent", agent, sessionId, status: "ready", reason: null, error: null },
+            ]
+      );
+      if (focus.select(sessionId, select)) {
+        setActiveTabId(id);
+        onAgentFocus?.();
+      }
+    },
+    exit(sessionId, reason) {
+      // Keep the scrollback until dismissed. Exit and closed can arrive in either order.
+      const id = tabBySessionRef.current.get(sessionId) ?? `agent-${sessionId}`;
+      if (focus.pending === sessionId) cancelFocus();
+      tabBySessionRef.current.delete(sessionId);
+      sessionByTabRef.current.delete(id);
+      setTabs((prev) =>
+        prev.map((tab) => {
+          if (tab.id !== id) return tab;
+          const ended = { ...tab, status: "exited" as const, reason: reason ?? tab.reason };
+          return ended.kind === "agent"
+            ? { ...ended, agent: { ...ended.agent, takeover: false, pendingApproval: null } }
+            : ended;
+        })
+      );
+    },
+    output({ sessionId, data }) {
+      const id = tabBySessionRef.current.get(sessionId);
+      if (!id) return;
+      const pane = panesRef.current.get(id);
+      const bytes = base64ToBytes(data);
+      if (pane) pane.write(bytes);
+      else {
+        const queue = earlyOutput.current.get(id) ?? [];
+        queue.push(bytes);
+        earlyOutput.current.set(id, queue);
+      }
+    },
+  });
 
   // Live-apply the auto-wrap preference to every open shell.
   useEffect(() => {
@@ -302,31 +383,31 @@ export function SshTab({
     if (sessionId) void serverResize(sessionId, cols, rows).catch(() => {});
   }, []);
 
-  const addTab = useCallback(() => {
-    seqRef.current += 1;
-    const tab = makeShellTab(seqRef.current);
-    setTabs((prev) => [...prev, tab]);
-    setActiveTabId(tab.id);
-  }, []);
+  const closeTab = useCallback(
+    (tabId: string) => {
+      const sessionId = sessionByTabRef.current.get(tabId);
+      sessionByTabRef.current.delete(tabId);
+      if (sessionId) tabBySessionRef.current.delete(sessionId);
+      earlyOutput.current.delete(tabId);
+      panesRef.current.delete(tabId);
+      inFlightRef.current.delete(tabId);
+      if (awaitingTabRef.current === tabId) awaitingTabRef.current = null;
+      if (sessionId) {
+        if (sessions.current.has(sessionId)) remove(sessionId);
+        void closeSession(tabId, sessionId).catch(() => {});
+      }
 
-  const closeTab = useCallback((tabId: string) => {
-    const sessionId = sessionByTabRef.current.get(tabId);
-    sessionByTabRef.current.delete(tabId);
-    if (sessionId) tabBySessionRef.current.delete(sessionId);
-    panesRef.current.delete(tabId);
-    inFlightRef.current.delete(tabId);
-    if (awaitingTabRef.current === tabId) awaitingTabRef.current = null;
-    if (sessionId) void serverDisconnect(sessionId).catch(() => {});
-
-    setTabs((prev) => prev.filter((tab) => tab.id !== tabId));
-    setActiveTabId((current) => {
-      if (current !== tabId) return current;
-      const previous = tabsRef.current;
-      const index = previous.findIndex((tab) => tab.id === tabId);
-      const next = previous.filter((tab) => tab.id !== tabId);
-      return next[Math.min(index, next.length - 1)]?.id ?? null;
-    });
-  }, []);
+      setTabs((prev) => prev.filter((tab) => tab.id !== tabId));
+      setActiveTabId((current) => {
+        if (current !== tabId) return current;
+        const previous = tabsRef.current;
+        const index = previous.findIndex((tab) => tab.id === tabId);
+        const next = previous.filter((tab) => tab.id !== tabId);
+        return next[Math.min(index, next.length - 1)]?.id ?? null;
+      });
+    },
+    [remove, sessions]
+  );
 
   const reconnectTab = useCallback(
     (tabId: string) => {
@@ -342,7 +423,7 @@ export function SshTab({
     (outcome: ConnectOutcome) => {
       const tabId = awaitingTabRef.current;
       awaitingTabRef.current = null;
-      if (!tabId || !tabsRef.current.some((tab) => tab.id === tabId)) {
+      if (!tabId || !tabsRef.current.some((tab) => tab.kind === "user" && tab.id === tabId)) {
         void serverDisconnect(outcome.sessionId).catch(() => {});
         return;
       }
@@ -361,25 +442,31 @@ export function SshTab({
 
   const disconnectAll = useCallback(async () => {
     epochRef.current += 1;
-    const sessions = [...sessionByTabRef.current.values()];
+    awaitingTabRef.current = null;
+    const channels = [...sessionByTabRef.current];
+    for (const id of sessions.current.keys()) remove(id);
     sessionByTabRef.current.clear();
     tabBySessionRef.current.clear();
-    await Promise.allSettled(sessions.map((sessionId) => serverDisconnect(sessionId)));
+    await Promise.allSettled(channels.map(([tabId, id]) => closeSession(tabId, id)));
     await Promise.allSettled([serverConnectionClose(profileId)]);
     setTabs((prev) =>
-      prev.map((tab) => ({
-        ...tab,
-        sessionId: null,
-        status: "idle" as ShellStatus,
-        reason: null,
-        error: null,
-      }))
+      prev.map((tab) =>
+        tab.kind === "agent"
+          ? tab
+          : {
+              ...tab,
+              sessionId: null,
+              status: "idle" as ShellStatus,
+              reason: null,
+              error: null,
+            }
+      )
     );
-  }, [profileId]);
+  }, [profileId, remove, sessions]);
 
   const reconnectAll = useCallback(() => {
     tabsRef.current.forEach((tab) => {
-      if (!sessionByTabRef.current.has(tab.id)) void connectTab(tab.id);
+      if (tab.kind === "user" && !sessionByTabRef.current.has(tab.id)) void connectTab(tab.id);
     });
   }, [connectTab]);
 
@@ -407,12 +494,53 @@ export function SshTab({
   };
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const visibleAgent =
+    active && listening && activeTab?.kind === "agent" && activeTab.status === "ready"
+      ? activeTab.id
+      : null;
+  useEffect(() => {
+    if (!visibleAgent) return;
+    const pane = panesRef.current.get(visibleAgent);
+    if (!pane) return;
+    pane.fit();
+    sendResize(visibleAgent, pane.term);
+  }, [visibleAgent, sendResize]);
+
+  useLayoutEffect(() => {
+    if (
+      !agentTarget?.displayId ||
+      !focus.matches(agentTarget) ||
+      visibleAgent !== `agent-${agentTarget.sessionId}`
+    )
+      return;
+    const { sessionId, displayId } = agentTarget;
+    return confirmTerminalDisplay(
+      () => {
+        const el = panesRef.current.get(visibleAgent)?.term.element;
+        return (
+          focus.matches(agentTarget) &&
+          sessionByTabRef.current.get(visibleAgent) === sessionId &&
+          sessions.current.has(sessionId) &&
+          !!el?.isConnected &&
+          el.clientWidth > 0 &&
+          el.clientHeight > 0
+        );
+      },
+      (shown) => {
+        if (!focus.matches(agentTarget)) return;
+        if (!shown) return cancelFocus();
+        void serverAgentShellPresented(sessionId, displayId, true).catch((failure) => {
+          onErrorRef.current?.(failure);
+        });
+      }
+    );
+  }, [agentTarget, sessions, visibleAgent, focus, cancelFocus]);
   const [statusOpen, setStatusOpen] = useState(false);
   useEffect(() => {
     setStatusOpen(false);
   }, [activeTabId, activeTab?.status]);
   const statusEnded =
-    activeTab !== null && (activeTab.status === "exited" || activeTab.status === "failed");
+    activeTab?.kind === "user" && (activeTab.status === "exited" || activeTab.status === "failed");
   const statusText = activeTab
     ? activeTab.status === "failed"
       ? describe(activeTab.error)
@@ -426,22 +554,42 @@ export function SshTab({
       <SessionTabStrip
         items={tabs.map((tab) => ({
           id: tab.id,
-          label: `${t("servers.window.shell", { defaultValue: "Shell" })} ${tab.seq}`,
-          closeLabel: t("servers.window.closeShell", {
-            number: tab.seq,
-            defaultValue: "Close Shell {{number}}",
-          }),
+          label:
+            tab.kind === "agent"
+              ? tab.agent.title
+              : `${t("servers.window.shell", { defaultValue: "Shell" })} ${tab.seq}`,
+          closeLabel:
+            tab.kind === "agent"
+              ? t("servers.window.closeTab", { name: tab.agent.title })
+              : t("servers.window.closeShell", {
+                  number: tab.seq,
+                  defaultValue: "Close Shell {{number}}",
+                }),
           controlsId: `shell-pane-${tab.id}`,
         }))}
         activeId={activeTabId}
-        onSelect={setActiveTabId}
+        onSelect={selectTab}
         onClose={closeTab}
-        onAdd={addTab}
+        onAdd={initialized ? addTab : undefined}
         addLabel={t("servers.window.newShell", { defaultValue: "New shell" })}
         heightClass="h-8"
         tabHeightClass="h-6"
       />
 
+      {error != null && (
+        <p role="alert" className="text-destructive px-3 py-1 text-xs">
+          {describe(error)}
+        </p>
+      )}
+      {activeTab?.kind === "agent" && (
+        <AgentOverlay
+          key={activeTab.id}
+          session={activeTab.agent}
+          ended={activeTab.status === "exited"}
+          reason={activeTab.reason}
+          replace={replace}
+        />
+      )}
       {statusEnded && activeTab && (
         <div className="border-border bg-card flex shrink-0 items-start gap-2 border-b px-2 py-1 text-xs">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
@@ -505,19 +653,32 @@ export function SshTab({
                 expose={(handle) => {
                   if (handle) {
                     panesRef.current.set(tab.id, handle);
-                    void connectTab(tab.id);
+                    if (tab.kind === "user") void connectTab(tab.id);
+                    else {
+                      applyAutoWrap(tab.id);
+                      earlyOutput.current.get(tab.id)?.forEach((bytes) => handle.write(bytes));
+                      earlyOutput.current.delete(tab.id);
+                    }
                   } else {
                     panesRef.current.delete(tab.id);
                   }
                 }}
-                onData={(data) => sendData(tab.id, data)}
-                onResize={(size) => sendResize(tab.id, size)}
+                onData={(data) => {
+                  if (
+                    tab.kind === "user" ||
+                    sessions.current.get(tab.agent.sessionId)?.takeover === true
+                  )
+                    sendData(tab.id, data);
+                }}
+                onResize={(size) => {
+                  if (tab.kind === "user" || visibleAgent === tab.id) sendResize(tab.id, size);
+                }}
               />
             </div>
           );
         })}
 
-        {tabs.length === 0 && (
+        {initialized && tabs.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-3">
             <p className="text-muted-foreground text-xs">{t("servers.window.disconnected")}</p>
             <Button variant="secondary" size="sm" onClick={addTab}>

@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "組み込み"
+    }
   },
   "about": {
     "title": "WingHarness について",
@@ -2054,6 +2057,57 @@
       "connectTimeout": "接続がタイムアウトしました。",
       "fileTooLarge": "この操作にはファイルが大きすぎます。",
       "notImplemented": "この機能はまだ実装されていません。"
+    },
+    "agent": {
+      "title": "AI ターミナル",
+      "overlay": {
+        "takeoverOn": "操作を引き継ぐ",
+        "takeoverOff": "操作を戻す",
+        "takenOverHint": "操作を引き継ぎました。AI の入力は停止中です",
+        "aiControlHint": "AI が操作中です。入力には操作の引き継ぎが必要です",
+        "policyLabel": "権限",
+        "policyFull": "フルアクセス",
+        "policyReadonly": "読み取り専用",
+        "policyApproval": "承認制",
+        "policyFullHint": "禁止リストの確認と承認を省略",
+        "policyReadonlyHint": "組み込みの安全な範囲内で許可リストに一致するコマンドと引数のみ許可",
+        "policyApprovalHint": "コマンドごとに手動で確認",
+        "policyChangedHint": "次のコマンドから適用されます",
+        "approvalTitle": "AI がコマンドの実行を要求しています",
+        "approvalAllow": "許可",
+        "approvalDeny": "拒否",
+        "approvalCountdown": "残り {{seconds}} 秒",
+        "approvalSending": "送信中…",
+        "sessionEnded": "セッションが終了しました",
+        "deniedNotice": "前のコマンドは拒否されました",
+        "timeoutNotice": "前の承認要求の期限が切れました"
+      },
+      "settings": {
+        "open": "AI ターミナル設定",
+        "title": "AI ターミナル設定",
+        "description": "新規セッションの権限を設定します。禁止リストは読み取り専用と承認制で適用されます。",
+        "defaultPolicy": "既定の権限",
+        "profilePolicies": "サーバー別の既定の権限",
+        "profilePoliciesHint": "サーバーごとに新規セッションの権限を設定します。既存のセッションの権限モードは変わりません。",
+        "inherit": "全体の既定値を継承",
+        "whitelistLabel": "コマンド許可リスト",
+        "whitelistHint": "コマンドまたは接頭辞を 1 行に 1 つ入力します。読み取り専用では組み込みの安全な範囲を絞り込むことしかできません。空の場合はすべて拒否します。",
+        "blacklistLabel": "コマンド禁止リスト",
+        "blacklistHint": "正規表現を 1 行に 1 つ",
+        "save": "保存",
+        "cancel": "キャンセル",
+        "saved": "設定を保存しました",
+        "loadFailed": "設定を読み込めませんでした",
+        "invalidPattern": "{{line}} 行目の正規表現が無効です"
+      },
+      "error": {
+        "takenOver": "ユーザーが操作を引き継ぎました",
+        "policyDenied": "現在のポリシーで禁止されたコマンドです",
+        "approvalDenied": "ユーザーが拒否しました",
+        "approvalTimeout": "承認がタイムアウトしました",
+        "sessionBusy": "前のコマンドを実行中です",
+        "invalidInput": "入力が無効です"
+      }
     }
   },
   "frp": {

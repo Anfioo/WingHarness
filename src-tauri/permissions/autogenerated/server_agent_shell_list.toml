@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-server-agent-shell-list"
+description = "Enables the server_agent_shell_list command without any pre-configured scope."
+commands.allow = ["server_agent_shell_list"]
+
+[[permission]]
+identifier = "deny-server-agent-shell-list"
+description = "Denies the server_agent_shell_list command without any pre-configured scope."
+commands.deny = ["server_agent_shell_list"]

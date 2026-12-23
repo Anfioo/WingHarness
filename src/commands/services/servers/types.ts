@@ -19,6 +19,12 @@ export type ServerErrorCode =
   | "transfer-not-found"
   | "conflict-requires-choice"
   | "vault-locked"
+  | "taken-over"
+  | "policy-denied"
+  | "approval-denied"
+  | "approval-timeout"
+  | "session-busy"
+  | "invalid-input"
   | "not-implemented"
   | "internal";
 
@@ -42,6 +48,12 @@ const SERVER_ERROR_CODES = new Set<string>([
   "transfer-not-found",
   "conflict-requires-choice",
   "vault-locked",
+  "taken-over",
+  "policy-denied",
+  "approval-denied",
+  "approval-timeout",
+  "session-busy",
+  "invalid-input",
   "not-implemented",
   "internal",
 ]);
@@ -253,3 +265,44 @@ export type MetricsSample = {
 
 /** Payload of `server:metrics`. */
 export type ServerMetricsEvent = { profileId: string; sample: MetricsSample };
+
+export type AgentPolicy = "full" | "readonly" | "approval";
+export type AgentTerminalPrefs = {
+  defaultPolicy: AgentPolicy;
+  profilePolicies?: Record<string, AgentPolicy>;
+  whitelist: string[];
+  blacklist: string[];
+};
+export type AgentPendingApproval = {
+  requestId: string;
+  command: string;
+  requestedAt: number;
+  expiresAt: number;
+};
+export type AgentShellSession = {
+  sessionId: string;
+  profileId: string;
+  agent: string;
+  name: string;
+  title: string;
+  seq: number;
+  policy: AgentPolicy;
+  takeover: boolean;
+  pendingApproval: AgentPendingApproval | null;
+  startedAt: number;
+};
+export type AgentRunResult = {
+  output: string;
+  exitCode: number | null;
+  timedOut: boolean;
+  takenOver: boolean;
+  durationMs: number;
+};
+export type AgentSessionEvent = { action: "opened" | "closed"; session: AgentShellSession };
+export type AgentTarget = { sessionId: string; displayId?: string };
+export type AgentTerminalMessage =
+  | { kind: "session"; payload: AgentSessionEvent }
+  | { kind: "state"; payload: AgentShellSession }
+  | { kind: "output"; payload: ServerOutputEvent }
+  | { kind: "exit"; payload: ServerExitEvent }
+  | { kind: "focus"; payload: Required<AgentTarget> & { profileId: string } };
