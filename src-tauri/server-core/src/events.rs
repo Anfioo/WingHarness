@@ -68,3 +68,21 @@ where
         log::warn!("server_event_emit_failed event={event} error={error}");
     }
 }
+
+pub const SERVER_AGENT_SESSION: &str = "server:agent-session";
+/// Full `AgentShellSession` snapshot.
+pub const SERVER_AGENT_STATE: &str = "server:agent-state";
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AgentSessionAction {
+    Opened,
+    Closed,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSessionEvent {
+    pub action: AgentSessionAction,
+    pub session: crate::AgentShellSession,
+}
