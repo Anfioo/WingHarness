@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "Integrado"
+    }
   },
   "about": {
     "title": "Acerca de",
@@ -2068,8 +2071,8 @@
         "policyFull": "Acceso total",
         "policyReadonly": "Solo lectura",
         "policyApproval": "Aprobación",
-        "policyFullHint": "Permitir todos los comandos, incluso los bloqueados",
-        "policyReadonlyHint": "Permitir solo los comandos de la lista de permitidos",
+        "policyFullHint": "Omitir la lista de bloqueo y la aprobación",
+        "policyReadonlyHint": "Permitir solo comandos y argumentos seguros predefinidos que coincidan con la lista",
         "policyApprovalHint": "Confirmar cada comando manualmente",
         "policyChangedHint": "Solo se aplica a los comandos siguientes",
         "approvalTitle": "La IA quiere ejecutar un comando",
@@ -2086,8 +2089,11 @@
         "title": "Ajustes del terminal de IA",
         "description": "Configura los permisos de las sesiones nuevas. La lista de bloqueo se aplica en los modos de solo lectura y aprobación.",
         "defaultPolicy": "Permisos predeterminados",
+        "profilePolicies": "Permisos por servidor",
+        "profilePoliciesHint": "Elige los permisos de las nuevas sesiones de cada servidor. Las sesiones actuales conservan su modo.",
+        "inherit": "Heredar valor global",
         "whitelistLabel": "Comandos permitidos",
-        "whitelistHint": "Un comando o prefijo por línea. Si la lista está vacía, se bloquea todo en modo de solo lectura.",
+        "whitelistHint": "Un comando o prefijo por línea. En modo de solo lectura, la lista solo puede restringir el conjunto seguro predefinido. Una lista vacía bloquea todos los comandos.",
         "blacklistLabel": "Comandos bloqueados",
         "blacklistHint": "Una expresión regular por línea",
         "save": "Guardar",

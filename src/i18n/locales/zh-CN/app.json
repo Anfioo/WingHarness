@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "内置"
+    }
   },
   "about": {
     "title": "关于",
@@ -2064,8 +2067,8 @@
         "policyFull": "全权",
         "policyReadonly": "只读",
         "policyApproval": "审批",
-        "policyFullHint": "允许执行任何命令，包括黑名单中的命令",
-        "policyReadonlyHint": "仅允许白名单中的命令",
+        "policyFullHint": "跳过黑名单检查和审批",
+        "policyReadonlyHint": "仅允许内置安全范围内且匹配白名单的命令和参数",
         "policyApprovalHint": "每条命令都需手动确认",
         "policyChangedHint": "仅对后续命令生效",
         "approvalTitle": "AI 请求运行命令",
@@ -2082,8 +2085,11 @@
         "title": "AI 终端设置",
         "description": "设置新会话的默认权限。黑名单仅在只读和审批模式下生效。",
         "defaultPolicy": "默认权限",
+        "profilePolicies": "各服务器的默认权限",
+        "profilePoliciesHint": "为每台服务器的新会话指定默认权限。已有会话的权限档位不变。",
+        "inherit": "继承全局默认值",
         "whitelistLabel": "命令白名单",
-        "whitelistHint": "每行一条命令或前缀。留空时只读模式拒绝所有命令。",
+        "whitelistHint": "每行一条命令或前缀。白名单只能缩小只读模式的内置安全范围，留空则拒绝所有只读命令。",
         "blacklistLabel": "命令黑名单",
         "blacklistHint": "每行一条正则表达式",
         "save": "保存",

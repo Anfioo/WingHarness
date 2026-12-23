@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "內建"
+    }
   },
   "about": {
     "title": "關於",
@@ -2066,8 +2069,8 @@
         "policyFull": "完整權限",
         "policyReadonly": "唯讀",
         "policyApproval": "審核",
-        "policyFullHint": "允許執行任何指令，包括封鎖清單中的指令",
-        "policyReadonlyHint": "僅允許白名單中的指令",
+        "policyFullHint": "略過封鎖清單檢查與審核",
+        "policyReadonlyHint": "僅允許符合白名單且在內建安全範圍內的指令與參數",
         "policyApprovalHint": "每條指令都需手動確認",
         "policyChangedHint": "僅對後續指令生效",
         "approvalTitle": "AI 要求執行指令",
@@ -2084,8 +2087,11 @@
         "title": "AI 終端機設定",
         "description": "設定新工作階段的預設權限。封鎖清單僅適用於唯讀與審核模式。",
         "defaultPolicy": "預設權限",
+        "profilePolicies": "各伺服器的預設權限",
+        "profilePoliciesHint": "為每台伺服器的新工作階段指定預設權限。現有工作階段的權限模式不變。",
+        "inherit": "沿用全域預設值",
         "whitelistLabel": "指令白名單",
-        "whitelistHint": "每行一條指令或前綴。留空時唯讀模式會拒絕所有指令。",
+        "whitelistHint": "每行一個指令或前綴。白名單只能縮小唯讀模式的內建安全範圍，留空則拒絕所有唯讀指令。",
         "blacklistLabel": "指令封鎖清單",
         "blacklistHint": "每行一個正規表示式",
         "save": "儲存",

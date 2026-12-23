@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "Integriert"
+    }
   },
   "about": {
     "title": "Über",
@@ -2066,8 +2069,8 @@
         "policyFull": "Vollzugriff",
         "policyReadonly": "Nur lesen",
         "policyApproval": "Genehmigung",
-        "policyFullHint": "Alle Befehle erlauben, auch gesperrte",
-        "policyReadonlyHint": "Nur erlaubte Befehle ausführen",
+        "policyFullHint": "Sperrliste und Genehmigung überspringen",
+        "policyReadonlyHint": "Nur gelistete Befehle und Argumente aus der integrierten sicheren Auswahl zulassen",
         "policyApprovalHint": "Jeden Befehl manuell bestätigen",
         "policyChangedHint": "Gilt nur für nachfolgende Befehle",
         "approvalTitle": "Die KI möchte einen Befehl ausführen",
@@ -2084,8 +2087,11 @@
         "title": "KI-Terminaleinstellungen",
         "description": "Rechte für neue Sitzungen festlegen. Die Sperrliste gilt im Lese- und Genehmigungsmodus.",
         "defaultPolicy": "Standardberechtigungen",
+        "profilePolicies": "Standardrechte je Server",
+        "profilePoliciesHint": "Die Auswahl gilt für neue Sitzungen auf dem jeweiligen Server. Bestehende Sitzungen behalten ihren Modus.",
+        "inherit": "Globalen Standard übernehmen",
         "whitelistLabel": "Erlaubte Befehle",
-        "whitelistHint": "Ein Befehl oder Präfix pro Zeile. Eine leere Liste sperrt im Lesemodus alle Befehle.",
+        "whitelistHint": "Ein Befehl oder Präfix pro Zeile. Im Lesemodus kann die Liste die sichere Vorauswahl nur einschränken. Eine leere Liste sperrt alle Befehle.",
         "blacklistLabel": "Gesperrte Befehle",
         "blacklistHint": "Ein regulärer Ausdruck pro Zeile",
         "save": "Speichern",

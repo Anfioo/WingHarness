@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "Intégré"
+    }
   },
   "about": {
     "title": "À propos",
@@ -2068,8 +2071,8 @@
         "policyFull": "Accès total",
         "policyReadonly": "Lecture seule",
         "policyApproval": "Approbation",
-        "policyFullHint": "Autoriser toutes les commandes, même celles qui sont bloquées",
-        "policyReadonlyHint": "Autoriser uniquement les commandes de la liste blanche",
+        "policyFullHint": "Ignorer la liste de blocage et l’approbation",
+        "policyReadonlyHint": "Autoriser uniquement les commandes et arguments sûrs prédéfinis qui figurent sur la liste",
         "policyApprovalHint": "Confirmer chaque commande manuellement",
         "policyChangedHint": "S’applique uniquement aux commandes suivantes",
         "approvalTitle": "L’IA souhaite exécuter une commande",
@@ -2086,8 +2089,11 @@
         "title": "Paramètres du terminal IA",
         "description": "Définissez les droits des nouvelles sessions. La liste de blocage s’applique en lecture seule et en mode approbation.",
         "defaultPolicy": "Autorisations par défaut",
+        "profilePolicies": "Autorisations par serveur",
+        "profilePoliciesHint": "Définissez les droits des nouvelles sessions sur chaque serveur. Les sessions en cours conservent leur mode.",
+        "inherit": "Hériter du réglage global",
         "whitelistLabel": "Commandes autorisées",
-        "whitelistHint": "Une commande ou un préfixe par ligne. Une liste vide bloque tout en lecture seule.",
+        "whitelistHint": "Une commande ou un préfixe par ligne. En lecture seule, cette liste ne peut que restreindre la sélection prédéfinie de commandes sûres. Une liste vide bloque tout.",
         "blacklistLabel": "Commandes bloquées",
         "blacklistHint": "Une expression régulière par ligne",
         "save": "Enregistrer",

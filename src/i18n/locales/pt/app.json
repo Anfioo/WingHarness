@@ -1,6 +1,9 @@
 {
   "app": {
-    "title": "WingHarness"
+    "title": "WingHarness",
+    "sidebarManager": {
+      "iconBuiltin": "Integrado"
+    }
   },
   "about": {
     "title": "Sobre",
@@ -2068,8 +2071,8 @@
         "policyFull": "Acesso total",
         "policyReadonly": "Somente leitura",
         "policyApproval": "Aprovação",
-        "policyFullHint": "Permitir todos os comandos, inclusive os bloqueados",
-        "policyReadonlyHint": "Permitir apenas os comandos da lista de permissões",
+        "policyFullHint": "Ignorar a lista de bloqueio e dispensar aprovação",
+        "policyReadonlyHint": "Permitir apenas comandos e argumentos seguros predefinidos que correspondam à lista",
         "policyApprovalHint": "Confirmar cada comando manualmente",
         "policyChangedHint": "Aplica-se apenas aos próximos comandos",
         "approvalTitle": "A IA quer executar um comando",
@@ -2086,8 +2089,11 @@
         "title": "Configurações do terminal de IA",
         "description": "Defina as permissões das novas sessões. A lista de bloqueio vale nos modos de somente leitura e aprovação.",
         "defaultPolicy": "Permissões padrão",
+        "profilePolicies": "Permissões por servidor",
+        "profilePoliciesHint": "Defina as permissões das novas sessões de cada servidor. As sessões atuais mantêm o modo de permissão.",
+        "inherit": "Herdar padrão global",
         "whitelistLabel": "Comandos permitidos",
-        "whitelistHint": "Um comando ou prefixo por linha. Uma lista vazia bloqueia tudo no modo somente leitura.",
+        "whitelistHint": "Um comando ou prefixo por linha. No modo somente leitura, a lista só pode restringir o conjunto seguro predefinido. Uma lista vazia bloqueia todos os comandos.",
         "blacklistLabel": "Comandos bloqueados",
         "blacklistHint": "Uma expressão regular por linha",
         "save": "Salvar",
