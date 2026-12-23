@@ -145,7 +145,7 @@ jobs:
   publish-edge:
     needs: [create-release, publish-extension]
     permissions:
-      contents: read
+      contents: write
     uses: ./.github/workflows/extension-edge-publish.yml
     with:
       tag: ${{ needs.create-release.outputs.tag }}

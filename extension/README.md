@@ -114,8 +114,19 @@ In **GitHub → Settings → Secrets and variables → Actions**, optionally con
   Edge Add-ons listing URL, not the Partner Center product ID.
 - **Variables** `EDGE_AUTO_PUBLISH=true` and `EDGE_PRODUCT_ID` plus **Secrets**
   `EDGE_CLIENT_ID` and `EDGE_API_KEY` enable [Edge updates](https://learn.microsoft.com/microsoft-edge/extensions-chromium/publish/api/using-addons-api)
-  after initial manual listing. Enable only for a new extension version: submitting
-  the same version again may fail. Without these settings the ZIP is still available.
+  after initial manual listing. Without these settings the ZIP is still available.
+
+  Both automatic and manual submissions check the version inside the Edge ZIP.
+  The initial manual submission (0.1.1) is recorded in `edge_version.py`. After
+  Microsoft accepts a new submission, a separate job records a lightweight tag
+  `edge-submitted/<product>/<version>/<payload-sha256>` on the workflow commit.
+  These tags do not start `v*` releases. Equal or older versions skip submission;
+  changed files under the same version require a version bump. ZIP timestamps
+  and compression are ignored. An accepted submission is not store approval.
+  Microsoft responses indicating review in progress or no changes skip without
+  recording a new version. Retry after review if a newer version was waiting.
+  Submissions made outside CI are not automatically added to this history.
+  For a rejected submission, correct the package and increment its version.
 - **Variable** `CHROME_WEB_STORE_ID`: the 32-letter extension ID (`a`–`p`), not
   the store URL. Leave it unset for `storeId: null`. This does not upload to the store.
 - **Secrets** `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`: the JWT issuer and secret
@@ -152,6 +163,7 @@ Test locally from the repository root (Python 3, Node.js; no signing or upload):
 
 ```sh
 python3 -I -B -m unittest discover -s extension -p 'test_release*.py'
+node --test extension/edge-publish.test.mjs
 node extension/build.mjs
 TAG=v0.0.48 python3 -I extension/release.py
 ```

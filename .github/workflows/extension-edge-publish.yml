@@ -28,11 +28,17 @@ on:
         required: false
         type: string
 
-permissions:
-  contents: read
+concurrency:
+  group: edge-submit-${{ inputs.product_id || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   package:
+    permissions:
+      contents: read
+    outputs:
+      marker: ${{ steps.version.outputs.marker }}
+      submitted: ${{ steps.publish.outputs.submitted }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -65,16 +71,41 @@ jobs:
           path: extension/dist/wingharness-edge-*.zip
           if-no-files-found: error
           overwrite: true
+      - name: Check submission history
+        id: version
+        env:
+          EDGE_PRODUCT_ID: ${{ inputs.product_id }}
+          CONFIGURED: ${{ secrets.EDGE_CLIENT_ID != '' && secrets.EDGE_API_KEY != '' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${EDGE_PRODUCT_ID:-}" || "$CONFIGURED" != true ]]; then
+            echo 'ZIP only: missing product ID or credentials. [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 -I extension/edge_version.py extension/dist/wingharness-edge-*.zip
       - name: Submit an existing Edge listing for review
+        id: publish
+        if: steps.version.outputs.action == 'submit'
         env:
           EDGE_PRODUCT_ID: ${{ inputs.product_id }}
           EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
           EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: node extension/edge-publish.mjs extension/dist/wingharness-edge-*.zip
+
+  record:
+    needs: package
+    if: needs.package.outputs.submitted == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Record the accepted version without triggering a desktop release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MARKER: ${{ needs.package.outputs.marker }}
         run: |
           set -euo pipefail
-          if [[ -z "${EDGE_PRODUCT_ID:-}" || -z "${EDGE_CLIENT_ID:-}" || -z "${EDGE_API_KEY:-}" ]]; then
-            echo 'ZIP only: missing product ID or credentials. [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          node extension/edge-publish.mjs extension/dist/wingharness-edge-*.zip
-          echo 'Edge update submitted for review, not yet approved.' >> "$GITHUB_STEP_SUMMARY"
+          [[ "$MARKER" =~ ^edge-submitted/[a-z0-9-]+/[0-9.]+/[a-f0-9]{64}$ ]]
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/$MARKER" -f sha="$GITHUB_SHA" --silent
