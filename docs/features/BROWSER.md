@@ -88,8 +88,20 @@ the main window, and the sidebar group is the existing `workspace`.
   that was never navigated therefore costs no renderer process.
 - **Switching tabs** — only the active tab's webview is visible; the others are
   hidden with `set_visible(false)` and are never destroyed. Coming back does not
-  reload anything. Closing a tab, or leaving the page, is the only path that
-  destroys a webview.
+  reload anything.
+- **Switching to the Apps view** — the web view stays mounted so its tabs are
+  kept; the native pages are hidden while the Apps view shows and shown again on
+  return, without reloading.
+- **Leaving the page** — in-app navigation is a router swap, so no document
+  unload (`pagehide`) fires. The page's unmount cleanup closes every tab owned by
+  this document; with page caching on the page stays mounted and the active-tab
+  visibility rule hides the native pages instead. Closing a tab, leaving the
+  unmounted page and a full document unload are the only paths that destroy a
+  webview.
+- **Overlays** — a native child page paints above the DOM, so the page hides
+  itself with `set_visible(false)` while a page-level dialog is open (the
+  credentials panel and account dialog, the bookmark dialog and the clear-data
+  confirmation).
 - **Address bar** — Enter navigates the active tab. When the tab is still blank
   it calls `browser_open` (the first load); afterwards it calls
   `browser_navigate`. A missing scheme is completed to `https://`. The address
@@ -223,8 +235,9 @@ another.
 - A page served over plain `http` gets a warning line: filling there sends the
   password in clear text. Saving and filling still work.
 - The browser page is an OS-level child webview and would paint over a popover,
-  so the page is hidden with `browser_set_visible(false)` while the panel or the
-  account dialog is open. Closing the panel brings it back without reloading.
+  so the page is hidden with `browser_set_visible(false)` while the panel, the
+  account dialog or any other page-level dialog is open. Closing the overlay
+  brings it back without reloading.
 
 ### Data model
 
