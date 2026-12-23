@@ -5,7 +5,9 @@ pub(crate) fn guard_agent_commands<R: tauri::Runtime>(
         // The local-origin ACL is shared by many windows. Check the actual
         // calling webview as well, not a label supplied in the payload.
         let command = invoke.message.command();
-        if command.starts_with("server_agent_") {
+        if command.starts_with("server_agent_")
+            || matches!(command, "server_write" | "server_resize")
+        {
             let expected = if command.starts_with("server_agent_prefs_") {
                 "main"
             } else {
