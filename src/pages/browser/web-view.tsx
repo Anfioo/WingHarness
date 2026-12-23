@@ -38,6 +38,10 @@ const BLANK_PAGE_LINK_LIMIT = 12;
 type CredentialDialogState = { mode: "create" } | { mode: "edit"; entry: BrowserCredentialView };
 
 export type WebViewProps = {
+  /** Whether this view is the one on screen (false while the Apps view shows). */
+  pageVisible?: boolean;
+  /** Whether a dialog owned by the page is covering the web view. */
+  overlayOpen?: boolean;
   /** A URL handed over by a sidebar bookmark; consume it and call the callback. */
   openRequest: string | null;
   onOpenRequestHandled: () => void;
@@ -73,6 +77,8 @@ function tabHost(url: string | null): string | null {
  *    screen. Nothing but closing a tab destroys one.
  */
 export default function WebView({
+  pageVisible = true,
+  overlayOpen = false,
   openRequest,
   onOpenRequestHandled,
   links,
@@ -175,11 +181,12 @@ export default function WebView({
 
   const syncBounds = useCallback(() => {
     // A blank tab has no webview to place; asking would only waste a round trip.
-    if (!activeLoaded) return;
+    // While the Apps view covers this one the slot has no rectangle to measure.
+    if (!activeLoaded || !pageVisible) return;
     void browserCommands
       .setBounds(activeId, measure())
       .catch((error: unknown) => console.error("Failed to place a browser tab:", error));
-  }, [activeId, activeLoaded, measure]);
+  }, [pageVisible, activeId, activeLoaded, measure]);
 
   // Keep the active page where the container is. The observer catches layout
   // changes (window resize, sidebar collapse); the scroll listener catches an
@@ -208,26 +215,26 @@ export default function WebView({
   }, [syncBounds]);
 
   // A popover or dialog drawn by the main webview cannot paint over a native
-  // child page, so the page steps aside while the credentials UI is up.
-  const overlayOpen = credentialsOpen || credentialDialog !== null;
+  // child page, so the page steps aside while any page-level overlay is up.
+  const suspended = overlayOpen || credentialsOpen || credentialDialog !== null;
 
   // Show only the active page. A cached (off-screen) page hides all of them
   // rather than destroy them, so coming back does not reload anything.
   useEffect(() => {
     const ids = loadedKey === "" ? [] : loadedKey.split(",");
     for (const id of ids) {
-      const visible = pageActive && id === activeId && !overlayOpen;
+      const visible = pageActive && pageVisible && id === activeId && !suspended;
       void browserCommands
         .setVisible(id, visible)
         .catch((error: unknown) => console.error("Failed to show or hide a browser tab:", error));
     }
-    if (pageActive) syncBounds();
-  }, [activeId, loadedKey, overlayOpen, pageActive, syncBounds]);
+    if (pageActive && pageVisible) syncBounds();
+  }, [activeId, loadedKey, pageActive, pageVisible, suspended, syncBounds]);
 
   // Follow the active page's address. Client-side routing inside the page is
   // not reported to the host, so this is a poll, not an event.
   useEffect(() => {
-    if (!pageActive || !activeLoaded) return;
+    if (!pageActive || !pageVisible || !activeLoaded) return;
 
     let cancelled = false;
     const tick = async () => {
@@ -248,7 +255,7 @@ export default function WebView({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [activeId, activeLoaded, pageActive, setUrl]);
+  }, [activeId, activeLoaded, pageActive, pageVisible, setUrl]);
 
   // The sidebar bookmark channel's only entry point. The blank page's grid
   // calls `openUrl` directly, and both paths reuse `findTabForUrl` through it.

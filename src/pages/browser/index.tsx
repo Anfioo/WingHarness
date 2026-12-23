@@ -73,8 +73,10 @@ export default function BrowserPage() {
   const onOpenRequestHandled = useCallback(() => setOpenRequest(null), []);
 
   // A child webview belongs to the window, not to the React page that asked for
-  // it, so leaving the page does not remove it. Closing here is what keeps a
-  // tab's page from staying painted over whatever the app shows next.
+  // it, so leaving the page does not remove it. In-app navigation is a router
+  // swap (no document unload, so `pagehide` never fires), which means the
+  // unmount cleanup below is what keeps a tab's page from staying painted over
+  // whatever the app shows next.
   useEffect(() => {
     const closeTabs = () =>
       void browserCommands
@@ -82,7 +84,10 @@ export default function BrowserPage() {
         .catch((error: unknown) => console.error("Failed to close browser tabs:", error));
 
     window.addEventListener("pagehide", closeTabs);
-    return () => window.removeEventListener("pagehide", closeTabs);
+    return () => {
+      window.removeEventListener("pagehide", closeTabs);
+      closeTabs();
+    };
   }, []);
 
   // A sidebar bookmark asks for a URL before or after this page mounts; the
@@ -180,8 +185,12 @@ export default function BrowserPage() {
         </header>
 
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-md border">
-          {view === "web" ? (
+          {/* Kept mounted while the Apps view is showing so its tabs survive the
+              switch; the native pages are hidden through `pageVisible` instead. */}
+          <div className={cn("h-full min-h-0", view === "web" ? "contents" : "hidden")}>
             <WebView
+              pageVisible={view === "web"}
+              overlayOpen={bookmarkOpen || clearOpen}
               openRequest={openRequest}
               onOpenRequestHandled={onOpenRequestHandled}
               links={links}
@@ -190,9 +199,8 @@ export default function BrowserPage() {
               onRetryLinks={() => void refreshLinks()}
               onAddBookmark={onAddBookmark}
             />
-          ) : (
-            <AppsView />
-          )}
+          </div>
+          {view === "apps" && <AppsView />}
         </div>
       </div>
 
