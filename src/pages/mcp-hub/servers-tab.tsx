@@ -296,11 +296,16 @@ export function ServersTab({ onChanged }: { onChanged: () => void }) {
                       className="hover:bg-muted/40 focus-within:bg-muted/40 border-b last:border-b-0"
                     >
                       <td id={nameId} className="px-3 py-2 font-medium break-words">
-                        {server.name}
+                        <span className="flex flex-wrap items-center gap-2">
+                          {server.name}
+                          {server.builtin && (
+                            <Badge tone="blue">{t("app.sidebarManager.iconBuiltin")}</Badge>
+                          )}
+                        </span>
                       </td>
                       <td className="px-3 py-2">
                         <code className="bg-muted block max-w-[32rem] rounded px-1.5 py-0.5 font-mono text-xs break-all whitespace-pre-wrap">
-                          {server.command} {server.args.join(" ")}
+                          {server.command || "—"} {server.command ? server.args.join(" ") : ""}
                         </code>
                       </td>
                       <td className="px-3 py-2">
@@ -331,41 +336,44 @@ export function ServersTab({ onChanged }: { onChanged: () => void }) {
                         </span>
                         <Switch
                           checked={server.enabled}
+                          disabled={server.builtin}
                           onChange={(next) => void handleToggleEnabled(server, next)}
                           aria-labelledby={`${nameId} ${purposeId}`}
                         />
                       </td>
                       <td className="w-20 px-3 py-2">
-                        <div className="flex justify-end gap-1">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                onClick={() => openEdit(server)}
-                                aria-label={editLabel}
-                                className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
-                              >
-                                <Pencil className="size-3.5" aria-hidden />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>{editLabel}</TooltipContent>
-                          </Tooltip>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                onClick={() => setRemoving(server)}
-                                aria-label={removeLabel}
-                                className="focus-visible:outline-foreground ml-1 text-red-600 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-red-400 dark:hover:text-red-300"
-                              >
-                                <Trash2 className="size-3.5" aria-hidden />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>{removeLabel}</TooltipContent>
-                          </Tooltip>
-                        </div>
+                        {!server.builtin && (
+                          <div className="flex justify-end gap-1">
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  onClick={() => openEdit(server)}
+                                  aria-label={editLabel}
+                                  className="focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
+                                >
+                                  <Pencil className="size-3.5" aria-hidden />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{editLabel}</TooltipContent>
+                            </Tooltip>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  onClick={() => setRemoving(server)}
+                                  aria-label={removeLabel}
+                                  className="focus-visible:outline-foreground ml-1 text-red-600 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-red-400 dark:hover:text-red-300"
+                                >
+                                  <Trash2 className="size-3.5" aria-hidden />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{removeLabel}</TooltipContent>
+                            </Tooltip>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
