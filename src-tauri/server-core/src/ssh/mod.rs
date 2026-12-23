@@ -304,11 +304,11 @@ impl ConnectionManager {
                 ),
             };
             let bytes = data.to_vec();
-            let writer = tokio::time::timeout_at(deadline, write_half.lock())
-                .await
-                .map_err(|_| ServerError::connect_timeout())?;
             Ok(control
-                .guarded(epoch, ticket.is_none(), deadline, writer.data_bytes(bytes))
+                .guarded(epoch, ticket.is_none(), deadline, async {
+                    let writer = write_half.lock().await;
+                    writer.data_bytes(bytes).await
+                })
                 .await?)
         } else {
             if ticket.is_some() {

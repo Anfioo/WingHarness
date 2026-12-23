@@ -1,4 +1,4 @@
-use super::{capture::SessionCapture, send};
+use super::capture::SessionCapture;
 use crate::{
     events, AgentPendingApproval, AgentPolicy, AgentShellSession, ServerError, ServerResult,
 };
@@ -12,6 +12,11 @@ use tokio::{
     time::Instant,
 };
 
+type Emit = Box<
+    dyn Fn(&AgentShellSession, Option<events::AgentSessionAction>) -> ServerResult<()>
+        + Send
+        + Sync,
+>;
 type Sessions = Mutex<HashMap<String, Arc<Control>>>;
 #[derive(Default)]
 pub struct AgentRegistry {
@@ -29,7 +34,7 @@ pub(super) fn now() -> i64 {
 impl AgentRegistry {
     pub(super) fn create(
         &self,
-        app: Option<tauri::AppHandle>,
+        app: Option<Emit>,
         profile_id: String,
         agent: String,
         name: String,
@@ -59,7 +64,9 @@ impl AgentRegistry {
                 session,
                 closed: false,
                 ready: false,
+                window_bound: false,
                 epoch: 0,
+                last_takeover: 0,
                 pending: None,
                 capture: None,
                 manual: false,
@@ -82,7 +89,7 @@ impl AgentRegistry {
 }
 
 pub(crate) struct Control {
-    app: Option<tauri::AppHandle>,
+    app: Option<Emit>,
     registry: Weak<Sessions>,
     pub(super) inner: Mutex<Inner>,
     pub(super) changed: Notify,
@@ -96,7 +103,9 @@ pub(super) struct Inner {
     pub session: AgentShellSession,
     closed: bool,
     pub ready: bool,
+    pub window_bound: bool,
     pub epoch: u64,
+    pub last_takeover: u64,
     pending: Option<Pending>,
     pub capture: Option<(u64, SessionCapture)>,
     pub manual: bool,
@@ -143,21 +152,14 @@ impl Control {
         self.event(&s, events::AgentSessionAction::Opened)
     }
     fn event(&self, s: &Inner, action: events::AgentSessionAction) -> ServerResult<()> {
-        if let Some(app) = &self.app {
-            send(
-                app,
-                events::SERVER_AGENT_SESSION,
-                events::AgentSessionEvent {
-                    action,
-                    session: s.session.clone(),
-                },
-            )?;
+        if let Some(emit) = &self.app {
+            emit(&s.session, Some(action))?;
         }
         Ok(())
     }
     fn emit(&self, s: &Inner) -> ServerResult<()> {
-        if let Some(app) = &self.app {
-            send(app, events::SERVER_AGENT_STATE, s.session.clone())?;
+        if let Some(emit) = &self.app {
+            emit(&s.session, None)?;
         }
         Ok(())
     }
@@ -179,6 +181,8 @@ impl Control {
     pub(super) fn window_lost(&self) {
         let mut s = self.inner.lock().unwrap();
         s.ready = false;
+        s.session.takeover = false;
+        s.window_bound = false;
         s.epoch += 1;
         s.resolve(Err(ServerError::approval_denied()));
         self.changed.notify_waiters();
@@ -224,8 +228,11 @@ impl Control {
             .run_lock
             .try_lock()
             .map_err(|_| ServerError::session_busy())?;
-        let s = self.inner.lock().unwrap();
+        let mut s = self.inner.lock().unwrap();
         s.check(s.epoch, false)?;
+        // A late interrupt must not reach a subsequent command.
+        s.epoch += 1;
+        self.changed.notify_waiters();
         Ok(Run {
             control: self,
             _lock: lock,
@@ -248,6 +255,9 @@ impl Control {
             s.epoch += 1;
             if let Some(v) = takeover {
                 s.session.takeover = v;
+                if v {
+                    s.last_takeover = s.epoch;
+                }
             }
             if let Some(v) = policy {
                 s.session.policy = v;
@@ -319,7 +329,7 @@ impl Control {
     pub(super) fn interrupt(&self) -> ServerResult<u64> {
         let mut s = self.inner.lock().unwrap();
         s.check(s.epoch, false)?;
-        if s.capture.is_none() {
+        {
             s.epoch += 1;
             s.resolve(Err(ServerError::approval_denied()));
             self.changed.notify_waiters();

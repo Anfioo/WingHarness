@@ -1,5 +1,6 @@
 mod capture;
 mod policy;
+mod prefs;
 mod session;
 
 use crate::{
@@ -92,8 +93,19 @@ pub async fn shell_open(
         .and_then(|m| m.get(&profile_id))
         .copied()
         .unwrap_or(prefs.default_policy);
+    let app = state.app.clone();
     let control = state.agents.create(
-        Some(state.app.clone()),
+        Some(Box::new(move |session, action| match action {
+            Some(action) => send(
+                &app,
+                events::SERVER_AGENT_SESSION,
+                events::AgentSessionEvent {
+                    action,
+                    session: session.clone(),
+                },
+            ),
+            None => send(&app, events::SERVER_AGENT_STATE, session.clone()),
+        })),
         profile_id.clone(),
         agent.into(),
         name.into(),
@@ -106,18 +118,7 @@ pub async fn shell_open(
         .await?;
     let opened = ensure_server_window(&state.app, &profile_id)
         .and_then(|_| {
-            let window = state
-                .app
-                .get_webview_window(WINDOW)
-                .ok_or_else(unavailable)?;
-            let weak = std::sync::Arc::downgrade(&control);
-            window.on_window_event(move |event| {
-                if matches!(event, tauri::WindowEvent::Destroyed) {
-                    if let Some(c) = weak.upgrade() {
-                        c.window_lost();
-                    }
-                }
-            });
+            bind_window(state, &control)?;
             control.register()
         })
         .and_then(|_| control.snapshot());
@@ -125,6 +126,26 @@ pub async fn shell_open(
         let _ = state.connections.disconnect(&outcome.session_id).await;
     }
     opened
+}
+
+fn bind_window(state: &ServerState, control: &std::sync::Arc<Control>) -> ServerResult<()> {
+    if control.inner.lock().unwrap().window_bound {
+        return Ok(());
+    }
+    let window = state
+        .app
+        .get_webview_window(WINDOW)
+        .ok_or_else(unavailable)?;
+    control.inner.lock().unwrap().window_bound = true;
+    let weak = std::sync::Arc::downgrade(control);
+    window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Destroyed) {
+            if let Some(c) = weak.upgrade() {
+                c.window_lost();
+            }
+        }
+    });
+    Ok(())
 }
 
 async fn wait_ready(control: &Control, epoch: u64) -> ServerResult<()> {
@@ -154,6 +175,7 @@ pub async fn shell_run(
     let run = control.begin()?;
     let verdict = policy::evaluate(run.session.policy, &prefs_get(state).await?, &command)?;
     ensure_server_window(&state.app, &run.session.profile_id)?;
+    bind_window(state, &control)?;
     wait_ready(&control, run.epoch).await?;
     if verdict == policy::Verdict::NeedsApproval {
         let (deadline, reply) = control.request(run.epoch, command.clone(), APPROVAL)?;
@@ -209,24 +231,25 @@ async fn finish(
         let result = {
             let mut s = control.inner.lock().unwrap();
             s.check(s.epoch, s.session.takeover)?;
-            let taken_over = epoch != s.epoch;
+            let taken_over = s.last_takeover > epoch;
+            let cancelled = epoch != s.epoch;
             let code = s
                 .capture
                 .as_ref()
                 .ok_or_else(ServerError::not_connected)?
                 .1
                 .code;
-            if taken_over || code.is_some() || Instant::now() >= deadline {
-                Some((s.capture.take().unwrap().1, taken_over, code))
+            if cancelled || code.is_some() || Instant::now() >= deadline {
+                Some((s.capture.take().unwrap().1, taken_over, code, cancelled))
             } else {
                 None
             }
         };
-        if let Some((capture, taken_over, code)) = result {
+        if let Some((capture, taken_over, code, cancelled)) = result {
             return Ok(AgentRunResult {
                 output: capture.output(),
                 exit_code: if taken_over { None } else { code.flatten() },
-                timed_out: !taken_over && code.is_none(),
+                timed_out: !cancelled && code.is_none(),
                 taken_over,
                 duration_ms: start.elapsed().as_millis() as u64,
             });
@@ -286,11 +309,14 @@ pub fn shell_state(state: &ServerState, session_id: String) -> ServerResult<Agen
     state.agents.get(&session_id)?.snapshot()
 }
 pub async fn prefs_get(_state: &ServerState) -> ServerResult<AgentTerminalPrefs> {
-    Err(ServerError::not_implemented())
+    prefs::access(&crate::paths::agent_path()?, None)
 }
 pub async fn prefs_set(
     _state: &ServerState,
     _prefs: AgentTerminalPrefs,
 ) -> ServerResult<AgentTerminalPrefs> {
-    Err(ServerError::not_implemented())
+    prefs::access(&crate::paths::agent_path()?, Some(_prefs))
 }
+
+#[cfg(test)]
+mod tests;
