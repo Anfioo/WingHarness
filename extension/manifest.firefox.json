@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "permissions": [
@@ -32,6 +32,7 @@
   },
   "action": {
     "default_title": "WingHarness",
+    "default_popup": "src/popup.html",
     "default_icon": {
       "16": "icons/icon.svg",
       "32": "icons/icon.svg",
