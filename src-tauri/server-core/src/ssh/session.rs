@@ -1,6 +1,5 @@
-//! Shell channel actor: reads the channel, forwards output as `server:output`
-//! events, and bounds every write / disconnect so a dead peer cannot hang the
-//! UI thread.
+//! Forward interactive output to the manual shell listener or the private AI
+//! channel. Never fall back to public events if that channel is unavailable.
 
 use std::time::Duration;
 
@@ -36,9 +35,15 @@ pub(crate) fn spawn_reader(
         while let Some(message) = read_half.wait().await {
             match message {
                 russh::ChannelMsg::Data { data } | russh::ChannelMsg::ExtendedData { data, .. } => {
-                    emit_output(&app, &session_id, &data, agent.is_some());
+                    let output = events::OutputEvent {
+                        session_id: session_id.clone(),
+                        data: STANDARD.encode(&data),
+                    };
                     if let Some(a) = &agent {
+                        a.output(output);
                         a.append(&data);
+                    } else if let Some(app) = &app {
+                        events::emit(app, events::SERVER_OUTPUT, output);
                     }
                 }
                 russh::ChannelMsg::ExitStatus { exit_status } => {
@@ -61,14 +66,15 @@ pub(crate) fn spawn_reader(
             }
         }
 
-        if let Some(a) = agent {
-            a.close();
-        }
         if sessions
             .lock()
             .is_ok_and(|mut map| map.remove(&session_id).is_some())
         {
-            emit_exit(&app, &session_id, reason);
+            if let Some(a) = agent {
+                a.exit(reason);
+            } else {
+                emit_exit(&app, &session_id, reason);
+            }
         }
     })
 }
@@ -86,19 +92,4 @@ pub(crate) fn emit_exit(app: &Option<tauri::AppHandle>, session_id: &str, reason
             reason,
         },
     );
-}
-
-fn emit_output(app: &Option<tauri::AppHandle>, session_id: &str, data: &[u8], agent: bool) {
-    let Some(app) = app else {
-        return;
-    };
-    let payload = events::OutputEvent {
-        session_id: session_id.to_string(),
-        data: STANDARD.encode(data),
-    };
-    if agent {
-        let _ = crate::agent::send(app, events::SERVER_OUTPUT, payload);
-    } else {
-        events::emit(app, events::SERVER_OUTPUT, payload);
-    }
 }

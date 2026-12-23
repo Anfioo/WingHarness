@@ -4,12 +4,12 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { AlertTriangle, Loader2, RefreshCw, Server } from "lucide-react";
 import {
   serverAgentShellList,
+  serverAgentShellSubscribe,
   serverConnectionClose,
   serverProfilesList,
 } from "@/commands/services/servers";
 import type {
-  AgentSessionEvent,
-  AgentShellSession,
+  AgentTarget,
   ConnectionState,
   ServerProfile,
 } from "@/commands/services/servers/types";
@@ -27,6 +27,7 @@ import {
   type ServerOpenProfilePayload,
 } from "@/lib/servers/windows";
 import { cn } from "@/lib/utils";
+import { dispatchAgentMessage } from "@/hooks/use-server-agent-shells";
 import { ServerTab } from "./server-tab";
 
 const STATE_DOT: Record<ConnectionState, string> = {
@@ -61,7 +62,7 @@ export default function ServerWindow() {
     openIdsRef.current = openIds;
   }, [openIds]);
 
-  const [targets, setTargets] = useState<Record<string, { sessionId: string } | undefined>>({});
+  const [targets, setTargets] = useState<Record<string, AgentTarget | undefined>>({});
   const touched = useRef(new Set<string>());
   const loadVersion = useRef(0);
   const bootedRef = useRef(false);
@@ -83,14 +84,20 @@ export default function ServerWindow() {
     }
   }, []);
 
-  const openProfile = useCallback((profileId: string, sessionId?: string, restore = false) => {
-    if (!profileId || closingRef.current) return;
-    if (restore && touched.current.has(profileId)) return;
-    touched.current.add(profileId);
-    setTargets((prev) => ({ ...prev, [profileId]: sessionId ? { sessionId } : undefined }));
-    setOpenIds((prev) => (prev.includes(profileId) ? prev : [...prev, profileId]));
-    setActiveId((current) => (restore ? (current ?? profileId) : profileId));
-  }, []);
+  const openProfile = useCallback(
+    (profileId: string, sessionId?: string, restore = false, displayId?: string) => {
+      if (!profileId || closingRef.current) return;
+      if (restore && touched.current.has(profileId)) return;
+      touched.current.add(profileId);
+      setTargets((prev) => ({
+        ...prev,
+        [profileId]: sessionId ? { sessionId, displayId } : undefined,
+      }));
+      setOpenIds((prev) => (prev.includes(profileId) ? prev : [...prev, profileId]));
+      setActiveId((current) => (restore ? (current ?? profileId) : profileId));
+    },
+    []
+  );
 
   useEffect(() => {
     if (bootedRef.current) return;
@@ -125,27 +132,39 @@ export default function ServerWindow() {
     };
     const start = async () => {
       await Promise.all([
-        subscribe<AgentSessionEvent>("server:agent-session", ({ action, session }) => {
-          if (action === "opened") focus(session);
-          else if (action === "closed") {
-            closed.add(session.sessionId);
-            pending.delete(session.sessionId);
-            setTargets((prev) =>
-              prev[session.profileId]?.sessionId === session.sessionId
-                ? { ...prev, [session.profileId]: undefined }
-                : prev
-            );
+        serverAgentShellSubscribe((message) => {
+          if (disposed) return;
+          if (message.kind === "focus") {
+            const { profileId, sessionId, displayId } = message.payload;
+            if (!closed.has(sessionId)) openProfile(profileId, sessionId, false, displayId);
+            return;
+          }
+          dispatchAgentMessage(message);
+          if (message.kind === "session") {
+            const { action, session } = message.payload;
+            if (action === "opened") focus(session);
+            else {
+              closed.add(session.sessionId);
+              pending.delete(session.sessionId);
+              setTargets((prev) =>
+                prev[session.profileId]?.sessionId === session.sessionId
+                  ? { ...prev, [session.profileId]: undefined }
+                  : prev
+              );
+            }
+          } else if (message.kind === "state") {
+            const session = message.payload;
+            const request = session.pendingApproval?.requestId;
+            if (!request) pending.delete(session.sessionId);
+            else if (pending.get(session.sessionId) !== request) {
+              pending.set(session.sessionId, request);
+              focus(session);
+            }
           }
         }),
-        subscribe<AgentShellSession>("server:agent-state", (session) => {
-          const request = session.pendingApproval?.requestId;
-          if (!request) pending.delete(session.sessionId);
-          else if (pending.get(session.sessionId) !== request) {
-            pending.set(session.sessionId, request);
-            focus(session);
-          }
-        }),
-        subscribe(SERVER_OPEN_PROFILE_EVENT, focus),
+        subscribe<ServerOpenProfilePayload>(SERVER_OPEN_PROFILE_EVENT, ({ profileId }) =>
+          focus({ profileId })
+        ),
       ]);
       if (disposed) return;
       const sessions = await serverAgentShellList();

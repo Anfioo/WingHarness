@@ -299,5 +299,10 @@ export type AgentRunResult = {
   durationMs: number;
 };
 export type AgentSessionEvent = { action: "opened" | "closed"; session: AgentShellSession };
-export type ServerAgentSessionEventName = "server:agent-session";
-export type ServerAgentStateEvent = AgentShellSession;
+export type AgentTarget = { sessionId: string; displayId?: string };
+export type AgentTerminalMessage =
+  | { kind: "session"; payload: AgentSessionEvent }
+  | { kind: "state"; payload: AgentShellSession }
+  | { kind: "output"; payload: ServerOutputEvent }
+  | { kind: "exit"; payload: ServerExitEvent }
+  | { kind: "focus"; payload: Required<AgentTarget> & { profileId: string } };

@@ -354,6 +354,26 @@ pub fn server_transfer_list() -> ServerResult<Vec<TransferSnapshot>> {
     transfer::list()
 }
 
+/// Channel is bound by Tauri to the calling webview, never a client-supplied label.
+#[tauri::command]
+pub fn server_agent_shell_subscribe(
+    state: tauri::State<'_, ServerState>,
+    window: tauri::WebviewWindow,
+    channel: tauri::ipc::Channel<crate::agent::TerminalMessage>,
+) -> ServerResult<()> {
+    crate::agent::view::subscribe(&state, window, channel)
+}
+
+#[tauri::command]
+pub fn server_agent_shell_presented(
+    state: tauri::State<'_, ServerState>,
+    session_id: String,
+    display_id: String,
+    visible: bool,
+) -> ServerResult<()> {
+    crate::agent::view::presented(&state, session_id, display_id, visible)
+}
+
 #[tauri::command]
 pub async fn server_agent_shell_open(
     state: tauri::State<'_, ServerState>,

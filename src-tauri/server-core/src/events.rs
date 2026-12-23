@@ -69,10 +69,7 @@ where
     }
 }
 
-pub const SERVER_AGENT_SESSION: &str = "server:agent-session";
-/// Full `AgentShellSession` snapshot.
-pub const SERVER_AGENT_STATE: &str = "server:agent-state";
-
+/// Agent lifecycle is private to the server manager's IPC channel.
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AgentSessionAction {

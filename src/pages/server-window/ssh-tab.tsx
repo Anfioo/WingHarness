@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AgentOverlay } from "@/components/servers/agent-terminal/agent-overlay";
+import { confirmTerminalDisplay } from "@/lib/servers/terminal-display";
 import { useServerAgentShells } from "@/hooks/use-server-agent-shells";
 import { AlertTriangle, Loader2, Plus, RefreshCw } from "lucide-react";
 import {
   base64ToBytes,
   serverAgentShellClose,
+  serverAgentShellPresented,
   serverConnect,
   serverConnectionClose,
   serverDisconnect,
@@ -17,6 +19,7 @@ import {
   type ConnectOutcome,
   type ConnectionState,
   type AgentShellSession,
+  type AgentTarget,
 } from "@/commands/services/servers/types";
 import type { HostKeyRequest } from "@/components/servers/host-key-dialog";
 import {
@@ -115,7 +118,7 @@ export type SshTabProps = {
   active: boolean;
   prefs: TerminalPrefs;
   /** A fresh object for each request, even when refocusing the same session. */
-  agentTarget?: { sessionId: string };
+  agentTarget?: AgentTarget;
   onAgentFocus?: () => void;
   onStateChange?: (state: ConnectionState) => void;
   onError?: (error: unknown) => void;
@@ -469,7 +472,6 @@ export function SshTab({
   };
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
-  // A successful resize releases the first command, even when fit is a no-op.
   const visibleAgent =
     active && listening && activeTab?.kind === "agent" && activeTab.status === "ready"
       ? activeTab.id
@@ -480,7 +482,28 @@ export function SshTab({
     if (!pane) return;
     pane.fit();
     sendResize(visibleAgent, pane.term);
-  }, [visibleAgent, sendResize, agentTarget]);
+  }, [visibleAgent, sendResize]);
+
+  useLayoutEffect(() => {
+    if (!agentTarget?.displayId || visibleAgent !== `agent-${agentTarget.sessionId}`) return;
+    const { sessionId, displayId } = agentTarget;
+    return confirmTerminalDisplay(
+      () => {
+        const el = panesRef.current.get(visibleAgent)?.term.element;
+        return (
+          sessionByTabRef.current.get(visibleAgent) === sessionId &&
+          sessions.current.has(sessionId) &&
+          !!el?.isConnected &&
+          el.clientWidth > 0 &&
+          el.clientHeight > 0
+        );
+      },
+      (shown) =>
+        void serverAgentShellPresented(sessionId, displayId, shown).catch((failure) => {
+          if (shown) onErrorRef.current?.(failure);
+        })
+    );
+  }, [agentTarget, sessions, visibleAgent]);
   const [statusOpen, setStatusOpen] = useState(false);
   useEffect(() => {
     setStatusOpen(false);
