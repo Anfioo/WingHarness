@@ -1,62 +1,83 @@
 # Privacy Policy — WingHarness download capture
 
-_Last updated: 2026-11-11_
+_Last updated: 2026-12-23_
 
-The **WingHarness — download capture** browser extension does not collect,
-transmit, or sell your personal data. It has no analytics, no tracking, and no
-remote servers.
+The WingHarness browser extension sends downloads you select, or downloads you
+choose to capture automatically, to the WingHarness desktop app on your computer.
+**Automatic capture is off by default.** You can use the right-click menu to send
+an individual link without enabling automatic capture.
 
-## What the extension does with your data
+The extension has no analytics or advertising services. It does not send your
+browsing or download data to the developer, sell it, or use it for profiling,
+credit decisions or lending.
 
-The extension's only job is to hand a download from your browser to the
-**WingHarness desktop app running on your own computer**. To do that it uses your
-data as follows, and only for that purpose:
+## What the extension processes and why
 
-- **Cookies.** When you send a download to WingHarness, the extension reads the
-  cookies for that download's URL and forwards them to WingHarness so downloads
-  from sites you're signed in to work. Cookies are read only for the specific URL
-  being downloaded.
-- **Page URL / referer.** The address of the page a download came from is sent to
-  WingHarness as the referer, so servers that require it will serve the file.
-- **Download URL and filename.** The link being downloaded, and the name your
-  browser would have given it, are sent to WingHarness.
+- **Download activity.** The extension handles download events and your choices
+  in its menus and prompts. It can check the download size and status to decide
+  whether to hand off a download. After a successful handoff, it may cancel the
+  browser's copy and remove that entry from the browser's download list.
+- **Links and filenames.** The extension sends the download URL and, when
+  available, the suggested filename so the desktop app can request and name the
+  file. URLs may contain private identifiers or temporary access tokens.
+- **Source page and browser information.** When available, the extension sends
+  the referring page URL as `Referer`, along with the browser's `User-Agent`.
+  Some sites require these headers to serve a file. The extension does not read
+  your full browsing history or record unrelated clicks or keystrokes.
+- **Authentication information.** When handing off a download, the extension
+  requests cookies matching the download URL and sends any returned cookies to
+  the desktop app. This lets the app download files from sites where you are
+  signed in. Session cookies can grant access to your account. The extension
+  does not ask for your website passwords.
 
-All of this is sent **only** to WingHarness's local endpoint on your machine
-(`http://127.0.0.1`). None of it is sent to the developer, to any third party, or
-to any server on the internet.
+## Where the data goes
 
-## What the extension stores
+The extension sends download details to `http://127.0.0.1` on the configured
+port on your computer (default `47653`). It sends the WingHarness access token
+with connection tests and download submissions to authenticate these requests.
+Only pair the extension with a local WingHarness installation you trust.
 
-The extension saves its own settings in your browser's local extension storage:
-the port and access token it uses to reach the local WingHarness app, and your
-capture on/off preferences. This stays on your device and is never transmitted.
+**The download itself is not local-only.** Your browser may contact the source
+site to resolve a link. The desktop app then contacts the download server and
+may follow redirects to other hosts. It can use the supplied cookies, referring
+page and browser information in download requests. The sites that receive those
+requests process them under their own privacy policies.
 
-## Permissions
+## Storage, retention and your choices
 
-Each permission the extension requests is used solely to send downloads to your
-local WingHarness app:
+- **In the browser:** The extension saves the local port, access token, capture
+  preferences and minimum file size in browser-local extension storage. Change
+  these in the extension options. Remove the extension to clear its local settings.
+- **In the desktop app:** WingHarness stores the pairing token in
+  `moin/settings.json` and can retain download URLs, filenames and request
+  headers, including cookies, in `moin/downloads.db` under its data directory.
+  These records support retries and resuming downloads. Treat the directory and
+  its backups as sensitive. Do not share them with others.
+- **To stop handoffs:** Turn off automatic capture to keep only manual handoffs,
+  or disable the extension to stop both. You can also regenerate the token in
+  WingHarness under **Settings → Downloads → Browser integration** to revoke
+  the old pairing.
+- **To remove records:** Delete the relevant tasks in WingHarness. Removing the
+  extension or clearing browser history does not delete desktop download records,
+  downloaded files or existing backups. Manage those separately.
 
-- **downloads / contextMenus / notifications** — to catch downloads, offer a
-  right-click "Download with WingHarness", and show a short success/error message.
-- **cookies / host access** — to read the cookies and URL for the download being
-  sent, and to reach WingHarness on `127.0.0.1`.
-- **tabs** — to show the "start WingHarness" prompt and read the current page's URL
-  as the referer.
-- **storage** — to save the extension's own settings, described above.
-- **webRequest / webRequestBlocking** (Firefox build only) — to cancel a download
-  the server starts before the browser's save dialog and hand it to WingHarness.
+## Browser permissions
 
-## Remote code
+| Permission                                        | Purpose                                                                                                         |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `downloads`, `contextMenus`                       | Detect downloads, offer a right-click action and manage the browser download during handoff.                    |
+| `cookies`, host access                            | Support download links across websites, read matching cookies, display handoff prompts and reach the local app. |
+| `tabs`                                            | Identify the referring page and display a prompt when the app is unavailable.                                   |
+| `storage`                                         | Save pairing and capture settings locally.                                                                      |
+| `notifications`                                   | Show handoff status or errors.                                                                                  |
+| `webRequest`, `webRequestBlocking` (Firefox only) | Identify attachment responses and intercept eligible downloads before the browser's save dialog.                |
 
-The extension runs only the code bundled in its package. It does not download or
-execute any code from the internet.
+The extension runs code bundled with the package. It does not download and
+execute remote code.
 
-## Changes
+## Changes and contact
 
-If this policy changes, the updated version will be published in this repository
-with a new "last updated" date.
-
-## Contact
-
-Questions or concerns: open an issue at
-<https://github.com/Anfioo/WingHarness/issues>.
+Updates to this policy will appear in this repository with a new revision date.
+For questions, open a [WingHarness issue](https://github.com/Anfioo/WingHarness/issues).
+Issues are public. Do not include cookies, access tokens, private URLs, or your
+WingHarness data directory.
