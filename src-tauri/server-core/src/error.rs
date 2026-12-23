@@ -22,6 +22,12 @@ pub enum ServerErrorCode {
     ConflictRequiresChoice,
     /// The credential vault is locked or has not been set up yet.
     VaultLocked,
+    TakenOver,
+    PolicyDenied,
+    ApprovalDenied,
+    ApprovalTimeout,
+    SessionBusy,
+    InvalidInput,
     NotImplemented,
     Internal,
 }
@@ -59,6 +65,43 @@ impl ServerError {
             ServerErrorCode::NotImplemented,
             "This server command is not implemented yet.",
         )
+    }
+
+    pub fn taken_over() -> Self {
+        Self::new(
+            ServerErrorCode::TakenOver,
+            "The user has taken control of the terminal.",
+        )
+    }
+
+    pub fn policy_denied(reason: impl Into<String>) -> Self {
+        Self::new(
+            ServerErrorCode::PolicyDenied,
+            "The terminal policy denied the command.",
+        )
+        .with_detail(serde_json::json!({ "reason": reason.into() }))
+    }
+
+    pub fn approval_denied() -> Self {
+        Self::new(
+            ServerErrorCode::ApprovalDenied,
+            "The user denied the command.",
+        )
+    }
+
+    pub fn approval_timeout() -> Self {
+        Self::new(
+            ServerErrorCode::ApprovalTimeout,
+            "The approval request timed out.",
+        )
+    }
+
+    pub fn session_busy() -> Self {
+        Self::new(ServerErrorCode::SessionBusy, "The terminal is busy.")
+    }
+
+    pub fn invalid_input(message: impl Into<String>) -> Self {
+        Self::new(ServerErrorCode::InvalidInput, message)
     }
 
     pub fn internal(message: impl Into<String>) -> Self {

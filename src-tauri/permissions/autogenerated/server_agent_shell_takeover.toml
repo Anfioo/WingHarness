@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-server-agent-shell-takeover"
+description = "Enables the server_agent_shell_takeover command without any pre-configured scope."
+commands.allow = ["server_agent_shell_takeover"]
+
+[[permission]]
+identifier = "deny-server-agent-shell-takeover"
+description = "Denies the server_agent_shell_takeover command without any pre-configured scope."
+commands.deny = ["server_agent_shell_takeover"]

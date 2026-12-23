@@ -293,3 +293,56 @@ pub struct MetricsSample {
     pub processes: u32,
     pub threads: u32,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AgentPolicy {
+    Full,
+    Readonly,
+    Approval,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentTerminalPrefs {
+    pub default_policy: AgentPolicy,
+    /// Profile-specific defaults for new sessions only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_policies: Option<std::collections::BTreeMap<String, AgentPolicy>>,
+    pub whitelist: Vec<String>,
+    pub blacklist: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentPendingApproval {
+    pub request_id: String,
+    pub command: String,
+    pub requested_at: i64,
+    pub expires_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentShellSession {
+    pub session_id: String,
+    pub profile_id: String,
+    pub agent: String,
+    pub name: String,
+    pub title: String,
+    pub seq: u32,
+    pub policy: AgentPolicy,
+    pub takeover: bool,
+    pub pending_approval: Option<AgentPendingApproval>,
+    pub started_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentRunResult {
+    pub output: String,
+    pub exit_code: Option<i32>,
+    pub timed_out: bool,
+    pub taken_over: bool,
+    pub duration_ms: u64,
+}

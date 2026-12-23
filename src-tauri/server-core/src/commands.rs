@@ -1,4 +1,4 @@
-//! The 38 Tauri commands of the server manager.
+//! The Tauri commands of the server manager.
 //!
 //! Every function here is a thin forwarder: argument decoding, then straight to
 //! the matching module. Domain work lives in `ssh/`, `sftp/`, `local_fs`,
@@ -14,9 +14,10 @@ use base64::Engine as _;
 
 use crate::error::{ServerError, ServerResult};
 use crate::models::{
-    ConflictPolicy, ConnectOutcome, HostKeyRecord, MetricsSample, SecretKind, ServerPrefs,
-    ServerProfile, ServerProfileInput, ServerProfilesView, SessionInfo, SftpEntry,
-    TransferDirection, TransferSnapshot,
+    AgentPolicy, AgentRunResult, AgentShellSession, AgentTerminalPrefs, ConflictPolicy,
+    ConnectOutcome, HostKeyRecord, MetricsSample, SecretKind, ServerPrefs, ServerProfile,
+    ServerProfileInput, ServerProfilesView, SessionInfo, SftpEntry, TransferDirection,
+    TransferSnapshot,
 };
 use crate::ssh::ConnectionState;
 use crate::ServerState;
@@ -351,4 +352,113 @@ pub async fn server_transfer_cancel(transfer_id: String) -> ServerResult<()> {
 #[tauri::command]
 pub fn server_transfer_list() -> ServerResult<Vec<TransferSnapshot>> {
     transfer::list()
+}
+
+#[tauri::command]
+pub async fn server_agent_shell_open(
+    state: tauri::State<'_, ServerState>,
+    profile_id: String,
+    agent: String,
+    name: String,
+    cols: Option<u16>,
+    rows: Option<u16>,
+) -> ServerResult<AgentShellSession> {
+    if agent.trim().is_empty() {
+        return Err(ServerError::invalid_input(
+            "The agent name cannot be empty.",
+        ));
+    }
+    crate::agent::shell_open(
+        &state,
+        profile_id,
+        agent,
+        name,
+        cols.unwrap_or(120),
+        rows.unwrap_or(40),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn server_agent_shell_run(
+    state: tauri::State<'_, ServerState>,
+    session_id: String,
+    command: String,
+    timeout_ms: Option<u64>,
+) -> ServerResult<AgentRunResult> {
+    crate::agent::shell_run(&state, session_id, command, timeout_ms).await
+}
+
+#[tauri::command]
+pub async fn server_agent_shell_interrupt(
+    state: tauri::State<'_, ServerState>,
+    session_id: String,
+) -> ServerResult<AgentShellSession> {
+    crate::agent::shell_interrupt(&state, session_id).await
+}
+
+#[tauri::command]
+pub async fn server_agent_shell_close(
+    state: tauri::State<'_, ServerState>,
+    session_id: String,
+) -> ServerResult<()> {
+    crate::agent::shell_close(&state, session_id).await
+}
+
+#[tauri::command]
+pub async fn server_agent_shell_takeover(
+    state: tauri::State<'_, ServerState>,
+    session_id: String,
+    takeover: bool,
+) -> ServerResult<AgentShellSession> {
+    crate::agent::shell_takeover(&state, session_id, takeover).await
+}
+
+#[tauri::command]
+pub async fn server_agent_shell_set_policy(
+    state: tauri::State<'_, ServerState>,
+    session_id: String,
+    policy: AgentPolicy,
+) -> ServerResult<AgentShellSession> {
+    crate::agent::shell_set_policy(&state, session_id, policy).await
+}
+
+#[tauri::command]
+pub async fn server_agent_shell_approve(
+    state: tauri::State<'_, ServerState>,
+    session_id: String,
+    request_id: String,
+    allow: bool,
+) -> ServerResult<()> {
+    crate::agent::shell_approve(&state, session_id, request_id, allow).await
+}
+
+#[tauri::command]
+pub fn server_agent_shell_list(
+    state: tauri::State<'_, ServerState>,
+) -> ServerResult<Vec<AgentShellSession>> {
+    crate::agent::shell_list(&state)
+}
+
+#[tauri::command]
+pub fn server_agent_shell_state(
+    state: tauri::State<'_, ServerState>,
+    session_id: String,
+) -> ServerResult<AgentShellSession> {
+    crate::agent::shell_state(&state, session_id)
+}
+
+#[tauri::command]
+pub async fn server_agent_prefs_get(
+    state: tauri::State<'_, ServerState>,
+) -> ServerResult<AgentTerminalPrefs> {
+    crate::agent::prefs_get(&state).await
+}
+
+#[tauri::command]
+pub async fn server_agent_prefs_set(
+    state: tauri::State<'_, ServerState>,
+    prefs: AgentTerminalPrefs,
+) -> ServerResult<AgentTerminalPrefs> {
+    crate::agent::prefs_set(&state, prefs).await
 }
