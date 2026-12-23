@@ -356,6 +356,7 @@ impl Control {
         let mut write = std::pin::pin!(write);
         loop {
             let changed = self.changed.notified();
+            let replaced = self.view.changed.notified();
             let poll = std::future::poll_fn(|cx| {
                 let mut s = self.inner.lock().unwrap();
                 s.check(epoch, manual)?;
@@ -364,16 +365,20 @@ impl Control {
                 }
                 if manual {
                     s.manual = true;
-                } else if !s
-                    .display
-                    .as_ref()
-                    .is_some_and(|display| display.confirmed(epoch))
-                {
-                    return std::task::Poll::Ready(Err(super::unavailable()));
+                    return write.as_mut().poll(cx).map(Ok);
                 }
-                write.as_mut().poll(cx).map(Ok)
+                s.display
+                    .as_ref()
+                    .ok_or_else(super::unavailable)?
+                    .with_confirmation(&self.view, epoch, || write.as_mut().poll(cx).map(Ok))?
             });
-            tokio::select! {biased; result=poll=>return result,_=changed=>{},_=tokio::time::sleep_until(deadline)=>return Err(ServerError::connect_timeout())}
+            tokio::select! {
+                biased;
+                result = poll => return result,
+                _ = changed => {},
+                _ = replaced, if !manual => {},
+                _ = tokio::time::sleep_until(deadline) => return Err(ServerError::connect_timeout()),
+            }
         }
     }
 }

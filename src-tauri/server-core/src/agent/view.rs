@@ -3,7 +3,7 @@
 
 use super::{unavailable, Control};
 use crate::{events, AgentShellSession, ServerError, ServerResult};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use tauri::ipc::Channel;
 use tokio::sync::Notify;
 
@@ -26,20 +26,30 @@ pub enum TerminalMessage {
 
 #[derive(Default)]
 pub(super) struct TerminalView {
-    channel: Mutex<Option<Channel<TerminalMessage>>>,
-    connected: Notify,
+    channel: Mutex<Option<Arc<Channel<TerminalMessage>>>>,
+    pub(super) changed: Notify,
 }
 
 impl TerminalView {
-    pub(super) fn attach(&self, channel: Channel<TerminalMessage>) {
+    pub(super) fn attach(
+        &self,
+        channel: Channel<TerminalMessage>,
+    ) -> Weak<Channel<TerminalMessage>> {
+        let channel = Arc::new(channel);
+        let subscription = Arc::downgrade(&channel);
         *self.channel.lock().unwrap() = Some(channel);
-        self.connected.notify_waiters();
+        self.changed.notify_waiters();
+        subscription
     }
 
-    pub(super) fn detach(&self, id: u32) {
+    pub(super) fn detach(&self, subscription: &Weak<Channel<TerminalMessage>>) {
         let mut slot = self.channel.lock().unwrap();
-        if slot.as_ref().is_some_and(|channel| channel.id() == id) {
+        if slot
+            .as_ref()
+            .is_some_and(|channel| Arc::as_ptr(channel) == subscription.as_ptr())
+        {
             *slot = None;
+            self.changed.notify_waiters();
         }
     }
 
@@ -52,9 +62,9 @@ impl TerminalView {
         Ok(())
     }
 
-    async fn wait_channel(&self) -> Channel<TerminalMessage> {
+    async fn wait_channel(&self) -> Arc<Channel<TerminalMessage>> {
         loop {
-            let connected = self.connected.notified();
+            let connected = self.changed.notified();
             if let Some(channel) = self.channel.lock().unwrap().clone() {
                 return channel;
             }
@@ -73,16 +83,15 @@ pub(crate) fn subscribe(
         return Err(unavailable());
     }
     let view = &state.agents.view;
-    let id = channel.id();
+    let subscription = view.attach(channel);
     let weak = Arc::downgrade(view);
     window.on_window_event(move |event| {
         if matches!(event, tauri::WindowEvent::Destroyed) {
             if let Some(view) = weak.upgrade() {
-                view.detach(id);
+                view.detach(&subscription);
             }
         }
     });
-    view.attach(channel);
     Ok(())
 }
 
@@ -90,11 +99,36 @@ pub(super) struct Display {
     id: String,
     epoch: u64,
     shown: bool,
+    subscription: Weak<Channel<TerminalMessage>>,
 }
 
 impl Display {
-    pub(super) fn confirmed(&self, epoch: u64) -> bool {
-        self.epoch == epoch && self.shown
+    // Keep subscription replacement serialized with the SSH enqueue poll.
+    fn with_subscription<T>(
+        &self,
+        view: &TerminalView,
+        poll: impl FnOnce() -> T,
+    ) -> ServerResult<T> {
+        let slot = view.channel.lock().unwrap();
+        if !slot
+            .as_ref()
+            .is_some_and(|c| Arc::as_ptr(c) == self.subscription.as_ptr())
+        {
+            return Err(unavailable());
+        }
+        Ok(poll())
+    }
+
+    pub(super) fn with_confirmation<T>(
+        &self,
+        view: &TerminalView,
+        epoch: u64,
+        poll: impl FnOnce() -> T,
+    ) -> ServerResult<T> {
+        if self.epoch != epoch || !self.shown {
+            return Err(unavailable());
+        }
+        self.with_subscription(view, poll)
     }
 }
 
@@ -114,6 +148,7 @@ impl Control {
             id: id.clone(),
             epoch,
             shown: false,
+            subscription: Weak::new(),
         });
         self.changed.notify_waiters();
         Ok(Presentation {
@@ -146,6 +181,7 @@ impl Presentation<'_> {
         let mut sent = false;
         loop {
             let changed = control.changed.notified();
+            let replaced = control.view.changed.notified();
             {
                 let inner = control.inner.lock().unwrap();
                 inner.check(self.epoch, false)?;
@@ -154,17 +190,23 @@ impl Presentation<'_> {
                     .as_ref()
                     .filter(|d| d.id == self.id)
                     .ok_or_else(unavailable)?;
-                if sent && display.confirmed(self.epoch) {
+                if sent && display.with_subscription(&control.view, || display.shown)? {
                     return Ok(());
                 }
             }
             if sent {
-                changed.await;
+                tokio::select! { _ = changed => {}, _ = replaced => {} }
             } else {
                 tokio::select! {
                     _ = changed => continue,
                     channel = control.view.wait_channel() => {
-                        let session = control.snapshot()?;
+                        let session = {
+                            let mut inner = control.inner.lock().unwrap();
+                            inner.check(self.epoch, false)?;
+                            let display = inner.display.as_mut().filter(|d| d.id == self.id).ok_or_else(unavailable)?;
+                            display.subscription = Arc::downgrade(&channel);
+                            inner.session.clone()
+                        };
                         channel.send(TerminalMessage::Focus {
                             profile_id: session.profile_id,
                             session_id: session.session_id,
