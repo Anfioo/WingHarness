@@ -251,26 +251,34 @@ impl Control {
         if s.closed {
             return Err(ServerError::not_connected());
         }
-        if takeover.is_some_and(|v| v != s.session.takeover)
-            || policy.is_some_and(|v| v != s.session.policy)
-        {
-            s.epoch += 1;
-            if let Some(v) = takeover {
+        let mut changed = false;
+        if let Some(v) = takeover {
+            if v != s.session.takeover {
+                s.epoch += 1;
                 s.session.takeover = v;
                 if v {
                     s.last_takeover = s.epoch;
                 }
+                let user = s.session.takeover;
+                s.resolve(Err(if user {
+                    ServerError::taken_over()
+                } else {
+                    ServerError::approval_denied()
+                }));
+                self.changed.notify_waiters();
+                changed = true;
             }
-            if let Some(v) = policy {
+        }
+        // A policy change applies only to subsequent commands: the in-flight
+        // run (and any pending approval) keeps the policy it was evaluated
+        // under, so its epoch and capture stay valid.
+        if let Some(v) = policy {
+            if v != s.session.policy {
                 s.session.policy = v;
+                changed = true;
             }
-            let user = s.session.takeover;
-            s.resolve(Err(if user {
-                ServerError::taken_over()
-            } else {
-                ServerError::approval_denied()
-            }));
-            self.changed.notify_waiters();
+        }
+        if changed {
             self.emit(&s)?;
         }
         Ok(s.session.clone())
