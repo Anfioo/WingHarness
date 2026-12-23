@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, RefreshCw, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -49,19 +49,28 @@ function policyHint(t: ReturnType<typeof useAppTranslation>["t"], policy: AgentP
   return t(`servers.agent.overlay.policy${policy[0].toUpperCase()}${policy.slice(1)}Hint`);
 }
 
-function splitRules(value: string): string[] {
-  return value
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+function splitRules(value: string) {
+  const entries: string[] = [];
+  const lines: number[] = [];
+  value.split(/\r?\n/).forEach((raw, index) => {
+    const entry = raw.trim();
+    if (!entry) return;
+    // The backend indexes the submitted array before deduplication.
+    entries.push(entry);
+    lines.push(index + 1);
+  });
+  return { entries, lines };
 }
 
-function invalidPatternLine(error: unknown): number | null {
+function invalidPatternLine(error: unknown, whitelist: number[], blacklist: number[]) {
   if (!isServerError(error) || error.code !== "invalid-input") return null;
   const detail = error.detail;
-  if (!detail || typeof detail !== "object") return null;
-  const index = (detail as { index?: unknown }).index;
-  return typeof index === "number" && Number.isInteger(index) ? index + 1 : null;
+  const index = detail?.index;
+  if (typeof index !== "number" || !Number.isInteger(index)) return null;
+  // Regex errors omit the list name and always refer to the blacklist.
+  const lines =
+    detail?.field === "whitelist" || detail?.list === "whitelist" ? whitelist : blacklist;
+  return lines[index] ?? null;
 }
 
 export function AgentSettingsDialog({ open, onOpenChange }: AgentSettingsDialogProps) {
@@ -76,7 +85,12 @@ export function AgentSettingsDialog({ open, onOpenChange }: AgentSettingsDialogP
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const generation = useRef<symbol | null>(null);
   const load = async () => {
+    const request = Symbol();
+    generation.current = request;
+    setPrefs(null);
+    setSaveError(null);
     setLoading(true);
     setLoadError(null);
     try {
@@ -84,6 +98,7 @@ export function AgentSettingsDialog({ open, onOpenChange }: AgentSettingsDialogP
         serverAgentPrefsGet(),
         serverProfilesList(),
       ]);
+      if (request !== generation.current) return;
       setPrefs(loadedPrefs);
       setProfiles(loadedProfiles.profiles);
       setDefaultPolicy(loadedPrefs.defaultPolicy);
@@ -98,17 +113,21 @@ export function AgentSettingsDialog({ open, onOpenChange }: AgentSettingsDialogP
       setWhitelist(loadedPrefs.whitelist.join("\n"));
       setBlacklist(loadedPrefs.blacklist.join("\n"));
     } catch (error) {
-      setLoadError(errorText(error));
+      if (request === generation.current) setLoadError(errorText(error));
     } finally {
-      setLoading(false);
+      if (request === generation.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (open) void load();
+    else setPrefs(null);
+    return () => {
+      generation.current = null;
+    };
   }, [open]);
 
-  const canEdit = !loading && prefs !== null;
+  const canEdit = open && !loading && !saving && loadError === null && prefs !== null;
   const profileRows = useMemo(
     () =>
       profiles.map((profile) => ({ profile, policy: profilePolicies[profile.id] ?? "inherit" })),
@@ -116,7 +135,10 @@ export function AgentSettingsDialog({ open, onOpenChange }: AgentSettingsDialogP
   );
 
   const save = async () => {
-    if (!prefs || saving) return;
+    if (!canEdit) return;
+    const request = generation.current;
+    const allow = splitRules(whitelist);
+    const deny = splitRules(blacklist);
     setSaving(true);
     setSaveError(null);
     const nextPolicies = Object.fromEntries(
@@ -126,14 +148,16 @@ export function AgentSettingsDialog({ open, onOpenChange }: AgentSettingsDialogP
       const saved = await serverAgentPrefsSet({
         defaultPolicy,
         profilePolicies: nextPolicies,
-        whitelist: splitRules(whitelist),
-        blacklist: splitRules(blacklist),
+        whitelist: allow.entries,
+        blacklist: deny.entries,
       });
+      if (request !== generation.current) return;
       setPrefs(saved);
       toast.success(t("servers.agent.settings.saved"));
       onOpenChange(false);
     } catch (error) {
-      const line = invalidPatternLine(error);
+      if (request !== generation.current) return;
+      const line = invalidPatternLine(error, allow.lines, deny.lines);
       const message = line
         ? t("servers.agent.settings.invalidPattern", { line })
         : errorText(error);
@@ -302,7 +326,7 @@ export function AgentSettingsDialog({ open, onOpenChange }: AgentSettingsDialogP
           <Button variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>
             {t("servers.agent.settings.cancel")}
           </Button>
-          <Button disabled={!canEdit || saving} onClick={() => void save()}>
+          <Button disabled={!canEdit} onClick={() => void save()}>
             {saving && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
             {t("servers.agent.settings.save")}
           </Button>
