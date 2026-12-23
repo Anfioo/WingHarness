@@ -1,0 +1,146 @@
+/* Adapted from moin (MIT), https://github.com/exxvius/moin — see PRIVACY.md.
+ *
+ * Toolbar popup layout on top of theme.css, which carries the shared palette,
+ * typography, form fields and switches. The browser draws the popup window
+ * itself, so the rounded shadcn-style panel sits inset on the page background.
+ */
+
+@import url("theme.css");
+
+body {
+  width: 340px;
+  padding: 6px;
+  background: var(--background);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+/* ---- Header ------------------------------------------------------------ */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px 10px;
+}
+
+.logo {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--border) 80%, transparent);
+}
+
+.head h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.head .badge {
+  margin-left: auto;
+}
+
+/* ---- Connection status ------------------------------------------------- */
+
+.status-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+.status-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.status-card[data-state="ok"] .status-dot {
+  background: var(--success);
+}
+
+.status-card[data-state="ok"] .status-text {
+  color: var(--success);
+  font-weight: 500;
+}
+
+.status-card[data-state="bad"] .status-dot {
+  background: var(--destructive);
+}
+
+.status-card[data-state="bad"] .status-text {
+  color: var(--destructive);
+  font-weight: 500;
+}
+
+.save-error {
+  margin: 0 14px 12px;
+}
+
+/* ---- Sections ---------------------------------------------------------- */
+
+.section {
+  border-top: 1px solid var(--border);
+  padding: 12px 14px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.section .test-row {
+  margin-top: 10px;
+}
+
+.section .test-row .btn {
+  width: 100%;
+}
+
+.section .toggle-row {
+  padding: 8px 0;
+}
+
+.section .toggle-row:first-of-type {
+  padding-top: 0;
+}
+
+.section .toggle-row:last-of-type {
+  padding-bottom: 0;
+}
+
+/* ---- Footer ------------------------------------------------------------ */
+
+.foot {
+  border-top: 1px solid var(--border);
+  padding: 10px 14px 12px;
+}
+
+.foot .btn {
+  width: 100%;
+}

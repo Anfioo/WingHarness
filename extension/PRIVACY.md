@@ -47,7 +47,8 @@ requests process them under their own privacy policies.
 
 - **In the browser:** The extension saves the local port, access token, capture
   preferences and minimum file size in browser-local extension storage. Change
-  these in the extension options. Remove the extension to clear its local settings.
+  these in the extension's popup or options page. Remove the extension to clear
+  its local settings.
 - **In the desktop app:** WingHarness stores the pairing token in
   `moin/settings.json` and can retain download URLs, filenames and request
   headers, including cookies, in `moin/downloads.db` under its data directory.

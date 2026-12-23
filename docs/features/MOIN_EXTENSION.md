@@ -23,8 +23,8 @@ The extension hands off downloads only after the browser resolves the request:
    the final response URL.
 
 Every path can include the target URL's cookies, the referer and user-agent.
-Automatic capture is off by default; enable it in the extension options for
-ordinary link clicks. Chromium may show its save dialog before the extension
+Automatic capture is off by default; enable it in the extension popup or options
+page for ordinary link clicks. Chromium may show its save dialog before the extension
 receives the resolved download; disable **Ask where to save each file before
 downloading** to suppress it. `blob:`, `data:`, streaming-media and non-HTTP URLs
 stay in the browser because WingHarness cannot fetch them as plain HTTP resources.
@@ -51,10 +51,10 @@ Pairing is still required. The last authenticated request includes connection te
 2. Enable browser integration, note the port (default `47653`) and copy the
    access token. The app generates and stores this token; the extension never
    invents one.
-3. Open the extension options by clicking its toolbar icon. Paste the token and
+3. Click the extension's toolbar icon to open its popup. Paste the token and
    enter the same port.
-4. Click **Test connection**. A successful check reports the WingHarness
-   version.
+4. The popup checks the connection when it opens; **Test connection** checks
+   again on demand. **Open settings** opens the full options page.
 
 Changing the app's switch or port takes effect after an app restart. Regenerating
 the token takes effect immediately and invalidates the old one; copy the new
@@ -62,18 +62,20 @@ value into the extension options as well.
 
 ## Interface, language and About
 
-The options page reuses the desktop app's neutral palette, 10px radius and system
-font stack (`extension/src/theme.css` mirrors `src/index.css`). Its **About**
-card links to the WingHarness repository and the upstream moin repository, states
-both licenses (AGPL-3.0-only and MIT), and shows the two marks: the WingHarness
-logo and the original moin icon.
+The toolbar popup shows the connection status, quick pairing fields and the
+capture toggles; its **Open settings** button opens the options page, which
+reuses the desktop app's neutral palette, radius tokens and system font stack
+(`extension/src/theme.css` mirrors `src/index.css`). The options page's
+**About** card links to the WingHarness repository and the upstream moin
+repository, states both licenses (AGPL-3.0-only and MIT), and shows the two
+marks: the WingHarness logo and the original moin icon.
 
 Every extension surface follows the browser's own UI language through the
 standard `_locales/` mechanism: English is the default locale and Simplified
-Chinese (`zh_CN`) is bundled. The manifest name and description, the options
-page, the in-page prompt, the fallback prompt window, the context menu and the
-notifications all read the same message files. There is no separate language
-setting.
+Chinese (`zh_CN`) is bundled. The manifest name and description, the popup, the
+options page, the in-page prompt, the fallback prompt window, the context menu
+and the notifications all read the same message files. There is no separate
+language setting.
 
 Chromium does not accept SVG manifest icons, so `icons/icon.svg` ships with
 16/32/48/128 PNG renders; Firefox loads the SVG directly.
@@ -177,7 +179,8 @@ extension/
     content.js             Click interception and in-page app-start prompt
     background.js          Menus, capture paths, notifications and retry prompt
     prompt.html/.css/.js   Popup prompt for restricted pages
-    options.html/.css/.js  Pairing, capture preferences and About
+    popup.html/.css/.js    Toolbar popup: status, pairing and capture toggles
+    options.html/.css/.js  Full options page: pairing, capture preferences and About
 ```
 
 ## Credits

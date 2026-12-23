@@ -1,0 +1,155 @@
+// Adapted from moin (MIT), https://github.com/exxvius/moin — see PRIVACY.md.
+//
+// Toolbar popup: live connection status, quick pairing and the capture
+// switches. Settings save as they change, like the options page; the longer
+// explanations and the About card stay there.
+
+const portEl = document.getElementById("port");
+const tokenEl = document.getElementById("token");
+const enabledEl = document.getElementById("enabled");
+const autoEl = document.getElementById("autoCapture");
+const testEl = document.getElementById("test");
+const statusCardEl = document.getElementById("status-card");
+const statusEl = document.getElementById("status");
+const saveErrorEl = document.getElementById("saveError");
+const versionEl = document.getElementById("version");
+const openOptionsEl = document.getElementById("openOptions");
+
+document.documentElement.lang = B.i18n.getUILanguage();
+applyI18n(document);
+versionEl.textContent = `v${B.runtime.getManifest().version}`;
+
+let initialized = false;
+let testing = false;
+// Bumped on every input edit, so a slow connection check can never overwrite
+// the state of a value the user has already changed.
+let inputVersion = 0;
+
+function setState(key, state) {
+  statusEl.textContent = t(key);
+  statusCardEl.dataset.state = state;
+}
+
+function setSaveError(visible) {
+  saveErrorEl.textContent = visible ? t("statusSaveFailed") : "";
+  saveErrorEl.hidden = !visible;
+}
+
+async function save(patch) {
+  try {
+    await saveConfig(patch);
+    setSaveError(false);
+  } catch {
+    setSaveError(true);
+  }
+}
+
+function parsePort(raw) {
+  const text = String(raw ?? "").trim();
+  if (!/^\d+$/.test(text)) return null;
+  const n = Number(text);
+  return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : null;
+}
+
+function validatePort(showValidity = false) {
+  const ok = parsePort(portEl.value) !== null;
+  portEl.setCustomValidity(ok ? "" : t("portHint"));
+  if (ok) portEl.removeAttribute("aria-invalid");
+  else portEl.setAttribute("aria-invalid", "true");
+  if (!ok && showValidity) portEl.reportValidity();
+  return ok;
+}
+
+/** Probe WingHarness with the current port and token, unless the fields were just edited. */
+async function checkConnection() {
+  const token = tokenEl.value.trim();
+  if (!token) {
+    setState("popupNotPaired", "muted");
+    return;
+  }
+  const port = parsePort(portEl.value);
+  if (port === null) return;
+  const requestVersion = inputVersion;
+  testing = true;
+  testEl.disabled = true;
+  testEl.setAttribute("aria-busy", "true");
+  setState("statusTesting", "muted");
+  try {
+    const result = await verifyApp({ port, token });
+    if (requestVersion !== inputVersion) return;
+    if (result === "ok") setState("statusConnected", "ok");
+    else if (result === "bad-token") setState("statusBadToken", "bad");
+    else setState("statusUnreachable", "bad");
+  } finally {
+    testing = false;
+    testEl.disabled = false;
+    testEl.removeAttribute("aria-busy");
+  }
+}
+
+async function init() {
+  testEl.disabled = true;
+  try {
+    const cfg = await loadConfig();
+    portEl.value = String(cfg.port);
+    tokenEl.value = cfg.token;
+    enabledEl.checked = cfg.enabled;
+    autoEl.checked = cfg.autoCapture;
+  } catch {
+    setSaveError(true);
+  } finally {
+    validatePort(false);
+    initialized = true;
+    testEl.disabled = false;
+  }
+  await checkConnection();
+}
+
+portEl.addEventListener("input", () => {
+  inputVersion += 1;
+  setState("statusNotTested", "muted");
+  validatePort(false);
+  const port = parsePort(portEl.value);
+  if (initialized && port !== null) void save({ port });
+});
+
+tokenEl.addEventListener("input", () => {
+  inputVersion += 1;
+  const token = tokenEl.value.trim();
+  if (token) setState("statusNotTested", "muted");
+  else setState("popupNotPaired", "muted");
+  if (initialized) void save({ token });
+});
+
+enabledEl.addEventListener("change", () => {
+  if (initialized) void save({ enabled: enabledEl.checked });
+});
+
+autoEl.addEventListener("change", () => {
+  if (initialized) void save({ autoCapture: autoEl.checked });
+});
+
+testEl.addEventListener("click", async () => {
+  if (!initialized || testing) return;
+  if (!validatePort(true)) {
+    portEl.focus();
+    return;
+  }
+  const token = tokenEl.value.trim();
+  if (!token) {
+    setState("statusPasteToken", "bad");
+    tokenEl.focus();
+    return;
+  }
+  await checkConnection();
+});
+
+openOptionsEl.addEventListener("click", async () => {
+  try {
+    await B.runtime.openOptionsPage();
+  } finally {
+    window.close();
+  }
+});
+
+init();
