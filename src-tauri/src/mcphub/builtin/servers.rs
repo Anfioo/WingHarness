@@ -36,19 +36,34 @@ pub(super) fn default_enabled(name: &str) -> Option<bool> {
 }
 
 pub(super) fn defs() -> Vec<ToolDef> {
-    TOOLS.iter().map(|&Tool(name,kind,description,fields)|{
-        let mut properties=json!({});
-        let mut required=Vec::new();
-        for &field in fields {
-            properties[field]=match field {
-                "is_dir"=>json!({"type":"boolean"}),
-                "timeout_ms"=>json!({"type":"integer","minimum":0}),
-                _=>json!({"type":"string"}),
-            };
-            if !matches!(field,"agent"|"timeout_ms"){required.push(field);}
-        }
-        ToolDef{name:name.into(),description:description.into(),input_schema:json!({"type":"object","properties":properties,"required":required,"additionalProperties":false}),annotations:Some(json!({"readOnlyHint":kind==Read,"destructiveHint":kind!=Read}))}
-    }).collect()
+    TOOLS
+        .iter()
+        .map(|&Tool(name, kind, description, fields)| {
+            let mut properties = json!({});
+            let mut required = Vec::new();
+            for &field in fields {
+                properties[field] = match field {
+                    "is_dir" => json!({"type": "boolean"}),
+                    "timeout_ms" => json!({"type": "integer", "minimum": 0}),
+                    _ => json!({"type": "string"}),
+                };
+                if !matches!(field, "agent" | "timeout_ms") {
+                    required.push(field);
+                }
+            }
+            ToolDef {
+                name: name.into(),
+                description: description.into(),
+                input_schema: json!({
+                    "type": "object", "properties": properties,
+                    "required": required, "additionalProperties": false
+                }),
+                annotations: Some(json!({
+                    "readOnlyHint": kind == Read, "destructiveHint": kind != Read
+                })),
+            }
+        })
+        .collect()
 }
 
 fn message(error: ServerError) -> String {
@@ -93,6 +108,16 @@ fn validate(tool: &str, args: &Value, client: &Client) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn display_agent<'a>(args: &'a Value, client: &'a Client) -> &'a str {
+    args["agent"]
+        .as_str()
+        .into_iter()
+        .chain(client.name.as_deref())
+        .map(str::trim)
+        .find(|name| !name.is_empty())
+        .unwrap_or("mcp")
 }
 
 pub(super) async fn call(
@@ -141,13 +166,7 @@ pub(super) async fn call(
                 .map_err(message)?
         ),
         "shell_open" => {
-            let agent = args["agent"]
-                .as_str()
-                .into_iter()
-                .chain(client.name.as_deref())
-                .map(str::trim)
-                .find(|s| !s.is_empty())
-                .unwrap_or("mcp");
+            let agent = display_agent(&args, client);
             let session =
                 server_agent_shell_open(state, profile, agent.into(), text("name"), None, None)
                     .await
@@ -190,6 +209,15 @@ pub(super) async fn call(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn display_name_falls_back_without_granting_access() {
+        let mut client = Client::default();
+        assert_eq!(display_agent(&json!({}), &client), "mcp");
+        client.name = Some("client".into());
+        assert_eq!(display_agent(&json!({"agent":" "}), &client), "client");
+        assert_eq!(display_agent(&json!({"agent":" label "}), &client), "label");
+    }
+
     #[test]
     fn terminal_ownership_is_not_a_display_name() {
         let a = Client::default();

@@ -90,12 +90,13 @@ fn discover_cache_key(
     server_filter: Option<&str>,
     top_k: usize,
     offset: usize,
+    authorized: bool,
+    policy: &ToolPolicy,
 ) -> String {
     let mut words: Vec<&str> = query.split_whitespace().collect();
     words.sort_unstable();
     let normalized = words.join(" ").to_lowercase();
-    let server = server_filter.unwrap_or("");
-    serde_json::json!([normalized, server, top_k, offset]).to_string()
+    serde_json::json!([normalized, server_filter, top_k, offset, authorized, policy]).to_string()
 }
 
 /// Slice one page out of a list. Returns the page, the total number of items
@@ -607,7 +608,7 @@ impl ProxyServer {
                 None
             }
             _ => {
-                eprintln!("[McpHub][WARN] Unknown method: {}", req.method);
+                eprintln!("[McpHub][WARN] Unknown method");
                 Some(JsonRpcResponse::error(
                     req.id,
                     -32601,
@@ -814,12 +815,14 @@ impl ProxyServer {
 
         // Semantic cache check: normalized query + server_filter + top_k + offset → same results
         let policy = ToolPolicy::load();
-        let cache_key = serde_json::json!([
+        let cache_key = discover_cache_key(
+            query,
+            server_filter.as_deref(),
+            top_k,
+            offset,
             client.is_some(),
-            policy,
-            discover_cache_key(query, server_filter.as_deref(), top_k, offset)
-        ])
-        .to_string();
+            &policy,
+        );
         {
             let cache = self.discover_cache.lock().await;
             if let Some(cached) = cache.get(&cache_key) {
@@ -832,27 +835,22 @@ impl ProxyServer {
             enabled_server_names(&config, client.is_some())
         };
 
-        // If index is empty, wait up to 5s for the background preload to finish
+        // A local catalog must not suppress cold startup of external servers.
+        // Wait up to 5s for the background preload to finish
         // before falling back to the degraded response.
-        {
-            let waiting = all_server_names.iter().any(|n| !builtin::is_builtin(n))
-                && !server_filter.as_deref().is_some_and(builtin::is_builtin);
-            if waiting && self.search_engine.lock().await.external_count() == 0 {
-                for _ in 0..10 {
-                    tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
-                    if self.search_engine.lock().await.external_count() > 0 {
-                        break;
-                    }
+        let waiting = all_server_names.iter().any(|n| !builtin::is_builtin(n))
+            && !server_filter.as_deref().is_some_and(builtin::is_builtin);
+        if waiting && self.search_engine.lock().await.external_count() == 0 {
+            for _ in 0..10 {
+                tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
+                if self.search_engine.lock().await.external_count() > 0 {
+                    break;
                 }
             }
         }
 
         let engine = self.search_engine.lock().await;
-        if engine.external_count() > 0
-            || (client.is_some()
-                && (!all_server_names.iter().any(|n| !builtin::is_builtin(n))
-                    || server_filter.as_deref().is_some_and(builtin::is_builtin)))
-        {
+        if engine.external_count() > 0 || (client.is_some() && !waiting) {
             // Pull every match so offset paging is stable across pages, then
             // filter and slice the requested page out of it.
             let results = engine.search(query, usize::MAX);
@@ -916,14 +914,21 @@ impl ProxyServer {
             return JsonRpcResponse::success(id, response_value);
         }
 
+        let local_matches = if client.is_some() {
+            engine
+                .search(query, usize::MAX)
+                .into_iter()
+                .filter(|t| builtin::is_builtin(&t.server_name))
+                .map(|t| t.tool_def.clone())
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
         drop(engine);
 
         // If index still empty after waiting, try to fetch tools live from the
         // matching server(s) so the fallback is useful rather than generic.
-        let server_names: Vec<String> = {
-            let config = self.config.lock().await;
-            enabled_server_names(&config, client.is_some())
-        };
+        let server_names = all_server_names;
 
         // Determine which servers to probe: if server_filter is set, probe only that one;
         // otherwise probe all servers whose name matches the query text.
@@ -933,6 +938,8 @@ impl ProxyServer {
             .filter(|name| {
                 if let Some(ref filter) = server_filter {
                     name.to_lowercase() == *filter
+                } else if builtin::is_builtin(name) {
+                    !local_matches.is_empty()
                 } else {
                     query_lower.is_empty()
                         || name.to_lowercase().contains(&query_lower)
@@ -945,7 +952,7 @@ impl ProxyServer {
         let mut live_tools: Vec<serde_json::Value> = Vec::new();
         for server_name in &servers_to_probe {
             let fetch = if builtin::is_builtin(server_name) {
-                Some(builtin::tool_defs(server_name))
+                Some(local_matches.clone())
             } else {
                 tokio::time::timeout(
                     Duration::from_secs(2),
@@ -1484,6 +1491,26 @@ async fn config_and_cache_watcher(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn builtin_discovery_is_scoped_and_survives_rebuilds() {
+        let config = ProxyConfig::default();
+        assert!(!enabled_server_names(&config, false)
+            .iter()
+            .any(|n| builtin::is_builtin(n)));
+        assert!(enabled_server_names(&config, true)
+            .iter()
+            .any(|n| builtin::is_builtin(n)));
+        let mut engine = SearchEngine::new();
+        for _ in 0..2 {
+            build_catalog(&mut engine, HashMap::new());
+            assert_eq!(engine.external_count(), 0);
+            assert_eq!(engine.tool_count(), 16);
+        }
+        let policy = ToolPolicy::default();
+        let key = |allowed| discover_cache_key("", None, 10, 0, allowed, &policy);
+        assert_ne!(key(true), key(false));
+    }
 
     #[test]
     fn test_paginate_walks_all_pages() {

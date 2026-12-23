@@ -105,15 +105,34 @@ pub fn any_tokens_configured() -> bool {
         .unwrap_or(false)
 }
 
+/// Bind a session to a credential, never to a user-provided display name.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Principal {
+    pub fingerprint: [u8; 32],
+    pub servers: bool,
+}
+
+impl Principal {
+    fn new(token: &str, entry: &TokenEntry) -> Self {
+        use sha2::{Digest, Sha256};
+        Self {
+            fingerprint: Sha256::digest(token.as_bytes()).into(),
+            servers: entry.allowed_servers.as_ref().map_or(true, |names| {
+                names.iter().any(|n| super::builtin::is_builtin(n))
+            }),
+        }
+    }
+}
+
 /// Validate an HTTP `Authorization` header value. Accepts both
 /// `Bearer <token>` and a bare `<token>`. Returns the matching entry.
-pub fn validate_authorization(header: &str) -> Option<TokenEntry> {
+pub fn validate_authorization(header: &str) -> Option<Principal> {
     let token = header
         .strip_prefix("Bearer ")
         .or_else(|| header.strip_prefix("bearer "))
         .unwrap_or(header)
         .trim();
-    validate_token(token)
+    validate_token(token).map(|entry| Principal::new(token, &entry))
 }
 
 /// Validate a `Bearer` token. Checks the named-token store first, then falls
@@ -172,4 +191,22 @@ pub fn get_legacy_token() -> String {
     }
 
     token
+}
+
+#[test]
+fn token_scope_is_checked_independently_of_name() {
+    let mut entry = TokenEntry {
+        name: "client".into(),
+        created_at: 0,
+        allowed_servers: None,
+    };
+    let a = Principal::new("mock-a", &entry);
+    assert!(a.servers);
+    assert_ne!(a.fingerprint, Principal::new("mock-b", &entry).fingerprint);
+    for scope in [vec![], vec!["other".into()]] {
+        entry.allowed_servers = Some(scope);
+        assert!(!Principal::new("mock-a", &entry).servers);
+    }
+    entry.allowed_servers = Some(vec!["servers".into()]);
+    assert!(Principal::new("mock-a", &entry).servers);
 }
