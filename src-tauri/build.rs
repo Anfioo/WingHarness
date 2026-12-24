@@ -604,6 +604,7 @@ const COMMANDS: &[&str] = &[
     "remote_push_tag",
     "remote_remove",
     "repo_clone",
+    "repo_detect_icons",
     "repo_files",
     "repo_ignored_paths",
     "repo_info",

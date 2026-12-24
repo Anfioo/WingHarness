@@ -49,6 +49,16 @@ pub struct RecentRepository {
     pub ai_instructions: String,
 }
 
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectIcon {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub src: String,
+    pub source: String,
+    pub label: String,
+}
+
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ScannedRepository {

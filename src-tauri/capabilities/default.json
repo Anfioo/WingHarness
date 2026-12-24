@@ -650,6 +650,7 @@
     "allow-remote-push-tag",
     "allow-remote-remove",
     "allow-repo-clone",
+    "allow-repo-detect-icons",
     "allow-repo-files",
     "allow-repo-ignored-paths",
     "allow-repo-info",

@@ -17,6 +17,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { ProjectIconMark } from "@/components/git/project-icon";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useRepo } from "@/features/git/repository-store";
+import { useProjectIcons } from "@/features/git/project-icons";
 import { activateTab } from "@/features/git/repository/tabs";
 import { basename, shortenHome, timeAgo } from "@/features/git/utils";
 import {
@@ -39,7 +41,7 @@ import {
   repoInit,
   repositoriesScan,
 } from "@/commands";
-import type { RecentRepository, RepositoryScan } from "@/lib/git-core";
+import type { ProjectIcon, RecentRepository, RepositoryScan } from "@/lib/git-core";
 import { gitRepoWindowLabel, openGitRepoWindowLabels } from "@/lib/git-windows";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +56,8 @@ import { cn } from "@/lib/utils";
 export function WelcomeView() {
   const { t } = useTranslation("translation", { keyPrefix: "gitRepo.welcome" });
   const recents = useRepo((state) => state.recents);
+  const iconPaths = useMemo(() => recents.map((repo) => repo.path), [recents]);
+  const icons = useProjectIcons(iconPaths);
 
   const [query, setQuery] = useState("");
   const [missing, setMissing] = useState<Set<string>>(new Set());
@@ -505,6 +509,7 @@ export function WelcomeView() {
                 <RecentRow
                   key={repo.path}
                   repo={repo}
+                  icon={icons.get(repo.path)}
                   isOpen={openLabels.has(gitRepoWindowLabel(repo.path))}
                   isMissing={missing.has(repo.path)}
                   labels={{
@@ -544,6 +549,7 @@ interface RecentRowLabels {
 
 interface RecentRowProps {
   repo: RecentRepository;
+  icon?: ProjectIcon;
   isOpen: boolean;
   isMissing: boolean;
   labels: RecentRowLabels;
@@ -555,6 +561,7 @@ interface RecentRowProps {
 
 function RecentRow({
   repo,
+  icon,
   isOpen,
   isMissing,
   labels,
@@ -578,14 +585,13 @@ function RecentRow({
         aria-describedby={isMissing ? missingId : undefined}
         className="focus-visible:outline-primary flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-default"
       >
-        <span
-          className={cn(
-            "flex size-8 shrink-0 items-center justify-center rounded-md",
-            isMissing ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"
-          )}
-        >
-          <FolderGit2 className="size-4" />
-        </span>
+        <ProjectIconMark
+          name={repo.name}
+          icon={icon}
+          missing={isMissing}
+          className="size-8"
+          textClassName="text-xs"
+        />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span

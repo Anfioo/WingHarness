@@ -6,7 +6,6 @@ import {
   ChevronsLeftRight,
   ChevronsRightLeft,
   Copy,
-  FolderGit2,
   FolderOpen,
   FolderTree,
   Keyboard,
@@ -16,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ProjectIconMark } from "@/components/git/project-icon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +34,7 @@ import {
   type RepoGroupDropPosition,
 } from "@/lib/git-core";
 import { pathsExist } from "@/commands";
+import { useProjectIcons } from "@/features/git/project-icons";
 import { useRepo } from "@/features/git/repository-store";
 import { useGitSettings } from "@/features/git/settings";
 import { isMac, modKey } from "@/features/git/utils";
@@ -57,6 +58,18 @@ const chipZone = (group: RepoGroup) => `group:${group.id}`;
 type PendingFocus =
   | { kind: "closed"; path: string; index: number; wasActive: boolean }
   | { kind: "target"; path: string; removed: string[] };
+
+function RepoTabIcon({ path, name }: { path: string; name: string }) {
+  const icons = useProjectIcons([path]);
+  return (
+    <ProjectIconMark
+      name={name}
+      icon={icons.get(path)}
+      className="size-4"
+      textClassName="text-[8px]"
+    />
+  );
+}
 
 export function RepoTabs() {
   const { t } = useAppTranslation();
@@ -656,10 +669,11 @@ export function RepoTabs() {
                     const active = path === repo?.path;
                     return (
                       <DropdownMenuItem key={path} onClick={() => activate(path)}>
-                        {active ? <Check className="text-primary" /> : <FolderGit2 />}
+                        <RepoTabIcon path={path} name={label(path)} />
                         <span className={cn("min-w-0 flex-1 truncate", active && "text-primary")}>
                           {label(path)}
                         </span>
+                        {active ? <Check className="text-primary" /> : null}
                       </DropdownMenuItem>
                     );
                   })}

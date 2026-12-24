@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { open as pickDirectory } from "@tauri-apps/plugin-dialog";
 import {
   Archive,
@@ -25,6 +25,7 @@ import {
 import { toast } from "sonner";
 import { rebaseAbort, rebaseContinue, stateCleanup, stashPop } from "@/commands";
 import { confirmDialog } from "@/components/confirm";
+import { ProjectIconMark } from "@/components/git/project-icon";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -42,6 +43,7 @@ import { Hint, Kbd } from "@/features/git/diff/diff-ui";
 import { useUndo } from "@/features/git/history/undoStore";
 import { applyProfileToRepo, useIdentity } from "@/features/git/identity";
 import { RemoteActions } from "@/features/git/remote";
+import { useProjectIcons } from "@/features/git/project-icons";
 import { abortMergeFlow } from "@/features/git/repository/merge";
 import { activateTab, goToRepoHome } from "@/features/git/repository/tabs";
 import { useRepo } from "@/features/git/repository-store";
@@ -62,6 +64,12 @@ function RepoSwitcher() {
   const setRepoSwitcherOpen = useUi((state) => state.setRepoSwitcherOpen);
   const openDialog = useUi((state) => state.openDialog);
   const profiles = useIdentity((state) => state.profiles);
+  const repoPath = repo?.path ?? null;
+  const iconPaths = useMemo(
+    () => [...(repoPath ? [repoPath] : []), ...recents.slice(0, 6).map((recent) => recent.path)],
+    [repoPath, recents]
+  );
+  const icons = useProjectIcons(iconPaths);
 
   const assigned = profiles.find((profile) => profile.id === profileId) ?? null;
 
@@ -97,7 +105,16 @@ function RepoSwitcher() {
           aria-label={t("gitRepo.shell.toolbar.switchRepository")}
           className="hover:bg-accent focus-visible:outline-foreground mx-1 flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
         >
-          <FolderGit2 className="text-foreground size-4 shrink-0" />
+          {repo ? (
+            <ProjectIconMark
+              name={repo.name}
+              icon={icons.get(repo.path)}
+              className="size-4"
+              textClassName="text-[8px]"
+            />
+          ) : (
+            <FolderGit2 className="text-foreground size-4 shrink-0" />
+          )}
           <span className="min-w-0">
             <span className="block truncate text-sm leading-4 font-medium">
               {repo?.name ?? t("gitRepo.shell.statusBar.noRepository")}
@@ -127,13 +144,19 @@ function RepoSwitcher() {
         ) : null}
         {recents.slice(0, 6).map((recent) => (
           <DropdownMenuItem key={recent.path} onSelect={() => switchTo(recent.path)}>
-            {recent.path === repo?.path ? <Check className="text-primary" /> : <FolderGit2 />}
+            <ProjectIconMark
+              name={recent.name}
+              icon={icons.get(recent.path)}
+              className="size-4"
+              textClassName="text-[8px]"
+            />
             <span className="flex min-w-0 flex-col">
               <span className="truncate">{recent.name}</span>
               <span className="text-muted-foreground truncate font-mono text-[10px]">
                 {shortenHome(recent.path)}
               </span>
             </span>
+            {recent.path === repo?.path ? <Check className="text-primary ml-auto" /> : null}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />

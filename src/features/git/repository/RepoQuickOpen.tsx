@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
-import { AlertTriangle, FolderGit2 } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { pathsExist, type RecentRepository } from "@/commands";
+import { ProjectIconMark } from "@/components/git/project-icon";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useUi } from "@/features/git/ui-store";
+import { useProjectIcons } from "@/features/git/project-icons";
 import { useRepo } from "@/features/git/repository-store";
 import { shortenHome } from "@/features/git/utils";
 import { activateTab } from "./tabs";
@@ -42,6 +44,8 @@ export function RepoQuickOpen() {
   const [missing, setMissing] = useState<Set<string>>(new Set());
 
   const results = useMemo(() => ranked(recents, search), [recents, search]);
+  const iconPaths = useMemo(() => results.map((repo) => repo.path), [results]);
+  const icons = useProjectIcons(iconPaths);
 
   useEffect(() => {
     if (!open) return;
@@ -112,13 +116,18 @@ export function RepoQuickOpen() {
               onSelect={() => choose(repo.path)}
               className="data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground flex cursor-default items-center gap-3 rounded-md px-3 py-2 text-sm"
             >
-              <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
-                {gone ? (
+              {gone ? (
+                <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
                   <AlertTriangle className="size-4 text-red-600 dark:text-red-400" />
-                ) : (
-                  <FolderGit2 className="size-4" />
-                )}
-              </span>
+                </span>
+              ) : (
+                <ProjectIconMark
+                  name={repo.name}
+                  icon={icons.get(repo.path)}
+                  className="size-8"
+                  textClassName="text-xs"
+                />
+              )}
               <span className="min-w-0 flex-1">
                 <span
                   className={

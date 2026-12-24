@@ -1,8 +1,10 @@
+use std::collections::HashMap;
+
 use tauri::{AppHandle, Emitter, State};
 
 use crate::types::*;
 use crate::{
-    branch, commit, conflict, diff, files, history, misc, remote, repo, scan, stage, store,
+    branch, commit, conflict, diff, files, history, icon, misc, remote, repo, scan, stage, store,
     worktree,
 };
 use crate::error::{AppError, AppResult};
@@ -122,6 +124,22 @@ pub fn recent_repositories() -> AppResult<Vec<RecentRepository>> {
 #[tauri::command]
 pub fn recent_add_many(paths: Vec<String>) -> AppResult<Vec<RecentRepository>> {
     crate::state::recent_add_many(&paths)
+}
+
+/// Detects project icons for the given repository roots. Only roots with a
+/// detected icon appear in the answer; callers fall back to a monogram.
+#[tauri::command]
+pub async fn repo_detect_icons(paths: Vec<String>) -> AppResult<HashMap<String, ProjectIcon>> {
+    blocking(move || {
+        let mut icons = HashMap::new();
+        for path in paths {
+            if let Some(icon) = icon::detect(&path) {
+                icons.insert(path, icon);
+            }
+        }
+        Ok(icons)
+    })
+    .await
 }
 
 #[tauri::command]

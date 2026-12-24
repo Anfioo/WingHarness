@@ -448,6 +448,7 @@ macro_rules! all_commands {
             git_core::commands::repo_ignored_paths,
             git_core::commands::state_cleanup,
             git_core::commands::repo_clone,
+            git_core::commands::repo_detect_icons,
             git_core::commands::recent_repositories,
             git_core::commands::recent_remove,
             git_core::commands::recent_add_many,

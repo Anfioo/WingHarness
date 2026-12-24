@@ -50,6 +50,14 @@ export interface RepositoryScan {
   truncated: boolean;
 }
 
+/** An automatically detected project icon (see `git-core/src/icon.rs`). */
+export interface ProjectIcon {
+  type: "image";
+  src: string;
+  source: "file" | "favicon" | "github";
+  label: string;
+}
+
 export interface Signature {
   name: string;
   email: string;

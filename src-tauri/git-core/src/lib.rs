@@ -24,6 +24,7 @@ pub mod fonts;
 pub mod forge;
 pub mod history;
 pub mod http;
+pub mod icon;
 pub mod misc;
 pub mod proc;
 pub mod remote;
@@ -63,6 +64,7 @@ pub mod test_api {
         stash_create, stash_files, stash_list, stash_pop, stash_restore_files, tag_create,
         tag_delete, tag_list,
     };
+    pub use crate::icon::detect as project_icon;
     pub use crate::remote::{
         add as remote_add, checkout_remote_ref, fetch, list as remote_list, pull, push,
     };

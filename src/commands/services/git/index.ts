@@ -17,6 +17,7 @@ import type {
   HistoryQuery,
   HistorySearch,
   HistorySearchQuery,
+  ProjectIcon,
   RebaseTodoEntry,
   RecentRepository,
   RemoteInfo,
@@ -132,6 +133,13 @@ export function recentSetAiInstructions(
 export function repositoriesScan(root: string): Promise<RepositoryScan> {
   return invokeCommand<{ root: string }, RepositoryScan>("repositories_scan", {
     root,
+  });
+}
+
+/** Detects project icons; repositories with no match are absent from the answer. */
+export function repoDetectIcons(paths: string[]): Promise<Record<string, ProjectIcon>> {
+  return invokeCommand<{ paths: string[] }, Record<string, ProjectIcon>>("repo_detect_icons", {
+    paths,
   });
 }
 

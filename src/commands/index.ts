@@ -581,6 +581,7 @@ export {
   remotePushTag,
   remoteRemove,
   repoClone,
+  repoDetectIcons,
   repoFiles,
   repoIgnoredPaths,
   repoInfo,

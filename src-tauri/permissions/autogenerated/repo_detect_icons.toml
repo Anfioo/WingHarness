@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-repo-detect-icons"
+description = "Enables the repo_detect_icons command without any pre-configured scope."
+commands.allow = ["repo_detect_icons"]
+
+[[permission]]
+identifier = "deny-repo-detect-icons"
+description = "Denies the repo_detect_icons command without any pre-configured scope."
+commands.deny = ["repo_detect_icons"]
