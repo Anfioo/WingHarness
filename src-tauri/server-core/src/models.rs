@@ -346,3 +346,111 @@ pub struct AgentRunResult {
     pub taken_over: bool,
     pub duration_ms: u64,
 }
+
+/// Result of `server_sftp_read_text`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SftpTextFile {
+    pub content: String,
+    /// Seconds since the Unix epoch, when the server reports it.
+    pub modified_at: Option<i64>,
+    pub size: u64,
+}
+
+/// One line of a before/after diff, matching git-core's `DiffLine` wire shape.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffLine {
+    /// `context`, `addition` or `deletion`.
+    pub kind: String,
+    pub old_line_no: Option<u32>,
+    pub new_line_no: Option<u32>,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffHunk {
+    pub header: String,
+    pub old_start: u32,
+    pub old_lines: u32,
+    pub new_start: u32,
+    pub new_lines: u32,
+    pub lines: Vec<DiffLine>,
+}
+
+/// A before/after text diff, matching git-core's `FileDiff` wire shape so the
+/// Git page's viewer can render an AI file change directly.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDiff {
+    pub path: String,
+    pub old_path: Option<String>,
+    /// `new`, `modified`, `deleted` or `renamed`.
+    pub status: String,
+    pub hunks: Vec<DiffHunk>,
+    pub is_binary: bool,
+    pub is_image: bool,
+    pub old_image: Option<String>,
+    pub new_image: Option<String>,
+    pub additions: u32,
+    pub deletions: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SftpChangeKind {
+    Write,
+    Edit,
+    Delete,
+    Rename,
+    Mkdir,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FileChangeStatus {
+    New,
+    Modified,
+    Deleted,
+    Renamed,
+}
+
+impl FileChangeStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::New => "new",
+            Self::Modified => "modified",
+            Self::Deleted => "deleted",
+            Self::Renamed => "renamed",
+        }
+    }
+}
+
+/// A proposed remote file change waiting for the user's decision.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SftpChange {
+    pub request_id: String,
+    pub profile_id: String,
+    /// Target path; for a rename this is the destination.
+    pub path: String,
+    /// Source path for a rename.
+    pub old_path: Option<String>,
+    pub kind: SftpChangeKind,
+    pub status: FileChangeStatus,
+    /// Before/after text diff; `None` for renames, folders and mkdir.
+    pub diff: Option<FileDiff>,
+    pub requested_at: i64,
+    pub expires_at: i64,
+}
+
+/// What an AI file edit reports back after it is applied.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SftpChangeOutcome {
+    pub path: String,
+    pub status: FileChangeStatus,
+    pub additions: u32,
+    pub deletions: u32,
+}

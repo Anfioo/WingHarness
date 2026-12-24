@@ -23,6 +23,7 @@ import {
   serverSftpMkdir,
   serverSftpReadText,
   serverSftpRename,
+  serverSftpWriteText,
   serverTransferCancel,
   serverTransferList,
   serverTransferPause,
@@ -90,6 +91,8 @@ type PreviewState = {
   open: boolean;
   path: string;
   content: string | null;
+  modifiedAt: number | null;
+  size: number | null;
   loading: boolean;
   error: string | null;
 };
@@ -98,6 +101,8 @@ const CLOSED_PREVIEW: PreviewState = {
   open: false,
   path: "",
   content: null,
+  modifiedAt: null,
+  size: null,
   loading: false,
   error: null,
 };
@@ -578,17 +583,66 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
 
       const token = previewTokenRef.current + 1;
       previewTokenRef.current = token;
-      setPreview({ open: true, path: entry.path, content: null, loading: true, error: null });
+      setPreview({
+        open: true,
+        path: entry.path,
+        content: null,
+        modifiedAt: null,
+        size: null,
+        loading: true,
+        error: null,
+      });
       try {
-        const content = await serverSftpReadText(profileId, entry.path);
+        const file = await serverSftpReadText(profileId, entry.path);
         if (previewTokenRef.current !== token) return;
-        setPreview((previous) => ({ ...previous, content, loading: false }));
+        setPreview((previous) => ({
+          ...previous,
+          content: file.content,
+          modifiedAt: file.modifiedAt,
+          size: file.size,
+          loading: false,
+        }));
       } catch (error) {
         if (previewTokenRef.current !== token) return;
         setPreview((previous) => ({ ...previous, loading: false, error: describeError(error) }));
       }
     },
     [describeError, profileId, t]
+  );
+
+  const reloadPreview = useCallback(async () => {
+    const target = preview.path;
+    if (!target) return;
+    const token = previewTokenRef.current + 1;
+    previewTokenRef.current = token;
+    const file = await serverSftpReadText(profileId, target);
+    if (previewTokenRef.current !== token) return;
+    setPreview((previous) => ({
+      ...previous,
+      content: file.content,
+      modifiedAt: file.modifiedAt,
+      size: file.size,
+      error: null,
+      loading: false,
+    }));
+  }, [preview.path, profileId]);
+
+  const savePreview = useCallback(
+    async (content: string) => {
+      const target = preview.path;
+      if (!target) return;
+      await serverSftpWriteText(profileId, target, content, preview.modifiedAt, preview.size);
+      const file = await serverSftpReadText(profileId, target);
+      setPreview((previous) => ({
+        ...previous,
+        content: file.content,
+        modifiedAt: file.modifiedAt,
+        size: file.size,
+        error: null,
+      }));
+      reloadRemotePane();
+    },
+    [preview.modifiedAt, preview.path, preview.size, profileId, reloadRemotePane]
   );
 
   const createLocalFolder = useCallback(
@@ -855,6 +909,8 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
         content={preview.content}
         loading={preview.loading}
         error={preview.error}
+        onSave={savePreview}
+        onReload={reloadPreview}
         onOpenChange={closePreview}
       />
     </div>

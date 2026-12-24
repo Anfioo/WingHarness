@@ -2021,7 +2021,9 @@
         "rename": "両方保持",
         "applyAll": "すべてに適用",
         "continue": "続行"
-      }
+      },
+      "edit": "編集",
+      "reload": "再読み込み"
     },
     "transfer": {
       "pending": "待機中",
@@ -2056,7 +2058,8 @@
       "authFailed": "サーバーが認証情報を拒否しました。",
       "connectTimeout": "接続がタイムアウトしました。",
       "fileTooLarge": "この操作にはファイルが大きすぎます。",
-      "notImplemented": "この機能はまだ実装されていません。"
+      "notImplemented": "この機能はまだ実装されていません。",
+      "conflictExternalChange": "リモートファイルは読み込み後に変更されました。再読み込みしてから保存してください。"
     },
     "agent": {
       "title": "AI ターミナル",
@@ -2108,6 +2111,32 @@
         "sessionBusy": "前のコマンドを実行中です",
         "invalidInput": "入力が無効です"
       }
+    },
+    "change": {
+      "title": "AI ファイル変更",
+      "status": {
+        "new": "追加",
+        "modified": "変更",
+        "deleted": "削除",
+        "renamed": "名前変更"
+      },
+      "kind": {
+        "write": "ファイルを書き込む",
+        "edit": "完全一致の置換",
+        "delete": "削除",
+        "rename": "名前変更",
+        "mkdir": "フォルダーを作成"
+      },
+      "binary": "このファイルは UTF-8 テキストではないため、テキスト差分を表示できません。",
+      "noDiff": "テキストの変更はありません。",
+      "renameHint": "{{from}} を {{to}} に名前変更します。",
+      "mkdirHint": "フォルダー {{path}} を作成します。",
+      "sending": "送信中…",
+      "countdown": "残り {{seconds}} 秒",
+      "timeout": "リクエストの期限が切れました",
+      "queued": "他に {{count}} 件待機中",
+      "deny": "拒否",
+      "allow": "適用"
     }
   },
   "frp": {

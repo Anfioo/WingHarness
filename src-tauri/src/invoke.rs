@@ -15,6 +15,8 @@ fn terminal_data_is_only_available_to_the_manager_webview() {
         "server_agent_shell_state",
         "server_agent_shell_list",
         "server_agent_shell_approve",
+        "server_agent_change_approve",
+        "server_agent_change_presented",
         "server_write",
     ] {
         assert!(trusted_terminal_caller(command, "server-manager", "server-manager"));
@@ -874,6 +876,8 @@ macro_rules! all_commands {
             server_core::commands::server_agent_shell_takeover,
             server_core::commands::server_agent_shell_set_policy,
             server_core::commands::server_agent_shell_approve,
+            server_core::commands::server_agent_change_approve,
+            server_core::commands::server_agent_change_presented,
             server_core::commands::server_agent_shell_list,
             server_core::commands::server_agent_shell_state,
             server_core::commands::server_agent_prefs_get,

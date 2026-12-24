@@ -153,6 +153,8 @@ export function serverErrorKey(code: string | null): string | null {
       return "servers.error.connectTimeout";
     case "file-too-large":
       return "servers.error.fileTooLarge";
+    case "conflict-external-change":
+      return "servers.error.conflictExternalChange";
     case "taken-over":
       return "servers.agent.error.takenOver";
     case "policy-denied":

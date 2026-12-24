@@ -404,6 +404,7 @@ base64、`SHA256:` 前缀）与连接超时。未复制其 Vue 前端；本应�
 | `serde_yaml_ng` | MIT |
 | `serde_yml` | MIT OR Apache-2.0 |
 | `sha2` | MIT OR Apache-2.0 |
+| `similar` | Apache-2.0 |
 | `sqlx` | MIT OR Apache-2.0 |
 | `tauri` | Apache-2.0 OR MIT |
 | `tauri-plugin-dialog` | Apache-2.0 OR MIT |

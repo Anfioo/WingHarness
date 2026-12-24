@@ -73,7 +73,7 @@ fn catalog_defaults_annotations_and_cache_replacement() {
             !on,
             matches!(
                 def.name.as_str(),
-                "sftp_mkdir" | "sftp_delete" | "sftp_rename" | "sftp_write_text"
+                "sftp_mkdir" | "sftp_delete" | "sftp_rename" | "sftp_write_text" | "sftp_edit_text"
             )
         );
         enabled += usize::from(on);
@@ -83,7 +83,7 @@ fn catalog_defaults_annotations_and_cache_replacement() {
         assert_eq!(flags["readOnlyHint"], read);
         assert_eq!(flags["destructiveHint"], !read);
     }
-    assert_eq!((names.len(), enabled), (16, 12));
+    assert_eq!((names.len(), enabled), (17, 12));
     assert_eq!(server_names(), vec!["servers"]);
     assert!(tool_defs("external").is_empty());
     assert_eq!(default_enabled("external", "profiles_list"), None);

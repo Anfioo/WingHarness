@@ -2021,7 +2021,9 @@
         "rename": "Keep both",
         "applyAll": "Apply to all",
         "continue": "Continue"
-      }
+      },
+      "edit": "Edit",
+      "reload": "Reload"
     },
     "transfer": {
       "pending": "Pending",
@@ -2056,7 +2058,8 @@
       "authFailed": "The server rejected the credentials.",
       "connectTimeout": "The connection timed out.",
       "fileTooLarge": "The file is too large for this operation.",
-      "notImplemented": "This feature is not implemented yet."
+      "notImplemented": "This feature is not implemented yet.",
+      "conflictExternalChange": "The remote file changed since it was read. Reload it before saving again."
     },
     "agent": {
       "title": "AI terminal",
@@ -2108,6 +2111,32 @@
         "sessionBusy": "The previous command is still in progress",
         "invalidInput": "Invalid input"
       }
+    },
+    "change": {
+      "title": "AI file change",
+      "status": {
+        "new": "Added",
+        "modified": "Modified",
+        "deleted": "Deleted",
+        "renamed": "Renamed"
+      },
+      "kind": {
+        "write": "Write file",
+        "edit": "Exact replacement",
+        "delete": "Delete",
+        "rename": "Rename",
+        "mkdir": "Create folder"
+      },
+      "binary": "The file is not UTF-8 text; no text diff is available.",
+      "noDiff": "No textual changes.",
+      "renameHint": "Rename {{from}} to {{to}}.",
+      "mkdirHint": "Create the folder {{path}}.",
+      "sending": "Submitting…",
+      "countdown": "{{seconds}} s left",
+      "timeout": "Request expired",
+      "queued": "{{count}} more waiting",
+      "deny": "Reject",
+      "allow": "Apply"
     }
   },
   "frp": {

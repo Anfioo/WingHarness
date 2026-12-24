@@ -20,6 +20,8 @@ pub enum ServerErrorCode {
     PermissionDenied,
     TransferNotFound,
     ConflictRequiresChoice,
+    /// The remote file changed after it was read; the editor must reload.
+    ConflictExternalChange,
     /// The credential vault is locked or has not been set up yet.
     VaultLocked,
     TakenOver,
@@ -78,6 +80,14 @@ impl ServerError {
         Self::new(
             ServerErrorCode::PolicyDenied,
             "The terminal policy denied the command.",
+        )
+        .with_detail(serde_json::json!({ "reason": reason.into() }))
+    }
+
+    pub fn policy_denied_file(reason: impl Into<String>) -> Self {
+        Self::new(
+            ServerErrorCode::PolicyDenied,
+            "The current policy blocks file changes.",
         )
         .with_detail(serde_json::json!({ "reason": reason.into() }))
     }
@@ -186,6 +196,15 @@ impl ServerError {
             "trusted": trusted,
             "presented": presented,
         }))
+    }
+
+    /// The remote file changed between reading and saving an edit.
+    pub fn conflict_external_change(path: &str) -> Self {
+        Self::new(
+            ServerErrorCode::ConflictExternalChange,
+            "The remote file changed after it was read.",
+        )
+        .with_detail(serde_json::json!({ "path": path }))
     }
 
     pub fn conflict_requires_choice(path: &str) -> Self {

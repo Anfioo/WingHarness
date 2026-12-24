@@ -93,6 +93,16 @@ Remote paths are normalised lexically (`//`, `.`, `..` collapsed, never above
 `/`); symlinks are listed but never followed, and a recursive delete unlinks
 them. Downloaded names are sanitised for Windows.
 
+### Remote text editing
+
+Double-clicking a text file opens it in the remote file dialog. **Edit** switches
+the highlighted viewer into an editor; **Save** calls `server_sftp_write_text`
+with the `modifiedAt` and `size` the file was read with. When the remote file no
+longer matches (it changed, disappeared, or a new target appeared), nothing is
+written and the save fails with `conflict-external-change`; the dialog offers
+**Reload** to read the current content again. Only UTF-8 files up to 2 MiB can
+be edited (`read_text` / `write_text` reject anything else).
+
 ## Metrics
 
 The monitor runs a fixed POSIX shell script on a fresh exec channel of the same
@@ -128,6 +138,35 @@ window and switches to the tab.
   terminal settings) button in the `/servers` page header and stored in
   `server/agent.json` (see [MCP_SERVERS.md](./MCP_SERVERS.md)).
 
+## AI file changes
+
+The MCP `servers` provider's SFTP write tools (`sftp_write_text`,
+`sftp_edit_text`, `sftp_delete`, `sftp_rename`, `sftp_mkdir`) follow the profile's
+AI policy (`full`, `readonly` or `approval`; the per-profile override or the
+default, the same setting the AI terminal uses).
+
+- `readonly` refuses every file change with `policy-denied` / `reason: "readonly"`.
+- `full` applies the change immediately.
+- `approval` stages the change first: the backend opens/focuses the
+  `server-manager` window, sends the proposal on the private IPC channel and
+  waits up to 110 s for the answer. The window shows one modal approval card with
+  the operation kind, an Added/Modified/Deleted/Renamed badge and a before/after
+  diff rendered by the Git page's diff viewer (`sftp_write_text` and
+  `sftp_edit_text` produce the same text diff; `sftp_delete` compares the old
+  content with an empty file; renames, folders and `mkdir` show a one-line
+  summary). **Apply** / **Reject** answer the request; the card refuses to close
+  until answered, times out after 110 s, and is cancelled if the window is
+  destroyed or hidden. The UI confirms the card is rendered with
+  `server_agent_change_presented` before an answer is accepted, and the window
+  must still be visible when the backend applies the change.
+- An approval decision is not reused: each tool call is a single change. A
+  blocked or failed apply (for example the remote file changed while waiting,
+  or a rename target appeared) returns `conflict-external-change` /
+  `not-found`, and the AI sees the error.
+- The approval card lives in the server-manager window, so a change can bring
+  that window to the front even when it was closed. Pending changes are memory
+  only; closing the window cancels them with `approval-denied`.
+
 ## Commands and events
 
 | Group | Commands |
@@ -140,6 +179,7 @@ window and switches to the tab.
 | Transfers | `server_transfer_start`, `_pause`, `_resume`, `_cancel`, `_list` |
 | Monitor and prefs | `server_metrics_history`, `server_prefs_get`, `server_prefs_set` |
 | AI terminal | `server_agent_shell_open`, `_run`, `_interrupt`, `_close`, `_takeover`, `_set_policy`, `_approve`, `_list`, `_state`, `_subscribe`, `_presented`; `server_agent_prefs_get`, `server_agent_prefs_set` |
+| AI file changes | `server_agent_change_presented`, `server_agent_change_approve` |
 
 | Event | Payload |
 | --- | --- |
@@ -148,6 +188,7 @@ window and switches to the tab.
 | `server:transfer-progress` | `{ transferId, profileId, transferred, total, bytesPerSec, state }` |
 | `server:transfer-done` | `{ transferId, state, error }` |
 | `server:metrics` | `{ profileId, sample }` |
+| private channel | `{ kind: "change", payload: SftpChange }`, `{ kind: "changeDone", payload: { requestId } }` |
 
 Connection state is polled rather than emitted (the picker every 5 s, the metrics
 tab every 2 s). Shell output is one event per data frame — heavy output is chatty
@@ -194,11 +235,14 @@ algorithm, host, port and the time it was trusted.
   files still allow an offset-based resume when the same transfer is started
   again.
 - **A profile whose host changed keeps the old host key** until it is forgotten.
-- `server_write` accepts 1 MiB per call; text preview is 2 MiB.
+- `server_write` accepts 1 MiB per call; text preview and editing are 2 MiB.
 - AI terminals live only as long as the shell channel: no persistence, no
   reconnect and no restore after restart; per-command output is capped at
   256 KiB after ANSI/CRLF cleanup; read-only mode allows only the built-in safe
   command and argument subset.
+- AI file changes require UTF-8 text up to 2 MiB for a text diff. Binary or
+  oversized old files are shown as having no text diff, and pending approval
+  cards are memory only (cancelled when the window closes).
 
 ## Wiring this module into another app
 
@@ -228,5 +272,7 @@ algorithm, host, port and the time it was trusted.
 | A transfer stays `pending` | Every concurrency slot is held by other transfers |
 | `conflict-requires-choice` | The `ask` policy reached the backend directly |
 | AI commands fail with `taken-over` / `policy-denied` | Takeover is on, or the session policy blocks the command; release takeover or review the rules |
+| Save fails with `conflict-external-change` | The remote file changed, disappeared or appeared since it was read; use **Reload** and save again |
+| AI file change cards never appear / time out | The `server-manager` window could not be shown or the approval was left unanswered; reconnect or retry the tool call |
 | An AI tab disappears after reconnect | AI sessions are not persisted; only manual shells reconnect — open a new AI session |
 | "not allowed by ACL" | Missing from `build.rs` or `capabilities/default.json` |

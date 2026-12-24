@@ -1505,7 +1505,7 @@ mod tests {
         for _ in 0..2 {
             build_catalog(&mut engine, HashMap::new());
             assert_eq!(engine.external_count(), 0);
-            assert_eq!(engine.tool_count(), 16);
+            assert_eq!(engine.tool_count(), 17);
         }
         let policy = ToolPolicy::default();
         let key = |allowed| discover_cache_key("", None, 10, 0, allowed, &policy);

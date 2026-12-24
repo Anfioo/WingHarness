@@ -2021,7 +2021,9 @@
         "rename": "Beide behalten",
         "applyAll": "Auf alle anwenden",
         "continue": "Weiter"
-      }
+      },
+      "edit": "Bearbeiten",
+      "reload": "Neu laden"
     },
     "transfer": {
       "pending": "Ausstehend",
@@ -2056,7 +2058,8 @@
       "authFailed": "Der Server hat die Anmeldedaten abgelehnt.",
       "connectTimeout": "Die Verbindung hat das Zeitlimit überschritten.",
       "fileTooLarge": "Die Datei ist zu groß für diesen Vorgang.",
-      "notImplemented": "Diese Funktion ist noch nicht implementiert."
+      "notImplemented": "Diese Funktion ist noch nicht implementiert.",
+      "conflictExternalChange": "Die Remote-Datei wurde nach dem Lesen geändert. Lade sie neu, bevor du speicherst."
     },
     "agent": {
       "title": "KI-Terminal",
@@ -2108,6 +2111,32 @@
         "sessionBusy": "Der vorherige Befehl läuft noch",
         "invalidInput": "Ungültige Eingabe"
       }
+    },
+    "change": {
+      "title": "KI-Dateiänderung",
+      "status": {
+        "new": "Hinzugefügt",
+        "modified": "Geändert",
+        "deleted": "Gelöscht",
+        "renamed": "Umbenannt"
+      },
+      "kind": {
+        "write": "Datei schreiben",
+        "edit": "Exakter Ersatz",
+        "delete": "Löschen",
+        "rename": "Umbenennen",
+        "mkdir": "Ordner erstellen"
+      },
+      "binary": "Die Datei ist kein UTF-8-Text; kein Text-Diff verfügbar.",
+      "noDiff": "Keine Textänderungen.",
+      "renameHint": "{{from}} in {{to}} umbenennen.",
+      "mkdirHint": "Ordner {{path}} erstellen.",
+      "sending": "Wird gesendet…",
+      "countdown": "Noch {{seconds}} s",
+      "timeout": "Anfrage abgelaufen",
+      "queued": "{{count}} weitere warten",
+      "deny": "Ablehnen",
+      "allow": "Anwenden"
     }
   },
   "frp": {

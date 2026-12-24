@@ -723,6 +723,8 @@
     "allow-sp-render-presentation",
     "allow-sp-write-text",
     "allow-send-to-claude",
+    "allow-server-agent-change-approve",
+    "allow-server-agent-change-presented",
     "allow-server-agent-prefs-get",
     "allow-server-agent-prefs-set",
     "allow-server-agent-shell-approve",

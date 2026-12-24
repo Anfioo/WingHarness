@@ -123,13 +123,14 @@ client ── POST /message ──▶ ProxyServer::handle_request
 hub 内置一个进程内提供者 `servers`，用于暴露服务器管理器的 SSH 档案、SFTP、传输
 与 AI 终端。它不是子进程，也不保存在 `config.json` 中：
 
-- 「服务器」列表显示带「内置」徽标的只读行，共 16 个工具；编辑、删除与启用开关
+- 「服务器」列表显示带「内置」徽标的只读行，共 17 个工具；编辑、删除与启用开关
   均不可用，`mcphub_add_server`、`mcphub_update_server`、`mcphub_remove_server`
   与 `mcphub_set_server_enabled` 都会拒绝保留名 `servers`；配置中同名的条目会被
   跳过。
-- 「工具」列表列出内置工具：默认启用 12 个，4 个 SFTP 写工具（`sftp_mkdir`、
-  `sftp_rename`、`sftp_delete`、`sftp_write_text`）默认关闭，需手动开启。逐工具
-  覆盖与外部服务器相同；内置工具的缺省值取自目录定义，而不是一律 `true`。
+- 「工具」列表列出内置工具：默认启用 12 个，5 个 SFTP 写工具（`sftp_mkdir`、
+  `sftp_rename`、`sftp_delete`、`sftp_write_text`、`sftp_edit_text`）默认关闭，
+  需手动开启。逐工具覆盖与外部服务器相同；内置工具的缺省值取自目录定义，而
+  不是一律 `true`。
 - `mcphub_start` 会把 `AppHandle` 传给代理，使内置工具能调用 `server_core` 并
   打开/激活 `server-manager` 窗口。`mcphub_list_tools`、`mcphub_list_servers`、
   `mcphub_regenerate_cache` 与发现索引都会合并内置定义；内置工具只对持有内置

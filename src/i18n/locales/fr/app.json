@@ -2023,7 +2023,9 @@
         "rename": "Conserver les deux",
         "applyAll": "Appliquer à tous",
         "continue": "Continuer"
-      }
+      },
+      "edit": "Modifier",
+      "reload": "Recharger"
     },
     "transfer": {
       "pending": "En attente",
@@ -2058,7 +2060,8 @@
       "authFailed": "Le serveur a rejeté les identifiants.",
       "connectTimeout": "Le délai de connexion a expiré.",
       "fileTooLarge": "Le fichier est trop volumineux pour cette opération.",
-      "notImplemented": "Cette fonctionnalité n'est pas encore implémentée."
+      "notImplemented": "Cette fonctionnalité n'est pas encore implémentée.",
+      "conflictExternalChange": "Le fichier distant a changé depuis sa lecture. Rechargez-le avant de l'enregistrer à nouveau."
     },
     "agent": {
       "title": "Terminal IA",
@@ -2110,6 +2113,32 @@
         "sessionBusy": "La commande précédente est toujours en cours",
         "invalidInput": "Saisie incorrecte"
       }
+    },
+    "change": {
+      "title": "Modification de fichier IA",
+      "status": {
+        "new": "Ajouté",
+        "modified": "Modifié",
+        "deleted": "Supprimé",
+        "renamed": "Renommé"
+      },
+      "kind": {
+        "write": "Écrire le fichier",
+        "edit": "Remplacement exact",
+        "delete": "Supprimer",
+        "rename": "Renommer",
+        "mkdir": "Créer un dossier"
+      },
+      "binary": "Ce fichier n'est pas du texte UTF-8 ; aucun diff texte n'est disponible.",
+      "noDiff": "Aucune modification textuelle.",
+      "renameHint": "Renommer {{from}} en {{to}}.",
+      "mkdirHint": "Créer le dossier {{path}}.",
+      "sending": "Envoi…",
+      "countdown": "{{seconds}} s restantes",
+      "timeout": "Demande expirée",
+      "queued": "{{count}} autre(s) en attente",
+      "deny": "Refuser",
+      "allow": "Appliquer"
     }
   },
   "frp": {

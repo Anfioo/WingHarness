@@ -7497,6 +7497,7 @@ dependencies = [
  "russh-sftp",
  "serde",
  "serde_json",
+ "similar",
  "tauri",
  "tokio",
  "uuid",

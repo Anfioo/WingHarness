@@ -1,7 +1,7 @@
 //! Remote directory and file commands over the SFTP subsystem.
 
-use crate::error::{ServerError, ServerResult};
-use crate::models::SftpEntry;
+use crate::error::{ServerError, ServerErrorCode, ServerResult};
+use crate::models::{SftpEntry, SftpTextFile};
 use crate::sftp::ops::TEXT_LIMIT;
 use crate::ServerState;
 
@@ -96,19 +96,25 @@ pub(crate) async fn read_text(
     state: &ServerState,
     profile_id: &str,
     path: &str,
-) -> ServerResult<String> {
+) -> ServerResult<SftpTextFile> {
     require_profile(profile_id)?;
     require_path(path)?;
 
-    let bytes = state
+    let file = state
         .connections
         .sftp(profile_id)
         .await?
         .read_file(path, TEXT_LIMIT)
         .await?;
 
-    String::from_utf8(bytes)
-        .map_err(|_| ServerError::internal("The remote file is not valid UTF-8."))
+    let content = String::from_utf8(file.bytes)
+        .map_err(|_| ServerError::internal("The remote file is not valid UTF-8."))?;
+
+    Ok(SftpTextFile {
+        content,
+        modified_at: file.modified_at,
+        size: file.size,
+    })
 }
 
 pub(crate) async fn write_text(
@@ -116,6 +122,8 @@ pub(crate) async fn write_text(
     profile_id: &str,
     path: &str,
     content: &str,
+    expected_mtime: Option<i64>,
+    expected_size: Option<u64>,
 ) -> ServerResult<()> {
     require_profile(profile_id)?;
     require_path(path)?;
@@ -125,10 +133,22 @@ pub(crate) async fn write_text(
         return Err(ServerError::file_too_large(size, TEXT_LIMIT));
     }
 
-    state
-        .connections
-        .sftp(profile_id)
-        .await?
-        .write_file(path, content.as_bytes())
-        .await
+    let sftp = state.connections.sftp(profile_id).await?;
+    if expected_mtime.is_some() || expected_size.is_some() {
+        match sftp.file_meta(path).await {
+            Ok((modified_at, current_size)) => {
+                if expected_mtime.is_some_and(|expected| modified_at != Some(expected))
+                    || expected_size.is_some_and(|expected| current_size != expected)
+                {
+                    return Err(ServerError::conflict_external_change(path));
+                }
+            }
+            Err(error) if error.code == ServerErrorCode::NotFound => {
+                return Err(ServerError::conflict_external_change(path));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+
+    sftp.write_file(path, content.as_bytes()).await
 }

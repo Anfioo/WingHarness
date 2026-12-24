@@ -15,7 +15,7 @@ written for this repository; no upstream code was copied, so
   must be started from the MCP Hub page first.
 - The provider is always present; it is **not** stored in `config.json` and
   never starts a child. In **Servers** it appears as a read-only row with a
-  `Built-in` badge, 16 tools, and disabled edit/delete/enable controls.
+  `Built-in` badge, 17 tools, and disabled edit/delete/enable controls.
 - A config entry named `servers` is ignored on load, and
   `mcphub_add_server`, `mcphub_update_server`, `mcphub_remove_server` and
   `mcphub_set_server_enabled` reject the reserved name.
@@ -88,19 +88,20 @@ and terminal tools set `readOnlyHint: false` and `destructiveHint: true`.
 | `sftp_home` | read | yes | `profile_id` | `server_sftp_home` |
 | `sftp_list` | read | yes | `profile_id`, `path` | `server_sftp_list` |
 | `sftp_stat` | read | yes | `profile_id`, `path` | `server_sftp_stat` |
-| `sftp_read_text` | read | yes | `profile_id`, `path` | `server_sftp_read_text` |
+| `sftp_read_text` | read | yes | `profile_id`, `path` | `server_sftp_read_text` ({path, content, modifiedAt, size}) |
 | `transfer_list` | read | yes | `{}` | `server_transfer_list` |
 | `shell_list` | read | yes | `{}` | `server_agent_shell_list` |
-| `sftp_mkdir` | write | **no** | `profile_id`, `path` | `server_sftp_mkdir` |
-| `sftp_rename` | write | **no** | `profile_id`, `from`, `to` | `server_sftp_rename` |
-| `sftp_delete` | write | **no** | `profile_id`, `path`, `is_dir` | `server_sftp_delete` |
-| `sftp_write_text` | write | **no** | `profile_id`, `path`, `content` | `server_sftp_write_text` |
+| `sftp_mkdir` | write | **no** | `profile_id`, `path` | `server_agent` change (diff approval) |
+| `sftp_rename` | write | **no** | `profile_id`, `from`, `to` | `server_agent` change (diff approval) |
+| `sftp_delete` | write | **no** | `profile_id`, `path`, `is_dir` | `server_agent` change (diff approval) |
+| `sftp_write_text` | write | **no** | `profile_id`, `path`, `content` | `server_agent` change (full-file diff) |
+| `sftp_edit_text` | write | **no** | `profile_id`, `path`, `old_text`, `new_text`, `replace_all?` | `server_agent` change (exact-replace diff) |
 | `shell_open` | terminal | yes | `profile_id`, `name`, `agent?` | `server_agent_shell_open` |
 | `shell_run` | terminal | yes | `session_id`, `command`, `timeout_ms?` | `server_agent_shell_run` |
 | `shell_interrupt` | terminal | yes | `session_id` | `server_agent_shell_interrupt` |
 | `shell_close` | terminal | yes | `session_id` | `server_agent_shell_close` |
 
-- 12 tools are enabled by default; the four SFTP write tools are created but
+- 12 tools are enabled by default; the five SFTP write tools are created but
   switched off. Turn one on in the **Tools** tab; a switched-off tool is refused
   at call time.
 - `profiles_list` returns only the non-secret profile fields (including the
@@ -164,6 +165,38 @@ cannot be shown, the command fails with `internal` instead of writing blindly.
   must call `shell_open` again.
 - Sessions are not persisted: a shell channel ending, a window close or an app
   exit ends the terminal.
+
+## AI file changes
+
+The five SFTP write tools call `server_core::agent::change_*` instead of writing
+directly. Each call resolves the profile's AI policy (the per-profile override,
+otherwise the configured default — the same setting the AI terminal uses):
+
+- `readonly`: refused with `policy-denied`, `detail.reason: "readonly"`.
+- `full`: applied immediately.
+- `approval`: a before/after change is sent to the `server-manager` window over
+  the private IPC channel; the tool call waits up to 110 s for the user's
+  **Apply** / **Reject** answer. The window is opened/focused if needed, and an
+  unrendered or hidden card cannot be approved (`server_agent_change_presented`
+  confirms the card is on screen; the window must still be visible when the
+  decision arrives).
+
+`change_write_text` and `change_edit_text` both produce the same FileDiff-style
+before/after text diff (added/modified); `change_delete` diffs the old content
+against an empty file (deleted); `change_rename` and `change_mkdir` carry no diff
+and show a one-line summary. `sftp_edit_text` replaces an exact `old_text` with
+`new_text`: an empty `old_text` is refused, no match or multiple matches without
+`replace_all: true` return `invalid-input`, and a no-op replacement is refused.
+Both write paths use the mtime/size read at proposal time as an optimistic lock;
+if the file changes while waiting (or a new file appears where none existed), the
+change fails with `conflict-external-change` instead of overwriting. Deletes and
+renames re-check the target before applying. A successful call returns
+`{path, status, additions, deletions}`.
+
+The approval card lists pending changes in arrival order; a change that is not
+yet rendered does not start its 110 s countdown until the UI confirms it. Closing
+or destroying the window cancels every pending change with `approval-denied`.
+Pending changes are memory only and are not persisted or restored.
 
 ## Permission policies
 
@@ -244,6 +277,10 @@ that loads the preferences and the server profiles:
   are trimmed and de-duplicated; each entry is at most 200 characters and each
   list at most 200 entries.
 
+The same policy settings govern AI SFTP file changes (see **AI file changes**
+above); `readonly` refuses file changes with `policy-denied` / `readonly`, and
+`approval` uses the diff approval card in the server manager window.
+
 Saving is atomic. An invalid regular expression returns `invalid-input` with
 `detail: { index, entry }` where `index` is the zero-based index in the submitted
 list; the dialog maps it back to the original line number and shows which line
@@ -275,21 +312,23 @@ The preferences live in `<data dir>/server/agent.json`:
 
 ## Commands
 
-There are 13 `server_agent_*` Tauri commands registered in the four command
+There are 15 `server_agent_*` Tauri commands registered in the four command
 lists. Eleven are the original contract (`shell_open`, `shell_run`,
 `shell_interrupt`, `shell_close`, `shell_takeover`, `shell_set_policy`,
-`shell_approve`, `shell_list`, `shell_state`, `prefs_get`, `prefs_set`); two
-are UI-only for the private terminal channel: `server_agent_shell_subscribe` and
-`server_agent_shell_presented`. The invoke guard limits terminal commands to the
+`shell_approve`, `shell_list`, `shell_state`, `prefs_get`, `prefs_set`); four
+are UI-only for the private channel: `server_agent_shell_subscribe`,
+`server_agent_shell_presented`, `server_agent_change_presented` and
+`server_agent_change_approve`. The invoke guard limits terminal commands to the
 `server-manager` webview (and its host window); `prefs_get`/`prefs_set` are
 limited to `main`, and `server_write`/`server_resize` are also limited to the
 `server-manager` window. The guard checks the actual calling webview, not a
 payload label.
 
 MCP clients never call these commands directly; the built-in provider calls
-the `server_core::commands` functions in-process. Agent terminal events are
-delivered on the private channel rather than on app-wide events. The manual
-terminal keeps the existing `server:output` and `server:exit` events.
+the `server_core::commands` and `server_core::agent::change_*` functions
+in-process. Agent terminal and file-change events are delivered on the private
+channel rather than on app-wide events. The manual terminal keeps the existing
+`server:output` and `server:exit` events.
 
 ## Errors
 
@@ -300,7 +339,8 @@ terminal keeps the existing `server:output` and `server:exit` events.
 | `approval-denied` | The user denied the command, or the approval was cancelled |
 | `approval-timeout` | 110 s passed without an answer |
 | `session-busy` | Another `shell_run` is in progress for that session |
-| `invalid-input` | Empty/invalid command, name, regex or preference value; `detail.index`/`entry` for regexes |
+| `invalid-input` | Empty/invalid command, name, regex or preference value; `detail.index`/`entry` for regexes; unmatched/ambiguous exact replacement or unchanged content |
+| `conflict-external-change` | The remote file changed, disappeared or appeared while an AI change was waiting; nothing was written |
 | `not-found` | Unknown session, or a session owned by another SSE session, or an unknown `requestId` |
 | `not-connected` | The session was closed or the profile connection ended |
 | `vault-locked` | The credential vault is locked; unlock it in the app first |
@@ -327,6 +367,9 @@ All six new codes (`taken-over`, `policy-denied`, `approval-denied`,
 - Read-only mode intentionally allows a small, fixed argument set; adding an
   allowlist prefix can only narrow it.
 - There is no MCP tool to approve, take over, change policies or edit rules.
+- AI file changes need readable UTF-8 text up to 2 MiB for a text diff; binary
+  or oversized old files show a no-diff notice. Pending changes are memory only,
+  time out after 110 s, and are cancelled when the server manager window closes.
 - The provider targets Windows acceptance while keeping the code
   cross-platform.
 
@@ -335,7 +378,7 @@ All six new codes (`taken-over`, `policy-denied`, `approval-denied`,
 1. Keep `src-tauri/server-core` and `src-tauri/src/mcphub` together; the
    built-in provider calls `server_core::commands` through
    `app.state::<ServerState>()`.
-2. Register the 13 `server_agent_*` commands in `invoke.rs`, `build.rs`,
+2. Register the 15 `server_agent_*` commands in `invoke.rs`, `build.rs`,
    `capabilities/default.json` and `permissions/autogenerated/*.toml`.
 3. Keep `server-manager` in the capability window list, and the invoke guard
    limiting terminal commands to that window.
@@ -352,6 +395,8 @@ All six new codes (`taken-over`, `policy-denied`, `approval-denied`,
 | `servers` tools absent from `tools/list` or `discover` | No token, token scope does not include `servers`, explicit `[]`, or POST uses a different token than the SSE connection |
 | `forbidden: Authorized SSE session required` | The call reached the built-in provider without the built-in capability |
 | SFTP write tools fail as disabled | They are off by default; enable them in **Tools** |
+| SFTP file change returns `conflict-external-change` | The remote file changed (or appeared) while the approval card was waiting; retry from fresh content |
+| An approval card never appears / times out | `server-manager` could not be opened or stayed hidden, or the request was left unanswered for 110 s |
 | `taken-over` | Takeover is on — release it in the overlay, or the user is typing |
 | `not-found` for a session id | It belongs to another SSE session or has been closed |
 | `internal` about the terminal window | `server-manager` is minimized/destroyed or the webview did not confirm the visible pane |

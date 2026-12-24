@@ -2021,7 +2021,9 @@
         "rename": "兩者都保留",
         "applyAll": "套用至全部",
         "continue": "繼續"
-      }
+      },
+      "edit": "編輯",
+      "reload": "重新載入"
     },
     "transfer": {
       "pending": "待處理",
@@ -2056,7 +2058,8 @@
       "authFailed": "伺服器拒絕了憑證。",
       "connectTimeout": "連線逾時。",
       "fileTooLarge": "檔案對此操作來說過大。",
-      "notImplemented": "此功能尚未實作。"
+      "notImplemented": "此功能尚未實作。",
+      "conflictExternalChange": "遠端檔案在讀取後已被修改，請重新載入後再儲存。"
     },
     "agent": {
       "title": "AI 終端機",
@@ -2108,6 +2111,32 @@
         "sessionBusy": "終端機仍在執行上一條指令",
         "invalidInput": "輸入無效"
       }
+    },
+    "change": {
+      "title": "AI 檔案變更",
+      "status": {
+        "new": "新增",
+        "modified": "已修改",
+        "deleted": "已刪除",
+        "renamed": "已重新命名"
+      },
+      "kind": {
+        "write": "寫入檔案",
+        "edit": "精確取代",
+        "delete": "刪除",
+        "rename": "重新命名",
+        "mkdir": "新增資料夾"
+      },
+      "binary": "該檔案不是 UTF-8 文字，無法顯示文字差異。",
+      "noDiff": "沒有文字變更。",
+      "renameHint": "將 {{from}} 重新命名為 {{to}}。",
+      "mkdirHint": "建立資料夾 {{path}}。",
+      "sending": "提交中…",
+      "countdown": "剩餘 {{seconds}} 秒",
+      "timeout": "請求已過期",
+      "queued": "另有 {{count}} 項等待處理",
+      "deny": "拒絕",
+      "allow": "套用"
     }
   },
   "frp": {

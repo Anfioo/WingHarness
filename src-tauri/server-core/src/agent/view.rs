@@ -22,6 +22,13 @@ pub enum TerminalMessage {
         #[serde(rename = "displayId")]
         display_id: String,
     },
+    /// A proposed SFTP change waiting for the user's decision.
+    Change(crate::models::SftpChange),
+    /// A pending change was approved, denied, expired or cancelled.
+    ChangeDone {
+        #[serde(rename = "requestId")]
+        request_id: String,
+    },
 }
 
 #[derive(Default)]
@@ -62,7 +69,7 @@ impl TerminalView {
         Ok(())
     }
 
-    async fn wait_channel(&self) -> Arc<Channel<TerminalMessage>> {
+    pub(super) async fn wait_channel(&self) -> Arc<Channel<TerminalMessage>> {
         loop {
             let connected = self.changed.notified();
             if let Some(channel) = self.channel.lock().unwrap().clone() {

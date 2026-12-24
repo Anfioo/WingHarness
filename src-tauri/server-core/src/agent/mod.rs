@@ -1,9 +1,15 @@
 mod capture;
+mod change;
 mod policy;
 mod prefs;
 mod session;
 pub(crate) mod view;
 
+pub use change::ChangeRegistry;
+pub use change::{
+    answer as change_answer, change_delete, change_edit_text, change_mkdir, change_rename,
+    change_write_text, presented as change_presented,
+};
 use view::Presentation;
 pub use view::TerminalMessage;
 
@@ -32,7 +38,7 @@ fn visible(app: &tauri::AppHandle) -> ServerResult<()> {
 fn ensure_server_window(
     app: &tauri::AppHandle,
     profile: &str,
-    session_id: &str,
+    session_id: Option<&str>,
 ) -> ServerResult<()> {
     let window = if let Some(w) = app.get_webview_window(WINDOW) {
         w
@@ -43,11 +49,14 @@ fn ensure_server_window(
                 .map(|b| format!("%{b:02X}"))
                 .collect::<String>()
         };
-        let url = format!(
-            "/server-window?profile={}&sessionId={}",
-            encode(profile),
-            encode(session_id)
-        );
+        let url = match session_id {
+            Some(session_id) => format!(
+                "/server-window?profile={}&sessionId={}",
+                encode(profile),
+                encode(session_id)
+            ),
+            None => format!("/server-window?profile={}", encode(profile)),
+        };
         tauri::WebviewWindowBuilder::new(app, WINDOW, tauri::WebviewUrl::App(url.into()))
             .title("Server manager")
             .inner_size(1280., 860.)
@@ -102,7 +111,7 @@ pub async fn shell_open(
         .connections
         .connect_agent(&profile_id, cols, rows, control.clone())
         .await?;
-    let opened = ensure_server_window(&state.app, &profile_id, &outcome.session_id)
+    let opened = ensure_server_window(&state.app, &profile_id, Some(&outcome.session_id))
         .and_then(|_| {
             bind_window(state, &control)?;
             control.register()
@@ -141,7 +150,7 @@ async fn present<'a>(
 ) -> ServerResult<Presentation<'a>> {
     let session = control.snapshot()?;
     let display = control.presentation(epoch)?;
-    ensure_server_window(&state.app, &session.profile_id, &session.session_id)?;
+    ensure_server_window(&state.app, &session.profile_id, Some(&session.session_id))?;
     bind_window(state, control)?;
     tokio::time::timeout(Duration::from_secs(15), display.wait())
         .await

@@ -88,6 +88,15 @@ server_transfer_start { profileId, direction, sources, targetDir, conflictPolicy
 远端路径按词法规范化（折叠 `//`、`.`、`..`，绝不越过 `/`）；符号链接会被列出但
 从不跟随，递归删除会解除其链接。下载得到的名字会为 Windows 做净化。
 
+### 远端文本编辑
+
+双击文本文件会在远端文件对话框中打开。**编辑** 把高亮查看器切换为编辑器；
+**保存** 会带上读取时的 `modifiedAt` 与 `size` 调用 `server_sftp_write_text`。当
+远端文件与读取时不一致（被修改、被删除，或新目标已出现），不会写入任何内容，
+保存会以 `conflict-external-change` 失败；对话框提供 **重新加载** 重新读取当前
+内容。只有 2 MiB 以内的 UTF-8 文件可以编辑（`read_text` / `write_text` 会拒绝
+其他文件）。
+
 ## 监控
 
 监视器在每秒在同一个连接的新 exec 通道上运行一段固定的 POSIX shell 脚本：
@@ -115,6 +124,28 @@ shell 区域还承载由 MCP Hub 内置 `servers` 提供者打开的 AI 控制�
 - 档位、白名单与黑名单在 `/servers` 页头的「AI 终端设置」按钮中编辑，保存在
   `server/agent.json`（见 [MCP_SERVERS.zh-CN.md](./MCP_SERVERS.zh-CN.md)）。
 
+## AI 文件变更
+
+MCP `servers` 提供者的 SFTP 写工具（`sftp_write_text`、`sftp_edit_text`、
+`sftp_delete`、`sftp_rename`、`sftp_mkdir`）遵循该档案的 AI 档位（`full`、
+`readonly` 或 `approval`；取按档案覆盖值或默认值，与 AI 终端使用同一设置）。
+
+- `readonly` 拒绝所有文件变更，返回 `policy-denied` / `reason: "readonly"`。
+- `full` 直接应用变更。
+- `approval` 先暂存变更：后端打开/聚焦 `server-manager` 窗口，经私有 IPC 通道
+  发送提案，并最多等待 110 秒响应。窗口显示一个模态审批卡片，包含操作类型、
+  新增/已修改/已删除/已重命名徽标，以及由 Git 页 diff 查看器渲染的前后对比
+  （`sftp_write_text` 与 `sftp_edit_text` 生成同样的文本差异；`sftp_delete`
+  将旧内容与空文件比较；重命名、文件夹与 `mkdir` 显示一行摘要）。**应用** /
+  **拒绝** 响应该请求；卡片在应答前不可关闭，110 秒超时，窗口被销毁或隐藏时取消。
+  UI 在卡片渲染后通过 `server_agent_change_presented` 确认，后端应用变更时窗口
+  必须仍然可见。
+- 审批结果不会被复用：每次工具调用都是一次独立变更。应用被阻止或失败时（例如
+  等待期间远端文件变化、重命名目标已出现）返回 `conflict-external-change` /
+  `not-found`，AI 会看到该错误。
+- 审批卡片位于服务器管理窗口，因此变更可以把已关闭的窗口带到前台。待审批变更
+  仅存内存；关闭窗口会以 `approval-denied` 取消它们。
+
 ## 命令与事件
 
 | 分组 | 命令 |
@@ -127,6 +158,7 @@ shell 区域还承载由 MCP Hub 内置 `servers` 提供者打开的 AI 控制�
 | 传输 | `server_transfer_start`、`_pause`、`_resume`、`_cancel`、`_list` |
 | 监控与偏好 | `server_metrics_history`、`server_prefs_get`、`server_prefs_set` |
 | AI 终端 | `server_agent_shell_open`、`_run`、`_interrupt`、`_close`、`_takeover`、`_set_policy`、`_approve`、`_list`、`_state`、`_subscribe`、`_presented`；`server_agent_prefs_get`、`server_agent_prefs_set` |
+| AI 文件变更 | `server_agent_change_presented`、`server_agent_change_approve` |
 
 | 事件 | 载荷 |
 | --- | --- |
@@ -135,6 +167,7 @@ shell 区域还承载由 MCP Hub 内置 `servers` 提供者打开的 AI 控制�
 | `server:transfer-progress` | `{ transferId, profileId, transferred, total, bytesPerSec, state }` |
 | `server:transfer-done` | `{ transferId, state, error }` |
 | `server:metrics` | `{ profileId, sample }` |
+| 私有通道 | `{ kind: "change", payload: SftpChange }`、`{ kind: "changeDone", payload: { requestId } }` |
 
 连接状态靠轮询而非事件（选择器每 5 s，监控标签每 2 s）。shell 输出是每帧数据
 一个事件——大量输出时事件很密，因为没有做批处理。AI 终端消息**不**走这些事件：
@@ -174,9 +207,11 @@ OS 钥匙串只在一次性的 v1 迁移中读取：v1 条目移入保险库后�
 - **传输队列在进程内存中。** 重启后行会消失；同一传输再次启动时，`.part` 文件
   仍可支持按偏移续传。
 - **主机被修改的档案会保留旧主机密钥**，直到被忘记。
-- `server_write` 每次调用接受 1 MiB；文本预览为 2 MiB。
+- `server_write` 每次调用接受 1 MiB；文本预览与编辑为 2 MiB。
 - AI 终端只随 shell 通道存在：不持久化、不重连、应用重启不恢复；单条命令输出在
   ANSI/CRLF 清理后上限 256 KiB；只读模式只允许内置的安全命令与参数子集。
+- AI 文件变更需要 2 MiB 以内的 UTF-8 文本才能展示文本差异。二进制或超大的旧
+  文件显示为无文本差异；待审批卡片仅存内存（关闭窗口即取消）。
 
 ## 把本模块接入其他应用
 
@@ -205,5 +240,7 @@ OS 钥匙串只在一次性的 v1 迁移中读取：v1 条目移入保险库后�
 | 传输停留在 `pending` | 所有并发槽位都被其他传输占用 |
 | `conflict-requires-choice` | `ask` 策略直接到达了后端 |
 | AI 命令报 `taken-over` / `policy-denied` | 接管已开启，或会话档位阻止该命令；释放接管或检查规则 |
+| 保存报 `conflict-external-change` | 远端文件在读取后已变化、消失或出现；点击 **重新加载** 后再保存 |
+| AI 文件变更卡片不出现 / 超时 | `server-manager` 窗口无法显示或审批未获响应；重新连接或重试工具调用 |
 | 重连后 AI 标签消失 | AI 会话不持久化；只有手动 shell 会重连——请重新打开 AI 会话 |
 | "not allowed by ACL" | 未在 `build.rs` 或 `capabilities/default.json` 中注册 |

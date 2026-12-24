@@ -2021,7 +2021,9 @@
         "rename": "둘 다 유지",
         "applyAll": "모두에 적용",
         "continue": "계속"
-      }
+      },
+      "edit": "편집",
+      "reload": "다시 불러오기"
     },
     "transfer": {
       "pending": "대기 중",
@@ -2056,7 +2058,8 @@
       "authFailed": "서버가 자격 증명을 거부했습니다.",
       "connectTimeout": "연결 시간이 초과되었습니다.",
       "fileTooLarge": "이 작업에는 파일이 너무 큽니다.",
-      "notImplemented": "이 기능은 아직 구현되지 않았습니다."
+      "notImplemented": "이 기능은 아직 구현되지 않았습니다.",
+      "conflictExternalChange": "원격 파일이 읽은 후 변경되었습니다. 다시 불러온 뒤 저장하세요."
     },
     "agent": {
       "title": "AI 터미널",
@@ -2108,6 +2111,32 @@
         "sessionBusy": "이전 명령을 실행 중입니다",
         "invalidInput": "잘못된 입력입니다"
       }
+    },
+    "change": {
+      "title": "AI 파일 변경",
+      "status": {
+        "new": "추가됨",
+        "modified": "수정됨",
+        "deleted": "삭제됨",
+        "renamed": "이름 변경됨"
+      },
+      "kind": {
+        "write": "파일 쓰기",
+        "edit": "정확한 치환",
+        "delete": "삭제",
+        "rename": "이름 변경",
+        "mkdir": "폴더 만들기"
+      },
+      "binary": "이 파일은 UTF-8 텍스트가 아니므로 텍스트 차이를 표시할 수 없습니다.",
+      "noDiff": "텍스트 변경 사항이 없습니다.",
+      "renameHint": "{{from}}을(를) {{to}}(으)로 이름 변경합니다.",
+      "mkdirHint": "{{path}} 폴더를 만듭니다.",
+      "sending": "제출 중…",
+      "countdown": "{{seconds}}초 남음",
+      "timeout": "요청이 만료되었습니다",
+      "queued": "{{count}}개 더 대기 중",
+      "deny": "거부",
+      "allow": "적용"
     }
   },
   "frp": {

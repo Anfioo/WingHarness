@@ -2019,7 +2019,9 @@
         "rename": "保留两者",
         "applyAll": "全部应用",
         "continue": "继续"
-      }
+      },
+      "edit": "编辑",
+      "reload": "重新加载"
     },
     "transfer": {
       "pending": "等待中",
@@ -2054,7 +2056,8 @@
       "authFailed": "服务器拒绝了这组凭据。",
       "connectTimeout": "连接超时。",
       "fileTooLarge": "文件超出此操作的大小上限。",
-      "notImplemented": "该功能尚未实现。"
+      "notImplemented": "该功能尚未实现。",
+      "conflictExternalChange": "远端文件在读取后已被修改，请重新加载后再保存。"
     },
     "agent": {
       "title": "AI 终端",
@@ -2106,6 +2109,32 @@
         "sessionBusy": "该终端正在执行上一条命令",
         "invalidInput": "输入无效"
       }
+    },
+    "change": {
+      "title": "AI 文件变更",
+      "status": {
+        "new": "新增",
+        "modified": "已修改",
+        "deleted": "已删除",
+        "renamed": "已重命名"
+      },
+      "kind": {
+        "write": "写入文件",
+        "edit": "精确替换",
+        "delete": "删除",
+        "rename": "重命名",
+        "mkdir": "新建文件夹"
+      },
+      "binary": "该文件不是 UTF-8 文本，无法展示文本差异。",
+      "noDiff": "没有文本变更。",
+      "renameHint": "将 {{from}} 重命名为 {{to}}。",
+      "mkdirHint": "创建文件夹 {{path}}。",
+      "sending": "提交中…",
+      "countdown": "剩余 {{seconds}} 秒",
+      "timeout": "请求已过期",
+      "queued": "另有 {{count}} 项等待处理",
+      "deny": "拒绝",
+      "allow": "应用"
     }
   },
   "frp": {

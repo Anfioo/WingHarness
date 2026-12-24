@@ -12,8 +12,10 @@ import type {
   AgentTarget,
   ConnectionState,
   ServerProfile,
+  SftpChange,
 } from "@/commands/services/servers/types";
 import { SessionTabStrip } from "@/components/terminal/session-tab-strip";
+import { SftpChangeDialog } from "@/components/servers/sftp/change-approval-dialog";
 import { TitleBar } from "@/components/title-bar";
 import { Button } from "@/components/ui/button";
 import { VaultUnlockDialog } from "@/components/vault/vault-unlock-dialog";
@@ -63,6 +65,7 @@ export default function ServerWindow() {
   }, [openIds]);
 
   const [targets, setTargets] = useState<Record<string, AgentTarget | undefined>>({});
+  const [changes, setChanges] = useState<SftpChange[]>([]);
   const touched = useRef(new Set<string>());
   const loadVersion = useRef(0);
   const bootedRef = useRef(false);
@@ -137,6 +140,22 @@ export default function ServerWindow() {
           if (message.kind === "focus") {
             const { profileId, sessionId, displayId } = message.payload;
             if (!closed.has(sessionId)) openProfile(profileId, sessionId, false, displayId);
+            return;
+          }
+          if (message.kind === "change") {
+            const change = message.payload;
+            setChanges((previous) => {
+              const next = previous.filter((item) => item.requestId !== change.requestId);
+              next.push(change);
+              next.sort((left, right) => left.requestedAt - right.requestedAt);
+              return next;
+            });
+            openProfile(change.profileId);
+            return;
+          }
+          if (message.kind === "changeDone") {
+            const { requestId } = message.payload;
+            setChanges((previous) => previous.filter((item) => item.requestId !== requestId));
             return;
           }
           dispatchAgentMessage(message);
@@ -358,6 +377,7 @@ export default function ServerWindow() {
           </div>
         )}
       </div>
+      {changes.length > 0 && <SftpChangeDialog change={changes[0]} queued={changes.length - 1} />}
       <VaultUnlockDialog />
     </WindowFrame>
   );

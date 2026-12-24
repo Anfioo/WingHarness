@@ -1023,6 +1023,6 @@ pub async fn mcphub_endpoint_info(
 fn builtin_server_view() {
     let row = serde_json::to_value(builtin_view("servers")).unwrap();
     assert_eq!(row["builtin"], true);
-    assert_eq!(row["toolCount"], 16);
+    assert_eq!(row["toolCount"], 17);
     assert!(require_external("servers").is_err());
 }

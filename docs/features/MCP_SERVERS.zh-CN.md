@@ -12,7 +12,7 @@ MCP Hub 内置一个名为 `servers` 的服务器。它不是子进程：它在�
 - 它属于 [MCP Hub](./MCP_HUB.zh-CN.md)，位于 `127.0.0.1:24680/sse`。需先在 MCP
   Hub 页面启动网关。
 - 该提供者始终存在，**不**保存在 `config.json` 中，也不会启动子进程。在「服务器」
-  列表中它显示为带「内置」徽标的只读行，共 16 个工具，编辑、删除与启用开关均禁用。
+  列表中它显示为带「内置」徽标的只读行，共 17 个工具，编辑、删除与启用开关均禁用。
 - 配置中名为 `servers` 的条目会在加载时被忽略，`mcphub_add_server`、
   `mcphub_update_server`、`mcphub_remove_server` 与 `mcphub_set_server_enabled`
   都会拒绝这个保留名。
@@ -75,19 +75,20 @@ Token 列表中的名称都不授予访问权，只有令牌范围与指纹才�
 | `sftp_home` | 读 | 是 | `profile_id` | `server_sftp_home` |
 | `sftp_list` | 读 | 是 | `profile_id`、`path` | `server_sftp_list` |
 | `sftp_stat` | 读 | 是 | `profile_id`、`path` | `server_sftp_stat` |
-| `sftp_read_text` | 读 | 是 | `profile_id`、`path` | `server_sftp_read_text` |
+| `sftp_read_text` | 读 | 是 | `profile_id`、`path` | `server_sftp_read_text`（返回 {path, content, modifiedAt, size}） |
 | `transfer_list` | 读 | 是 | `{}` | `server_transfer_list` |
 | `shell_list` | 读 | 是 | `{}` | `server_agent_shell_list` |
-| `sftp_mkdir` | 写 | **否** | `profile_id`、`path` | `server_sftp_mkdir` |
-| `sftp_rename` | 写 | **否** | `profile_id`、`from`、`to` | `server_sftp_rename` |
-| `sftp_delete` | 写 | **否** | `profile_id`、`path`、`is_dir` | `server_sftp_delete` |
-| `sftp_write_text` | 写 | **否** | `profile_id`、`path`、`content` | `server_sftp_write_text` |
+| `sftp_mkdir` | 写 | **否** | `profile_id`、`path` | `server_agent` 变更（diff 审批） |
+| `sftp_rename` | 写 | **否** | `profile_id`、`from`、`to` | `server_agent` 变更（diff 审批） |
+| `sftp_delete` | 写 | **否** | `profile_id`、`path`、`is_dir` | `server_agent` 变更（diff 审批） |
+| `sftp_write_text` | 写 | **否** | `profile_id`、`path`、`content` | `server_agent` 变更（全量 diff） |
+| `sftp_edit_text` | 写 | **否** | `profile_id`、`path`、`old_text`、`new_text`、`replace_all?` | `server_agent` 变更（精确替换 diff） |
 | `shell_open` | 终端 | 是 | `profile_id`、`name`、`agent?` | `server_agent_shell_open` |
 | `shell_run` | 终端 | 是 | `session_id`、`command`、`timeout_ms?` | `server_agent_shell_run` |
 | `shell_interrupt` | 终端 | 是 | `session_id` | `server_agent_shell_interrupt` |
 | `shell_close` | 终端 | 是 | `session_id` | `server_agent_shell_close` |
 
-- 默认启用 12 个工具；4 个 SFTP 写工具存在但默认关闭，在「工具」页逐个开启；
+- 默认启用 12 个工具；5 个 SFTP 写工具存在但默认关闭，在「工具」页逐个开启；
   关闭的工具在调用时会被拒绝。
 - `profiles_list` 只返回档案的非秘密字段（含 `hasPassword` / `hasPassphrase` /
   `hasPrivateKey` 标志），绝不返回保险库值或偏好。
@@ -135,6 +136,32 @@ AI 终端消息（会话打开/关闭、状态/审批、输出、退出与定位
 - 手动用户 shell 不受影响。`reconnect` 只重连手动 shell；已结束的 AI 标签显示
   结束原因，不会自动重连，AI 需要重新调用 `shell_open`。
 - 会话不持久化：shell 通道结束、窗口关闭或应用退出即结束终端。
+
+## AI 文件变更
+
+5 个 SFTP 写工具改为调用 `server_core::agent::change_*`，不再直接写入。每次
+调用都会取该档案的 AI 档位（看档案覆盖值，否则用默认值——与 AI 终端是同一
+设置）：
+
+- `readonly`：返回 `policy-denied`，`detail.reason: "readonly"`。
+- `full`：立即应用。
+- `approval`：经私有 IPC 通道把前后变更发送到 `server-manager` 窗口，工具调用
+  最多等待 110 秒，等用户点击 **应用** / **拒绝**。必要时会打开/聚焦窗口；未渲染
+  或不可见的卡片不能被批准（UI 用 `server_agent_change_presented` 确认卡片已显示，
+  后端应用时窗口必须仍可见）。
+
+`change_write_text` 与 `change_edit_text` 都会生成与 Git 页 `FileDiff` 同构的
+前后文本差异（新增/修改）；`change_delete` 把旧内容与空文件比较（删除）；
+`change_rename` 与 `change_mkdir` 没有 diff，只显示一行摘要。`sftp_edit_text`
+用 `new_text` 替换精确匹配的 `old_text`：空的 `old_text` 被拒绝；未匹配或在
+`replace_all: true` 之外匹配多处时返回 `invalid-input`；替换后内容不变也被拒绝。
+两条写入路径都用提案时的 mtime/size 做乐观锁；等待期间文件被改动（或新目标
+出现），变更会以 `conflict-external-change` 失败而不是覆盖。删除与重命名在
+应用前也会重新检查目标。成功调用返回 `{path, status, additions, deletions}`。
+
+审批卡片按到达顺序列出待处理变更；尚未渲染的变更在 UI 确认前不会开始 110 秒
+倒计时。关闭或销毁窗口会以 `approval-denied` 取消所有待处理变更。待处理变更仅
+存内存，不持久化也不恢复。
 
 ## 权限档位
 
@@ -200,6 +227,10 @@ AI 终端消息（会话打开/关闭、状态/审批、输出、退出与定位
 保存中以及加载失败后均不可保存；过期的加载/保存响应会被忽略。取消不写盘，不使用
 `localStorage`。
 
+同一档位设置也约束 AI 的 SFTP 文件变更（见上文 **AI 文件变更**）：`readonly` 以
+`policy-denied` / `readonly` 拒绝文件变更，`approval` 使用服务器管理窗口中的
+diff 审批卡片。
+
 偏好保存在 `<data dir>/server/agent.json`：
 
 ```json
@@ -222,18 +253,20 @@ AI 终端消息（会话打开/关闭、状态/审批、输出、退出与定位
 
 ## 命令
 
-`server_agent_*` Tauri 命令共 13 条，均已在四处命令清单登记。11 条为原契约
+`server_agent_*` Tauri 命令共 15 条，均已在四处命令清单登记。11 条为原契约
 （`shell_open`、`shell_run`、`shell_interrupt`、`shell_close`、`shell_takeover`、
 `shell_set_policy`、`shell_approve`、`shell_list`、`shell_state`、`prefs_get`、
-`prefs_set`）；另有 2 条仅供 UI 使用的私有终端通道命令：
-`server_agent_shell_subscribe` 与 `server_agent_shell_presented`。invoke 守卫把
+`prefs_set`）；另有 4 条仅供 UI 使用的私有通道命令：
+`server_agent_shell_subscribe`、`server_agent_shell_presented`、
+`server_agent_change_presented` 与 `server_agent_change_approve`。invoke 守卫把
 终端命令限制在 `server-manager` webview（及其宿主窗口）；`prefs_get`/`prefs_set`
 限制在 `main`；`server_write`/`server_resize` 同样限制在 `server-manager`。守卫
 检查实际的调用 webview，而不是载荷中的标签。
 
 MCP 客户端不会直接调用这些命令；内置提供者在进程内调用
-`server_core::commands`。AI 终端事件经私有通道交付，不走应用级事件；手动终端
-仍保留原有的 `server:output` 与 `server:exit` 事件。
+`server_core::commands` 与 `server_core::agent::change_*`。AI 终端与文件变更
+事件经私有通道交付，不走应用级事件；手动终端仍保留原有的 `server:output` 与
+`server:exit` 事件。
 
 ## 错误码
 
@@ -244,7 +277,8 @@ MCP 客户端不会直接调用这些命令；内置提供者在进程内调用
 | `approval-denied` | 用户拒绝命令，或审批被取消 |
 | `approval-timeout` | 110 秒内未响应 |
 | `session-busy` | 该会话已有 `shell_run` 正在执行 |
-| `invalid-input` | 空/非法命令、名称、正则或偏好值；正则错误带 `detail.index`/`entry` |
+| `invalid-input` | 空/非法命令、名称、正则或偏好值；正则错误带 `detail.index`/`entry`；精确替换未匹配/多处匹配或内容未变 |
+| `conflict-external-change` | AI 变更等待期间远端文件被改动、消失或出现；未写入任何内容 |
 | `not-found` | 未知会话、属于其他 SSE 会话的会话，或未知的 `requestId` |
 | `not-connected` | 会话已关闭或档案连接已断开 |
 | `vault-locked` | 凭据保险库已锁定，需先在界面解锁 |
@@ -267,6 +301,8 @@ MCP 客户端不会直接调用这些命令；内置提供者在进程内调用
 - `profiles_list` 不暴露秘密，也不包含偏好。
 - 只读模式刻意只允许固定的安全参数集合；增加白名单前缀只能缩小范围。
 - 没有审批、接管、改档位或编辑规则的 MCP 工具。
+- AI 文件变更需 2 MiB 以内可读 UTF-8 文本才能展示文本差异；二进制或超大的旧
+  文件显示无差异提示。待处理变更仅存内存，110 秒超时，关闭服务器管理窗口即取消。
 - 本期以 Windows 验收，代码保持跨平台。
 
 ## 把本模块接入其他应用
@@ -274,7 +310,7 @@ MCP 客户端不会直接调用这些命令；内置提供者在进程内调用
 1. 保留 `src-tauri/server-core` 与 `src-tauri/src/mcphub`；内置提供者通过
    `app.state::<ServerState>()` 直接调用 `server_core::commands`。
 2. 在 `invoke.rs`、`build.rs`、`capabilities/default.json` 与
-   `permissions/autogenerated/*.toml` 登记 13 条 `server_agent_*` 命令。
+   `permissions/autogenerated/*.toml` 登记 15 条 `server_agent_*` 命令。
 3. 在能力窗口列表中保留 `server-manager`，并保留把终端命令限制到该窗口的 invoke
    守卫。
 4. 将 `server_core::paths::CONFIG_DIR` 指向共享数据目录，使
@@ -290,6 +326,8 @@ MCP 客户端不会直接调用这些命令；内置提供者在进程内调用
 | `tools/list` 或 `discover` 看不到 `servers` 工具 | 没有令牌、令牌范围不含 `servers`、显式 `[]`，或 POST 与 SSE 建连使用了不同令牌 |
 | `forbidden: Authorized SSE session required` | 调用到达内置提供者但没有内置能力 |
 | SFTP 写工具提示已禁用 | 默认关闭，需在「工具」页开启 |
+| SFTP 变更返回 `conflict-external-change` | 审批等待期间远端文件被改动或出现；按最新内容重试 |
+| 审批卡片不出现 / 超时 | `server-manager` 未能打开或一直不可见，或请求 110 秒无人应答 |
 | `taken-over` | 接管已开启——在遮罩上释放接管，或用户正在输入 |
 | 会话 id 返回 `not-found` | 会话属于其他 SSE 会话，或已经关闭 |
 | 关于终端窗口的 `internal` | `server-manager` 被最小化/销毁，或 webview 未确认可见面板 |

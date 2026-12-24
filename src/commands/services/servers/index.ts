@@ -27,6 +27,7 @@ import type {
   ServerProfilesView,
   SessionInfo,
   SftpEntry,
+  SftpTextFile,
   TransferDirection,
   TransferSnapshot,
 } from "./types";
@@ -242,23 +243,35 @@ export async function serverSftpDelete(
 }
 
 /** Reads up to 2 MB; larger files fail with `file-too-large`. */
-export async function serverSftpReadText(profileId: string, path: string): Promise<string> {
-  return await invokeCommand<{ profileId: string; path: string }, string>("server_sftp_read_text", {
-    profileId,
-    path,
-  });
+export async function serverSftpReadText(profileId: string, path: string): Promise<SftpTextFile> {
+  return await invokeCommand<{ profileId: string; path: string }, SftpTextFile>(
+    "server_sftp_read_text",
+    { profileId, path }
+  );
 }
 
-/** Writes up to 2 MB; larger content fails with `file-too-large`. */
+/**
+ * Writes up to 2 MB; larger content fails with `file-too-large`. When
+ * `expectedMtime` / `expectedSize` are given and the remote file no longer
+ * matches, nothing is written and `conflict-external-change` is returned.
+ */
 export async function serverSftpWriteText(
   profileId: string,
   path: string,
-  content: string
+  content: string,
+  expectedMtime: number | null = null,
+  expectedSize: number | null = null
 ): Promise<void> {
-  return await invokeCommand<{ profileId: string; path: string; content: string }, void>(
-    "server_sftp_write_text",
-    { profileId, path, content }
-  );
+  return await invokeCommand<
+    {
+      profileId: string;
+      path: string;
+      content: string;
+      expectedMtime: number | null;
+      expectedSize: number | null;
+    },
+    void
+  >("server_sftp_write_text", { profileId, path, content, expectedMtime, expectedSize });
 }
 
 // Local files.
@@ -418,6 +431,24 @@ export function serverAgentShellPresented(
   visible: boolean
 ): Promise<void> {
   return invokeCommand("server_agent_shell_presented", { sessionId, displayId, visible });
+}
+
+/** Confirm the pending AI file-change card is rendered before it can be answered. */
+export async function serverAgentChangePresented(
+  requestId: string,
+  visible: boolean
+): Promise<void> {
+  return await invokeCommand<{ requestId: string; visible: boolean }, void>(
+    "server_agent_change_presented",
+    { requestId, visible }
+  );
+}
+
+export async function serverAgentChangeApprove(requestId: string, allow: boolean): Promise<void> {
+  return await invokeCommand<{ requestId: string; allow: boolean }, void>(
+    "server_agent_change_approve",
+    { requestId, allow }
+  );
 }
 
 export async function serverAgentShellList(): Promise<AgentShellSession[]> {

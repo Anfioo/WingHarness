@@ -16,8 +16,8 @@ use crate::error::{ServerError, ServerResult};
 use crate::models::{
     AgentPolicy, AgentRunResult, AgentShellSession, AgentTerminalPrefs, ConflictPolicy,
     ConnectOutcome, HostKeyRecord, MetricsSample, SecretKind, ServerPrefs, ServerProfile,
-    ServerProfileInput, ServerProfilesView, SessionInfo, SftpEntry, TransferDirection,
-    TransferSnapshot,
+    ServerProfileInput, ServerProfilesView, SessionInfo, SftpEntry, SftpTextFile,
+    TransferDirection, TransferSnapshot,
 };
 use crate::ssh::ConnectionState;
 use crate::ServerState;
@@ -265,7 +265,7 @@ pub async fn server_sftp_read_text(
     state: tauri::State<'_, ServerState>,
     profile_id: String,
     path: String,
-) -> ServerResult<String> {
+) -> ServerResult<SftpTextFile> {
     sftp::read_text(&state, &profile_id, &path).await
 }
 
@@ -275,8 +275,18 @@ pub async fn server_sftp_write_text(
     profile_id: String,
     path: String,
     content: String,
+    expected_mtime: Option<i64>,
+    expected_size: Option<u64>,
 ) -> ServerResult<()> {
-    sftp::write_text(&state, &profile_id, &path, &content).await
+    sftp::write_text(
+        &state,
+        &profile_id,
+        &path,
+        &content,
+        expected_mtime,
+        expected_size,
+    )
+    .await
 }
 
 // Local files.
@@ -481,4 +491,22 @@ pub async fn server_agent_prefs_set(
     prefs: AgentTerminalPrefs,
 ) -> ServerResult<AgentTerminalPrefs> {
     crate::agent::prefs_set(&state, prefs).await
+}
+
+#[tauri::command]
+pub fn server_agent_change_presented(
+    state: tauri::State<'_, ServerState>,
+    request_id: String,
+    visible: bool,
+) -> ServerResult<()> {
+    crate::agent::change_presented(&state, request_id, visible)
+}
+
+#[tauri::command]
+pub fn server_agent_change_approve(
+    state: tauri::State<'_, ServerState>,
+    request_id: String,
+    allow: bool,
+) -> ServerResult<()> {
+    crate::agent::change_answer(&state, request_id, allow)
 }

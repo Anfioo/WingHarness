@@ -136,14 +136,20 @@ pub(crate) async fn remove(session: &SftpSession, path: &str, is_dir: bool) -> S
     remove_directory(session, &path, 0).await
 }
 
+pub(crate) struct ReadFile {
+    pub bytes: Vec<u8>,
+    pub modified_at: Option<i64>,
+    pub size: u64,
+}
+
 pub(crate) async fn read_file(
     session: &SftpSession,
     path: &str,
     max_bytes: u64,
-) -> ServerResult<Vec<u8>> {
+) -> ServerResult<ReadFile> {
     let path = paths::normalize(path)?;
 
-    // `stat` follows a symlink, so the size check sees the real payload.
+    // `metadata` follows a symlink, so the size check sees the real payload.
     let attributes = session
         .metadata(path.as_str())
         .await
@@ -176,7 +182,27 @@ pub(crate) async fn read_file(
         .await
         .map_err(|error| ServerError::internal(format!("Failed to close the file: {error}")))?;
 
-    Ok(buffer)
+    Ok(ReadFile {
+        size: attributes.size.unwrap_or(buffer.len() as u64),
+        modified_at: attributes.mtime.map(|seconds| seconds as i64),
+        bytes: buffer,
+    })
+}
+
+/// Follow-symlink metadata used by the optimistic-lock check on edits.
+pub(crate) async fn file_meta(
+    session: &SftpSession,
+    path: &str,
+) -> ServerResult<(Option<i64>, u64)> {
+    let path = paths::normalize(path)?;
+    let attributes = session
+        .metadata(path.as_str())
+        .await
+        .map_err(|error| map_error(error, &path))?;
+    Ok((
+        attributes.mtime.map(|seconds| seconds as i64),
+        attributes.size.unwrap_or(0),
+    ))
 }
 
 pub(crate) async fn write_file(session: &SftpSession, path: &str, data: &[u8]) -> ServerResult<()> {

@@ -654,6 +654,8 @@ const COMMANDS: &[&str] = &[
     "send_to_claude",
     "server_agent_prefs_get",
     "server_agent_prefs_set",
+    "server_agent_change_approve",
+    "server_agent_change_presented",
     "server_agent_shell_approve",
     "server_agent_shell_close",
     "server_agent_shell_interrupt",

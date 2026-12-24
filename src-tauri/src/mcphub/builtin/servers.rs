@@ -1,5 +1,8 @@
 use super::{Client, ToolDef};
 use serde_json::{json, Value};
+use server_core::agent::{
+    change_delete, change_edit_text, change_mkdir, change_rename, change_write_text,
+};
 use server_core::{commands::*, ServerError, ServerState};
 use tauri::Manager;
 
@@ -18,13 +21,14 @@ const TOOLS: &[Tool] = &[
     Tool("sftp_home", Read, "Read the remote home directory for profile_id.", &["profile_id"]),
     Tool("sftp_list", Read, "List remote directory path on profile_id (read only).", &["profile_id", "path"]),
     Tool("sftp_stat", Read, "Read metadata for remote path on profile_id.", &["profile_id", "path"]),
-    Tool("sftp_read_text", Read, "Read remote text at path on profile_id. Returns {path, content}.", &["profile_id", "path"]),
+    Tool("sftp_read_text", Read, "Read remote text at path on profile_id. Returns {path, content, modifiedAt, size}.", &["profile_id", "path"]),
     Tool("transfer_list", Read, "List current file transfers (read only).", &[]),
     Tool("shell_list", Read, "List only this client's visible terminals (read only).", &[]),
-    Tool("sftp_mkdir", Write, "Create directory path on profile_id (modifies remote storage).", &["profile_id", "path"]),
-    Tool("sftp_rename", Write, "Rename remote `from` to `to` on profile_id; may overwrite data.", &["profile_id", "from", "to"]),
-    Tool("sftp_delete", Write, "Permanently delete remote path on profile_id. Set is_dir for a directory.", &["profile_id", "path", "is_dir"]),
-    Tool("sftp_write_text", Write, "Overwrite remote path on profile_id with text content; may destroy data.", &["profile_id", "path", "content"]),
+    Tool("sftp_mkdir", Write, "Create directory path on profile_id. Shows an approval card under the approval policy.", &["profile_id", "path"]),
+    Tool("sftp_rename", Write, "Rename remote `from` to `to` on profile_id; may overwrite data. Shows an approval card under the approval policy.", &["profile_id", "from", "to"]),
+    Tool("sftp_delete", Write, "Delete remote path on profile_id (set is_dir for a directory). Shows a before/after diff and requires approval under the approval policy.", &["profile_id", "path", "is_dir"]),
+    Tool("sftp_write_text", Write, "Write full text content to remote path on profile_id (create or overwrite). Shows a before/after diff and requires approval under the approval policy.", &["profile_id", "path", "content"]),
+    Tool("sftp_edit_text", Write, "Replace exact text in remote path on profile_id. old_text must match once unless replace_all is true. Shows a before/after diff and requires approval under the approval policy.", &["profile_id", "path", "old_text", "new_text", "replace_all"]),
     Tool("shell_open", Terminal, "Open a user-visible terminal on profile_id under session policy. Supply a task name and optional agent display label. Commands may change remote state.", &["profile_id", "name", "agent"]),
     Tool("shell_run", Terminal, "Run command in session_id; may modify data or require approval. Takeover or timeout_ms stops waiting, not the process. Returns output, exitCode, timedOut, takenOver, durationMs.", &["session_id", "command", "timeout_ms"]),
     Tool("shell_interrupt", Terminal, "Interrupt the foreground task in session_id; unsaved work may be lost.", &["session_id"]),
@@ -43,11 +47,11 @@ pub(super) fn defs() -> Vec<ToolDef> {
             let mut required = Vec::new();
             for &field in fields {
                 properties[field] = match field {
-                    "is_dir" => json!({"type": "boolean"}),
+                    "is_dir" | "replace_all" => json!({"type": "boolean"}),
                     "timeout_ms" => json!({"type": "integer", "minimum": 0}),
                     _ => json!({"type": "string"}),
                 };
-                if !matches!(field, "agent" | "timeout_ms") {
+                if !matches!(field, "agent" | "timeout_ms" | "replace_all") {
                     required.push(field);
                 }
             }
@@ -90,9 +94,10 @@ fn validate(tool: &str, args: &Value, client: &Client) -> Result<(), String> {
         let value = &args[key];
         let valid = match key {
             "is_dir" => value.is_boolean(),
+            "replace_all" => value.is_null() || value.is_boolean(),
             "agent" => value.is_null() || value.is_string(),
             "timeout_ms" => value.is_null() || value.is_u64(),
-            "content" => value.is_string(),
+            "content" | "new_text" => value.is_string(),
             _ => value.as_str().is_some_and(|s| !s.trim().is_empty()),
         };
         if !valid && key == "name" {
@@ -143,28 +148,36 @@ pub(super) async fn call(
             .await
             .map_err(message)?),
         "sftp_read_text" => {
-            let content = server_sftp_read_text(state, profile, path.clone())
+            let file = server_sftp_read_text(state, profile, path.clone())
                 .await
                 .map_err(message)?;
-            json!({"path":path,"content":content})
+            json!({"path": path, "content": file.content, "modifiedAt": file.modified_at, "size": file.size})
         }
         "transfer_list" => json!(server_transfer_list().map_err(message)?),
-        "sftp_mkdir" => json!(server_sftp_mkdir(state, profile, path)
+        "sftp_mkdir" => json!(change_mkdir(&state, &profile, &path)
             .await
             .map_err(message)?),
-        "sftp_rename" => json!(server_sftp_rename(state, profile, text("from"), text("to"))
+        "sftp_rename" => json!(change_rename(&state, &profile, &text("from"), &text("to"))
             .await
             .map_err(message)?),
         "sftp_delete" => json!(
-            server_sftp_delete(state, profile, path, args["is_dir"] == true)
+            change_delete(&state, &profile, &path, args["is_dir"] == true)
                 .await
                 .map_err(message)?
         ),
-        "sftp_write_text" => json!(
-            server_sftp_write_text(state, profile, path, text("content"))
-                .await
-                .map_err(message)?
-        ),
+        "sftp_write_text" => json!(change_write_text(&state, &profile, &path, &text("content"))
+            .await
+            .map_err(message)?),
+        "sftp_edit_text" => json!(change_edit_text(
+            &state,
+            &profile,
+            &path,
+            &text("old_text"),
+            &text("new_text"),
+            args["replace_all"] == true,
+        )
+        .await
+        .map_err(message)?),
         "shell_open" => {
             let agent = display_agent(&args, client);
             let session =

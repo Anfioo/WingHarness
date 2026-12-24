@@ -5,6 +5,8 @@
 // carries only `has*` flags, and the write-only input fields replace or clear
 // the stored entries.
 
+import type { FileDiff } from "@/lib/git-core";
+
 /** Stable error codes returned by every `server_*` command. */
 export type ServerErrorCode =
   | "host-key-unknown"
@@ -18,6 +20,7 @@ export type ServerErrorCode =
   | "permission-denied"
   | "transfer-not-found"
   | "conflict-requires-choice"
+  | "conflict-external-change"
   | "vault-locked"
   | "taken-over"
   | "policy-denied"
@@ -47,6 +50,7 @@ const SERVER_ERROR_CODES = new Set<string>([
   "permission-denied",
   "transfer-not-found",
   "conflict-requires-choice",
+  "conflict-external-change",
   "vault-locked",
   "taken-over",
   "policy-denied",
@@ -154,6 +158,41 @@ export type SftpEntry = {
   permissions: string | null;
   modifiedAt: number | null;
   isSymlink: boolean;
+};
+
+/** A remote text file returned by `server_sftp_read_text`. */
+export type SftpTextFile = {
+  content: string;
+  /** Seconds since the Unix epoch, when the server reports it. */
+  modifiedAt: number | null;
+  size: number;
+};
+
+export type SftpChangeKind = "write" | "edit" | "delete" | "rename" | "mkdir";
+export type FileChangeStatus = "new" | "modified" | "deleted" | "renamed";
+
+/** A proposed remote file change waiting for the user's decision. */
+export type SftpChange = {
+  requestId: string;
+  profileId: string;
+  /** Target path; for a rename this is the destination. */
+  path: string;
+  /** Source path for a rename. */
+  oldPath: string | null;
+  kind: SftpChangeKind;
+  status: FileChangeStatus;
+  /** Before/after diff; null for renames, folders and mkdir. */
+  diff: FileDiff | null;
+  requestedAt: number;
+  expiresAt: number;
+};
+
+/** What an applied AI file edit reports back to the MCP client. */
+export type SftpChangeOutcome = {
+  path: string;
+  status: FileChangeStatus;
+  additions: number;
+  deletions: number;
 };
 
 export type SessionInfo = {
@@ -305,4 +344,6 @@ export type AgentTerminalMessage =
   | { kind: "state"; payload: AgentShellSession }
   | { kind: "output"; payload: ServerOutputEvent }
   | { kind: "exit"; payload: ServerExitEvent }
-  | { kind: "focus"; payload: Required<AgentTarget> & { profileId: string } };
+  | { kind: "focus"; payload: Required<AgentTarget> & { profileId: string } }
+  | { kind: "change"; payload: SftpChange }
+  | { kind: "changeDone"; payload: { requestId: string } };

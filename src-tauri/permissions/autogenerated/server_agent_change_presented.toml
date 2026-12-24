@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-server-agent-change-presented"
+description = "Enables the server_agent_change_presented command without any pre-configured scope."
+commands.allow = ["server_agent_change_presented"]
+
+[[permission]]
+identifier = "deny-server-agent-change-presented"
+description = "Denies the server_agent_change_presented command without any pre-configured scope."
+commands.deny = ["server_agent_change_presented"]

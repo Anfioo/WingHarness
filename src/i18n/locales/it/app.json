@@ -2023,7 +2023,9 @@
         "rename": "Mantieni entrambi",
         "applyAll": "Applica a tutti",
         "continue": "Continua"
-      }
+      },
+      "edit": "Modifica",
+      "reload": "Ricarica"
     },
     "transfer": {
       "pending": "In sospeso",
@@ -2058,7 +2060,8 @@
       "authFailed": "Il server ha rifiutato le credenziali.",
       "connectTimeout": "La connessione è scaduta.",
       "fileTooLarge": "Il file è troppo grande per questa operazione.",
-      "notImplemented": "Questa funzione non è ancora implementata."
+      "notImplemented": "Questa funzione non è ancora implementata.",
+      "conflictExternalChange": "Il file remoto è cambiato dopo la lettura. Ricaricalo prima di salvare di nuovo."
     },
     "agent": {
       "title": "Terminale IA",
@@ -2110,6 +2113,32 @@
         "sessionBusy": "Il comando precedente è ancora in corso",
         "invalidInput": "Input non valido"
       }
+    },
+    "change": {
+      "title": "Modifica file IA",
+      "status": {
+        "new": "Aggiunto",
+        "modified": "Modificato",
+        "deleted": "Eliminato",
+        "renamed": "Rinominato"
+      },
+      "kind": {
+        "write": "Scrivi file",
+        "edit": "Sostituzione esatta",
+        "delete": "Elimina",
+        "rename": "Rinomina",
+        "mkdir": "Crea cartella"
+      },
+      "binary": "Il file non è testo UTF-8; nessun diff testuale disponibile.",
+      "noDiff": "Nessuna modifica testuale.",
+      "renameHint": "Rinomina {{from}} in {{to}}.",
+      "mkdirHint": "Crea la cartella {{path}}.",
+      "sending": "Invio…",
+      "countdown": "{{seconds}} s rimanenti",
+      "timeout": "Richiesta scaduta",
+      "queued": "Altri {{count}} in attesa",
+      "deny": "Rifiuta",
+      "allow": "Applica"
     }
   },
   "frp": {

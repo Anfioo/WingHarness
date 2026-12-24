@@ -138,14 +138,15 @@ The hub ships one in-process provider, `servers`, which exposes the server
 manager's SSH profiles, SFTP, transfers and AI terminals. It is not a child
 process and is not stored in `config.json`:
 
-- **Servers** shows a read-only row with a `Built-in` badge and 16 tools; edit,
+- **Servers** shows a read-only row with a `Built-in` badge and 17 tools; edit,
   delete and the enable switch are unavailable, and `mcphub_add_server` /
   `mcphub_update_server` / `mcphub_remove_server` / `mcphub_set_server_enabled`
   reject the reserved name `servers`. A config entry with that name is skipped.
-- **Tools** lists the built-in tools; 12 are enabled by default and the four
+- **Tools** lists the built-in tools; 12 are enabled by default and the five
   SFTP write tools (`sftp_mkdir`, `sftp_rename`, `sftp_delete`,
-  `sftp_write_text`) are off until switched on. Per-tool overrides work the same
-  way as for external servers; the default for a built-in tool is its catalog
+  `sftp_write_text`, `sftp_edit_text`) are off until switched on. Per-tool
+  overrides work the same way as for external servers; the default for a
+  built-in tool is its catalog
   default rather than `true`.
 - `mcphub_start` passes the `AppHandle` to the proxy so built-in tools can call
   `server_core` and open/activate the `server-manager` window. Built-in

@@ -85,8 +85,17 @@ impl SftpHandle {
     }
 
     /// Read a whole file, refusing anything above `max_bytes`.
-    pub async fn read_file(&self, path: &str, max_bytes: u64) -> ServerResult<Vec<u8>> {
+    pub(crate) async fn read_file(
+        &self,
+        path: &str,
+        max_bytes: u64,
+    ) -> ServerResult<ops::ReadFile> {
         ops::read_file(&self.session, path, max_bytes).await
+    }
+
+    /// Follow-symlink mtime and size, for the edit conflict check.
+    pub(crate) async fn file_meta(&self, path: &str) -> ServerResult<(Option<i64>, u64)> {
+        ops::file_meta(&self.session, path).await
     }
 
     pub async fn write_file(&self, path: &str, data: &[u8]) -> ServerResult<()> {
