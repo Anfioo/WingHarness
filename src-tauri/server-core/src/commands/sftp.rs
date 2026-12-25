@@ -2,7 +2,7 @@
 
 use crate::error::{ServerError, ServerErrorCode, ServerResult};
 use crate::models::{SftpEntry, SftpTextFile};
-use crate::sftp::ops::TEXT_LIMIT;
+use crate::sftp::ops::{PREVIEW_LIMIT, TEXT_LIMIT};
 use crate::ServerState;
 
 fn require_profile(profile_id: &str) -> ServerResult<()> {
@@ -115,6 +115,26 @@ pub(crate) async fn read_text(
         modified_at: file.modified_at,
         size: file.size,
     })
+}
+
+/// Raw bytes of a remote file for the read-only preview, up to
+/// `PREVIEW_LIMIT`. Returned as raw IPC rather than a JSON array of numbers.
+pub(crate) async fn read_bytes(
+    state: &ServerState,
+    profile_id: &str,
+    path: &str,
+) -> ServerResult<tauri::ipc::Response> {
+    require_profile(profile_id)?;
+    require_path(path)?;
+
+    let file = state
+        .connections
+        .sftp(profile_id)
+        .await?
+        .read_file(path, PREVIEW_LIMIT)
+        .await?;
+
+    Ok(tauri::ipc::Response::new(file.bytes))
 }
 
 pub(crate) async fn write_text(

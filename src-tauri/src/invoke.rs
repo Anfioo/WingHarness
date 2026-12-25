@@ -856,6 +856,7 @@ macro_rules! all_commands {
             server_core::commands::server_sftp_mkdir,
             server_core::commands::server_sftp_rename,
             server_core::commands::server_sftp_delete,
+            server_core::commands::server_sftp_read_bytes,
             server_core::commands::server_sftp_read_text,
             server_core::commands::server_sftp_write_text,
             server_core::commands::server_local_home,

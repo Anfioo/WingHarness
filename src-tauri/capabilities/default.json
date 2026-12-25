@@ -767,6 +767,7 @@
     "allow-server-sftp-home",
     "allow-server-sftp-list",
     "allow-server-sftp-mkdir",
+    "allow-server-sftp-read-bytes",
     "allow-server-sftp-read-text",
     "allow-server-sftp-rename",
     "allow-server-sftp-stat",

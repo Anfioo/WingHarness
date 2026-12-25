@@ -884,6 +884,7 @@ export {
   serverSftpHome,
   serverSftpList,
   serverSftpMkdir,
+  serverSftpReadBytes,
   serverSftpReadText,
   serverSftpRename,
   serverSftpStat,

@@ -21,6 +21,7 @@ import {
   serverSftpHome,
   serverSftpList,
   serverSftpMkdir,
+  serverSftpReadBytes,
   serverSftpReadText,
   serverSftpRename,
   serverSftpWriteText,
@@ -42,6 +43,10 @@ import type {
 import { ConflictDialog } from "@/components/servers/sftp/conflict-dialog";
 import { FilePane } from "@/components/servers/sftp/file-pane";
 import { basename, isValidEntryName, isTextFile, joinPath } from "@/components/servers/sftp/paths";
+import {
+  RemotePreviewDialog,
+  type RemotePreviewFile,
+} from "@/components/servers/sftp/remote-preview-dialog";
 import { TextPreviewDialog } from "@/components/servers/sftp/text-preview-dialog";
 import { TransferQueue } from "@/components/servers/sftp/transfer-queue";
 import type {
@@ -61,6 +66,8 @@ import {
   DialogTitle,
 } from "@/components/overlays";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import type { PreviewFile as EnginePreviewFile } from "@/lib/space-preview/bridge";
+import { detectKind, previewMime } from "@/lib/space-preview/registry";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
 
 const FINISHED_STATES: ReadonlySet<TransferState> = new Set(["done", "failed", "cancelled"]);
@@ -106,6 +113,14 @@ type PreviewState = {
 
 const CLOSED_PREVIEW: PreviewState = { open: false, files: [], activePath: null };
 
+type RemotePreviewState = {
+  open: boolean;
+  files: RemotePreviewFile[];
+  activePath: string | null;
+};
+
+const CLOSED_REMOTE_PREVIEW: RemotePreviewState = { open: false, files: [], activePath: null };
+
 export function SftpTab({ profileId, active = true }: SftpTabProps) {
   const { t } = useAppTranslation();
 
@@ -129,6 +144,8 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
   const [deleting, setDeleting] = useState(false);
   const [preview, setPreview] = useState<PreviewState>(CLOSED_PREVIEW);
   const previewTokenRef = useRef(0);
+  const [remotePreview, setRemotePreview] = useState<RemotePreviewState>(CLOSED_REMOTE_PREVIEW);
+  const remotePreviewTokenRef = useRef(0);
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
 
   const localLoader = useCallback(
@@ -569,17 +586,72 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
     [describeError]
   );
 
+  const openRemotePreviews = useCallback(
+    async (entries: SftpEntry[]) => {
+      const token = remotePreviewTokenRef.current + 1;
+      remotePreviewTokenRef.current = token;
+      const files: RemotePreviewFile[] = entries.map((entry) => ({
+        path: entry.path,
+        name: entry.name,
+        loading: true,
+        error: null,
+        file: null,
+      }));
+      setRemotePreview({ open: true, files, activePath: files[0].path });
+
+      for (const entry of entries) {
+        try {
+          const bytes = await serverSftpReadBytes(profileId, entry.path);
+          if (remotePreviewTokenRef.current !== token) return;
+          const mime = previewMime(entry.name);
+          const file: EnginePreviewFile = {
+            id: entry.path,
+            name: entry.name,
+            size: bytes.length,
+            modified: (entry.modifiedAt ?? 0) * 1000,
+            mime,
+            blob: new Blob([bytes as BlobPart], { type: mime }),
+          };
+          setRemotePreview((previous) => ({
+            ...previous,
+            files: previous.files.map((item) =>
+              item.path === entry.path ? { ...item, file, loading: false } : item
+            ),
+          }));
+        } catch (error) {
+          if (remotePreviewTokenRef.current !== token) return;
+          setRemotePreview((previous) => ({
+            ...previous,
+            files: previous.files.map((item) =>
+              item.path === entry.path
+                ? { ...item, loading: false, error: describeError(error) }
+                : item
+            ),
+          }));
+        }
+      }
+    },
+    [describeError, profileId]
+  );
+
   const openRemoteEntries = useCallback(
     async (entries: SftpEntry[], editOnOpen = false) => {
       const textEntries = entries.filter(
         (entry) => entry.kind === "file" && isTextFile(entry.name)
       );
       if (textEntries.length === 0) {
-        toast.info(
-          t("servers.sftp.previewUnsupported", {
-            defaultValue: "This file type cannot be previewed here.",
-          })
+        const previewEntries = entries.filter(
+          (entry) => entry.kind === "file" && detectKind(entry.name) !== "binary"
         );
+        if (previewEntries.length === 0) {
+          toast.info(
+            t("servers.sftp.previewUnsupported", {
+              defaultValue: "This file type cannot be previewed here.",
+            })
+          );
+          return;
+        }
+        void openRemotePreviews(previewEntries);
         return;
       }
 
@@ -627,7 +699,7 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
         }
       }
     },
-    [describeError, profileId, t]
+    [describeError, openRemotePreviews, profileId, t]
   );
 
   const openRemoteEntry = useCallback(
@@ -808,6 +880,37 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
     setPreview(CLOSED_PREVIEW);
   }, []);
 
+  const selectRemotePreviewFile = useCallback((path: string) => {
+    setRemotePreview((previous) =>
+      previous.files.some((file) => file.path === path)
+        ? { ...previous, activePath: path }
+        : previous
+    );
+  }, []);
+
+  const closeRemotePreviewFile = useCallback((path: string) => {
+    setRemotePreview((previous) => {
+      const index = previous.files.findIndex((file) => file.path === path);
+      if (index === -1) return previous;
+      const files = previous.files.filter((file) => file.path !== path);
+      if (files.length === 0) {
+        remotePreviewTokenRef.current += 1;
+        return CLOSED_REMOTE_PREVIEW;
+      }
+      const activePath =
+        previous.activePath === path
+          ? (files[Math.min(index, files.length - 1)] ?? files[0]).path
+          : previous.activePath;
+      return { ...previous, files, activePath };
+    });
+  }, []);
+
+  const closeRemotePreview = useCallback((open: boolean) => {
+    if (open) return;
+    remotePreviewTokenRef.current += 1;
+    setRemotePreview(CLOSED_REMOTE_PREVIEW);
+  }, []);
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-2">
       <div className="min-h-0 flex-1">
@@ -977,6 +1080,15 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
         onSave={savePreview}
         onReload={reloadPreview}
         onOpenChange={closePreview}
+      />
+
+      <RemotePreviewDialog
+        open={remotePreview.open}
+        files={remotePreview.files}
+        activePath={remotePreview.activePath}
+        onSelectFile={selectRemotePreviewFile}
+        onCloseFile={closeRemotePreviewFile}
+        onOpenChange={closeRemotePreview}
       />
     </div>
   );

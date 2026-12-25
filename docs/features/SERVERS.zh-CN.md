@@ -84,6 +84,7 @@ server_transfer_start { profileId, direction, sources, targetDir, conflictPolicy
 | 保留的已完成行 | 200 |
 | 远端列表上限 | 5 000 条 |
 | 文本预览 | 2 MiB |
+| 只读预览 | 64 MiB |
 
 远端路径按词法规范化（折叠 `//`、`.`、`..`，绝不越过 `/`）；符号链接会被列出但
 从不跟随，递归删除会解除其链接。下载得到的名字会为 Windows 做净化。
@@ -99,6 +100,15 @@ server_transfer_start { profileId, direction, sources, targetDir, conflictPolicy
 出现），不会写入任何内容，保存会以 `conflict-external-change` 失败；对话框提供
 **重新加载** 重新读取当前内容。只有 2 MiB 以内的 UTF-8 文件可以编辑
 （`read_text` / `write_text` 会拒绝其他文件）。
+
+### 远端文件预览
+
+双击扩展名能映射到预览引擎的非文本文件（视频、音频、图片、PDF、Office 文档、
+压缩包以及 space-preview 支持的其他格式）会在远端预览对话框中以只读方式打开。
+它复用文本对话框的同一套查看器与标签栏，但不提供编辑控件。文件字节由
+`server_sftp_read_bytes` 读取——最多 64 MiB，更大的文件以 `file-too-large` 失败
+——再以 Blob 形式交给预览引擎，因此不会下载或落盘。没有对应引擎的文件类型仍提示
+无法预览。
 
 ## 监控
 
@@ -157,7 +167,7 @@ MCP `servers` 提供者的 SFTP 写工具（`sftp_write_text`、`sftp_edit_text`
 | 档案 | `server_profiles_list`、`server_profile_create`、`server_profile_update`、`server_profile_delete`、`server_profile_reorder` |
 | 密钥与主机键 | `server_secret_set`、`server_secret_clear`、`server_host_key_get`、`server_host_key_forget`、`server_host_key_trust_pending` |
 | SSH | `server_connect`、`server_write`、`server_resize`、`server_disconnect`、`server_connection_close`、`server_sessions_list`、`server_connection_state` |
-| SFTP | `server_sftp_home`、`_list`、`_stat`、`_mkdir`、`_rename`、`_delete`、`_read_text`、`_write_text` |
+| SFTP | `server_sftp_home`、`_list`、`_stat`、`_mkdir`、`_rename`、`_delete`、`_read_bytes`、`_read_text`、`_write_text` |
 | 本地 | `server_local_home`、`_list`、`_mkdir`、`_rename`、`_delete` |
 | 传输 | `server_transfer_start`、`_pause`、`_resume`、`_cancel`、`_list` |
 | 监控与偏好 | `server_metrics_history`、`server_prefs_get`、`server_prefs_set` |
@@ -211,7 +221,8 @@ OS 钥匙串只在一次性的 v1 迁移中读取：v1 条目移入保险库后�
 - **传输队列在进程内存中。** 重启后行会消失；同一传输再次启动时，`.part` 文件
   仍可支持按偏移续传。
 - **主机被修改的档案会保留旧主机密钥**，直到被忘记。
-- `server_write` 每次调用接受 1 MiB；文本预览与编辑为 2 MiB。
+- `server_write` 每次调用接受 1 MiB；文本预览与编辑为 2 MiB；远端只读预览最多读取
+  64 MiB。
 - AI 终端只随 shell 通道存在：不持久化、不重连、应用重启不恢复；单条命令输出在
   ANSI/CRLF 清理后上限 256 KiB；只读模式只允许内置的安全命令与参数子集。
 - AI 文件变更需要 2 MiB 以内的 UTF-8 文本才能展示文本差异。二进制或超大的旧

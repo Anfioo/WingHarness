@@ -251,6 +251,19 @@ export async function serverSftpReadText(profileId: string, path: string): Promi
 }
 
 /**
+ * Raw bytes of one remote file for the read-only preview; reads up to 64 MB,
+ * larger files fail with `file-too-large`. The backend answers with raw IPC,
+ * so the result arrives as an `ArrayBuffer`.
+ */
+export async function serverSftpReadBytes(profileId: string, path: string): Promise<Uint8Array> {
+  const bytes = await invokeCommand<{ profileId: string; path: string }, ArrayBuffer>(
+    "server_sftp_read_bytes",
+    { profileId, path }
+  );
+  return new Uint8Array(bytes);
+}
+
+/**
  * Writes up to 2 MB; larger content fails with `file-too-large`. When
  * `expectedMtime` / `expectedSize` are given and the remote file no longer
  * matches, nothing is written and `conflict-external-change` is returned.

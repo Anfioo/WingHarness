@@ -88,6 +88,7 @@ server_transfer_start { profileId, direction, sources, targetDir, conflictPolicy
 | Finished rows kept | 200 |
 | Remote listing cap | 5 000 entries |
 | Text preview | 2 MiB |
+| Read-only preview | 64 MiB |
 
 Remote paths are normalised lexically (`//`, `.`, `..` collapsed, never above
 `/`); symlinks are listed but never followed, and a recursive delete unlinks
@@ -107,6 +108,17 @@ disappeared, or a new target appeared), nothing is written and the save fails
 with `conflict-external-change`; the dialog offers **Reload** to read the
 current content again. Only UTF-8 files up to 2 MiB can be edited (`read_text` /
 `write_text` reject anything else).
+
+### Remote file preview
+
+Double-clicking a non-text file whose extension maps to a preview engine (video,
+audio, image, PDF, office document, archive and the rest of the space-preview
+formats) opens it read-only in the remote preview dialog. It reuses the same
+viewers and tab strip as the text dialog, with no editing controls. The bytes
+are read with `server_sftp_read_bytes` — at most 64 MiB, larger files fail with
+`file-too-large` — and handed to the engine as a Blob, so nothing is downloaded
+or staged on disk. Files whose type has no engine keep the "cannot be previewed"
+notice.
 
 ## Metrics
 
@@ -182,7 +194,7 @@ default, the same setting the AI terminal uses).
 | Profiles | `server_profiles_list`, `server_profile_create`, `server_profile_update`, `server_profile_delete`, `server_profile_reorder` |
 | Secrets and keys | `server_secret_set`, `server_secret_clear`, `server_host_key_get`, `server_host_key_forget`, `server_host_key_trust_pending` |
 | SSH | `server_connect`, `server_write`, `server_resize`, `server_disconnect`, `server_connection_close`, `server_sessions_list`, `server_connection_state` |
-| SFTP | `server_sftp_home`, `_list`, `_stat`, `_mkdir`, `_rename`, `_delete`, `_read_text`, `_write_text` |
+| SFTP | `server_sftp_home`, `_list`, `_stat`, `_mkdir`, `_rename`, `_delete`, `_read_bytes`, `_read_text`, `_write_text` |
 | Local | `server_local_home`, `_list`, `_mkdir`, `_rename`, `_delete` |
 | Transfers | `server_transfer_start`, `_pause`, `_resume`, `_cancel`, `_list` |
 | Monitor and prefs | `server_metrics_history`, `server_prefs_get`, `server_prefs_set` |
@@ -243,7 +255,8 @@ algorithm, host, port and the time it was trusted.
   files still allow an offset-based resume when the same transfer is started
   again.
 - **A profile whose host changed keeps the old host key** until it is forgotten.
-- `server_write` accepts 1 MiB per call; text preview and editing are 2 MiB.
+- `server_write` accepts 1 MiB per call; text preview and editing are 2 MiB; a
+  read-only remote preview reads up to 64 MiB.
 - AI terminals live only as long as the shell channel: no persistence, no
   reconnect and no restore after restart; per-command output is capped at
   256 KiB after ANSI/CRLF cleanup; read-only mode allows only the built-in safe

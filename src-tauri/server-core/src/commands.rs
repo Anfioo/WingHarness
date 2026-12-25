@@ -261,6 +261,15 @@ pub async fn server_sftp_delete(
 }
 
 #[tauri::command]
+pub async fn server_sftp_read_bytes(
+    state: tauri::State<'_, ServerState>,
+    profile_id: String,
+    path: String,
+) -> ServerResult<tauri::ipc::Response> {
+    sftp::read_bytes(&state, &profile_id, &path).await
+}
+
+#[tauri::command]
 pub async fn server_sftp_read_text(
     state: tauri::State<'_, ServerState>,
     profile_id: String,

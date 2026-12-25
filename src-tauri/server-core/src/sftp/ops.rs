@@ -19,6 +19,11 @@ use crate::sftp::paths;
 /// round trip moves over IPC (plan §6, D17).
 pub(crate) const TEXT_LIMIT: u64 = 2 * 1024 * 1024;
 
+/// Largest remote file a read-only preview reads through
+/// `server_sftp_read_bytes` in one round trip. Matches the project file
+/// preview's default 64 MiB cap.
+pub(crate) const PREVIEW_LIMIT: u64 = 64 * 1024 * 1024;
+
 /// How many levels of nesting a recursive delete may descend (plan R5).
 pub(crate) const MAX_DELETE_DEPTH: usize = 64;
 

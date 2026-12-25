@@ -696,6 +696,7 @@ const COMMANDS: &[&str] = &[
     "server_sftp_home",
     "server_sftp_list",
     "server_sftp_mkdir",
+    "server_sftp_read_bytes",
     "server_sftp_read_text",
     "server_sftp_rename",
     "server_sftp_stat",
