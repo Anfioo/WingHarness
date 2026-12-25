@@ -189,7 +189,7 @@ export function ExportDialog({ open, onOpenChange, workspaceId, source }: Export
       onOpenChange(false);
     } catch (error) {
       console.error("Failed to write the export file:", error);
-      setErrorKey("apiClient.transfer.errors.tooLarge");
+      setErrorKey("apiClient.transfer.errors.parseFailed");
     } finally {
       setBusy(false);
     }
