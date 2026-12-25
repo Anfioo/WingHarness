@@ -61,14 +61,14 @@ function errorKeyOf(error: unknown): string {
       ? String((error as CommandError).code ?? "")
       : "";
   if (code === "conflict") return "apiClient.transfer.import.conflict";
-  if (code === "io" || code === "not_found") {
-    const text =
-      error && typeof error === "object" && "message" in error
-        ? String((error as CommandError).message ?? "").toLowerCase()
+  const text =
+    error && typeof error === "object" && "message" in error
+      ? String((error as CommandError).message ?? "").toLowerCase()
+      : error instanceof Error
+        ? error.message.toLowerCase()
         : "";
-    if (text.includes("exceed") || text.includes("8 mib") || text.includes("size")) {
-      return "apiClient.transfer.errors.tooLarge";
-    }
+  if (text.includes("8 mib") || text.includes("exceed") || text.includes("limit is")) {
+    return "apiClient.transfer.errors.tooLarge";
   }
   return "apiClient.transfer.errors.parseFailed";
 }
