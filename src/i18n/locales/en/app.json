@@ -270,7 +270,9 @@
       "presetFontsHint": "Themes bring their own fonts, downloaded on first use and cached locally.",
       "sidebarManager": "Sidebar",
       "sidebarManagerDesc": "Reorder groups and decide which menus they hold, second level included.",
-      "sidebarManagerOpen": "Manage sidebar"
+      "sidebarManagerOpen": "Manage sidebar",
+      "sidebarScrollbar": "Show sidebar scrollbar",
+      "sidebarScrollbarDesc": "Keep the scrollbar visible in the sidebar. Off by default; the sidebar still scrolls with the mouse wheel or trackpad."
     },
     "fonts": {
       "loading": "Loading system fonts…",

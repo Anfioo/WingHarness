@@ -2,9 +2,11 @@ import { useId, useMemo, useState } from "react";
 import { Check, Monitor, Moon, PanelLeft, Search, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { LanguageToggle } from "@/components/toggle/language-toggle";
 import { resolveMode, useTheme } from "@/components/theme-provider";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useConfigDraft } from "@/hooks/use-config-draft";
 import { createWindow } from "@/lib/window";
 import { cn } from "@/lib/utils";
 import { DEFAULT_PRESET_ID, THEME_PRESETS, previewColors } from "@/lib/theme/presets";
@@ -37,9 +39,11 @@ function PresetPreview({ id, mode }: { id: string; mode: "light" | "dark" }) {
 export function AppearanceSection() {
   const { t } = useAppTranslation();
   const { theme, setTheme, preset, setPreset } = useTheme();
+  const { draft, setDraft, loading } = useConfigDraft("appearance");
   const [query, setQuery] = useState("");
   const themeLabelId = useId();
   const languageLabelId = useId();
+  const sidebarScrollbarId = useId();
   const modes = [
     { id: "light" as const, icon: Sun, label: t("settings.appearance.light") },
     { id: "dark" as const, icon: Moon, label: t("settings.appearance.dark") },
@@ -144,6 +148,28 @@ export function AppearanceSection() {
             <PanelLeft aria-hidden="true" className="size-3.5" />
             {t("settings.appearance.sidebarManagerOpen")}
           </Button>
+        </div>
+
+        <div className="border-t" />
+
+        <div className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+          <div className="min-w-0 flex-1 basis-52 pe-4">
+            <label htmlFor={sidebarScrollbarId} className="text-sm font-medium">
+              {t("settings.appearance.sidebarScrollbar")}
+            </label>
+            <p className="text-muted-foreground mt-0.5 text-xs">
+              {t("settings.appearance.sidebarScrollbarDesc")}
+            </p>
+          </div>
+          <Switch
+            id={sidebarScrollbarId}
+            checked={draft?.sidebarScrollbar ?? false}
+            disabled={loading || !draft}
+            onCheckedChange={(checked) =>
+              setDraft((current) => (current ? { ...current, sidebarScrollbar: checked } : current))
+            }
+            className="ms-auto shrink-0"
+          />
         </div>
       </div>
 

@@ -20,6 +20,8 @@ export interface AppConfig {
   autostart: AutostartConfig;
   /** Networked mode shows the sidebar's account menu; standalone hides it. */
   networked: boolean;
+  /** Whether the main window's sidebar draws its scrollbar; hidden by default. */
+  sidebarScrollbar: boolean;
 }
 
 /** The credential vault's settings; `0` minutes means never lock automatically. */

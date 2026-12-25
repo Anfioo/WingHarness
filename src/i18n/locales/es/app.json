@@ -272,7 +272,9 @@
       "presetFontsHint": "Los temas traen sus propias fuentes, que se descargan en el primer uso y se almacenan en caché localmente.",
       "sidebarManager": "Barra lateral",
       "sidebarManagerDesc": "Reordena grupos y decide qué menús contienen, incluido el segundo nivel.",
-      "sidebarManagerOpen": "Gestionar barra lateral"
+      "sidebarManagerOpen": "Gestionar barra lateral",
+      "sidebarScrollbar": "Mostrar barra de desplazamiento lateral",
+      "sidebarScrollbarDesc": "Muestra la barra de desplazamiento en la barra lateral. Desactivado por defecto; la barra lateral sigue desplazándose con la rueda del ratón o el panel táctil."
     },
     "fonts": {
       "loading": "Cargando fuentes del sistema…",

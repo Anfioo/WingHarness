@@ -109,18 +109,22 @@ export function AppSidebar({ activePath, fallbackLabel }: AppSidebarProps) {
   const activeLabel = activeLeaf?.label ?? fallbackLabel;
 
   // Standalone is the default and hides the account; networked mode shows the
-  // guest placeholder. The settings window saves the mode, so the footer is
-  // redrawn when it announces the change.
+  // guest placeholder. The sidebar scrollbar is hidden unless the settings page
+  // turns it on. Both live in `config.json`, so the footer and the scrollbar
+  // follow the settings window's save through the event.
   const [networked, setNetworked] = useState(false);
+  const [sidebarScrollbar, setSidebarScrollbar] = useState(false);
   useEffect(() => {
     let alive = true;
     const load = () => {
       getConfig()
         .then((next) => {
-          if (alive) setNetworked(next.config.networked);
+          if (!alive) return;
+          setNetworked(next.config.networked);
+          setSidebarScrollbar(next.config.sidebarScrollbar);
         })
         .catch((error: unknown) => {
-          console.error("Failed to load the run mode:", error);
+          console.error("Failed to load the run mode and sidebar scrollbar:", error);
         });
     };
     load();
@@ -145,7 +149,12 @@ export function AppSidebar({ activePath, fallbackLabel }: AppSidebarProps) {
           </div>
         </div>
       </SidebarHeader>
-      <SidebarContent className="group-data-[collapsible=icon]:overflow-y-auto">
+      <SidebarContent
+        className={cn(
+          "group-data-[collapsible=icon]:overflow-y-auto",
+          !sidebarScrollbar && "scrollbar-none"
+        )}
+      >
         <SidebarFeedback compact={compact} />
         {groups.map((group) => (
           <SidebarGroup key={group.id}>

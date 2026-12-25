@@ -272,7 +272,9 @@
       "presetFontsHint": "Les thèmes apportent leurs propres polices, téléchargées à la première utilisation et mises en cache localement.",
       "sidebarManager": "Barre latérale",
       "sidebarManagerDesc": "Réorganisez les groupes et choisissez les menus qu'ils contiennent, second niveau compris.",
-      "sidebarManagerOpen": "Gérer la barre latérale"
+      "sidebarManagerOpen": "Gérer la barre latérale",
+      "sidebarScrollbar": "Afficher la barre de défilement latérale",
+      "sidebarScrollbarDesc": "Affiche la barre de défilement dans la barre latérale. Désactivée par défaut ; le défilement à la molette ou au pavé tactile reste possible."
     },
     "fonts": {
       "loading": "Chargement des polices système…",

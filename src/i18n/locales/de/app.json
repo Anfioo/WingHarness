@@ -270,7 +270,9 @@
       "presetFontsHint": "Designs bringen eigene Schriftarten mit, die bei der ersten Verwendung heruntergeladen und lokal zwischengespeichert werden.",
       "sidebarManager": "Seitenleiste",
       "sidebarManagerDesc": "Gruppen neu anordnen und festlegen, welche Menüs sie enthalten, auch auf der zweiten Ebene.",
-      "sidebarManagerOpen": "Seitenleiste verwalten"
+      "sidebarManagerOpen": "Seitenleiste verwalten",
+      "sidebarScrollbar": "Bildlaufleiste der Seitenleiste anzeigen",
+      "sidebarScrollbarDesc": "Zeigt die Bildlaufleiste in der Seitenleiste. Standardmäßig aus; die Seitenleiste lässt sich weiterhin mit Mausrad oder Touchpad scrollen."
     },
     "fonts": {
       "loading": "Systemschriftarten werden geladen…",

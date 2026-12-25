@@ -272,7 +272,9 @@
       "presetFontsHint": "I temi portano i propri font, scaricati al primo utilizzo e memorizzati nella cache locale.",
       "sidebarManager": "Barra laterale",
       "sidebarManagerDesc": "Riordina i gruppi e decidi quali menu contengono, incluso il secondo livello.",
-      "sidebarManagerOpen": "Gestisci barra laterale"
+      "sidebarManagerOpen": "Gestisci barra laterale",
+      "sidebarScrollbar": "Mostra la barra di scorrimento laterale",
+      "sidebarScrollbarDesc": "Mantiene visibile la barra di scorrimento nella barra laterale. Disattivato per impostazione predefinita; la barra laterale scorre comunque con la rotellina o il touchpad."
     },
     "fonts": {
       "loading": "Caricamento dei font di sistema…",

@@ -56,6 +56,12 @@ pub struct Config {
     /// Standalone (the default) hides the sidebar's account menu; networked
     /// mode shows it, with the guest placeholder until a real account exists.
     pub networked: bool,
+    /// Whether the main window's sidebar draws its scrollbar.
+    ///
+    /// Off by default: the sidebar still scrolls with the wheel or trackpad,
+    /// the scrollbar is just hidden so the rows reach the edge.
+    #[serde(rename = "sidebarScrollbar")]
+    pub sidebar_scrollbar: bool,
 }
 
 /// How outbound requests choose a proxy.
@@ -584,6 +590,18 @@ mod tests {
         assert_eq!(config.file_preview, FilePreviewConfig::default());
         // Standalone is the default, so the sidebar's account stays hidden.
         assert!(!config.networked);
+        // The sidebar scrollbar is hidden unless the user turns it on.
+        assert!(!config.sidebar_scrollbar);
+    }
+
+    #[test]
+    fn sidebar_scrollbar_round_trips_as_camel_case() {
+        let mut config = Config::default();
+        config.sidebar_scrollbar = true;
+        let json = serde_json::to_string(&config).unwrap();
+        assert!(json.contains("\"sidebarScrollbar\":true"), "{json}");
+        let back: Config = serde_json::from_str(&json).unwrap();
+        assert!(back.sidebar_scrollbar);
     }
 
     /// The preview threshold is normalized into the range the settings page

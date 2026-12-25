@@ -270,7 +270,9 @@
       "presetFontsHint": "テーマは独自のフォントを同梱しており、初回使用時にダウンロードされてローカルにキャッシュされます。",
       "sidebarManager": "サイドバー",
       "sidebarManagerDesc": "グループを並べ替え、2 階層目も含めて含まれるメニューを決めます。",
-      "sidebarManagerOpen": "サイドバーを管理"
+      "sidebarManagerOpen": "サイドバーを管理",
+      "sidebarScrollbar": "サイドバーのスクロールバーを表示",
+      "sidebarScrollbarDesc": "サイドバーにスクロールバーを表示します。既定では非表示ですが、ホイールやトラックパッドでのスクロールは引き続きできます。"
     },
     "fonts": {
       "loading": "システムフォントを読み込み中…",

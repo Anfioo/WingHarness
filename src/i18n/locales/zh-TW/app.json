@@ -270,7 +270,9 @@
       "presetFontsHint": "主題會附帶自己的字型，首次使用時下載並快取於本機。",
       "sidebarManager": "側邊欄",
       "sidebarManagerDesc": "重新排列群組並決定其中包含的選單，包括第二層選單。",
-      "sidebarManagerOpen": "管理側邊欄"
+      "sidebarManagerOpen": "管理側邊欄",
+      "sidebarScrollbar": "顯示側邊欄捲軸",
+      "sidebarScrollbarDesc": "在側邊欄中顯示捲軸。預設關閉，仍可用滑鼠滾輪或觸控板捲動側邊欄。"
     },
     "fonts": {
       "loading": "載入系統字型中…",

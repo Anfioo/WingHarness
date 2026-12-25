@@ -268,7 +268,9 @@
       "presetFontsHint": "主题自带字体，首次使用时下载并缓存到本地。",
       "sidebarManager": "侧边栏",
       "sidebarManagerDesc": "调整分组的顺序与内容，安排一级菜单和二级菜单。",
-      "sidebarManagerOpen": "侧边栏管理"
+      "sidebarManagerOpen": "侧边栏管理",
+      "sidebarScrollbar": "显示侧边栏滚动条",
+      "sidebarScrollbarDesc": "在侧边栏中显示滚动条。默认关闭，仍可用鼠标滚轮或触控板滚动侧边栏。"
     },
     "fonts": {
       "loading": "正在加载系统字体…",

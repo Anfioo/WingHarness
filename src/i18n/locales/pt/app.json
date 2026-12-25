@@ -272,7 +272,9 @@
       "presetFontsHint": "Os temas trazem suas próprias fontes, baixadas no primeiro uso e armazenadas em cache localmente.",
       "sidebarManager": "Barra lateral",
       "sidebarManagerDesc": "Reordene grupos e decida quais menus eles contêm, inclusive o segundo nível.",
-      "sidebarManagerOpen": "Gerenciar barra lateral"
+      "sidebarManagerOpen": "Gerenciar barra lateral",
+      "sidebarScrollbar": "Mostrar barra de rolagem lateral",
+      "sidebarScrollbarDesc": "Mantém a barra de rolagem visível na barra lateral. Desativado por padrão; a barra lateral ainda rola com a roda do mouse ou o touchpad."
     },
     "fonts": {
       "loading": "Carregando fontes do sistema…",
