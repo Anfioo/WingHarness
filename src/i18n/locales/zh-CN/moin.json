@@ -264,7 +264,7 @@
       "engine": "由哪个引擎处理直链下载。",
       "rpcEnabled": "允许扩展把下载交给 WingHarness。重启后生效。",
       "rpcPort": "扩展连接的端口。重启后生效。",
-      "rpcToken": "把这段令牌粘贴到扩展里完成配对。",
+      "rpcToken": "安装扩展后会自动请求配对。你也可以复制此令牌并粘贴到扩展中手动配对。",
       "proxyBypass": "不经过代理的地址；以 NO_PROXY 导出。",
       "unlimited": "0 表示不限制。",
       "osDefault": "0 表示使用系统默认值。",
@@ -321,7 +321,8 @@
     "store": "Chrome Web Store",
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
-    "github": "GitHub"
+    "github": "GitHub",
+    "pairHint": "安装扩展后，它会自动请求配对——只需在 WingHarness 的对话框中点击「允许」。上方的访问令牌仅在手动配对时需要。"
   },
   "rpc": {
     "lastAuthenticated": "最近一次通过验证的请求：{{time}}",
@@ -333,10 +334,28 @@
     "regenerate": "重新生成",
     "regenerateLabel": "重新生成访问令牌",
     "regenerating": "正在重新生成…",
-    "regenerated": "令牌已重新生成，请在扩展中重新配对。",
-    "pairingNote": "重新生成会使现有扩展配对立即失效。",
+    "regenerated": "令牌已重新生成。请在扩展弹窗中点击「重新配对」。",
+    "pairingNote": "重新生成会使现有配对立即失效，扩展需要在弹窗中重新配对。",
     "regenerateTitle": "重新生成访问令牌？",
-    "regenerateDescription": "生成新令牌后，现有扩展配对立即失效，需要在扩展中粘贴新令牌。"
+    "regenerateDescription": "生成新令牌后，现有扩展配对立即失效。请在扩展弹窗中点击「重新配对」。"
+  },
+  "pair": {
+    "title": "允许浏览器扩展配对？",
+    "description": "该扩展正在请求连接 WingHarness 并访问你的下载队列。只有在你刚刚亲自安装了 WingHarness 扩展时才允许。",
+    "origin": "扩展来源",
+    "browser": "浏览器",
+    "version": "版本",
+    "browserChrome": "Google Chrome",
+    "browserEdge": "Microsoft Edge",
+    "browserFirefox": "Mozilla Firefox",
+    "browserOther": "其他浏览器",
+    "verified": "已验证的商店扩展",
+    "unverified": "来源未验证——请确认这是你安装的扩展",
+    "allow": "允许",
+    "deny": "拒绝",
+    "allowed": "扩展已配对",
+    "denied": "已拒绝配对",
+    "failed": "无法响应配对请求"
   },
   "error": {
     "not-found": "该项目已不存在。",

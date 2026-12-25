@@ -264,7 +264,7 @@
       "engine": "직접 다운로드를 처리하는 엔진입니다.",
       "rpcEnabled": "확장이 다운로드를 WingHarness에 넘길 수 있게 합니다. 다시 시작 후 적용됩니다.",
       "rpcPort": "확장이 연결하는 포트입니다. 다시 시작 후 적용됩니다.",
-      "rpcToken": "확장을 WingHarness와 페어링하려면 확장에 붙여넣으세요.",
+      "rpcToken": "확장 프로그램은 설치 후 자동으로 페어링을 요청합니다. 수동으로 페어링하려면 이 토큰을 복사하여 확장 프로그램에 붙여넣을 수도 있습니다.",
       "proxyBypass": "프록시를 건너뛸 호스트이며 NO_PROXY로 내보내집니다.",
       "unlimited": "0은 제한 없음을 의미합니다.",
       "osDefault": "0은 시스템 기본값을 사용합니다.",
@@ -321,7 +321,8 @@
     "store": "Chrome Web Store",
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
-    "github": "GitHub"
+    "github": "GitHub",
+    "pairHint": "설치 후 확장 프로그램이 자동으로 페어링을 요청합니다. WingHarness 대화 상자에서 허용을 클릭하기만 하면 됩니다. 위의 액세스 토큰은 수동 페어링에만 필요합니다."
   },
   "rpc": {
     "lastAuthenticated": "마지막으로 인증된 요청: {{time}}",
@@ -333,10 +334,28 @@
     "regenerate": "재생성",
     "regenerateLabel": "액세스 토큰 재생성",
     "regenerating": "재생성 중…",
-    "regenerated": "토큰이 재생성되었습니다. 새 토큰으로 확장을 다시 페어링하세요.",
-    "pairingNote": "재생성하면 기존 확장 페어링이 즉시 무효화됩니다.",
+    "regenerated": "토큰이 재생성되었습니다. 확장 프로그램 팝업에서 \"다시 페어링\"을 클릭하세요.",
+    "pairingNote": "재생성하면 기존 페어링이 무효화되며, 확장 프로그램은 팝업에서 다시 페어링해야 합니다.",
     "regenerateTitle": "액세스 토큰을 재생성하시겠습니까?",
-    "regenerateDescription": "새 토큰은 기존 확장 페어링을 즉시 무효화합니다. 확장에 새 토큰을 붙여넣으세요."
+    "regenerateDescription": "새 토큰은 기존 확장 페어링을 즉시 무효화합니다. 확장 프로그램 팝업에서 \"다시 페어링\"을 클릭하세요."
+  },
+  "pair": {
+    "title": "브라우저 확장 프로그램의 페어링을 허용하시겠습니까?",
+    "description": "이 확장 프로그램은 WingHarness에 연결하여 다운로드 대기열에 접근하려고 합니다. 방금 직접 WingHarness 확장 프로그램을 설치한 경우에만 허용하세요.",
+    "origin": "확장 프로그램 출처",
+    "browser": "브라우저",
+    "version": "버전",
+    "browserChrome": "Google Chrome",
+    "browserEdge": "Microsoft Edge",
+    "browserFirefox": "Mozilla Firefox",
+    "browserOther": "기타 브라우저",
+    "verified": "스토어 검증 확장 프로그램",
+    "unverified": "검증되지 않은 출처 — 직접 설치한 확장 프로그램인지 확인하세요",
+    "allow": "허용",
+    "deny": "거부",
+    "allowed": "확장 프로그램이 페어링되었습니다",
+    "denied": "페어링이 거부되었습니다",
+    "failed": "페어링 요청에 응답하지 못했습니다"
   },
   "error": {
     "not-found": "항목이 더 이상 존재하지 않습니다.",

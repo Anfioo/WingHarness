@@ -264,7 +264,7 @@
       "engine": "由哪個引擎處理直接下載。",
       "rpcEnabled": "允許擴充功能將下載交給 WingHarness。重新啟動後生效。",
       "rpcPort": "擴充功能連線的連接埠。重新啟動後生效。",
-      "rpcToken": "將其貼入擴充功能以與 WingHarness 配對。",
+      "rpcToken": "安裝擴充功能後會自動要求配對。您也可以複製此 token 並貼入擴充功能以手動配對。",
       "proxyBypass": "不經過代理的主機；會匯出為 NO_PROXY。",
       "unlimited": "0 表示沒有限制。",
       "osDefault": "0 表示使用系統預設值。",
@@ -321,7 +321,8 @@
     "store": "Chrome Web Store",
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
-    "github": "GitHub"
+    "github": "GitHub",
+    "pairHint": "安裝擴充功能後，它會自動要求配對——只需在 WingHarness 對話框中按一下「允許」。上方的存取 token 僅在手動配對時需要。"
   },
   "rpc": {
     "lastAuthenticated": "最近一次通過驗證的請求：{{time}}",
@@ -333,10 +334,28 @@
     "regenerate": "重新產生",
     "regenerateLabel": "重新產生存取 token",
     "regenerating": "重新產生中…",
-    "regenerated": "token 已重新產生。請以新 token 重新配對擴充功能。",
-    "pairingNote": "重新產生會立即讓現有的擴充功能配對失效。",
+    "regenerated": "token 已重新產生。請在擴充功能彈出視窗中按一下「重新配對」。",
+    "pairingNote": "重新產生會立即讓現有配對失效，擴充功能必須在彈出視窗中重新配對。",
     "regenerateTitle": "重新產生存取 token？",
-    "regenerateDescription": "新的 token 會立即讓現有的擴充功能配對失效。請在擴充功能中貼入新 token。"
+    "regenerateDescription": "新的 token 會立即讓現有擴充功能配對失效。請在擴充功能彈出視窗中按一下「重新配對」。"
+  },
+  "pair": {
+    "title": "允許瀏覽器擴充功能配對？",
+    "description": "此擴充功能正在要求連線至 WingHarness 並存取您的下載佇列。只有在您剛自行安裝 WingHarness 擴充功能時才允許。",
+    "origin": "擴充功能來源",
+    "browser": "瀏覽器",
+    "version": "版本",
+    "browserChrome": "Google Chrome",
+    "browserEdge": "Microsoft Edge",
+    "browserFirefox": "Mozilla Firefox",
+    "browserOther": "其他瀏覽器",
+    "verified": "已驗證的商店擴充功能",
+    "unverified": "來源未驗證——請確認這是您安裝的擴充功能",
+    "allow": "允許",
+    "deny": "拒絕",
+    "allowed": "擴充功能已配對",
+    "denied": "已拒絕配對",
+    "failed": "無法回應配對要求"
   },
   "error": {
     "not-found": "此項目已不存在。",

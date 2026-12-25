@@ -1,7 +1,7 @@
 // Adapted from moin (MIT), https://github.com/exxvius/moin at 79e7587.
 // See `UPSTREAM.md` for the porting record.
 
-//! Tauri command surface: 26 thin forwards.
+//! Tauri command surface: 28 thin forwards.
 //!
 //! Every command does the same three things — take `State<MoinState>`, resolve
 //! the engine, forward to it — plus the one event the engine cannot emit on its
@@ -21,6 +21,7 @@ use tauri::{AppHandle, State};
 use crate::engine::Engine;
 use crate::error::{MoinError, MoinResult};
 use crate::models::{BackendInfo, Category, RpcStatus, Settings, Task, ToolStatus};
+use crate::rpc::PairRequest;
 use crate::state::{self, MoinState};
 
 #[derive(Debug, Clone, Serialize)]
@@ -178,6 +179,23 @@ pub async fn moin_rpc_status(state: State<'_, MoinState>) -> MoinResult<RpcStatu
         last_authenticated_ms: crate::rpc::last_authenticated_ms(),
         address: bound.map(|address| address.to_string()),
     })
+}
+
+/// Approve or deny a browser-extension pairing request from the main window.
+#[tauri::command]
+pub async fn moin_pair_decision(
+    _state: State<'_, MoinState>,
+    id: String,
+    allow: bool,
+) -> MoinResult<()> {
+    crate::rpc::decide_pair(&id, allow)
+}
+
+/// Live pairing requests waiting for a decision, so a dialog mounted after the
+/// `moin:pair-request` event can catch up.
+#[tauri::command]
+pub async fn moin_pending_pairs() -> Vec<PairRequest> {
+    crate::rpc::pending_pairs()
 }
 
 #[tauri::command]

@@ -264,7 +264,7 @@
       "engine": "Quel moteur gère les téléchargements directs.",
       "rpcEnabled": "Permet à l'extension de confier des téléchargements à WingHarness. S'applique après un redémarrage.",
       "rpcPort": "Le port auquel l'extension se connecte. S'applique après un redémarrage.",
-      "rpcToken": "Collez ceci dans l'extension pour l'appairer avec WingHarness.",
+      "rpcToken": "L’extension demande automatiquement l’appairage après son installation. Vous pouvez aussi copier ce jeton et le coller dans l’extension pour un appairage manuel.",
       "proxyBypass": "Hôtes qui contournent le proxy ; exportés en NO_PROXY.",
       "unlimited": "0 signifie aucune limite.",
       "osDefault": "0 utilise la valeur par défaut du système.",
@@ -321,7 +321,8 @@
     "store": "Chrome Web Store",
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
-    "github": "GitHub"
+    "github": "GitHub",
+    "pairHint": "Après l’installation, l’extension demande automatiquement l’appairage — cliquez simplement sur Autoriser dans la boîte de dialogue de WingHarness. Le jeton d’accès ci-dessus n’est nécessaire que pour un appairage manuel."
   },
   "rpc": {
     "lastAuthenticated": "Dernière requête authentifiée : {{time}}",
@@ -333,10 +334,28 @@
     "regenerate": "Régénérer",
     "regenerateLabel": "Régénérer le jeton d'accès",
     "regenerating": "Régénération…",
-    "regenerated": "Jeton régénéré. Appairez à nouveau l'extension avec le nouveau jeton.",
-    "pairingNote": "La régénération invalide immédiatement les appairages d'extension existants.",
+    "regenerated": "Jeton régénéré. Cliquez sur « Réappairer » dans la fenêtre contextuelle de l’extension.",
+    "pairingNote": "La régénération invalide les appairages existants ; l’extension doit se réappairer depuis sa fenêtre contextuelle.",
     "regenerateTitle": "Régénérer le jeton d'accès ?",
-    "regenerateDescription": "Un nouveau jeton invalide immédiatement les appairages d'extension existants. Collez le nouveau jeton dans l'extension."
+    "regenerateDescription": "Un nouveau jeton invalide immédiatement les appairages d’extension existants. Cliquez sur « Réappairer » dans la fenêtre contextuelle de l’extension."
+  },
+  "pair": {
+    "title": "Autoriser l’extension de navigateur à s’appairer ?",
+    "description": "Cette extension demande à se connecter à WingHarness et à accéder à votre file de téléchargements. Ne l’autorisez que si vous venez d’installer vous-même l’extension WingHarness.",
+    "origin": "Origine de l’extension",
+    "browser": "Navigateur",
+    "version": "Version",
+    "browserChrome": "Google Chrome",
+    "browserEdge": "Microsoft Edge",
+    "browserFirefox": "Mozilla Firefox",
+    "browserOther": "Autre navigateur",
+    "verified": "Extension vérifiée de la boutique",
+    "unverified": "Source non vérifiée — assurez-vous qu’il s’agit de l’extension que vous avez installée",
+    "allow": "Autoriser",
+    "deny": "Refuser",
+    "allowed": "Extension appairée",
+    "denied": "Appairage refusé",
+    "failed": "Impossible de répondre à la demande d’appairage"
   },
   "error": {
     "not-found": "L'élément n'existe plus.",

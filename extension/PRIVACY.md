@@ -1,6 +1,6 @@
 # Privacy Policy — WingHarness download capture
 
-_Last updated: 2026-12-23_
+_Last updated: 2026-12-25_
 
 The WingHarness browser extension sends downloads you select, or downloads you
 choose to capture automatically, to the WingHarness desktop app on your computer.
@@ -29,13 +29,20 @@ credit decisions or lending.
   the desktop app. This lets the app download files from sites where you are
   signed in. Session cookies can grant access to your account. The extension
   does not ask for your website passwords.
+- **Pairing.** To pair automatically, the extension sends its browser family,
+  extension ID and version to `127.0.0.1`. The browser attaches the extension's
+  origin so the app can verify it. After you confirm the request in WingHarness,
+  the app returns the access token over the same loopback connection. No pairing
+  data is sent to any third party.
 
 ## Where the data goes
 
-The extension sends download details to `http://127.0.0.1` on the configured
-port on your computer (default `47653`). It sends the WingHarness access token
-with connection tests and download submissions to authenticate these requests.
-Only pair the extension with a local WingHarness installation you trust.
+The extension sends download details and pairing requests to `http://127.0.0.1`
+on the configured port on your computer (default `47653`). It sends the
+WingHarness access token with connection tests and download submissions to
+authenticate these requests, and receives the token over loopback when you
+confirm pairing in the app. Only pair the extension with a local WingHarness
+installation you trust.
 
 **The download itself is not local-only.** Your browser may contact the source
 site to resolve a link. The desktop app then contacts the download server and
@@ -45,10 +52,10 @@ requests process them under their own privacy policies.
 
 ## Storage, retention and your choices
 
-- **In the browser:** The extension saves the local port, access token, capture
-  preferences and minimum file size in browser-local extension storage. Change
-  these in the extension's popup or options page. Remove the extension to clear
-  its local settings.
+- **In the browser:** The extension saves the local port, access token, pairing
+  state, capture preferences and minimum file size in browser-local extension
+  storage. Change these in the extension's popup or options page. Remove the
+  extension to clear its local settings.
 - **In the desktop app:** WingHarness stores the pairing token in
   `moin/settings.json` and can retain download URLs, filenames and request
   headers, including cookies, in `moin/downloads.db` under its data directory.

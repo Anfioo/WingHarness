@@ -9,6 +9,7 @@ const tokenEl = document.getElementById("token");
 const enabledEl = document.getElementById("enabled");
 const autoEl = document.getElementById("autoCapture");
 const testEl = document.getElementById("test");
+const pairEl = document.getElementById("pair");
 const statusCardEl = document.getElementById("status-card");
 const statusEl = document.getElementById("status");
 const saveErrorEl = document.getElementById("saveError");
@@ -21,13 +22,32 @@ versionEl.textContent = `v${B.runtime.getManifest().version}`;
 
 let initialized = false;
 let testing = false;
+let checkQueued = false;
+let pairing = false;
 // Bumped on every input edit, so a slow connection check can never overwrite
 // the state of a value the user has already changed.
 let inputVersion = 0;
 
+// Pairing states that should show in the status card while there is no token.
+const PAIR_STATUS = {
+  pending: ["popupPairing", "muted"],
+  denied: ["popupPairDenied", "bad"],
+  unreachable: ["popupPairUnreachable", "bad"],
+  expired: ["popupPairExpired", "bad"],
+  error: ["popupPairError", "bad"],
+  unconfigured: ["popupPairError", "bad"],
+};
+
 function setState(key, state) {
   statusEl.textContent = t(key);
   statusCardEl.dataset.state = state;
+}
+
+function showPairState(state) {
+  const entry = PAIR_STATUS[state];
+  if (!entry) return false;
+  setState(entry[0], entry[1]);
+  return true;
 }
 
 function setSaveError(visible) {
@@ -69,6 +89,10 @@ async function checkConnection() {
   }
   const port = parsePort(portEl.value);
   if (port === null) return;
+  if (testing) {
+    checkQueued = true;
+    return;
+  }
   const requestVersion = inputVersion;
   testing = true;
   testEl.disabled = true;
@@ -84,13 +108,52 @@ async function checkConnection() {
     testing = false;
     testEl.disabled = false;
     testEl.removeAttribute("aria-busy");
+    if (checkQueued) {
+      checkQueued = false;
+      void checkConnection();
+    }
+  }
+}
+
+/** Ask the background worker to pair (it dedupes and owns the poll loop). */
+async function requestPair(force) {
+  if (pairing) return;
+  pairing = true;
+  pairEl.disabled = true;
+  pairEl.setAttribute("aria-busy", "true");
+  setState("popupPairing", "muted");
+  try {
+    const result = await B.runtime.sendMessage({ type: "wingharness-pair", force });
+    if (result?.ok) {
+      const cfg = await loadConfig();
+      if (!tokenEl.value.trim() || document.activeElement !== tokenEl) {
+        tokenEl.value = cfg.token;
+      }
+      if (parsePort(portEl.value) !== cfg.port) portEl.value = String(cfg.port);
+      validatePort(false);
+      inputVersion += 1;
+      await checkConnection();
+    } else if (force || !tokenEl.value.trim()) {
+      const reason = result?.reason || "error";
+      if (!showPairState(reason)) setState("popupPairError", "bad");
+    }
+  } catch {
+    if (force || !tokenEl.value.trim()) {
+      if (!showPairState("error")) setState("popupPairError", "bad");
+    }
+  } finally {
+    pairing = false;
+    pairEl.disabled = false;
+    pairEl.removeAttribute("aria-busy");
   }
 }
 
 async function init() {
   testEl.disabled = true;
+  pairEl.disabled = true;
+  let cfg = null;
   try {
-    const cfg = await loadConfig();
+    cfg = await loadConfig();
     portEl.value = String(cfg.port);
     tokenEl.value = cfg.token;
     enabledEl.checked = cfg.enabled;
@@ -101,8 +164,16 @@ async function init() {
     validatePort(false);
     initialized = true;
     testEl.disabled = false;
+    pairEl.disabled = false;
   }
   await checkConnection();
+  if (cfg && !cfg.token) {
+    // Show the last known pairing state, then ask the background to pair
+    // (non-force; it reuses an in-flight request if one is already running).
+    const stored = await loadPairState();
+    if (stored?.state && stored.state !== "paired") showPairState(stored.state);
+    void requestPair(false);
+  }
 }
 
 portEl.addEventListener("input", () => {
@@ -144,11 +215,52 @@ testEl.addEventListener("click", async () => {
   await checkConnection();
 });
 
+pairEl.addEventListener("click", () => {
+  if (!initialized || pairing) return;
+  void requestPair(true);
+});
+
 openOptionsEl.addEventListener("click", async () => {
   try {
     await B.runtime.openOptionsPage();
   } finally {
     window.close();
+  }
+});
+
+// The background worker may finish pairing after the popup opened (and while it
+// stays open). Fill in the saved token/port and refresh the status card.
+B.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== "local") return;
+  if (!("token" in changes || "port" in changes || "pairState" in changes)) return;
+  let cfg;
+  try {
+    cfg = await loadConfig();
+  } catch {
+    return;
+  }
+  let changed = false;
+  if ("port" in changes && document.activeElement !== portEl) {
+    const next = String(cfg.port);
+    if (portEl.value !== next) {
+      portEl.value = next;
+      validatePort(false);
+      changed = true;
+    }
+  }
+  if ("token" in changes && document.activeElement !== tokenEl) {
+    if (tokenEl.value.trim() !== cfg.token) {
+      tokenEl.value = cfg.token;
+      changed = true;
+    }
+  }
+  if ("pairState" in changes && !cfg.token) {
+    const state = changes.pairState?.newValue?.state;
+    if (state) showPairState(state);
+  }
+  if (changed) {
+    inputVersion += 1;
+    await checkConnection();
   }
 });
 

@@ -1226,8 +1226,14 @@ export {
   moinToolStatus,
   moinUpdateCategory,
 } from "./services/moin";
+export {
+  MOIN_PAIR_REQUEST_EVENT,
+  moinPairDecision,
+  moinPendingPairs,
+} from "./services/moin/pairing";
 export { isMoinError, moinErrorKey } from "./services/moin/types";
 export type { MoinAddDownloadArgs, MoinAppInfo } from "./services/moin";
+export type { MoinPairRequest } from "./services/moin/pairing";
 export type {
   MoinAddMethod,
   MoinBackendInfo,

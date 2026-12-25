@@ -264,7 +264,7 @@
       "engine": "Which engine handles direct downloads.",
       "rpcEnabled": "Lets the extension hand downloads to WingHarness. Applies after a restart.",
       "rpcPort": "The port the extension connects to. Applies after a restart.",
-      "rpcToken": "Paste this into the extension to pair it with WingHarness.",
+      "rpcToken": "The extension asks to pair automatically after installation. You can still copy this token and paste it into the extension to pair manually.",
       "proxyBypass": "Hosts that skip the proxy; exported as NO_PROXY.",
       "unlimited": "0 means no limit.",
       "osDefault": "0 uses the system default.",
@@ -321,7 +321,8 @@
     "store": "Chrome Web Store",
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
-    "github": "GitHub"
+    "github": "GitHub",
+    "pairHint": "After installing, the extension requests pairing automatically — just click Allow in the WingHarness dialog. The access token above is only needed for manual pairing."
   },
   "rpc": {
     "lastAuthenticated": "Last authenticated request: {{time}}",
@@ -333,10 +334,28 @@
     "regenerate": "Regenerate",
     "regenerateLabel": "Regenerate access token",
     "regenerating": "Regenerating…",
-    "regenerated": "Token regenerated. Pair the extension again with the new token.",
-    "pairingNote": "Regenerating invalidates existing extension pairings immediately.",
+    "regenerated": "Token regenerated. Click \"Pair again\" in the extension popup to pair it with the new token.",
+    "pairingNote": "Regenerating invalidates existing pairings; the extension must pair again from its popup.",
     "regenerateTitle": "Regenerate the access token?",
-    "regenerateDescription": "A new token invalidates existing extension pairings immediately. Paste the new token in the extension."
+    "regenerateDescription": "A new token invalidates existing extension pairings immediately. Click \"Pair again\" in the extension popup to pair it with the new token."
+  },
+  "pair": {
+    "title": "Allow browser extension to pair?",
+    "description": "This extension is asking to connect to WingHarness and access your download queue. Only allow it if you just installed the WingHarness extension yourself.",
+    "origin": "Extension origin",
+    "browser": "Browser",
+    "version": "Version",
+    "browserChrome": "Google Chrome",
+    "browserEdge": "Microsoft Edge",
+    "browserFirefox": "Mozilla Firefox",
+    "browserOther": "Other browser",
+    "verified": "Verified store extension",
+    "unverified": "Unverified source — make sure this is the extension you installed",
+    "allow": "Allow",
+    "deny": "Deny",
+    "allowed": "Extension paired",
+    "denied": "Pairing denied",
+    "failed": "Could not answer the pairing request"
   },
   "error": {
     "not-found": "The item no longer exists.",

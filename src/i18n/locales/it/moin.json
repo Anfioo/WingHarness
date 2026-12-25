@@ -264,7 +264,7 @@
       "engine": "Quale motore gestisce i download diretti.",
       "rpcEnabled": "Consente all'estensione di passare i download a WingHarness. Ha effetto dopo un riavvio.",
       "rpcPort": "La porta a cui si connette l'estensione. Ha effetto dopo un riavvio.",
-      "rpcToken": "Incollalo nell'estensione per abbinarla a WingHarness.",
+      "rpcToken": "Dopo l’installazione l’estensione richiede automaticamente l’abbinamento. Puoi comunque copiare questo token e incollarlo nell’estensione per un abbinamento manuale.",
       "proxyBypass": "Host che ignorano il proxy; esportati come NO_PROXY.",
       "unlimited": "0 significa nessun limite.",
       "osDefault": "0 usa il valore predefinito del sistema.",
@@ -321,7 +321,8 @@
     "store": "Chrome Web Store",
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
-    "github": "GitHub"
+    "github": "GitHub",
+    "pairHint": "Dopo l’installazione l’estensione richiede automaticamente l’abbinamento: basta fare clic su Consenti nella finestra di WingHarness. Il token di accesso qui sopra serve solo per l’abbinamento manuale."
   },
   "rpc": {
     "lastAuthenticated": "Ultima richiesta autenticata: {{time}}",
@@ -333,10 +334,28 @@
     "regenerate": "Rigenera",
     "regenerateLabel": "Rigenera token di accesso",
     "regenerating": "Rigenerazione…",
-    "regenerated": "Token rigenerato. Abbina di nuovo l'estensione con il nuovo token.",
-    "pairingNote": "La rigenerazione invalida subito gli abbinamenti esistenti dell'estensione.",
+    "regenerated": "Token rigenerato. Fai clic su «Abbina di nuovo» nel popup dell’estensione.",
+    "pairingNote": "La rigenerazione invalida gli abbinamenti esistenti; l’estensione deve abbinarsi di nuovo dal proprio popup.",
     "regenerateTitle": "Rigenerare il token di accesso?",
-    "regenerateDescription": "Un nuovo token invalida subito gli abbinamenti esistenti dell'estensione. Incolla il nuovo token nell'estensione."
+    "regenerateDescription": "Un nuovo token invalida subito gli abbinamenti esistenti dell’estensione. Fai clic su «Abbina di nuovo» nel popup dell’estensione."
+  },
+  "pair": {
+    "title": "Consentire all’estensione del browser di abbinarsi?",
+    "description": "Questa estensione chiede di connettersi a WingHarness e accedere alla coda dei download. Consentilo solo se hai appena installato tu stesso l’estensione WingHarness.",
+    "origin": "Origine dell’estensione",
+    "browser": "Browser",
+    "version": "Versione",
+    "browserChrome": "Google Chrome",
+    "browserEdge": "Microsoft Edge",
+    "browserFirefox": "Mozilla Firefox",
+    "browserOther": "Altro browser",
+    "verified": "Estensione verificata dello store",
+    "unverified": "Origine non verificata — assicurati che sia l’estensione che hai installato",
+    "allow": "Consenti",
+    "deny": "Nega",
+    "allowed": "Estensione abbinata",
+    "denied": "Abbinamento negato",
+    "failed": "Impossibile rispondere alla richiesta di abbinamento"
   },
   "error": {
     "not-found": "L'elemento non esiste più.",

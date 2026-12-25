@@ -43,22 +43,30 @@ In Settings → Downloads → Browser extensions, choose Cloudflare or GitHub an
 
 `<data dir>/runtime/browser-extension/` holds the release metadata and Firefox package for offline Firefox installation. Missing store IDs or signed packages disable the corresponding actions. Older releases lack `extensions.json`. See the [release setup](../../extension/README.md). The manual loading steps below are for development.
 
-Pairing is still required. The last authenticated request includes connection tests and download submissions since startup, not proof of installation or a live connection in any particular browser.
+Pairing is still required. Since extension 0.1.3 the extension requests pairing automatically after install; you only need to confirm the dialog in WingHarness. The last authenticated request includes connection tests and download submissions since startup, not proof of installation or a live connection in any particular browser.
 
 ## Pairing
 
-1. Start WingHarness and open **Settings → Downloads → Browser integration**.
-2. Enable browser integration, note the port (default `47653`) and copy the
-   access token. The app generates and stores this token; the extension never
-   invents one.
-3. Click the extension's toolbar icon to open its popup. Paste the token and
-   enter the same port.
-4. The popup checks the connection when it opens; **Test connection** checks
-   again on demand. **Open settings** opens the full options page.
+1. Start WingHarness, open **Settings → Downloads → Browser integration** and enable
+   browser integration (default port `47653`). The app generates and stores the
+   access token; the extension never invents one. Changing the switch or port
+   takes effect after an app restart.
+2. After installing or updating the extension (and on browser startup when no
+   token is stored), the extension asks the app to pair. WingHarness shows a
+   confirmation dialog in its own window; click **Allow**. The extension polls
+   for up to 90 seconds, then saves the token and port itself and notifies that
+   the extension is paired.
+3. If WingHarness isn't running or browser integration is disabled, the request
+   stays silent and is recorded as unreachable. Open the extension's popup to see
+   the pairing status and click **Pair again** to retry.
+4. Manual pairing remains as a fallback: paste the access token and enter the
+   same port in the popup or options page, then click **Test connection**;
+   **Open settings** opens the full options page.
 
-Changing the app's switch or port takes effect after an app restart. Regenerating
-the token takes effect immediately and invalidates the old one; copy the new
-value into the extension options as well.
+Regenerating the token takes effect immediately and invalidates the old one. The
+extension does not re-pair automatically: a `401` on capture tells you to open
+the extension popup and click **Pair again**, or paste the current token in the
+options.
 
 ## Interface, language and About
 
@@ -145,6 +153,18 @@ After submission, WingHarness can persist the request headers in
   `{ "url": "https://…", "headers": { "Cookie": "…", "Referer": "…", "User-Agent": "…" }, "filename": "…" }`.
   Success returns the created task. Failure returns a non-2xx response with
   `{ "error": "…" }`.
+- `POST /pair` requires no token. The browser attaches its extension `Origin`
+  automatically; the body is
+  `{ "browser": "chrome" | "edge" | "firefox", "extensionId": "…", "version": "…" }`.
+  It returns `202 { "id": "…", "expiresInMs": 90000 }`, `403` for a non-extension
+  origin, `429` when too many pairing requests are pending, or `503` when the app
+  has no configured token.
+- `GET` or `POST /pair/<id>` (same extension origin) returns
+  `200 { "status": "pending" }`, `200 { "status": "approved", "token": "…", "port": 47653 }`,
+  `200 { "status": "denied" }`, or `404` when the request is unknown or expired
+  (90-second TTL). The extension polls with `POST` because browsers always attach
+  `Origin` to it. `/pair*` never returns wildcard CORS headers; only valid
+  extension origins are allowed.
 
 The connection test deliberately posts `{}` to `/add`: `401` means the token is
 wrong, while `400` for the missing URL proves that the app is reachable and the

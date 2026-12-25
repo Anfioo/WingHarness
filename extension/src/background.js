@@ -39,6 +39,50 @@ let cachedConfig = { ...DEFAULTS };
 loadConfig().then((c) => (cachedConfig = c));
 B.storage.onChanged.addListener(() => loadConfig().then((c) => (cachedConfig = c)));
 
+// ---- Auto pairing --------------------------------------------------------
+
+// One pairing attempt at a time. An explicit "Pair again" (`force`) reuses an
+// in-flight request instead of starting a second one: the app allows only one
+// pending dialog per extension, and the user already sees that dialog.
+let pairInFlight = null;
+
+function ensurePaired({ force = false } = {}) {
+  if (pairInFlight) return pairInFlight;
+  pairInFlight = (async () => {
+    try {
+      const cfg = await loadConfig();
+      if (!force && cfg.token) return { ok: true, already: true };
+      const result = await pairApp(cfg, { force });
+      if (result.ok && !result.already) {
+        notify(t("notifyPairedTitle"), t("notifyPairedBody"));
+      } else if (!result.ok) {
+        console.warn(
+          `${LOG} pairing failed: ${result.reason}${result.status ? ` (${result.status})` : ""}`
+        );
+      }
+      return result;
+    } catch (e) {
+      console.warn(`${LOG} pairing error`, e);
+      return { ok: false, reason: "error" };
+    } finally {
+      pairInFlight = null;
+    }
+  })();
+  return pairInFlight;
+}
+
+B.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type !== "wingharness-pair") return;
+  ensurePaired({ force: !!msg.force }).then(
+    (result) => sendResponse(result),
+    (e) => {
+      console.warn(`${LOG} pairing message failed`, e);
+      sendResponse({ ok: false, reason: "error" });
+    }
+  );
+  return true;
+});
+
 // ---- Context menu (manual capture) --------------------------------------
 
 function setupMenus() {
@@ -51,8 +95,25 @@ function setupMenus() {
   });
 }
 
-B.runtime.onInstalled.addListener(setupMenus);
-B.runtime.onStartup.addListener(setupMenus);
+B.runtime.onInstalled.addListener(() => {
+  setupMenus();
+  // Installs/updates ask to pair once; when the app isn't running this only
+  // records `unreachable` in pairState, without bothering the user.
+  void ensurePaired();
+});
+B.runtime.onStartup.addListener(() => {
+  setupMenus();
+  // On browser startup only try when there is no stored token; never re-pair
+  // automatically after a token was rejected.
+  void (async () => {
+    try {
+      const cfg = await loadConfig();
+      if (!cfg.token) void ensurePaired();
+    } catch (e) {
+      console.warn(`${LOG} startup pairing check failed`, e);
+    }
+  })();
+});
 
 function queueManualCapture(request) {
   const requests = pendingManualCaptures.get(request.url) || [];
@@ -277,7 +338,10 @@ async function resolveDownloadUrl(item) {
 async function capture({ url, referrer, tabId, filename }) {
   const cfg = await loadConfig();
   if (!cfg.token) {
-    notify(t("notifyNotSetUpTitle"), t("notifyNotSetUpBody"));
+    // Kick off pairing (the app shows its confirmation dialog) and let the
+    // browser continue the download normally.
+    void ensurePaired();
+    notify(t("notifyPairingTitle"), t("notifyPairingBody"));
     return "failed";
   }
 
@@ -299,7 +363,8 @@ async function capture({ url, referrer, tabId, filename }) {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.warn(`${LOG} /add failed`, message);
-    // A 401 means the paired token is stale — point the user at options.
+    // A 401 means the paired token is stale. Never auto re-pair; point the user
+    // at the popup's "Pair again" button (or the options' manual token field).
     if (message.includes("401")) {
       notify(t("notifyBadTokenTitle"), t("notifyBadTokenBody"));
     } else {

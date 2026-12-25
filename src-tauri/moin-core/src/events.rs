@@ -14,3 +14,4 @@ pub const TASK_PROGRESS: &str = "moin:task-progress";
 pub const TASK_COMPLETED: &str = "moin:task-completed";
 pub const SETTINGS_CHANGED: &str = "moin:settings-changed";
 pub const CATEGORIES_CHANGED: &str = "moin:categories-changed";
+pub const PAIR_REQUEST: &str = "moin:pair-request";
