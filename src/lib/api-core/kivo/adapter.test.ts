@@ -326,11 +326,13 @@ describe("12-language code generation", () => {
 
   it("covers every language option through both generateCodeSnippet and the request adapter", () => {
     const request = makeRequest();
-    const view = codegenRequest(request, { host: "api.example.com" });
+    const envVars = { host: "api.example.com" };
+    const context = { envVars: { merged: envVars } };
+    const view = codegenRequest(request, envVars);
     for (const { value } of codegenLanguageOptions) {
-      expect(generateCodeSnippet(view, value).trim().length, value).toBeGreaterThan(0);
-      expect(generateCodeSnippetFromRequest(request, value), value).toBe(
-        generateCodeSnippet(view, value)
+      expect(generateCodeSnippet(view, value, context).trim().length, value).toBeGreaterThan(0);
+      expect(generateCodeSnippetFromRequest(request, value, envVars), value).toBe(
+        generateCodeSnippet(view, value, context)
       );
     }
   });

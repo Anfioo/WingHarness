@@ -82,7 +82,9 @@ export function CodegenDialog({ open, onOpenChange, request }: CodegenDialogProp
   const snippet = useMemo(() => {
     if (!request) return "";
     try {
-      return generateCodeSnippet(codegenRequest(request, envVars), language);
+      return generateCodeSnippet(codegenRequest(request, envVars), language, {
+        envVars: { merged: envVars },
+      });
     } catch (error) {
       console.error("Failed to generate the code snippet:", error);
       return "";
