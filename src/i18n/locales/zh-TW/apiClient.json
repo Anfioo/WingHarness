@@ -407,5 +407,93 @@
       "parseFailed": "無法解析規格。請確認其為有效的 OpenAPI 3.x 或 Swagger 2.0 文件。",
       "applyFailed": "無法將匯入套用至工作區。"
     }
+  },
+  "transfer": {
+    "title": "匯入 / 匯出",
+    "description": "匯入集合或 cURL 命令、以其他格式匯出，或產生程式碼片段。",
+    "source": {
+      "file": "從檔案",
+      "url": "從 URL",
+      "curl": "從 cURL"
+    },
+    "format": {
+      "kivo": "Kivo",
+      "postman": "Postman",
+      "insomnia": "Insomnia v4",
+      "openapi3": "OpenAPI 3.0",
+      "swagger2": "Swagger 2.0",
+      "bruno": "Bruno"
+    },
+    "target": {
+      "newWorkspace": "新增工作區",
+      "workspace": "目前工作區",
+      "collection": "集合",
+      "folder": "資料夾",
+      "request": "請求"
+    },
+    "import": {
+      "collectionOrCurl": "匯入集合 / cURL",
+      "title": "匯入集合 / cURL",
+      "description": "選擇集合檔案、URL 或 cURL 命令，然後指定匯入位置。",
+      "contentLabel": "cURL 命令",
+      "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
+      "namePrefixLabel": "名稱前綴",
+      "namePrefixPlaceholder": "例如 staging-",
+      "scopeLabel": "匯入到",
+      "detectedFormat": "偵測到的格式",
+      "collections_one": "{{count}} 個集合",
+      "collections_other": "{{count}} 個集合",
+      "requests_one": "{{count}} 個請求",
+      "requests_other": "{{count}} 個請求",
+      "skippedNonHttp_one": "已略過 {{count}} 個非 HTTP 請求",
+      "skippedNonHttp_other": "已略過 {{count}} 個非 HTTP 請求",
+      "warnings_one": "{{count}} 則警告",
+      "warnings_other": "{{count}} 則警告",
+      "preview": "預覽",
+      "previewing": "正在預覽…",
+      "confirm": "匯入",
+      "importing": "正在匯入…",
+      "success": "已匯入 {{count}} 個請求。",
+      "conflict": "工作區已在別處變更，請重新載入後重試。"
+    },
+    "export": {
+      "title": "匯出",
+      "description": "將所選範圍匯出為集合或請求檔案。",
+      "formatLabel": "格式",
+      "yamlLabel": "YAML",
+      "yamlHint": "Bruno 一律使用 YAML。",
+      "excludeEnvContainedFields": "排除包含 {{var}} 的欄位",
+      "replaceEnvVarsWithValues": "以目前環境變數值取代變數",
+      "plainCredentialsWarning": "此匯出包含明文憑證，分享前請檢查檔案內容。",
+      "filenameLabel": "檔案名稱",
+      "filenamePlaceholder": "collection.json",
+      "confirm": "匯出",
+      "exporting": "正在匯出…",
+      "success": "已匯出「{{name}}」。"
+    },
+    "codegen": {
+      "title": "產生程式碼",
+      "description": "為目前請求產生所選語言的程式碼片段。",
+      "languageLabel": "語言",
+      "copy": "複製片段",
+      "save": "儲存為檔案",
+      "noRequest": "請先選擇一個請求。"
+    },
+    "curl": {
+      "copy": "複製為 cURL",
+      "import": "匯入 cURL",
+      "title": "匯入 cURL",
+      "description": "貼上 cURL 命令以建立請求。",
+      "copySuccess": "已複製 cURL 命令。",
+      "importSuccess": "已匯入 cURL 請求。"
+    },
+    "errors": {
+      "conflict": "工作區已在別處變更，請重新載入後重試。",
+      "unsupportedFormat": "不支援此格式。",
+      "tooLarge": "文件超過 8 MiB 大小限制。",
+      "parseFailed": "無法剖析輸入內容。",
+      "noExportable": "沒有可匯出的內容。",
+      "plainCredentials": "匯出內容包含明文憑證。"
+    }
   }
 }

@@ -7,10 +7,15 @@
 
 import { invokeCommand } from "../../base";
 import type {
+  ExportBuildResult,
+  ExportOptions,
+  ExportSource,
   HttpResponse,
   ImportApplied,
-  ImportResult,
   ImportOptions,
+  ImportParseResult,
+  ImportResult,
+  KivoImportTarget,
   SendRequest,
   TextFile,
   WorkspaceMeta,
@@ -18,8 +23,10 @@ import type {
 } from "@/lib/api-core/types";
 import type {
   CancelRequestPayload,
+  ExportBuildPayload,
   FetchSpecUrlPayload,
   ImportApplyPayload,
+  ImportParsePayload,
   ReadTextFilePayload,
   SendRequestPayload,
   WorkspaceCreatePayload,
@@ -27,6 +34,7 @@ import type {
   WorkspaceRenamePayload,
   WorkspaceSavePayload,
   WorkspaceSaveResult,
+  WriteExportFilePayload,
 } from "./types";
 
 /** App version, for the picker's diagnostics line. */
@@ -106,11 +114,45 @@ export function apiFetchSpecUrl(url: string): Promise<TextFile> {
 export function apiImportApply(
   id: string,
   importResult: ImportResult,
-  options: ImportOptions
+  options: ImportOptions,
+  expectedRevision: number | null
 ): Promise<ImportApplied> {
   return invokeCommand<ImportApplyPayload, ImportApplied>("api_import_apply", {
     id,
     importResult,
     options,
+    expectedRevision,
+  });
+}
+
+/** Parse collection/cURL content into a first-party import preview. */
+export function apiImportParse(
+  content: string,
+  target: KivoImportTarget
+): Promise<ImportParseResult> {
+  return invokeCommand<ImportParsePayload, ImportParseResult>("api_import_parse", {
+    content,
+    target,
+  });
+}
+
+/** Build an export document from the selected workspace scope. */
+export function apiExportBuild(
+  id: string,
+  source: ExportSource,
+  options: ExportOptions
+): Promise<ExportBuildResult> {
+  return invokeCommand<ExportBuildPayload, ExportBuildResult>("api_export_build", {
+    id,
+    source,
+    options,
+  });
+}
+
+/** Write an export document to disk and read it back to verify the bytes. */
+export function apiExportWriteFile(path: string, content: string): Promise<TextFile> {
+  return invokeCommand<WriteExportFilePayload, TextFile>("api_export_write_file", {
+    path,
+    content,
   });
 }

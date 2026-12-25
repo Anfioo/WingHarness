@@ -33,12 +33,15 @@ export function OpenApiImportDialog({
   open,
   onOpenChange,
   onCreated,
+  onOpenAllFormat,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (workspace: WorkspaceMeta) => void;
+  onOpenAllFormat?: () => void;
 }) {
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.import" });
+  const { t: tTransfer } = useTranslation("translation", { keyPrefix: "apiClient.transfer" });
   const createWorkspace = useApiClient((state) => state.createWorkspace);
 
   const [source, setSource] = useState<"file" | "url">("file");
@@ -128,10 +131,15 @@ export function OpenApiImportDialog({
     try {
       const meta = await createWorkspace(trimmedName);
       createdId = meta.id;
-      const applied = await apiImportApply(meta.id, spec, {
-        namePrefix: prefix.trim(),
-        baseUrl: useBaseUrlVariable ? baseUrl.trim() : "",
-      });
+      const applied = await apiImportApply(
+        meta.id,
+        spec,
+        {
+          namePrefix: prefix.trim(),
+          baseUrl: useBaseUrlVariable ? baseUrl.trim() : "",
+        },
+        null
+      );
       await useApiClient.getState().loadWorkspaces();
       onCreated(meta);
       toast.success(t("toast.imported", { count: applied.added, name: meta.name }));
@@ -374,6 +382,11 @@ export function OpenApiImportDialog({
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
                 {t("actions.cancel")}
               </Button>
+              {onOpenAllFormat ? (
+                <Button type="button" variant="outline" onClick={onOpenAllFormat}>
+                  {tTransfer("import.collectionOrCurl")}
+                </Button>
+              ) : null}
               <Button
                 onClick={() => void readAndPreview()}
                 disabled={busy || !raw.trim() || !effectiveName.trim()}

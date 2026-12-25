@@ -14,6 +14,25 @@ import { showApiHome } from "@/lib/api-windows";
 const COLLECTION_DEFAULT_SIZE = 22;
 const RESPONSE_DEFAULT_SIZE = 32;
 
+/** Mount contract for the import / export / codegen dialogs added by W1–W2. */
+export interface TransferDialogs {
+  allFormatImportOpen: boolean;
+  onAllFormatImportOpenChange: (open: boolean) => void;
+  exportOpen: boolean;
+  onExportOpenChange: (open: boolean) => void;
+  codegenOpen: boolean;
+  onCodegenOpenChange: (open: boolean) => void;
+}
+
+/**
+ * Optional dialog slot reserved for F1/F2. A0 leaves it unrendered so the
+ * workspace behaves exactly as before until those tracks land their dialogs.
+ */
+export function TransferDialogHost(props: TransferDialogs) {
+  void props;
+  return null;
+}
+
 /**
  * One workspace: the collection tree on the left, the request editor in the
  * middle and the response viewer on the right. The panes are placeholders the
@@ -23,7 +42,13 @@ const RESPONSE_DEFAULT_SIZE = 32;
  * The layout is remembered per workspace (`useDefaultLayout` keyed on the id),
  * which is a view preference, so it persists while the tree itself never does.
  */
-export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
+export function WorkspaceView({
+  workspaceId,
+  transferDialogs,
+}: {
+  workspaceId: string;
+  transferDialogs?: TransferDialogs;
+}) {
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.welcome" });
   const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
   const open = useApiClient((state) => state.openWorkspace);
@@ -82,6 +107,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
         ) : null}
       </div>
       <EnvironmentDialog open={environmentOpen} onOpenChange={setEnvironmentOpen} />
+      {transferDialogs ? <TransferDialogHost {...transferDialogs} /> : null}
       <div className="min-h-0 flex-1">
         <Group className="h-full" defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
           <Panel

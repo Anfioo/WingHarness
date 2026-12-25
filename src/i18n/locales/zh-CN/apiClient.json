@@ -407,5 +407,93 @@
       "parseFailed": "无法解析规范。请确认它是有效的 OpenAPI 3.x 或 Swagger 2.0 文档。",
       "applyFailed": "无法将导入应用到工作区。"
     }
+  },
+  "transfer": {
+    "title": "导入 / 导出",
+    "description": "导入集合或 cURL 命令、以其他格式导出，或生成代码片段。",
+    "source": {
+      "file": "从文件",
+      "url": "从 URL",
+      "curl": "从 cURL"
+    },
+    "format": {
+      "kivo": "Kivo",
+      "postman": "Postman",
+      "insomnia": "Insomnia v4",
+      "openapi3": "OpenAPI 3.0",
+      "swagger2": "Swagger 2.0",
+      "bruno": "Bruno"
+    },
+    "target": {
+      "newWorkspace": "新建工作区",
+      "workspace": "当前工作区",
+      "collection": "集合",
+      "folder": "文件夹",
+      "request": "请求"
+    },
+    "import": {
+      "collectionOrCurl": "导入集合 / cURL",
+      "title": "导入集合 / cURL",
+      "description": "选择集合文件、URL 或 cURL 命令，然后指定导入位置。",
+      "contentLabel": "cURL 命令",
+      "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
+      "namePrefixLabel": "名称前缀",
+      "namePrefixPlaceholder": "例如 staging-",
+      "scopeLabel": "导入到",
+      "detectedFormat": "检测到的格式",
+      "collections_one": "{{count}} 个集合",
+      "collections_other": "{{count}} 个集合",
+      "requests_one": "{{count}} 个请求",
+      "requests_other": "{{count}} 个请求",
+      "skippedNonHttp_one": "已跳过 {{count}} 个非 HTTP 请求",
+      "skippedNonHttp_other": "已跳过 {{count}} 个非 HTTP 请求",
+      "warnings_one": "{{count}} 条警告",
+      "warnings_other": "{{count}} 条警告",
+      "preview": "预览",
+      "previewing": "正在预览…",
+      "confirm": "导入",
+      "importing": "正在导入…",
+      "success": "已导入 {{count}} 个请求。",
+      "conflict": "工作区已在别处更改，请重新加载后重试。"
+    },
+    "export": {
+      "title": "导出",
+      "description": "将所选范围导出为集合或请求文件。",
+      "formatLabel": "格式",
+      "yamlLabel": "YAML",
+      "yamlHint": "Bruno 始终使用 YAML。",
+      "excludeEnvContainedFields": "排除包含 {{var}} 的字段",
+      "replaceEnvVarsWithValues": "用当前环境变量值替换变量",
+      "plainCredentialsWarning": "此导出包含明文凭据，分享前请检查文件内容。",
+      "filenameLabel": "文件名",
+      "filenamePlaceholder": "collection.json",
+      "confirm": "导出",
+      "exporting": "正在导出…",
+      "success": "已导出“{{name}}”。"
+    },
+    "codegen": {
+      "title": "生成代码",
+      "description": "为当前请求生成所选语言的代码片段。",
+      "languageLabel": "语言",
+      "copy": "复制片段",
+      "save": "保存为文件",
+      "noRequest": "请先选择一个请求。"
+    },
+    "curl": {
+      "copy": "复制为 cURL",
+      "import": "导入 cURL",
+      "title": "导入 cURL",
+      "description": "粘贴 cURL 命令以创建请求。",
+      "copySuccess": "已复制 cURL 命令。",
+      "importSuccess": "已导入 cURL 请求。"
+    },
+    "errors": {
+      "conflict": "工作区已在别处更改，请重新加载后重试。",
+      "unsupportedFormat": "不支持此格式。",
+      "tooLarge": "文档超过 8 MiB 大小限制。",
+      "parseFailed": "无法解析输入内容。",
+      "noExportable": "没有可导出的内容。",
+      "plainCredentials": "导出内容包含明文凭据。"
+    }
   }
 }

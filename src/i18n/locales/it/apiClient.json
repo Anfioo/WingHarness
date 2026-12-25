@@ -407,5 +407,93 @@
       "parseFailed": "Impossibile analizzare la specifica. Verifica che sia un documento OpenAPI 3.x o Swagger 2.0 valido.",
       "applyFailed": "Impossibile applicare l'importazione al workspace."
     }
+  },
+  "transfer": {
+    "title": "Importa / Esporta",
+    "description": "Importa raccolte o comandi cURL, esporta in un altro formato o genera frammenti di codice.",
+    "source": {
+      "file": "Da file",
+      "url": "Da URL",
+      "curl": "Da cURL"
+    },
+    "format": {
+      "kivo": "Kivo",
+      "postman": "Postman",
+      "insomnia": "Insomnia v4",
+      "openapi3": "OpenAPI 3.0",
+      "swagger2": "Swagger 2.0",
+      "bruno": "Bruno"
+    },
+    "target": {
+      "newWorkspace": "Nuova area di lavoro",
+      "workspace": "Area corrente",
+      "collection": "Raccolta",
+      "folder": "Cartella",
+      "request": "Richiesta"
+    },
+    "import": {
+      "collectionOrCurl": "Importa raccolta / cURL",
+      "title": "Importa raccolta / cURL",
+      "description": "Scegli un file di raccolta, un URL o un comando cURL e la destinazione.",
+      "contentLabel": "Comando cURL",
+      "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
+      "namePrefixLabel": "Prefisso del nome",
+      "namePrefixPlaceholder": "es. staging-",
+      "scopeLabel": "Importa in",
+      "detectedFormat": "Formato rilevato",
+      "collections_one": "{{count}} raccolta",
+      "collections_other": "{{count}} raccolte",
+      "requests_one": "{{count}} richiesta",
+      "requests_other": "{{count}} richieste",
+      "skippedNonHttp_one": "{{count}} richiesta non HTTP ignorata",
+      "skippedNonHttp_other": "{{count}} richieste non HTTP ignorate",
+      "warnings_one": "{{count}} avviso",
+      "warnings_other": "{{count}} avvisi",
+      "preview": "Anteprima",
+      "previewing": "Preparazione anteprima…",
+      "confirm": "Importa",
+      "importing": "Importazione…",
+      "success": "Importate {{count}} richieste.",
+      "conflict": "L'area di lavoro è cambiata altrove. Ricaricala e riprova."
+    },
+    "export": {
+      "title": "Esporta",
+      "description": "Esporta l'ambito selezionato come file di raccolta o richiesta.",
+      "formatLabel": "Formato",
+      "yamlLabel": "YAML",
+      "yamlHint": "Bruno usa sempre YAML.",
+      "excludeEnvContainedFields": "Escludi i campi che contengono {{var}}",
+      "replaceEnvVarsWithValues": "Sostituisci le variabili con i valori dell'ambiente attivo",
+      "plainCredentialsWarning": "Questa esportazione contiene credenziali in chiaro. Controlla il file prima di condividerlo.",
+      "filenameLabel": "Nome del file",
+      "filenamePlaceholder": "collection.json",
+      "confirm": "Esporta",
+      "exporting": "Esportazione…",
+      "success": "Esportato «{{name}}»."
+    },
+    "codegen": {
+      "title": "Genera codice",
+      "description": "Genera un frammento di codice per la richiesta corrente nella lingua scelta.",
+      "languageLabel": "Lingua",
+      "copy": "Copia frammento",
+      "save": "Salva come file",
+      "noRequest": "Seleziona prima una richiesta."
+    },
+    "curl": {
+      "copy": "Copia come cURL",
+      "import": "Importa cURL",
+      "title": "Importa cURL",
+      "description": "Incolla un comando cURL per creare una richiesta.",
+      "copySuccess": "Comando cURL copiato.",
+      "importSuccess": "Richiesta cURL importata."
+    },
+    "errors": {
+      "conflict": "L'area di lavoro è cambiata altrove. Ricaricala e riprova.",
+      "unsupportedFormat": "Questo formato non è supportato.",
+      "tooLarge": "Il documento supera il limite di 8 MiB.",
+      "parseFailed": "Impossibile analizzare l'input.",
+      "noExportable": "Nessun elemento da esportare.",
+      "plainCredentials": "L'esportazione contiene credenziali in chiaro."
+    }
   }
 }

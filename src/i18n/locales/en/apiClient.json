@@ -407,5 +407,93 @@
       "parseFailed": "Could not parse the spec. Check that it is a valid OpenAPI 3.x or Swagger 2.0 document.",
       "applyFailed": "Could not apply the import to the workspace."
     }
+  },
+  "transfer": {
+    "title": "Import / Export",
+    "description": "Import collections or cURL commands, export in another format, or generate code snippets.",
+    "source": {
+      "file": "From file",
+      "url": "From URL",
+      "curl": "From cURL"
+    },
+    "format": {
+      "kivo": "Kivo",
+      "postman": "Postman",
+      "insomnia": "Insomnia v4",
+      "openapi3": "OpenAPI 3.0",
+      "swagger2": "Swagger 2.0",
+      "bruno": "Bruno"
+    },
+    "target": {
+      "newWorkspace": "New workspace",
+      "workspace": "Current workspace",
+      "collection": "Collection",
+      "folder": "Folder",
+      "request": "Request"
+    },
+    "import": {
+      "collectionOrCurl": "Import collection / cURL",
+      "title": "Import collection / cURL",
+      "description": "Pick a collection file, a URL or a cURL command, then choose where to put it.",
+      "contentLabel": "cURL command",
+      "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
+      "namePrefixLabel": "Name prefix",
+      "namePrefixPlaceholder": "e.g. staging-",
+      "scopeLabel": "Import to",
+      "detectedFormat": "Detected format",
+      "collections_one": "{{count}} collection",
+      "collections_other": "{{count}} collections",
+      "requests_one": "{{count}} request",
+      "requests_other": "{{count}} requests",
+      "skippedNonHttp_one": "{{count}} non-HTTP request skipped",
+      "skippedNonHttp_other": "{{count}} non-HTTP requests skipped",
+      "warnings_one": "{{count}} warning",
+      "warnings_other": "{{count}} warnings",
+      "preview": "Preview",
+      "previewing": "Previewing…",
+      "confirm": "Import",
+      "importing": "Importing…",
+      "success": "Imported {{count}} requests.",
+      "conflict": "The workspace changed elsewhere. Reload it and try again."
+    },
+    "export": {
+      "title": "Export",
+      "description": "Export the selected scope as a collection or request file.",
+      "formatLabel": "Format",
+      "yamlLabel": "YAML",
+      "yamlHint": "Bruno always uses YAML.",
+      "excludeEnvContainedFields": "Exclude fields containing {{var}}",
+      "replaceEnvVarsWithValues": "Replace variables with active environment values",
+      "plainCredentialsWarning": "This export contains plain-text credentials. Review the file before sharing it.",
+      "filenameLabel": "File name",
+      "filenamePlaceholder": "collection.json",
+      "confirm": "Export",
+      "exporting": "Exporting…",
+      "success": "Exported “{{name}}”."
+    },
+    "codegen": {
+      "title": "Generate code",
+      "description": "Generate a code snippet for the current request in your language of choice.",
+      "languageLabel": "Language",
+      "copy": "Copy snippet",
+      "save": "Save as file",
+      "noRequest": "Select a request first."
+    },
+    "curl": {
+      "copy": "Copy as cURL",
+      "import": "Import cURL",
+      "title": "Import cURL",
+      "description": "Paste a cURL command to create a request.",
+      "copySuccess": "Copied cURL command.",
+      "importSuccess": "Imported cURL request."
+    },
+    "errors": {
+      "conflict": "The workspace changed elsewhere. Reload it and try again.",
+      "unsupportedFormat": "This format is not supported.",
+      "tooLarge": "The document exceeds the 8 MiB size limit.",
+      "parseFailed": "Could not parse the input.",
+      "noExportable": "There is nothing to export.",
+      "plainCredentials": "The export contains plain-text credentials."
+    }
   }
 }

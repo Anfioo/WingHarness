@@ -198,6 +198,49 @@ export interface TextFile {
   bytes: number;
 }
 
+/** Where an imported collection / request should be merged (Kivo target choice). */
+export interface KivoImportTarget {
+  /** "newWorkspace" | "workspace" | "collection" | "folder" | "request" */
+  scope: string;
+  collectionId: string | null;
+  namePrefix: string;
+}
+
+/** Parsed collection/cURL preview before it is applied to a workspace. */
+export interface ImportParseResult {
+  detectedFormat: string;
+  result: ImportResult;
+  warnings: string[];
+  skippedNonHttp: number;
+}
+
+/** What part of a workspace to export. */
+export interface ExportSource {
+  /** "workspace" | "collection" | "request" */
+  scope: string;
+  collectionId: string | null;
+  requestId: string | null;
+}
+
+/** Format and redaction options for an export document. */
+export interface ExportOptions {
+  /** kivo | postman | openapi3.0 | swagger2.0 | insomnia | bruno */
+  format: string;
+  /** true for YAML where supported; bruno always uses YAML */
+  yaml: boolean;
+  excludeEnvContainedFields: boolean;
+  replaceEnvVarsWithValues: boolean;
+  envVars: Record<string, string>;
+}
+
+/** A built export document ready to be written to disk. */
+export interface ExportBuildResult {
+  content: string;
+  format: string;
+  filename: string;
+  warningPlainCredentials: boolean;
+}
+
 /** Lifecycle of a request send, for the request panel's status indicator. */
 export type RequestSendStatus = "idle" | "sending" | "done" | "error" | "cancelled";
 

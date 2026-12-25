@@ -407,5 +407,93 @@
       "parseFailed": "تعذّر تحليل المواصفات. تحقق من أنها مستند OpenAPI 3.x أو Swagger 2.0 صالح.",
       "applyFailed": "تعذّر تطبيق الاستيراد على مساحة العمل."
     }
+  },
+  "transfer": {
+    "title": "استيراد / تصدير",
+    "description": "استورد مجموعات أو أوامر cURL، أو صدّر بصيغة أخرى، أو أنشئ مقتطفات برمجية.",
+    "source": {
+      "file": "من ملف",
+      "url": "من رابط",
+      "curl": "من cURL"
+    },
+    "format": {
+      "kivo": "Kivo",
+      "postman": "Postman",
+      "insomnia": "Insomnia v4",
+      "openapi3": "OpenAPI 3.0",
+      "swagger2": "Swagger 2.0",
+      "bruno": "Bruno"
+    },
+    "target": {
+      "newWorkspace": "مساحة عمل جديدة",
+      "workspace": "مساحة العمل الحالية",
+      "collection": "مجموعة",
+      "folder": "مجلد",
+      "request": "طلب"
+    },
+    "import": {
+      "collectionOrCurl": "استيراد مجموعة / cURL",
+      "title": "استيراد مجموعة / cURL",
+      "description": "اختر ملف مجموعة أو رابطًا أو أمر cURL، ثم حدّد وجهة الاستيراد.",
+      "contentLabel": "أمر cURL",
+      "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
+      "namePrefixLabel": "بادئة الاسم",
+      "namePrefixPlaceholder": "مثال staging-",
+      "scopeLabel": "الاستيراد إلى",
+      "detectedFormat": "الصيغة المكتشفة",
+      "collections_one": "مجموعة {{count}}",
+      "collections_other": "{{count}} مجموعات",
+      "requests_one": "طلب {{count}}",
+      "requests_other": "{{count}} طلبات",
+      "skippedNonHttp_one": "تم تخطي {{count}} طلب غير HTTP",
+      "skippedNonHttp_other": "تم تخطي {{count}} طلبات غير HTTP",
+      "warnings_one": "تحذير {{count}}",
+      "warnings_other": "{{count}} تحذيرات",
+      "preview": "معاينة",
+      "previewing": "جارٍ إعداد المعاينة…",
+      "confirm": "استيراد",
+      "importing": "جارٍ الاستيراد…",
+      "success": "تم استيراد {{count}} طلبات.",
+      "conflict": "تغيّرت مساحة العمل في مكان آخر. أعد تحميلها وحاول مرة أخرى."
+    },
+    "export": {
+      "title": "تصدير",
+      "description": "صدّر النطاق المحدد كملف مجموعة أو طلب.",
+      "formatLabel": "الصيغة",
+      "yamlLabel": "YAML",
+      "yamlHint": "تستخدم Bruno YAML دائمًا.",
+      "excludeEnvContainedFields": "استبعاد الحقول التي تحتوي على {{var}}",
+      "replaceEnvVarsWithValues": "استبدال المتغيرات بقيم البيئة النشطة",
+      "plainCredentialsWarning": "يحتوي هذا التصدير على بيانات اعتماد بنص عادي. راجع الملف قبل مشاركته.",
+      "filenameLabel": "اسم الملف",
+      "filenamePlaceholder": "collection.json",
+      "confirm": "تصدير",
+      "exporting": "جارٍ التصدير…",
+      "success": "تم تصدير «{{name}}»."
+    },
+    "codegen": {
+      "title": "توليد الكود",
+      "description": "أنشئ مقتطفًا برمجيًا للطلب الحالي باللغة المختارة.",
+      "languageLabel": "اللغة",
+      "copy": "نسخ المقتطف",
+      "save": "حفظ كملف",
+      "noRequest": "حدّد طلبًا أولًا."
+    },
+    "curl": {
+      "copy": "نسخ كـ cURL",
+      "import": "استيراد cURL",
+      "title": "استيراد cURL",
+      "description": "الصق أمر cURL لإنشاء طلب.",
+      "copySuccess": "تم نسخ أمر cURL.",
+      "importSuccess": "تم استيراد طلب cURL."
+    },
+    "errors": {
+      "conflict": "تغيّرت مساحة العمل في مكان آخر. أعد تحميلها وحاول مرة أخرى.",
+      "unsupportedFormat": "هذه الصيغة غير مدعومة.",
+      "tooLarge": "يتجاوز المستند حد 8 ميبا بايت.",
+      "parseFailed": "تعذّر تحليل الإدخال.",
+      "noExportable": "لا يوجد ما يمكن تصديره.",
+      "plainCredentials": "يحتوي التصدير على بيانات اعتماد بنص عادي."
+    }
   }
 }

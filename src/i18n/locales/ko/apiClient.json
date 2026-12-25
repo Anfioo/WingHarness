@@ -407,5 +407,93 @@
       "parseFailed": "스펙을 구문 분석할 수 없습니다. 유효한 OpenAPI 3.x 또는 Swagger 2.0 문서인지 확인하세요.",
       "applyFailed": "가져온 내용을 작업 공간에 적용할 수 없습니다."
     }
+  },
+  "transfer": {
+    "title": "가져오기 / 내보내기",
+    "description": "컬렉션 또는 cURL 명령을 가져오고, 다른 형식으로 내보내거나, 코드 스니펫을 생성합니다.",
+    "source": {
+      "file": "파일에서",
+      "url": "URL에서",
+      "curl": "cURL에서"
+    },
+    "format": {
+      "kivo": "Kivo",
+      "postman": "Postman",
+      "insomnia": "Insomnia v4",
+      "openapi3": "OpenAPI 3.0",
+      "swagger2": "Swagger 2.0",
+      "bruno": "Bruno"
+    },
+    "target": {
+      "newWorkspace": "새 워크스페이스",
+      "workspace": "현재 워크스페이스",
+      "collection": "컬렉션",
+      "folder": "폴더",
+      "request": "요청"
+    },
+    "import": {
+      "collectionOrCurl": "컬렉션 / cURL 가져오기",
+      "title": "컬렉션 / cURL 가져오기",
+      "description": "컬렉션 파일, URL 또는 cURL 명령을 선택하고 가져올 위치를 지정합니다.",
+      "contentLabel": "cURL 명령",
+      "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
+      "namePrefixLabel": "이름 접두사",
+      "namePrefixPlaceholder": "예: staging-",
+      "scopeLabel": "가져올 위치",
+      "detectedFormat": "감지된 형식",
+      "collections_one": "컬렉션 {{count}}개",
+      "collections_other": "컬렉션 {{count}}개",
+      "requests_one": "요청 {{count}}개",
+      "requests_other": "요청 {{count}}개",
+      "skippedNonHttp_one": "HTTP 외 요청 {{count}}개 건너뜀",
+      "skippedNonHttp_other": "HTTP 외 요청 {{count}}개 건너뜀",
+      "warnings_one": "경고 {{count}}개",
+      "warnings_other": "경고 {{count}}개",
+      "preview": "미리 보기",
+      "previewing": "미리 보는 중…",
+      "confirm": "가져오기",
+      "importing": "가져오는 중…",
+      "success": "요청 {{count}}개를 가져왔습니다.",
+      "conflict": "워크스페이스가 다른 곳에서 변경되었습니다. 다시 불러온 뒤 시도하세요."
+    },
+    "export": {
+      "title": "내보내기",
+      "description": "선택한 범위를 컬렉션 또는 요청 파일로 내보냅니다.",
+      "formatLabel": "형식",
+      "yamlLabel": "YAML",
+      "yamlHint": "Bruno는 항상 YAML을 사용합니다.",
+      "excludeEnvContainedFields": "{{var}}가 포함된 필드 제외",
+      "replaceEnvVarsWithValues": "변수를 현재 환경 변수 값으로 바꾸기",
+      "plainCredentialsWarning": "이 내보내기에는 일반 텍스트 자격 증명이 포함되어 있습니다. 공유하기 전에 확인하세요.",
+      "filenameLabel": "파일 이름",
+      "filenamePlaceholder": "collection.json",
+      "confirm": "내보내기",
+      "exporting": "내보내는 중…",
+      "success": "「{{name}}」을(를) 내보냈습니다."
+    },
+    "codegen": {
+      "title": "코드 생성",
+      "description": "현재 요청에 대한 코드 스니펫을 선택한 언어로 생성합니다.",
+      "languageLabel": "언어",
+      "copy": "스니펫 복사",
+      "save": "파일로 저장",
+      "noRequest": "먼저 요청을 선택하세요."
+    },
+    "curl": {
+      "copy": "cURL로 복사",
+      "import": "cURL 가져오기",
+      "title": "cURL 가져오기",
+      "description": "cURL 명령을 붙여넣어 요청을 만듭니다.",
+      "copySuccess": "cURL 명령을 복사했습니다.",
+      "importSuccess": "cURL 요청을 가져왔습니다."
+    },
+    "errors": {
+      "conflict": "워크스페이스가 다른 곳에서 변경되었습니다. 다시 불러온 뒤 시도하세요.",
+      "unsupportedFormat": "지원하지 않는 형식입니다.",
+      "tooLarge": "문서가 8 MiB 제한을 초과합니다.",
+      "parseFailed": "입력을 구문 분석할 수 없습니다.",
+      "noExportable": "내보낼 내용이 없습니다.",
+      "plainCredentials": "내보내기에 일반 텍스트 자격 증명이 포함되어 있습니다."
+    }
   }
 }

@@ -6,7 +6,15 @@
  * only adds the two things the domain model does not cover: the save result and
  * the invoke argument objects the service functions hand to `invokeCommand`.
  */
-import type { ImportOptions, ImportResult, SendRequest, WorkspaceTree } from "@/lib/api-core/types";
+import type {
+  ExportOptions,
+  ExportSource,
+  ImportOptions,
+  ImportResult,
+  KivoImportTarget,
+  SendRequest,
+  WorkspaceTree,
+} from "@/lib/api-core/types";
 
 // Re-export the domain interfaces callers of the service need, so a consumer
 // can pull both the function and its types from the same module.
@@ -15,12 +23,17 @@ export type {
   BodyKind,
   CollectionNode,
   Environment,
+  ExportBuildResult,
+  ExportOptions,
+  ExportSource,
   HttpMethod,
   HttpResponse,
   ImportApplied,
   ImportOptions,
+  ImportParseResult,
   ImportResult,
   KeyValue,
+  KivoImportTarget,
   RequestBody,
   RequestDef,
   RequestSendStatus,
@@ -85,4 +98,24 @@ export interface ImportApplyPayload {
   id: string;
   importResult: ImportResult;
   options: ImportOptions;
+  expectedRevision: number | null;
+}
+
+/** Arguments of `api_import_parse`. */
+export interface ImportParsePayload {
+  content: string;
+  target: KivoImportTarget;
+}
+
+/** Arguments of `api_export_build`. */
+export interface ExportBuildPayload {
+  id: string;
+  source: ExportSource;
+  options: ExportOptions;
+}
+
+/** Arguments of `api_export_write_file`. */
+export interface WriteExportFilePayload {
+  path: string;
+  content: string;
 }

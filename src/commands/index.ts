@@ -661,11 +661,21 @@ export {
   apiReadTextFile,
   apiFetchSpecUrl,
   apiImportApply,
+  apiImportParse,
+  apiExportBuild,
+  apiExportWriteFile,
 } from "./services/api-client";
 export type {
   CancelRequestPayload,
+  ExportBuildPayload,
+  ExportBuildResult,
+  ExportOptions,
+  ExportSource,
   FetchSpecUrlPayload,
   ImportApplyPayload,
+  ImportParsePayload,
+  ImportParseResult,
+  KivoImportTarget,
   ReadTextFilePayload,
   SendRequestPayload,
   WorkspaceCreatePayload,
@@ -673,6 +683,7 @@ export type {
   WorkspaceRenamePayload,
   WorkspaceSavePayload,
   WorkspaceSaveResult,
+  WriteExportFilePayload,
 } from "./services/api-client/types";
 export {
   systoolsAnalysisCancel,

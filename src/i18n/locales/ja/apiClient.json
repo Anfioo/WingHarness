@@ -407,5 +407,93 @@
       "parseFailed": "仕様を解析できませんでした。有効な OpenAPI 3.x または Swagger 2.0 ドキュメントか確認してください。",
       "applyFailed": "インポートをワークスペースに適用できませんでした。"
     }
+  },
+  "transfer": {
+    "title": "インポート / エクスポート",
+    "description": "コレクションや cURL コマンドのインポート、別形式でのエクスポート、コードスニペットの生成。",
+    "source": {
+      "file": "ファイルから",
+      "url": "URL から",
+      "curl": "cURL から"
+    },
+    "format": {
+      "kivo": "Kivo",
+      "postman": "Postman",
+      "insomnia": "Insomnia v4",
+      "openapi3": "OpenAPI 3.0",
+      "swagger2": "Swagger 2.0",
+      "bruno": "Bruno"
+    },
+    "target": {
+      "newWorkspace": "新規ワークスペース",
+      "workspace": "現在のワークスペース",
+      "collection": "コレクション",
+      "folder": "フォルダー",
+      "request": "リクエスト"
+    },
+    "import": {
+      "collectionOrCurl": "コレクション / cURL をインポート",
+      "title": "コレクション / cURL をインポート",
+      "description": "コレクションファイル、URL、または cURL コマンドを選び、インポート先を指定します。",
+      "contentLabel": "cURL コマンド",
+      "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
+      "namePrefixLabel": "名前の接頭辞",
+      "namePrefixPlaceholder": "例: staging-",
+      "scopeLabel": "インポート先",
+      "detectedFormat": "検出された形式",
+      "collections_one": "{{count}} 件のコレクション",
+      "collections_other": "{{count}} 件のコレクション",
+      "requests_one": "{{count}} 件のリクエスト",
+      "requests_other": "{{count}} 件のリクエスト",
+      "skippedNonHttp_one": "HTTP 以外のリクエストを {{count}} 件スキップ",
+      "skippedNonHttp_other": "HTTP 以外のリクエストを {{count}} 件スキップ",
+      "warnings_one": "{{count}} 件の警告",
+      "warnings_other": "{{count}} 件の警告",
+      "preview": "プレビュー",
+      "previewing": "プレビュー中…",
+      "confirm": "インポート",
+      "importing": "インポート中…",
+      "success": "{{count}} 件のリクエストをインポートしました。",
+      "conflict": "ワークスペースが別の場所で変更されました。再読み込みしてやり直してください。"
+    },
+    "export": {
+      "title": "エクスポート",
+      "description": "選択した範囲をコレクションまたはリクエストファイルとしてエクスポートします。",
+      "formatLabel": "形式",
+      "yamlLabel": "YAML",
+      "yamlHint": "Bruno は常に YAML を使用します。",
+      "excludeEnvContainedFields": "{{var}} を含むフィールドを除外",
+      "replaceEnvVarsWithValues": "変数を現在の環境変数の値に置換",
+      "plainCredentialsWarning": "このエクスポートには平文の認証情報が含まれます。共有前に内容を確認してください。",
+      "filenameLabel": "ファイル名",
+      "filenamePlaceholder": "collection.json",
+      "confirm": "エクスポート",
+      "exporting": "エクスポート中…",
+      "success": "「{{name}}」をエクスポートしました。"
+    },
+    "codegen": {
+      "title": "コード生成",
+      "description": "現在のリクエストのコードスニペットを選択した言語で生成します。",
+      "languageLabel": "言語",
+      "copy": "スニペットをコピー",
+      "save": "ファイルに保存",
+      "noRequest": "先にリクエストを選択してください。"
+    },
+    "curl": {
+      "copy": "cURL としてコピー",
+      "import": "cURL をインポート",
+      "title": "cURL をインポート",
+      "description": "cURL コマンドを貼り付けてリクエストを作成します。",
+      "copySuccess": "cURL コマンドをコピーしました。",
+      "importSuccess": "cURL リクエストをインポートしました。"
+    },
+    "errors": {
+      "conflict": "ワークスペースが別の場所で変更されました。再読み込みしてやり直してください。",
+      "unsupportedFormat": "この形式はサポートされていません。",
+      "tooLarge": "ドキュメントが 8 MiB の上限を超えています。",
+      "parseFailed": "入力を解析できませんでした。",
+      "noExportable": "エクスポートするものがありません。",
+      "plainCredentials": "エクスポートに平文の認証情報が含まれています。"
+    }
   }
 }

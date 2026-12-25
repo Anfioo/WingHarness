@@ -407,5 +407,93 @@
       "parseFailed": "Не удалось разобрать спецификацию. Проверьте, что это корректный документ OpenAPI 3.x или Swagger 2.0.",
       "applyFailed": "Не удалось применить импорт к рабочей области."
     }
+  },
+  "transfer": {
+    "title": "Импорт / Экспорт",
+    "description": "Импортируйте коллекции и команды cURL, экспортируйте в другом формате или создавайте фрагменты кода.",
+    "source": {
+      "file": "Из файла",
+      "url": "Из URL",
+      "curl": "Из cURL"
+    },
+    "format": {
+      "kivo": "Kivo",
+      "postman": "Postman",
+      "insomnia": "Insomnia v4",
+      "openapi3": "OpenAPI 3.0",
+      "swagger2": "Swagger 2.0",
+      "bruno": "Bruno"
+    },
+    "target": {
+      "newWorkspace": "Новое рабочее пространство",
+      "workspace": "Текущее пространство",
+      "collection": "Коллекция",
+      "folder": "Папка",
+      "request": "Запрос"
+    },
+    "import": {
+      "collectionOrCurl": "Импорт коллекции / cURL",
+      "title": "Импорт коллекции / cURL",
+      "description": "Выберите файл коллекции, URL или команду cURL, затем укажите назначение.",
+      "contentLabel": "Команда cURL",
+      "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
+      "namePrefixLabel": "Префикс имени",
+      "namePrefixPlaceholder": "например staging-",
+      "scopeLabel": "Импортировать в",
+      "detectedFormat": "Определённый формат",
+      "collections_one": "{{count}} коллекция",
+      "collections_other": "{{count}} коллекций",
+      "requests_one": "{{count}} запрос",
+      "requests_other": "{{count}} запросов",
+      "skippedNonHttp_one": "Пропущен не-HTTP запрос: {{count}}",
+      "skippedNonHttp_other": "Пропущено не-HTTP запросов: {{count}}",
+      "warnings_one": "{{count}} предупреждение",
+      "warnings_other": "{{count}} предупреждений",
+      "preview": "Предпросмотр",
+      "previewing": "Подготовка…",
+      "confirm": "Импортировать",
+      "importing": "Импорт…",
+      "success": "Импортировано запросов: {{count}}.",
+      "conflict": "Рабочее пространство изменилось в другом месте. Перезагрузите и повторите."
+    },
+    "export": {
+      "title": "Экспорт",
+      "description": "Экспортируйте выбранную область в файл коллекции или запроса.",
+      "formatLabel": "Формат",
+      "yamlLabel": "YAML",
+      "yamlHint": "Bruno всегда использует YAML.",
+      "excludeEnvContainedFields": "Исключить поля с {{var}}",
+      "replaceEnvVarsWithValues": "Заменить переменные значениями активного окружения",
+      "plainCredentialsWarning": "Экспорт содержит учётные данные в открытом виде. Проверьте файл перед отправкой.",
+      "filenameLabel": "Имя файла",
+      "filenamePlaceholder": "collection.json",
+      "confirm": "Экспортировать",
+      "exporting": "Экспорт…",
+      "success": "Экспортировано «{{name}}»."
+    },
+    "codegen": {
+      "title": "Генерация кода",
+      "description": "Создайте фрагмент кода для текущего запроса на выбранном языке.",
+      "languageLabel": "Язык",
+      "copy": "Копировать фрагмент",
+      "save": "Сохранить в файл",
+      "noRequest": "Сначала выберите запрос."
+    },
+    "curl": {
+      "copy": "Копировать как cURL",
+      "import": "Импорт cURL",
+      "title": "Импорт cURL",
+      "description": "Вставьте команду cURL, чтобы создать запрос.",
+      "copySuccess": "Команда cURL скопирована.",
+      "importSuccess": "Запрос cURL импортирован."
+    },
+    "errors": {
+      "conflict": "Рабочее пространство изменилось в другом месте. Перезагрузите и повторите.",
+      "unsupportedFormat": "Этот формат не поддерживается.",
+      "tooLarge": "Документ превышает ограничение 8 МиБ.",
+      "parseFailed": "Не удалось разобрать ввод.",
+      "noExportable": "Нечего экспортировать.",
+      "plainCredentials": "Экспорт содержит учётные данные в открытом виде."
+    }
   }
 }
