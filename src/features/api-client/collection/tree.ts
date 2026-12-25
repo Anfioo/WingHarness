@@ -51,13 +51,3 @@ export function collectNodeIds(entries: TreeEntry[]): string[] {
   }
   return ids;
 }
-
-/** Find the collection/folder id that directly contains `requestId`. */
-export function findParentNodeId(collections: CollectionNode[], requestId: string): string | null {
-  for (const node of collections) {
-    if (node.requests.some((request) => request.id === requestId)) return node.id;
-    const found = findParentNodeId(node.children, requestId);
-    if (found) return found;
-  }
-  return null;
-}
