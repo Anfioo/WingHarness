@@ -2,6 +2,8 @@
 //! wrapper over the engine modules ([`crate::workspace`], [`crate::send`],
 //! [`crate::cancel`]); payloads are the shared [`crate::models`] types.
 
+pub mod kivo;
+
 use std::time::Duration;
 
 use crate::error::{AppError, AppResult};
@@ -139,8 +141,7 @@ pub async fn api_import_apply(
     id: String,
     import_result: ImportResult,
     options: ImportOptions,
+    expected_revision: Option<u64>,
 ) -> AppResult<ImportApplied> {
-    // The command surface has no expected-revision argument for imports; the
-    // engine's optional guard is left open, matching the frontend contract.
-    workspace::apply_import(&id, import_result, options, None)
+    workspace::apply_import(&id, import_result, options, expected_revision)
 }

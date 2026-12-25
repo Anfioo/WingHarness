@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-export-build"
+description = "Enables the api_export_build command without any pre-configured scope."
+commands.allow = ["api_export_build"]
+
+[[permission]]
+identifier = "deny-api-export-build"
+description = "Denies the api_export_build command without any pre-configured scope."
+commands.deny = ["api_export_build"]

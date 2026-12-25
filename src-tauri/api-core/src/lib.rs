@@ -1,6 +1,7 @@
 pub mod cancel;
 pub mod commands;
 pub mod error;
+pub mod kivo;
 pub mod models;
 pub mod paths;
 pub mod send;
