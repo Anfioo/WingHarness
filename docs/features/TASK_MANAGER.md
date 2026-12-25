@@ -35,7 +35,7 @@ what came across and what did not.
 | Path                                                                   | Responsibility                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/pages/task-manager/index.tsx`                                     | Page shell inside `AppShell`                                                                                                                                                                                                                                                                                                                                                                     |
-| `src/pages/task-manager/task-manager-app.tsx`                          | Tab strip (with the service badge, refresh and settings), all six tab panels                                                                                                                                                                                                                                                                                                                     |
+| `src/pages/task-manager/task-manager-app.tsx`                          | Tab strip (with the file-lock button, service badge, refresh and settings), drop overlay, dialog and all six tab panels                                                                                                                                                                                                                                                                          |
 | `src/pages/task-manager/tabs/processes.tsx`                            | Process tab: the vitals band, toolbar, table, inline detail panel, confirmation dialogs                                                                                                                                                                                                                                                                                                          |
 | `src/pages/task-manager/tabs/performance.tsx`                          | Performance tab: the device list, one detail view per device, the 60-sample window                                                                                                                                                                                                                                                                                                               |
 | `src/pages/task-manager/tabs/services.tsx`                             | Services tab: polling lifecycle, search / filter / sort state, toolbar actions, toasts                                                                                                                                                                                                                                                                                                           |
@@ -45,12 +45,12 @@ what came across and what did not.
 | `src/components/task-manager/`                                         | Table, toolbar, row, detail body and actions, right-hand detail panel, vitals band, hardware overview, splitter, context menu, service table and menu, the performance device list and per-device views, service badge, startup and connection tables/toolbars/menus, the history chart and process table, the settings partition's controls, including `settings-pinned-ports.tsx`, `format.ts` |
 | `src/hooks/use-task-manager.ts`                                        | One shared store: channel, settings, service status, actions                                                                                                                                                                                                                                                                                                                                     |
 | `src/hooks/use-task-manager-{startup,connections,history,settings}.ts` | Per-tab polling and state; `settings` belongs to the Settings window                                                                                                                                                                                                                                                                                                                             |
-| `src/commands/services/task-manager/`                                  | Typed wrappers over the twenty-nine `argus_*` commands and their DTOs                                                                                                                                                                                                                                                                                                                            |
+| `src/commands/services/task-manager/`                                  | Typed wrappers over the thirty-one `argus_*` commands and their DTOs                                                                                                                                                                                                                                                                                                                            |
 | `src/lib/task-manager/`                                                | Pure logic: `process-search`, `process-sections`, `process-identity`, `process-history`, `performance-target`, `service-rows`, `startup-rows`, `connection-rows`, `pinned-ports`, `history-range`, `history-format`, `history-metrics`, `chart-history`, `chart-scale`, `chart-metrics`, `chart-memory`, `chart-colors`, `engine-grid`, `settings-event`                                         |
 | `src/windows/settings/task-manager-section.tsx`                        | The task manager partition of the Settings window                                                                                                                                                                                                                                                                                                                                                |
 | `src/windows/tray-menu/task-manager-row.tsx`                           | The tray popup's background-monitoring row                                                                                                                                                                                                                                                                                                                                                       |
 | `src-tauri/src/commands/argus.rs`                                      | The thin command surface                                                                                                                                                                                                                                                                                                                                                                         |
-| `src-tauri/src/argus/`                                                 | `sampler.rs` (sampling thread), `service.rs` (status, install and connection routing), `store.rs` (settings), `mod.rs` (`ArgusState`)                                                                                                                                                                                                                                                            |
+| `src-tauri/src/argus/`                                                 | `sampler.rs` (sampling thread), `service.rs` (status, install and connection routing), `handle_scan.rs` (unprivileged handle helper), `util.rs`, `store.rs` (settings), `mod.rs` (`ArgusState`)                                                                                                                                                                                                     |
 
 There is no `standalonePaths` entry and no window record for the page itself:
 everything is one route in the main window. The sidebar group `taskManager` is
@@ -471,13 +471,13 @@ listening on `\\.\pipe\WingHarness.Privileged.v1`
 (`.Dev.v1` for development). The host and the service speak a versioned JSON
 protocol whose operation set is fixed by an enum: `Ping`, `NetworkSnapshot`,
 `DiskSnapshot`, `Terminate`, `Priority`, `Efficiency`, `ControlService`,
-`ServiceStartType` and `CloseConnection`. Unknown operations or fields are
+`ServiceStartType`, `CloseConnection` and `FindHandles`. Unknown operations or fields are
 rejected, a `Terminate` must carry a positive PID and creation time, a service
 operation must name a non-empty service of at most 256 bytes, and a
 `CloseConnection` must carry two non-zero ports and two IPv4 addresses — the
 System process, Idle and the service itself are never valid targets. The
-operation set is protocol version 4; a Ping is always sent in the version-1
-envelope so an older service can report its version, and a version-3 (or older)
+operation set is protocol version 5; a Ping is always sent in the version-1
+envelope so an older service can report its version, and a version-4 (or older)
 service is reported as outdated rather than as denying the new operations.
 
 What the service provides:
@@ -491,10 +491,13 @@ What the service provides:
 - Resetting an established IPv4 TCP connection on behalf of an unelevated
   caller. Connection enumeration itself stays local; the service only performs
   the reset when the local `SetTcpEntry` is denied.
+- Read-only file-handle scans in a job-contained helper for the "Who is using
+  this file" dialog, so protected processes can be inspected when the service
+  is installed.
 
 What it deliberately does **not** provide: a kernel driver (PawnIO), sensors or
 fan control, a Task Manager replacement, privilege-elevation helpers for other
-programs, handle or file-lock queries, or UDP/IPv6 connection resets. It creates
+programs, or UDP/IPv6 connection resets. It creates
 no window and starts no webview.
 
 ### Install, update and uninstall
@@ -552,6 +555,8 @@ no window and starts no webview.
 | `argus_history_usage`             | —                                                                      | `HistoryUsage`                                         |
 | `argus_history_clear`             | —                                                                      | —                                                      |
 | `argus_set_background_monitoring` | `{ enabled }`                                                          | `ArgusSettings`                                        |
+| `argus_find_lockers`              | `{ paths }`                                                            | `LockReport`                                           |
+| `argus_pick_path`                 | `{ folder }`                                                           | Selected path, or `null`                               |
 
 A command is only callable once it is named in all four lists: `all_commands!`
 in `src/invoke.rs`, `COMMANDS` in `build.rs`, `capabilities/default.json`, and
@@ -616,6 +621,34 @@ save. The directory is `argus_core::paths::CONFIG_DIR`, set once in
 
 No rules or automation store is part of this port.
 
+## File-lock lookup
+
+Dropping one or more files or folders anywhere on the task manager page opens
+**Who is using this file**; the toolbar button with the same name opens the
+dialog so paths can also be picked with a native file or folder picker. A
+full-window drop hint appears while files are dragged over the page.
+
+`argus_find_lockers` combines two read-only Windows queries:
+
+- **Restart Manager** (`RmStartSession` / `RmRegisterResources` / `RmGetList`)
+  finds processes with open files or loaded DLLs without elevation. A folder is
+  walked up to 20,000 files; if a session fails because a protected process
+  holds one file, the file set is split in half and retried so one bad file
+  does not hide the others.
+- **Handle scan** enumerates the system handle table and matches file identities
+  and directory prefixes, including directory handles and hard links. It runs
+  in a disposable, job-contained helper process (`--wingharness-handle-scan`
+  for the host, `FindHandles` through the privileged service) because querying
+  a foreign handle can block inside a filesystem. A watchdog bounds the scan to
+  15 seconds and resumes after its last cursor if a handle stalls.
+
+Both sources report PID plus process creation time, so a reused PID never
+merges two different processes. Results show the process icon, name, service
+name, process kind tag, handle count and handle path, with actions to reveal the
+process in the table or end it and recheck. The dialog reports unchecked files,
+truncation, inaccessible processes, skipped handles and timeouts, and suggests
+enabling the privileged service when the scan is not elevated.
+
 ## Limits and platform notes
 
 - **Windows only.** Both crates are `cfg(windows)`; there is no macOS or Linux
@@ -648,6 +681,10 @@ No rules or automation store is part of this port.
 - **History is short by design.** One frame per 5 seconds, seven days kept, so a
   week of history stays a few megabytes. The sampler also has to be running:
   gaps appear whenever background monitoring was off.
+- **File-lock queries are local-only.** Restart Manager and the handle scan
+  inspect local fixed disks; UNC paths, junctions and device paths are refused
+  by the handle scan. Protected processes may still be invisible without the
+  privileged service.
 - **Connection reset is narrow.** Only established IPv4 TCP connections can be
   reset, and only locally or through the privileged service. UDP and IPv6
   connections can be inspected but not reset.

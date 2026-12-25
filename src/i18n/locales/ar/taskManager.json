@@ -16,7 +16,8 @@
     "priority": "الأولوية",
     "efficiencyOn": "تشغيل وضع الكفاءة",
     "efficiencyOff": "إيقاف وضع الكفاءة",
-    "resume": "استئناف"
+    "resume": "استئناف",
+    "fileLock": "من يستخدم هذا الملف"
   },
   "snapshot": {
     "refreshing": "جارٍ التحديث…"

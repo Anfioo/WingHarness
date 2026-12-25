@@ -16,7 +16,8 @@
     "priority": "優先度",
     "efficiencyOn": "効率モードをオンにする",
     "efficiencyOff": "効率モードをオフにする",
-    "resume": "再開"
+    "resume": "再開",
+    "fileLock": "このファイルを使っているプロセス"
   },
   "snapshot": {
     "refreshing": "更新中…"

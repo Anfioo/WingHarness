@@ -1,0 +1,38 @@
+{
+  "title": "Chi sta usando questo file",
+  "intro": "Quando eliminare o spostare segnala che il file è in uso, trova qui i processi che lo trattengono oppure trascina i file nella gestione attività.",
+  "dropZone": "Trascina file o cartelle nella pagina, oppure",
+  "pickFile": "Scegli file",
+  "pickFolder": "Scegli cartella",
+  "recheck": "Ricontrolla",
+  "checking": "Verifica in corso…",
+  "error": {
+    "notFound": "File o cartella non trovati.",
+    "failed": "Verifica non riuscita: {{error}}"
+  },
+  "none": "Nessun processo accessibile sta usando questi file.",
+  "found": "Trovati {{count}} processi che usano questi file o cartelle.",
+  "kind": {
+    "service": "Servizio",
+    "explorer": "Esplora file",
+    "console": "Console",
+    "critical": "Critico di sistema"
+  },
+  "service": "Servizio {{name}}",
+  "handleCount": "{{count}} handle",
+  "showProcess": "Mostra nell'elenco processi",
+  "end": "Termina",
+  "checked": "Restart Manager ha verificato {{count}} file. {{handles}}",
+  "handles": {
+    "service": "Il servizio con privilegi ha verificato {{count}} handle di file, incluse le cartelle.",
+    "local": "Verificati {{count}} handle di file localmente, incluse le cartelle.",
+    "unfinished": "La query sugli handle non è terminata."
+  },
+  "incomplete": "Risultato incompleto: {{denied}} processi inaccessibili, {{skipped}} handle non leggibili, {{timeouts}} timeout. {{limit}}",
+  "limitReached": "Limite di query raggiunto.",
+  "serviceHint": "Abilita il servizio con privilegi nelle impostazioni per controllare più processi di sistema.",
+  "unchecked": "Restart Manager non ha potuto verificare altri {{count}} file, forse per permessi o modifiche ai file.",
+  "truncated": "La cartella contiene troppi file; ne sono stati verificati solo i primi {{count}}.",
+  "footerHint": "La query sugli handle rileva i blocchi attuali delle cartelle; i processi protetti potrebbero restare inaccessibili.",
+  "drop": "Rilascia per trovare i processi che usano questi file"
+}

@@ -6,11 +6,11 @@
 //! process actions run locally first, with the service consulted only when the
 //! host's own rights fall short.
 
-use argus_core::actions::{self, ActionError, Priority, TreeKillReport};
-use argus_core::collector::Snapshot;
+use argus_core::actions::{self, ActionError, Priority, TreeKillReport};use argus_core::collector::Snapshot;
 use base64::Engine as _;
 use argus_core::connections;
 use argus_core::details::{self, ProcessDetails};
+use argus_core::filelock::{self, LockReport};
 use argus_core::history;
 use argus_core::models::{
     ArgusSettings, Connection, HistoryMoment, HistoryPoint, HistoryUsage, StartupItem,
@@ -459,6 +459,52 @@ pub fn argus_services_console() -> Result<(), ArgusError> {
         .spawn()
         .map(|_| ())
         .map_err(|error| ArgusError::internal(format!("Could not open Services: {error}")))
+}
+
+/// Finds the processes holding the given files or folders using Restart
+/// Manager, supplemented by an on-demand handle scan in a disposable helper.
+#[tauri::command(async)]
+pub fn argus_find_lockers(paths: Vec<String>) -> Result<LockReport, ArgusError> {
+    if paths.is_empty() {
+        return Err(ArgusError::invalid_input("No file or folder was provided."));
+    }
+    let missing = paths.iter().any(|p| !std::path::Path::new(p).exists());
+    if missing {
+        return Err(ArgusError::new(
+            ArgusErrorCode::NotFound,
+            "The file or folder no longer exists.",
+        ));
+    }
+    let base = filelock::find_lockers(&paths);
+    let handles = match argus_service::route(Operation::FindHandles {
+        paths: paths.clone(),
+    }) {
+        Routed::Replied(Reply::Handles(report)) => report,
+        _ => crate::argus::handle_scan::scan_local(paths),
+    };
+    LockReport::combine(base, handles).map_err(|error| match error.code {
+        ArgusErrorCode::NotFound => error,
+        _ => ArgusError {
+            code: ArgusErrorCode::Internal,
+            message: "The file lock query failed.".into(),
+            detail: Some(error.message),
+        },
+    })
+}
+
+/// Native file or folder picker for the file-lock dialog.
+#[tauri::command]
+pub fn argus_pick_path(app: tauri::AppHandle, folder: bool) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog = app.dialog().file();
+    let picked = if folder {
+        dialog.blocking_pick_folder()
+    } else {
+        dialog.blocking_pick_file()
+    };
+    picked
+        .and_then(|p| p.into_path().ok())
+        .map(|p| p.to_string_lossy().into_owned())
 }
 
 /// Runs an operation with the host's own rights first. When the host is denied

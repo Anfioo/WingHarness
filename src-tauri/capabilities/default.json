@@ -145,6 +145,8 @@
     "allow-archive-tasks-clear",
     "allow-archive-tasks-snapshot",
     "allow-archive-tool-status",
+    "allow-argus-find-lockers",
+    "allow-argus-pick-path",
     "allow-argus-connections-close",
     "allow-argus-connections-list",
     "allow-argus-history-clear",

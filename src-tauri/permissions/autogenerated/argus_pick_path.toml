@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-argus-pick-path"
+description = "Enables the argus_pick_path command without any pre-configured scope."
+commands.allow = ["argus_pick_path"]
+
+[[permission]]
+identifier = "deny-argus-pick-path"
+description = "Denies the argus_pick_path command without any pre-configured scope."
+commands.deny = ["argus_pick_path"]

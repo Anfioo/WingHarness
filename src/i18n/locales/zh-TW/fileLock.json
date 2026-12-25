@@ -1,0 +1,38 @@
+{
+  "title": "誰在佔用檔案",
+  "intro": "刪除或移動檔案時提示「檔案正在使用」，可在此尋找佔用該檔案的處理程序，也可將檔案直接拖曳到工作管理員。",
+  "dropZone": "將檔案或資料夾拖曳到頁面，或",
+  "pickFile": "選擇檔案",
+  "pickFolder": "選擇資料夾",
+  "recheck": "重新檢查",
+  "checking": "正在檢查…",
+  "error": {
+    "notFound": "找不到該檔案或資料夾。",
+    "failed": "檢查失敗：{{error}}"
+  },
+  "none": "本次查詢未發現可存取的佔用處理程序。",
+  "found": "找到 {{count}} 個處理程序正在使用這些檔案或資料夾。",
+  "kind": {
+    "service": "服務",
+    "explorer": "檔案總管",
+    "console": "主控台",
+    "critical": "系統關鍵"
+  },
+  "service": "服務 {{name}}",
+  "handleCount": "{{count}} 個控制代碼",
+  "showProcess": "在處理程序清單中檢視",
+  "end": "結束",
+  "checked": "Restart Manager 檢查了 {{count}} 個檔案。{{handles}}",
+  "handles": {
+    "service": "特權服務已檢查 {{count}} 個檔案控制代碼，包括目錄控制代碼。",
+    "local": "本機已檢查 {{count}} 個檔案控制代碼，包括目錄控制代碼。",
+    "unfinished": "控制代碼查詢未完成。"
+  },
+  "incomplete": "結果不完整：{{denied}} 個處理程序無法存取，{{skipped}} 個控制代碼無法讀取，{{timeouts}} 次查詢逾時。{{limit}}",
+  "limitReached": "已達到查詢限制。",
+  "serviceHint": "可在設定中啟用特權服務，以檢查更多系統處理程序。",
+  "unchecked": "另有 {{count}} 個檔案 Restart Manager 未能檢查，可能與權限或檔案狀態變化有關。",
+  "truncated": "資料夾中的檔案過多，僅檢查了前 {{count}} 個。",
+  "footerHint": "控制代碼查詢可發現目前目錄佔用；受保護處理程序仍可能無法檢查。",
+  "drop": "放開滑鼠以尋找佔用這些檔案的處理程序"
+}

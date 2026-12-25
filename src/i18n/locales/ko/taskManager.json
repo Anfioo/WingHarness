@@ -16,7 +16,8 @@
     "priority": "우선 순위",
     "efficiencyOn": "효율 모드 켜기",
     "efficiencyOff": "효율 모드 끄기",
-    "resume": "다시 시작"
+    "resume": "다시 시작",
+    "fileLock": "이 파일을 사용 중인 프로세스"
   },
   "snapshot": {
     "refreshing": "새로고침 중…"

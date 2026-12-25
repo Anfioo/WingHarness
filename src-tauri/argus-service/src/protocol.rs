@@ -8,8 +8,8 @@ use argus_core::connections;
 use argus_core::services::{ServiceAction, ServiceCatalog, StartType};
 use serde::{Deserialize, Serialize};
 
-pub const MAX_FRAME: usize = 16 * 1024;
-pub const MAX_REPLY: usize = 1024 * 1024;
+pub(crate) const MAX_FRAME: usize = 16 * 1024;
+pub(crate) const MAX_REPLY: usize = 1024 * 1024;
 
 pub(crate) struct Context {
     network: crate::network::NetworkMonitor,
@@ -78,6 +78,9 @@ pub enum Operation {
         remote_address: String,
         remote_port: u16,
     },
+    /// Runs a read-only file-handle scan in the service's elevated helper.
+    /// Added in protocol version 5.
+    FindHandles { paths: Vec<String> },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -102,6 +105,7 @@ pub enum Reply {
     /// The service's disk query failed: why, in fixed words and codes.
     DiskFailed(argus_core::disk_process::DiskFailure),
     Priority(Priority),
+    Handles(argus_core::handles::HandleReport),
     Error(ActionError),
 }
 
@@ -143,6 +147,11 @@ impl Operation {
             }
             Self::ControlService { name, .. } | Self::ServiceStartType { name, .. } => {
                 if name.trim().is_empty() || name.len() > 256 {
+                    return Err(ActionError::Refused);
+                }
+            }
+            Self::FindHandles { paths } => {
+                if argus_core::handles::validate_paths(paths).is_err() {
                     return Err(ActionError::Refused);
                 }
             }
@@ -203,6 +212,7 @@ pub fn execute(operation: Operation, context: &Context, client_pid: u32) -> Repl
             remote_address,
             remote_port,
         } => connections::close_tcp(&local_address, local_port, &remote_address, remote_port),
+        Operation::FindHandles { paths } => return Reply::Handles(crate::handles::scan_local(paths)),
     };
     result.map_or_else(Reply::Error, |_| Reply::Done)
 }
@@ -374,8 +384,19 @@ mod tests {
     }
 
     #[test]
-    fn the_protocol_version_covers_connection_close() {
-        assert_eq!(crate::PROTOCOL, 4);
+    fn the_protocol_version_covers_handle_scans() {
+        assert_eq!(crate::PROTOCOL, 5);
+        let operation: Operation =
+            serde_json::from_str(r#"{"op":"findHandles","paths":["C:\\a.txt"]}"#).unwrap();
+        assert!(matches!(operation, Operation::FindHandles { .. }));
+        assert!(serde_json::from_str::<Operation>(r#"{"op":"findHandles","paths":[]}"#)
+            .unwrap()
+            .validate()
+            .is_err());
+        assert!(serde_json::from_str::<Operation>(r#"{"op":"findHandles","paths":["C:\\a.txt","D:\\b"]}"#)
+            .unwrap()
+            .validate()
+            .is_ok());
         let operation: Operation = serde_json::from_str(
             r#"{"op":"closeConnection","localAddress":"127.0.0.1","localPort":5000,"remoteAddress":"1.2.3.4","remotePort":443}"#,
         )

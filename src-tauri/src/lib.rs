@@ -3,7 +3,7 @@
 // the shared `commands/mod.rs` list.
 #[path = "commands/agent_sync/mod.rs"]
 mod agent_sync;
-mod argus;
+pub mod argus;
 pub mod autostart;
 pub mod browser;
 pub mod ccs;

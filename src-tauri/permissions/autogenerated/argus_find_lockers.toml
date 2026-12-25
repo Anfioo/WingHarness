@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-argus-find-lockers"
+description = "Enables the argus_find_lockers command without any pre-configured scope."
+commands.allow = ["argus_find_lockers"]
+
+[[permission]]
+identifier = "deny-argus-find-lockers"
+description = "Denies the argus_find_lockers command without any pre-configured scope."
+commands.deny = ["argus_find_lockers"]

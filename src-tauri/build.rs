@@ -99,6 +99,8 @@ const COMMANDS: &[&str] = &[
     "archive_tasks_clear",
     "archive_tasks_snapshot",
     "archive_tool_status",
+    "argus_find_lockers",
+    "argus_pick_path",
     "argus_connections_close",
     "argus_connections_list",
     "argus_history_clear",

@@ -4,6 +4,8 @@
 //! the commands share plus the sampler thread, the service bridge and the
 //! settings file.
 
+pub mod handle_scan;
+pub mod util;
 pub mod sampler;
 pub mod service;
 pub mod store;

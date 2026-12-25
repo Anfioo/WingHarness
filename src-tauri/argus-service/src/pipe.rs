@@ -185,7 +185,10 @@ pub(crate) fn request_with_timeout(
     // for as long as an old service runs.
     let probe = !matches!(
         operation,
-        Operation::Ping | Operation::NetworkSnapshot | Operation::DiskSnapshot {}
+        Operation::Ping
+            | Operation::NetworkSnapshot
+            | Operation::DiskSnapshot {}
+            | Operation::FindHandles { .. }
     );
     match exchange(name, &process, expected_pid, operation, timeout) {
         // A service of another protocol closes the pipe without a reply, and

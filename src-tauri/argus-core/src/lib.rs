@@ -18,6 +18,8 @@ pub mod details;
 pub mod diagnostics;
 pub mod disk_process;
 pub mod error;
+pub mod filelock;
+pub mod handles;
 pub mod gpu_process;
 pub mod hardware;
 pub mod history;
