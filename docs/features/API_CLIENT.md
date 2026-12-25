@@ -108,7 +108,8 @@ single **request**, in the same six formats, and writes it with
 `api_export_write_file` (8 MiB cap, written then read back to verify).
 
 - **YAML**: Bruno always emits YAML (`.yml`); the other formats emit JSON by
-  default, and OpenAPI 3 / Swagger 2 can opt into YAML (`.yaml`).
+  default, and any format can opt into YAML (`.yaml`) — the exported file can be
+  re-imported into this app in either form.
 - **Redaction**: `excludeEnvContainedFields` clears fields containing
   `{{var}}`; `replaceEnvVarsWithValues` substitutes the active environment's
   variables. Both map onto the copied Kivo `ExportEnvOptions`.

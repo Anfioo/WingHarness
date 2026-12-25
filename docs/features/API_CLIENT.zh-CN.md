@@ -99,7 +99,7 @@ OpenAPI 3、Swagger 2 与 Bruno** 六种格式。非 HTTP 的 `requestMode` 请�
 `api_export_write_file` 写盘（8 MiB 上限，写入后回读校验）。
 
 - **YAML**：Bruno 固定输出 YAML（`.yml`）；其他格式默认输出 JSON，
-  OpenAPI 3 / Swagger 2 可选择 YAML（`.yaml`）。
+  也可选择 YAML（`.yaml`）——两种形式都能重新导入本仓。
 - **脱敏**：`excludeEnvContainedFields` 清空含 `{{var}}` 的字段；
   `replaceEnvVarsWithValues` 用当前活动环境的变量替换模板。两者对应直拷 Kivo
   模块的 `ExportEnvOptions`。
