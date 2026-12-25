@@ -1,13 +1,14 @@
 //! Tauri command surface for Kivo import / export.
 //!
-//! A0 freezes the signatures and returns `not implemented` stubs; B1 wires
-//! them to `crate::kivo::parse_import_content` / `build_export_document` and the
-//! export file writer.
+//! Thin async wrappers over the pure conversions in [`crate::kivo::bridge`]
+//! and the 8 MiB-guarded export file writer.
 
 use crate::error::{AppError, AppResult};
+use crate::kivo::{build_export_document, parse_import_content};
 use crate::models::{
     ExportBuildResult, ExportOptions, ExportSource, ImportParseResult, KivoImportTarget, TextFile,
 };
+use crate::workspace;
 
 /// Maximum size of an export document written to disk (8 MiB).
 const MAX_TEXT_BYTES: u64 = 8 * 1024 * 1024;
@@ -18,8 +19,7 @@ pub async fn api_import_parse(
     content: String,
     target: KivoImportTarget,
 ) -> AppResult<ImportParseResult> {
-    let _ = (content, target);
-    Err(AppError::other("not implemented"))
+    parse_import_content(&content, &target)
 }
 
 /// Build an export document from the selected workspace scope.
@@ -29,8 +29,8 @@ pub async fn api_export_build(
     source: ExportSource,
     options: ExportOptions,
 ) -> AppResult<ExportBuildResult> {
-    let _ = (id, source, options);
-    Err(AppError::other("not implemented"))
+    let tree = workspace::load(&id)?;
+    build_export_document(&tree, &source, &options)
 }
 
 /// Write an export document to disk and read it back to verify the bytes.
@@ -42,6 +42,10 @@ pub async fn api_export_write_file(path: String, content: String) -> AppResult<T
             "the document is {bytes} bytes; the limit is {MAX_TEXT_BYTES} bytes (8 MiB)"
         )));
     }
-    let _ = path;
-    Err(AppError::other("not implemented"))
+    tokio::fs::write(&path, &content).await?;
+    let text = tokio::fs::read_to_string(&path).await?;
+    Ok(TextFile {
+        bytes: text.len() as u64,
+        text,
+    })
 }
