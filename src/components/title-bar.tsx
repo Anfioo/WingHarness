@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 
 interface TitleBarProps {
   title?: string;
+  /** Small mark drawn before the title, e.g. a project icon. */
+  titleIcon?: ReactNode;
   showMinimize?: boolean;
   showMaximize?: boolean;
   showPin?: boolean;
@@ -25,6 +27,7 @@ interface TitleBarProps {
 
 export function TitleBar({
   title,
+  titleIcon,
   showMinimize = true,
   showMaximize = true,
   showPin = false,
@@ -121,8 +124,11 @@ export function TitleBar({
         className="flex min-w-0 grow items-center gap-2 pl-2"
       >
         {title && (
-          <span title={title} className="text-foreground truncate text-sm font-medium">
-            {title}
+          <span className="flex min-w-0 items-center gap-1.5">
+            {titleIcon}
+            <span title={title} className="text-foreground truncate text-sm font-medium">
+              {title}
+            </span>
           </span>
         )}
         {leftActions}

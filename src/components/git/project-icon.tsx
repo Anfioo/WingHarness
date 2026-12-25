@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FolderGit2 } from "lucide-react";
 import type { ProjectIcon } from "@/lib/git-core/types";
 import { avatarHue } from "@/features/git/utils";
@@ -54,6 +54,8 @@ interface ProjectIconMarkProps {
   icon?: ProjectIcon | null;
   /** Folder is gone: show the muted placeholder instead of a monogram. */
   missing?: boolean;
+  /** Glyph inside the missing-folder placeholder; defaults to a folder icon. */
+  missingContent?: ReactNode;
   className?: string;
   iconClassName?: string;
   textClassName?: string;
@@ -64,6 +66,7 @@ export function ProjectIconMark({
   name,
   icon,
   missing = false,
+  missingContent,
   className,
   iconClassName,
   textClassName = "text-[11px]",
@@ -97,7 +100,7 @@ export function ProjectIconMark({
           className
         )}
       >
-        <FolderGit2 className={cn("size-4", iconClassName)} />
+        {missingContent ?? <FolderGit2 className={cn("size-4", iconClassName)} />}
       </span>
     );
   }

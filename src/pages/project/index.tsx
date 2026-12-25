@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ProjectIconMark } from "@/components/git/project-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +32,8 @@ import {
   type ProjectEntry,
 } from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useProjectIcons } from "@/hooks/use-project-icons";
+import type { ProjectIcon } from "@/lib/git-core";
 import {
   openProjectWindow,
   openProjectWindowLabels,
@@ -123,6 +126,8 @@ export default function ProjectPage() {
   }, [loadRecents, refreshOpenLabels]);
 
   const recentList = recents ?? EMPTY_RECENTS;
+  const iconPaths = useMemo(() => recentList.map((project) => project.path), [recentList]);
+  const icons = useProjectIcons(iconPaths);
 
   // A recent whose folder has since been deleted cannot be opened.
   useEffect(() => {
@@ -423,6 +428,7 @@ export default function ProjectPage() {
                     <RecentRow
                       key={project.path}
                       project={project}
+                      icon={icons.get(project.path)}
                       openedAt={relativeTime(project.openedAt, language)}
                       isOpen={openLabels.has(projectWindowLabel(project.path))}
                       isMissing={missing.has(project.path)}
@@ -462,6 +468,7 @@ interface RecentRowLabels {
 
 function RecentRow({
   project,
+  icon,
   openedAt,
   isOpen,
   isMissing,
@@ -471,6 +478,7 @@ function RecentRow({
   onRemove,
 }: {
   project: ProjectEntry;
+  icon?: ProjectIcon;
   openedAt: string;
   isOpen: boolean;
   isMissing: boolean;
@@ -487,14 +495,13 @@ function RecentRow({
         disabled={isMissing}
         className="focus-visible:outline-foreground flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-not-allowed"
       >
-        <span
-          className={cn(
-            "flex size-8 shrink-0 items-center justify-center rounded-md",
-            isMissing ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"
-          )}
-        >
-          <FolderGit2 className="size-4" />
-        </span>
+        <ProjectIconMark
+          name={project.name || project.path}
+          icon={icon}
+          missing={isMissing}
+          className="size-8"
+          textClassName="text-xs"
+        />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="text-foreground group-hover:text-accent-foreground group-focus-within:text-accent-foreground truncate text-sm font-medium">

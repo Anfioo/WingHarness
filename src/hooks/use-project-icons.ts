@@ -2,8 +2,8 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { repoDetectIcons } from "@/commands";
 import type { ProjectIcon } from "@/lib/git-core/types";
 
-// Detection runs once per repository per app session. Both the picker and the
-// repository window ask for the same paths, so requests are deduplicated here.
+// Detection runs once per directory per app session. The Git, project and SVN
+// pages all ask for the same paths, so requests are deduplicated here.
 const cache = new Map<string, ProjectIcon | null>();
 const pending = new Set<string>();
 const listeners = new Set<() => void>();
@@ -22,7 +22,7 @@ function emit(): void {
 }
 
 /**
- * Automatically detected icons for the given repository paths. A path with no
+ * Automatically detected icons for the given directory paths. A path with no
  * icon (or whose detection has not answered yet) is absent from the map.
  */
 export function useProjectIcons(paths: readonly string[]): Map<string, ProjectIcon> {

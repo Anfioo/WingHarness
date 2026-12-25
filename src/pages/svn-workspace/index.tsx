@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ProjectIconMark } from "@/components/git/project-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +41,8 @@ import {
   validateCheckoutDraft,
 } from "@/features/svn-workspace/checkout/validation";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useProjectIcons } from "@/hooks/use-project-icons";
+import type { ProjectIcon } from "@/lib/git-core";
 import type { RecentWorkspace } from "@/lib/svn-core";
 import {
   openSvnWorkspaceWindow,
@@ -97,6 +100,8 @@ export default function SvnWorkspacePage() {
   const recentsRequest = useRef(0);
   const [missing, setMissing] = useState<Set<string>>(new Set());
   const [openLabels, setOpenLabels] = useState<Set<string>>(new Set());
+  const iconPaths = useMemo(() => recents.map((workspace) => workspace.path), [recents]);
+  const icons = useProjectIcons(iconPaths);
 
   const [pathInput, setPathInput] = useState("");
   const pathInputRef = useRef<HTMLInputElement>(null);
@@ -656,6 +661,7 @@ export default function SvnWorkspacePage() {
                     <RecentRow
                       key={workspace.path}
                       workspace={workspace}
+                      icon={icons.get(workspace.path)}
                       openedAt={relativeTime(workspace.openedAt, language)}
                       isOpen={openLabels.has(svnWorkspaceWindowLabel(workspace.path))}
                       isMissing={missing.has(workspace.path)}
@@ -697,6 +703,7 @@ interface RecentRowLabels {
 
 function RecentRow({
   workspace,
+  icon,
   openedAt,
   isOpen,
   isMissing,
@@ -706,6 +713,7 @@ function RecentRow({
   onRemove,
 }: {
   workspace: RecentWorkspace;
+  icon?: ProjectIcon;
   openedAt: string;
   isOpen: boolean;
   isMissing: boolean;
@@ -727,14 +735,14 @@ function RecentRow({
         disabled={isMissing}
         className="focus-visible:outline-foreground flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-not-allowed"
       >
-        <span
-          className={cn(
-            "flex size-8 shrink-0 items-center justify-center rounded-md",
-            isMissing ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"
-          )}
-        >
-          <FolderSync className="size-4" />
-        </span>
+        <ProjectIconMark
+          name={baseName(workspace.path)}
+          icon={icon}
+          missing={isMissing}
+          missingContent={<FolderSync className="size-4" />}
+          className="size-8"
+          textClassName="text-xs"
+        />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span

@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { ArrowLeft, FolderGit2 } from "lucide-react";
+import { ProjectIconMark } from "@/components/git/project-icon";
 import { TitleBar } from "@/components/title-bar";
 import { WindowFrame } from "@/components/window-frame";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useProjectIcons } from "@/hooks/use-project-icons";
 import { projectTitle, showProjectHome } from "@/lib/project-windows";
 import { useRouter } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -23,12 +25,25 @@ export default function ProjectWindow() {
   const { t } = useAppTranslation();
   const { search } = useRouter();
   const root = useMemo(() => projectFromUrl(search), [search]);
+  const iconPaths = useMemo(() => (root ? [root] : []), [root]);
+  const icons = useProjectIcons(iconPaths);
+  const title = root ? projectTitle(root) : t("projectWindow.title");
 
   return (
     <WindowFrame
       titleBar={
         <TitleBar
-          title={root ? projectTitle(root) : t("projectWindow.title")}
+          title={title}
+          titleIcon={
+            root ? (
+              <ProjectIconMark
+                name={title}
+                icon={icons.get(root)}
+                className="size-4"
+                textClassName="text-[8px]"
+              />
+            ) : undefined
+          }
           showPin
           showMaximize
           closeOnEscape={!root}

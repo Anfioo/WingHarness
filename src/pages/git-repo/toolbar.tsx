@@ -43,7 +43,7 @@ import { Hint, Kbd } from "@/features/git/diff/diff-ui";
 import { useUndo } from "@/features/git/history/undoStore";
 import { applyProfileToRepo, useIdentity } from "@/features/git/identity";
 import { RemoteActions } from "@/features/git/remote";
-import { useProjectIcons } from "@/features/git/project-icons";
+import { useProjectIcons } from "@/hooks/use-project-icons";
 import { abortMergeFlow } from "@/features/git/repository/merge";
 import { activateTab, goToRepoHome } from "@/features/git/repository/tabs";
 import { useRepo } from "@/features/git/repository-store";

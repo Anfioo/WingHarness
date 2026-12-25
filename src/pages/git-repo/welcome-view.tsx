@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useRepo } from "@/features/git/repository-store";
-import { useProjectIcons } from "@/features/git/project-icons";
+import { useProjectIcons } from "@/hooks/use-project-icons";
 import { activateTab } from "@/features/git/repository/tabs";
 import { basename, shortenHome, timeAgo } from "@/features/git/utils";
 import {

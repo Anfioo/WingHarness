@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ProjectIconMark } from "@/components/git/project-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +33,7 @@ import { openWorkspaceTarget } from "@/commands";
 import { useSvnWorkspace } from "@/features/svn-workspace/use-workspace";
 import { hasChanges, useSvnWorkspaceStore, type SvnTabId } from "@/features/svn-workspace/store";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useProjectIcons } from "@/hooks/use-project-icons";
 import type { OpenTarget } from "@/lib/svn-core";
 import { showSvnHome } from "@/lib/svn-windows";
 import { cn } from "@/lib/utils";
@@ -148,6 +150,7 @@ export function WorkspaceView({ path }: { path: string }) {
   const activeTab = useSvnWorkspaceStore((state) => state.activeTab);
   const setActiveTab = useSvnWorkspaceStore((state) => state.setActiveTab);
   const clearWorkspace = useSvnWorkspaceStore((state) => state.clearWorkspace);
+  const icons = useProjectIcons(workspacePath ? [workspacePath] : []);
 
   const { loadWorkspace, refreshStatus, refreshStatusIfStale } = useSvnWorkspace();
 
@@ -201,6 +204,12 @@ export function WorkspaceView({ path }: { path: string }) {
         >
           <ArrowLeft className="size-4" />
         </Button>
+        <ProjectIconMark
+          name={baseName(workspacePath)}
+          icon={icons.get(workspacePath)}
+          className="size-4"
+          textClassName="text-[8px]"
+        />
         <span className="truncate text-sm font-medium">{baseName(workspacePath)}</span>
         {svnInfo ? (
           <Badge variant="secondary" className="shrink-0 px-1.5 text-[10px]">

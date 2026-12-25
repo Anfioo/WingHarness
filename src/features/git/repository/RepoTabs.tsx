@@ -34,7 +34,7 @@ import {
   type RepoGroupDropPosition,
 } from "@/lib/git-core";
 import { pathsExist } from "@/commands";
-import { useProjectIcons } from "@/features/git/project-icons";
+import { useProjectIcons } from "@/hooks/use-project-icons";
 import { useRepo } from "@/features/git/repository-store";
 import { useGitSettings } from "@/features/git/settings";
 import { isMac, modKey } from "@/features/git/utils";
