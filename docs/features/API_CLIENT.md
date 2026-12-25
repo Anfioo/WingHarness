@@ -1,10 +1,11 @@
 # API Client
 
-The **API 客户端** (API client) page is a Postman-like REST client: import an
-OpenAPI 3.x or Swagger 2.0 document — or start from an empty workspace — then
-browse the request tree, edit a request and send it. It sits in the sidebar
-under **工作台**, and like the repository pages it is a picker plus one window
-per workspace.
+The **API 客户端** (API client) page is a Postman-like REST client: import a
+collection in six formats, a cURL command or an OpenAPI 3.x / Swagger 2.0
+document — or start from an empty workspace — then browse the request tree,
+edit a request, send it, export it again, or generate code in twelve languages.
+It sits in the sidebar under **工作台**, and like the repository pages it is a
+picker plus one window per workspace.
 
 The split is deliberate: parsing, variable resolution and UI state are
 TypeScript ([`src/lib/api-core`](../../src/lib/api-core)), while the files and the
@@ -28,6 +29,11 @@ and the response viewer on the right (status, duration, size, headers, body,
 raw JSON). The tree layout is per-workspace UI state and is kept in
 `localStorage` under `api-client-layout:<id>` — not in the data directory.
 
+The collection tree's context menu offers **Import**, **Export**, **Generate
+Code** and **Copy as cURL**; the request editor's toolbar offers **Import cURL**,
+**Copy as cURL**, **Generate Code** and **Export**. The picker's import dialog
+also has an "Import collection / cURL" entry.
+
 ## Sending a request
 
 ```
@@ -47,17 +53,27 @@ field still contains an unresolved `{{variable}}`. That check is the reason a
 half-filled environment produces an inline error instead of a 404 from the
 server.
 
-## Importing a specification
+## Importing collections, cURL and specifications
+
+The all-format import dialog accepts a local file, a URL or a pasted cURL
+command, previews the parsed document, lets you choose a target scope
+(`newWorkspace`, `workspace`, `collection`, `folder` or `request`), a name prefix
+and a base URL, then applies the import with the workspace's current revision.
+OpenAPI 3.x and Swagger 2.0 from the picker's original import dialog keep using
+`parseOpenApiDocument` (decision A9); the all-format dialog also routes those two
+formats through it so there is only one user-visible parser for them.
 
 ```
 file or URL → api_read_text_file | api_fetch_spec_url     (8 MiB cap, 30 s timeout)
-  → parseOpenApiDocument(text)                            src/lib/api-core/openapi.ts
-  → preview: folders, requests, warnings
-  → api_import_apply(id, result, { namePrefix, baseUrl })
+  → parseOpenApiDocument(text) for OpenAPI 3 / Swagger 2  src/lib/api-core/openapi.ts
+  → otherwise api_import_parse(content, target)           src-tauri/api-core/src/kivo/bridge.rs
+  → cURL text → parseCurlCommand + fromCurlRequest        src/lib/api-core/kivo/adapter.ts
+  → preview: detected format, collections, requests, warnings, skipped non-HTTP
+  → api_import_apply(id, result, { namePrefix, baseUrl }, expectedRevision)
   → create or update the workspace, then open its window
 ```
 
-What the parser does:
+`parseOpenApiDocument` handles:
 
 | Input | Result |
 | --- | --- |
@@ -77,12 +93,45 @@ URLs default to `{{baseUrl}}/path` with path parameters rewritten to
 `{{param}}`, so one environment switch re-points every imported request. When the
 `useBaseUrlVariable` option is off the spec's own server URL is baked in instead.
 
+The Kivo bridge detects **Kivo, Postman, Insomnia v4, OpenAPI 3, Swagger 2 and
+Bruno** in both JSON and YAML. Requests with a non-HTTP `requestMode` (gRPC,
+WebSocket, Socket.IO, SSE, GraphQL) are counted in `skippedNonHttp` and listed
+in `warnings`; the HTTP engine is not extended to those protocols. `cURL` is
+parsed in the frontend by `parseCurlCommand` (`-X`, `-H`, `-d` / `--data*`,
+`--url`, query splitting, body-type inference) and converted into a
+`RequestDef` by `fromCurlRequest`.
+
+## Exporting collections and requests
+
+The export dialog builds a document for **workspace**, **collection** or a
+single **request**, in the same six formats, and writes it with
+`api_export_write_file` (8 MiB cap, written then read back to verify).
+
+- **YAML**: Bruno always emits YAML (`.yml`); the other formats emit JSON by
+  default, and OpenAPI 3 / Swagger 2 can opt into YAML (`.yaml`).
+- **Redaction**: `excludeEnvContainedFields` clears fields containing
+  `{{var}}`; `replaceEnvVarsWithValues` substitutes the active environment's
+  variables. Both map onto the copied Kivo `ExportEnvOptions`.
+- **Plain-text credentials**: the engine checks auth secrets for non-template
+  values and sets `warningPlainCredentials`. The dialog shows a warning and
+  disables saving until the user explicitly confirms; no credential values are
+  written to logs.
+
+## Code generation and cURL copy
+
+`generateCodeSnippet` produces snippets in twelve languages — shell, JavaScript,
+Node.js, Python, PowerShell, Go, Java, C#, PHP, Ruby, Swift and C — from the
+current request plus the active environment. `shell` is `buildCurlCommand`'s
+cURL output. **Copy as cURL** is disabled when there is no request in the editor;
+the collection tree can also copy any saved request as cURL.
+
 ## Commands
 
 | Area | Commands |
 | --- | --- |
 | Workspaces | `api_workspaces_list`, `api_workspace_create`, `api_workspace_rename`, `api_workspace_delete`, `api_workspace_load`, `api_workspace_save` |
-| Import | `api_read_text_file`, `api_fetch_spec_url`, `api_import_apply` |
+| Import | `api_read_text_file`, `api_fetch_spec_url`, `api_import_parse`, `api_import_apply` |
+| Export | `api_export_build`, `api_export_write_file` |
 | Send | `api_send_request`, `api_cancel_request` |
 | Misc | `api_app_version` |
 
@@ -108,9 +157,11 @@ names, no trailing dot or space). Both files are written through a
 `*.json.<nanos>.json.tmp` + rename, so a crash cannot leave a half-written
 workspace.
 
-The spec cap is **8 MiB** (`MAX_TEXT_BYTES` in `api-core/src/commands.rs`),
-enforced both on a local file (by metadata) and on a URL (by `Content-Length`
-and by the bytes actually read). The fetch gives up after 30 s.
+Every import and export document is capped at **8 MiB** (`MAX_TEXT_BYTES` in
+`api-core/src/commands.rs` and `api-core/src/kivo/bridge.rs`), enforced on a
+local file (by metadata), on a URL (by `Content-Length` and the bytes actually
+read), on parsed import content and on export writes. The fetch gives up after
+30 s.
 
 ## Transport rules
 
@@ -140,9 +191,10 @@ reads it on a blocking thread so a large upload cannot stall the async runtime.
   to the first environment.
 - **No streaming UI.** A response is rendered when it finishes, not as it
   arrives.
-- **Save is manual** and one window wins; `api_import_apply` does not pass an
-  expected revision, so an import can bump the revision under an open window,
-  which then fails to save until it is reloaded.
+- **Save is manual** and one window wins; an import into an existing workspace
+  passes the current revision, so a conflict is reported instead of silently
+  overwriting a newer save. The picker's new-workspace import creates its own
+  workspace and therefore does not use optimistic locking.
 - Display encoding and wire encoding can differ: the URL bar uses
   `encodeURIComponent` (space becomes `%20`) while `reqwest` encodes a form space
   as `+`.
@@ -156,8 +208,10 @@ reads it on a blocking thread so a large upload cannot stall the async runtime.
 3. Set `api_core::store::CONFIG_DIR` in setup.
 4. Copy `src/lib/api-core`, `src/features/api-client`,
    `src/pages/api-client` and `src/lib/api-windows.ts`.
-5. `yaml` is required at runtime for YAML specifications; nothing else is
-   imported dynamically.
+5. `yaml` is required at runtime for YAML documents and `serde_yaml` for the
+   Rust importer/exporter; nothing else is imported dynamically.
+6. Keep the MIT attribution headers and `src-tauri/api-core/UPSTREAM.md` when
+   redistributing the four files copied from Kivo.
 
 ## Troubleshooting
 
@@ -170,7 +224,9 @@ reads it on a blocking thread so a large upload cannot stall the async runtime.
 | The request fails instantly with a certificate error | Self-signed or untrusted TLS; there is no bypass |
 | The body shows a binary notice | The response has no text `Content-Type` |
 | `sizeBytes` sits at 32 MiB with a truncation badge | The body cap was hit |
-| "the document is N bytes; the limit is 8 MiB" | The specification is too large |
+| "the document is N bytes; the limit is 8 MiB" | The import or export exceeds the 8 MiB cap |
 | "the api client data directory has not been initialised" | `CONFIG_DIR` was never set during setup |
 | The import preview is empty | No supported operations, or every `$ref` was external — the warnings explain which |
+| An import skipped non-HTTP requests | Only HTTP requests are supported; `skippedNonHttp` and the preview warnings name each one |
+| Export warns about plain-text credentials | Auth contains a literal secret; enable redaction or confirm before exporting |
 | Cancel does nothing | The send already finished, or the request id does not match |

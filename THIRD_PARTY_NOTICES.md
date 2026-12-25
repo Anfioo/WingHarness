@@ -104,6 +104,29 @@ project were not ported.
 The Claude chat page and `src-tauri/src/commands/claude_history.rs` are a
 behaviour port of jetbrains-cc-gui; one generic helper (`cn.ts`) was copied.
 
+### Kivo
+
+- Project: [Kivo](https://github.com/TrisH0x2A/Kivo)
+- Version: 0.4.1 (commit `10a6e48`, 2026-10-09)
+- License: MIT
+- License text: [licenses/Kivo-LICENSE.txt](./licenses/Kivo-LICENSE.txt)
+
+```
+Kivo
+Copyright (c) 2026 TrisH0x2A
+Licensed under the MIT License.
+Portions of src-tauri/api-core/src/kivo and src/lib/api-core/kivo are adapted from Kivo.
+```
+
+`src-tauri/api-core/src/kivo/{models,import,export}.rs` and
+`src/lib/api-core/kivo/http-ui.js` are direct copies with MIT attribution headers
+and only minimal module-path rewrites. First-party bridge, adapter, command and
+UI layers connect them to this app's workspace model, adding target selection,
+optimistic locking, optional redaction and plain-text credential warnings.
+GraphQL, gRPC, WebSocket, Socket.IO and SSE request modes, scripts, load testing,
+OAuth, cookies and encrypted credential storage were not carried over. See
+`src-tauri/api-core/UPSTREAM.md` for the porting record.
+
 ### MangoDisk
 
 - Project: [MangoDisk](https://github.com/harry0703/MangoDisk)

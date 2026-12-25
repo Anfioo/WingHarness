@@ -69,6 +69,7 @@ WingHarness 源自作者自己的私有工作流应用
 | [OneMail](https://github.com/zhihui-hu/one-mail) | AGPL-3.0-only | `one-mail-core`、`one-mail` 页面 | 0.1.0，提交 `181ccb6`；引擎按本仓的存储与命令层重写，界面用本仓组件重建，邮件 HTML 预处理器与 HTML 转文本直接移植；`one-mail-core/UPSTREAM.md` |
 | [mise_gui](https://github.com/likaia/mise_gui) | MIT | `src-tauri/mise-core`、`mise` 页面（`src/pages/mise`） | 1.0.8，提交 `db111d7`；Dart 服务层重写为 Rust，Flutter 界面重写为 React，无相同文件；`mise-core/UPSTREAM.md` |
 | [devdeck](https://github.com/n0t4u404/tauri-plugin-devdeck) | MIT | `src-tauri/vendor/tauri-plugin-devdeck` | 1.0.0，crate 及其仓库被撤下后于 2026-12-01 从 registry 缓存原样内置；仅用于开发调试；`vendor/tauri-plugin-devdeck/UPSTREAM.md` |
+| [Kivo](https://github.com/TrisH0x2A/Kivo) | MIT | `src-tauri/api-core/src/kivo`、`src/lib/api-core/kivo` | 0.4.1，提交 `10a6e48`（2026-10-09）；4 个文件带 MIT 声明头直拷，仅改模块导入路径；`api-core/UPSTREAM.md`、`licenses/Kivo-LICENSE.txt` |
 
 **这一组的说明**
 
@@ -82,7 +83,7 @@ WingHarness 源自作者自己的私有工作流应用
 - 每个整块搬过来的 crate 或子系统都保留一份目录级 `UPSTREAM.md`：`git-core`、
   `svn-core`、`systools-core`、`md-editor-core`、`frp-core`、`server-core`、
   `agent-sync-core`、`db-core`、`argus-core`、`argus-service`、
-  `space-preview-core`、`moin-core`、`one-mail-core` 与 `mise-core`。
+  `space-preview-core`、`moin-core`、`one-mail-core`、`mise-core` 与 `api-core`（针对其 `kivo/` 子目录）。
   预览的两半各有一份——Rust crate 与前端查看器。各上游的许可证文本放在 `licenses/`；GPL 上游
   指向本项目的 `LICENSE`。
 - **Argus** 是 AGPL-3.0-or-later，与本项目同属一个许可证家族，因此移植的两个
@@ -144,3 +145,4 @@ WingHarness 源自作者自己的私有工作流应用
 | 2026-12-01 | devdeck 1.0.0（MIT）在该 crate 从 crates.io 消失且仓库被删除后，原样内置为 `src-tauri/vendor/tauri-plugin-devdeck`；发布构建改为按路径解析，不再失败。它仅用于开发调试。新增 `vendor/tauri-plugin-devdeck/UPSTREAM.md` 与 `licenses/devdeck-LICENSE.txt`。                                                                                                                                                                                                                                                                                                                                                  |
 | 2026-12-02 | 任务管理器去重：移除启动项标签与 `argus_startup_*` 命令，系统工具的启动项成为唯一口。更新 `argus-core/UPSTREAM.md`、`docs/features/TASK_MANAGER.md` / `.zh-CN.md` 与备份恢复清单。                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 2026-12-03 | 任务管理器启动项恢复：启动项标签、`argus_startup_*` 命令与备份恢复清单条目重新加入，改为移除系统工具的启动项管理。更新 `argus-core/UPSTREAM.md`、`docs/features/TASK_MANAGER.md` / `.zh-CN.md` 与 `docs/features/SYSTOOLS.md` / `.zh-CN.md`。                                                                                                                                                                                                                                                                                                                                                               |
+| 2026-12-26 | Kivo 0.4.1（`10a6e48`，MIT）登记为**已移植**：`models.rs`、`import.rs`、`export.rs` 与 `http-ui.js` 带 MIT 声明头直拷进 `src-tauri/api-core/src/kivo` 与 `src/lib/api-core/kivo`，由第一方桥接层与 Tauri 命令层接入 API 客户端的导入、导出、cURL 与 12 语言代码生成。新增 `api-core/UPSTREAM.md`、`licenses/Kivo-LICENSE.txt`、`THIRD_PARTY_NOTICES.md` 与成对功能文档 `docs/features/API_CLIENT.md` / `.zh-CN.md`。 |

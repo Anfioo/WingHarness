@@ -152,7 +152,7 @@ pnpm dlx shadcn@latest add button
 | 文档                                                                           | 内容                                                                                                                    |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | [AI_CONFIG.zh-CN.md](./docs/features/AI_CONFIG.zh-CN.md)                       | AI 配置同步：以 git 仓库管理 skill、MCP 服务器与 agent，含扫描、密钥检查、两段提交、安装与拉取                          |
-| [API_CLIENT.zh-CN.md](./docs/features/API_CLIENT.zh-CN.md)                     | 类 Postman 的 REST 客户端，由 OpenAPI 或 Swagger 文档驱动                                                               |
+| [API_CLIENT.zh-CN.md](./docs/features/API_CLIENT.zh-CN.md)                     | 类 Postman 的 REST 客户端，支持六格式导入导出、cURL 与 12 语言代码生成                                                   |
 | [ARCHIVE.zh-CN.md](./docs/features/ARCHIVE.zh-CN.md)                           | 任务队列、嵌套与就地解压、六种压缩格式、资源管理器右键与打开方式集成                                                    |
 | [AUTOSTART.zh-CN.md](./docs/features/AUTOSTART.zh-CN.md)                       | 启动分区：登录注册、管理员计划任务、模块启动顺序与已知限制                                                              |
 | [BACKUP.zh-CN.md](./docs/features/BACKUP.zh-CN.md)                             | 加密 `.whz` 备份与恢复：三档、归档格式、预约恢复、路径改写、外部清单与项目数据库工作区                                  |

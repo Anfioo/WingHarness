@@ -1,9 +1,9 @@
 # API 客户端
 
-「API 客户端」页面是一个类 Postman 的 REST 客户端：导入 OpenAPI 3.x 或
-Swagger 2.0 文档——或从空工作区开始——然后浏览请求树、编辑请求并发送。它位于
-侧边栏「工作台」分组下，与仓库类页面一样，由一个选择页加每个工作区一个窗口
-组成。
+「API 客户端」页面是一个类 Postman 的 REST 客户端：以六种格式导入集合、cURL
+命令或 OpenAPI 3.x / Swagger 2.0 文档——或从空工作区开始——然后浏览请求树、
+编辑并发送请求，还可重新导出或用十二种语言生成代码。它位于侧边栏「工作台」
+分组下，与仓库类页面一样，由一个选择页加每个工作区一个窗口组成。
 
 这种拆分是有意为之：解析、变量解析与 UI 状态由 TypeScript 负责
 （[`src/lib/api-core`](../../src/lib/api-core)），文件与套接字由 Rust 负责
@@ -26,6 +26,10 @@ params / headers / body / auth 标签），右侧是响应查看器（状态、�
 响应头、正文、原始 JSON）。树的布局是每个工作区各自的 UI 状态，保存在
 `localStorage` 的 `api-client-layout:<id>` 键下——而不是数据目录里。
 
+集合树右键菜单提供「导入 / 导出 / 生成代码 / 复制为 cURL」，请求编辑器工具栏
+提供「导入 cURL / 复制为 cURL / 生成代码 / 导出」。选择页的导入弹窗还带有
+「导入集合 / cURL」入口。
+
 ## 发送请求
 
 ```
@@ -44,17 +48,25 @@ RequestPane → store.send()
 任何网络请求之前拒绝发送。正因如此，填了一半的环境得到的是一处行内错误，
 而不是服务器返回的 404。
 
-## 导入规范
+## 导入集合、cURL 与规范
+
+全格式导入弹窗接受本地文件、URL 或粘贴的 cURL 命令，先预览解析结果，再选择
+目标范围（`newWorkspace`、`workspace`、`collection`、`folder` 或 `request`）、
+名称前缀与基址，最后带上工作区当前 revision 应用导入。选择页原有导入弹窗中的
+OpenAPI 3.x / Swagger 2.0 仍走 `parseOpenApiDocument`（决策 A9）；全格式弹窗也
+将这两种格式交给它，因此用户可见路径只有这一套解析逻辑。
 
 ```
 file or URL → api_read_text_file | api_fetch_spec_url     (8 MiB cap, 30 s timeout)
-  → parseOpenApiDocument(text)                            src/lib/api-core/openapi.ts
-  → preview: folders, requests, warnings
-  → api_import_apply(id, result, { namePrefix, baseUrl })
-  → create or update the workspace, then open its window
+  → OpenAPI 3 / Swagger 2 走 parseOpenApiDocument        src/lib/api-core/openapi.ts
+  → 其余格式走 api_import_parse(content, target)         src-tauri/api-core/src/kivo/bridge.rs
+  → cURL 文本走 parseCurlCommand + fromCurlRequest       src/lib/api-core/kivo/adapter.ts
+  → 预览：检测格式、集合、请求、警告、跳过的非 HTTP 请求
+  → api_import_apply(id, result, { namePrefix, baseUrl }, expectedRevision)
+  → 创建或更新工作区，然后打开其窗口
 ```
 
-解析器的行为：
+`parseOpenApiDocument` 的行为：
 
 | 输入 | 结果 |
 | --- | --- |
@@ -74,18 +86,49 @@ URL 默认使用 `{{baseUrl}}/path`，路径参数改写为 `{{param}}`，因此
 环境即可让所有导入的请求改指新地址。关闭 `useBaseUrlVariable` 选项时，改为
 把规范自带的 server URL 写死进去。
 
+Kivo 桥接层在 JSON 与 YAML 下均可识别 **Kivo、Postman、Insomnia v4、
+OpenAPI 3、Swagger 2 与 Bruno** 六种格式。非 HTTP 的 `requestMode` 请求
+（gRPC、WebSocket、Socket.IO、SSE、GraphQL）计入 `skippedNonHttp` 并列入
+`warnings`，HTTP 引擎不会扩展这些协议。cURL 由前端 `parseCurlCommand` 解析
+（`-X`、`-H`、`-d` / `--data*`、`--url`、查询拆分、正文类型推断），再由
+`fromCurlRequest` 转成 `RequestDef`。
+
+## 导出集合与请求
+
+导出弹窗可按 **工作区 / 集合 / 单条请求** 生成上述六种格式的文件，通过
+`api_export_write_file` 写盘（8 MiB 上限，写入后回读校验）。
+
+- **YAML**：Bruno 固定输出 YAML（`.yml`）；其他格式默认输出 JSON，
+  OpenAPI 3 / Swagger 2 可选择 YAML（`.yaml`）。
+- **脱敏**：`excludeEnvContainedFields` 清空含 `{{var}}` 的字段；
+  `replaceEnvVarsWithValues` 用当前活动环境的变量替换模板。两者对应直拷 Kivo
+  模块的 `ExportEnvOptions`。
+- **明文凭据**：引擎检查认证字段是否含非模板字面量并设置
+  `warningPlainCredentials`。弹窗展示警告，用户明确确认前禁止保存；日志中
+  不记录任何凭据值。
+
+## 代码生成与 cURL 复制
+
+`generateCodeSnippet` 按当前请求与活动环境生成十二种语言的代码片段：shell、
+JavaScript、Node.js、Python、PowerShell、Go、Java、C#、PHP、Ruby、Swift 与 C。
+`shell` 结果与 `buildCurlCommand` 的 cURL 命令一致。没有请求时可禁用「复制为
+cURL」；集合树也能把任意已保存请求复制为 cURL。
+
 ## 命令
 
 | 分组 | 命令 |
 | --- | --- |
 | 工作区 | `api_workspaces_list`、`api_workspace_create`、`api_workspace_rename`、`api_workspace_delete`、`api_workspace_load`、`api_workspace_save` |
-| 导入 | `api_read_text_file`、`api_fetch_spec_url`、`api_import_apply` |
+| 导入 | `api_read_text_file`、`api_fetch_spec_url`、`api_import_parse`、`api_import_apply` |
+| 导出 | `api_export_build`、`api_export_write_file` |
 | 发送 | `api_send_request`、`api_cancel_request` |
 | 其他 | `api_app_version` |
 
 集合、请求与环境没有各自的命令：它们是 `WorkspaceTree` 的字段，由
 `api_workspace_save` 整体写入。保存是手动的，并且需要 `expectedRevision`；
 过期的 revision 会以 `conflict` 码被拒绝，而不是覆盖先保存的那个窗口。
+`api_import_apply` 同样接受 `expected_revision`：导入已有工作区时先读取当前
+revision，过期则拒绝，不会在打开窗口之下悄悄抬高 revision。
 
 错误序列化为 `{ code, message }`，`code` 取值为 `http`、`io`、`not_found`、
 `json`、`url`、`conflict`、`cancelled` 或 `other`。
@@ -102,9 +145,10 @@ URL 默认使用 `{{baseUrl}}/path`，路径参数改写为 `{{param}}`，因此
 不含 Windows 非法字符、不含保留设备名、结尾无点或空格）。两个文件都通过
 `*.json.<nanos>.json.tmp` + rename 写入，因此崩溃不会留下写了一半的工作区。
 
-规范上限为 **8 MiB**（`api-core/src/commands.rs` 中的 `MAX_TEXT_BYTES`），
-本地文件（按元数据）与 URL（按 `Content-Length` 和实际读到的字节）都会强制
-检查。抓取在 30 秒后放弃。
+所有导入与导出文档上限均为 **8 MiB**（`api-core/src/commands.rs` 与
+`api-core/src/kivo/bridge.rs` 中的 `MAX_TEXT_BYTES`），本地文件（按元数据）、
+URL（按 `Content-Length` 和实际读到的字节）、解析后的导入内容以及导出写盘都会
+强制检查。抓取在 30 秒后放弃。
 
 ## 传输规则
 
@@ -131,9 +175,9 @@ URL 默认使用 `{{baseUrl}}/path`，路径参数改写为 `{{param}}`，因此
   JSON 中——请把数据目录视为敏感数据。
 - **活动环境只存在内存中。** 重新加载窗口会回退到第一个环境。
 - **没有流式 UI。** 响应在完成时才渲染，而不是边到达边渲染。
-- **保存是手动的**，且先保存的窗口胜出；`api_import_apply` 不传期望的
-  revision，因此一次导入可能在已打开窗口之下抬高 revision，该窗口随后无法
-  保存，直到重新加载。
+- **保存是手动的**，且先保存的窗口胜出；导入已有工作区时传入当前 revision，
+  发生冲突会明确报错，而不是静默覆盖较新的保存。选择页的新建工作区导入会
+  先创建工作区，因此不使用乐观锁。
 - 显示编码与线上编码可能不同：URL 栏使用 `encodeURIComponent`（空格变为
   `%20`），而 `reqwest` 把表单中的空格编码为 `+`。
 
@@ -145,7 +189,10 @@ URL 默认使用 `{{baseUrl}}/path`，路径参数改写为 `{{param}}`，因此
 3. 在 setup 中设置 `api_core::store::CONFIG_DIR`。
 4. 拷贝 `src/lib/api-core`、`src/features/api-client`、`src/pages/api-client`
    与 `src/lib/api-windows.ts`。
-5. YAML 规范在运行时需要 `yaml`；除此之外没有其他动态导入。
+5. YAML 文档在运行时需要 `yaml`，Rust 导入导出需要 `serde_yaml`；除此之外
+   没有其他动态导入。
+6. 再分发时需保留从 Kivo 直拷的 4 个文件的 MIT 声明头与
+   `src-tauri/api-core/UPSTREAM.md`。
 
 ## 常见问题
 
@@ -158,7 +205,9 @@ URL 默认使用 `{{baseUrl}}/path`，路径参数改写为 `{{param}}`，因此
 | 请求立刻以证书错误失败 | 自签名或不受信任的 TLS；没有绕过方式 |
 | 正文显示二进制提示 | 响应没有文本 `Content-Type` |
 | `sizeBytes` 停在 32 MiB 并带截断标记 | 触发了正文上限 |
-| "the document is N bytes; the limit is 8 MiB" | 规范文件过大 |
+| "the document is N bytes; the limit is 8 MiB" | 导入或导出超过 8 MiB 上限 |
 | "the api client data directory has not been initialised" | setup 时从未设置 `CONFIG_DIR` |
 | 导入预览为空 | 没有受支持的 operation，或所有 `$ref` 都是外部的——警告会说明是哪一种 |
+| 导入跳过了非 HTTP 请求 | 仅支持 HTTP；`skippedNonHttp` 与预览警告会列出具体请求 |
+| 导出提示明文凭据 | 认证字段含字面量密钥；请启用脱敏或确认后再导出 |
 | 取消没有反应 | 发送已经结束，或请求 id 不匹配 |
