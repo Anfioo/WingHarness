@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
+  Code2,
+  Download,
   FilePlus2,
   Folder,
   FolderPlus,
@@ -10,7 +12,9 @@ import {
   Plus,
   Search,
   SearchX,
+  Terminal,
   Trash2,
+  Upload,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,11 +31,19 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
-import { useApiClient } from "@/features/api-client/store";
+import { AllFormatImportDialog } from "@/features/api-client/import/all-format-dialog";
+import { findRequestInTree, useApiClient } from "@/features/api-client/store";
+import { buildCurlCommandFromRequest } from "@/lib/api-core/kivo/adapter";
 import { createEmptyRequest } from "@/lib/api-core/request-model";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog, NodeNameDialog } from "./dialogs";
-import { buildTreeEntries, collectNodeIds, entryChildren, type TreeEntry } from "./tree";
+import {
+  buildTreeEntries,
+  collectNodeIds,
+  entryChildren,
+  findParentNodeId,
+  type TreeEntry,
+} from "./tree";
 import { useExpandedNodes } from "./use-expanded";
 
 /** The in-progress name prompt: creating under `parentId`, or renaming `id`. */
@@ -43,18 +55,27 @@ type NameDialogState =
 /** The row awaiting delete confirmation, so the copy can name what is removed. */
 type DeleteTarget = { id: string; name: string; kind: "node" | "request" } | null;
 
+export interface CollectionPaneProps {
+  /** F2 export dialog hook; undefined when no coordinator has mounted it. */
+  onExport?: (collectionId: string) => void;
+  /** F2 codegen dialog hook; undefined when no coordinator has mounted it. */
+  onGenerateCode?: (requestId?: string) => void;
+}
+
 /**
  * The collection tree: the left column of the workspace. It renders the open
  * workspace's `collections` as an expandable tree of folders and requests,
  * filters it by name, and offers create/rename/delete through a row context
  * menu. All mutations go through the store; this pane only wires the UI to it.
  */
-export function CollectionPane() {
+export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps = {}) {
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.collection" });
   const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
+  const { t: tTransfer } = useTranslation("translation", { keyPrefix: "apiClient.transfer" });
 
   const tree = useApiClient((state) => state.tree);
   const selectedRequestId = useApiClient((state) => state.selectedRequestId);
+  const draft = useApiClient((state) => state.draft);
   const selectRequest = useApiClient((state) => state.selectRequest);
   const addRequest = useApiClient((state) => state.addRequest);
   const addFolder = useApiClient((state) => state.addFolder);
@@ -65,6 +86,8 @@ export function CollectionPane() {
   const [query, setQuery] = useState("");
   const [nameDialog, setNameDialog] = useState<NameDialogState>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importTargetId, setImportTargetId] = useState<string | undefined>(undefined);
 
   const collections = tree?.collections ?? null;
   const topLevelIds = useMemo(() => (collections ?? []).map((node) => node.id), [collections]);
@@ -111,6 +134,25 @@ export function CollectionPane() {
     else deleteRequest(target.id);
     setDeleteTarget(null);
     toast.success(t("toast.deleted", { name: target.name }));
+  };
+
+  const openImportDialog = (targetId?: string) => {
+    setImportTargetId(targetId);
+    setImportOpen(true);
+  };
+
+  const copyAsCurl = async (requestId: string) => {
+    const saved = tree ? findRequestInTree(tree, requestId) : null;
+    const request = draft && draft.id === requestId ? draft : saved;
+    if (!request) return;
+    const command = buildCurlCommandFromRequest(request);
+    try {
+      await navigator.clipboard.writeText(command);
+      toast.success(tTransfer("curl.copySuccess"));
+    } catch (error) {
+      console.error("Failed to copy cURL command:", error);
+      toast.error(tCommon("actions.error"));
+    }
   };
 
   const renderRow = (entry: TreeEntry, meta: FileTreeItemMeta): ReactNode => {
@@ -190,6 +232,39 @@ export function CollectionPane() {
             <Pencil className="size-3.5" />
             {tCommon("actions.rename")}
           </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onSelect={() => openImportDialog(entry.id)}>
+            <Upload className="size-3.5" />
+            {tTransfer("import.title")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            disabled={!onExport}
+            onSelect={() =>
+              onExport?.(
+                entry.kind === "node"
+                  ? entry.id
+                  : (findParentNodeId(collections ?? [], entry.id) ?? "")
+              )
+            }
+          >
+            <Download className="size-3.5" />
+            {tTransfer("export.title")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            disabled={!onGenerateCode}
+            onSelect={() => onGenerateCode?.(entry.kind === "request" ? entry.id : undefined)}
+          >
+            <Code2 className="size-3.5" />
+            {tTransfer("codegen.title")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            disabled={entry.kind !== "request" || !request}
+            onSelect={() => void copyAsCurl(entry.id)}
+          >
+            <Terminal className="size-3.5" />
+            {tTransfer("curl.copy")}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
           <ContextMenuItem
             variant="destructive"
             onSelect={() => setDeleteTarget({ id: entry.id, name: entry.name, kind: entry.kind })}
@@ -287,6 +362,15 @@ export function CollectionPane() {
         >
           <Plus className="size-3.5" />
         </Button>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          onClick={() => openImportDialog()}
+          disabled={tree === null}
+          aria-label={tTransfer("import.collectionOrCurl")}
+        >
+          <Upload className="size-3.5" />
+        </Button>
       </div>
 
       <div className="border-border shrink-0 border-b px-3 py-2">
@@ -322,6 +406,16 @@ export function CollectionPane() {
         description={deleteDescription}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
+      />
+
+      <AllFormatImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        workspaceId={tree?.id ?? null}
+        targetCollectionId={importTargetId}
+        onImported={() => {
+          void useApiClient.getState().openWorkspace(tree?.id ?? "");
+        }}
       />
     </div>
   );
