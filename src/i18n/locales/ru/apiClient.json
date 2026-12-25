@@ -435,6 +435,7 @@
       "collectionOrCurl": "Импорт коллекции / cURL",
       "title": "Импорт коллекции / cURL",
       "description": "Выберите файл коллекции, URL или команду cURL, затем укажите назначение.",
+      "curlCollection": "Импортированная коллекция cURL",
       "contentLabel": "Команда cURL",
       "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
       "namePrefixLabel": "Префикс имени",

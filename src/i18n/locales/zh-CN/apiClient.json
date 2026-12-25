@@ -435,6 +435,7 @@
       "collectionOrCurl": "导入集合 / cURL",
       "title": "导入集合 / cURL",
       "description": "选择集合文件、URL 或 cURL 命令，然后指定导入位置。",
+      "curlCollection": "导入的 cURL 集合",
       "contentLabel": "cURL 命令",
       "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
       "namePrefixLabel": "名称前缀",

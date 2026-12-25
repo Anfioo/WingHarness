@@ -435,6 +435,7 @@
       "collectionOrCurl": "استيراد مجموعة / cURL",
       "title": "استيراد مجموعة / cURL",
       "description": "اختر ملف مجموعة أو رابطًا أو أمر cURL، ثم حدّد وجهة الاستيراد.",
+      "curlCollection": "مجموعة cURL المستوردة",
       "contentLabel": "أمر cURL",
       "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
       "namePrefixLabel": "بادئة الاسم",

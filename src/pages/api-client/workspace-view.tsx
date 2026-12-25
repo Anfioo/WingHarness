@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { CollectionPane } from "@/features/api-client/collection";
 import { EnvironmentBar } from "@/features/api-client/environment/env-bar";
 import { EnvironmentDialog } from "@/features/api-client/environment/dialog";
+import { AllFormatImportDialog } from "@/features/api-client/import/all-format-dialog";
 import { RequestPane } from "@/features/api-client/request";
 import { ResponsePane } from "@/features/api-client/response";
 import { useApiClient } from "@/features/api-client/store";
@@ -25,12 +26,33 @@ export interface TransferDialogs {
 }
 
 /**
- * Optional dialog slot reserved for F1/F2. A0 leaves it unrendered so the
- * workspace behaves exactly as before until those tracks land their dialogs.
+ * Shared dialog host for the import / export / codegen flows. W1 mounts the
+ * all-format import dialog here; F2's export and codegen dialogs will follow.
  */
-export function TransferDialogHost(props: TransferDialogs) {
-  void props;
-  return null;
+export function TransferDialogHost({
+  workspaceId,
+  allFormatImportOpen,
+  onAllFormatImportOpenChange,
+}: TransferDialogs & { workspaceId: string }) {
+  const open = useApiClient((state) => state.openWorkspace);
+  const openDialog = useCallback(
+    (next: boolean) => {
+      onAllFormatImportOpenChange(next);
+      if (!next) {
+        // Import already reloaded the store; re-sync this window's revision.
+        void open(workspaceId).catch(() => undefined);
+      }
+    },
+    [onAllFormatImportOpenChange, open, workspaceId]
+  );
+  return (
+    <AllFormatImportDialog
+      open={allFormatImportOpen}
+      onOpenChange={openDialog}
+      workspaceId={workspaceId}
+      onImported={() => void open(workspaceId).catch(() => undefined)}
+    />
+  );
 }
 
 /**
@@ -59,6 +81,18 @@ export function WorkspaceView({
   const layoutId = useMemo(() => `api-client-layout:${workspaceId}`, [workspaceId]);
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: layoutId });
   const [environmentOpen, setEnvironmentOpen] = useState(false);
+  const [localTransferDialogs, setLocalTransferDialogs] = useState<TransferDialogs>({
+    allFormatImportOpen: false,
+    onAllFormatImportOpenChange: (open) =>
+      setLocalTransferDialogs((current) => ({ ...current, allFormatImportOpen: open })),
+    exportOpen: false,
+    onExportOpenChange: (open) =>
+      setLocalTransferDialogs((current) => ({ ...current, exportOpen: open })),
+    codegenOpen: false,
+    onCodegenOpenChange: (open) =>
+      setLocalTransferDialogs((current) => ({ ...current, codegenOpen: open })),
+  });
+  const activeDialogs = transferDialogs ?? localTransferDialogs;
 
   useEffect(() => {
     void open(workspaceId).catch(() => undefined);
@@ -107,7 +141,7 @@ export function WorkspaceView({
         ) : null}
       </div>
       <EnvironmentDialog open={environmentOpen} onOpenChange={setEnvironmentOpen} />
-      {transferDialogs ? <TransferDialogHost {...transferDialogs} /> : null}
+      <TransferDialogHost {...activeDialogs} workspaceId={workspaceId} />
       <div className="min-h-0 flex-1">
         <Group className="h-full" defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
           <Panel

@@ -435,6 +435,7 @@
       "collectionOrCurl": "Importa raccolta / cURL",
       "title": "Importa raccolta / cURL",
       "description": "Scegli un file di raccolta, un URL o un comando cURL e la destinazione.",
+      "curlCollection": "Raccolta cURL importata",
       "contentLabel": "Comando cURL",
       "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
       "namePrefixLabel": "Prefisso del nome",

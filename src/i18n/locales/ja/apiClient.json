@@ -435,6 +435,7 @@
       "collectionOrCurl": "コレクション / cURL をインポート",
       "title": "コレクション / cURL をインポート",
       "description": "コレクションファイル、URL、または cURL コマンドを選び、インポート先を指定します。",
+      "curlCollection": "インポートした cURL コレクション",
       "contentLabel": "cURL コマンド",
       "contentPlaceholder": "curl -X GET 'https://api.example.com/v1/items'",
       "namePrefixLabel": "名前の接頭辞",
