@@ -53,8 +53,8 @@ RequestPane → store.send()
 全格式导入弹窗接受本地文件、URL 或粘贴的 cURL 命令，先预览解析结果，再选择
 目标范围（`newWorkspace`、`workspace`、`collection`、`folder` 或 `request`）、
 名称前缀与基址，最后带上工作区当前 revision 应用导入。选择页原有导入弹窗中的
-OpenAPI 3.x / Swagger 2.0 仍走 `parseOpenApiDocument`（决策 A9）；全格式弹窗也
-将这两种格式交给它，因此用户可见路径只有这一套解析逻辑。
+OpenAPI 3.x / Swagger 2.0 仍走 `parseOpenApiDocument`（决策 A9）；全格式弹窗
+的这两种格式则走 `api_import_parse`（Kivo 桥接层）。
 
 ```
 file or URL → api_read_text_file | api_fetch_spec_url     (8 MiB cap, 30 s timeout)

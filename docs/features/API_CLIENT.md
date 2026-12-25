@@ -60,8 +60,8 @@ command, previews the parsed document, lets you choose a target scope
 (`newWorkspace`, `workspace`, `collection`, `folder` or `request`), a name prefix
 and a base URL, then applies the import with the workspace's current revision.
 OpenAPI 3.x and Swagger 2.0 from the picker's original import dialog keep using
-`parseOpenApiDocument` (decision A9); the all-format dialog also routes those two
-formats through it so there is only one user-visible parser for them.
+`parseOpenApiDocument` (decision A9); the all-format dialog routes those two
+formats through `api_import_parse` (the Kivo bridge) instead.
 
 ```
 file or URL → api_read_text_file | api_fetch_spec_url     (8 MiB cap, 30 s timeout)
