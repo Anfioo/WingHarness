@@ -179,6 +179,10 @@ export function ExportDialog({ open, onOpenChange, workspaceId, source }: Export
     setBusy(true);
     setErrorKey(null);
     try {
+      if (built.warningPlainCredentials && !warningAcknowledged) {
+        setErrorKey("apiClient.transfer.errors.plainCredentials");
+        return;
+      }
       const target = await savePath({
         defaultPath: filename.trim(),
         filters: [{ name: t(`apiClient.transfer.format.${format}`), extensions: [extension] }],
