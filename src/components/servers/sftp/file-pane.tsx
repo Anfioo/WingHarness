@@ -82,8 +82,8 @@ export type FilePaneProps = {
   onRename: (entry: SftpEntry, name: string) => Promise<void>;
   onDelete: (entries: SftpEntry[]) => void;
   onOpenEntry: (entry: SftpEntry) => void;
-  /** Remote-only: open a text file directly in the editor. */
-  onEditEntry?: (entry: SftpEntry) => void;
+  /** Remote-only: open the selected text files directly in the editor. */
+  onEditEntry?: (entries: SftpEntry[]) => void;
   onUpload: (entries: SftpEntry[]) => void;
   onDownload: (entries: SftpEntry[]) => void;
   onDropTransfer: (payload: DragPayload, targetDir: string) => void;
@@ -271,11 +271,12 @@ export function FilePane({
     return [menuTarget];
   }, [menuTarget, pane.selection, selectedEntries]);
 
-  const canEditEntry = (entry: SftpEntry | undefined): entry is SftpEntry =>
-    entry !== undefined && entry.kind === "file" && isTextFile(entry.name);
-  const canEditSelection =
-    !!onEditEntry && selectedEntries.length === 1 && canEditEntry(selectedEntries[0]);
-  const canEditMenu = !!onEditEntry && menuEntries.length === 1 && canEditEntry(menuEntries[0]);
+  const canEditEntry = (entry: SftpEntry): boolean =>
+    entry.kind === "file" && isTextFile(entry.name);
+  const canEditEntries = (entries: SftpEntry[]) =>
+    !!onEditEntry && entries.length > 0 && entries.every(canEditEntry);
+  const canEditSelection = canEditEntries(selectedEntries);
+  const canEditMenu = canEditEntries(menuEntries);
 
   useEffect(() => {
     if (dragSource === null) setDropTarget(null);
@@ -715,10 +716,7 @@ export function FilePane({
             {onEditEntry && (
               <DropdownMenuItem
                 disabled={!canEditSelection}
-                onSelect={() => {
-                  const entry = selectedEntries[0];
-                  if (canEditEntry(entry)) onEditEntry(entry);
-                }}
+                onSelect={() => onEditEntry(selectedEntries)}
               >
                 {t("servers.sftp.edit", { defaultValue: "Edit" })}
               </DropdownMenuItem>
@@ -816,13 +814,7 @@ export function FilePane({
               {t("servers.action.open")}
             </ContextMenuItem>
             {onEditEntry && (
-              <ContextMenuItem
-                disabled={!canEditMenu}
-                onSelect={() => {
-                  const entry = menuTarget ?? menuEntries[0];
-                  if (canEditEntry(entry)) onEditEntry(entry);
-                }}
-              >
+              <ContextMenuItem disabled={!canEditMenu} onSelect={() => onEditEntry(menuEntries)}>
                 {t("servers.sftp.edit", { defaultValue: "Edit" })}
               </ContextMenuItem>
             )}

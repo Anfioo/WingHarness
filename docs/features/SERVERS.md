@@ -97,12 +97,16 @@ them. Downloaded names are sanitised for Windows.
 
 Double-clicking a text file opens it in the remote file dialog; **Edit** in the
 file's context menu (or the dialog's own **Edit** button) opens the editor
-directly. **Save** calls `server_sftp_write_text`
-with the `modifiedAt` and `size` the file was read with. When the remote file no
-longer matches (it changed, disappeared, or a new target appeared), nothing is
-written and the save fails with `conflict-external-change`; the dialog offers
-**Reload** to read the current content again. Only UTF-8 files up to 2 MiB can
-be edited (`read_text` / `write_text` reject anything else).
+directly. Selecting several text files and choosing **Edit** opens them as tabs
+at the top of the dialog. The editor is codelet's standalone CodeMirror editor —
+the same view the Notes and Project pages use — with the editor theme,
+typography and line-number preferences; the dialog has no sidebar or search.
+**Save** calls `server_sftp_write_text` with the `modifiedAt` and `size` the
+file was read with. When the remote file no longer matches (it changed,
+disappeared, or a new target appeared), nothing is written and the save fails
+with `conflict-external-change`; the dialog offers **Reload** to read the
+current content again. Only UTF-8 files up to 2 MiB can be edited (`read_text` /
+`write_text` reject anything else).
 
 ## Metrics
 

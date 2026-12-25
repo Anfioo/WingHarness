@@ -87,28 +87,24 @@ type ConflictRequest = {
 
 type DeleteRequest = { side: Side; entries: SftpEntry[]; path: string };
 
-type PreviewState = {
-  open: boolean;
+type PreviewFile = {
   path: string;
   content: string | null;
   modifiedAt: number | null;
   size: number | null;
   loading: boolean;
   error: string | null;
-  /** Open the remote text dialog straight into edit mode. */
+  /** Open this tab straight into edit mode once its text arrives. */
   editOnOpen: boolean;
 };
 
-const CLOSED_PREVIEW: PreviewState = {
-  open: false,
-  path: "",
-  content: null,
-  modifiedAt: null,
-  size: null,
-  loading: false,
-  error: null,
-  editOnOpen: false,
+type PreviewState = {
+  open: boolean;
+  files: PreviewFile[];
+  activePath: string | null;
 };
+
+const CLOSED_PREVIEW: PreviewState = { open: false, files: [], activePath: null };
 
 export function SftpTab({ profileId, active = true }: SftpTabProps) {
   const { t } = useAppTranslation();
@@ -573,9 +569,12 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
     [describeError]
   );
 
-  const openRemoteEntry = useCallback(
-    async (entry: SftpEntry, editOnOpen = false) => {
-      if (!isTextFile(entry.name)) {
+  const openRemoteEntries = useCallback(
+    async (entries: SftpEntry[], editOnOpen = false) => {
+      const textEntries = entries.filter(
+        (entry) => entry.kind === "file" && isTextFile(entry.name)
+      );
+      if (textEntries.length === 0) {
         toast.info(
           t("servers.sftp.previewUnsupported", {
             defaultValue: "This file type cannot be previewed here.",
@@ -586,8 +585,7 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
 
       const token = previewTokenRef.current + 1;
       previewTokenRef.current = token;
-      setPreview({
-        open: true,
+      const files: PreviewFile[] = textEntries.map((entry) => ({
         path: entry.path,
         content: null,
         modifiedAt: null,
@@ -595,58 +593,95 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
         loading: true,
         error: null,
         editOnOpen,
-      });
-      try {
-        const file = await serverSftpReadText(profileId, entry.path);
-        if (previewTokenRef.current !== token) return;
-        setPreview((previous) => ({
-          ...previous,
-          content: file.content,
-          modifiedAt: file.modifiedAt,
-          size: file.size,
-          loading: false,
-        }));
-      } catch (error) {
-        if (previewTokenRef.current !== token) return;
-        setPreview((previous) => ({ ...previous, loading: false, error: describeError(error) }));
+      }));
+      setPreview({ open: true, files, activePath: files[0].path });
+
+      for (const entry of textEntries) {
+        try {
+          const file = await serverSftpReadText(profileId, entry.path);
+          if (previewTokenRef.current !== token) return;
+          setPreview((previous) => ({
+            ...previous,
+            files: previous.files.map((item) =>
+              item.path === entry.path
+                ? {
+                    ...item,
+                    content: file.content,
+                    modifiedAt: file.modifiedAt,
+                    size: file.size,
+                    loading: false,
+                  }
+                : item
+            ),
+          }));
+        } catch (error) {
+          if (previewTokenRef.current !== token) return;
+          setPreview((previous) => ({
+            ...previous,
+            files: previous.files.map((item) =>
+              item.path === entry.path
+                ? { ...item, loading: false, error: describeError(error) }
+                : item
+            ),
+          }));
+        }
       }
     },
     [describeError, profileId, t]
   );
 
-  const reloadPreview = useCallback(async () => {
-    const target = preview.path;
-    if (!target) return;
-    const token = previewTokenRef.current + 1;
-    previewTokenRef.current = token;
-    const file = await serverSftpReadText(profileId, target);
-    if (previewTokenRef.current !== token) return;
-    setPreview((previous) => ({
-      ...previous,
-      content: file.content,
-      modifiedAt: file.modifiedAt,
-      size: file.size,
-      error: null,
-      loading: false,
-    }));
-  }, [preview.path, profileId]);
+  const openRemoteEntry = useCallback(
+    (entry: SftpEntry, editOnOpen = false) => {
+      void openRemoteEntries([entry], editOnOpen);
+    },
+    [openRemoteEntries]
+  );
 
-  const savePreview = useCallback(
-    async (content: string) => {
-      const target = preview.path;
-      if (!target) return;
-      await serverSftpWriteText(profileId, target, content, preview.modifiedAt, preview.size);
-      const file = await serverSftpReadText(profileId, target);
+  const reloadPreview = useCallback(
+    async (path: string) => {
+      const file = await serverSftpReadText(profileId, path);
       setPreview((previous) => ({
         ...previous,
-        content: file.content,
-        modifiedAt: file.modifiedAt,
-        size: file.size,
-        error: null,
+        files: previous.files.map((item) =>
+          item.path === path
+            ? {
+                ...item,
+                content: file.content,
+                modifiedAt: file.modifiedAt,
+                size: file.size,
+                error: null,
+                loading: false,
+              }
+            : item
+        ),
+      }));
+    },
+    [profileId]
+  );
+
+  const savePreview = useCallback(
+    async (path: string, content: string) => {
+      const target = preview.files.find((file) => file.path === path);
+      if (!target) return;
+      await serverSftpWriteText(profileId, path, content, target.modifiedAt, target.size);
+      const file = await serverSftpReadText(profileId, path);
+      setPreview((previous) => ({
+        ...previous,
+        files: previous.files.map((item) =>
+          item.path === path
+            ? {
+                ...item,
+                content: file.content,
+                modifiedAt: file.modifiedAt,
+                size: file.size,
+                error: null,
+              }
+            : item
+        ),
       }));
       reloadRemotePane();
     },
-    [preview.modifiedAt, preview.path, preview.size, profileId, reloadRemotePane]
+    [preview.files, profileId, reloadRemotePane]
   );
 
   const createLocalFolder = useCallback(
@@ -742,10 +777,35 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
     }
   }, [deleteRequest, deleting, describeError, profileId, reloadLocalPane, reloadRemotePane]);
 
+  const selectPreviewFile = useCallback((path: string) => {
+    setPreview((previous) =>
+      previous.files.some((file) => file.path === path)
+        ? { ...previous, activePath: path }
+        : previous
+    );
+  }, []);
+
+  const closePreviewFile = useCallback((path: string) => {
+    setPreview((previous) => {
+      const index = previous.files.findIndex((file) => file.path === path);
+      if (index === -1) return previous;
+      const files = previous.files.filter((file) => file.path !== path);
+      if (files.length === 0) {
+        previewTokenRef.current += 1;
+        return CLOSED_PREVIEW;
+      }
+      const activePath =
+        previous.activePath === path
+          ? (files[Math.min(index, files.length - 1)] ?? files[0]).path
+          : previous.activePath;
+      return { ...previous, files, activePath };
+    });
+  }, []);
+
   const closePreview = useCallback((open: boolean) => {
     if (open) return;
     previewTokenRef.current += 1;
-    setPreview((previous) => ({ ...previous, open: false }));
+    setPreview(CLOSED_PREVIEW);
   }, []);
 
   return (
@@ -790,8 +850,8 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
               onCreateFolder={createRemoteFolder}
               onRename={renameRemoteEntry}
               onDelete={(entries) => requestDelete("remote", entries)}
-              onOpenEntry={(entry) => void openRemoteEntry(entry)}
-              onEditEntry={(entry) => void openRemoteEntry(entry, true)}
+              onOpenEntry={(entry) => openRemoteEntry(entry)}
+              onEditEntry={(entries) => void openRemoteEntries(entries, true)}
               onUpload={uploadEntries}
               onDownload={downloadEntries}
               onDropTransfer={handleDropTransfer}
@@ -910,11 +970,10 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
 
       <TextPreviewDialog
         open={preview.open}
-        path={preview.path}
-        content={preview.content}
-        loading={preview.loading}
-        error={preview.error}
-        editOnOpen={preview.editOnOpen}
+        files={preview.files}
+        activePath={preview.activePath}
+        onSelectFile={selectPreviewFile}
+        onCloseFile={closePreviewFile}
         onSave={savePreview}
         onReload={reloadPreview}
         onOpenChange={closePreview}

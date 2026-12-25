@@ -1,10 +1,10 @@
-// Remote text dialog: read-only view with optional in-place editing.
+// Remote text dialog: read-only view with optional in-place editing. Several
+// files can sit open together, switched by a tab strip above the editor.
 // Saving is delegated upward; optimistic-lock conflicts offer a reload.
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Loader2, Pencil } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Loader2, Pencil, X } from "lucide-react";
 import { serverErrorCode } from "@/commands/services/servers/types";
-import { CodeEditor } from "@/components/code-editor";
 import {
   Dialog,
   DialogContent,
@@ -15,75 +15,121 @@ import {
 } from "@/components/overlays";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { languageOf } from "@/lib/git-core/highlight";
+import { useEditorAppearance } from "@/lib/editor/use-editor-appearance";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
+import { cn } from "@/lib/utils";
 import { basename } from "./paths";
+import { RemoteCodeEditor } from "./remote-code-editor";
 
-export type TextPreviewDialogProps = {
-  open: boolean;
+export type TextPreviewFile = {
   path: string;
   content: string | null;
   loading: boolean;
   error: string | null;
   /** Start in edit mode as soon as the content is loaded. */
-  editOnOpen?: boolean;
-  /** Saves the edited text; resolves once the content prop holds the saved version. */
-  onSave: (content: string) => Promise<void>;
-  /** Re-reads the file from the remote side, replacing the content prop. */
-  onReload: () => Promise<void>;
+  editOnOpen: boolean;
+};
+
+export type TextPreviewDialogProps = {
+  open: boolean;
+  files: TextPreviewFile[];
+  activePath: string | null;
+  onSelectFile: (path: string) => void;
+  onCloseFile: (path: string) => void;
+  /** Saves the edited text; resolves once the file's content holds the saved version. */
+  onSave: (path: string, content: string) => Promise<void>;
+  /** Re-reads the file from the remote side, replacing its content. */
+  onReload: (path: string) => Promise<void>;
   onOpenChange: (open: boolean) => void;
+};
+
+type EditState = {
+  editing: boolean;
+  draft: string;
+  saving: boolean;
+  reloading: boolean;
+  saveError: unknown;
+};
+
+const IDLE_EDIT: EditState = {
+  editing: false,
+  draft: "",
+  saving: false,
+  reloading: false,
+  saveError: null,
 };
 
 export function TextPreviewDialog({
   open,
-  path,
-  content,
-  loading,
-  error,
-  editOnOpen = false,
+  files,
+  activePath,
+  onSelectFile,
+  onCloseFile,
   onSave,
   onReload,
   onOpenChange,
 }: TextPreviewDialogProps) {
   const { t } = useAppTranslation();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [reloading, setReloading] = useState(false);
-  const [saveError, setSaveError] = useState<unknown>(null);
-  const autoEditRef = useRef(false);
+  const { theme } = useEditorAppearance();
+  const [edits, setEdits] = useState<Record<string, EditState>>({});
+  const autoEditedRef = useRef(new Set<string>());
 
-  const language = useMemo(() => languageOf(path), [path]);
-  const dirty = editing && content !== null && draft !== content;
-  const conflict = serverErrorCode(saveError) === "conflict-external-change";
+  const active = files.find((file) => file.path === activePath) ?? files[0] ?? null;
+  const activeKey = active?.path ?? null;
+  const edit = activeKey ? (edits[activeKey] ?? IDLE_EDIT) : IDLE_EDIT;
 
+  const updateEdit = (path: string, patch: Partial<EditState>) => {
+    setEdits((previous) => ({
+      ...previous,
+      [path]: { ...(previous[path] ?? IDLE_EDIT), ...patch },
+    }));
+  };
+
+  // Closing the dialog drops every draft.
   useEffect(() => {
     if (open) return;
-    autoEditRef.current = false;
-    setEditing(false);
-    setDraft("");
-    setSaveError(null);
-    setSaving(false);
-    setReloading(false);
+    autoEditedRef.current.clear();
+    setEdits({});
   }, [open]);
 
+  // Drop the per-file editing state of tabs that were closed.
   useEffect(() => {
-    autoEditRef.current = false;
-    setEditing(false);
-    setDraft("");
-    setSaveError(null);
-    setSaving(false);
-    setReloading(false);
-  }, [path]);
+    const openPaths = new Set(files.map((file) => file.path));
+    for (const path of [...autoEditedRef.current]) {
+      if (!openPaths.has(path)) autoEditedRef.current.delete(path);
+    }
+    setEdits((previous) => {
+      const entries = Object.entries(previous).filter(([path]) => openPaths.has(path));
+      return entries.length === Object.keys(previous).length
+        ? previous
+        : Object.fromEntries(entries);
+    });
+  }, [files]);
 
+  // Right-click "Edit" opens the editor as soon as the file's text arrives.
   useEffect(() => {
-    if (!open || !editOnOpen || autoEditRef.current) return;
-    if (loading || error || content === null) return;
-    autoEditRef.current = true;
-    setDraft(content);
-    setSaveError(null);
-    setEditing(true);
-  }, [open, editOnOpen, loading, error, content]);
+    if (!open || !active || !active.editOnOpen) return;
+    if (active.loading || active.error || active.content === null) return;
+    if (autoEditedRef.current.has(active.path)) return;
+    autoEditedRef.current.add(active.path);
+    setEdits((previous) => ({
+      ...previous,
+      [active.path]: {
+        ...(previous[active.path] ?? IDLE_EDIT),
+        editing: true,
+        draft: active.content ?? "",
+        saveError: null,
+      },
+    }));
+  }, [open, active]);
+
+  if (!active) return null;
+
+  const { loading, error, content } = active;
+  const path = active.path;
+  const { editing, draft, saving, reloading, saveError } = edit;
+  const dirty = editing && content !== null && draft !== content;
+  const conflict = serverErrorCode(saveError) === "conflict-external-change";
 
   const describe = (failure: unknown) => {
     const key = serverErrorCodeKey(failure);
@@ -92,52 +138,43 @@ export function TextPreviewDialog({
 
   const startEdit = () => {
     if (content === null || loading || error) return;
-    setDraft(content);
-    setSaveError(null);
-    setEditing(true);
+    updateEdit(path, { editing: true, draft: content, saveError: null });
   };
 
   const cancelEdit = () => {
     if (saving) return;
-    setEditing(false);
-    setDraft("");
-    setSaveError(null);
+    updateEdit(path, { editing: false, draft: "", saveError: null });
   };
 
   const save = async () => {
     if (!editing || saving || content === null || draft === content) return;
-    setSaving(true);
-    setSaveError(null);
+    updateEdit(path, { saving: true, saveError: null });
     try {
-      await onSave(draft);
-      setEditing(false);
+      await onSave(path, draft);
+      updateEdit(path, { editing: false, saving: false });
     } catch (failure) {
-      setSaveError(failure);
-    } finally {
-      setSaving(false);
+      updateEdit(path, { saving: false, saveError: failure });
     }
   };
 
   const reload = async () => {
     if (reloading || saving) return;
-    setReloading(true);
-    setSaveError(null);
+    updateEdit(path, { reloading: true, saveError: null });
     try {
-      await onReload();
-      setEditing(false);
-      setDraft("");
+      await onReload(path);
+      updateEdit(path, { reloading: false, editing: false, draft: "" });
     } catch (failure) {
-      setSaveError(failure);
-    } finally {
-      setReloading(false);
+      updateEdit(path, { reloading: false, saveError: failure });
     }
   };
+
+  const tabLabel = (target: string) => basename(target);
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next && saving) return;
+        if (!next && files.some((file) => edits[file.path]?.saving)) return;
         onOpenChange(next);
       }}
     >
@@ -146,6 +183,54 @@ export function TextPreviewDialog({
           <DialogTitle className="truncate font-mono text-sm">{basename(path)}</DialogTitle>
           <DialogDescription className="truncate font-mono text-xs">{path}</DialogDescription>
         </DialogHeader>
+
+        {files.length > 1 && (
+          <div
+            role="tablist"
+            className="border-border flex shrink-0 items-end gap-1 overflow-x-auto border-b pb-px"
+          >
+            {files.map((file) => {
+              const selected = file.path === activeKey;
+              const label = tabLabel(file.path);
+              const closeLabel = t("servers.window.closeTab", {
+                name: label,
+                defaultValue: "Close {{name}}",
+              });
+              return (
+                <div
+                  key={file.path}
+                  role="presentation"
+                  className={cn(
+                    "flex shrink-0 items-center gap-1 rounded-t-md border border-b-0 px-2 py-1 text-xs",
+                    selected
+                      ? "bg-background text-foreground border-border"
+                      : "text-muted-foreground hover:text-foreground border-transparent"
+                  )}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    title={file.path}
+                    className="focus-visible:outline-foreground max-w-40 truncate font-mono focus-visible:outline-2 focus-visible:outline-offset-2"
+                    onClick={() => onSelectFile(file.path)}
+                  >
+                    {label}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={closeLabel}
+                    title={closeLabel}
+                    className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground rounded p-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+                    onClick={() => onCloseFile(file.path)}
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {loading ? (
           <div className="text-muted-foreground flex h-40 items-center justify-center">
@@ -157,16 +242,14 @@ export function TextPreviewDialog({
           </p>
         ) : (
           <div className="border-border flex h-[58vh] min-h-0 flex-col overflow-hidden rounded-md border">
-            <CodeEditor
+            <RemoteCodeEditor
               value={editing ? draft : (content ?? "")}
-              language={language}
-              highlight
-              wrap
+              path={path}
               readOnly={!editing}
-              showFind={!editing}
-              onChange={editing ? setDraft : undefined}
-              onSave={editing ? () => void save() : undefined}
+              theme={theme}
               ariaLabel={basename(path)}
+              onChange={editing ? (next) => updateEdit(path, { draft: next }) : undefined}
+              onSave={editing ? () => void save() : undefined}
             />
           </div>
         )}
