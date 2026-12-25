@@ -236,13 +236,7 @@ fn six_formats_export_and_reimport_roundtrip() {
                 other => panic!("unexpected format {other}"),
             };
             assert_eq!(built.filename, expected_name, "format {format} yaml {yaml}");
-            if format == "bruno" {
-                assert!(serde_yaml::from_str::<serde_json::Value>(&built.content).is_ok());
-            } else if yaml {
-                assert!(serde_yaml::from_str::<serde_json::Value>(&built.content).is_ok());
-            } else {
-                assert!(serde_json::from_str::<serde_json::Value>(&built.content).is_ok());
-            }
+            assert!(serde_yaml::from_str::<serde_json::Value>(&built.content).is_ok());
             let parsed = parse(&built.content);
             assert_eq!(
                 parsed.detected_format, detected,
@@ -307,6 +301,144 @@ fn export_scope_selects_workspace_collection_and_request() {
     )
     .unwrap_err();
     assert!(matches!(missing, AppError::NotFound(_)), "got {missing:?}");
+}
+
+#[test]
+fn non_http_requests_are_skipped_with_warnings() {
+    let payload = serde_json::json!({
+        "kivo": "1.0",
+        "type": "collection",
+        "collection": {
+            "name": "Mixed",
+            "requests": [
+                { "name": "HTTP one", "requestMode": "http", "method": "GET", "url": "https://example.com" },
+                { "name": "gRPC one", "requestMode": "grpc", "grpcMethodPath": "/pkg.Service/Call" },
+                { "name": "WS one", "requestMode": "websocket", "url": "wss://example.com" }
+            ]
+        }
+    });
+    let parsed = parse_import_content(&payload.to_string(), &KivoImportTarget::default()).unwrap();
+    assert_eq!(parsed.detected_format, "kivo");
+    assert_eq!(parsed.skipped_non_http, 2);
+    assert_eq!(parsed.warnings.len(), 2);
+    assert_eq!(count_requests(&parsed.result.collections), 1);
+    assert_eq!(parsed.result.collections[0].requests[0].name, "HTTP one");
+}
+
+#[test]
+fn curl_text_is_rejected_for_frontend_parsing() {
+    let error =
+        parse_import_content("curl https://example.com", &KivoImportTarget::default()).unwrap_err();
+    assert!(error.to_string().contains("frontend cURL parser"));
+}
+
+#[test]
+fn import_prefix_is_applied_to_top_level_name() {
+    let target = KivoImportTarget {
+        scope: "workspace".to_string(),
+        collection_id: None,
+        name_prefix: "[Imported] ".to_string(),
+    };
+    let parsed = parse_import_content(KIVO_JSON, &target).unwrap();
+    assert_eq!(parsed.result.collections[0].name, "[Imported] Kivo Demo");
+}
+
+#[test]
+fn apply_import_optimistic_lock_accepts_current_and_rejects_stale() {
+    let (_guard, _dir) = setup();
+    let meta = core::create("Lock Target").unwrap();
+    let parsed = parse(POSTMAN_JSON);
+
+    let applied = core::apply_import(
+        &meta.id,
+        ImportResult {
+            collections: parsed.result.collections.clone(),
+            warnings: Vec::new(),
+            base_url: String::new(),
+        },
+        ImportOptions::default(),
+        Some(0),
+    )
+    .unwrap();
+    assert_eq!(applied.revision, 1);
+    assert_eq!(applied.added, 1);
+
+    let error = core::apply_import(
+        &meta.id,
+        ImportResult::default(),
+        ImportOptions::default(),
+        Some(0),
+    )
+    .unwrap_err();
+    assert!(matches!(error, AppError::Conflict), "got {error:?}");
+    assert_eq!(core::load(&meta.id).unwrap().revision, 1);
+
+    core::delete(&meta.id).unwrap();
+}
+
+#[test]
+fn import_document_above_8_mib_is_rejected() {
+    let oversized = format!(r#"{{"kivo":"1.0","padding":"{}"}}"#, "x".repeat(8 * 1024 * 1024));
+    let error = parse_import_content(&oversized, &KivoImportTarget::default()).unwrap_err();
+    assert!(error.to_string().contains("8 MiB"), "got {error}");
+}
+
+#[test]
+fn export_write_file_enforces_8_mib_cap_and_reads_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("collection.json");
+    let over_limit = "x".repeat(8 * 1024 * 1024 + 1);
+
+    let error = runtime()
+        .block_on(api_export_write_file(
+            path.to_string_lossy().into_owned(),
+            over_limit,
+        ))
+        .unwrap_err();
+    assert!(error.to_string().contains("limit"));
+    assert!(!path.exists());
+
+    let text = r#"{"kivo":"1.0"}"#;
+    let file = runtime()
+        .block_on(api_export_write_file(
+            path.to_string_lossy().into_owned(),
+            text.to_string(),
+        ))
+        .unwrap();
+    assert_eq!(file.text, text);
+    assert_eq!(file.bytes, text.len() as u64);
+    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+}
+
+#[test]
+fn tauri_commands_parse_and_build_from_workspace() {
+    let (_guard, _dir) = setup();
+    let meta = core::create("Command Target").unwrap();
+
+    let preview = runtime()
+        .block_on(api_import_parse(
+            KIVO_JSON.to_string(),
+            KivoImportTarget::default(),
+        ))
+        .unwrap();
+    assert_eq!(preview.detected_format, "kivo");
+    assert_eq!(count_requests(&preview.result.collections), 1);
+
+    let applied =
+        core::apply_import(&meta.id, preview.result, ImportOptions::default(), Some(0)).unwrap();
+    assert_eq!(applied.revision, 1);
+
+    let built = runtime()
+        .block_on(api_export_build(
+            meta.id.clone(),
+            ExportSource::default(),
+            export_options("postman", false),
+        ))
+        .unwrap();
+    assert_eq!(built.format, "postman");
+    assert_eq!(count_requests(&parse(&built.content).result.collections), 1);
+
+    core::delete(&meta.id).unwrap();
 }
 
 #[test]
@@ -431,133 +563,61 @@ fn redaction_switches_and_plaintext_credential_warning() {
     assert!(!built.warning_plain_credentials);
 }
 
+/// When both redaction switches are on, `exclude_env_contained_fields` checks
+/// the original template (before substitution) and clears that field, so a
+/// resolved environment secret is never written out.
 #[test]
-fn non_http_requests_are_skipped_with_warnings() {
-    let payload = serde_json::json!({
-        "kivo": "1.0",
-        "type": "collection",
-        "collection": {
-            "name": "Mixed",
-            "requests": [
-                { "name": "HTTP one", "requestMode": "http", "method": "GET", "url": "https://example.com" },
-                { "name": "gRPC one", "requestMode": "grpc", "grpcMethodPath": "/pkg.Service/Call" },
-                { "name": "WS one", "requestMode": "websocket", "url": "wss://example.com" }
-            ]
-        }
-    });
-    let parsed = parse_import_content(&payload.to_string(), &KivoImportTarget::default()).unwrap();
-    assert_eq!(parsed.detected_format, "kivo");
-    assert_eq!(parsed.skipped_non_http, 2);
-    assert_eq!(parsed.warnings.len(), 2);
-    assert_eq!(count_requests(&parsed.result.collections), 1);
-    assert_eq!(parsed.result.collections[0].requests[0].name, "HTTP one");
-}
-
-#[test]
-fn curl_text_is_rejected_for_frontend_parsing() {
-    let error =
-        parse_import_content("curl https://example.com", &KivoImportTarget::default()).unwrap_err();
-    assert!(error.to_string().contains("frontend cURL parser"));
-}
-
-#[test]
-fn import_prefix_is_applied_to_top_level_name() {
-    let target = KivoImportTarget {
-        scope: "workspace".to_string(),
-        collection_id: None,
-        name_prefix: "[Imported] ".to_string(),
+fn replace_env_vars_with_values_substitutes_the_active_environment() {
+    let mut tree = sample_tree();
+    tree.collections[0].requests[0].headers[0].value = "{{apiKey}}".to_string();
+    tree.collections[0].requests[0].auth = Auth {
+        kind: AuthKind::ApiKey,
+        api_key_name: "X-API-Key".to_string(),
+        api_key_value: "{{apiKey}}".to_string(),
+        ..Default::default()
     };
-    let parsed = parse_import_content(KIVO_JSON, &target).unwrap();
-    assert_eq!(parsed.result.collections[0].name, "[Imported] Kivo Demo");
+
+    let mut options = export_options("kivo", false);
+    options.replace_env_vars_with_values = true;
+    options
+        .env_vars
+        .insert("apiKey".to_string(), "resolved-secret".to_string());
+    let built = build_export_document(&tree, &ExportSource::default(), &options).unwrap();
+    assert!(built.content.contains("resolved-secret"));
+    assert!(!built.content.contains("{{apiKey}}"));
+    assert!(!built.warning_plain_credentials);
+
+    // `exclude_env_contained_fields` alone strips fields carrying a template.
+    options.replace_env_vars_with_values = false;
+    options.exclude_env_contained_fields = true;
+    let built = build_export_document(&tree, &ExportSource::default(), &options).unwrap();
+    assert!(!built.content.contains("{{apiKey}}"));
+    assert!(!built.content.contains("resolved-secret"));
 }
 
 #[test]
-fn apply_import_optimistic_lock_accepts_current_and_rejects_stale() {
-    let (_guard, _dir) = setup();
-    let meta = core::create("Lock Target").unwrap();
-    let parsed = parse(POSTMAN_JSON);
+fn redaction_applies_to_every_export_format() {
+    let mut tree = sample_tree();
+    tree.collections[0].requests[0].auth = Auth {
+        kind: AuthKind::Bearer,
+        token: "{{token}}".to_string(),
+        ..Default::default()
+    };
+    let mut options = export_options("kivo", false);
+    options.exclude_env_contained_fields = true;
+    options.env_vars
+        .insert("token".to_string(), "resolved-secret".to_string());
 
-    let applied = core::apply_import(
-        &meta.id,
-        ImportResult {
-            collections: parsed.result.collections.clone(),
-            warnings: Vec::new(),
-            base_url: String::new(),
-        },
-        ImportOptions::default(),
-        Some(0),
-    )
-    .unwrap();
-    assert_eq!(applied.revision, 1);
-    assert_eq!(applied.added, 1);
-
-    let error = core::apply_import(
-        &meta.id,
-        ImportResult::default(),
-        ImportOptions::default(),
-        Some(0),
-    )
-    .unwrap_err();
-    assert!(matches!(error, AppError::Conflict), "got {error:?}");
-    assert_eq!(core::load(&meta.id).unwrap().revision, 1);
-
-    core::delete(&meta.id).unwrap();
-}
-
-#[test]
-fn tauri_commands_parse_and_build_from_workspace() {
-    let (_guard, _dir) = setup();
-    let meta = core::create("Command Target").unwrap();
-
-    let preview = runtime()
-        .block_on(api_import_parse(
-            KIVO_JSON.to_string(),
-            KivoImportTarget::default(),
-        ))
-        .unwrap();
-    assert_eq!(preview.detected_format, "kivo");
-    assert_eq!(count_requests(&preview.result.collections), 1);
-
-    let applied =
-        core::apply_import(&meta.id, preview.result, ImportOptions::default(), Some(0)).unwrap();
-    assert_eq!(applied.revision, 1);
-
-    let built = runtime()
-        .block_on(api_export_build(
-            meta.id.clone(),
-            ExportSource::default(),
-            export_options("postman", false),
-        ))
-        .unwrap();
-    assert_eq!(built.format, "postman");
-    assert_eq!(count_requests(&parse(&built.content).result.collections), 1);
-
-    core::delete(&meta.id).unwrap();
-}
-
-#[test]
-fn export_write_file_enforces_8_mib_cap_and_reads_back() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("collection.json");
-    let over_limit = "x".repeat(8 * 1024 * 1024 + 1);
-
-    let error = runtime()
-        .block_on(api_export_write_file(
-            path.to_string_lossy().into_owned(),
-            over_limit,
-        ))
-        .unwrap_err();
-    assert!(error.to_string().contains("limit"));
-    assert!(!path.exists());
-
-    let text = r#"{"kivo":"1.0"}"#;
-    let file = runtime()
-        .block_on(api_export_write_file(
-            path.to_string_lossy().into_owned(),
-            text.to_string(),
-        ))
-        .unwrap();
-    assert_eq!(file.text, text);
-    assert_eq!(file.bytes, text.len() as u64);
-    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    for &(format, _) in FORMATS {
+        options.format = format.to_string();
+        let built = build_export_document(&tree, &ExportSource::default(), &options).unwrap();
+        assert!(
+            !built.content.contains("{{token}}"),
+            "template leaked in {format}"
+        );
+        assert!(
+            !built.content.contains("resolved-secret"),
+            "resolved secret leaked in {format}"
+        );
+    }
 }
