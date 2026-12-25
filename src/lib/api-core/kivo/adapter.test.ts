@@ -323,4 +323,15 @@ describe("12-language code generation", () => {
     expect(generateCodeSnippetFromRequest(request, "javascript")).toContain("fetch(");
     expect(generateCodeSnippetFromRequest(request, "nodejs")).toContain("fetch(");
   });
+
+  it("covers every language option through both generateCodeSnippet and the request adapter", () => {
+    const request = makeRequest();
+    const view = codegenRequest(request, { host: "api.example.com" });
+    for (const { value } of codegenLanguageOptions) {
+      expect(generateCodeSnippet(view, value).trim().length, value).toBeGreaterThan(0);
+      expect(generateCodeSnippetFromRequest(request, value), value).toBe(
+        generateCodeSnippet(view, value)
+      );
+    }
+  });
 });
