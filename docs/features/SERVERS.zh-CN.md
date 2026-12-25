@@ -90,12 +90,12 @@ server_transfer_start { profileId, direction, sources, targetDir, conflictPolicy
 
 ### 远端文本编辑
 
-双击文本文件会在远端文件对话框中打开。**编辑** 把高亮查看器切换为编辑器；
-**保存** 会带上读取时的 `modifiedAt` 与 `size` 调用 `server_sftp_write_text`。当
-远端文件与读取时不一致（被修改、被删除，或新目标已出现），不会写入任何内容，
-保存会以 `conflict-external-change` 失败；对话框提供 **重新加载** 重新读取当前
-内容。只有 2 MiB 以内的 UTF-8 文件可以编辑（`read_text` / `write_text` 会拒绝
-其他文件）。
+双击文本文件会在远端文件对话框中打开；在文件的右键菜单（或对话框中的 **编辑**
+按钮）点击 **编辑** 会直接进入编辑器。**保存** 会带上读取时的 `modifiedAt` 与
+`size` 调用 `server_sftp_write_text`。当远端文件与读取时不一致（被修改、被删除，
+或新目标已出现），不会写入任何内容，保存会以 `conflict-external-change` 失败；
+对话框提供 **重新加载** 重新读取当前内容。只有 2 MiB 以内的 UTF-8 文件可以编辑
+（`read_text` / `write_text` 会拒绝其他文件）。
 
 ## 监控
 

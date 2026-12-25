@@ -1,7 +1,7 @@
 // Remote text dialog: read-only view with optional in-place editing.
 // Saving is delegated upward; optimistic-lock conflicts offer a reload.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Loader2, Pencil } from "lucide-react";
 import { serverErrorCode } from "@/commands/services/servers/types";
 import { CodeEditor } from "@/components/code-editor";
@@ -25,6 +25,8 @@ export type TextPreviewDialogProps = {
   content: string | null;
   loading: boolean;
   error: string | null;
+  /** Start in edit mode as soon as the content is loaded. */
+  editOnOpen?: boolean;
   /** Saves the edited text; resolves once the content prop holds the saved version. */
   onSave: (content: string) => Promise<void>;
   /** Re-reads the file from the remote side, replacing the content prop. */
@@ -38,6 +40,7 @@ export function TextPreviewDialog({
   content,
   loading,
   error,
+  editOnOpen = false,
   onSave,
   onReload,
   onOpenChange,
@@ -48,6 +51,7 @@ export function TextPreviewDialog({
   const [saving, setSaving] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
+  const autoEditRef = useRef(false);
 
   const language = useMemo(() => languageOf(path), [path]);
   const dirty = editing && content !== null && draft !== content;
@@ -55,6 +59,7 @@ export function TextPreviewDialog({
 
   useEffect(() => {
     if (open) return;
+    autoEditRef.current = false;
     setEditing(false);
     setDraft("");
     setSaveError(null);
@@ -63,12 +68,22 @@ export function TextPreviewDialog({
   }, [open]);
 
   useEffect(() => {
+    autoEditRef.current = false;
     setEditing(false);
     setDraft("");
     setSaveError(null);
     setSaving(false);
     setReloading(false);
   }, [path]);
+
+  useEffect(() => {
+    if (!open || !editOnOpen || autoEditRef.current) return;
+    if (loading || error || content === null) return;
+    autoEditRef.current = true;
+    setDraft(content);
+    setSaveError(null);
+    setEditing(true);
+  }, [open, editOnOpen, loading, error, content]);
 
   const describe = (failure: unknown) => {
     const key = serverErrorCodeKey(failure);

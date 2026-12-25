@@ -95,8 +95,9 @@ them. Downloaded names are sanitised for Windows.
 
 ### Remote text editing
 
-Double-clicking a text file opens it in the remote file dialog. **Edit** switches
-the highlighted viewer into an editor; **Save** calls `server_sftp_write_text`
+Double-clicking a text file opens it in the remote file dialog; **Edit** in the
+file's context menu (or the dialog's own **Edit** button) opens the editor
+directly. **Save** calls `server_sftp_write_text`
 with the `modifiedAt` and `size` the file was read with. When the remote file no
 longer matches (it changed, disappeared, or a new target appeared), nothing is
 written and the save fails with `conflict-external-change`; the dialog offers

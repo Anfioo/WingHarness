@@ -95,6 +95,8 @@ type PreviewState = {
   size: number | null;
   loading: boolean;
   error: string | null;
+  /** Open the remote text dialog straight into edit mode. */
+  editOnOpen: boolean;
 };
 
 const CLOSED_PREVIEW: PreviewState = {
@@ -105,6 +107,7 @@ const CLOSED_PREVIEW: PreviewState = {
   size: null,
   loading: false,
   error: null,
+  editOnOpen: false,
 };
 
 export function SftpTab({ profileId, active = true }: SftpTabProps) {
@@ -571,7 +574,7 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
   );
 
   const openRemoteEntry = useCallback(
-    async (entry: SftpEntry) => {
+    async (entry: SftpEntry, editOnOpen = false) => {
       if (!isTextFile(entry.name)) {
         toast.info(
           t("servers.sftp.previewUnsupported", {
@@ -591,6 +594,7 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
         size: null,
         loading: true,
         error: null,
+        editOnOpen,
       });
       try {
         const file = await serverSftpReadText(profileId, entry.path);
@@ -745,7 +749,7 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
   }, []);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">
+    <div className="flex h-full min-h-0 flex-col gap-2 p-2">
       <div className="min-h-0 flex-1">
         <Group orientation="horizontal" className="h-full">
           <Panel id="sftp-local" defaultSize="50" minSize={320} className="h-full overflow-hidden">
@@ -787,6 +791,7 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
               onRename={renameRemoteEntry}
               onDelete={(entries) => requestDelete("remote", entries)}
               onOpenEntry={(entry) => void openRemoteEntry(entry)}
+              onEditEntry={(entry) => void openRemoteEntry(entry, true)}
               onUpload={uploadEntries}
               onDownload={downloadEntries}
               onDropTransfer={handleDropTransfer}
@@ -909,6 +914,7 @@ export function SftpTab({ profileId, active = true }: SftpTabProps) {
         content={preview.content}
         loading={preview.loading}
         error={preview.error}
+        editOnOpen={preview.editOnOpen}
         onSave={savePreview}
         onReload={reloadPreview}
         onOpenChange={closePreview}
