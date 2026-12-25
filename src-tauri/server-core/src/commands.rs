@@ -4,6 +4,7 @@
 //! the matching module. Domain work lives in `ssh/`, `sftp/`, `local_fs`,
 //! `secrets` and `host_keys`; nothing in this file may hold state of its own.
 
+pub(crate) mod forward;
 pub(crate) mod local;
 pub(crate) mod profiles;
 pub(crate) mod sftp;
@@ -15,9 +16,9 @@ use base64::Engine as _;
 use crate::error::{ServerError, ServerResult};
 use crate::models::{
     AgentPolicy, AgentRunResult, AgentShellSession, AgentTerminalPrefs, ConflictPolicy,
-    ConnectOutcome, HostKeyRecord, MetricsSample, SecretKind, ServerPrefs, ServerProfile,
-    ServerProfileInput, ServerProfilesView, SessionInfo, SftpEntry, SftpTextFile,
-    TransferDirection, TransferSnapshot,
+    ConnectOutcome, ForwardRule, ForwardRuleInput, HostKeyRecord, MetricsSample, SecretKind,
+    ServerPrefs, ServerProfile, ServerProfileInput, ServerProfilesView, SessionInfo, SftpEntry,
+    SftpTextFile, TransferDirection, TransferSnapshot,
 };
 use crate::ssh::ConnectionState;
 use crate::ServerState;
@@ -518,4 +519,85 @@ pub fn server_agent_change_approve(
     allow: bool,
 ) -> ServerResult<()> {
     crate::agent::change_answer(&state, request_id, allow)
+}
+
+// Port forwarding.
+
+#[tauri::command]
+pub fn server_forward_list(
+    state: tauri::State<'_, ServerState>,
+    profile_id: String,
+) -> ServerResult<Vec<ForwardRule>> {
+    forward::list(&state, &profile_id)
+}
+
+#[tauri::command]
+pub async fn server_forward_add(
+    state: tauri::State<'_, ServerState>,
+    profile_id: String,
+    input: ForwardRuleInput,
+) -> ServerResult<ForwardRule> {
+    forward::add(&state, &profile_id, input).await
+}
+
+#[tauri::command]
+pub async fn server_forward_update(
+    state: tauri::State<'_, ServerState>,
+    rule_id: String,
+    input: ForwardRuleInput,
+) -> ServerResult<ForwardRule> {
+    forward::update(&state, &rule_id, input).await
+}
+
+#[tauri::command]
+pub async fn server_forward_remove(
+    state: tauri::State<'_, ServerState>,
+    rule_id: String,
+) -> ServerResult<()> {
+    forward::remove(&state, &rule_id).await
+}
+
+#[tauri::command]
+pub async fn server_forward_start(
+    state: tauri::State<'_, ServerState>,
+    rule_id: String,
+) -> ServerResult<ForwardRule> {
+    forward::start(&state, &rule_id).await
+}
+
+#[tauri::command]
+pub async fn server_forward_stop(
+    state: tauri::State<'_, ServerState>,
+    rule_id: String,
+) -> ServerResult<ForwardRule> {
+    forward::stop(&state, &rule_id).await
+}
+
+#[tauri::command]
+pub async fn server_forward_set_persisted(
+    state: tauri::State<'_, ServerState>,
+    rule_id: String,
+    persisted: bool,
+) -> ServerResult<ForwardRule> {
+    forward::set_persisted(&state, &rule_id, persisted).await
+}
+
+#[tauri::command]
+pub async fn server_forward_ensure_auto(
+    state: tauri::State<'_, ServerState>,
+    profile_id: String,
+    target_host: String,
+    target_port: u16,
+    owner: String,
+) -> ServerResult<ForwardRule> {
+    forward::ensure_auto(&state, &profile_id, &target_host, target_port, &owner).await
+}
+
+#[tauri::command]
+pub async fn server_forward_release_auto(
+    state: tauri::State<'_, ServerState>,
+    rule_id: String,
+    owner: String,
+) -> ServerResult<()> {
+    forward::release_auto(&state, &rule_id, &owner).await
 }

@@ -1922,7 +1922,9 @@
       "tab": {
         "terminal": "터미널",
         "sftp": "XFTP",
-        "metrics": "모니터링"
+        "metrics": "모니터링",
+        "browser": "브라우저",
+        "forwards": "포트 포워딩"
       },
       "shell": "셸",
       "newShell": "새 셸",
@@ -2142,6 +2144,80 @@
         "inline": "단일 열",
         "split": "두 열",
         "wholeFile": "전체 파일"
+      }
+    },
+    "browser": {
+      "remoteLabel": "원격",
+      "localLabel": "로컬",
+      "notConnected": "터널을 통해 탐색하려면 이 서버에 연결하세요.",
+      "blankTitle": "터널 브라우저",
+      "blank": "위에 주소를 입력하세요. 자동으로 생성되는 로컬 포트 포워딩을 통해 이 서버에서 열립니다.",
+      "forwardFailed": "로컬 포트 포워딩을 시작하지 못했습니다."
+    },
+    "forward": {
+      "heading": "포트 포워딩",
+      "description": "로컬 포워딩은 이 컴퓨터에서 수신하고 원격 포워딩은 서버에서 수신합니다. 자주 쓰는 규칙은 영구 저장할 수 있습니다.",
+      "add": "포워딩 추가",
+      "addTitle": "포트 포워딩 추가",
+      "editTitle": "포트 포워딩 편집",
+      "loading": "포트 포워딩 불러오는 중…",
+      "empty": "아직 포트 포워딩이 없습니다. 추가하거나 브라우저 탭에서 서비스를 여세요.",
+      "disconnectedHint": "연결되지 않았습니다. 연결이 준비되면 활성 규칙이 자동으로 시작됩니다.",
+      "autoBadge": "자동",
+      "persistedBadge": "영구 저장됨",
+      "copied": "주소를 복사했습니다.",
+      "copyFailed": "주소를 복사하지 못했습니다.",
+      "portFallback": "포트 {{requested}}이(가) 사용 중이라 {{actual}}(으)로 대체합니다.",
+      "kind": {
+        "local": "로컬 포워딩",
+        "remote": "원격 포워딩"
+      },
+      "kindHint": {
+        "local": "이 컴퓨터에서 수신하여 서버에서 접근 가능한 대상으로 전달합니다.",
+        "remote": "서버에서 수신하여 이 컴퓨터에서 접근 가능한 대상으로 전달합니다."
+      },
+      "status": {
+        "stopped": "중지됨",
+        "running": "실행 중",
+        "failed": "실패"
+      },
+      "labels": {
+        "localAddress": "로컬 주소",
+        "remoteAddress": "원격 주소",
+        "localTarget": "로컬 대상",
+        "serverListen": "서버 수신",
+        "waitConnect": "연결 대기"
+      },
+      "action": {
+        "start": "시작",
+        "stop": "중지",
+        "persist": "영구 저장",
+        "unpersist": "영구 저장 해제",
+        "edit": "편집",
+        "remove": "삭제",
+        "copy": "주소 복사",
+        "openInBrowser": "브라우저에서 열기"
+      },
+      "field": {
+        "kind": "유형",
+        "remoteHost": "원격 호스트",
+        "remotePort": "원격 포트",
+        "localPort": "로컬 수신 포트",
+        "localPortAuto": "비워 두면 원격 포트를 우선 사용하고 사용 중이면 빈 포트를 고릅니다.",
+        "serverHost": "서버 수신 호스트",
+        "serverPort": "서버 수신 포트",
+        "serverPortAuto": "비워 두면 서버가 포트를 할당합니다.",
+        "targetHost": "로컬 대상 호스트",
+        "targetPort": "로컬 대상 포트",
+        "persist": "이 규칙 영구 저장",
+        "persistHint": "영구 저장된 규칙은 저장되며 연결 시 자동으로 시작됩니다.",
+        "save": "저장",
+        "cancel": "취소"
+      },
+      "validation": {
+        "hostRequired": "호스트를 입력하세요.",
+        "portRequired": "포트를 입력하세요.",
+        "portInvalid": "포트는 1~65535 사이여야 합니다."
       }
     }
   },

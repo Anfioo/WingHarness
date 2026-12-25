@@ -58,15 +58,17 @@ where
 
 /// Creates a tab's webview on its first real navigation.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn browser_open(
     app: AppHandle,
+    window: String,
     document: String,
     run: String,
     tab_id: String,
     url: String,
     bounds: Bounds,
 ) -> Result<(), String> {
-    off_thread(move || webview::open(&app, &document, &run, &tab_id, &url, bounds)).await
+    off_thread(move || webview::open(&app, &window, &document, &run, &tab_id, &url, bounds)).await
 }
 
 /// Navigates a tab to another address.

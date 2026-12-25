@@ -1922,7 +1922,9 @@
       "tab": {
         "terminal": "Terminal",
         "sftp": "XFTP",
-        "metrics": "Überwachung"
+        "metrics": "Überwachung",
+        "browser": "Browser",
+        "forwards": "Portweiterleitung"
       },
       "shell": "Shell",
       "newShell": "Neue Shell",
@@ -2142,6 +2144,80 @@
         "inline": "Eine Spalte",
         "split": "Zwei Spalten",
         "wholeFile": "Ganze Datei"
+      }
+    },
+    "browser": {
+      "remoteLabel": "Remote",
+      "localLabel": "Lokal",
+      "notConnected": "Verbinde dich mit diesem Server, um durch den Tunnel zu browsen.",
+      "blankTitle": "Tunnel-Browser",
+      "blank": "Gib oben eine Adresse ein. Sie wird über diesen Server mit automatischer lokaler Portweiterleitung geöffnet.",
+      "forwardFailed": "Die lokale Portweiterleitung konnte nicht gestartet werden."
+    },
+    "forward": {
+      "heading": "Portweiterleitung",
+      "description": "Lokale Weiterleitungen lauschen auf diesem Rechner, Remote-Weiterleitungen auf dem Server. Regeln können dauerhaft gespeichert werden.",
+      "add": "Weiterleitung hinzufügen",
+      "addTitle": "Portweiterleitung hinzufügen",
+      "editTitle": "Portweiterleitung bearbeiten",
+      "loading": "Portweiterleitungen werden geladen…",
+      "empty": "Noch keine Portweiterleitungen. Füge eine hinzu oder öffne einen Dienst im Tab „Browser“.",
+      "disconnectedHint": "Nicht verbunden. Aktivierte Regeln starten, sobald die Verbindung bereit ist.",
+      "autoBadge": "Auto",
+      "persistedBadge": "Gespeichert",
+      "copied": "Adresse kopiert.",
+      "copyFailed": "Die Adresse konnte nicht kopiert werden.",
+      "portFallback": "Port {{requested}} ist belegt; verwende {{actual}}.",
+      "kind": {
+        "local": "Lokale Weiterleitung",
+        "remote": "Remote-Weiterleitung"
+      },
+      "kindHint": {
+        "local": "Lauscht auf diesem Rechner und leitet an ein vom Server erreichbares Ziel weiter.",
+        "remote": "Lauscht auf dem Server und leitet an ein von diesem Rechner erreichbares Ziel weiter."
+      },
+      "status": {
+        "stopped": "Gestoppt",
+        "running": "Läuft",
+        "failed": "Fehlgeschlagen"
+      },
+      "labels": {
+        "localAddress": "Lokale Adresse",
+        "remoteAddress": "Remote-Adresse",
+        "localTarget": "Lokales Ziel",
+        "serverListen": "Server-Listener",
+        "waitConnect": "Warte auf Verbindung"
+      },
+      "action": {
+        "start": "Starten",
+        "stop": "Stoppen",
+        "persist": "Speichern",
+        "unpersist": "Nicht mehr speichern",
+        "edit": "Bearbeiten",
+        "remove": "Entfernen",
+        "copy": "Adresse kopieren",
+        "openInBrowser": "Im Browser öffnen"
+      },
+      "field": {
+        "kind": "Typ",
+        "remoteHost": "Remote-Host",
+        "remotePort": "Remote-Port",
+        "localPort": "Lokaler Listen-Port",
+        "localPortAuto": "Leer lassen, um den Remote-Port zu bevorzugen, oder einen freien wählen, wenn er belegt ist.",
+        "serverHost": "Server-Listen-Host",
+        "serverPort": "Server-Listen-Port",
+        "serverPortAuto": "Leer lassen, damit der Server einen Port vergibt.",
+        "targetHost": "Lokaler Ziel-Host",
+        "targetPort": "Lokaler Ziel-Port",
+        "persist": "Regel dauerhaft speichern",
+        "persistHint": "Gespeicherte Regeln werden gesichert und starten beim Verbinden automatisch.",
+        "save": "Speichern",
+        "cancel": "Abbrechen"
+      },
+      "validation": {
+        "hostRequired": "Gib einen Host ein.",
+        "portRequired": "Gib einen Port ein.",
+        "portInvalid": "Der Port muss zwischen 1 und 65535 liegen."
       }
     }
   },

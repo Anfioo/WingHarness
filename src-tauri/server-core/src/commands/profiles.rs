@@ -175,6 +175,9 @@ pub(crate) async fn delete(state: &ServerState, id: &str) -> ServerResult<()> {
     let id = require_id(id)?;
 
     state.connections.close_profile(id).await?;
+    if let Err(error) = state.connections.forwards().remove_for_profile(id).await {
+        log::warn!("server_profile_forwards_cleanup_failed profile={id} error={}", error.message);
+    }
     if !Store::open()?.delete(id)? {
         return Err(ServerError::not_found(id));
     }

@@ -44,3 +44,8 @@ pub fn known_hosts_path() -> ServerResult<PathBuf> {
 pub fn agent_path() -> ServerResult<PathBuf> {
     Ok(dir()?.join("agent.json"))
 }
+
+/// `forwards.json` — persisted port-forward rules.
+pub fn forwards_path() -> ServerResult<PathBuf> {
+    Ok(dir()?.join("forwards.json"))
+}

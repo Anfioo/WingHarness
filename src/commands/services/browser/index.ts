@@ -22,6 +22,7 @@ import type {
 
 /** Creates a tab's webview on its first navigation, at `bounds`. */
 export function open(args: {
+  window: string;
   document: string;
   run: string;
   tabId: string;

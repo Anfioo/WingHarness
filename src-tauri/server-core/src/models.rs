@@ -456,3 +456,75 @@ pub struct SftpChangeOutcome {
     pub additions: u32,
     pub deletions: u32,
 }
+
+/// Which side of the SSH connection listens for a port forward.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ForwardKind {
+    /// `-L`: this machine listens and forwards to a target reachable from the server.
+    Local,
+    /// `-R`: the server listens and forwards to a target reachable from this machine.
+    Remote,
+}
+
+/// Who owns a forward rule: the user or the server-scoped browser.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ForwardMode {
+    Manual,
+    Auto,
+}
+
+/// Runtime state of one forward rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ForwardStatus {
+    Stopped,
+    Running,
+    Failed,
+}
+
+/// One port forward rule, as the frontend sees it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForwardRule {
+    pub id: String,
+    pub profile_id: String,
+    pub kind: ForwardKind,
+    pub mode: ForwardMode,
+    /// The listening address: loopback locally for `Local`, the server-side
+    /// bind address for `Remote`.
+    pub bind_host: String,
+    /// The requested listening port; `None` means automatic.
+    pub bind_port: Option<u16>,
+    /// The port actually bound while the rule is running.
+    pub actual_bind_port: Option<u16>,
+    /// The destination: reachable from the server for `Local`, from this
+    /// machine for `Remote`.
+    pub target_host: String,
+    pub target_port: u16,
+    /// The user's intent: enabled rules start when the connection is ready.
+    pub enabled: bool,
+    /// Whether the rule is written to `forwards.json`.
+    pub persisted: bool,
+    pub status: ForwardStatus,
+    pub error: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// The editable half of a manual forward rule.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForwardRuleInput {
+    pub kind: ForwardKind,
+    #[serde(default)]
+    pub bind_host: Option<String>,
+    #[serde(default)]
+    pub bind_port: Option<u16>,
+    #[serde(default)]
+    pub target_host: Option<String>,
+    pub target_port: u16,
+    #[serde(default)]
+    pub persist: Option<bool>,
+}

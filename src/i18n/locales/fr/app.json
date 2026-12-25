@@ -1924,7 +1924,9 @@
       "tab": {
         "terminal": "Terminal",
         "sftp": "XFTP",
-        "metrics": "Moniteur"
+        "metrics": "Moniteur",
+        "browser": "Navigateur",
+        "forwards": "Transfert de ports"
       },
       "shell": "Shell",
       "newShell": "Nouveau shell",
@@ -2144,6 +2146,80 @@
         "inline": "Colonne unique",
         "split": "Deux colonnes",
         "wholeFile": "Fichier entier"
+      }
+    },
+    "browser": {
+      "remoteLabel": "Distant",
+      "localLabel": "Local",
+      "notConnected": "Connectez-vous à ce serveur pour naviguer via le tunnel.",
+      "blankTitle": "Navigateur tunnelisé",
+      "blank": "Saisissez une adresse ci-dessus. Elle s'ouvre via ce serveur avec un transfert de port local automatique.",
+      "forwardFailed": "Le transfert de port local n'a pas pu démarrer."
+    },
+    "forward": {
+      "heading": "Transfert de ports",
+      "description": "Les transferts locaux écoutent sur cette machine, les transferts distants sur le serveur. Les règles utiles peuvent être persistées.",
+      "add": "Ajouter un transfert",
+      "addTitle": "Ajouter un transfert de port",
+      "editTitle": "Modifier le transfert de port",
+      "loading": "Chargement des transferts de ports…",
+      "empty": "Aucun transfert de port. Ajoutez-en un ou ouvrez un service depuis l'onglet Navigateur.",
+      "disconnectedHint": "Non connecté. Les règles activées démarrent dès que la connexion est prête.",
+      "autoBadge": "Auto",
+      "persistedBadge": "Persisté",
+      "copied": "Adresse copiée.",
+      "copyFailed": "Impossible de copier l'adresse.",
+      "portFallback": "Le port {{requested}} est occupé ; utilisation de {{actual}}.",
+      "kind": {
+        "local": "Transfert local",
+        "remote": "Transfert distant"
+      },
+      "kindHint": {
+        "local": "Écoute sur cette machine et transfère vers une cible joignable depuis le serveur.",
+        "remote": "Écoute sur le serveur et transfère vers une cible joignable depuis cette machine."
+      },
+      "status": {
+        "stopped": "Arrêté",
+        "running": "En cours",
+        "failed": "Échec"
+      },
+      "labels": {
+        "localAddress": "Adresse locale",
+        "remoteAddress": "Adresse distante",
+        "localTarget": "Cible locale",
+        "serverListen": "Écoute serveur",
+        "waitConnect": "En attente de connexion"
+      },
+      "action": {
+        "start": "Démarrer",
+        "stop": "Arrêter",
+        "persist": "Persister",
+        "unpersist": "Ne plus persister",
+        "edit": "Modifier",
+        "remove": "Supprimer",
+        "copy": "Copier l'adresse",
+        "openInBrowser": "Ouvrir dans le navigateur"
+      },
+      "field": {
+        "kind": "Type",
+        "remoteHost": "Hôte distant",
+        "remotePort": "Port distant",
+        "localPort": "Port d'écoute local",
+        "localPortAuto": "Laisser vide pour préférer le port distant, ou en choisir un libre s'il est pris.",
+        "serverHost": "Hôte d'écoute serveur",
+        "serverPort": "Port d'écoute serveur",
+        "serverPortAuto": "Laisser vide pour que le serveur attribue un port.",
+        "targetHost": "Hôte cible local",
+        "targetPort": "Port cible local",
+        "persist": "Persister cette règle",
+        "persistHint": "Les règles persistées sont enregistrées et démarrent automatiquement à la connexion.",
+        "save": "Enregistrer",
+        "cancel": "Annuler"
+      },
+      "validation": {
+        "hostRequired": "Saisissez un hôte.",
+        "portRequired": "Saisissez un port.",
+        "portInvalid": "Le port doit être compris entre 1 et 65535."
       }
     }
   },

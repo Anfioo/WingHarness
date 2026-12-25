@@ -347,3 +347,42 @@ export type AgentTerminalMessage =
   | { kind: "focus"; payload: Required<AgentTarget> & { profileId: string } }
   | { kind: "change"; payload: SftpChange }
   | { kind: "changeDone"; payload: { requestId: string } };
+
+export type ForwardKind = "local" | "remote";
+export type ForwardMode = "manual" | "auto";
+export type ForwardStatus = "stopped" | "running" | "failed";
+
+/** One port-forward rule, mirrored from `server-core`. */
+export type ForwardRule = {
+  id: string;
+  profileId: string;
+  kind: ForwardKind;
+  mode: ForwardMode;
+  /** Listening address: loopback locally for `local`, server-side for `remote`. */
+  bindHost: string;
+  /** Requested listening port; `null` means automatic. */
+  bindPort: number | null;
+  /** Port actually bound while the rule is running. */
+  actualBindPort: number | null;
+  /** Destination: from the server for `local`, from this machine for `remote`. */
+  targetHost: string;
+  targetPort: number;
+  enabled: boolean;
+  persisted: boolean;
+  status: ForwardStatus;
+  error: string | null;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type ForwardRuleInput = {
+  kind: ForwardKind;
+  bindHost?: string | null;
+  bindPort?: number | null;
+  targetHost?: string | null;
+  targetPort: number;
+  persist?: boolean | null;
+};
+
+/** Payload of `server:forwards-changed`. */
+export type ServerForwardsEvent = { profileId: string };

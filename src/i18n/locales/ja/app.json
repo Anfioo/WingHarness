@@ -1922,7 +1922,9 @@
       "tab": {
         "terminal": "ターミナル",
         "sftp": "XFTP",
-        "metrics": "モニター"
+        "metrics": "モニター",
+        "browser": "ブラウザ",
+        "forwards": "ポート転送"
       },
       "shell": "シェル",
       "newShell": "新しいシェル",
@@ -2142,6 +2144,80 @@
         "inline": "1 列",
         "split": "2 列",
         "wholeFile": "ファイル全体"
+      }
+    },
+    "browser": {
+      "remoteLabel": "リモート",
+      "localLabel": "ローカル",
+      "notConnected": "トンネル経由で閲覧するにはこのサーバーに接続してください。",
+      "blankTitle": "トンネルブラウザ",
+      "blank": "上にアドレスを入力してください。自動作成されるローカルポート転送を通じてこのサーバーから開きます。",
+      "forwardFailed": "ローカルポート転送を開始できませんでした。"
+    },
+    "forward": {
+      "heading": "ポート転送",
+      "description": "ローカル転送はこのマシンで待ち受け、リモート転送はサーバーで待ち受けます。よく使うルールは永続化できます。",
+      "add": "転送を追加",
+      "addTitle": "ポート転送を追加",
+      "editTitle": "ポート転送を編集",
+      "loading": "ポート転送を読み込み中…",
+      "empty": "ポート転送はまだありません。追加するか、「ブラウザ」タブからサービスを開いてください。",
+      "disconnectedHint": "未接続です。接続が完了すると有効なルールが自動で開始します。",
+      "autoBadge": "自動",
+      "persistedBadge": "永続化済み",
+      "copied": "アドレスをコピーしました。",
+      "copyFailed": "アドレスをコピーできませんでした。",
+      "portFallback": "ポート {{requested}} は使用中のため {{actual}} を使用します。",
+      "kind": {
+        "local": "ローカル転送",
+        "remote": "リモート転送"
+      },
+      "kindHint": {
+        "local": "このマシンで待ち受け、サーバーから到達できるターゲットへ転送します。",
+        "remote": "サーバーで待ち受け、このマシンから到達できるターゲットへ転送します。"
+      },
+      "status": {
+        "stopped": "停止",
+        "running": "実行中",
+        "failed": "失敗"
+      },
+      "labels": {
+        "localAddress": "ローカルアドレス",
+        "remoteAddress": "リモートアドレス",
+        "localTarget": "ローカルターゲット",
+        "serverListen": "サーバー待ち受け",
+        "waitConnect": "接続待ち"
+      },
+      "action": {
+        "start": "開始",
+        "stop": "停止",
+        "persist": "永続化",
+        "unpersist": "永続化を解除",
+        "edit": "編集",
+        "remove": "削除",
+        "copy": "アドレスをコピー",
+        "openInBrowser": "ブラウザで開く"
+      },
+      "field": {
+        "kind": "種類",
+        "remoteHost": "リモートホスト",
+        "remotePort": "リモートポート",
+        "localPort": "ローカル待ち受けポート",
+        "localPortAuto": "空欄ならリモートポートを優先し、使用中なら空きポートを選びます。",
+        "serverHost": "サーバー待ち受けホスト",
+        "serverPort": "サーバー待ち受けポート",
+        "serverPortAuto": "空欄ならサーバーがポートを割り当てます。",
+        "targetHost": "ローカルターゲットホスト",
+        "targetPort": "ローカルターゲットポート",
+        "persist": "このルールを永続化",
+        "persistHint": "永続化したルールは保存され、接続時に自動で開始します。",
+        "save": "保存",
+        "cancel": "キャンセル"
+      },
+      "validation": {
+        "hostRequired": "ホストを入力してください。",
+        "portRequired": "ポートを入力してください。",
+        "portInvalid": "ポートは 1〜65535 で指定してください。"
       }
     }
   },

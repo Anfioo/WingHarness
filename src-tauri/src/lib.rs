@@ -444,14 +444,14 @@ pub fn run() {
             // The browser tabs are raw wry child webviews, not Tauri webviews:
             // they hang off the main window's HWND and die with it, so their
             // handles are dropped here while the main thread still owns them.
-            if window.label() == "main" {
-                browser::webview::drop_all_views(window.app_handle());
+            if matches!(window.label(), "main" | "server-manager") {
+                browser::webview::drop_window_views(window.app_handle(), window.label());
             }
         }
         // Tauri only retints the webviews it owns; the browser's wry webviews
         // follow the main window's theme the same way.
         if let tauri::WindowEvent::ThemeChanged(theme) = event {
-            if window.label() == "main" {
+            if matches!(window.label(), "main" | "server-manager") {
                 browser::webview::apply_theme(*theme);
             }
         }

@@ -2,11 +2,12 @@
 //! trusted, and exposes its SHA256 fingerprint (`SHA256:` + base64, no
 //! padding) to the connect flow.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
 use ring::digest;
 
+use crate::forward::RemoteRegistry;
 use crate::host_keys::{self, HostKeyVerdict};
 use crate::models::HostKeyRecord;
 
@@ -62,6 +63,8 @@ pub(crate) struct Client {
     probe: std::sync::Arc<HostKeyProbe>,
     record: Option<HostKeyRecord>,
     trust_host_key: bool,
+    /// Targets behind the profile's active remote forwards, by server port.
+    remote: Arc<RemoteRegistry>,
 }
 
 impl Client {
@@ -69,11 +72,13 @@ impl Client {
         probe: std::sync::Arc<HostKeyProbe>,
         record: Option<HostKeyRecord>,
         trust_host_key: bool,
+        remote: Arc<RemoteRegistry>,
     ) -> Self {
         Self {
             probe,
             record,
             trust_host_key,
+            remote,
         }
     }
 }
@@ -107,5 +112,30 @@ impl russh::client::Handler for Client {
             verdict,
         });
         Ok(accepted)
+    }
+
+    /// The server opened a connection on a remote-forward port: accept it and
+    /// bridge it to the local target the rule named. A port with no rule is
+    /// refused.
+    fn server_channel_open_forwarded_tcpip(
+        &mut self,
+        channel: russh::Channel<russh::client::Msg>,
+        _connected_address: &str,
+        connected_port: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: russh::client::ChannelOpenHandle,
+        _session: &mut russh::client::Session,
+    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send {
+        let target = self.remote.lookup(connected_port as u16);
+        async move {
+            let Some((host, port)) = target else {
+                reply.reject(russh::ChannelOpenFailure::ConnectFailed).await;
+                return Ok(());
+            };
+            reply.accept().await;
+            tokio::spawn(crate::forward::bridge_forwarded_channel(channel, host, port));
+            Ok(())
+        }
     }
 }

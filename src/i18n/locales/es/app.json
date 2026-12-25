@@ -1924,7 +1924,9 @@
       "tab": {
         "terminal": "Terminal",
         "sftp": "XFTP",
-        "metrics": "Monitor"
+        "metrics": "Monitor",
+        "browser": "Navegador",
+        "forwards": "Reenvío de puertos"
       },
       "shell": "Shell",
       "newShell": "Nueva shell",
@@ -2144,6 +2146,80 @@
         "inline": "Una columna",
         "split": "Dos columnas",
         "wholeFile": "Archivo completo"
+      }
+    },
+    "browser": {
+      "remoteLabel": "Remoto",
+      "localLabel": "Local",
+      "notConnected": "Conéctate a este servidor para navegar a través del túnel.",
+      "blankTitle": "Navegador con túnel",
+      "blank": "Escribe una dirección arriba. Se abre a través de este servidor con un reenvío de puerto local automático.",
+      "forwardFailed": "No se pudo iniciar el reenvío de puerto local."
+    },
+    "forward": {
+      "heading": "Reenvío de puertos",
+      "description": "Los reenvíos locales escuchan en esta máquina; los remotos, en el servidor. Las reglas que uses pueden persistirse.",
+      "add": "Añadir reenvío",
+      "addTitle": "Añadir reenvío de puerto",
+      "editTitle": "Editar reenvío de puerto",
+      "loading": "Cargando reenvíos de puertos…",
+      "empty": "Aún no hay reenvíos de puertos. Añade uno o abre un servicio desde la pestaña Navegador.",
+      "disconnectedHint": "Sin conexión. Las reglas activadas se inician en cuanto la conexión esté lista.",
+      "autoBadge": "Automático",
+      "persistedBadge": "Persistido",
+      "copied": "Dirección copiada.",
+      "copyFailed": "No se pudo copiar la dirección.",
+      "portFallback": "El puerto {{requested}} está en uso; se usa {{actual}}.",
+      "kind": {
+        "local": "Reenvío local",
+        "remote": "Reenvío remoto"
+      },
+      "kindHint": {
+        "local": "Escucha en esta máquina y reenvía a un destino accesible desde el servidor.",
+        "remote": "Escucha en el servidor y reenvía a un destino accesible desde esta máquina."
+      },
+      "status": {
+        "stopped": "Detenido",
+        "running": "En ejecución",
+        "failed": "Error"
+      },
+      "labels": {
+        "localAddress": "Dirección local",
+        "remoteAddress": "Dirección remota",
+        "localTarget": "Destino local",
+        "serverListen": "Escucha del servidor",
+        "waitConnect": "Esperando conexión"
+      },
+      "action": {
+        "start": "Iniciar",
+        "stop": "Detener",
+        "persist": "Persistir",
+        "unpersist": "Dejar de persistir",
+        "edit": "Editar",
+        "remove": "Eliminar",
+        "copy": "Copiar dirección",
+        "openInBrowser": "Abrir en el navegador"
+      },
+      "field": {
+        "kind": "Tipo",
+        "remoteHost": "Host remoto",
+        "remotePort": "Puerto remoto",
+        "localPort": "Puerto de escucha local",
+        "localPortAuto": "Déjalo vacío para preferir el puerto remoto o elegir uno libre si está ocupado.",
+        "serverHost": "Host de escucha del servidor",
+        "serverPort": "Puerto de escucha del servidor",
+        "serverPortAuto": "Déjalo vacío para que el servidor asigne un puerto.",
+        "targetHost": "Host de destino local",
+        "targetPort": "Puerto de destino local",
+        "persist": "Persistir esta regla",
+        "persistHint": "Las reglas persistidas se guardan y se inician automáticamente al conectarse.",
+        "save": "Guardar",
+        "cancel": "Cancelar"
+      },
+      "validation": {
+        "hostRequired": "Introduce un host.",
+        "portRequired": "Introduce un puerto.",
+        "portInvalid": "El puerto debe estar entre 1 y 65535."
       }
     }
   },

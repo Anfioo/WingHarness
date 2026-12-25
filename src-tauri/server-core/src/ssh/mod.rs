@@ -12,6 +12,7 @@ use std::time::Duration;
 use russh::client::Msg;
 
 use crate::error::{ServerError, ServerResult};
+use crate::forward::ForwardManager;
 use crate::host_keys::{self, HostKeyVerdict};
 use crate::models::{ConnectOutcome, MetricsSample, ServerProfile, SessionInfo};
 use crate::monitor::{self, MetricsHandle};
@@ -118,8 +119,89 @@ impl Connection {
         }
     }
 
-    async fn is_alive(&self) -> bool {
+    pub(crate) fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub(crate) async fn is_alive(&self) -> bool {
         !self.handle.lock().await.is_closed()
+    }
+
+    /// Open a `direct-tcpip` channel for a local forward. The channel is
+    /// confirmed by the server before this returns.
+    pub(crate) async fn open_direct_tcpip(
+        &self,
+        target_host: &str,
+        target_port: u16,
+        origin: std::net::SocketAddr,
+    ) -> ServerResult<russh::Channel<Msg>> {
+        let handle = self.handle.lock().await;
+        let result = tokio::time::timeout(
+            session::CONNECT_TIMEOUT,
+            handle.channel_open_direct_tcpip(
+                target_host.to_string(),
+                target_port as u32,
+                origin.ip().to_string(),
+                origin.port() as u32,
+            ),
+        )
+        .await;
+        match result {
+            Ok(Ok(channel)) => Ok(channel),
+            Ok(Err(error)) => {
+                log::warn!(
+                    "server_ssh_direct_tcpip_failed target={target_host}:{target_port} error={error}"
+                );
+                Err(ServerError::internal(
+                    "The SSH server refused the forwarded connection.",
+                ))
+            }
+            Err(_) => Err(ServerError::connect_timeout()),
+        }
+    }
+
+    /// Ask the server to listen for a remote forward; returns the bound port.
+    pub(crate) async fn tcpip_forward(&self, address: &str, port: u32) -> ServerResult<u32> {
+        let handle = self.handle.lock().await;
+        let result = tokio::time::timeout(
+            session::CONNECT_TIMEOUT,
+            handle.tcpip_forward(address.to_string(), port),
+        )
+        .await;
+        match result {
+            Ok(Ok(actual)) => Ok(actual),
+            Ok(Err(error)) => {
+                log::warn!(
+                    "server_ssh_tcpip_forward_failed address={address} port={port} error={error}"
+                );
+                Err(ServerError::internal(
+                    "The SSH server refused the remote forward.",
+                ))
+            }
+            Err(_) => Err(ServerError::connect_timeout()),
+        }
+    }
+
+    /// Cancel a remote forward previously requested on this connection.
+    pub(crate) async fn cancel_tcpip_forward(&self, address: &str, port: u32) -> ServerResult<()> {
+        let handle = self.handle.lock().await;
+        let result = tokio::time::timeout(
+            session::CONNECT_TIMEOUT,
+            handle.cancel_tcpip_forward(address.to_string(), port),
+        )
+        .await;
+        match result {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(error)) => {
+                log::warn!(
+                    "server_ssh_cancel_tcpip_forward_failed address={address} port={port} error={error}"
+                );
+                Err(ServerError::internal(
+                    "The SSH server refused to cancel the remote forward.",
+                ))
+            }
+            Err(_) => Err(ServerError::connect_timeout()),
+        }
     }
 
     async fn close(&self, profile_id: &str) {
@@ -168,6 +250,8 @@ pub struct ConnectionManager {
     connect_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// Set by the command layer on the first connect; output events need it.
     app: OnceLock<tauri::AppHandle>,
+    /// Local and remote port forwards built on the pool's connections.
+    forwards: Arc<ForwardManager>,
 }
 
 impl Default for ConnectionManager {
@@ -179,6 +263,7 @@ impl Default for ConnectionManager {
             metrics: Mutex::new(HashMap::new()),
             connect_locks: Mutex::new(HashMap::new()),
             app: OnceLock::new(),
+            forwards: Arc::new(ForwardManager::new()),
         }
     }
 }
@@ -202,7 +287,13 @@ impl ConnectionManager {
     /// `ServerState::new` never sees it, so the command layer calls this
     /// before the first connect; later calls are no-ops.
     pub fn attach_app(&self, app: tauri::AppHandle) {
+        self.forwards.attach_app(app.clone());
         let _ = self.app.set(app);
+    }
+
+    /// The port-forward engine shared with the command layer.
+    pub fn forwards(&self) -> &Arc<ForwardManager> {
+        &self.forwards
     }
 
     /// Open an interactive shell, connecting to the profile first if needed.
@@ -399,6 +490,10 @@ impl ConnectionManager {
                 );
             }
         }
+
+        // Stop every forward listener before the connection is torn down so
+        // remote forwards are cancelled while the channel still works.
+        self.forwards.detach(profile_id).await;
 
         let connection = self
             .connections
@@ -649,7 +744,12 @@ impl ConnectionManager {
         config.nodelay = true;
         let config = Arc::new(config);
 
-        let handler = client::Client::new(probe.clone(), record, trust_host_key);
+        let handler = client::Client::new(
+            probe.clone(),
+            record,
+            trust_host_key,
+            self.forwards.registry(&profile.id),
+        );
         let connected = tokio::time::timeout(
             session::CONNECT_TIMEOUT,
             russh::client::connect(config, (profile.host.as_str(), profile.port), handler),
@@ -703,6 +803,9 @@ impl ConnectionManager {
         // Collection starts as soon as the connection is usable, whether or
         // not the window has opened the monitor tab.
         self.start_metrics(&profile.id, connection.clone());
+        // Enabled manual forwards start with the connection; the forward
+        // manager also watches it so their listeners stop when it drops.
+        self.forwards.attach(&profile.id, connection.clone());
         if let Err(error) =
             Store::open().and_then(|store| store.touch_connected(&profile.id, unix_now()))
         {

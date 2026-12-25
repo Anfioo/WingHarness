@@ -131,7 +131,11 @@ The cost is that the module owns the wry view itself: every operation is
 marshalled to the main thread with `AppHandle::run_on_main_thread`, the views
 live in main-thread thread-local storage, and they are dropped when the main
 window is destroyed or the app exits. The `devtools` feature, the window theme
-and the navigation handler are wired the way Tauri would wire them.
+and the navigation handler are wired the way Tauri would wire them. The same
+module also backs the server manager's tunneled browser tabs: `browser_open`
+names the parent window (`main` or `server-manager`), and tab sweeps and
+window-destroyed cleanup are scoped per window so the two tab sets never touch
+each other (see [SERVERS.md](./SERVERS.md)).
 
 ## Navigation gate
 

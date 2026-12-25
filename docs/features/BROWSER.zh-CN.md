@@ -109,8 +109,11 @@ Tauri 会向它创建的每个 webview 都定义 `window.__TAURI_INTERNALS__` �
 而不是经 Tauri 创建：页面因此既没有 Tauri 全局变量，也没有任何 IPC 面。
 
 代价是模块自己持有 wry 视图：每个操作都要经 `AppHandle::run_on_main_thread` 编组到
-主线程，视图存放在主线程线程本地存储里，并在主窗口销毁或应用退出时释放。
-`devtools` 特性、窗口主题与导航处理都按 Tauri 原本的方式接好。
+主线程，视图存放在主线程线程本地存储里，并在所属窗口（`main` 或
+`server-manager`）销毁或应用退出时释放。`devtools` 特性、窗口主题与导航处理都按
+Tauri 原本的方式接好。同一模块也支撑服务器管理器的隧道浏览器标签：`browser_open`
+指定父窗口，标签清理与窗口销毁清理按窗口隔离，两套标签互不干扰（见
+[SERVERS.zh-CN.md](./SERVERS.zh-CN.md)）。
 
 ## 导航闸门
 

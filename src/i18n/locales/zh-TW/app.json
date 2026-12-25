@@ -1922,7 +1922,9 @@
       "tab": {
         "terminal": "終端機",
         "sftp": "XFTP",
-        "metrics": "監控"
+        "metrics": "監控",
+        "browser": "瀏覽器",
+        "forwards": "連接埠轉送"
       },
       "shell": "Shell",
       "newShell": "新增 Shell",
@@ -2142,6 +2144,80 @@
         "inline": "單欄",
         "split": "雙欄",
         "wholeFile": "完整檔案"
+      }
+    },
+    "browser": {
+      "remoteLabel": "遠端",
+      "localLabel": "本機",
+      "notConnected": "連接此伺服器後才能透過通道瀏覽。",
+      "blankTitle": "通道瀏覽器",
+      "blank": "在上方輸入位址，將透過自動建立的本機連接埠轉送在此伺服器上開啟。",
+      "forwardFailed": "無法啟動本機連接埠轉送。"
+    },
+    "forward": {
+      "heading": "連接埠轉送",
+      "description": "本機轉送在本機監聽，遠端轉送在伺服器上監聽；常用的規則可以持久化。",
+      "add": "新增轉送",
+      "addTitle": "新增連接埠轉送",
+      "editTitle": "編輯連接埠轉送",
+      "loading": "正在載入連接埠轉送…",
+      "empty": "還沒有連接埠轉送。新增一條，或在「瀏覽器」分頁開啟服務。",
+      "disconnectedHint": "未連線。連線就緒後，已啟用的規則會自動啟動。",
+      "autoBadge": "自動",
+      "persistedBadge": "已持久化",
+      "copied": "位址已複製。",
+      "copyFailed": "無法複製位址。",
+      "portFallback": "連接埠 {{requested}} 已被佔用，改用 {{actual}}。",
+      "kind": {
+        "local": "本機轉送",
+        "remote": "遠端轉送"
+      },
+      "kindHint": {
+        "local": "在本機監聽，並轉送到伺服器可存取的目的地。",
+        "remote": "在伺服器上監聽，並轉送到本機可存取的目的地。"
+      },
+      "status": {
+        "stopped": "已停止",
+        "running": "執行中",
+        "failed": "失敗"
+      },
+      "labels": {
+        "localAddress": "本機位址",
+        "remoteAddress": "遠端位址",
+        "localTarget": "本機目標",
+        "serverListen": "伺服器監聽",
+        "waitConnect": "等待連線"
+      },
+      "action": {
+        "start": "啟動",
+        "stop": "停止",
+        "persist": "持久化",
+        "unpersist": "取消持久化",
+        "edit": "編輯",
+        "remove": "移除",
+        "copy": "複製位址",
+        "openInBrowser": "在瀏覽器中開啟"
+      },
+      "field": {
+        "kind": "類型",
+        "remoteHost": "遠端主機",
+        "remotePort": "遠端連接埠",
+        "localPort": "本機監聽連接埠",
+        "localPortAuto": "留空則優先使用遠端連接埠，被佔用時自動選擇空閒連接埠。",
+        "serverHost": "伺服器監聽位址",
+        "serverPort": "伺服器監聽連接埠",
+        "serverPortAuto": "留空則由伺服器分配連接埠。",
+        "targetHost": "本機目標主機",
+        "targetPort": "本機目標連接埠",
+        "persist": "持久化此規則",
+        "persistHint": "持久化的規則會被儲存，並在連線時自動啟動。",
+        "save": "儲存",
+        "cancel": "取消"
+      },
+      "validation": {
+        "hostRequired": "請輸入主機。",
+        "portRequired": "請輸入連接埠。",
+        "portInvalid": "連接埠必須介於 1 到 65535 之間。"
       }
     }
   },

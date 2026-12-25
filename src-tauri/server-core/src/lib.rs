@@ -10,6 +10,7 @@ pub mod agent;
 pub mod commands;
 pub mod error;
 pub mod events;
+pub mod forward;
 pub mod host_keys;
 pub mod legacy_secrets;
 pub mod local_fs;

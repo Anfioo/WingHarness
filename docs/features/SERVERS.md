@@ -19,8 +19,9 @@ the engine is [`src-tauri/server-core`](../../src-tauri/server-core), built on
 `openServerWindow(profileId)` focuses the existing window and emits
 `server-open-profile` to it rather than creating another. On first creation the
 profile id travels in `?profile=`; after that, tabs are opened by the event. Each
-server tab carries three views — **终端** (Terminal), **XFTP** and **监控**
-(Metrics) — and the terminal view has one sub-tab per shell.
+server tab carries five views — **终端** (Terminal), **XFTP**, **监控**
+(Metrics), **浏览器** (Browser) and **端口转发** (Port forwarding) — and the
+terminal view has one sub-tab per shell.
 
 Closing a tab calls `server_connection_close`; closing the window closes every
 profile first and then destroys it.
@@ -129,6 +130,66 @@ process/thread counts. History holds 300 samples; the sampler stops after three
 consecutive failures and does not restart until the connection is reopened. It
 starts with the connection, not when the tab is opened.
 
+## Port forwarding
+
+Each server tab has a **端口转发** (Port forwarding) view built on the profile's
+single SSH connection. Two rule kinds exist:
+
+| Kind | Listens on | Forwards to | SSH request |
+| --- | --- | --- | --- |
+| **本地转发** (Local, `-L`) | this machine, `127.0.0.1` by default | a target reachable from the server | `direct-tcpip` per connection |
+| **远程转发** (Remote, `-R`) | the server, at its chosen bind address | a target reachable from this machine | `tcpip-forward` + `forwarded-tcpip` |
+
+- A local rule with no explicit local port prefers the remote target's port
+  (so `127.0.0.1:8080` usually stays `8080`) and falls back to a free loopback
+  port when it is taken; an explicit local port that is occupied fails with an
+  error instead of silently moving. A remote rule without a port asks the
+  server to assign one.
+- Every accepted local connection opens its own `direct-tcpip` channel.
+  Remote channels are routed to their local target by port through a
+  per-profile registry shared with the SSH client handler; unknown
+  remote-forward ports are refused.
+- Rules start when enabled; manual rules start automatically when the profile
+  connects, and every listener stops when the connection closes or drops (a
+  watcher checks the connection every 2 s). A stopped rule stays listed.
+- **Persistence is opt-in.** The pin button (or the checkbox in the add/edit
+  dialog) writes the rule to `forwards.json`; persisted rules survive restarts
+  and start automatically on connect. A rule created by the browser is an
+  **auto** rule: memory only, released when no browser tab holds it or the
+  connection detaches, and promoted to a manual rule if the user persists or
+  edits it.
+- Editing an auto rule turns it into a manual rule. Removing an auto rule while
+  its browser tab still needs it makes the next navigation create a fresh one.
+
+## Tunneled browser
+
+A server tab's **浏览器** (Browser) view is a tabbed browser whose traffic goes
+through the profile's SSH connection. Entering any `http` / `https` address (any
+host or IP) calls `server_forward_ensure_auto` for the address's host and port,
+gets a local auto rule, and opens the tab on the rewritten loopback URL while
+showing both addresses in a strip below the toolbar:
+
+```
+Remote  http://127.0.0.1:8080/     →   Local  http://127.0.0.1:8080/
+```
+
+- The same webview machinery as the main browser page is reused, but the tab
+  webviews are created as children of the `server-manager` window; tab state
+  and cleanup are scoped per window, so the main page's tabs and a server's
+  tabs never sweep each other.
+- Auto rules are shared per target and leased by navigation owner ids; closing
+  a tab, navigating to another target, or unmounting the server view releases
+  the lease. While the tab is open its local address also appears in the port
+  forwarding view.
+- The browser view requires a connected profile. A drop keeps the tabs but
+  their local listeners stop; reloading (or resubmitting the address) ensures
+  the rule again after reconnecting.
+- Rewriting the address to localhost has limits: the `Host` header, cookies
+  and origin are the loopback address. Plain HTTP services work; HTTPS to a
+  hostname or IP certificate fails validation because the browser connects to
+  `127.0.0.1`, and absolute redirects or links to the real remote host bypass
+  the tunnel. Use the main browser page for ordinary websites.
+
 ## AI terminals
 
 The shell area also hosts AI-controlled terminals opened through MCP Hub's
@@ -198,6 +259,7 @@ default, the same setting the AI terminal uses).
 | Local | `server_local_home`, `_list`, `_mkdir`, `_rename`, `_delete` |
 | Transfers | `server_transfer_start`, `_pause`, `_resume`, `_cancel`, `_list` |
 | Monitor and prefs | `server_metrics_history`, `server_prefs_get`, `server_prefs_set` |
+| Port forwarding | `server_forward_list`, `server_forward_add`, `server_forward_update`, `server_forward_remove`, `server_forward_start`, `server_forward_stop`, `server_forward_set_persisted`, `server_forward_ensure_auto`, `server_forward_release_auto` |
 | AI terminal | `server_agent_shell_open`, `_run`, `_interrupt`, `_close`, `_takeover`, `_set_policy`, `_approve`, `_list`, `_state`, `_subscribe`, `_presented`; `server_agent_prefs_get`, `server_agent_prefs_set` |
 | AI file changes | `server_agent_change_presented`, `server_agent_change_approve` |
 
@@ -208,6 +270,7 @@ default, the same setting the AI terminal uses).
 | `server:transfer-progress` | `{ transferId, profileId, transferred, total, bytesPerSec, state }` |
 | `server:transfer-done` | `{ transferId, state, error }` |
 | `server:metrics` | `{ profileId, sample }` |
+| `server:forwards-changed` | `{ profileId }` |
 | private channel | `{ kind: "change", payload: SftpChange }`, `{ kind: "changeDone", payload: { requestId } }` |
 
 Connection state is polled rather than emitted (the picker every 5 s, the metrics
@@ -222,6 +285,7 @@ use the private IPC channel registered by `server_agent_shell_subscribe` (see
 <data dir>/server/
 ├── servers.json       # { version: 2, profiles: [...], prefs: {...} }
 ├── known_hosts.json   # { version: 1, records: { <profileId>: HostKeyRecord } }
+├── forwards.json      # { version: 1, rules: [...] } — persisted port-forward rules
 └── agent.json         # AI terminal rules: default policy, profile overrides, allowlist, blocklist
 ```
 
@@ -264,6 +328,14 @@ algorithm, host, port and the time it was trusted.
 - AI file changes require UTF-8 text up to 2 MiB for a text diff. Binary or
   oversized old files are shown as having no text diff, and pending approval
   cards are memory only (cancelled when the window closes).
+- Port forwarding supports local (`-L`) and remote (`-R`) TCP rules only — no
+  dynamic SOCKS and no Unix sockets. Remote binds depend on the server's
+  forwarding policy (`AllowTcpForwarding`, `GatewayPorts`).
+- Auto forward rules are memory only; only persisted manual rules are written
+  to `forwards.json`, and they are never removed automatically.
+- The tunneled browser rewrites addresses to localhost: HTTPS certificates for
+  hostnames or IPs fail validation, and absolute redirects or links to the
+  real remote host bypass the tunnel.
 
 ## Wiring this module into another app
 
@@ -297,3 +369,7 @@ algorithm, host, port and the time it was trusted.
 | AI file change cards never appear / time out | The `server-manager` window could not be shown or the approval was left unanswered; reconnect or retry the tool call |
 | An AI tab disappears after reconnect | AI sessions are not persisted; only manual shells reconnect — open a new AI session |
 | "not allowed by ACL" | Missing from `build.rs` or `capabilities/default.json` |
+| A browser tab says "not connected" | The profile is not connected; reconnect the server first |
+| A local forward fails with "Could not listen" | The requested local port is in use; clear the local port to pick a free one |
+| A remote forward is refused | The server disallows TCP forwarding, or the bind address/port conflicts |
+| HTTPS through the tunneled browser shows a certificate error | The page was rewritten to `127.0.0.1`; use the main browser page instead |

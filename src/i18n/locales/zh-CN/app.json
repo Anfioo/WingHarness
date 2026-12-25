@@ -1920,7 +1920,9 @@
       "tab": {
         "terminal": "终端",
         "sftp": "XFTP",
-        "metrics": "监控"
+        "metrics": "监控",
+        "browser": "浏览器",
+        "forwards": "端口转发"
       },
       "shell": "终端",
       "newShell": "新建终端",
@@ -2140,6 +2142,80 @@
         "inline": "单栏",
         "split": "双栏",
         "wholeFile": "完整文件"
+      }
+    },
+    "browser": {
+      "remoteLabel": "远程",
+      "localLabel": "本地",
+      "notConnected": "连接此服务器后才能通过隧道浏览。",
+      "blankTitle": "隧道浏览器",
+      "blank": "在上方输入地址，将通过自动创建的本地端口转发在此服务器上打开。",
+      "forwardFailed": "无法启动本地端口转发。"
+    },
+    "forward": {
+      "heading": "端口转发",
+      "description": "本地转发在本机监听，远程转发在服务器上监听；常用的规则可以持久化。",
+      "add": "添加转发",
+      "addTitle": "添加端口转发",
+      "editTitle": "编辑端口转发",
+      "loading": "正在加载端口转发…",
+      "empty": "还没有端口转发。添加一条，或在「浏览器」标签页打开服务。",
+      "disconnectedHint": "未连接。连接就绪后，已启用的规则会自动启动。",
+      "autoBadge": "自动",
+      "persistedBadge": "已持久化",
+      "copied": "地址已复制。",
+      "copyFailed": "无法复制地址。",
+      "portFallback": "端口 {{requested}} 已被占用，改用 {{actual}}。",
+      "kind": {
+        "local": "本地转发",
+        "remote": "远程转发"
+      },
+      "kindHint": {
+        "local": "在本机监听，并转发到服务器可访问的目标。",
+        "remote": "在服务器上监听，并转发到本机可访问的目标。"
+      },
+      "status": {
+        "stopped": "已停止",
+        "running": "运行中",
+        "failed": "失败"
+      },
+      "labels": {
+        "localAddress": "本地地址",
+        "remoteAddress": "远程地址",
+        "localTarget": "本地目标",
+        "serverListen": "服务器监听",
+        "waitConnect": "等待连接"
+      },
+      "action": {
+        "start": "启动",
+        "stop": "停止",
+        "persist": "持久化",
+        "unpersist": "取消持久化",
+        "edit": "编辑",
+        "remove": "删除",
+        "copy": "复制地址",
+        "openInBrowser": "在浏览器中打开"
+      },
+      "field": {
+        "kind": "类型",
+        "remoteHost": "远程主机",
+        "remotePort": "远程端口",
+        "localPort": "本地监听端口",
+        "localPortAuto": "留空则优先使用远程端口，被占用时自动选择空闲端口。",
+        "serverHost": "服务器监听地址",
+        "serverPort": "服务器监听端口",
+        "serverPortAuto": "留空则由服务器分配端口。",
+        "targetHost": "本地目标主机",
+        "targetPort": "本地目标端口",
+        "persist": "持久化此规则",
+        "persistHint": "持久化的规则会被保存，并在连接时自动启动。",
+        "save": "保存",
+        "cancel": "取消"
+      },
+      "validation": {
+        "hostRequired": "请输入主机。",
+        "portRequired": "请输入端口。",
+        "portInvalid": "端口必须在 1 到 65535 之间。"
       }
     }
   },

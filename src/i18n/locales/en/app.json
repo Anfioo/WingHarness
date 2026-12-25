@@ -1922,7 +1922,9 @@
       "tab": {
         "terminal": "Terminal",
         "sftp": "XFTP",
-        "metrics": "Monitor"
+        "metrics": "Monitor",
+        "browser": "Browser",
+        "forwards": "Port forwarding"
       },
       "shell": "Shell",
       "newShell": "New shell",
@@ -2142,6 +2144,80 @@
         "inline": "Single column",
         "split": "Two columns",
         "wholeFile": "Whole file"
+      }
+    },
+    "browser": {
+      "remoteLabel": "Remote",
+      "localLabel": "Local",
+      "notConnected": "Connect to this server to browse through the tunnel.",
+      "blankTitle": "Tunneled browser",
+      "blank": "Enter an address above. It opens through this server with an automatic local port forward.",
+      "forwardFailed": "The local port forward could not be started."
+    },
+    "forward": {
+      "heading": "Port forwarding",
+      "description": "Local forwards listen on this machine; remote forwards listen on the server. Rules you rely on can be persisted.",
+      "add": "Add forward",
+      "addTitle": "Add port forward",
+      "editTitle": "Edit port forward",
+      "loading": "Loading port forwards…",
+      "empty": "No port forwards yet. Add one, or open a service from the Browser tab.",
+      "disconnectedHint": "Not connected. Enabled rules start as soon as the connection is ready.",
+      "autoBadge": "Auto",
+      "persistedBadge": "Persisted",
+      "copied": "Address copied.",
+      "copyFailed": "Could not copy the address.",
+      "portFallback": "Port {{requested}} was in use; using {{actual}} instead.",
+      "kind": {
+        "local": "Local forward",
+        "remote": "Remote forward"
+      },
+      "kindHint": {
+        "local": "Listen on this machine and forward to a target reachable from the server.",
+        "remote": "Listen on the server and forward to a target reachable from this machine."
+      },
+      "status": {
+        "stopped": "Stopped",
+        "running": "Running",
+        "failed": "Failed"
+      },
+      "labels": {
+        "localAddress": "Local address",
+        "remoteAddress": "Remote address",
+        "localTarget": "Local target",
+        "serverListen": "Server listener",
+        "waitConnect": "Waiting for connection"
+      },
+      "action": {
+        "start": "Start",
+        "stop": "Stop",
+        "persist": "Persist",
+        "unpersist": "Stop persisting",
+        "edit": "Edit",
+        "remove": "Remove",
+        "copy": "Copy address",
+        "openInBrowser": "Open in browser"
+      },
+      "field": {
+        "kind": "Type",
+        "remoteHost": "Remote host",
+        "remotePort": "Remote port",
+        "localPort": "Local listen port",
+        "localPortAuto": "Leave empty to prefer the remote port, or pick a free one when it is taken.",
+        "serverHost": "Server listen host",
+        "serverPort": "Server listen port",
+        "serverPortAuto": "Leave empty to let the server assign a port.",
+        "targetHost": "Local target host",
+        "targetPort": "Local target port",
+        "persist": "Persist this rule",
+        "persistHint": "Persisted rules are saved and start automatically when you connect.",
+        "save": "Save",
+        "cancel": "Cancel"
+      },
+      "validation": {
+        "hostRequired": "Enter a host.",
+        "portRequired": "Enter a port.",
+        "portInvalid": "The port must be between 1 and 65535."
       }
     }
   },

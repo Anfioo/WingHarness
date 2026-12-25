@@ -18,6 +18,8 @@ import type {
   ConflictPolicy,
   ConnectOutcome,
   ConnectionState,
+  ForwardRule,
+  ForwardRuleInput,
   HostKeyRecord,
   MetricsSample,
   SecretKind,
@@ -488,5 +490,76 @@ export async function serverAgentPrefsSet(prefs: AgentTerminalPrefs): Promise<Ag
   return await invokeCommand<{ prefs: AgentTerminalPrefs }, AgentTerminalPrefs>(
     "server_agent_prefs_set",
     { prefs }
+  );
+}
+
+// Port forwarding.
+
+export async function serverForwardList(profileId: string): Promise<ForwardRule[]> {
+  return await invokeCommand<{ profileId: string }, ForwardRule[]>("server_forward_list", {
+    profileId,
+  });
+}
+
+export async function serverForwardAdd(
+  profileId: string,
+  input: ForwardRuleInput
+): Promise<ForwardRule> {
+  return await invokeCommand<{ profileId: string; input: ForwardRuleInput }, ForwardRule>(
+    "server_forward_add",
+    { profileId, input }
+  );
+}
+
+export async function serverForwardUpdate(
+  ruleId: string,
+  input: ForwardRuleInput
+): Promise<ForwardRule> {
+  return await invokeCommand<{ ruleId: string; input: ForwardRuleInput }, ForwardRule>(
+    "server_forward_update",
+    { ruleId, input }
+  );
+}
+
+export async function serverForwardRemove(ruleId: string): Promise<void> {
+  return await invokeCommand<{ ruleId: string }, void>("server_forward_remove", { ruleId });
+}
+
+export async function serverForwardStart(ruleId: string): Promise<ForwardRule> {
+  return await invokeCommand<{ ruleId: string }, ForwardRule>("server_forward_start", { ruleId });
+}
+
+export async function serverForwardStop(ruleId: string): Promise<ForwardRule> {
+  return await invokeCommand<{ ruleId: string }, ForwardRule>("server_forward_stop", { ruleId });
+}
+
+export async function serverForwardSetPersisted(
+  ruleId: string,
+  persisted: boolean
+): Promise<ForwardRule> {
+  return await invokeCommand<{ ruleId: string; persisted: boolean }, ForwardRule>(
+    "server_forward_set_persisted",
+    { ruleId, persisted }
+  );
+}
+
+/** Finds or creates the browser's local rule for a target and returns it. */
+export async function serverForwardEnsureAuto(
+  profileId: string,
+  targetHost: string,
+  targetPort: number,
+  owner: string
+): Promise<ForwardRule> {
+  return await invokeCommand<
+    { profileId: string; targetHost: string; targetPort: number; owner: string },
+    ForwardRule
+  >("server_forward_ensure_auto", { profileId, targetHost, targetPort, owner });
+}
+
+/** Drops one browser tab's hold on an auto rule. */
+export async function serverForwardReleaseAuto(ruleId: string, owner: string): Promise<void> {
+  return await invokeCommand<{ ruleId: string; owner: string }, void>(
+    "server_forward_release_auto",
+    { ruleId, owner }
   );
 }

@@ -1,6 +1,7 @@
 //! The child webviews behind the browser page's tabs.
 //!
-//! Every tab is one wry child webview of the main window, keyed by its tab id
+//! Every tab is one wry child webview of its calling window (the main window's
+//! browser page or the server manager's tunneled browser), keyed by its tab id
 //! and sharing the `default` WebView2 profile. Switching tabs hides the inactive
 //! ones instead of destroying them, so a page keeps its state — and its login —
 //! while the user moves around.
@@ -49,9 +50,15 @@ use super::{
     Bounds, BrowserError, ClearDataReport, Direction, TabState, PROFILE,
 };
 
+/// One live tab webview and the window whose client area holds it.
+struct ViewEntry {
+    view: Rc<wry::WebView>,
+    window: String,
+}
+
 thread_local! {
     /// Live tab webviews, keyed by tab id. Only the main thread touches this.
-    static VIEWS: RefCell<HashMap<String, Rc<wry::WebView>>> = RefCell::new(HashMap::new());
+    static VIEWS: RefCell<HashMap<String, ViewEntry>> = RefCell::new(HashMap::new());
 
     /// The WebView2 profile shared by every tab. It has to outlive the webviews
     /// built from it, so it stays on the main thread for as long as the app.
@@ -128,7 +135,7 @@ fn with_existing_view<T: Send + 'static>(
 ) -> Result<Option<T>, String> {
     let tab = tab_id.to_string();
     on_main_thread(app, move || {
-        let Some(view) = VIEWS.with(|views| views.borrow().get(&tab).cloned()) else {
+        let Some(view) = VIEWS.with(|views| views.borrow().get(&tab).map(|entry| entry.view.clone())) else {
             return Ok(None);
         };
         work(&view).map(Some)
@@ -176,8 +183,10 @@ fn wry_theme(theme: tauri::Theme) -> wry::Theme {
 /// around the UI never stacks duplicates. Creating and destroying run under
 /// [`super::ops_lock`] and sweep the previous document's webviews first, so the
 /// tab found below is genuinely this document's.
+#[allow(clippy::too_many_arguments)]
 pub fn open(
     app: &AppHandle,
+    window: &str,
     document: &str,
     run: &str,
     tab_id: &str,
@@ -191,6 +200,7 @@ pub fn open(
         .map_err(|_| error("internal", "The browser lock is poisoned."))?;
 
     let state = TabState {
+        window: window.to_string(),
         document: document.to_string(),
         run: run.to_string(),
         loaded: true,
@@ -200,7 +210,7 @@ pub fn open(
     // replaced. Sweeping first clears every tab this window holds that this
     // document did not open — the reused tab excepted — so what is found below
     // is ours.
-    sweep_other_documents(app, document, tab_id);
+    sweep_other_documents(app, window, document, tab_id);
 
     if has_view(app, tab_id)? {
         insert_tab(app, tab_id, state);
@@ -210,14 +220,17 @@ pub fn open(
 
     let target = Url::parse(&allowed).map_err(|_| gate_error(NavError::Unparsable))?;
 
-    let window = app
-        .get_window("main")
-        .ok_or_else(|| error("webview-unavailable", "The main window is not available."))?;
+    let window_handle = app
+        .get_window(window)
+        .ok_or_else(|| error("webview-unavailable", "The browser window is not available."))?;
     // `theme()` is a blocking getter, so it has to be read here on the calling
     // thread rather than inside the main-thread closure.
     #[cfg(windows)]
-    let theme = window.theme().map(wry_theme).unwrap_or(wry::Theme::Light);
-    drop(window);
+    let theme = window_handle
+        .theme()
+        .map(wry_theme)
+        .unwrap_or(wry::Theme::Light);
+    drop(window_handle);
 
     // Every tab shares one profile, which is what makes a login shared between
     // tabs. Passing it explicitly keeps the browser's cookies and storage
@@ -236,12 +249,13 @@ pub fn open(
     let tab = tab_id.to_string();
     let log_tab = tab_id.to_string();
     let target = target.to_string();
+    let window_label = window.to_string();
     let app_for_build = app.clone();
 
     on_main_thread(app, move || -> Result<(), String> {
         let window = app_for_build
-            .get_window("main")
-            .ok_or_else(|| error("webview-unavailable", "The main window is not available."))?;
+            .get_window(&window_label)
+            .ok_or_else(|| error("webview-unavailable", "The browser window is not available."))?;
 
         CONTEXT.with(|slot| -> Result<(), String> {
             let mut slot = slot.borrow_mut();
@@ -297,7 +311,13 @@ pub fn open(
             })?;
 
             VIEWS.with(|views| {
-                views.borrow_mut().insert(tab.clone(), Rc::new(view));
+                views.borrow_mut().insert(
+                    tab.clone(),
+                    ViewEntry {
+                        view: Rc::new(view),
+                        window: window_label.clone(),
+                    },
+                );
             });
             Ok(())
         })
@@ -452,10 +472,21 @@ pub(crate) fn close_view(app: &AppHandle, tab_id: &str) -> Result<(), String> {
     })
 }
 
-/// The tab ids whose webviews are alive right now.
-pub(crate) fn live_tab_ids(app: &AppHandle) -> Result<Vec<String>, String> {
-    on_main_thread(app, || {
-        VIEWS.with(|views| views.borrow().keys().cloned().collect())
+/// The tab ids whose webviews are alive right now, optionally only in one window.
+pub(crate) fn live_tab_ids(app: &AppHandle, window: Option<&str>) -> Result<Vec<String>, String> {
+    let window = window.map(str::to_string);
+    on_main_thread(app, move || {
+        VIEWS.with(|views| {
+            views
+                .borrow()
+                .iter()
+                .filter(|(_, entry)| match window.as_deref() {
+                    Some(label) => entry.window == label,
+                    None => true,
+                })
+                .map(|(id, _)| id.clone())
+                .collect()
+        })
     })
 }
 
@@ -510,7 +541,7 @@ pub(crate) fn drop_all_views(app: &AppHandle) {
         }
     }
 
-    let removed: Vec<Rc<wry::WebView>> = VIEWS.with(|views| {
+    let removed: Vec<ViewEntry> = VIEWS.with(|views| {
         let mut views = views.borrow_mut();
         let ids: Vec<String> = views.keys().cloned().collect();
         ids.into_iter().filter_map(|id| views.remove(&id)).collect()
@@ -518,7 +549,27 @@ pub(crate) fn drop_all_views(app: &AppHandle) {
     drop(removed);
 }
 
-/// Retints every live tab webview to match the main window.
+/// Drops the tab webviews that belong to one destroyed window, and their tab
+/// entries. Called on the main thread from that window's `Destroyed` event.
+pub(crate) fn drop_window_views(app: &AppHandle, window_label: &str) {
+    if let Some(state) = app.try_state::<super::BrowserState>() {
+        if let Ok(mut tabs) = state.tabs.lock() {
+            tabs.retain(|_, tab| tab.window != window_label);
+        }
+    }
+    let removed: Vec<ViewEntry> = VIEWS.with(|views| {
+        let mut views = views.borrow_mut();
+        let ids: Vec<String> = views
+            .iter()
+            .filter(|(_, entry)| entry.window == window_label)
+            .map(|(id, _)| id.clone())
+            .collect();
+        ids.into_iter().filter_map(|id| views.remove(&id)).collect()
+    });
+    drop(removed);
+}
+
+/// Retints every live tab webview to match the window theme.
 ///
 /// Tauri does this for the webviews it owns; a raw wry webview has to be told
 /// by the app. Runs on the main thread, from the window's `ThemeChanged` event.
@@ -526,8 +577,13 @@ pub(crate) fn apply_theme(theme: tauri::Theme) {
     #[cfg(windows)]
     {
         use wry::WebViewExtWindows;
-        let views: Vec<Rc<wry::WebView>> =
-            VIEWS.with(|views| views.borrow().values().cloned().collect());
+        let views: Vec<Rc<wry::WebView>> = VIEWS.with(|views| {
+            views
+                .borrow()
+                .values()
+                .map(|entry| entry.view.clone())
+                .collect()
+        });
         for view in views {
             let _ = view.set_theme(wry_theme(theme));
         }
@@ -580,7 +636,7 @@ pub fn clear_data(app: &AppHandle) -> Result<ClearDataReport, String> {
             .lock()
             .map_err(|_| error("internal", "The browser lock is poisoned."))?;
 
-        for tab_id in live_tab_ids(app)? {
+        for tab_id in live_tab_ids(app, None)? {
             let result = with_existing_view(app, &tab_id, |view| {
                 view.clear_all_browsing_data().map_err(|cause| {
                     error(
@@ -607,7 +663,7 @@ pub fn clear_data(app: &AppHandle) -> Result<ClearDataReport, String> {
 
         // Read before the lock is released, so an open or close cannot slip
         // between the last request and this count.
-        alive = live_tab_ids(app)?.len();
+        alive = live_tab_ids(app, None)?.len();
     }
 
     let mut removed = false;

@@ -66,6 +66,8 @@ pub struct BrowserState {
 /// What the backend remembers about one tab.
 #[derive(Clone, Debug)]
 pub struct TabState {
+    /// The window whose client area holds the tab webview.
+    pub window: String,
     /// The page load (`document`) that opened this tab.
     pub document: String,
     /// The effect run inside that document that opened it.
@@ -183,28 +185,30 @@ pub(crate) fn is_owned_by_document(app: &AppHandle, tab_id: &str, document: &str
         .unwrap_or(false)
 }
 
-/// Closes every tab webview the previous document left behind, except `keep`.
+/// Closes every tab webview the previous document left behind in `window`,
+/// except `keep`.
 ///
 /// Run as a new document opens one of its tabs. Within one window there is only
 /// ever one live browser document, so any tab owned by a different document —
 /// or by none at all, a leftover — belongs to the page that was just replaced
-/// and is safe to remove. Doing it on the way in, rather than only on the way
-/// out, is what makes a stale tab impossible: by the time the new document shows
-/// anything, the old document's webviews are gone, whether or not its own
-/// `pagehide` cleanup ran.
-///
-/// This matters because a child webview belongs to the window, not to the page
-/// that asked for it: navigating away or reloading the frontend does not make it
-/// disappear on its own.
-pub(crate) fn sweep_other_documents(app: &AppHandle, document: &str, keep: &str) {
-    // Tabs this table knows about, opened by another document.
+/// and is safe to remove. Tabs of other windows are untouched: the main
+/// window's browser page and the server manager's browser both use this module.
+pub(crate) fn sweep_other_documents(
+    app: &AppHandle,
+    window: &str,
+    document: &str,
+    keep: &str,
+) {
+    // Tabs this table knows about in this window, opened by another document.
     let foreign: Vec<String> = app
         .state::<BrowserState>()
         .tabs
         .lock()
         .map(|tabs| {
             tabs.iter()
-                .filter(|(tab_id, tab)| tab_id.as_str() != keep && tab.document != document)
+                .filter(|(tab_id, tab)| {
+                    tab.window == window && tab_id.as_str() != keep && tab.document != document
+                })
                 .map(|(tab_id, _)| tab_id.clone())
                 .collect()
         })
@@ -215,10 +219,9 @@ pub(crate) fn sweep_other_documents(app: &AppHandle, document: &str, keep: &str)
         forget_tab(app, &tab_id);
     }
 
-    // Webviews of this module that no tab claims at all: leftovers from a page
-    // load that never registered them. This window's live document owns every
-    // tab it opened, so anything unregistered here can be swept.
-    for tab_id in webview::live_tab_ids(app).unwrap_or_default() {
+    // Webviews of this module in this window that no tab claims at all:
+    // leftovers from a page load that never registered them.
+    for tab_id in webview::live_tab_ids(app, Some(window)).unwrap_or_default() {
         if tab_id != keep && tab_state(app, &tab_id).is_none() {
             let _ = webview::close_view(app, &tab_id);
         }

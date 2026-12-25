@@ -14,6 +14,8 @@ pub const SERVER_TRANSFER_DONE: &str = "server:transfer-done";
 pub const SERVER_METRICS: &str = "server:metrics";
 /// Frontend-only: the picker asks the window to open one profile.
 pub const SERVER_OPEN_PROFILE: &str = "server-open-profile";
+/// Forward rules changed for one profile: `{ profileId }`.
+pub const SERVER_FORWARDS: &str = "server:forwards-changed";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

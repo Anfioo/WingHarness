@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import {
   Activity,
   AlertTriangle,
+  ArrowLeftRight,
   FolderTree,
+  Globe,
   RefreshCw,
   SquareTerminal,
   Unplug,
@@ -22,6 +24,8 @@ import { loadTerminalPrefs, type TerminalPrefs } from "@/pages/local-terminal/pr
 import { SshTab, type SshTabHandle } from "./ssh-tab";
 import SftpTab from "./sftp-tab";
 import { MetricsTab } from "./metrics-tab";
+import BrowserTab from "./browser-tab";
+import ForwardTab from "./forward-tab";
 
 const TERMINAL_PREFS_KEY = "local-terminal-prefs";
 
@@ -48,19 +52,26 @@ export type ServerTabProps = {
 };
 
 /**
- * One server: the connection header, and the terminal / XFTP / metrics views.
+ * One server: the connection header, and the terminal / XFTP / metrics /
+ * browser / port-forwarding views.
  *
  * The terminal stays mounted for as long as the server tab lives (hidden when
- * another view is shown) so xterm keeps its scrollback. XFTP and metrics are
- * mounted on first use only, so opening a server costs one shell connection
- * and nothing else.
+ * another view is shown) so xterm keeps its scrollback. XFTP, metrics, the
+ * browser and the forwarding view are mounted on first use only, so opening a
+ * server costs one shell connection and nothing else.
  */
 export function ServerTab({ profile, active, agentTarget, onStateChange }: ServerTabProps) {
   const { t } = useAppTranslation();
 
-  const [view, setView] = useState<"terminal" | "sftp" | "metrics">("terminal");
+  const [view, setView] = useState<"terminal" | "sftp" | "metrics" | "browser" | "forwards">(
+    "terminal"
+  );
   const [sftpMounted, setSftpMounted] = useState(false);
   const [metricsMounted, setMetricsMounted] = useState(false);
+  const [browserMounted, setBrowserMounted] = useState(false);
+  const [forwardsMounted, setForwardsMounted] = useState(false);
+  const [browserRequest, setBrowserRequest] = useState<{ id: number; url: string } | null>(null);
+  const browserRequestSeq = useRef(0);
   const [state, setState] = useState<ConnectionState>("idle");
   const [error, setError] = useState<unknown>(null);
   const [hostKey, setHostKey] = useState<HostKeyRequest | null>(null);
@@ -114,13 +125,29 @@ export function ServerTab({ profile, active, agentTarget, onStateChange }: Serve
     setView("metrics");
   };
 
+  const openBrowser = useCallback(() => {
+    setBrowserMounted(true);
+    setView("browser");
+  }, []);
+
+  const openForwards = () => {
+    setForwardsMounted(true);
+    setView("forwards");
+  };
+
+  const openInBrowser = useCallback((url: string) => {
+    setBrowserMounted(true);
+    setView("browser");
+    setBrowserRequest({ id: ++browserRequestSeq.current, url });
+  }, []);
+
   const errorCode = error === null ? null : serverErrorCode(error);
   const endpoint = formatEndpoint(profile.host, profile.port, profile.username);
   const portIndex = endpoint.lastIndexOf(":");
   const endpointHead = portIndex > 0 ? endpoint.slice(0, portIndex) : endpoint;
   const endpointPort = portIndex > 0 ? endpoint.slice(portIndex) : "";
   const views: {
-    id: "terminal" | "sftp" | "metrics";
+    id: "terminal" | "sftp" | "metrics" | "browser" | "forwards";
     label: string;
     icon: ReactNode;
     open: () => void;
@@ -142,6 +169,18 @@ export function ServerTab({ profile, active, agentTarget, onStateChange }: Serve
       label: t("servers.window.tab.metrics"),
       icon: <Activity className="size-3" />,
       open: openMetrics,
+    },
+    {
+      id: "browser",
+      label: t("servers.window.tab.browser"),
+      icon: <Globe className="size-3" />,
+      open: openBrowser,
+    },
+    {
+      id: "forwards",
+      label: t("servers.window.tab.forwards"),
+      icon: <ArrowLeftRight className="size-3" />,
+      open: openForwards,
     },
   ];
 
@@ -241,6 +280,28 @@ export function ServerTab({ profile, active, agentTarget, onStateChange }: Serve
         {metricsMounted && (
           <div className={cn("h-full", view !== "metrics" && "hidden")}>
             <MetricsTab profileId={profile.id} />
+          </div>
+        )}
+
+        {browserMounted && (
+          <div className={cn("h-full", view !== "browser" && "hidden")}>
+            <BrowserTab
+              profileId={profile.id}
+              connected={state === "ready"}
+              visible={active && view === "browser"}
+              request={browserRequest}
+              onRequestHandled={() => setBrowserRequest(null)}
+            />
+          </div>
+        )}
+
+        {forwardsMounted && (
+          <div className={cn("h-full", view !== "forwards" && "hidden")}>
+            <ForwardTab
+              profileId={profile.id}
+              connected={state === "ready"}
+              onOpenInBrowser={openInBrowser}
+            />
           </div>
         )}
       </div>

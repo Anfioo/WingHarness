@@ -1924,7 +1924,9 @@
       "tab": {
         "terminal": "Terminale",
         "sftp": "XFTP",
-        "metrics": "Monitor"
+        "metrics": "Monitor",
+        "browser": "Browser",
+        "forwards": "Inoltro porte"
       },
       "shell": "Shell",
       "newShell": "Nuova shell",
@@ -2144,6 +2146,80 @@
         "inline": "Colonna singola",
         "split": "Due colonne",
         "wholeFile": "File completo"
+      }
+    },
+    "browser": {
+      "remoteLabel": "Remoto",
+      "localLabel": "Locale",
+      "notConnected": "Connettiti a questo server per navigare tramite il tunnel.",
+      "blankTitle": "Browser con tunnel",
+      "blank": "Inserisci un indirizzo sopra. Si apre tramite questo server con un inoltro di porta locale automatico.",
+      "forwardFailed": "Impossibile avviare l'inoltro di porta locale."
+    },
+    "forward": {
+      "heading": "Inoltro porte",
+      "description": "Gli inoltri locali ascoltano su questa macchina, quelli remoti sul server. Le regole utili possono essere persistenti.",
+      "add": "Aggiungi inoltro",
+      "addTitle": "Aggiungi inoltro porta",
+      "editTitle": "Modifica inoltro porta",
+      "loading": "Caricamento inoltri porte…",
+      "empty": "Nessun inoltro di porta. Aggiungine uno o apri un servizio dalla scheda Browser.",
+      "disconnectedHint": "Non connesso. Le regole abilitate si avviano non appena la connessione è pronta.",
+      "autoBadge": "Auto",
+      "persistedBadge": "Persistito",
+      "copied": "Indirizzo copiato.",
+      "copyFailed": "Impossibile copiare l'indirizzo.",
+      "portFallback": "La porta {{requested}} è in uso; uso {{actual}}.",
+      "kind": {
+        "local": "Inoltro locale",
+        "remote": "Inoltro remoto"
+      },
+      "kindHint": {
+        "local": "Ascolta su questa macchina e inoltra a una destinazione raggiungibile dal server.",
+        "remote": "Ascolta sul server e inoltra a una destinazione raggiungibile da questa macchina."
+      },
+      "status": {
+        "stopped": "Arrestato",
+        "running": "In esecuzione",
+        "failed": "Errore"
+      },
+      "labels": {
+        "localAddress": "Indirizzo locale",
+        "remoteAddress": "Indirizzo remoto",
+        "localTarget": "Destinazione locale",
+        "serverListen": "Listener del server",
+        "waitConnect": "In attesa di connessione"
+      },
+      "action": {
+        "start": "Avvia",
+        "stop": "Arresta",
+        "persist": "Persisti",
+        "unpersist": "Non persistere",
+        "edit": "Modifica",
+        "remove": "Rimuovi",
+        "copy": "Copia indirizzo",
+        "openInBrowser": "Apri nel browser"
+      },
+      "field": {
+        "kind": "Tipo",
+        "remoteHost": "Host remoto",
+        "remotePort": "Porta remota",
+        "localPort": "Porta di ascolto locale",
+        "localPortAuto": "Lascia vuoto per preferire la porta remota o scegliere una libera se occupata.",
+        "serverHost": "Host di ascolto del server",
+        "serverPort": "Porta di ascolto del server",
+        "serverPortAuto": "Lascia vuoto per far assegnare una porta al server.",
+        "targetHost": "Host di destinazione locale",
+        "targetPort": "Porta di destinazione locale",
+        "persist": "Persisti questa regola",
+        "persistHint": "Le regole persistite vengono salvate e si avviano automaticamente alla connessione.",
+        "save": "Salva",
+        "cancel": "Annulla"
+      },
+      "validation": {
+        "hostRequired": "Inserisci un host.",
+        "portRequired": "Inserisci una porta.",
+        "portInvalid": "La porta deve essere compresa tra 1 e 65535."
       }
     }
   },

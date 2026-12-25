@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { toast } from "sonner";
 import { browser as browserCommands, type Bounds } from "@/commands";
 import i18n from "@/i18n";
@@ -111,6 +112,7 @@ export function useBrowserTabs(measure: () => Bounds): BrowserTabs {
     const request =
       current === null
         ? browserCommands.open({
+            window: getCurrentWebviewWindow().label,
             document: DOCUMENT_ID,
             run: newRunId(),
             tabId,

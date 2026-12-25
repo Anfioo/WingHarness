@@ -17,8 +17,9 @@ Rust，不依赖系统 libssh，也不依赖 OpenSSL。
 
 `openServerWindow(profileId)` 会聚焦已有窗口并向它发送 `server-open-profile`，
 而不是再创建一个。首次创建时档案 id 通过 `?profile=` 传入；此后标签由事件打开。
-每个服务器标签页有三个视图——「终端」（Terminal）、「XFTP」与「监控」
-（Metrics）——终端视图里每个 shell 一个子标签。
+每个服务器标签页有五个视图——「终端」（Terminal）、「XFTP」、「监控」
+（Metrics）、「浏览器」（Browser）与「端口转发」（Port forwarding）——终端视图里
+每个 shell 一个子标签。
 
 关闭标签页会调用 `server_connection_close`；关闭窗口会先关闭每个档案，然后销毁
 窗口。
@@ -118,6 +119,51 @@ server_transfer_start { profileId, direction, sources, targetDir, conflictPolicy
 历史保留 300 个样本；连续三次失败后采样器停止，直到连接重新打开才恢复。它随
 连接启动，而不是随标签页打开启动。
 
+## 端口转发
+
+每个服务器标签页都有「端口转发」视图，建立在档案的同一条 SSH 连接上。规则分两种：
+
+| 类型 | 监听位置 | 转发到 | SSH 请求 |
+| --- | --- | --- | --- |
+| **本地转发**（`-L`） | 本机，默认 `127.0.0.1` | 服务器可访问的目标 | 每个连接一条 `direct-tcpip` |
+| **远程转发**（`-R`） | 服务器（指定的监听地址） | 本机可访问的目标 | `tcpip-forward` + `forwarded-tcpip` |
+
+- 本地规则未指定本地端口时优先使用远端目标端口（因此 `127.0.0.1:8080` 通常保持
+  `8080`），占用时回退到空闲回环端口；显式指定的本地端口被占用时直接报错，不会
+  悄悄换端口。远程规则未填监听端口时由服务器分配。
+- 本地每接受一个连接就打开一条 `direct-tcpip` 通道；远程通道由与 SSH 客户端处理器
+  共享的按档案注册表按端口路由到本地目标，未知端口会被拒绝。
+- 规则在启用后启动；手动规则随档案连接自动启动，连接关闭或断开时所有监听器都会
+  停止（每 2 s 检查一次连接）。停止的规则仍保留在列表中。
+- **持久化需要主动操作。** 图钉按钮（或添加/编辑对话框中的复选框）把规则写入
+  `forwards.json`；持久化规则在重启后保留并在连接时自动启动。浏览器创建的规则是
+  **自动**规则：仅存内存，没有浏览器标签持有它或连接断开时释放；一旦被持久化或编辑
+  就转为手动规则，不再自动释放。
+- 编辑自动规则会将其转为手动规则。在浏览器标签仍需要时删除自动规则，下一次导航
+  会重新创建一条。
+
+## 隧道浏览器
+
+服务器标签页的「浏览器」视图是一个多标签浏览器，所有流量都经过该档案的 SSH 连接。
+输入任意 `http` / `https` 地址（任意主机或 IP）都会为该主机和端口调用
+`server_forward_ensure_auto`，获得本地自动规则，把标签页打开到改写后的回环地址，
+并在工具栏下方同时显示两个地址：
+
+```
+远程  http://127.0.0.1:8080/     →   本地  http://127.0.0.1:8080/
+```
+
+- 复用主页面的 webview 机制，但标签 webview 以 `server-manager` 窗口为父窗口创建；
+  标签状态与清理按窗口隔离，主页面的标签与服务器的标签不会互相清理。
+- 自动规则按目标共享，由每次导航的 owner id 持有租约；关闭标签、切换到其他目标或
+  服务器视图卸载时释放。标签打开期间，其本地地址也会出现在端口转发列表中。
+- 浏览器视图需要档案已连接。断开后标签保留但本地监听器停止；重新连接后刷新（或
+  重新提交地址）会重新确保规则就绪。
+- 改写为 localhost 有限制：`Host` 头、Cookie 与 Origin 都是回环地址。普通 HTTP
+  服务可正常工作；对域名或 IP 证书的 HTTPS 会因浏览器连接 `127.0.0.1` 而无法通过
+  证书校验，指向真实远端主机的绝对重定向或链接也会绕过隧道。普通网站请使用主界面
+  的浏览器页面。
+
 ## AI 终端
 
 shell 区域还承载由 MCP Hub 内置 `servers` 提供者打开的 AI 控制终端（见
@@ -171,6 +217,7 @@ MCP `servers` 提供者的 SFTP 写工具（`sftp_write_text`、`sftp_edit_text`
 | 本地 | `server_local_home`、`_list`、`_mkdir`、`_rename`、`_delete` |
 | 传输 | `server_transfer_start`、`_pause`、`_resume`、`_cancel`、`_list` |
 | 监控与偏好 | `server_metrics_history`、`server_prefs_get`、`server_prefs_set` |
+| 端口转发 | `server_forward_list`、`server_forward_add`、`server_forward_update`、`server_forward_remove`、`server_forward_start`、`server_forward_stop`、`server_forward_set_persisted`、`server_forward_ensure_auto`、`server_forward_release_auto` |
 | AI 终端 | `server_agent_shell_open`、`_run`、`_interrupt`、`_close`、`_takeover`、`_set_policy`、`_approve`、`_list`、`_state`、`_subscribe`、`_presented`；`server_agent_prefs_get`、`server_agent_prefs_set` |
 | AI 文件变更 | `server_agent_change_presented`、`server_agent_change_approve` |
 
@@ -181,6 +228,7 @@ MCP `servers` 提供者的 SFTP 写工具（`sftp_write_text`、`sftp_edit_text`
 | `server:transfer-progress` | `{ transferId, profileId, transferred, total, bytesPerSec, state }` |
 | `server:transfer-done` | `{ transferId, state, error }` |
 | `server:metrics` | `{ profileId, sample }` |
+| `server:forwards-changed` | `{ profileId }` |
 | 私有通道 | `{ kind: "change", payload: SftpChange }`、`{ kind: "changeDone", payload: { requestId } }` |
 
 连接状态靠轮询而非事件（选择器每 5 s，监控标签每 2 s）。shell 输出是每帧数据
@@ -194,6 +242,7 @@ MCP `servers` 提供者的 SFTP 写工具（`sftp_write_text`、`sftp_edit_text`
 <data dir>/server/
 ├── servers.json       # { version: 2, profiles: [...], prefs: {...} }
 ├── known_hosts.json   # { version: 1, records: { <profileId>: HostKeyRecord } }
+├── forwards.json      # { version: 1, rules: [...] } — 持久化的端口转发规则
 └── agent.json         # AI 终端规则：默认档位、档案覆盖、白名单、黑名单
 ```
 
@@ -227,6 +276,13 @@ OS 钥匙串只在一次性的 v1 迁移中读取：v1 条目移入保险库后�
   ANSI/CRLF 清理后上限 256 KiB；只读模式只允许内置的安全命令与参数子集。
 - AI 文件变更需要 2 MiB 以内的 UTF-8 文本才能展示文本差异。二进制或超大的旧
   文件显示为无文本差异；待审批卡片仅存内存（关闭窗口即取消）。
+- 端口转发只支持本地（`-L`）与远程（`-R`）TCP 规则——不支持动态 SOCKS，也不支持
+  Unix socket。远程监听地址受服务器的转发策略（`AllowTcpForwarding`、
+  `GatewayPorts`）限制。
+- 自动转发规则仅存内存；只有持久化的手动规则会写入 `forwards.json`，且不会被自动
+  删除。
+- 隧道浏览器会把地址改写为 localhost：域名或 IP 的 HTTPS 证书无法通过校验，指向
+  真实远端主机的绝对重定向或链接会绕过隧道。
 
 ## 把本模块接入其他应用
 
@@ -259,3 +315,7 @@ OS 钥匙串只在一次性的 v1 迁移中读取：v1 条目移入保险库后�
 | AI 文件变更卡片不出现 / 超时 | `server-manager` 窗口无法显示或审批未获响应；重新连接或重试工具调用 |
 | 重连后 AI 标签消失 | AI 会话不持久化；只有手动 shell 会重连——请重新打开 AI 会话 |
 | "not allowed by ACL" | 未在 `build.rs` 或 `capabilities/default.json` 中注册 |
+| 浏览器提示「未连接」 | 档案尚未连接；先重新连接服务器 |
+| 本地转发失败并提示 “Could not listen” | 指定的本地端口被占用；清空本地端口以自动选择空闲端口 |
+| 远程转发被拒绝 | 服务器禁止 TCP 转发，或监听地址/端口冲突 |
+| 隧道浏览器里的 HTTPS 报证书错误 | 页面已改写为 `127.0.0.1`；请改用主界面的浏览器页面 |

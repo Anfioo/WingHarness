@@ -1924,7 +1924,9 @@
       "tab": {
         "terminal": "Terminal",
         "sftp": "XFTP",
-        "metrics": "Monitoramento"
+        "metrics": "Monitoramento",
+        "browser": "Navegador",
+        "forwards": "Encaminhamento de portas"
       },
       "shell": "Shell",
       "newShell": "Novo shell",
@@ -2144,6 +2146,80 @@
         "inline": "Coluna única",
         "split": "Duas colunas",
         "wholeFile": "Arquivo inteiro"
+      }
+    },
+    "browser": {
+      "remoteLabel": "Remoto",
+      "localLabel": "Local",
+      "notConnected": "Conecte-se a este servidor para navegar pelo túnel.",
+      "blankTitle": "Navegador em túnel",
+      "blank": "Digite um endereço acima. Ele abre através deste servidor com um encaminhamento de porta local automático.",
+      "forwardFailed": "Não foi possível iniciar o encaminhamento de porta local."
+    },
+    "forward": {
+      "heading": "Encaminhamento de portas",
+      "description": "Os encaminhamentos locais escutam nesta máquina; os remotos, no servidor. Regras importantes podem ser persistidas.",
+      "add": "Adicionar encaminhamento",
+      "addTitle": "Adicionar encaminhamento de porta",
+      "editTitle": "Editar encaminhamento de porta",
+      "loading": "Carregando encaminhamentos de portas…",
+      "empty": "Nenhum encaminhamento de porta ainda. Adicione um ou abra um serviço na aba Navegador.",
+      "disconnectedHint": "Desconectado. Regras ativadas iniciam assim que a conexão estiver pronta.",
+      "autoBadge": "Automático",
+      "persistedBadge": "Persistido",
+      "copied": "Endereço copiado.",
+      "copyFailed": "Não foi possível copiar o endereço.",
+      "portFallback": "A porta {{requested}} está em uso; usando {{actual}}.",
+      "kind": {
+        "local": "Encaminhamento local",
+        "remote": "Encaminhamento remoto"
+      },
+      "kindHint": {
+        "local": "Escuta nesta máquina e encaminha para um destino acessível pelo servidor.",
+        "remote": "Escuta no servidor e encaminha para um destino acessível por esta máquina."
+      },
+      "status": {
+        "stopped": "Parado",
+        "running": "Em execução",
+        "failed": "Falhou"
+      },
+      "labels": {
+        "localAddress": "Endereço local",
+        "remoteAddress": "Endereço remoto",
+        "localTarget": "Destino local",
+        "serverListen": "Escuta do servidor",
+        "waitConnect": "Aguardando conexão"
+      },
+      "action": {
+        "start": "Iniciar",
+        "stop": "Parar",
+        "persist": "Persistir",
+        "unpersist": "Deixar de persistir",
+        "edit": "Editar",
+        "remove": "Remover",
+        "copy": "Copiar endereço",
+        "openInBrowser": "Abrir no navegador"
+      },
+      "field": {
+        "kind": "Tipo",
+        "remoteHost": "Host remoto",
+        "remotePort": "Porta remota",
+        "localPort": "Porta de escuta local",
+        "localPortAuto": "Deixe vazio para preferir a porta remota, ou escolha uma livre se estiver ocupada.",
+        "serverHost": "Host de escuta do servidor",
+        "serverPort": "Porta de escuta do servidor",
+        "serverPortAuto": "Deixe vazio para o servidor atribuir uma porta.",
+        "targetHost": "Host de destino local",
+        "targetPort": "Porta de destino local",
+        "persist": "Persistir esta regra",
+        "persistHint": "Regras persistidas são salvas e iniciam automaticamente ao conectar.",
+        "save": "Salvar",
+        "cancel": "Cancelar"
+      },
+      "validation": {
+        "hostRequired": "Informe um host.",
+        "portRequired": "Informe uma porta.",
+        "portInvalid": "A porta deve estar entre 1 e 65535."
       }
     }
   },
