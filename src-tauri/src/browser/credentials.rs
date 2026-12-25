@@ -15,7 +15,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use vault_core::engine;
 use vault_core::models::{entry_id, VaultEntryView, VaultKind, VaultModule, VaultSetInput};
 use vault_core::{VaultError, VaultErrorCode};
@@ -353,15 +353,7 @@ pub fn origin_for_id(id: &str) -> Result<String, String> {
 /// The tab is re-checked against the credential's origin first, and the secret
 /// is read only after that check passed. The script is zeroized when it drops.
 pub fn fill(app: &AppHandle, tab_id: &str, credential_id: &str) -> Result<(), String> {
-    let webview = app
-        .get_webview(&super::label_of(tab_id))
-        .ok_or_else(|| error("not-found", format!("The tab '{tab_id}' has no webview.")))?;
-    let current = webview.url().map_err(|cause| {
-        error(
-            "internal",
-            format!("Failed to read the tab address: {cause}"),
-        )
-    })?;
+    let current = super::webview::current_url(app, tab_id)?;
 
     let entry = find_entry(credential_id)?;
     ensure_same_origin(current.as_str(), &entry.owner_id)?;
@@ -372,12 +364,7 @@ pub fn fill(app: &AppHandle, tab_id: &str, credential_id: &str) -> Result<(), St
     let username = entry.username.as_deref().filter(|name| !name.is_empty());
 
     let script = secret_text(fill_script(username, password.as_str()));
-    webview.eval(script.as_str()).map_err(|cause| {
-        error(
-            "internal",
-            format!("Failed to fill the login form: {cause}"),
-        )
-    })
+    super::webview::evaluate_script(app, tab_id, script.as_str())
 }
 
 /// The part of the fill script after the two injected values.

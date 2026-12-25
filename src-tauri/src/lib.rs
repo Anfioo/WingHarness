@@ -441,6 +441,19 @@ pub fn run() {
                     let _ = window.app_handle().emit("vault:changed", serde_json::json!({}));
                 }
             }
+            // The browser tabs are raw wry child webviews, not Tauri webviews:
+            // they hang off the main window's HWND and die with it, so their
+            // handles are dropped here while the main thread still owns them.
+            if window.label() == "main" {
+                browser::webview::drop_all_views(window.app_handle());
+            }
+        }
+        // Tauri only retints the webviews it owns; the browser's wry webviews
+        // follow the main window's theme the same way.
+        if let tauri::WindowEvent::ThemeChanged(theme) = event {
+            if window.label() == "main" {
+                browser::webview::apply_theme(*theme);
+            }
         }
     });
     let app = _builder
@@ -452,6 +465,9 @@ pub fn run() {
         // not stopped here it keeps running, and keeps the port it holds, long
         // after the window is gone.
         if let tauri::RunEvent::Exit = event {
+            // A browser tab webview is a raw wry child window; drop the handles
+            // while the event loop is still alive.
+            browser::webview::drop_all_views(app);
             // The sampler thread is owned by the task manager page; leaving it
             // running would keep sampling after the window is gone.
             argus::shutdown(app);

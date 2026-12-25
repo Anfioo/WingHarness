@@ -6,12 +6,15 @@ window — it opens no window of its own — and a fresh layout places it in the
 sidebar under **工作台** (Workbench). The page has two views: **网页** (Web) and
 **应用** (Apps).
 
-Every navigated tab is a native child webview, and every tab shares one WebView2
-profile, so a login survives a restart. The module is
-[`src-tauri/src/browser`](../../src-tauri/src/browser), a module of the root
-crate rather than a workspace crate: every operation needs an `AppHandle`. There
-is no upstream project; the plugin page's webview subsystem was read for
-behaviour only, and no code was copied.
+Every navigated tab is a native child webview built directly on wry rather than
+through Tauri, and every tab shares one WebView2 profile, so a login survives a
+restart. Tauri injects its IPC globals (`__TAURI_INTERNALS__`, `isTauri`) into
+every webview it creates, so browser tabs skip that bootstrap entirely — see
+[Why the tab webviews bypass Tauri](#why-the-tab-webviews-bypass-tauri). The
+module is [`src-tauri/src/browser`](../../src-tauri/src/browser), a module of
+the root crate rather than a workspace crate: every operation needs an
+`AppHandle`. There is no upstream project; the plugin page's webview subsystem
+was read for behaviour only, and no code was copied.
 
 The page also saves website passwords. They live in the credential vault, not in
 the browser directory: the toolbar's key button lists the accounts for the
@@ -45,9 +48,9 @@ CSV export. See [Saved website passwords](#saved-website-passwords).
 | `src/lib/sidebar-config.ts` | The `link` leaf kind and its resolution from `links.json` |
 | `src/components/app-sidebar.tsx` | Renders a `link` leaf; clicking it goes through `browser-open` |
 | `src/windows/sidebar-manager/index.tsx` | The `link` leaf in the manager: label, defaults, icon and drag |
-| `src-tauri/src/browser/mod.rs` | Exports, the label family, the tab state table and the isolation notes |
+| `src-tauri/src/browser/mod.rs` | Exports, the tab state table and the isolation notes |
 | `src-tauri/src/browser/nav.rs` | The navigation gate |
-| `src-tauri/src/browser/webview.rs` | Open / navigate / bounds / visibility / history / close / clear-data |
+| `src-tauri/src/browser/webview.rs` | The wry tab webviews: open / navigate / bounds / visibility / history / eval / close / clear-data |
 | `src-tauri/src/browser/links.rs` | `links.json` reads and atomic writes |
 | `src-tauri/src/browser/apps.rs` | `apps.json` reads, writes and launch |
 | `src-tauri/src/browser/credentials.rs` | Origin and field keys, the CSV parser, list / save / remove / fill / import |
@@ -82,10 +85,12 @@ the main window, and the sidebar group is the existing `workspace`.
   focuses the address bar. The shortcuts are scoped to the page's own `div`, not
   registered globally. Closing the active tab selects the one to its left, else
   the one to its right; closing the last tab leaves a fresh blank tab behind.
-- **One webview per navigated tab** — a tab's webview label is
-  `browser-view-default-<tabId>`. A blank tab has no URL and, deliberately, no
-  webview: the native view is created only on the first real navigation. A tab
-  that was never navigated therefore costs no renderer process.
+- **One webview per navigated tab** — each tab is a wry child webview keyed by
+  its tab id, not a Tauri webview (see [Why the tab webviews bypass
+  Tauri](#why-the-tab-webviews-bypass-tauri)). A blank tab has no URL and,
+  deliberately, no webview: the native view is created only on the first real
+  navigation. A tab that was never navigated therefore costs no renderer
+  process.
 - **Switching tabs** — only the active tab's webview is visible; the others are
   hidden with `set_visible(false)` and are never destroyed. Coming back does not
   reload anything.
@@ -110,6 +115,23 @@ the main window, and the sidebar group is the existing `workspace`.
 - **Resize** — the page slot's rectangle is measured whenever the layout moves
   (window resize, sidebar collapse, an ancestor scroll) and pushed to the active
   webview, so a native view cannot drift away from its placeholder.
+
+### Why the tab webviews bypass Tauri
+
+Tauri defines `window.__TAURI_INTERNALS__` and `window.isTauri` in every webview
+it creates, child webviews included, and defines them non-configurably, so an
+initialization script cannot remove them. A site that is itself a Tauri app
+sees those globals, takes itself for its desktop build and calls commands this
+app does not have; the ACL refuses them and the site fails to start
+(`https://dbx.anfioo.com` is one). A browser tab has no use for Tauri's IPC, so
+its webview is created with `wry` directly on the main window instead of
+through Tauri: the page gets no Tauri globals and no IPC surface at all.
+
+The cost is that the module owns the wry view itself: every operation is
+marshalled to the main thread with `AppHandle::run_on_main_thread`, the views
+live in main-thread thread-local storage, and they are dropped when the main
+window is destroyed or the app exits. The `devtools` feature, the window theme
+and the navigation handler are wired the way Tauri would wire them.
 
 ## Navigation gate
 
@@ -387,10 +409,11 @@ credential; its backup and restore rules are unchanged.
 
 ## Security
 
-- `browser-view-*` labels are **never** written into
-  `capabilities/default.json`, exactly like `plugin-view-*`. A browser tab has no
-  window record of its own, so a page loaded in it has no access to any of the
-  app's commands.
+- Browser tabs are not Tauri webviews at all: they are raw wry child webviews,
+  so Tauri's IPC bootstrap is never injected into them. A page loaded in one
+  has no `__TAURI_INTERNALS__`, no `isTauri` and no command surface. The
+  `browser-view-*` label family stays absent from `capabilities/default.json`
+  as well, because no Tauri webview carries it.
 - The navigation gate and the app-origin refusal are the only things keeping a
   remote page from reaching a Local origin.
 - Logs and error messages never print a full URL query (it can carry a token) or
@@ -406,9 +429,10 @@ credential; its backup and restore rules are unchanged.
 ## Troubleshooting
 
 **A tab fails to open with `webview-unavailable`**
-`add_child` must run on the main thread. The command layer dispatches it on the
-blocking pool, so this error normally means the main window was not available or
-wry refused the child webview. Retry by closing and reopening the tab.
+The webview is created on the main thread from the blocking command layer, so
+this error normally means the main window was not available, the profile
+directory could not be created, or wry refused the child webview. Retry by
+closing and reopening the tab.
 
 **A `.lnk` will not launch**
 The shortcut may need a working directory or an argument the shell cannot supply

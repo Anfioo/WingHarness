@@ -4,10 +4,12 @@
 `.lnk` 快捷方式。它是主窗口内的一个页面，不单独开窗口；全新布局把它放在侧栏的
 **工作台**分组。页面有两个视图：**网页**与**应用**。
 
-每个导航过的标签都是一个原生子 webview，所有标签共用一个 WebView2 配置目录，
-因此登录态能跨重启保留。模块位于
-[`src-tauri/src/browser`](../../src-tauri/src/browser)，是根 crate 的模块而不是
-独立 workspace crate：每个操作都需要 `AppHandle`。本项目无上游来源；插件页的
+每个导航过的标签都是一个直接用 wry 创建、而非经 Tauri 创建的原生子 webview，所有
+标签共用一个 WebView2 配置目录，因此登录态能跨重启保留。Tauri 会向它创建的每个
+webview 注入 IPC 全局变量（`__TAURI_INTERNALS__`、`isTauri`），所以浏览器标签完全
+跳过这层引导——见[为什么标签 webview 绕过 Tauri](#为什么标签-webview-绕过-tauri)。
+模块位于 [`src-tauri/src/browser`](../../src-tauri/src/browser)，是根 crate 的模块
+而不是独立 workspace crate：每个操作都需要 `AppHandle`。本项目无上游来源；插件页的
 webview 子系统只用于参考行为，没有复制代码。
 
 页面还能保存网站密码。它们存放在凭据保险库，而不是浏览器目录：工具条的钥匙按钮
@@ -41,9 +43,9 @@ webview 子系统只用于参考行为，没有复制代码。
 | `src/lib/sidebar-config.ts` | `link` 叶子类型及从 `links.json` 解析正文 |
 | `src/components/app-sidebar.tsx` | 渲染 `link` 叶子；点击走 `browser-open` |
 | `src/windows/sidebar-manager/index.tsx` | 管理器里的 `link` 叶子：标题、默认值、图标与拖动 |
-| `src-tauri/src/browser/mod.rs` | 导出、label 族、标签状态表与隔离说明 |
+| `src-tauri/src/browser/mod.rs` | 导出、标签状态表与隔离说明 |
 | `src-tauri/src/browser/nav.rs` | 导航闸门 |
-| `src-tauri/src/browser/webview.rs` | 打开 / 导航 / bounds / 可见性 / 历史 / 关闭 / 清除数据 |
+| `src-tauri/src/browser/webview.rs` | wry 标签 webview：打开 / 导航 / bounds / 可见性 / 历史 / eval / 关闭 / 清除数据 |
 | `src-tauri/src/browser/links.rs` | `links.json` 读取与原子写 |
 | `src-tauri/src/browser/apps.rs` | `apps.json` 读取、写入与启动 |
 | `src-tauri/src/browser/credentials.rs` | origin 与 field 键、CSV 解析、列出 / 保存 / 删除 / 填充 / 导入 |
@@ -77,9 +79,10 @@ webview 子系统只用于参考行为，没有复制代码。
 - **标签** —— `Ctrl+T` 新建空白标签，`Ctrl+W` 关闭活动标签，`Ctrl+L` 聚焦地址栏。
   快捷键挂在页面自己的 `div` 上，不注册为全局快捷键。关闭活动标签时优先选左侧
   标签，否则选右侧；关掉最后一个标签后留下一个新的空白标签。
-- **每个导航过的标签一个 webview** —— 标签的 webview label 是
-  `browser-view-default-<tabId>`。空白标签没有 URL，也有意没有 webview：只有首次
-  真实导航时才创建原生视图。从未导航过的标签因此不占渲染进程。
+- **每个导航过的标签一个 webview** —— 每个标签都是按 tab id 索引的 wry 子
+  webview，而不是 Tauri webview（见[为什么标签 webview 绕过
+  Tauri](#为什么标签-webview-绕过-tauri)）。空白标签没有 URL，也有意没有
+  webview：只有首次真实导航时才创建原生视图。从未导航过的标签因此不占渲染进程。
 - **切换标签** —— 只显示活动标签的 webview；其余用 `set_visible(false)` 隐藏，从不
   销毁。切回来不会重新加载任何东西。
 - **切换到「应用」视图** —— 网页视图保持挂载，标签不会丢失；应用视图显示期间原生
@@ -95,6 +98,19 @@ webview 子系统只用于参考行为，没有复制代码。
   `browser_current_url` 轮询一次；轮询结果不会覆盖用户正在输入的草稿。
 - **尺寸** —— 布局移动时（窗口缩放、侧栏折叠、祖先滚动）重新测量页面槽的矩形并
   推给活动 webview，原生视图因此不会脱离占位区。
+
+### 为什么标签 webview 绕过 Tauri
+
+Tauri 会向它创建的每个 webview 都定义 `window.__TAURI_INTERNALS__` 与
+`window.isTauri`，子 webview 也不例外，而且定义为不可配置，初始化脚本无法删除。
+本身就是 Tauri 应用的网站看到这些全局变量后，会把自己当成桌面版并调用本应用没有
+的命令；ACL 拒绝这些调用，站点于是无法启动（`https://dbx.anfioo.com` 就是例子）。
+浏览器标签完全用不到 Tauri 的 IPC，所以它的 webview 直接用 `wry` 建在主窗口上，
+而不是经 Tauri 创建：页面因此既没有 Tauri 全局变量，也没有任何 IPC 面。
+
+代价是模块自己持有 wry 视图：每个操作都要经 `AppHandle::run_on_main_thread` 编组到
+主线程，视图存放在主线程线程本地存储里，并在主窗口销毁或应用退出时释放。
+`devtools` 特性、窗口主题与导航处理都按 Tauri 原本的方式接好。
 
 ## 导航闸门
 
@@ -312,8 +328,10 @@ webview 子系统只用于参考行为，没有复制代码。
 
 ## 安全
 
-- `browser-view-*` label **永不**写进 `capabilities/default.json`，与 `plugin-view-*`
-  同级。浏览器标签没有自己的窗口记录，因此其中加载的页面拿不到本应用的任何命令。
+- 浏览器标签根本不是 Tauri webview：它们是原生 wry 子 webview，因此 Tauri 的 IPC
+  引导从不会注入。其中加载的页面没有 `__TAURI_INTERNALS__`、没有 `isTauri`，也没有
+  任何命令面。`browser-view-*` label 族同样不写进 `capabilities/default.json`，
+  因为没有 Tauri webview 会使用它。
 - 导航闸门与 app origin 拒绝，是阻止远程页面到达 Local origin 的唯一屏障。
 - 日志与错误消息从不打印完整 URL 查询串（可能含 token），也不回显应用的 `args`
   原文。被拦截的导航只记 scheme 与 host；启动只记 id 与扩展名。
@@ -325,8 +343,8 @@ webview 子系统只用于参考行为，没有复制代码。
 ## 疑难排查
 
 **标签打开失败，报 `webview-unavailable`**
-`add_child` 必须在主线程执行。命令层把它派发到阻塞线程池，因此这个错误通常意味着
-主窗口不可用，或 wry 拒绝了子 webview。关闭再重开该标签即可重试。
+webview 由阻塞的命令层编组到主线程创建，因此这个错误通常意味着主窗口不可用、配置
+目录无法创建，或 wry 拒绝了子 webview。关闭再重开该标签即可重试。
 
 **`.lnk` 无法启动**
 快捷方式可能需要一个这里无法提供的工作目录或参数。把条目改为指向目标 `.exe`。

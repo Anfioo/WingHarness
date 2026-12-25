@@ -135,6 +135,13 @@ archive-core = { path = "archive-core" }
 # plugin's own site (an iframe cannot: plugins forbid framing). Tauri marks
 # multi-webview as unstable, so these APIs can move in a 2.x minor release.
 tauri = { version = "2", features = ["tray-icon", "unstable"] }
+# The browser page's tab webviews are built directly on wry instead of through
+# Tauri: Tauri injects its IPC bootstrap (`__TAURI_INTERNALS__`, `isTauri`) into
+# every webview it creates, child webviews included, and a site that is itself
+# a Tauri app then takes itself for its desktop build and calls commands this
+# app cannot answer. The version and features mirror what Tauri itself uses, so
+# Cargo unifies both into one wry instance.
+wry = { version = "0.57", default-features = false, features = ["os-webview", "linux-body"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2.5.3"
 tauri-plugin-global-shortcut = "2.3.1"
