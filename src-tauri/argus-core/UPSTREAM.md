@@ -14,8 +14,8 @@ Adapted from [Argus](https://github.com/Ray-lea/Argus).
 
 Ported, then trimmed. Sampling, process actions, details, hardware telemetry,
 the service catalogue, startup items, connections and the history store are
-carried over with local edits; the rules module, file-lock and handle queries,
-theme and every sensor module were not ported. Every ported source file keeps a
+carried over with local edits; the rules module, theme and every sensor module
+were not ported. Every ported source file keeps a
 short attribution header. Files written for this project are marked as such
 below.
 
@@ -30,7 +30,8 @@ below.
 | `src/app_windows.rs`, `src/webview.rs`, `src/meta.rs`             | the same files                                                                                                                 |
 | `src/details.rs`, `src/actions.rs`, `src/privilege.rs`            | the same files                                                                                                                 |
 | `src/image_paths.rs`                                              | `paths.rs`, renamed to leave `paths.rs` for the data directory                                                                 |
-| `src/nt.rs`, `src/util.rs`, `src/pdh.rs`                          | the same files                                                                                                                 |
+| `src/filelock.rs`, `src/handles.rs`                               | the same files (in English; `tr!` replaced with fixed strings) |
+| `src/nt.rs`, `src/util.rs`, `src/pdh.rs`                          | the same files (`nt.rs` regained the handle-table structures) |                                                                                                                 |
 | `src/gpu_process.rs`, `src/net_process.rs`, `src/disk_process.rs` | the same files                                                                                                                 |
 | `src/services.rs`                                                 | `services.rs` (the `tr!` stop-timeout message replaced by English)                                                             |
 | `src/startup.rs`, `src/startup/packaged.rs`                       | `startup.rs`, `startup/packaged.rs`                                                                                            |
@@ -59,8 +60,7 @@ surface this app needs.
   state; only the history tab reads the files.
 - **No rules.** `rules.rs` and the automation hooks in the collector are gone;
   only manual priority and efficiency changes remain.
-- **Service catalogue, startup and connections ported; file locks and handles
-  are not.** `services.rs` is carried over as-is apart from the English stop
+- **Service catalogue, startup, connections and file locks ported.** `services.rs` is carried over as-is apart from the English stop
   timeout: one `EnumServicesStatusExW` pass for state and PID, a 60-second
   cache for the three per-service configuration reads, and the SCM and
   registry/MUI lookups behind the services tab. `startup.rs` and
@@ -68,8 +68,9 @@ surface this app needs.
   tasks, including the `StartupApproved` enable/disable path. `connections.rs`
   keeps the TCP/UDP enumeration for IPv4 and IPv6 and the local `SetTcpEntry`
   reset, with the service as the fallback for an unelevated caller.
-  `filelock.rs` and `handles.rs` were not ported, and the NT structures only
-  they used were removed from `nt.rs`.
+  `filelock.rs` and `handles.rs` were ported later for the "Who is using this
+  file" drag-and-drop feature; their `tr!` calls were replaced with English
+  strings, and the NT handle-table structures they use were restored in `nt.rs`.
 - **No sensors.** `hardware/{sensors,kernel_sensors}.rs` were dropped, and with
   them `Hardware.cpuIdle` / `CpuIdle`. `Hardware.cpuMhz` stays `None` and
   `coreMhz` stays empty because their only producer was `sensors.rs`; the page
@@ -92,9 +93,8 @@ surface this app needs.
   `actions.rs` is the one callers use) and was deleted.
 - **`ProcessRow` deliberately has no `user` field.** Reading each process's
   token owner on every tick was judged too expensive; the page shows `—`.
-- **Trimmed helpers.** `registry::reg_dword`, the NT handle structures,
-  `handle_entries`, `pdh::value` and `pdh::array` were removed with their last
-  callers.
+- **Trimmed helpers.** `registry::reg_dword`, `pdh::value` and `pdh::array`
+  were removed with their last callers.
 - **Tests.** Upstream tests that need a real process or live counters are kept
   and marked `#[ignore]`; run them with `cargo test -p argus-core -- --ignored`
   on a real Windows machine.

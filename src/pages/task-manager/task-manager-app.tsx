@@ -1,5 +1,6 @@
-import { Pause, Play, Settings, TriangleAlert } from "lucide-react";
+import { LockKeyhole, Pause, Play, Settings, TriangleAlert } from "lucide-react";
 import { argusErrorKey } from "@/commands";
+import { useFileLockDialog } from "@/components/task-manager/file-lock-dialog";
 import { ServiceBadge } from "@/components/task-manager/service-badge";
 import { Button } from "@/components/ui/button";
 import { useDialogFocusRestore } from "@/hooks/use-dialog-focus-restore";
@@ -35,10 +36,17 @@ export function TaskManagerApp() {
   const openTaskManagerSettings = () => {
     void openSettingsSection("taskManager");
   };
+  const fileLock = useFileLockDialog(
+    page.snapshot?.processes ?? [],
+    page.revealProcess,
+    page.killProcess
+  );
   const showsLiveSnapshot = page.activeTab === "processes" || page.activeTab === "performance";
 
   return (
-    <div className="short:gap-2 @container flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4">
+    <div className="short:gap-2 @container relative flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4">
+      {fileLock.overlay}
+      {fileLock.dialog}
       <div className="short:gap-y-1.5 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b pb-1.5">
         <nav className="page-tabs bg-muted/70 flex max-w-full flex-wrap items-center gap-0.5 rounded-lg p-0.5">
           {TABS.map((tab) => {
@@ -64,6 +72,10 @@ export function TaskManagerApp() {
           })}
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => fileLock.open()}>
+            <LockKeyhole className="size-4" />
+            {t("taskManager.actions.fileLock")}
+          </Button>
           <ServiceBadge service={page.service} onClick={openTaskManagerSettings} />
           <Button variant="outline" size="sm" onClick={openTaskManagerSettings}>
             <Settings className="size-4" />

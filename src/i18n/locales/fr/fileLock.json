@@ -1,0 +1,38 @@
+{
+  "title": "Qui utilise ce fichier",
+  "intro": "Si la suppression ou le déplacement signale que le fichier est utilisé, retrouvez ici les processus qui le détiennent, ou déposez des fichiers sur le gestionnaire des tâches.",
+  "dropZone": "Déposez des fichiers ou dossiers sur la page, ou",
+  "pickFile": "Choisir un fichier",
+  "pickFolder": "Choisir un dossier",
+  "recheck": "Revérifier",
+  "checking": "Vérification…",
+  "error": {
+    "notFound": "Fichier ou dossier introuvable.",
+    "failed": "Échec de la vérification : {{error}}"
+  },
+  "none": "Aucun processus accessible n'a été trouvé.",
+  "found": "{{count}} processus utilisent ces fichiers ou dossiers.",
+  "kind": {
+    "service": "Service",
+    "explorer": "Explorateur",
+    "console": "Console",
+    "critical": "Système critique"
+  },
+  "service": "Service {{name}}",
+  "handleCount": "{{count}} handles",
+  "showProcess": "Voir dans la liste des processus",
+  "end": "Terminer",
+  "checked": "Restart Manager a vérifié {{count}} fichiers. {{handles}}",
+  "handles": {
+    "service": "Le service privilégié a vérifié {{count}} handles de fichier, y compris les répertoires.",
+    "local": "{{count}} handles de fichier vérifiés localement, y compris les répertoires.",
+    "unfinished": "La requête des handles ne s'est pas terminée."
+  },
+  "incomplete": "Résultat incomplet : {{denied}} processus inaccessibles, {{skipped}} handles illisibles, {{timeouts}} délais dépassés. {{limit}}",
+  "limitReached": "Limite de requête atteinte.",
+  "serviceHint": "Activez le service privilégié dans les paramètres pour inspecter davantage de processus système.",
+  "unchecked": "Restart Manager n'a pas pu vérifier {{count}} autres fichiers, peut-être à cause des permissions ou de changements.",
+  "truncated": "Le dossier contient trop de fichiers ; seuls les {{count}} premiers ont été vérifiés.",
+  "footerHint": "La requête des handles détecte les verrous de répertoire actuels ; les processus protégés peuvent rester inaccessibles.",
+  "drop": "Relâchez pour trouver les processus utilisant ces fichiers"
+}

@@ -1,0 +1,38 @@
+{
+  "title": "Quem está usando este arquivo",
+  "intro": "Quando excluir ou mover informa que o arquivo está em uso, encontre aqui os processos que o mantêm aberto ou arraste arquivos para o gerenciador de tarefas.",
+  "dropZone": "Arraste arquivos ou pastas para a página, ou",
+  "pickFile": "Escolher arquivo",
+  "pickFolder": "Escolher pasta",
+  "recheck": "Verificar novamente",
+  "checking": "Verificando…",
+  "error": {
+    "notFound": "Arquivo ou pasta não encontrado.",
+    "failed": "Falha na verificação: {{error}}"
+  },
+  "none": "Nenhum processo acessível foi encontrado.",
+  "found": "{{count}} processos estão usando estes arquivos ou pastas.",
+  "kind": {
+    "service": "Serviço",
+    "explorer": "Explorer",
+    "console": "Console",
+    "critical": "Crítico do sistema"
+  },
+  "service": "Serviço {{name}}",
+  "handleCount": "{{count}} identificadores",
+  "showProcess": "Mostrar na lista de processos",
+  "end": "Encerrar",
+  "checked": "O Restart Manager verificou {{count}} arquivos. {{handles}}",
+  "handles": {
+    "service": "O serviço privilegiado verificou {{count}} identificadores de arquivo, incluindo diretórios.",
+    "local": "{{count}} identificadores de arquivo verificados localmente, incluindo diretórios.",
+    "unfinished": "A consulta de identificadores não foi concluída."
+  },
+  "incomplete": "Resultado incompleto: {{denied}} processos inacessíveis, {{skipped}} identificadores ilegíveis, {{timeouts}} tempos limite. {{limit}}",
+  "limitReached": "Limite de consulta atingido.",
+  "serviceHint": "Ative o serviço privilegiado nas configurações para inspecionar mais processos do sistema.",
+  "unchecked": "O Restart Manager não pôde verificar mais {{count}} arquivos, possivelmente por permissões ou alterações.",
+  "truncated": "A pasta contém muitos arquivos; apenas os primeiros {{count}} foram verificados.",
+  "footerHint": "A consulta de identificadores detecta bloqueios de diretório atuais; processos protegidos podem permanecer inacessíveis.",
+  "drop": "Solte para encontrar os processos que usam estes arquivos"
+}

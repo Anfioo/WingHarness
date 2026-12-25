@@ -1,0 +1,38 @@
+{
+  "title": "Wer verwendet diese Datei",
+  "intro": "Wenn beim Löschen oder Verschieben gemeldet wird, dass die Datei in Use ist, finden Sie hier die beteiligten Prozesse, oder ziehen Sie Dateien in den Task-Manager.",
+  "dropZone": "Dateien oder Ordner auf die Seite ziehen, oder",
+  "pickFile": "Datei auswählen",
+  "pickFolder": "Ordner auswählen",
+  "recheck": "Erneut prüfen",
+  "checking": "Wird geprüft…",
+  "error": {
+    "notFound": "Datei oder Ordner nicht gefunden.",
+    "failed": "Prüfung fehlgeschlagen: {{error}}"
+  },
+  "none": "Keine zugänglichen Prozesse gefunden, die Dateien halten.",
+  "found": "{{count}} Prozesse verwenden diese Dateien oder Ordner.",
+  "kind": {
+    "service": "Dienst",
+    "explorer": "Explorer",
+    "console": "Konsole",
+    "critical": "Systemkritisch"
+  },
+  "service": "Dienst {{name}}",
+  "handleCount": "{{count}} Handles",
+  "showProcess": "In Prozessliste anzeigen",
+  "end": "Beenden",
+  "checked": "Restart Manager hat {{count}} Dateien geprüft. {{handles}}",
+  "handles": {
+    "service": "Der privilegierte Dienst hat {{count}} Dateihandles einschließlich Verzeichnishandles geprüft.",
+    "local": "{{count}} Dateihandles einschließlich Verzeichnishandles lokal geprüft.",
+    "unfinished": "Die Handle-Abfrage wurde nicht abgeschlossen."
+  },
+  "incomplete": "Unvollständiges Ergebnis: {{denied}} Prozesse unzugänglich, {{skipped}} Handles nicht lesbar, {{timeouts}} Zeitüberschreitungen. {{limit}}",
+  "limitReached": "Abfragelimit erreicht.",
+  "serviceHint": "Aktivieren Sie den privilegierten Dienst in den Einstellungen, um mehr Systemprozesse zu prüfen.",
+  "unchecked": "Restart Manager konnte {{count}} weitere Dateien nicht prüfen, möglicherweise wegen Berechtigungen oder Dateiänderungen.",
+  "truncated": "Der Ordner enthält zu viele Dateien; nur die ersten {{count}} wurden geprüft.",
+  "footerHint": "Die Handle-Abfrage erkennt aktuelle Verzeichnissperren; geschützte Prozesse sind möglicherweise unzugänglich.",
+  "drop": "Loslassen, um die Prozesse zu finden, die diese Dateien verwenden"
+}

@@ -12,6 +12,7 @@
 mod background;
 mod diagnostics;
 mod disk;
+mod handles;
 mod install;
 mod network;
 mod pipe;
@@ -21,6 +22,7 @@ mod server;
 mod util;
 
 use argus_core::actions::ActionError;
+use argus_core::handles::HandleReport;
 
 pub use background::NetworkClient;
 pub use disk::DiskClient;
@@ -58,9 +60,9 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// sent in the version-one envelope so the host can discover an older service,
 /// so 1 cannot also identify this operation set. Version 3 added service
 /// control and start-type changes; version 4 adds closing an established IPv4
-/// TCP connection. An older service is reported as outdated instead of denying
-/// the new operations.
-const PROTOCOL: u32 = 4;
+/// TCP connection; version 5 adds elevated file-handle scans. An older service
+/// is reported as outdated instead of denying the new operations.
+const PROTOCOL: u32 = 5;
 
 /// Handles service and helper modes before the host starts Tauri, its single
 /// instance guard or its sampler. None means a normal launch.
@@ -81,7 +83,8 @@ pub fn run_mode() -> Option<i32> {
             "installer service refresh",
             install::refresh,
         )),
-        Some(SERVICE_ARG | INSTALL_ARG | REMOVE_ARG | REFRESH_ARG) => Some(87),
+        Some(handles::WORKER_ARG) if args.len() == 2 => Some(handles::worker(&args[1]) as i32),
+        Some(SERVICE_ARG | INSTALL_ARG | REMOVE_ARG | REFRESH_ARG | handles::WORKER_ARG) => Some(87),
         _ => None,
     }
 }
@@ -97,6 +100,13 @@ fn remove_for_uninstall() -> i32 {
             _ => 1,
         },
     }
+}
+
+/// Runs a read-only file-handle scan with the privileged service when it is
+/// installed, falling back to the host's own account. A service failure is
+/// reported in the summary rather than hiding partial results.
+pub fn find_handle_lockers(paths: Vec<String>) -> HandleReport {
+    crate::handles::scan_local(paths)
 }
 
 /// How the privileged service took an operation of the host.
@@ -125,6 +135,18 @@ pub fn route(operation: Operation) -> Routed {
         Ok(Some(pid)) => pid,
         _ => return Routed::Absent,
     };
+    if matches!(operation, Operation::FindHandles { .. }) {
+        match pipe::request_with_timeout(
+            PIPE_NAME,
+            pid,
+            operation,
+            std::time::Duration::from_secs(20),
+        ) {
+            Ok(reply) => return Routed::Replied(reply),
+            Err(util::INCOMPATIBLE) => return Routed::Outdated,
+            Err(_) => return Routed::Denied,
+        }
+    }
     match pipe::request(PIPE_NAME, pid, operation) {
         Ok(reply) => match &reply {
             Reply::Error(

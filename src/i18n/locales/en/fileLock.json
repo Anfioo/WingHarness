@@ -1,0 +1,38 @@
+{
+  "title": "Who is using this file",
+  "intro": "When deleting or moving a file says it is in use, find the processes holding it here, or drag files onto the task manager.",
+  "dropZone": "Drop files or folders on the page, or",
+  "pickFile": "Choose file",
+  "pickFolder": "Choose folder",
+  "recheck": "Recheck",
+  "checking": "Checking…",
+  "error": {
+    "notFound": "The file or folder could not be found.",
+    "failed": "Check failed: {{error}}"
+  },
+  "none": "No accessible locking processes were found.",
+  "found": "Found {{count}} processes using these files or folders.",
+  "kind": {
+    "service": "Service",
+    "explorer": "Explorer",
+    "console": "Console",
+    "critical": "System critical"
+  },
+  "service": "Service {{name}}",
+  "handleCount": "{{count}} handles",
+  "showProcess": "Show in process list",
+  "end": "End",
+  "checked": "Restart Manager checked {{count}} files. {{handles}}",
+  "handles": {
+    "service": "The privileged service checked {{count}} file handles, including directory handles.",
+    "local": "Checked {{count}} file handles locally, including directory handles.",
+    "unfinished": "The handle query did not finish."
+  },
+  "incomplete": "Incomplete result: {{denied}} processes inaccessible, {{skipped}} handles unreadable, {{timeouts}} timeouts. {{limit}}",
+  "limitReached": "Query limit reached.",
+  "serviceHint": "Enable the privileged service in Settings to inspect more system processes.",
+  "unchecked": "Restart Manager could not check {{count}} more files, possibly due to permissions or file changes.",
+  "truncated": "The folder contains too many files; only the first {{count}} were checked.",
+  "footerHint": "Handle queries can detect current directory locks; protected processes may still be inaccessible.",
+  "drop": "Release to find the processes using these files"
+}

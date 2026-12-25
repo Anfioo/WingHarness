@@ -173,6 +173,8 @@ macro_rules! all_commands {
             api_core::commands::api_read_text_file,
             api_core::commands::api_fetch_spec_url,
             api_core::commands::api_import_apply,
+            crate::commands::argus::argus_find_lockers,
+            crate::commands::argus::argus_pick_path,
             crate::commands::argus::argus_connections_close,
             crate::commands::argus::argus_connections_list,
             crate::commands::argus::argus_history_clear,

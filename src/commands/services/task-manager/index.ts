@@ -17,6 +17,7 @@ import type {
   HistoryMoment,
   HistoryPoint,
   HistoryUsage,
+  LockReport,
   Priority,
   ProcessDetails,
   ServiceAction,
@@ -149,6 +150,16 @@ export function argusIcon(id: number): Promise<string | null> {
   return invokeCommand<{ id: number }, string | null>("argus_icon", { id });
 }
 
+/** Finds the processes holding the given files or folders open. */
+export function argusFindLockers(paths: string[]): Promise<LockReport> {
+  return invokeCommand<{ paths: string[] }, LockReport>("argus_find_lockers", { paths });
+}
+
+/** Native file or folder picker for the file-lock dialog. */
+export function argusPickPath(folder: boolean): Promise<string | null> {
+  return invokeCommand<{ folder: boolean }, string | null>("argus_pick_path", { folder });
+}
+
 export function argusKillProcess(pid: number, createTime: number, force: boolean): Promise<void> {
   return invokeCommand<{ pid: number; createTime: number; force: boolean }, void>(
     "argus_kill_process",
@@ -247,6 +258,7 @@ export type {
   HistoryPoint,
   HistoryProcess,
   HistoryUsage,
+  LockReport,
   Priority,
   ProcessDetails,
   ServiceAction,

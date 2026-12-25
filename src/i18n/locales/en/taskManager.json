@@ -16,7 +16,8 @@
     "priority": "Priority",
     "efficiencyOn": "Turn on efficiency mode",
     "efficiencyOff": "Turn off efficiency mode",
-    "resume": "Resume"
+    "resume": "Resume",
+    "fileLock": "Who is using this file"
   },
   "snapshot": {
     "refreshing": "Refreshing…"

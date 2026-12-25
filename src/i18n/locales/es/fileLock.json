@@ -1,0 +1,38 @@
+{
+  "title": "Quién está usando este archivo",
+  "intro": "Si al eliminar o mover un archivo indica que está en uso, encuentre aquí los procesos que lo mantienen abierto, o arrastre archivos al administrador de tareas.",
+  "dropZone": "Arrastre archivos o carpetas a la página, o",
+  "pickFile": "Elegir archivo",
+  "pickFolder": "Elegir carpeta",
+  "recheck": "Volver a comprobar",
+  "checking": "Comprobando…",
+  "error": {
+    "notFound": "No se encontró el archivo o la carpeta.",
+    "failed": "Error al comprobar: {{error}}"
+  },
+  "none": "No se encontraron procesos accesibles que usen los archivos.",
+  "found": "Se encontraron {{count}} procesos usando estos archivos o carpetas.",
+  "kind": {
+    "service": "Servicio",
+    "explorer": "Explorador",
+    "console": "Consola",
+    "critical": "Crítico del sistema"
+  },
+  "service": "Servicio {{name}}",
+  "handleCount": "{{count}} identificadores",
+  "showProcess": "Mostrar en la lista de procesos",
+  "end": "Finalizar",
+  "checked": "Restart Manager comprobó {{count}} archivos. {{handles}}",
+  "handles": {
+    "service": "El servicio con privilegios comprobó {{count}} identificadores de archivo, incluidos directorios.",
+    "local": "Se comprobaron {{count}} identificadores de archivo localmente, incluidos directorios.",
+    "unfinished": "La consulta de identificadores no finalizó."
+  },
+  "incomplete": "Resultado incompleto: {{denied}} procesos inaccesibles, {{skipped}} identificadores ilegibles, {{timeouts}} tiempos de espera. {{limit}}",
+  "limitReached": "Se alcanzó el límite de consulta.",
+  "serviceHint": "Active el servicio con privilegios en Ajustes para inspeccionar más procesos del sistema.",
+  "unchecked": "Restart Manager no pudo comprobar {{count}} archivos más, quizá por permisos o cambios en los archivos.",
+  "truncated": "La carpeta contiene demasiados archivos; solo se comprobaron los primeros {{count}}.",
+  "footerHint": "La consulta de identificadores detecta bloqueos de directorio actuales; los procesos protegidos pueden seguir siendo inaccesibles.",
+  "drop": "Suelte para encontrar los procesos que usan estos archivos"
+}

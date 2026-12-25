@@ -1,6 +1,6 @@
 // DTOs and error discrimination for the task manager page.
 //
-// Mirrors `argus-core/src/{error,models,process,system,details,collector}.rs`
+// Mirrors `argus-core/src/{error,models,process,system,details,collector,filelock,handles}.rs`
 // and `argus-service/src/lib.rs`. Every field is camelCase on the wire; the
 // framework maps the wrapper's arguments onto the Rust snake_case parameters.
 
@@ -467,4 +467,40 @@ export type ServiceInfo = {
   canStop: boolean;
   /** Shares its process with other services (svchost). */
   shared: boolean;
+};
+
+/** One process holding a file, from `argus-core/src/filelock.rs`. */
+export type Locker = {
+  pid: number;
+  /** Unix ms, used to distinguish a reused PID. */
+  createTime: number;
+  appName: string;
+  service: string | null;
+  /** `window` | `service` | `explorer` | `console` | `critical` | `other`. */
+  kind: "window" | "service" | "explorer" | "console" | "critical" | "other";
+  handleCount: number;
+  handlePath: string | null;
+};
+
+/** Summary of the supplementary handle scan, from `argus-core/src/handles.rs`. */
+export type HandleSummary = {
+  available: boolean;
+  viaService: boolean;
+  elevated: boolean;
+  checked: number;
+  deniedProcesses: number;
+  skipped: number;
+  timeouts: number;
+  truncated: boolean;
+  error: string | null;
+};
+
+/** Result of `argus_find_lockers`, from `argus-core/src/filelock.rs`. */
+export type LockReport = {
+  lockers: Locker[];
+  filesChecked: number;
+  unchecked: number;
+  truncated: boolean;
+  handles: HandleSummary | null;
+  restartError: string | null;
 };

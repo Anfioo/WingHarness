@@ -18,6 +18,13 @@ fn main() {
         std::process::exit(code);
     }
 
+    // The handle-scan helper is this same executable relaunched with a
+    // `--wingharness-handle-scan` argument. It must run and exit before Tauri
+    // initialises so it never opens a window or the single-instance guard.
+    if let Some(code) = wingharness_lib::argus::handle_scan::run_from_args(std::env::args_os()) {
+        std::process::exit(code);
+    }
+
     // An elevated restart starts the new process before the old one is gone.
     // Waiting here keeps the new copy from finding the old copy's ports, files
     // and child processes still busy. The wait is bounded: a hung exit must not

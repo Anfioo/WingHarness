@@ -16,7 +16,8 @@
     "priority": "優先順序",
     "efficiencyOn": "開啟效率模式",
     "efficiencyOff": "關閉效率模式",
-    "resume": "繼續"
+    "resume": "繼續",
+    "fileLock": "誰在佔用檔案"
   },
   "snapshot": {
     "refreshing": "正在重新整理…"
