@@ -190,6 +190,38 @@ fn rule_ports(
     Ok((bind_host, bind_port, target_host, target_port))
 }
 
+fn reusable_rule(
+    rules: &HashMap<String, RuleEntry>,
+    profile_id: &str,
+    target_host: &str,
+    target_port: u16,
+) -> Option<(String, ForwardMode)> {
+    rules
+        .values()
+        .filter(|entry| {
+            entry.rule.profile_id == profile_id
+                && entry.rule.kind == ForwardKind::Local
+                && entry.rule.target_port == target_port
+                && entry.rule
+                    .target_host
+                    .eq_ignore_ascii_case(target_host)
+        })
+        .min_by_key(|entry| {
+            let mode_rank = if entry.rule.mode == ForwardMode::Manual {
+                0
+            } else {
+                1
+            };
+            let status_rank = match entry.rule.status {
+                ForwardStatus::Running => 0,
+                ForwardStatus::Stopped => 1,
+                ForwardStatus::Failed => 2,
+            };
+            (mode_rank, status_rank, entry.rule.created_at)
+        })
+        .map(|entry| (entry.rule.id.clone(), entry.rule.mode))
+}
+
 impl ForwardManager {
     pub fn new() -> Self {
         Self::default()
@@ -900,25 +932,22 @@ impl ForwardManager {
             return Err(ServerError::not_connected());
         }
 
-        let existing = self.rules.lock().ok().and_then(|rules| {
-            rules
-                .values()
-                .find(|entry| {
-                    entry.rule.profile_id == profile_id
-                        && entry.rule.kind == ForwardKind::Local
-                        && entry.rule.mode == ForwardMode::Auto
-                        && entry.rule.target_port == target_port
-                        && entry.rule
-                            .target_host
-                            .eq_ignore_ascii_case(&target_host)
-                })
-                .map(|entry| entry.rule.id.clone())
-        });
+        // Reuse an existing local rule for the same target — a manual rule the
+        // user already created takes precedence over an auto one, so opening a
+        // service in the browser does not duplicate a manual forward or fall
+        // back to a second port because the manual listener holds the first.
+        let existing = self
+            .rules
+            .lock()
+            .ok()
+            .and_then(|rules| reusable_rule(&rules, profile_id, &target_host, target_port));
 
-        if let Some(id) = existing {
+        if let Some((id, mode)) = existing {
             if let Ok(mut rules) = self.rules.lock() {
                 if let Some(entry) = rules.get_mut(&id) {
-                    entry.owners.insert(owner.to_string());
+                    if mode == ForwardMode::Auto {
+                        entry.owners.insert(owner.to_string());
+                    }
                     entry.rule.enabled = true;
                 }
             }
@@ -1129,6 +1158,52 @@ mod tests {
         );
         registry.remove(9000);
         assert_eq!(registry.lookup(9000), None);
+    }
+
+    fn test_entry(id: &str, mode: ForwardMode, status: ForwardStatus, target_port: u16, created_at: i64) -> RuleEntry {
+        RuleEntry {
+            rule: ForwardRule {
+                id: id.to_string(),
+                profile_id: "p1".to_string(),
+                kind: ForwardKind::Local,
+                mode,
+                bind_host: "127.0.0.1".to_string(),
+                bind_port: None,
+                actual_bind_port: None,
+                target_host: "127.0.0.1".to_string(),
+                target_port,
+                enabled: true,
+                persisted: false,
+                status,
+                error: None,
+                created_at,
+                updated_at: created_at,
+            },
+            owners: HashSet::new(),
+            runtime: None,
+        }
+    }
+
+    #[test]
+    fn a_manual_rule_is_reused_before_an_auto_one() {
+        let mut rules = HashMap::new();
+        for (id, mode, status, created) in [
+            ("auto", ForwardMode::Auto, ForwardStatus::Running, 1),
+            ("manual", ForwardMode::Manual, ForwardStatus::Stopped, 2),
+            ("other", ForwardMode::Manual, ForwardStatus::Running, 3),
+        ] {
+            let port = if id == "other" { 9090 } else { 8080 };
+            rules.insert(
+                id.to_string(),
+                test_entry(id, mode, status, port, created),
+            );
+        }
+        assert_eq!(
+            reusable_rule(&rules, "p1", "127.0.0.1", 8080),
+            Some(("manual".to_string(), ForwardMode::Manual))
+        );
+        assert_eq!(reusable_rule(&rules, "p1", "127.0.0.1", 9090).map(|r| r.0), Some("other".to_string()));
+        assert_eq!(reusable_rule(&rules, "p1", "127.0.0.1", 7070), None);
     }
 
     #[test]

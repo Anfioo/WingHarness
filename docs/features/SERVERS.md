@@ -181,6 +181,10 @@ Remote  http://127.0.0.1:8080/     →   Local  http://127.0.0.1:8080/
   a tab, navigating to another target, or unmounting the server view releases
   the lease. While the tab is open its local address also appears in the port
   forwarding view.
+- Opening a target that already has a local rule — manual or auto — reuses
+  that rule (a manual rule takes precedence and is started if it was stopped)
+  instead of creating a second rule on another port. Clicking "open in browser"
+  on a tab that is already on the same target activates that tab.
 - The browser view requires a connected profile. A drop keeps the tabs but
   their local listeners stop; reloading (or resubmitting the address) ensures
   the rule again after reconnecting.

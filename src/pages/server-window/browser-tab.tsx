@@ -100,6 +100,26 @@ function toRemoteUrl(localUrl: string, target: TunnelTarget): string {
   }
 }
 
+/** Parses an "open in browser" address into the target it names. */
+function parseRequestTarget(
+  raw: string
+): { host: string; port: number; scheme: "http" | "https" } | null {
+  try {
+    const parsed = new URL(normalizeTunnelInput(raw));
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    const scheme = parsed.protocol === "https:" ? "https" : "http";
+    const host = stripBrackets(parsed.hostname);
+    if (!host) return null;
+    return {
+      host,
+      port: parsed.port ? Number(parsed.port) : scheme === "https" ? 443 : 80,
+      scheme,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Looks a tab's target host for its title. */
 function tabTitle(tab: TunnelTab, untitled: string): string {
   if (!tab.target) return untitled;
@@ -454,6 +474,26 @@ export default function BrowserTab({
     }
     if (handledRequest.current === request.id) return;
     handledRequest.current = request.id;
+
+    // A tab already on the same target is brought forward instead of opening
+    // a duplicate; otherwise a blank tab is filled, else a new tab is added.
+    const requested = parseRequestTarget(request.url);
+    const sameTab =
+      requested &&
+      tabsRef.current.find(
+        (tab) =>
+          tab.target !== null &&
+          tab.localUrl !== null &&
+          tab.target.host.toLowerCase() === requested.host.toLowerCase() &&
+          tab.target.port === requested.port &&
+          tab.target.scheme === requested.scheme
+      );
+    if (sameTab) {
+      applyActive(sameTab.id);
+      onRequestHandled();
+      return;
+    }
+
     const blank = tabsRef.current.find((tab) => tab.localUrl === null);
     let tabId: string;
     if (blank) {
