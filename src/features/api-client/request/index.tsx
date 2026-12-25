@@ -1,13 +1,38 @@
 import { useState } from "react";
-import { AlertTriangle, FileSearch, Loader2, Plus, RotateCcw, Save, Send, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Code2,
+  Download,
+  FileSearch,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Save,
+  Send,
+  Terminal,
+  Upload,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { EmptyPane } from "@/components/api-client/empty-pane";
 import { KeyValueTable } from "@/components/api-client/key-value-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/overlays";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CodegenDialog } from "@/features/api-client/codegen/dialog";
+import { ExportDialog } from "@/features/api-client/export/dialog";
 import { useApiClient, pickEnvironment } from "@/features/api-client/store";
+import { buildCurlCommandFromRequest, parseCurlRequest } from "@/lib/api-core/kivo/adapter";
 import { URL_PROBLEM_KEYS, validateMethod } from "@/lib/api-core/request-model";
 import { requestVariableNames, resolveRequest } from "@/lib/api-core/resolve-request";
 import { variablesToMap } from "@/lib/api-core/template";
@@ -32,6 +57,7 @@ import { displayUrl, paramsFromUrl, splitUrl, urlWithParams } from "./url-params
 export function RequestPane() {
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.request" });
   const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
+  const { t: tTransfer } = useTranslation("translation", { keyPrefix: "apiClient.transfer" });
   const { t: tRoot } = useTranslation();
 
   const draft = useApiClient((state) => state.draft);
@@ -43,6 +69,7 @@ export function RequestPane() {
   const sending = useApiClient((state) => state.sendState.status === "sending");
   const sendOrigin = useApiClient((state) => state.sendOrigin);
   const updateRequest = useApiClient((state) => state.updateRequest);
+  const addRequest = useApiClient((state) => state.addRequest);
   const saveWorkspace = useApiClient((state) => state.saveWorkspace);
   const send = useApiClient((state) => state.send);
   const cancel = useApiClient((state) => state.cancel);
@@ -55,6 +82,10 @@ export function RequestPane() {
   // Validation messages only appear after the first Send attempt per request.
   const [attempted, setAttempted] = useState<{ id: string; on: boolean } | null>(null);
   const [tab, setTab] = useState("params");
+  const [curlImportOpen, setCurlImportOpen] = useState(false);
+  const [curlText, setCurlText] = useState("");
+  const [codegenOpen, setCodegenOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const urlValue = draft
     ? urlBuffer && urlBuffer.id === draftId
@@ -123,6 +154,30 @@ export function RequestPane() {
 
   const onHeadersChange = (rows: KeyValue[]) => updateRequest({ headers: rows });
 
+  const copyAsCurl = async () => {
+    if (!draft) return;
+    try {
+      await navigator.clipboard.writeText(buildCurlCommandFromRequest(draft));
+      toast.success(tTransfer("curl.copySuccess"));
+    } catch (error) {
+      console.error("Failed to copy cURL command:", error);
+      toast.error(tCommon("actions.error"));
+    }
+  };
+
+  const importCurl = () => {
+    const parsed = parseCurlRequest(curlText);
+    if (!parsed) {
+      toast.error(tTransfer("errors.parseFailed"));
+      return;
+    }
+    if (draft) updateRequest(parsed);
+    else addRequest("", parsed);
+    setCurlImportOpen(false);
+    setCurlText("");
+    toast.success(tTransfer("curl.importSuccess"));
+  };
+
   const onSend = () => {
     if (!draft) return;
     setAttempted({ id: draft.id, on: true });
@@ -165,6 +220,60 @@ export function RequestPane() {
               onChange={(patch) => updateRequest(patch)}
             />
           ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="shrink-0"
+            disabled={!draft}
+            title={tTransfer("curl.copy")}
+            aria-label={tTransfer("curl.copy")}
+            onClick={() => void copyAsCurl()}
+          >
+            <Terminal />
+            <span className="hidden @[40rem]:inline">{tTransfer("curl.copy")}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="shrink-0"
+            disabled={!draft}
+            title={tTransfer("codegen.title")}
+            aria-label={tTransfer("codegen.title")}
+            onClick={() => setCodegenOpen(true)}
+          >
+            <Code2 />
+            <span className="hidden @[40rem]:inline">{tTransfer("codegen.title")}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="shrink-0"
+            title={tTransfer("curl.import")}
+            aria-label={tTransfer("curl.import")}
+            onClick={() => {
+              setCurlText("");
+              setCurlImportOpen(true);
+            }}
+          >
+            <Upload />
+            <span className="hidden @[40rem]:inline">{tTransfer("curl.import")}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="shrink-0"
+            disabled={!draft}
+            title={tTransfer("export.title")}
+            aria-label={tTransfer("export.title")}
+            onClick={() => setExportOpen(true)}
+          >
+            <Download />
+            <span className="hidden @[40rem]:inline">{tTransfer("export.title")}</span>
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -345,6 +454,40 @@ export function RequestPane() {
           </Tabs>
         </>
       )}
+
+      <Dialog open={curlImportOpen} onOpenChange={setCurlImportOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{tTransfer("curl.title")}</DialogTitle>
+            <DialogDescription>{tTransfer("curl.description")}</DialogDescription>
+          </DialogHeader>
+          <textarea
+            aria-label={tTransfer("import.contentLabel")}
+            value={curlText}
+            onChange={(event) => setCurlText(event.target.value)}
+            placeholder={tTransfer("import.contentPlaceholder")}
+            rows={5}
+            spellCheck={false}
+            className="border-input bg-background focus-visible:ring-ring w-full rounded-md border p-2 font-mono text-xs focus-visible:ring-1 focus-visible:outline-none"
+          />
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setCurlImportOpen(false)}>
+              {tCommon("actions.cancel")}
+            </Button>
+            <Button onClick={importCurl} disabled={!curlText.trim()}>
+              {tTransfer("import.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <CodegenDialog open={codegenOpen} onOpenChange={setCodegenOpen} request={draft} />
+      <ExportDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        workspaceId={tree?.id ?? ""}
+        source={{ scope: "request", collectionId: null, requestId: draftId }}
+      />
     </div>
   );
 }
