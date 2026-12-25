@@ -152,8 +152,10 @@ AI 终端消息（会话打开/关闭、状态/审批、输出、退出与定位
 
 `change_write_text` 与 `change_edit_text` 都会生成与 Git 页 `FileDiff` 同构的
 前后文本差异（新增/修改）；`change_delete` 把旧内容与空文件比较（删除）；
-`change_rename` 与 `change_mkdir` 没有 diff，只显示一行摘要。`sftp_edit_text`
-用 `new_text` 替换精确匹配的 `old_text`：空的 `old_text` 被拒绝；未匹配或在
+`change_rename` 与 `change_mkdir` 没有 diff，只显示一行摘要。每个 `FileDiff`
+同时带有 `hunks`（上下各 3 行上下文）与 `fullHunks`（以整个文件作为上下文），
+审批卡片据此在变更片段与完整文件之间切换，并可切换单栏或双栏布局。
+`sftp_edit_text` 用 `new_text` 替换精确匹配的 `old_text`：空的 `old_text` 被拒绝；未匹配或在
 `replace_all: true` 之外匹配多处时返回 `invalid-input`；替换后内容不变也被拒绝。
 两条写入路径都用提案时的 mtime/size 做乐观锁；等待期间文件被改动（或新目标
 出现），变更会以 `conflict-external-change` 失败而不是覆盖。删除与重命名在

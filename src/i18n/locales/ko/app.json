@@ -2136,7 +2136,13 @@
       "timeout": "요청이 만료되었습니다",
       "queued": "{{count}}개 더 대기 중",
       "deny": "거부",
-      "allow": "적용"
+      "allow": "적용",
+      "view": {
+        "label": "차이 보기",
+        "inline": "단일 열",
+        "split": "두 열",
+        "wholeFile": "전체 파일"
+      }
     }
   },
   "frp": {

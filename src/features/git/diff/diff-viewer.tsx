@@ -3,7 +3,7 @@ import { FileText, ImageOff } from "lucide-react";
 import { imageMimeFor, type DiffHunk, type DiffLine, type FileDiff } from "@/lib/git-core";
 import { cn } from "@/lib/utils";
 import { PaneEmpty } from "@/pages/git-repo/pane-empty";
-import { useUi } from "@/features/git/ui-store";
+import { useUi, type DiffViewMode } from "@/features/git/ui-store";
 import { languageOf } from "@/lib/git-core/highlight";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import {
@@ -215,6 +215,7 @@ export function DiffViewer({
   onLineContextMenu,
   search,
   stacked = false,
+  view,
 }: {
   diff: FileDiff;
   scrollRef?: React.RefObject<HTMLDivElement | null>;
@@ -222,15 +223,17 @@ export function DiffViewer({
   onLineContextMenu?: (event: React.MouseEvent, info: LineMenuInfo) => void;
   search?: SearchRanges;
   stacked?: boolean;
+  /** Overrides the persisted diff view for an embedded viewer. */
+  view?: DiffViewMode;
 }) {
   const { t } = useAppTranslation();
-  const diffView = useUi((s) => s.diffView);
+  const storedView = useUi((s) => s.diffView);
   const useWord = useUi((s) => s.wordDiff);
   const wrapLines = useUi((s) => s.wrapLines);
   const language = useMemo(() => languageOf(diff.path), [diff.path]);
   prepareLineStates(diff, language);
 
-  const split = diffView === "split";
+  const split = (view ?? storedView) === "split";
   const wrap = stacked ? wrapLines || split : wrapLines && !wrapUnavailable(diff);
   const flatRows = useMemo(
     () => (!wrap && scrollRef && !stacked ? flattenDiff(diff, split) : []),

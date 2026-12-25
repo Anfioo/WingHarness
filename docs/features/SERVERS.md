@@ -154,11 +154,14 @@ default, the same setting the AI terminal uses).
   diff rendered by the Git page's diff viewer (`sftp_write_text` and
   `sftp_edit_text` produce the same text diff; `sftp_delete` compares the old
   content with an empty file; renames, folders and `mkdir` show a one-line
-  summary). **Apply** / **Reject** answer the request; the card refuses to close
-  until answered, times out after 110 s, and is cancelled if the window is
-  destroyed or hidden. The UI confirms the card is rendered with
-  `server_agent_change_presented` before an answer is accepted, and the window
-  must still be visible when the backend applies the change.
+  summary). The diff toolbar switches between a single-column and a two-column
+  (side by side) layout and between the changed hunks and the whole file
+  (`fullHunks` keeps the file's full text as context). **Apply** / **Reject**
+  answer the request; the card refuses to close until answered, times out after
+  110 s, and is cancelled if the window is destroyed or hidden. The UI confirms
+  the card is rendered with `server_agent_change_presented` before an answer is
+  accepted, and the window must still be visible when the backend applies the
+  change.
 - An approval decision is not reused: each tool call is a single change. A
   blocked or failed apply (for example the remote file changed while waiting,
   or a rename target appeared) returns `conflict-external-change` /

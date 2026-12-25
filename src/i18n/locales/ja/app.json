@@ -2136,7 +2136,13 @@
       "timeout": "リクエストの期限が切れました",
       "queued": "他に {{count}} 件待機中",
       "deny": "拒否",
-      "allow": "適用"
+      "allow": "適用",
+      "view": {
+        "label": "差分表示",
+        "inline": "1 列",
+        "split": "2 列",
+        "wholeFile": "ファイル全体"
+      }
     }
   },
   "frp": {

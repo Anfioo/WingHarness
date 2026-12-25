@@ -2,8 +2,8 @@
 // with Apply / Reject. The backend opens the server manager window and waits
 // for the answer; nothing reaches the remote host until Apply is confirmed.
 
-import { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Columns2, FileText, Loader2, Rows3 } from "lucide-react";
 import { serverAgentChangeApprove, serverAgentChangePresented } from "@/commands/services/servers";
 import type { FileChangeStatus, SftpChange } from "@/commands/services/servers/types";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,8 @@ import {
   DialogTitle,
 } from "@/components/overlays";
 import { DiffViewer } from "@/features/git/diff/diff-viewer";
+import { Hint } from "@/features/git/diff/diff-ui";
+import { useUi, type DiffViewMode } from "@/features/git/ui-store";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
 import { cn } from "@/lib/utils";
@@ -34,6 +36,8 @@ export function SftpChangeDialog({ change, queued }: { change: SftpChange; queue
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
+  const [view, setView] = useState<DiffViewMode>(() => useUi.getState().diffView);
+  const [wholeFile, setWholeFile] = useState(false);
   const { requestId, expiresAt } = change;
 
   useEffect(() => {
@@ -85,13 +89,23 @@ export function SftpChangeDialog({ change, queued }: { change: SftpChange; queue
 
   const diff = change.diff;
   const hasDiff = diff !== null && diff.hunks.length > 0;
+  const fullHunks = diff?.fullHunks;
+  const canShowWholeFile = fullHunks !== undefined && fullHunks.length > 0;
+  const showWholeFile = wholeFile && canShowWholeFile;
+  const shownDiff = useMemo(() => {
+    if (!diff || !fullHunks || !showWholeFile) return diff;
+    return { ...diff, hunks: fullHunks };
+  }, [diff, fullHunks, showWholeFile]);
   const pathLabel = change.oldPath !== null ? `${change.oldPath} → ${change.path}` : change.path;
 
   return (
     <Dialog open onOpenChange={() => {}}>
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[88vh] flex-col gap-3 sm:max-w-4xl"
+        className={cn(
+          "flex max-h-[88vh] flex-col gap-3",
+          view === "split" || showWholeFile ? "sm:max-w-6xl" : "sm:max-w-4xl"
+        )}
         onEscapeKeyDown={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
       >
@@ -123,12 +137,65 @@ export function SftpChangeDialog({ change, queued }: { change: SftpChange; queue
 
         {diff ? (
           hasDiff ? (
-            <div
-              ref={scrollRef}
-              className="border-border bg-background min-h-40 flex-1 overflow-auto rounded-md border"
-            >
-              <DiffViewer diff={diff} scrollRef={scrollRef} />
-            </div>
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className="bg-muted/60 flex shrink-0 items-center rounded-md p-0.5"
+                  role="group"
+                  aria-label={t("servers.change.view.label", { defaultValue: "Diff view" })}
+                >
+                  <Hint label={t("servers.change.view.inline", { defaultValue: "Single column" })}>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("servers.change.view.inline", {
+                        defaultValue: "Single column",
+                      })}
+                      aria-pressed={view === "inline"}
+                      className={cn(
+                        "h-6 w-7",
+                        view === "inline" && "bg-background text-foreground shadow-soft"
+                      )}
+                      onClick={() => setView("inline")}
+                    >
+                      <Rows3 className="size-3.5" />
+                    </Button>
+                  </Hint>
+                  <Hint label={t("servers.change.view.split", { defaultValue: "Two columns" })}>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("servers.change.view.split", { defaultValue: "Two columns" })}
+                      aria-pressed={view === "split"}
+                      className={cn(
+                        "h-6 w-7",
+                        view === "split" && "bg-background text-foreground shadow-soft"
+                      )}
+                      onClick={() => setView("split")}
+                    >
+                      <Columns2 className="size-3.5" />
+                    </Button>
+                  </Hint>
+                </div>
+                <Button
+                  variant={showWholeFile ? "secondary" : "ghost"}
+                  size="sm"
+                  className="h-7"
+                  aria-pressed={showWholeFile}
+                  disabled={!canShowWholeFile}
+                  onClick={() => setWholeFile((value) => !value)}
+                >
+                  <FileText />
+                  {t("servers.change.view.wholeFile", { defaultValue: "Whole file" })}
+                </Button>
+              </div>
+              <div
+                ref={scrollRef}
+                className="border-border bg-background min-h-40 flex-1 overflow-auto rounded-md border"
+              >
+                <DiffViewer diff={shownDiff ?? diff} scrollRef={scrollRef} view={view} />
+              </div>
+            </>
           ) : (
             <p className="text-muted-foreground border-border rounded-md border p-4 text-xs">
               {diff.isBinary

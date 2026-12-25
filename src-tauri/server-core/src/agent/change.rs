@@ -279,19 +279,16 @@ async fn gate(state: &ServerState, change: &SftpChange) -> ServerResult<()> {
 // ---------------------------------------------------------------------------
 // Diff construction.
 
-fn make_diff(
-    path: &str,
-    old_path: Option<String>,
-    status: FileChangeStatus,
-    old: &str,
-    new: &str,
-) -> FileDiff {
-    let diff = TextDiff::from_lines(old, new);
+const DIFF_CONTEXT_LINES: usize = 3;
+/// Context wide enough to keep a file at the 2 MiB text limit in a single hunk.
+const WHOLE_FILE_CONTEXT: usize = 10_000_000;
+
+fn collect_hunks(diff: &TextDiff<'_, '_, '_, str>, context: usize) -> (Vec<DiffHunk>, u32, u32) {
     let mut hunks = Vec::new();
     let mut additions = 0u32;
     let mut deletions = 0u32;
 
-    for group in diff.grouped_ops(3) {
+    for group in diff.grouped_ops(context) {
         if group.is_empty() {
             continue;
         }
@@ -413,11 +410,26 @@ fn make_diff(
         });
     }
 
+    (hunks, additions, deletions)
+}
+
+fn make_diff(
+    path: &str,
+    old_path: Option<String>,
+    status: FileChangeStatus,
+    old: &str,
+    new: &str,
+) -> FileDiff {
+    let diff = TextDiff::from_lines(old, new);
+    let (hunks, additions, deletions) = collect_hunks(&diff, DIFF_CONTEXT_LINES);
+    let (full_hunks, _, _) = collect_hunks(&diff, WHOLE_FILE_CONTEXT);
+
     FileDiff {
         path: path.to_string(),
         old_path,
         status: status.as_str().to_string(),
         hunks,
+        full_hunks,
         is_binary: false,
         is_image: false,
         old_image: None,
@@ -433,6 +445,7 @@ fn binary_diff(path: &str, old_path: Option<String>, status: FileChangeStatus) -
         old_path,
         status: status.as_str().to_string(),
         hunks: Vec::new(),
+        full_hunks: Vec::new(),
         is_binary: true,
         is_image: false,
         old_image: None,
@@ -778,6 +791,19 @@ mod tests {
         assert!(lines.contains(&("deletion", "two")));
         assert!(lines.contains(&("addition", "TWO")));
         assert!(lines.contains(&("addition", "four")));
+    }
+
+    #[test]
+    fn full_hunks_keep_unchanged_lines_outside_the_compact_context() {
+        let old = (1..=20).map(|n| format!("line {n}\n")).collect::<String>();
+        let new = old.replace("line 10\n", "line ten\n");
+        let diff = make_diff("/tmp/a.txt", None, FileChangeStatus::Modified, &old, &new);
+        assert_eq!(diff.hunks.len(), 1);
+        assert!(!diff.hunks[0].lines.iter().any(|line| line.content == "line 1"));
+        assert_eq!(diff.full_hunks.len(), 1);
+        assert_eq!(diff.full_hunks[0].lines.len(), 21);
+        assert!(diff.full_hunks[0].lines.iter().any(|line| line.content == "line 1"));
+        assert!(diff.full_hunks[0].lines.iter().any(|line| line.content == "line 20"));
     }
 
     #[test]

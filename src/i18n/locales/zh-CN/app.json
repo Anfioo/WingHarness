@@ -2134,7 +2134,13 @@
       "timeout": "请求已过期",
       "queued": "另有 {{count}} 项等待处理",
       "deny": "拒绝",
-      "allow": "应用"
+      "allow": "应用",
+      "view": {
+        "label": "差异视图",
+        "inline": "单栏",
+        "split": "双栏",
+        "wholeFile": "完整文件"
+      }
     }
   },
   "frp": {

@@ -184,7 +184,10 @@ otherwise the configured default — the same setting the AI terminal uses):
 `change_write_text` and `change_edit_text` both produce the same FileDiff-style
 before/after text diff (added/modified); `change_delete` diffs the old content
 against an empty file (deleted); `change_rename` and `change_mkdir` carry no diff
-and show a one-line summary. `sftp_edit_text` replaces an exact `old_text` with
+and show a one-line summary. Each `FileDiff` carries `hunks` (three context
+lines) and `fullHunks` (the whole file as context), so the approval card can
+switch between the changed hunks and the whole file, in a single-column or a
+two-column layout. `sftp_edit_text` replaces an exact `old_text` with
 `new_text`: an empty `old_text` is refused, no match or multiple matches without
 `replace_all: true` return `invalid-input`, and a no-op replacement is refused.
 Both write paths use the mtime/size read at proposal time as an optimistic lock;

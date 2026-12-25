@@ -2136,7 +2136,13 @@
       "timeout": "Request expired",
       "queued": "{{count}} more waiting",
       "deny": "Reject",
-      "allow": "Apply"
+      "allow": "Apply",
+      "view": {
+        "label": "Diff view",
+        "inline": "Single column",
+        "split": "Two columns",
+        "wholeFile": "Whole file"
+      }
     }
   },
   "frp": {

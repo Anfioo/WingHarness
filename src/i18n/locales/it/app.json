@@ -2138,7 +2138,13 @@
       "timeout": "Richiesta scaduta",
       "queued": "Altri {{count}} in attesa",
       "deny": "Rifiuta",
-      "allow": "Applica"
+      "allow": "Applica",
+      "view": {
+        "label": "Visualizzazione del diff",
+        "inline": "Colonna singola",
+        "split": "Due colonne",
+        "wholeFile": "File completo"
+      }
     }
   },
   "frp": {

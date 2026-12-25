@@ -2136,7 +2136,13 @@
       "timeout": "請求已過期",
       "queued": "另有 {{count}} 項等待處理",
       "deny": "拒絕",
-      "allow": "套用"
+      "allow": "套用",
+      "view": {
+        "label": "差異檢視",
+        "inline": "單欄",
+        "split": "雙欄",
+        "wholeFile": "完整檔案"
+      }
     }
   },
   "frp": {

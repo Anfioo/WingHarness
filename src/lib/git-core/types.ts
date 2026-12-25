@@ -159,6 +159,8 @@ export interface FileDiff {
   oldPath: string | null;
   status: "new" | "modified" | "deleted" | "renamed" | "unchanged";
   hunks: DiffHunk[];
+  /** The same changes with the whole file as context, when the source provides it. */
+  fullHunks?: DiffHunk[];
   isBinary: boolean;
   isImage: boolean;
   oldImage: string | null;

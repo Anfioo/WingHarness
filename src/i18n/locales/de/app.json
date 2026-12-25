@@ -2136,7 +2136,13 @@
       "timeout": "Anfrage abgelaufen",
       "queued": "{{count}} weitere warten",
       "deny": "Ablehnen",
-      "allow": "Anwenden"
+      "allow": "Anwenden",
+      "view": {
+        "label": "Diff-Ansicht",
+        "inline": "Eine Spalte",
+        "split": "Zwei Spalten",
+        "wholeFile": "Ganze Datei"
+      }
     }
   },
   "frp": {

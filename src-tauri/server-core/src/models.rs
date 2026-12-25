@@ -389,6 +389,8 @@ pub struct FileDiff {
     /// `new`, `modified`, `deleted` or `renamed`.
     pub status: String,
     pub hunks: Vec<DiffHunk>,
+    /// The same changes with the whole file as context, for a whole-file view.
+    pub full_hunks: Vec<DiffHunk>,
     pub is_binary: bool,
     pub is_image: bool,
     pub old_image: Option<String>,
