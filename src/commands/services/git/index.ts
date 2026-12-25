@@ -1043,12 +1043,21 @@ export function conflictResolve(path: string, file: string, content: string): Pr
 
 // --- Terminal -----------------------------------------------------------
 
-export function termCreate(cwd: string, cols: number, rows: number): Promise<number> {
-  return invokeCommand<{ cwd: string; cols: number; rows: number }, number>("term_create", {
-    cwd,
-    cols,
-    rows,
-  });
+export function termCreate(
+  cwd: string,
+  cols: number,
+  rows: number,
+  requestId: string
+): Promise<number> {
+  return invokeCommand<{ cwd: string; cols: number; rows: number; requestId: string }, number>(
+    "term_create",
+    {
+      cwd,
+      cols,
+      rows,
+      requestId,
+    }
+  );
 }
 
 export function termWrite(id: number, data: string): Promise<void> {

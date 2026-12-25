@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { ClipboardPaste, Copy, Eraser, TextSelect, X } from "lucide-react";
-import { listen } from "@tauri-apps/api/event";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
@@ -22,9 +21,20 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import i18n from "@/i18n";
 import { terminalThemeFromTokens } from "@/lib/terminal/theme";
 import { altArrowSequence } from "./keys";
-import { killTerminalSession, sessions, type TerminalSession } from "./sessions";
+import {
+  ensureTerminalEvents,
+  killTerminalSession,
+  sessions,
+  type TerminalSession,
+} from "./sessions";
 
 const TERMINAL_FONT_SIZE = 12;
+
+function newRequestId(): string {
+  return typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 function newSession(fontFamily: string | null): TerminalSession {
   const container = document.createElement("div");
@@ -40,11 +50,13 @@ function newSession(fontFamily: string | null): TerminalSession {
   const fit = new FitAddon();
   terminal.loadAddon(fit);
   return {
+    requestId: newRequestId(),
     terminal,
     fit,
     container,
     termId: null,
-    unlisteners: [],
+    pending: [],
+    started: false,
     killed: false,
     exited: false,
   };
@@ -63,33 +75,23 @@ function spawnShell(session: TerminalSession, repoPath: string): void {
   const { terminal } = session;
   void (async () => {
     try {
-      const id = await termCreate(repoPath, terminal.cols, terminal.rows);
+      // Register the output/exit listeners before the shell exists so the
+      // first prompt is never emitted into the void.
+      await ensureTerminalEvents();
+      const id = await termCreate(repoPath, terminal.cols, terminal.rows, session.requestId);
       if (session.killed) {
         void termKill(id);
         return;
       }
       session.termId = id;
-      const dataUnlisten = await listen<{ data: string }>(`term-data-${id}`, (payload) => {
-        terminal.write(payload.payload.data);
-      });
-      if (session.killed) {
-        dataUnlisten();
-        return;
-      }
-      session.unlisteners.push(dataUnlisten);
-      const exitUnlisten = await listen(`term-exit-${id}`, () => {
-        session.exited = true;
-        terminal.writeln(`\r\n[${i18n.t("gitRepo.shell.terminal.exited")}]`);
-      });
-      if (session.killed) {
-        exitUnlisten();
-        return;
-      }
-      session.unlisteners.push(exitUnlisten);
+      for (const data of session.pending.splice(0)) terminal.write(data);
       const send = (data: string) => void termWrite(id, data);
       terminal.onData(send);
       terminal.attachCustomKeyEventHandler(altArrowHandler(send));
       terminal.onResize(({ cols, rows }) => void termResize(id, cols, rows));
+      // Catch the PTY up if the panel was resized while it was being created.
+      session.fit.fit();
+      void termResize(id, terminal.cols, terminal.rows);
     } catch (error) {
       if (session.killed) return;
       session.exited = true;
@@ -163,19 +165,28 @@ export function TerminalPanel() {
       session = newSession(codeFontFamily);
       sessions.set(repoPath, session);
     }
-    host.appendChild(session.container);
-    if (fresh) {
-      session.terminal.open(session.container);
-      session.fit.fit();
-      spawnShell(session, repoPath);
-    } else {
-      session.terminal.options.theme = terminalThemeFromTokens();
-      session.fit.fit();
-    }
-    session.terminal.focus();
-
     const attached = session;
-    const observer = new ResizeObserver(() => attached.fit.fit());
+    host.appendChild(attached.container);
+    if (fresh) attached.terminal.open(attached.container);
+    attached.terminal.options.theme = terminalThemeFromTokens();
+
+    // A newly added panel can still be laid out after this effect runs. Fitting
+    // a zero-height host would size the terminal, and its PTY, to one row, so
+    // wait for a real size before starting the shell and refit on every resize.
+    const fitToHost = () => {
+      if (host.clientWidth === 0 || host.clientHeight === 0) return false;
+      attached.fit.fit();
+      return true;
+    };
+    const ready = () => {
+      if (!fitToHost() || attached.started) return;
+      attached.started = true;
+      spawnShell(attached, repoPath);
+    };
+    ready();
+    attached.terminal.focus();
+
+    const observer = new ResizeObserver(ready);
     observer.observe(host);
 
     return () => {

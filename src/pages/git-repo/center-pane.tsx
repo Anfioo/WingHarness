@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
 import { CenterDiffView } from "@/features/git/diff";
 import { EditorPanel } from "@/features/git/editor";
@@ -15,10 +16,18 @@ interface CenterPaneProps {
 
 export function CenterPane({ layoutId, className }: CenterPaneProps) {
   const centerDiff = useUi((s) => s.centerDiff);
+  const selectedFile = useUi((s) => s.selectedFile);
   const centerEditor = useUi((s) => s.centerEditor);
   const centerFileHistory = useUi((s) => s.centerFileHistory);
   const terminalOpen = useUi((s) => s.terminalOpen);
-  const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: layoutId });
+  const showDiff = selectedFile !== null;
+  // Panels are conditionally rendered, so each visible combination keeps its own
+  // remembered split (react-resizable-panels keys layouts on these ids).
+  const panelIds = useMemo(
+    () => ["graph", ...(showDiff ? ["diff"] : []), ...(terminalOpen ? ["terminal"] : [])],
+    [showDiff, terminalOpen]
+  );
+  const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: layoutId, panelIds });
 
   if (centerEditor) {
     return (
@@ -55,10 +64,14 @@ export function CenterPane({ layoutId, className }: CenterPaneProps) {
         <Panel id="graph" defaultSize="60" minSize="20" className="overflow-hidden">
           <CommitGraph />
         </Panel>
-        <Separator className="bg-border h-px" />
-        <Panel id="diff" defaultSize="40" minSize="20" className="overflow-hidden">
-          <CenterDiffView />
-        </Panel>
+        {showDiff && (
+          <>
+            <Separator className="bg-border h-px" />
+            <Panel id="diff" defaultSize="40" minSize="20" className="overflow-hidden">
+              <CenterDiffView />
+            </Panel>
+          </>
+        )}
         {terminalOpen && (
           <>
             <Separator className="bg-border h-px" />

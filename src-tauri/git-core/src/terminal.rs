@@ -35,8 +35,16 @@ impl TerminalState {
 }
 
 #[derive(Serialize, Clone)]
-struct TermData {
+#[serde(rename_all = "camelCase")]
+struct TermOutput {
+    request_id: String,
     data: String,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct TermExit {
+    request_id: String,
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -144,6 +152,7 @@ pub fn create(
     cwd: &str,
     cols: u16,
     rows: u16,
+    request_id: &str,
 ) -> AppResult<u32> {
     let pty_system = native_pty_system();
     let pair = pty_system
@@ -183,6 +192,7 @@ pub fn create(
         },
     );
 
+    let output_request = request_id.to_string();
     let app_handle = app.clone();
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
@@ -191,18 +201,30 @@ pub fn create(
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
                     let data = String::from_utf8_lossy(&buf[..n]).to_string();
-                    let _ = app_handle.emit(&format!("term-data-{id}"), TermData { data });
+                    let _ = app_handle.emit(
+                        "git-term-output",
+                        TermOutput {
+                            request_id: output_request.clone(),
+                            data,
+                        },
+                    );
                 }
             }
         }
     });
 
+    let exit_request = request_id.to_string();
     let exit_app = app.clone();
     let exit_sessions = Arc::clone(state);
     std::thread::spawn(move || {
         let _ = child.wait();
         exit_sessions.sessions.lock().unwrap().remove(&id);
-        let _ = exit_app.emit(&format!("term-exit-{id}"), ());
+        let _ = exit_app.emit(
+            "git-term-exit",
+            TermExit {
+                request_id: exit_request,
+            },
+        );
     });
 
     Ok(id)
