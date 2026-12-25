@@ -82,6 +82,8 @@ fn notify_failure(app: &AppHandle, modules: &[&str]) {
         .builder()
         .title(title)
         .body(body)
+        // Clicking the toast opens the settings window on the startup section.
+        .extra("route", "/settings?section=autostart")
         .show()
     {
         eprintln!("autostart_failure_notification_failed error={error}");

@@ -38,8 +38,8 @@ aria2c installation are out of scope.
    the completed file is moved to the final folder. Cross-volume moves use copy
    plus delete and report Moving progress.
 5. Completion removes the partial suffix, updates the SQLite record and can show
-   a system notification. Closing the main window only hides it to the tray, so
-   downloads continue. Quitting from the tray stops the app and leaves `.part`
+   a system notification; clicking it brings the main window to `/moin`. Closing
+   the main window only hides it to the tray, so downloads continue. Quitting from the tray stops the app and leaves `.part`
    files for the next run.
 
 The list has three status buckets: **Incomplete** (queued, connecting,

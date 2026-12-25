@@ -151,6 +151,8 @@ fn notify_new_mail(app: &AppHandle, count: u32) {
         .builder()
         .title(title)
         .body(body)
+        // Clicking the toast brings the main window to the mail page.
+        .extra("route", "/one-mail")
         .show()
     {
         eprintln!("autostart_mail_notification_failed error={error}");

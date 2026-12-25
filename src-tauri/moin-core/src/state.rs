@@ -151,6 +151,8 @@ impl Emitter for TauriEmitter {
                 .builder()
                 .title(title)
                 .body(task.filename.clone())
+                // Clicking the toast brings the main window to the download page.
+                .extra("route", "/moin")
                 .show()
             {
                 log::warn!("Could not show the download notification: {error}");

@@ -15,6 +15,7 @@ import { CustomIconsProvider } from "@/hooks/use-custom-icons";
 import { SidebarProvider, useSidebarStore } from "@/hooks/use-sidebar-store";
 import { PageActiveProvider } from "@/lib/page-active";
 import { applyRestoredUiSettings } from "@/lib/backup-ui-settings";
+import { openSettingsSection } from "@/lib/window";
 
 // The developer deck listens for its hotkey and reports this page's resource
 // use to its own window. `import.meta.env.DEV` is replaced at build time, so a
@@ -196,12 +197,22 @@ function RoutedApp() {
   const pageKey = `${pathname}${search}`;
   const [opened, setOpened] = useState<OpenPage[]>([]);
 
-  // Another window can send this one to a page — the tray popup's "Edit Tray
-  // Menu" row does — and the router is the only thing that can change the URL
-  // without reloading the document. Addressed to `main` from the sender, so the
-  // listener the other windows carry never fires.
+  // Another window or a clicked system notification can send this one to a
+  // page — the tray popup's "Edit Tray Menu" row and the notification handler
+  // do — and the router is the only thing that can change the URL without
+  // reloading the document. Settings is its own window, so a route to it opens
+  // that window on the named section instead of replacing the main page.
+  // Addressed to `main` from the sender, so the listener the other windows
+  // carry never fires.
   useEffect(() => {
-    const unlisten = listen<string>("app:navigate", (event) => navigateApp(event.payload));
+    const unlisten = listen<string>("app:navigate", (event) => {
+      const target = new URL(event.payload, window.location.origin);
+      if (target.pathname === "/settings") {
+        void openSettingsSection(target.searchParams.get("section") ?? "");
+        return;
+      }
+      navigateApp(event.payload);
+    });
     return () => {
       void unlisten.then((off) => off());
     };

@@ -85,7 +85,7 @@ Codeg 页面都是第三方代码。手动启动不会自行弹出 UAC：保存�
 | --- | --- | --- | --- |
 | 1 | Clash | `prism_core::commands::autostart_start`：启动核心、恢复上次模式；开启系统代理设置时一并接管系统代理；已在运行则跳过 | `clash-missing`、`clash-no-config` |
 | 2 | FRP | `frp_core::commands::frp_start_all`：所有 profile 中已启用的隧道；按 profile 汇总结果 | `frp-no-runtime`、`frp-unreadable` |
-| 3 | 邮件 | 按邮件设置的刷新间隔（1–1440 分钟，默认 5）启动后台同步循环；有新邮件且邮件设置开启通知、`/one-mail` 页面未打开时发送通知 | `mail-no-accounts`、`mail-unavailable` |
+| 3 | 邮件 | 按邮件设置的刷新间隔（1–1440 分钟，默认 5）启动后台同步循环；有新邮件且邮件设置开启通知、`/one-mail` 页面未打开时发送通知；点击通知会把主窗口带到 `/one-mail` | `mail-no-accounts`、`mail-unavailable` |
 | 4 | 插件 | 逐项启动已勾选的插件；失败项汇总 | `plugins-none-enabled` |
 | 5 | Codeg | 仅已安装模式；开发模式保持手动；已在运行则跳过 | `codeg-not-installed` |
 
@@ -99,7 +99,8 @@ Codeg 页面都是第三方代码。手动启动不会自行弹出 UAC：保存�
 
 每次运行都把结果写入 `state.json`：触发方式（`startup` 或 `manual`）、开始与结束
 时间，以及每个模块的 `started`、`skipped` 或 `failed` 和英文技术细节。分区把
-上次运行显示为固定五行。只要有模块失败，启动编排会发一条汇总通知（正文为英文）。
+上次运行显示为固定五行。只要有模块失败，启动编排会发一条汇总通知（正文为英文）；
+点击该通知会打开设置窗口的「启动」分区。
 
 邮件循环把“页面正在同步”（busy）和保险库锁定视为正常状态：两者都只记日志并在下
 一周期重试，都不会影响其他模块。

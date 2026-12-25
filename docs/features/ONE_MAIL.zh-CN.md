@@ -209,7 +209,9 @@ crate 另外提供 `one_mail_messages_search`（`MessageSearchPage`）：基于 
 
 通知通过 `@tauri-apps/plugin-notification` 发送。后端只在增量同步结束时发出
 `one-mail:new-mail`（账号标签与新 INBOX 邮件）；页面仅在自身可见且
-`notifyOnNewMail` 开启时弹出通知，且通知中不含邮件内容。
+`notifyOnNewMail` 开启时弹出通知，且通知中不含邮件内容。点击通知主体会把主窗口
+带到 `/one-mail`；在 Windows 上只有通知还在屏幕上时点击才会上报，通知中心里的
+历史通知不会触发。
 
 ## 架构
 
@@ -260,7 +262,7 @@ crate 另外提供 `one_mail_messages_search`（`MessageSearchPage`）：基于 
 - 不支持 OAuth、Gmail API 或 Microsoft Graph。
 - 不做远端删除、移动、标记回写或 `.eml` 导出。
 - 收到的附件只有元数据，转发时不能重新附加。
-- 没有常驻轮询、IDLE、托盘未读数或通知点击回跳。
+- 没有常驻轮询、IDLE 或托盘未读数。
 - 单次每个文件夹最多拉取 200 封邮件头，单个话题最多显示 500 封。
 - 正文搜索只覆盖已经打开过的邮件。
 - 三栏并排且可拖拽宽度，目前没有窄屏自动收拢。

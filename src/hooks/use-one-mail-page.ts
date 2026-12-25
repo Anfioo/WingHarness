@@ -856,6 +856,7 @@ export function useOneMailPage(): OneMailPageState {
             account: payload.accountLabel,
             count: payload.messages.length,
           }),
+          extra: { route: "/one-mail" },
         });
       } catch (failure) {
         // A refused permission is not an error the page should show.

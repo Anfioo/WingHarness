@@ -266,7 +266,9 @@ directory and the clear-text password warning.
 Notifications go through `@tauri-apps/plugin-notification`. The backend emits
 `one-mail:new-mail` (account label plus the new INBOX messages) only at the end
 of a refresh; the page shows the notification only when it is visible and
-`notifyOnNewMail` is on, and never puts message content in it.
+`notifyOnNewMail` is on, and never puts message content in it. Clicking the
+toast body brings the main window to `/one-mail`; on Windows this only works
+while the toast is still on screen, not from the Action Center.
 
 ## Architecture
 
@@ -325,7 +327,7 @@ Events: `one-mail:sync-progress`, `one-mail:new-mail`,
 - No OAuth, Gmail API or Microsoft Graph.
 - No remote delete, move, flag write-back or `.eml` export.
 - Received attachments are metadata only; forwarding cannot re-attach them.
-- No background polling, IDLE, tray unread badge or notification click-through.
+- No background polling, IDLE or tray unread badge.
 - Sync pulls at most 200 headers per folder per run and a thread shows at most
   500 messages.
 - Body search covers only messages that have already been opened.

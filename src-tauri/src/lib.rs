@@ -13,6 +13,7 @@ pub mod config;
 mod invoke;
 pub mod logging;
 mod mcphub;
+mod notifications;
 mod plugins;
 pub mod proc;
 pub mod projects;
@@ -123,6 +124,10 @@ pub fn run() {
 
     let builder = builder
         .setup(|app| {
+            // Click handling must be registered before any module can show a
+            // notification: the plugin only reports clicks for notifications
+            // shown while a listener exists.
+            notifications::init(app.handle());
             // Hand the std-only modules the real config directory, so they do
             // not have to guess at `%APPDATA%`. MCP Hub hangs its own files off
             // `config::dir()/.mcphub` on demand — no separate init.

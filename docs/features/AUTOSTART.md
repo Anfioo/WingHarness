@@ -107,7 +107,7 @@ order is fixed:
 | --- | --- | --- | --- |
 | 1 | Clash | `prism_core::commands::autostart_start`: starts the core, restores the saved mode and applies the system proxy when that setting is on; already running → skipped | `clash-missing`, `clash-no-config` |
 | 2 | FRP | `frp_core::commands::frp_start_all`: every enabled tunnel in every profile; per-profile results are aggregated | `frp-no-runtime`, `frp-unreadable` |
-| 3 | Mail | Starts the background sync loop at the mail settings' interval (1–1440 minutes, default 5); new mail raises a notification when the mail settings enable notifications and the `/one-mail` page is not open | `mail-no-accounts`, `mail-unavailable` |
+| 3 | Mail | Starts the background sync loop at the mail settings' interval (1–1440 minutes, default 5); new mail raises a notification when the mail settings enable notifications and the `/one-mail` page is not open; clicking it brings the main window to `/one-mail` | `mail-no-accounts`, `mail-unavailable` |
 | 4 | Plugins | Each selected plugin is started individually; failures are aggregated | `plugins-none-enabled` |
 | 5 | Codeg | Installed mode only; a development checkout stays manual; already running → skipped | `codeg-not-installed` |
 
@@ -126,7 +126,8 @@ Every run records its outcome in `state.json`: trigger (`startup` or `manual`),
 start and finish time, and one entry per module with `started`, `skipped` or
 `failed` plus an English technical detail. The section shows the last run as
 five fixed rows. If any module failed, the startup run raises one summary
-notification (the body is English).
+notification (the body is English); clicking it opens the settings window on
+the Startup section.
 
 The mail loop handles a busy sync (the page is syncing) and a locked vault as
 normal states: both are logged and retried on the next cycle, and neither stops
