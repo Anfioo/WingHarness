@@ -4,13 +4,16 @@ import { useTranslation } from "react-i18next";
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
 import { Button } from "@/components/ui/button";
 import { CollectionPane } from "@/features/api-client/collection";
+import { CodegenDialog } from "@/features/api-client/codegen/dialog";
 import { EnvironmentBar } from "@/features/api-client/environment/env-bar";
 import { EnvironmentDialog } from "@/features/api-client/environment/dialog";
+import { ExportDialog } from "@/features/api-client/export/dialog";
 import { AllFormatImportDialog } from "@/features/api-client/import/all-format-dialog";
 import { RequestPane } from "@/features/api-client/request";
 import { ResponsePane } from "@/features/api-client/response";
-import { useApiClient } from "@/features/api-client/store";
+import { findRequestInTree, useApiClient } from "@/features/api-client/store";
 import { showApiHome } from "@/lib/api-windows";
+import type { ExportSource } from "@/lib/api-core/types";
 
 const COLLECTION_DEFAULT_SIZE = 22;
 const RESPONSE_DEFAULT_SIZE = 32;
@@ -21,20 +24,31 @@ export interface TransferDialogs {
   onAllFormatImportOpenChange: (open: boolean) => void;
   exportOpen: boolean;
   onExportOpenChange: (open: boolean) => void;
+  exportSource: ExportSource;
+  onExportSourceChange: (source: ExportSource) => void;
   codegenOpen: boolean;
   onCodegenOpenChange: (open: boolean) => void;
+  codegenRequestId: string | null;
+  onCodegenRequestIdChange: (requestId: string | null) => void;
 }
 
 /**
- * Shared dialog host for the import / export / codegen flows. W1 mounts the
- * all-format import dialog here; F2's export and codegen dialogs will follow.
+ * Shared dialog host for the import / export / codegen flows.
  */
 export function TransferDialogHost({
   workspaceId,
   allFormatImportOpen,
   onAllFormatImportOpenChange,
+  exportOpen,
+  onExportOpenChange,
+  exportSource,
+  codegenOpen,
+  onCodegenOpenChange,
+  codegenRequestId,
 }: TransferDialogs & { workspaceId: string }) {
   const open = useApiClient((state) => state.openWorkspace);
+  const tree = useApiClient((state) => state.tree);
+  const draft = useApiClient((state) => state.draft);
   const openDialog = useCallback(
     (next: boolean) => {
       onAllFormatImportOpenChange(next);
@@ -45,13 +59,30 @@ export function TransferDialogHost({
     },
     [onAllFormatImportOpenChange, open, workspaceId]
   );
+  const codegenRequest = useMemo(() => {
+    if (codegenRequestId && tree) return findRequestInTree(tree, codegenRequestId);
+    return draft;
+  }, [codegenRequestId, tree, draft]);
   return (
-    <AllFormatImportDialog
-      open={allFormatImportOpen}
-      onOpenChange={openDialog}
-      workspaceId={workspaceId}
-      onImported={() => void open(workspaceId).catch(() => undefined)}
-    />
+    <>
+      <AllFormatImportDialog
+        open={allFormatImportOpen}
+        onOpenChange={openDialog}
+        workspaceId={workspaceId}
+        onImported={() => void open(workspaceId).catch(() => undefined)}
+      />
+      <ExportDialog
+        open={exportOpen}
+        onOpenChange={onExportOpenChange}
+        workspaceId={workspaceId}
+        source={exportSource}
+      />
+      <CodegenDialog
+        open={codegenOpen}
+        onOpenChange={onCodegenOpenChange}
+        request={codegenRequest}
+      />
+    </>
   );
 }
 
@@ -88,10 +119,37 @@ export function WorkspaceView({
     exportOpen: false,
     onExportOpenChange: (open) =>
       setLocalTransferDialogs((current) => ({ ...current, exportOpen: open })),
+    exportSource: { scope: "workspace", collectionId: null, requestId: null },
+    onExportSourceChange: (source) =>
+      setLocalTransferDialogs((current) => ({ ...current, exportSource: source })),
     codegenOpen: false,
     onCodegenOpenChange: (open) =>
       setLocalTransferDialogs((current) => ({ ...current, codegenOpen: open })),
+    codegenRequestId: null,
+    onCodegenRequestIdChange: (requestId) =>
+      setLocalTransferDialogs((current) => ({ ...current, codegenRequestId: requestId })),
   });
+  const handleCollectionExport = useCallback(
+    (target: string | { scope: "request"; requestId: string }) => {
+      const source: ExportSource =
+        typeof target === "string"
+          ? { scope: "collection", collectionId: target, requestId: null }
+          : { scope: "request", collectionId: null, requestId: target.requestId };
+      setLocalTransferDialogs((current) => ({
+        ...current,
+        exportSource: source,
+        exportOpen: true,
+      }));
+    },
+    []
+  );
+  const handleCollectionCodegen = useCallback((requestId?: string) => {
+    setLocalTransferDialogs((current) => ({
+      ...current,
+      codegenRequestId: requestId ?? null,
+      codegenOpen: true,
+    }));
+  }, []);
   const activeDialogs = transferDialogs ?? localTransferDialogs;
 
   useEffect(() => {
@@ -150,7 +208,10 @@ export function WorkspaceView({
             minSize="14"
             className="h-full overflow-hidden"
           >
-            <CollectionPane />
+            <CollectionPane
+              onExport={handleCollectionExport}
+              onGenerateCode={handleCollectionCodegen}
+            />
           </Panel>
           <Separator className="bg-border w-px" />
           <Panel id="request" defaultSize="46" minSize="24" className="h-full overflow-hidden">

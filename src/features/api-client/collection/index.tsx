@@ -37,13 +37,7 @@ import { buildCurlCommandFromRequest } from "@/lib/api-core/kivo/adapter";
 import { createEmptyRequest } from "@/lib/api-core/request-model";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog, NodeNameDialog } from "./dialogs";
-import {
-  buildTreeEntries,
-  collectNodeIds,
-  entryChildren,
-  findParentNodeId,
-  type TreeEntry,
-} from "./tree";
+import { buildTreeEntries, collectNodeIds, entryChildren, type TreeEntry } from "./tree";
 import { useExpandedNodes } from "./use-expanded";
 
 /** The in-progress name prompt: creating under `parentId`, or renaming `id`. */
@@ -55,9 +49,12 @@ type NameDialogState =
 /** The row awaiting delete confirmation, so the copy can name what is removed. */
 type DeleteTarget = { id: string; name: string; kind: "node" | "request" } | null;
 
+/** What the tree context menu asks the host to export. */
+export type CollectionExportTarget = string | { scope: "request"; requestId: string };
+
 export interface CollectionPaneProps {
   /** F2 export dialog hook; undefined when no coordinator has mounted it. */
-  onExport?: (collectionId: string) => void;
+  onExport?: (target: CollectionExportTarget) => void;
   /** F2 codegen dialog hook; undefined when no coordinator has mounted it. */
   onGenerateCode?: (requestId?: string) => void;
 }
@@ -241,9 +238,7 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
             disabled={!onExport}
             onSelect={() =>
               onExport?.(
-                entry.kind === "node"
-                  ? entry.id
-                  : (findParentNodeId(collections ?? [], entry.id) ?? "")
+                entry.kind === "request" ? { scope: "request", requestId: entry.id } : entry.id
               )
             }
           >
