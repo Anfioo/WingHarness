@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { CcSwitchLogo } from "@/components/icons/cc-switch-logo";
 import { useAppTranslation } from "@/hooks/use-app-translation.ts";
+import { useSidebarScrollbar } from "@/hooks/use-sidebar-scrollbar";
 import { DEV_BUILD } from "@/lib/dev-flag";
 import {
   SETTINGS_SECTION_EVENT,
@@ -106,6 +107,7 @@ function initialSection(): SettingSection {
 export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState<SettingSection>(initialSection);
   const { t } = useAppTranslation();
+  const sidebarScrollbar = useSidebarScrollbar();
   const navRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const focusOnSwitch = useRef(false);
@@ -253,7 +255,13 @@ export default function SettingsPage() {
       contentClassName="flex flex-1 overflow-hidden"
     >
       <aside className="border-border flex w-[calc(10rem+5px)] shrink-0 flex-col border-r px-2 py-4">
-        <nav ref={navRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+        <nav
+          ref={navRef}
+          className={cn(
+            "min-h-0 flex-1 space-y-1 overflow-y-auto",
+            !sidebarScrollbar && "scrollbar-none"
+          )}
+        >
           {menuItems.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;

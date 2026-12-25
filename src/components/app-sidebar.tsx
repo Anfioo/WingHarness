@@ -11,6 +11,7 @@ import { ChevronRight, Package, UserRound } from "lucide-react";
 import { CONFIG_CHANGED_EVENT, getConfig } from "@/commands";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { useSidebarScrollbar } from "@/hooks/use-sidebar-scrollbar";
 import { SidebarFeedback } from "@/components/sidebar-feedback";
 import { Sheet, SheetContent, SheetTitle } from "@/components/overlays";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -109,22 +110,19 @@ export function AppSidebar({ activePath, fallbackLabel }: AppSidebarProps) {
   const activeLabel = activeLeaf?.label ?? fallbackLabel;
 
   // Standalone is the default and hides the account; networked mode shows the
-  // guest placeholder. The sidebar scrollbar is hidden unless the settings page
-  // turns it on. Both live in `config.json`, so the footer and the scrollbar
-  // follow the settings window's save through the event.
+  // guest placeholder. The footer follows the settings window's save through
+  // the config-changed event.
   const [networked, setNetworked] = useState(false);
-  const [sidebarScrollbar, setSidebarScrollbar] = useState(false);
+  const sidebarScrollbar = useSidebarScrollbar();
   useEffect(() => {
     let alive = true;
     const load = () => {
       getConfig()
         .then((next) => {
-          if (!alive) return;
-          setNetworked(next.config.networked);
-          setSidebarScrollbar(next.config.sidebarScrollbar);
+          if (alive) setNetworked(next.config.networked);
         })
         .catch((error: unknown) => {
-          console.error("Failed to load the run mode and sidebar scrollbar:", error);
+          console.error("Failed to load the run mode:", error);
         });
     };
     load();
