@@ -53,9 +53,6 @@ function errorKeyOf(error: unknown): string {
       : error instanceof Error
         ? error.message.toLowerCase()
         : "";
-  if (message.includes("8 mib") || message.includes("exceed") || message.includes("limit is")) {
-    return "apiClient.transfer.errors.tooLarge";
-  }
   if (message.includes("nothing to export") || message.includes("no exportable")) {
     return "apiClient.transfer.errors.noExportable";
   }
