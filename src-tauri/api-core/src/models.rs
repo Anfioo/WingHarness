@@ -288,3 +288,74 @@ pub struct TextFile {
     #[serde(default)]
     pub bytes: u64,
 }
+
+/// Where an imported collection / request should be merged (Kivo target choice).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KivoImportTarget {
+    /// "newWorkspace" | "workspace" | "collection" | "folder" | "request"
+    #[serde(default)]
+    pub scope: String,
+    #[serde(default)]
+    pub collection_id: Option<String>,
+    #[serde(default)]
+    pub name_prefix: String,
+}
+
+/// Parsed collection/cURL preview before it is applied to a workspace.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportParseResult {
+    #[serde(default)]
+    pub detected_format: String,
+    #[serde(default)]
+    pub result: ImportResult,
+    #[serde(default)]
+    pub warnings: Vec<String>,
+    #[serde(default)]
+    pub skipped_non_http: u64,
+}
+
+/// What part of a workspace to export.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportSource {
+    /// "workspace" | "collection" | "request"
+    #[serde(default)]
+    pub scope: String,
+    #[serde(default)]
+    pub collection_id: Option<String>,
+    #[serde(default)]
+    pub request_id: Option<String>,
+}
+
+/// Format and redaction options for an export document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportOptions {
+    /// kivo | postman | openapi3.0 | swagger2.0 | insomnia | bruno
+    pub format: String,
+    /// true for YAML where supported; bruno always uses YAML
+    #[serde(default)]
+    pub yaml: bool,
+    #[serde(default)]
+    pub exclude_env_contained_fields: bool,
+    #[serde(default)]
+    pub replace_env_vars_with_values: bool,
+    #[serde(default)]
+    pub env_vars: HashMap<String, String>,
+}
+
+/// A built export document ready to be written to disk.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportBuildResult {
+    #[serde(default)]
+    pub content: String,
+    #[serde(default)]
+    pub format: String,
+    #[serde(default)]
+    pub filename: String,
+    #[serde(default)]
+    pub warning_plain_credentials: bool,
+}
