@@ -184,11 +184,27 @@ export function ExportDialog({ open, onOpenChange, workspaceId, source }: Export
         filters: [{ name: t(`apiClient.transfer.format.${format}`), extensions: [extension] }],
       });
       if (!target) return;
-      await apiExportWriteFile(target, built.content);
+      try {
+        await apiExportWriteFile(target, built.content);
+      } catch (error) {
+        console.error("Failed to write the export file:", error);
+        const message =
+          error && typeof error === "object" && "message" in error
+            ? String((error as { message?: unknown }).message ?? "").toLowerCase()
+            : error instanceof Error
+              ? error.message.toLowerCase()
+              : "";
+        setErrorKey(
+          message.includes("8 mib") || message.includes("exceed") || message.includes("limit is")
+            ? "apiClient.transfer.errors.tooLarge"
+            : "apiClient.transfer.errors.parseFailed"
+        );
+        return;
+      }
       toast.success(t("apiClient.transfer.export.success", { name: target }));
       onOpenChange(false);
     } catch (error) {
-      console.error("Failed to write the export file:", error);
+      console.error("Failed to export the file:", error);
       setErrorKey("apiClient.transfer.errors.parseFailed");
     } finally {
       setBusy(false);
