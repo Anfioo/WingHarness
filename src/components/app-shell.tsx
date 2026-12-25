@@ -6,6 +6,7 @@ import { onTrayFailure } from "@/lib/tray-feedback";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ConfirmHost } from "@/components/confirm";
 import { MainTitleBar } from "@/components/main-title-bar";
+import { ExtensionPairDialog } from "@/components/moin/extension-pair-dialog";
 import { UpdaterAutoCheck } from "@/components/updater-auto-check";
 import { VaultMigrationGate } from "@/components/vault/vault-migration-gate";
 import { VaultUnlockDialog } from "@/components/vault/vault-unlock-dialog";
@@ -195,6 +196,7 @@ function AppShellFrame({ children }: AppShellProps) {
       {/* Cached pages share a single confirmation store and must not each render its portal. */}
       <ConfirmHost />
       <VaultUnlockDialog />
+      <ExtensionPairDialog />
       <VaultMigrationGate />
       <SidebarProvider className="min-h-0 flex-1">
         <AppSidebar

@@ -264,7 +264,7 @@
       "engine": "直接ダウンロードを扱うエンジン。",
       "rpcEnabled": "拡張機能がダウンロードを WingHarness に渡せるようにします。再起動後に適用されます。",
       "rpcPort": "拡張機能が接続するポート。再起動後に適用されます。",
-      "rpcToken": "拡張機能とペアリングするためにこれを貼り付けてください。",
+      "rpcToken": "拡張機能はインストール後に自動でペアリングを要求します。手動でペアリングする場合は、このトークンをコピーして拡張機能に貼り付けることもできます。",
       "proxyBypass": "プロキシをスキップするホスト。NO_PROXY としてエクスポートされます。",
       "unlimited": "0 は無制限を意味します。",
       "osDefault": "0 はシステム既定を使用します。",
@@ -321,7 +321,8 @@
     "store": "Chrome Web Store",
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
-    "github": "GitHub"
+    "github": "GitHub",
+    "pairHint": "インストール後、拡張機能は自動的にペアリングを要求します。WingHarness のダイアログで「許可」をクリックするだけです。上記のアクセストークンは手動ペアリングにのみ必要です。"
   },
   "rpc": {
     "lastAuthenticated": "最後に認証されたリクエスト：{{time}}",
@@ -333,10 +334,28 @@
     "regenerate": "再生成",
     "regenerateLabel": "アクセストークンを再生成",
     "regenerating": "再生成中…",
-    "regenerated": "トークンを再生成しました。新しいトークンで拡張機能を再度ペアリングしてください。",
-    "pairingNote": "再生成すると既存の拡張機能のペアリングは即座に無効になります。",
+    "regenerated": "トークンを再生成しました。拡張機能のポップアップで「再ペアリング」をクリックしてください。",
+    "pairingNote": "再生成すると既存のペアリングが無効になるため、拡張機能のポップアップから再ペアリングが必要です。",
     "regenerateTitle": "アクセストークンを再生成しますか？",
-    "regenerateDescription": "新しいトークンは既存の拡張機能のペアリングを即座に無効にします。拡張機能に新しいトークンを貼り付けてください。"
+    "regenerateDescription": "新しいトークンは既存の拡張機能のペアリングを即座に無効にします。拡張機能のポップアップで「再ペアリング」をクリックしてください。"
+  },
+  "pair": {
+    "title": "ブラウザー拡張機能のペアリングを許可しますか？",
+    "description": "この拡張機能は WingHarness に接続し、ダウンロードキューにアクセスしようとしています。WingHarness の拡張機能を自分でインストールした直後の場合のみ許可してください。",
+    "origin": "拡張機能のオリジン",
+    "browser": "ブラウザー",
+    "version": "バージョン",
+    "browserChrome": "Google Chrome",
+    "browserEdge": "Microsoft Edge",
+    "browserFirefox": "Mozilla Firefox",
+    "browserOther": "その他のブラウザー",
+    "verified": "ストアの検証済み拡張機能",
+    "unverified": "未検証のソース — 自分でインストールした拡張機能か確認してください",
+    "allow": "許可",
+    "deny": "拒否",
+    "allowed": "拡張機能をペアリングしました",
+    "denied": "ペアリングを拒否しました",
+    "failed": "ペアリング要求に応答できませんでした"
   },
   "error": {
     "not-found": "項目は既に存在しません。",

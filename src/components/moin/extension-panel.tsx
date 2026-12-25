@@ -89,6 +89,7 @@ export function ExtensionPanel() {
         disabled={busy}
         onChange={(value) => setSource(value as Source)}
       />
+      <p className="text-muted-foreground py-2.5 text-xs">{t("moin.extension.pairHint")}</p>
       <Field
         label={t("moin.extension.edgeStore")}
         hint={

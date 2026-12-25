@@ -264,7 +264,7 @@
       "engine": "Qué motor gestiona las descargas directas.",
       "rpcEnabled": "Permite que la extensión envíe descargas a WingHarness. Se aplica tras reiniciar.",
       "rpcPort": "El puerto al que se conecta la extensión. Se aplica tras reiniciar.",
-      "rpcToken": "Pégalo en la extensión para vincularla con WingHarness.",
+      "rpcToken": "La extensión solicita la vinculación automáticamente después de instalarse. También puedes copiar este token y pegarlo en la extensión para vincularla manualmente.",
       "proxyBypass": "Hosts que omiten el proxy; se exporta como NO_PROXY.",
       "unlimited": "0 significa sin límite.",
       "osDefault": "0 usa el valor predeterminado del sistema.",
@@ -321,7 +321,8 @@
     "store": "Chrome Web Store",
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
-    "github": "GitHub"
+    "github": "GitHub",
+    "pairHint": "Tras la instalación, la extensión solicita la vinculación automáticamente: solo tienes que hacer clic en Permitir en el cuadro de diálogo de WingHarness. El token de acceso de arriba solo es necesario para la vinculación manual."
   },
   "rpc": {
     "lastAuthenticated": "Última solicitud autenticada: {{time}}",
@@ -333,10 +334,28 @@
     "regenerate": "Regenerar",
     "regenerateLabel": "Regenerar token de acceso",
     "regenerating": "Regenerando…",
-    "regenerated": "Token regenerado. Vuelve a vincular la extensión con el nuevo token.",
-    "pairingNote": "Regenerarlo invalida de inmediato las vinculaciones existentes de la extensión.",
+    "regenerated": "Token regenerado. Haz clic en «Volver a vincular» en la ventana emergente de la extensión.",
+    "pairingNote": "Regenerarlo invalida las vinculaciones existentes; la extensión debe volver a vincularse desde su ventana emergente.",
     "regenerateTitle": "¿Regenerar el token de acceso?",
-    "regenerateDescription": "Un token nuevo invalida de inmediato las vinculaciones existentes de la extensión. Pega el nuevo token en la extensión."
+    "regenerateDescription": "Un token nuevo invalida de inmediato las vinculaciones existentes de la extensión. Haz clic en «Volver a vincular» en la ventana emergente de la extensión."
+  },
+  "pair": {
+    "title": "¿Permitir que la extensión del navegador se vincule?",
+    "description": "Esta extensión pide conectarse a WingHarness y acceder a tu cola de descargas. Permítelo solo si acabas de instalar tú mismo la extensión de WingHarness.",
+    "origin": "Origen de la extensión",
+    "browser": "Navegador",
+    "version": "Versión",
+    "browserChrome": "Google Chrome",
+    "browserEdge": "Microsoft Edge",
+    "browserFirefox": "Mozilla Firefox",
+    "browserOther": "Otro navegador",
+    "verified": "Extensión verificada de la tienda",
+    "unverified": "Origen no verificado: asegúrate de que esta es la extensión que instalaste",
+    "allow": "Permitir",
+    "deny": "Denegar",
+    "allowed": "Extensión vinculada",
+    "denied": "Vinculación denegada",
+    "failed": "No se pudo responder a la solicitud de vinculación"
   },
   "error": {
     "not-found": "El elemento ya no existe.",

@@ -264,7 +264,7 @@
       "engine": "Qual mecanismo trata os downloads diretos.",
       "rpcEnabled": "Permite que a extensão envie downloads para o WingHarness. Aplica-se após reiniciar.",
       "rpcPort": "A porta à qual a extensão se conecta. Aplica-se após reiniciar.",
-      "rpcToken": "Cole isto na extensão para emparelhá-la com o WingHarness.",
+      "rpcToken": "A extensão solicita o emparelhamento automaticamente após a instalação. Você ainda pode copiar este token e colá-lo na extensão para emparelhar manualmente.",
       "proxyBypass": "Hosts que ignoram o proxy; exportados como NO_PROXY.",
       "unlimited": "0 significa sem limite.",
       "osDefault": "0 usa o padrão do sistema.",
@@ -321,7 +321,8 @@
     "store": "Chrome Web Store",
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
-    "github": "GitHub"
+    "github": "GitHub",
+    "pairHint": "Após a instalação, a extensão solicita o emparelhamento automaticamente — basta clicar em Permitir na caixa de diálogo do WingHarness. O token de acesso acima só é necessário para emparelhamento manual."
   },
   "rpc": {
     "lastAuthenticated": "Última solicitação autenticada: {{time}}",
@@ -333,10 +334,28 @@
     "regenerate": "Regenerar",
     "regenerateLabel": "Regenerar token de acesso",
     "regenerating": "Regenerando…",
-    "regenerated": "Token regenerado. Emparelhe a extensão novamente com o novo token.",
-    "pairingNote": "Regenerar invalida imediatamente os emparelhamentos existentes da extensão.",
+    "regenerated": "Token regenerado. Clique em \"Emparelhar novamente\" no pop-up da extensão.",
+    "pairingNote": "Regenerar invalida os emparelhamentos existentes; a extensão precisa emparelhar novamente pelo seu pop-up.",
     "regenerateTitle": "Regenerar o token de acesso?",
-    "regenerateDescription": "Um novo token invalida imediatamente os emparelhamentos existentes da extensão. Cole o novo token na extensão."
+    "regenerateDescription": "Um novo token invalida imediatamente os emparelhamentos existentes da extensão. Clique em \"Emparelhar novamente\" no pop-up da extensão."
+  },
+  "pair": {
+    "title": "Permitir que a extensão do navegador seja emparelhada?",
+    "description": "Esta extensão está pedindo para se conectar ao WingHarness e acessar sua fila de downloads. Só permita se você acabou de instalar a extensão do WingHarness.",
+    "origin": "Origem da extensão",
+    "browser": "Navegador",
+    "version": "Versão",
+    "browserChrome": "Google Chrome",
+    "browserEdge": "Microsoft Edge",
+    "browserFirefox": "Mozilla Firefox",
+    "browserOther": "Outro navegador",
+    "verified": "Extensão verificada da loja",
+    "unverified": "Origem não verificada — certifique-se de que esta é a extensão que você instalou",
+    "allow": "Permitir",
+    "deny": "Negar",
+    "allowed": "Extensão emparelhada",
+    "denied": "Emparelhamento negado",
+    "failed": "Não foi possível responder à solicitação de emparelhamento"
   },
   "error": {
     "not-found": "O item não existe mais.",
