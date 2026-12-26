@@ -1,7 +1,13 @@
 {
   "title": "Qui utilise ce fichier",
   "intro": "Si la suppression ou le déplacement signale que le fichier est utilisé, retrouvez ici les processus qui le détiennent, ou déposez des fichiers sur le gestionnaire des tâches.",
+  "targets": "Cibles",
+  "clear": "Effacer",
+  "remove": "Retirer",
+  "results": "Résultats",
+  "details": "Détails de l'analyse",
   "dropZone": "Déposez des fichiers ou dossiers sur la page, ou",
+  "dropHint": "Déposez des fichiers ou dossiers sur la page, ou choisissez une cible à gauche.",
   "pickFile": "Choisir un fichier",
   "pickFolder": "Choisir un dossier",
   "recheck": "Revérifier",
@@ -34,5 +40,6 @@
   "unchecked": "Restart Manager n'a pas pu vérifier {{count}} autres fichiers, peut-être à cause des permissions ou de changements.",
   "truncated": "Le dossier contient trop de fichiers ; seuls les {{count}} premiers ont été vérifiés.",
   "footerHint": "La requête des handles détecte les verrous de répertoire actuels ; les processus protégés peuvent rester inaccessibles.",
-  "drop": "Relâchez pour trouver les processus utilisant ces fichiers"
+  "drop": "Relâchez pour trouver les processus utilisant ces fichiers",
+  "openSettings": "Ouvrir les paramètres"
 }

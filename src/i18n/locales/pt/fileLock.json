@@ -1,7 +1,13 @@
 {
   "title": "Quem está usando este arquivo",
   "intro": "Quando excluir ou mover informa que o arquivo está em uso, encontre aqui os processos que o mantêm aberto ou arraste arquivos para o gerenciador de tarefas.",
+  "targets": "Destinos",
+  "clear": "Limpar",
+  "remove": "Remover",
+  "results": "Resultados",
+  "details": "Detalhes da verificação",
   "dropZone": "Arraste arquivos ou pastas para a página, ou",
+  "dropHint": "Arraste arquivos ou pastas para a página ou escolha um destino à esquerda.",
   "pickFile": "Escolher arquivo",
   "pickFolder": "Escolher pasta",
   "recheck": "Verificar novamente",
@@ -34,5 +40,6 @@
   "unchecked": "O Restart Manager não pôde verificar mais {{count}} arquivos, possivelmente por permissões ou alterações.",
   "truncated": "A pasta contém muitos arquivos; apenas os primeiros {{count}} foram verificados.",
   "footerHint": "A consulta de identificadores detecta bloqueios de diretório atuais; processos protegidos podem permanecer inacessíveis.",
-  "drop": "Solte para encontrar os processos que usam estes arquivos"
+  "drop": "Solte para encontrar os processos que usam estes arquivos",
+  "openSettings": "Abrir configurações"
 }

@@ -39,7 +39,9 @@ export function TaskManagerApp() {
   const fileLock = useFileLockDialog(
     page.snapshot?.processes ?? [],
     page.revealProcess,
-    page.killProcess
+    page.killProcess,
+    page.service,
+    openTaskManagerSettings
   );
   const showsLiveSnapshot = page.activeTab === "processes" || page.activeTab === "performance";
 

@@ -1,7 +1,13 @@
 {
   "title": "Quién está usando este archivo",
   "intro": "Si al eliminar o mover un archivo indica que está en uso, encuentre aquí los procesos que lo mantienen abierto, o arrastre archivos al administrador de tareas.",
+  "targets": "Destinos",
+  "clear": "Limpiar",
+  "remove": "Quitar",
+  "results": "Resultados",
+  "details": "Detalles del análisis",
   "dropZone": "Arrastre archivos o carpetas a la página, o",
+  "dropHint": "Arrastre archivos o carpetas a la página, o elija un destino a la izquierda.",
   "pickFile": "Elegir archivo",
   "pickFolder": "Elegir carpeta",
   "recheck": "Volver a comprobar",
@@ -34,5 +40,6 @@
   "unchecked": "Restart Manager no pudo comprobar {{count}} archivos más, quizá por permisos o cambios en los archivos.",
   "truncated": "La carpeta contiene demasiados archivos; solo se comprobaron los primeros {{count}}.",
   "footerHint": "La consulta de identificadores detecta bloqueos de directorio actuales; los procesos protegidos pueden seguir siendo inaccesibles.",
-  "drop": "Suelte para encontrar los procesos que usan estos archivos"
+  "drop": "Suelte para encontrar los procesos que usan estos archivos",
+  "openSettings": "Abrir ajustes"
 }

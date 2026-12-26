@@ -1,7 +1,13 @@
 {
   "title": "Who is using this file",
   "intro": "When deleting or moving a file says it is in use, find the processes holding it here, or drag files onto the task manager.",
+  "targets": "Targets",
+  "clear": "Clear",
+  "remove": "Remove",
+  "results": "Results",
+  "details": "Scan details",
   "dropZone": "Drop files or folders on the page, or",
+  "dropHint": "Drop files or folders on the page, or choose a target on the left.",
   "pickFile": "Choose file",
   "pickFolder": "Choose folder",
   "recheck": "Recheck",
@@ -11,7 +17,7 @@
     "failed": "Check failed: {{error}}"
   },
   "none": "No accessible locking processes were found.",
-  "found": "Found {{count}} processes using these files or folders.",
+  "found": "{{count}} processes are using these files or folders.",
   "kind": {
     "service": "Service",
     "explorer": "Explorer",
@@ -31,6 +37,7 @@
   "incomplete": "Incomplete result: {{denied}} processes inaccessible, {{skipped}} handles unreadable, {{timeouts}} timeouts. {{limit}}",
   "limitReached": "Query limit reached.",
   "serviceHint": "Enable the privileged service in Settings to inspect more system processes.",
+  "openSettings": "Open settings",
   "unchecked": "Restart Manager could not check {{count}} more files, possibly due to permissions or file changes.",
   "truncated": "The folder contains too many files; only the first {{count}} were checked.",
   "footerHint": "Handle queries can detect current directory locks; protected processes may still be inaccessible.",

@@ -1,7 +1,13 @@
 {
   "title": "Chi sta usando questo file",
   "intro": "Quando eliminare o spostare segnala che il file è in uso, trova qui i processi che lo trattengono oppure trascina i file nella gestione attività.",
+  "targets": "Destinazioni",
+  "clear": "Cancella",
+  "remove": "Rimuovi",
+  "results": "Risultati",
+  "details": "Dettagli della scansione",
   "dropZone": "Trascina file o cartelle nella pagina, oppure",
+  "dropHint": "Trascina file o cartelle nella pagina oppure scegli una destinazione a sinistra.",
   "pickFile": "Scegli file",
   "pickFolder": "Scegli cartella",
   "recheck": "Ricontrolla",
@@ -34,5 +40,6 @@
   "unchecked": "Restart Manager non ha potuto verificare altri {{count}} file, forse per permessi o modifiche ai file.",
   "truncated": "La cartella contiene troppi file; ne sono stati verificati solo i primi {{count}}.",
   "footerHint": "La query sugli handle rileva i blocchi attuali delle cartelle; i processi protetti potrebbero restare inaccessibili.",
-  "drop": "Rilascia per trovare i processi che usano questi file"
+  "drop": "Rilascia per trovare i processi che usano questi file",
+  "openSettings": "Apri impostazioni"
 }

@@ -1,7 +1,13 @@
 {
   "title": "Wer verwendet diese Datei",
   "intro": "Wenn beim Löschen oder Verschieben gemeldet wird, dass die Datei in Use ist, finden Sie hier die beteiligten Prozesse, oder ziehen Sie Dateien in den Task-Manager.",
+  "targets": "Ziele",
+  "clear": "Leeren",
+  "remove": "Entfernen",
+  "results": "Ergebnisse",
+  "details": "Scan-Details",
   "dropZone": "Dateien oder Ordner auf die Seite ziehen, oder",
+  "dropHint": "Dateien oder Ordner auf die Seite ziehen oder links ein Ziel auswählen.",
   "pickFile": "Datei auswählen",
   "pickFolder": "Ordner auswählen",
   "recheck": "Erneut prüfen",
@@ -34,5 +40,6 @@
   "unchecked": "Restart Manager konnte {{count}} weitere Dateien nicht prüfen, möglicherweise wegen Berechtigungen oder Dateiänderungen.",
   "truncated": "Der Ordner enthält zu viele Dateien; nur die ersten {{count}} wurden geprüft.",
   "footerHint": "Die Handle-Abfrage erkennt aktuelle Verzeichnissperren; geschützte Prozesse sind möglicherweise unzugänglich.",
-  "drop": "Loslassen, um die Prozesse zu finden, die diese Dateien verwenden"
+  "drop": "Loslassen, um die Prozesse zu finden, die diese Dateien verwenden",
+  "openSettings": "Einstellungen öffnen"
 }
