@@ -11,6 +11,7 @@
   "groupMoin": "Загрузки",
   "groupMise": "Окружение",
   "groupCodeg": "Codeg",
+  "groupKeyboardView": "Статистика клавиатуры",
   "groupOther": "Прочее",
   "labelFields": {
     "name": "Название",
@@ -327,6 +328,13 @@
         "Маршрут → вкладка",
         "Только сборки для разработки"
       ]
+    },
+    "keyboardView": {
+      "navLabel": "Keyboard stats",
+      "title": "Keyboard Statistics",
+      "scope": "Local keyboard and mouse stats / single page",
+      "description": "Local keyboard and mouse statistics: when enabled, counts keystrokes, mouse clicks, scrolls and travel distance while the app runs, with a keycap heatmap, Top 10 and trend charts for today, the last 7 days, this month and this year. Collection is off by default and stores only key codes, never typed text.",
+      "items": ["Keycap heatmap", "Four date ranges", "Top 10", "Trend chart"]
     }
   }
 }

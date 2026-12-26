@@ -1039,6 +1039,27 @@ export {
   archiveToolStatus,
 } from "./services/archive";
 export { archiveErrorCode, archiveErrorKey, isArchiveError } from "./services/archive/types";
+export {
+  keyboardViewClearAll,
+  keyboardViewClearToday,
+  keyboardViewLockStates,
+  keyboardViewSettingsUpdate,
+  keyboardViewSnapshot,
+} from "./services/keyboard-view";
+export { isKeyboardViewError } from "./services/keyboard-view/types";
+export type {
+  CollectionStatus,
+  DailyStats,
+  HeatmapPalette,
+  KeyboardLayout,
+  KeyboardLockStates,
+  KeyboardViewError,
+  KeyboardViewErrorCode,
+  StatsRange,
+  StatsSettings,
+  StatsSnapshot,
+  TrendPoint,
+} from "./services/keyboard-view/types";
 export type {
   ArchiveCompressRequest,
   ArchiveDoubleClickMode,

@@ -1,0 +1,108 @@
+{
+  "title": "按鍵統計",
+  "subtitle": "本機鍵鼠活動統計：累計鍵盤敲擊、滑鼠點擊、滾輪與移動距離，以鍵帽熱力圖、Top 10 與趨勢圖回看。",
+  "range": {
+    "today": "今日",
+    "7d": "近 7 天",
+    "month": "本月",
+    "year": "本年"
+  },
+  "actions": {
+    "refresh": "重新整理",
+    "clearToday": "清空今日",
+    "clearAll": "清空全部"
+  },
+  "clear": {
+    "confirmTitleToday": "清空今日統計？",
+    "confirmBodyToday": "將清除今日的鍵鼠計數，歷史日期不受影響。",
+    "confirmActionToday": "清空今日",
+    "toastToday": "已清空今日統計。",
+    "confirmTitleAll": "清空全部統計？",
+    "confirmBodyAll": "將清除所有日期的統計資料，此操作無法復原。",
+    "confirmActionAll": "清空全部",
+    "toastAll": "已清空全部統計。"
+  },
+  "policy": {
+    "title": "採集策略",
+    "enabled": "啟用鍵鼠統計",
+    "enabledHint": "應用程式執行時累計鍵碼與滑鼠活動，預設關閉。",
+    "countKeyRepeat": "統計長按連發",
+    "countKeyRepeatHint": "計入按住按鍵時系統產生的自動重複事件。",
+    "pausedBanner": "目前未採集。開啟上方開關後開始累計。",
+    "unsupported": "目前平台不支援全域鍵鼠採集。",
+    "notRunning": "採集鉤子未執行，請重新整理或重新切換開關。"
+  },
+  "kpi": {
+    "allTime": "歷史累計敲擊",
+    "allTimeHint": "所有已記錄日期的敲擊總數",
+    "periodToday": "今日敲擊",
+    "period7d": "近 7 天敲擊",
+    "periodMonth": "本月敲擊",
+    "periodYear": "本年敲擊",
+    "periodHint": "所選週期內的敲擊總數",
+    "mouseClicks": "滑鼠點擊",
+    "mouseClicksHint": "所選週期內的左右鍵點擊次數",
+    "leftClicks": "左鍵",
+    "rightClicks": "右鍵",
+    "mouseDistance": "滑鼠移動距離",
+    "mouseDistanceHint": "以 96 DPI 折算，並統計滾輪次數",
+    "mouseDistanceValue": "{{value}} 公尺",
+    "mouseDistanceHintValue": "{{count}} 次滾動",
+    "scrolls": "滾輪"
+  },
+  "heatmap": {
+    "title": "鍵帽熱力圖",
+    "layout104": "104 全鍵盤",
+    "layout87": "87 TKL",
+    "layout60": "60 精簡",
+    "paletteTheme": "主題",
+    "paletteNebula": "星雲",
+    "paletteThermal": "熱感",
+    "less": "少",
+    "more": "多",
+    "lockCaps": "大寫",
+    "lockNum": "數字",
+    "lockScroll": "捲動",
+    "keyAria": "{{label}}：{{count}} 次"
+  },
+  "keyDetail": {
+    "title": "單鍵透視",
+    "hits": "敲擊次數",
+    "share": "佔週期比例",
+    "selectHint": "點擊鍵帽或 Top 10 項目查看單鍵詳情。",
+    "clearSelection": "清除選擇"
+  },
+  "topKeys": {
+    "title": "Top 10 按鍵",
+    "empty": "尚無按鍵記錄。",
+    "hits": "次"
+  },
+  "trend": {
+    "titleToday": "最近 7 天",
+    "title7d": "近 7 天",
+    "titleMonth": "本月",
+    "titleYear": "本年",
+    "keys": "敲擊",
+    "clicks": "點擊",
+    "peak": "峰值",
+    "average": "日均"
+  },
+  "common": {
+    "loading": "正在載入統計...",
+    "retry": "重試",
+    "cancel": "取消",
+    "confirm": "確認",
+    "noData": "暫無資料"
+  },
+  "errors": {
+    "unsupportedPlatform": "目前平台不支援採集。",
+    "invalidInput": "設定值無效。",
+    "notFound": "找不到統計紀錄。",
+    "io": "讀寫統計檔案失敗。",
+    "hookFailed": "安裝全域採集鉤子失敗。",
+    "internal": "發生未預期的錯誤。",
+    "loadFailed": "載入統計失敗。",
+    "saveFailed": "儲存設定失敗。",
+    "clearFailed": "清空統計失敗。"
+  }
+}
