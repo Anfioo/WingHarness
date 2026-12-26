@@ -23,10 +23,11 @@ The window label is `api-ws-` plus the FNV-1a 64-bit hash of the workspace id;
 opening the same id again shows the existing window. The `api-ws-*` prefix must
 be listed in [`capabilities/default.json`](../../src-tauri/capabilities/default.json).
 
-A workspace window has four panes: the collection tree on the left, the request
-editor (URL bar, method, tabs for params / headers / body / auth), the response
-viewer (status, duration, size, headers, body, raw, cURL and generated code),
-and the Data Models pane on the right. The response's Body, Raw, cURL and Code
+A workspace window has three panes: the collection tree on the left, the request
+editor in the middle (URL bar, method, tabs for params / headers / body / auth),
+and the response viewer on the right (status, duration, size, headers, body,
+raw, cURL and generated code). The left sidebar switches between Collections
+and Data Models, like Apifox's sidebar. The response's Body, Raw, cURL and Code
 views, as well as the Data Models example view, use the same CodeMirror editor
 as the Notes and Server Manager pages, honouring the editor's theme and
 typography settings. The tree layout is per-workspace UI state and is kept in
@@ -146,11 +147,12 @@ request (`responseExamples`): status, description, success/failure tone and an
 example body from `examples`, `example`, `schema.example` or a schema-generated
 placeholder. The response pane shows those statuses as chips between the status
 line and the tabs; selecting one replaces the Body / Raw view with that example
-(with a copy button and a "show live response" link). Actual responses are
-always shown in the status line.
+(pretty-printed, with a copy button and a "show live response" link). By
+default the live response stays visible. Actual responses are always shown in
+the status line.
 
 The same import captures `components.schemas` (OpenAPI 3) or `definitions`
-(Swagger 2) as `schemas` on the workspace. The Data Models pane lists those
+(Swagger 2) as `schemas` on the workspace. The Data Models sidebar lists those
 names and shows each model's flattened fields (`$ref` and `allOf` resolved),
 types, required flags and a representative JSON example. Both arrays are
 optional on the wire and default to empty for older workspaces, so existing
