@@ -27,7 +27,7 @@ export function StatusExamplesView({
         {t("examples.label")}
       </span>
       {examples.map((example) => {
-        const active = selected?.status === example.status;
+        const active = selected === example;
         return (
           <button
             key={example.status}

@@ -16,6 +16,7 @@ import { CopyButton } from "./copy-button";
 import { HeadersView } from "./headers-view";
 import { SnippetView } from "./snippet-view";
 import { StatusLine } from "./status-line";
+import { formatExampleBody } from "@/lib/api-core/response-examples";
 import { StatusExamplesView } from "./status-examples-view";
 
 /**
@@ -186,12 +187,11 @@ export function ResponsePane(): ReactNode {
   }
 
   const isSnippet = tab === "curl" || tab === "code";
-  const examples = draft?.responseExamples ?? [];
-  const selectedExample =
-    examples.find((item) => item.status === exampleStatus) ??
-    examples.find((item) => item.status === String(response.status)) ??
-    examples[0] ??
-    null;
+  const examples = (draft?.responseExamples ?? []).map((item) => ({
+    ...item,
+    body: formatExampleBody(item.body),
+  }));
+  const selectedExample = examples.find((item) => item.status === exampleStatus) ?? null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">

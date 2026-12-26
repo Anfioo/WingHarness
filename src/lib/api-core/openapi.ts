@@ -353,13 +353,13 @@ class SpecConverter {
     }
   }
 
-  /** Render an example value as a string for a key/value row. */
-  private stringify(value: unknown): string {
+  /** Render an example value as a string for a key/value row or response body. */
+  private stringify(value: unknown, pretty = false): string {
     if (value === null || value === undefined) return "";
     if (typeof value === "string") return value;
     if (typeof value === "number" || typeof value === "boolean") return String(value);
     try {
-      return JSON.stringify(value);
+      return JSON.stringify(value, null, pretty ? 2 : undefined);
     } catch {
       return "";
     }
@@ -726,8 +726,8 @@ class SpecConverter {
       const body =
         value === undefined || value === null
           ? ""
-          : mediaType.includes("json") || this.version === 2
-            ? this.stringify(value)
+          : mediaType.includes("json") || (this.version === 2 && typeof value !== "string")
+            ? this.stringify(value, true)
             : String(value);
       out.push({
         status,
