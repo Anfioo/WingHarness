@@ -88,6 +88,22 @@ pub struct Auth {
     pub api_key_value: String,
 }
 
+/// A documented success / failure response example from an imported spec.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiResponseExample {
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub success: bool,
+    #[serde(default)]
+    pub body: String,
+    #[serde(default)]
+    pub content_type: String,
+}
+
 /// A saved request definition inside the collection tree.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -120,6 +136,19 @@ pub struct RequestDef {
     /// `None` uses the engine default (true).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follow_redirects: Option<bool>,
+    /// Documented response examples from an imported spec.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub response_examples: Vec<ApiResponseExample>,
+}
+
+/// One named data model (schema) imported from a specification.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiSchema {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub schema: serde_json::Value,
 }
 
 /// A folder / collection node. Top-level collections are just nodes; there is no
@@ -180,6 +209,9 @@ pub struct WorkspaceTree {
     pub collections: Vec<CollectionNode>,
     #[serde(default)]
     pub environments: Vec<Environment>,
+    /// Data models imported from an OpenAPI / Swagger document.
+    #[serde(default)]
+    pub schemas: Vec<ApiSchema>,
     #[serde(default = "Utc::now")]
     pub updated_at: DateTime<Utc>,
 }
@@ -256,6 +288,9 @@ pub struct ImportResult {
     /// Base URL inferred from the spec (`servers` / `host`); empty when absent.
     #[serde(default)]
     pub base_url: String,
+    /// Data models imported from the spec's `components.schemas` / `definitions`.
+    #[serde(default)]
+    pub schemas: Vec<ApiSchema>,
 }
 
 /// Options that shape how an import is applied.

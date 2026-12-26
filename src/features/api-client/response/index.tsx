@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDownToLine, Ban, Loader2, RotateCcw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { EmptyPane } from "@/components/api-client/empty-pane";
+import { CodeletView } from "@/components/codelet-view";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -13,21 +14,29 @@ import {
 import { BodyView, RawView, bodyClipboardText } from "./body-view";
 import { CopyButton } from "./copy-button";
 import { HeadersView } from "./headers-view";
+import { SnippetView } from "./snippet-view";
 import { StatusLine } from "./status-line";
+import { StatusExamplesView } from "./status-examples-view";
 
 /**
  * The response viewer: the right column of the workspace. It reads the store's
  * `sendState` and its `sendOrigin` provenance and renders the matching slice —
  * an idle/sending/cancelled/error notice, or, once a response arrives, the
- * status line plus the Body/Headers/Raw tabs. Retry is only offered while the
- * origin still matches the visible draft and environment; otherwise the origin
- * is named and the user can return to it or send the current draft explicitly.
+ * status line plus the Body/Headers/Raw/cURL/Code tabs. Retry is only offered
+ * while the origin still matches the visible draft and environment; otherwise
+ * the origin is named and the user can return to it or send the current draft
+ * explicitly.
  */
 export function ResponsePane(): ReactNode {
-  const { t } = useTranslation("translation", { keyPrefix: "apiClient.response" });
-  const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
+  const { t } = useTranslation("translation", {
+    keyPrefix: "apiClient.response",
+  });
+  const { t: tCommon } = useTranslation("translation", {
+    keyPrefix: "apiClient.common",
+  });
   const sendState = useApiClient((state) => state.sendState);
   const sendOrigin = useApiClient((state) => state.sendOrigin);
+  const sentRequest = useApiClient((state) => state.sentRequest);
   const draft = useApiClient((state) => state.draft);
   const tree = useApiClient((state) => state.tree);
   const activeEnvironmentId = useApiClient((state) => state.activeEnvironmentId);
@@ -38,6 +47,8 @@ export function ResponsePane(): ReactNode {
   const selectRequest = useApiClient((state) => state.selectRequest);
 
   const [tab, setTab] = useState("body");
+  const [codeLanguage, setCodeLanguage] = useState("shell");
+  const [exampleStatus, setExampleStatus] = useState<string | null>(null);
 
   const { status, response, errorMessage } = sendState;
   const activeEnvironment = pickEnvironment(tree, activeEnvironmentId);
@@ -101,7 +112,10 @@ export function ResponsePane(): ReactNode {
         icon={<Loader2 className="size-5 animate-spin" />}
         title={
           sendOrigin
-            ? t("sending.originTitle", { method: originMethod, name: originName })
+            ? t("sending.originTitle", {
+                method: originMethod,
+                name: originName,
+              })
             : t("sending.title")
         }
         description={t("sending.description")}
@@ -171,10 +185,23 @@ export function ResponsePane(): ReactNode {
     );
   }
 
+  const isSnippet = tab === "curl" || tab === "code";
+  const examples = draft?.responseExamples ?? [];
+  const selectedExample =
+    examples.find((item) => item.status === exampleStatus) ??
+    examples.find((item) => item.status === String(response.status)) ??
+    examples[0] ??
+    null;
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       {originNotice}
       <StatusLine response={response} />
+      <StatusExamplesView
+        examples={examples}
+        selected={selectedExample}
+        onSelect={setExampleStatus}
+      />
 
       <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
         <div className="flex shrink-0 items-center justify-between gap-2 px-3 pt-2">
@@ -183,25 +210,92 @@ export function ResponsePane(): ReactNode {
               <TabsTrigger value="body">{t("tabs.body")}</TabsTrigger>
               <TabsTrigger value="headers">{t("tabs.headers")}</TabsTrigger>
               <TabsTrigger value="raw">{t("tabs.raw")}</TabsTrigger>
+              <TabsTrigger value="curl">{t("tabs.curl")}</TabsTrigger>
+              <TabsTrigger value="code">{t("tabs.code")}</TabsTrigger>
             </TabsList>
           </div>
-          {tab === "headers" ? null : (
+          {tab === "headers" || isSnippet ? null : (
             <CopyButton
-              text={bodyClipboardText(response)}
-              label={response.truncated ? t("copy.bodyTruncated") : t("copy.body")}
+              text={selectedExample?.body ?? bodyClipboardText(response)}
+              label={
+                selectedExample
+                  ? t("copy.example")
+                  : response.truncated
+                    ? t("copy.bodyTruncated")
+                    : t("copy.body")
+              }
               className="text-muted-foreground shrink-0"
             />
           )}
         </div>
 
-        <TabsContent value="body" className="mt-2 min-h-0 flex-1 overflow-auto px-3 pb-3">
-          <BodyView response={response} />
+        <TabsContent value="body" className="mt-2 min-h-0 flex-1 overflow-hidden px-3 pb-3">
+          {selectedExample ? (
+            <div className="flex h-full min-h-0 flex-col">
+              <div className="flex shrink-0 items-center gap-2 pb-1.5 text-[11px]">
+                <span className="text-muted-foreground font-mono">{selectedExample.status}</span>
+                {selectedExample.description ? (
+                  <span className="text-muted-foreground truncate">
+                    {selectedExample.description}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-foreground ml-auto shrink-0 underline-offset-2 hover:underline"
+                  onClick={() => setExampleStatus(null)}
+                >
+                  {t("examples.showLive")}
+                </button>
+              </div>
+              <div className="min-h-0 flex-1">
+                {selectedExample.body === "" ? (
+                  <p className="text-muted-foreground px-1 py-2 text-[11px]">
+                    {t("examples.empty")}
+                  </p>
+                ) : (
+                  <CodeletView
+                    value={selectedExample.body}
+                    language={selectedExample.contentType.includes("json") ? "json" : "plain"}
+                    ariaLabel={t("copy.example")}
+                  />
+                )}
+              </div>
+            </div>
+          ) : (
+            <BodyView response={response} />
+          )}
         </TabsContent>
         <TabsContent value="headers" className="mt-2 min-h-0 flex-1 overflow-auto px-3 pb-3">
           <HeadersView headers={response.headers} />
         </TabsContent>
-        <TabsContent value="raw" className="mt-2 min-h-0 flex-1 overflow-auto px-3 pb-3">
-          <RawView response={response} />
+        <TabsContent value="raw" className="mt-2 min-h-0 flex-1 overflow-hidden px-3 pb-3">
+          {selectedExample ? (
+            <div className="h-full min-h-0">
+              <CodeletView
+                value={selectedExample.body}
+                language="plain"
+                ariaLabel={t("copy.example")}
+              />
+            </div>
+          ) : (
+            <RawView response={response} />
+          )}
+        </TabsContent>
+        <TabsContent value="curl" className="mt-2 min-h-0 flex-1 overflow-hidden">
+          <SnippetView
+            request={sentRequest ?? draft}
+            kind="curl"
+            language={codeLanguage}
+            onLanguageChange={setCodeLanguage}
+          />
+        </TabsContent>
+        <TabsContent value="code" className="mt-2 min-h-0 flex-1 overflow-hidden">
+          <SnippetView
+            request={sentRequest ?? draft}
+            kind="code"
+            language={codeLanguage}
+            onLanguageChange={setCodeLanguage}
+          />
         </TabsContent>
       </Tabs>
     </div>

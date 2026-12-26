@@ -315,12 +315,17 @@
     "tabs": {
       "body": "主體",
       "headers": "標頭",
-      "raw": "原始"
+      "raw": "原始",
+      "curl": "cURL",
+      "code": "程式碼"
     },
     "copy": {
       "body": "複製主體",
       "bodyTruncated": "複製收到的主體（已截斷）",
-      "failed": "無法複製到剪貼簿"
+      "failed": "無法複製到剪貼簿",
+      "curl": "複製 cURL",
+      "code": "複製程式碼",
+      "example": "複製範例"
     },
     "body": {
       "empty": "回應沒有主體。",
@@ -334,6 +339,27 @@
       "name": "名稱",
       "value": "值",
       "empty": "沒有回應標頭。"
+    },
+    "snippet": {
+      "empty": "請先選擇一個請求。",
+      "languages": {
+        "shell": "Shell",
+        "javascript": "JavaScript",
+        "python": "Python",
+        "powershell": "PowerShell",
+        "go": "Go",
+        "java": "Java",
+        "csharp": "C#",
+        "php": "PHP",
+        "ruby": "Ruby",
+        "swift": "Swift",
+        "c": "C"
+      }
+    },
+    "examples": {
+      "label": "回應範例",
+      "showLive": "查看實際回應",
+      "empty": "此狀態碼未宣告範例主體。"
     }
   },
   "environment": {
@@ -496,5 +522,14 @@
       "noExportable": "沒有可匯出的內容。",
       "plainCredentials": "匯出內容包含明文憑證。"
     }
+  },
+  "schemas": {
+    "title": "資料結構",
+    "model": "模型",
+    "empty": "此規範未宣告資料模型。",
+    "fields": "欄位",
+    "type": "類型",
+    "required": "必填",
+    "yes": "是"
   }
 }

@@ -117,6 +117,7 @@ fn apply_import_merges_with_prefix_and_bumps_revision() {
         collections: vec![sample_collection()],
         warnings: Vec::new(),
         base_url: String::new(),
+        schemas: Vec::new(),
     };
     let options = core::ImportOptions {
         name_prefix: "[P] ".to_string(),
@@ -161,6 +162,7 @@ fn create_seeds_default_environment_and_import_sets_base_url() {
         collections: vec![sample_collection()],
         warnings: Vec::new(),
         base_url: "https://api.example.com".to_string(),
+        schemas: Vec::new(),
     };
     let options = core::ImportOptions {
         name_prefix: String::new(),

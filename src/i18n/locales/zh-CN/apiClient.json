@@ -315,12 +315,17 @@
     "tabs": {
       "body": "正文",
       "headers": "响应头",
-      "raw": "原始"
+      "raw": "原始",
+      "curl": "cURL",
+      "code": "代码"
     },
     "copy": {
       "body": "复制正文",
       "bodyTruncated": "复制已接收的正文（已截断）",
-      "failed": "复制到剪贴板失败"
+      "failed": "复制到剪贴板失败",
+      "curl": "复制 cURL",
+      "code": "复制代码",
+      "example": "复制示例"
     },
     "body": {
       "empty": "该响应没有正文。",
@@ -334,6 +339,27 @@
       "name": "名称",
       "value": "值",
       "empty": "没有响应头。"
+    },
+    "snippet": {
+      "empty": "请先选择一个请求。",
+      "languages": {
+        "shell": "Shell",
+        "javascript": "JavaScript",
+        "python": "Python",
+        "powershell": "PowerShell",
+        "go": "Go",
+        "java": "Java",
+        "csharp": "C#",
+        "php": "PHP",
+        "ruby": "Ruby",
+        "swift": "Swift",
+        "c": "C"
+      }
+    },
+    "examples": {
+      "label": "响应示例",
+      "showLive": "查看实际响应",
+      "empty": "该状态码未声明示例正文。"
     }
   },
   "environment": {
@@ -496,5 +522,14 @@
       "noExportable": "没有可导出的内容。",
       "plainCredentials": "导出内容包含明文凭据。"
     }
+  },
+  "schemas": {
+    "title": "数据结构",
+    "model": "模型",
+    "empty": "该规范未声明数据模型。",
+    "fields": "字段",
+    "type": "类型",
+    "required": "必填",
+    "yes": "是"
   }
 }

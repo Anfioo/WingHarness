@@ -103,6 +103,7 @@ function cloneRequest(request: RequestDef): RequestDef {
     },
     auth: { ...request.auth },
     variables: request.variables.map((row) => ({ ...row })),
+    responseExamples: request.responseExamples?.map((item) => ({ ...item })),
   };
 }
 
@@ -301,6 +302,8 @@ interface ApiClientState {
   sendState: SendState;
   activeRequestId: string | null;
   sendOrigin: SendOrigin | null;
+  /** The exact payload sent for the current response; powers Curl / Code snippets. */
+  sentRequest: SendRequest | null;
 
   loadWorkspaces: () => Promise<void>;
   createWorkspace: (name: string) => Promise<WorkspaceMeta>;
@@ -363,6 +366,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
   sendState: idleSend(),
   activeRequestId: null,
   sendOrigin: null,
+  sentRequest: null,
 
   loadWorkspaces: async () => {
     set({ listLoading: true, listError: null });
@@ -407,6 +411,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
         sendState: idleSend(),
         activeRequestId: null,
         sendOrigin: null,
+        sentRequest: null,
       });
     }
     await get().loadWorkspaces();
@@ -431,6 +436,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
         sendState: idleSend(),
         activeRequestId: null,
         sendOrigin: null,
+        sentRequest: null,
       });
     } catch (error) {
       set({ openLoading: false, openError: messageOf(error) });
@@ -453,6 +459,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
       sendState: idleSend(),
       activeRequestId: null,
       sendOrigin: null,
+      sentRequest: null,
     });
   },
 
@@ -675,6 +682,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
     set({
       activeRequestId: requestId,
       sendOrigin: origin,
+      sentRequest: null,
       sendState: { status: "sending", response: null, errorMessage: null, startedAt },
     });
     try {
@@ -682,6 +690,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
       if (get().activeRequestId !== requestId) return; // cancelled meanwhile
       set({
         activeRequestId: null,
+        sentRequest: request,
         sendState: { status: "done", response, errorMessage: null, startedAt },
       });
     } catch (error) {

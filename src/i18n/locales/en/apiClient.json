@@ -315,12 +315,17 @@
     "tabs": {
       "body": "Body",
       "headers": "Headers",
-      "raw": "Raw"
+      "raw": "Raw",
+      "curl": "cURL",
+      "code": "Code"
     },
     "copy": {
       "body": "Copy body",
       "bodyTruncated": "Copy received body (truncated)",
-      "failed": "Could not copy to clipboard"
+      "failed": "Could not copy to clipboard",
+      "curl": "Copy cURL",
+      "code": "Copy code",
+      "example": "Copy example"
     },
     "body": {
       "empty": "The response has no body.",
@@ -334,6 +339,27 @@
       "name": "Name",
       "value": "Value",
       "empty": "No response headers."
+    },
+    "snippet": {
+      "empty": "Select a request first.",
+      "languages": {
+        "shell": "Shell",
+        "javascript": "JavaScript",
+        "python": "Python",
+        "powershell": "PowerShell",
+        "go": "Go",
+        "java": "Java",
+        "csharp": "C#",
+        "php": "PHP",
+        "ruby": "Ruby",
+        "swift": "Swift",
+        "c": "C"
+      }
+    },
+    "examples": {
+      "label": "Examples",
+      "showLive": "Show live response",
+      "empty": "No example body declared for this status."
     }
   },
   "environment": {
@@ -496,5 +522,14 @@
       "noExportable": "There is nothing to export.",
       "plainCredentials": "The export contains plain-text credentials."
     }
+  },
+  "schemas": {
+    "title": "Schema",
+    "model": "Model",
+    "empty": "No data models declared in this specification.",
+    "fields": "Fields",
+    "type": "Type",
+    "required": "Required",
+    "yes": "Yes"
   }
 }

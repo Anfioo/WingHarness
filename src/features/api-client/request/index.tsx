@@ -196,6 +196,11 @@ export function RequestPane() {
     <div
       className="flex h-full min-h-0 flex-col"
       onKeyDown={(event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+          event.preventDefault();
+          if (dirty && !saveLoading) void saveWorkspace();
+          return;
+        }
         if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
           event.preventDefault();
           onSend();

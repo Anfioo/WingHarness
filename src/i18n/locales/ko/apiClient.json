@@ -315,12 +315,17 @@
     "tabs": {
       "body": "본문",
       "headers": "헤더",
-      "raw": "원시"
+      "raw": "원시",
+      "curl": "cURL",
+      "code": "코드"
     },
     "copy": {
       "body": "본문 복사",
       "bodyTruncated": "받은 본문 복사 (잘림)",
-      "failed": "클립보드에 복사할 수 없습니다"
+      "failed": "클립보드에 복사할 수 없습니다",
+      "curl": "cURL 복사",
+      "code": "코드 복사",
+      "example": "예시 복사"
     },
     "body": {
       "empty": "응답에 본문이 없습니다.",
@@ -334,6 +339,27 @@
       "name": "이름",
       "value": "값",
       "empty": "응답 헤더가 없습니다."
+    },
+    "snippet": {
+      "empty": "먼저 요청을 선택하세요.",
+      "languages": {
+        "shell": "Shell",
+        "javascript": "JavaScript",
+        "python": "Python",
+        "powershell": "PowerShell",
+        "go": "Go",
+        "java": "Java",
+        "csharp": "C#",
+        "php": "PHP",
+        "ruby": "Ruby",
+        "swift": "Swift",
+        "c": "C"
+      }
+    },
+    "examples": {
+      "label": "응답 예시",
+      "showLive": "실제 응답 보기",
+      "empty": "이 상태 코드에는 본문 예시가 없습니다."
     }
   },
   "environment": {
@@ -496,5 +522,14 @@
       "noExportable": "내보낼 내용이 없습니다.",
       "plainCredentials": "내보내기에 일반 텍스트 자격 증명이 포함되어 있습니다."
     }
+  },
+  "schemas": {
+    "title": "스키마",
+    "model": "모델",
+    "empty": "이 명세에는 데이터 모델이 선언되지 않았습니다.",
+    "fields": "필드",
+    "type": "타입",
+    "required": "필수",
+    "yes": "예"
   }
 }

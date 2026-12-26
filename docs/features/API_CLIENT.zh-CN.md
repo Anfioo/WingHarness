@@ -23,7 +23,8 @@
 
 工作区窗口分三栏：左侧是集合树，中间是请求编辑器（URL 栏、方法，以及
 params / headers / body / auth 标签），右侧是响应查看器（状态、耗时、大小、
-响应头、正文、原始 JSON）。树的布局是每个工作区各自的 UI 状态，保存在
+响应头、正文、原始、cURL 与生成代码）。响应的正文、原始、cURL 与代码视图
+使用与笔记、服务器管理相同的 CodeMirror 编辑器，跟随编辑器的主题与字体设置。树的布局是每个工作区各自的 UI 状态，保存在
 `localStorage` 的 `api-client-layout:<id>` 键下——而不是数据目录里。
 
 集合树右键菜单提供「导入 / 导出 / 生成代码 / 复制为 cURL」，请求编辑器工具栏
@@ -79,6 +80,8 @@ file or URL → api_read_text_file | api_fetch_spec_url     (8 MiB cap, 30 s tim
 | 外部或 URL 形式的 `$ref` | 跳过，并给出一条警告 |
 | `allOf` | 展平 |
 | `requestBody.content` | 优先 JSON，其次 form-urlencoded，再次 multipart，最后 raw |
+| `responses` | 在请求上记录状态码、描述以及成功/失败响应示例 |
+| `components.schemas` / `definitions` | 在工作区上记录命名数据模型 |
 | `http` bearer/basic、header 中的 `apiKey` | 映射到请求的 auth |
 | query 或 cookie 中的 `apiKey`、OAuth、callbacks、webhooks | 给出警告并留空 |
 
@@ -113,6 +116,27 @@ OpenAPI 3、Swagger 2 与 Bruno** 六种格式。非 HTTP 的 `requestMode` 请�
 JavaScript、Node.js、Python、PowerShell、Go、Java、C#、PHP、Ruby、Swift 与 C。
 `shell` 结果与 `buildCurlCommand` 的 cURL 命令一致。没有请求时可禁用「复制为
 cURL」；集合树也能把任意已保存请求复制为 cURL。
+
+收到响应后，响应区的「cURL」与「代码」标签展示产生该响应的请求，使用共用
+编辑器渲染，并在标签栏提供复制按钮。「cURL」显示命令；「代码」可从除
+shell 外的其余十一种语言中选择（shell 即 cURL 命令）。两者都基于发送时记录
+的已解析请求，之后修改草稿不会改变片段，直到下一次发送。在工作区窗口的
+任意位置按 Ctrl/Cmd+S 均可保存工作区。
+
+## 响应示例与数据模型
+
+导入 OpenAPI 3.x 或 Swagger 2.0 时，会把每个已声明的响应记录到请求的
+`responseExamples`：状态码、描述、成功/失败标记，以及来自 `examples`、
+`example`、`schema.example` 或 schema 占位值的示例正文。响应区在状态行与
+标签栏之间显示状态码芯片；点击后，正文/原始视图切换为该示例（带复制按钮和
+「查看实际响应」入口）。实际响应始终显示在状态行中。
+
+同一次导入还会把 `components.schemas`（OpenAPI 3）或 `definitions`
+（Swagger 2）记录为工作区的 `schemas`。数据模型面板列出模型名，并展示展平
+后的字段（解析 `$ref` 与 `allOf`）、类型、必填标记与代表性 JSON 示例。这两
+个字段在线上格式中都是可选的，旧工作区默认视为空，因此原有工作区文件仍可
+正常读取。Kivo 复制过来的导入/导出代码没有模型与响应示例结构，这两个字段
+是自有扩展，不会被 Kivo 的导出格式写出。
 
 ## 命令
 

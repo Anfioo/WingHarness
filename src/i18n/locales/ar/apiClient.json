@@ -315,12 +315,17 @@
     "tabs": {
       "body": "الجسم",
       "headers": "الترويسات",
-      "raw": "خام"
+      "raw": "خام",
+      "curl": "cURL",
+      "code": "الرمز"
     },
     "copy": {
       "body": "نسخ الجسم",
       "bodyTruncated": "نسخ الجسم المستلم (مقطوع)",
-      "failed": "تعذّر النسخ إلى الحافظة"
+      "failed": "تعذّر النسخ إلى الحافظة",
+      "curl": "نسخ cURL",
+      "code": "نسخ الرمز",
+      "example": "نسخ المثال"
     },
     "body": {
       "empty": "لا تحتوي الاستجابة على جسم.",
@@ -334,6 +339,27 @@
       "name": "الاسم",
       "value": "القيمة",
       "empty": "لا توجد ترويسات استجابة."
+    },
+    "snippet": {
+      "empty": "اختر طلبًا أولًا.",
+      "languages": {
+        "shell": "Shell",
+        "javascript": "JavaScript",
+        "python": "Python",
+        "powershell": "PowerShell",
+        "go": "Go",
+        "java": "Java",
+        "csharp": "C#",
+        "php": "PHP",
+        "ruby": "Ruby",
+        "swift": "Swift",
+        "c": "C"
+      }
+    },
+    "examples": {
+      "label": "أمثلة",
+      "showLive": "إظهار الاستجابة الفعلية",
+      "empty": "لا يوجد نص مثال لهذه الحالة."
     }
   },
   "environment": {
@@ -496,5 +522,14 @@
       "noExportable": "لا يوجد ما يمكن تصديره.",
       "plainCredentials": "يحتوي التصدير على بيانات اعتماد بنص عادي."
     }
+  },
+  "schemas": {
+    "title": "المخطط",
+    "model": "النموذج",
+    "empty": "لا توجد نماذج بيانات في هذا المواصفات.",
+    "fields": "الحقول",
+    "type": "النوع",
+    "required": "مطلوب",
+    "yes": "نعم"
   }
 }
