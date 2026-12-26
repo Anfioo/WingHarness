@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-keyboard-view-snapshot"
+description = "Enables the keyboard_view_snapshot command without any pre-configured scope."
+commands.allow = ["keyboard_view_snapshot"]
+
+[[permission]]
+identifier = "deny-keyboard-view-snapshot"
+description = "Denies the keyboard_view_snapshot command without any pre-configured scope."
+commands.deny = ["keyboard_view_snapshot"]

@@ -31,6 +31,7 @@ members = [
     "argus-service",
     "backup-core",
     "archive-core",
+    "keyboard-view-core",
 ]
 resolver = "2"
 
@@ -130,6 +131,9 @@ backup-core = { path = "backup-core" }
 # The archive page's engine: 7-Zip detection, the extraction queue, the six
 # compression formats and the Windows shell integration behind `/archive`.
 archive-core = { path = "archive-core" }
+# The keyboard statistics engine: global key/mouse counting, daily stats and
+# the `/keyboard-view` page backend.
+keyboard-view-core = { path = "keyboard-view-core" }
 # `unstable` is what unlocks `Window::add_child` — the only way to embed a
 # webview inside an existing window, which is how the plugin page shows a
 # plugin's own site (an iframe cannot: plugins forbid framing). Tauri marks
