@@ -315,12 +315,17 @@
     "tabs": {
       "body": "Corpo",
       "headers": "Cabeçalhos",
-      "raw": "Bruto"
+      "raw": "Bruto",
+      "curl": "cURL",
+      "code": "Código"
     },
     "copy": {
       "body": "Copiar corpo",
       "bodyTruncated": "Copiar corpo recebido (truncado)",
-      "failed": "Não foi possível copiar para a área de transferência"
+      "failed": "Não foi possível copiar para a área de transferência",
+      "curl": "Copiar cURL",
+      "code": "Copiar código",
+      "example": "Copiar exemplo"
     },
     "body": {
       "empty": "A resposta não tem corpo.",
@@ -334,6 +339,27 @@
       "name": "Nome",
       "value": "Valor",
       "empty": "Nenhum cabeçalho de resposta."
+    },
+    "snippet": {
+      "empty": "Selecione uma solicitação primeiro.",
+      "languages": {
+        "shell": "Shell",
+        "javascript": "JavaScript",
+        "python": "Python",
+        "powershell": "PowerShell",
+        "go": "Go",
+        "java": "Java",
+        "csharp": "C#",
+        "php": "PHP",
+        "ruby": "Ruby",
+        "swift": "Swift",
+        "c": "C"
+      }
+    },
+    "examples": {
+      "label": "Exemplos",
+      "showLive": "Mostrar resposta real",
+      "empty": "Nenhum corpo de exemplo declarado para este status."
     }
   },
   "environment": {
@@ -496,5 +522,14 @@
       "noExportable": "Nada para exportar.",
       "plainCredentials": "A exportação contém credenciais em texto plano."
     }
+  },
+  "schemas": {
+    "title": "Esquema",
+    "model": "Modelo",
+    "empty": "Nenhum modelo de dados declarado nesta especificação.",
+    "fields": "Campos",
+    "type": "Tipo",
+    "required": "Obrigatório",
+    "yes": "Sim"
   }
 }

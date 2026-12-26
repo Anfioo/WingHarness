@@ -11,12 +11,15 @@ import { ExportDialog } from "@/features/api-client/export/dialog";
 import { AllFormatImportDialog } from "@/features/api-client/import/all-format-dialog";
 import { RequestPane } from "@/features/api-client/request";
 import { ResponsePane } from "@/features/api-client/response";
+import { SchemaPane } from "@/features/api-client/schemas/schema-pane";
 import { findRequestInTree, useApiClient } from "@/features/api-client/store";
+import { useApiClientSaveShortcut } from "@/features/api-client/use-save-shortcut";
 import { showApiHome } from "@/lib/api-windows";
 import type { ExportSource } from "@/lib/api-core/types";
 
 const COLLECTION_DEFAULT_SIZE = 22;
 const RESPONSE_DEFAULT_SIZE = 32;
+const SCHEMAS_DEFAULT_SIZE = 24;
 
 /** Mount contract for the import / export / codegen dialogs added by W1–W2. */
 export interface TransferDialogs {
@@ -108,6 +111,7 @@ export function WorkspaceView({
   const tree = useApiClient((state) => state.tree);
   const openLoading = useApiClient((state) => state.openLoading);
   const openError = useApiClient((state) => state.openError);
+  useApiClientSaveShortcut();
 
   const layoutId = useMemo(() => `api-client-layout:${workspaceId}`, [workspaceId]);
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: layoutId });
@@ -225,6 +229,15 @@ export function WorkspaceView({
             className="h-full overflow-hidden"
           >
             <ResponsePane />
+          </Panel>
+          <Separator className="bg-border w-px" />
+          <Panel
+            id="schemas"
+            defaultSize={`${SCHEMAS_DEFAULT_SIZE}`}
+            minSize="12"
+            className="h-full overflow-hidden"
+          >
+            <SchemaPane />
           </Panel>
         </Group>
       </div>

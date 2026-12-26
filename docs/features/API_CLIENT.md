@@ -23,10 +23,13 @@ The window label is `api-ws-` plus the FNV-1a 64-bit hash of the workspace id;
 opening the same id again shows the existing window. The `api-ws-*` prefix must
 be listed in [`capabilities/default.json`](../../src-tauri/capabilities/default.json).
 
-A workspace window is three panes: the collection tree on the left, the request
-editor in the middle (URL bar, method, tabs for params / headers / body / auth),
-and the response viewer on the right (status, duration, size, headers, body,
-raw JSON). The tree layout is per-workspace UI state and is kept in
+A workspace window has four panes: the collection tree on the left, the request
+editor (URL bar, method, tabs for params / headers / body / auth), the response
+viewer (status, duration, size, headers, body, raw, cURL and generated code),
+and the Data Models pane on the right. The response's Body, Raw, cURL and Code
+views, as well as the Data Models example view, use the same CodeMirror editor
+as the Notes and Server Manager pages, honouring the editor's theme and
+typography settings. The tree layout is per-workspace UI state and is kept in
 `localStorage` under `api-client-layout:<id>` — not in the data directory.
 
 The collection tree's context menu offers **Import**, **Export**, **Generate
@@ -86,6 +89,8 @@ file or URL → api_read_text_file | api_fetch_spec_url     (8 MiB cap, 30 s tim
 | External or URL `$ref` | Skipped, with a warning |
 | `allOf` | Flattened |
 | `requestBody.content` | JSON preferred, then form-urlencoded, then multipart, then raw |
+| `responses` | Status, description and success/failure example bodies captured on each request |
+| `components.schemas` / `definitions` | Named data models captured on the workspace |
 | `http` bearer/basic, `apiKey` in header | Mapped to the request's auth |
 | `apiKey` in query or cookie, OAuth, callbacks, webhooks | Warned and left unset |
 
@@ -125,6 +130,33 @@ Node.js, Python, PowerShell, Go, Java, C#, PHP, Ruby, Swift and C — from the
 current request plus the active environment. `shell` is `buildCurlCommand`'s
 cURL output. **Copy as cURL** is disabled when there is no request in the editor;
 the collection tree can also copy any saved request as cURL.
+
+Once a response arrives, its **cURL** and **Code** tabs show the request that
+produced it, rendered in the shared editor with a copy button in the tab bar.
+The cURL tab shows the command; the Code tab lets you pick any of the same
+eleven non-shell languages (Shell is the cURL command). Both use the exact
+resolved request captured at send time, so editing the draft afterwards does
+not change the snippet until the next send. Ctrl/Cmd+S saves the workspace from
+anywhere in the workspace window.
+
+## Response examples and data models
+
+An OpenAPI 3.x or Swagger 2.0 import captures every documented response on its
+request (`responseExamples`): status, description, success/failure tone and an
+example body from `examples`, `example`, `schema.example` or a schema-generated
+placeholder. The response pane shows those statuses as chips between the status
+line and the tabs; selecting one replaces the Body / Raw view with that example
+(with a copy button and a "show live response" link). Actual responses are
+always shown in the status line.
+
+The same import captures `components.schemas` (OpenAPI 3) or `definitions`
+(Swagger 2) as `schemas` on the workspace. The Data Models pane lists those
+names and shows each model's flattened fields (`$ref` and `allOf` resolved),
+types, required flags and a representative JSON example. Both arrays are
+optional on the wire and default to empty for older workspaces, so existing
+workspace JSON files keep loading. Kivo's copied import/export code has no
+schema or response-example model; these fields are first-party extensions and
+are not emitted by Kivo's export formats.
 
 ## Commands
 

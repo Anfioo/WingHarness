@@ -315,12 +315,17 @@
     "tabs": {
       "body": "Corpo",
       "headers": "Intestazioni",
-      "raw": "Raw"
+      "raw": "Raw",
+      "curl": "cURL",
+      "code": "Codice"
     },
     "copy": {
       "body": "Copia corpo",
       "bodyTruncated": "Copia corpo ricevuto (troncato)",
-      "failed": "Impossibile copiare negli appunti"
+      "failed": "Impossibile copiare negli appunti",
+      "curl": "Copia cURL",
+      "code": "Copia codice",
+      "example": "Copia esempio"
     },
     "body": {
       "empty": "La risposta non ha corpo.",
@@ -334,6 +339,27 @@
       "name": "Nome",
       "value": "Valore",
       "empty": "Nessuna intestazione di risposta."
+    },
+    "snippet": {
+      "empty": "Seleziona prima una richiesta.",
+      "languages": {
+        "shell": "Shell",
+        "javascript": "JavaScript",
+        "python": "Python",
+        "powershell": "PowerShell",
+        "go": "Go",
+        "java": "Java",
+        "csharp": "C#",
+        "php": "PHP",
+        "ruby": "Ruby",
+        "swift": "Swift",
+        "c": "C"
+      }
+    },
+    "examples": {
+      "label": "Esempi",
+      "showLive": "Mostra risposta reale",
+      "empty": "Nessun corpo di esempio dichiarato per questo stato."
     }
   },
   "environment": {
@@ -496,5 +522,14 @@
       "noExportable": "Nessun elemento da esportare.",
       "plainCredentials": "L'esportazione contiene credenziali in chiaro."
     }
+  },
+  "schemas": {
+    "title": "Schema",
+    "model": "Modello",
+    "empty": "Nessun modello di dati dichiarato in questa specifica.",
+    "fields": "Campi",
+    "type": "Tipo",
+    "required": "Obbligatorio",
+    "yes": "Sì"
   }
 }

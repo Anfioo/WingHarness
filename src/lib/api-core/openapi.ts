@@ -18,6 +18,8 @@
 import { parse as parseYaml } from "yaml";
 import { createEmptyAuth, newId } from "@/lib/api-core/request-model";
 import type {
+  ApiResponseExample,
+  ApiSchema,
   Auth,
   CollectionNode,
   ImportResult,
@@ -164,6 +166,7 @@ class SpecConverter {
         const operation = this.deref(rawOperation) ?? rawOperation;
         try {
           const request = this.buildRequest(method.toUpperCase(), path, pathItem, operation, base);
+          request.responseExamples = this.responseExamples(operation);
           folderFor(this.tagFor(operation)).requests.push(request);
           operations += 1;
         } catch (error) {
@@ -175,7 +178,12 @@ class SpecConverter {
       this.warn("The document contains no operations to import.");
     }
 
-    return { collections: [collection], warnings: Array.from(this.warnings), baseUrl: base };
+    return {
+      collections: [collection],
+      warnings: Array.from(this.warnings),
+      baseUrl: base,
+      schemas: this.dataModels(),
+    };
   }
 
   // --- refs ------------------------------------------------------------------
@@ -667,6 +675,92 @@ class SpecConverter {
       keys.find((key) => key === "multipart/form-data") ??
       keys[0]
     );
+  }
+
+  /**
+   * Documented response examples (success and failure) for one operation.
+   * Prefers an explicit `example` / `examples` / `schema.example`, then falls
+   * back to a representative value generated from the response schema.
+   */
+  private responseExamples(operation: JsonObject): ApiResponseExample[] {
+    const responses = this.deref(operation.responses);
+    if (!isObject(responses)) return [];
+    const out: ApiResponseExample[] = [];
+    for (const [status, raw] of Object.entries(responses)) {
+      const node = this.deref(raw);
+      if (!isObject(node)) continue;
+      const description = asString(node.description) ?? "";
+      const success = /^2\d\d$/.test(status);
+      const content = this.version === 3 ? (isObject(node.content) ? node.content : {}) : null;
+      const mediaTypes = content ? Object.keys(content) : [];
+      const mediaType = mediaTypes.find((key) => key.includes("json")) ?? mediaTypes[0] ?? "";
+      const media =
+        mediaType && content ? (isObject(content[mediaType]) ? content[mediaType] : {}) : {};
+
+      let value: unknown;
+      if (mediaType && content) {
+        if (media.examples && isObject(media.examples)) {
+          const first = Object.values(media.examples).find(
+            (item) => isObject(item) && "value" in item
+          );
+          if (isObject(first)) value = first.value;
+        }
+        if (value === undefined && media.example !== undefined) value = media.example;
+        if (value === undefined) value = this.exampleFor(media.schema, new Set());
+      } else if (this.version === 2) {
+        if (node.examples && isObject(node.examples)) {
+          const first = Object.values(node.examples).find(
+            (item) => isObject(item) && "value" in item
+          );
+          if (isObject(first)) value = first.value;
+        }
+        if (value === undefined) {
+          const produces = this.produces(operation);
+          const jsonType = produces.find((item) => item.includes("json")) ?? produces[0] ?? "";
+          if (jsonType.includes("json")) value = this.exampleFor(node.schema, new Set());
+        }
+      }
+
+      // A response with only a description (no declared body) is still useful
+      // as a status/description row; an empty body is shown as no example.
+      const body =
+        value === undefined || value === null
+          ? ""
+          : mediaType.includes("json") || this.version === 2
+            ? this.stringify(value)
+            : String(value);
+      out.push({
+        status,
+        description,
+        success,
+        body,
+        contentType: mediaType,
+      });
+    }
+    return out;
+  }
+
+  /** The `produces` list of a Swagger 2.0 operation, falling back to the root's. */
+  private produces(operation: JsonObject): string[] {
+    const source = asArray(operation.produces).length > 0 ? operation.produces : this.root.produces;
+    return asArray(source)
+      .map(asString)
+      .filter((value): value is string => !!value);
+  }
+
+  /** Named data models from `components.schemas` (OpenAPI 3) or `definitions` (Swagger 2). */
+  private dataModels(): ApiSchema[] {
+    const container = isObject(this.root.components)
+      ? this.root.components.schemas
+      : this.root.definitions;
+    if (!isObject(container)) return [];
+    const out: ApiSchema[] = [];
+    for (const [name, raw] of Object.entries(container)) {
+      const resolved = this.buildSchema(raw, new Set());
+      if (!resolved) continue;
+      out.push({ name, schema: resolved });
+    }
+    return out;
   }
 
   private warn(message: string): void {

@@ -69,6 +69,20 @@ export interface Auth {
   apiKeyValue: string;
 }
 
+/** A documented success / failure response example from an imported specification. */
+export interface ApiResponseExample {
+  /** HTTP status code, or `"default"` when the spec uses the default response. */
+  status: string;
+  /** Short description from the spec (OpenAPI `description`). */
+  description: string;
+  /** True for 2xx statuses. */
+  success: boolean;
+  /** The example body as text, pretty-printed when it is JSON. */
+  body: string;
+  /** Content type of the example body, when the spec declares one. */
+  contentType: string;
+}
+
 /** A saved request. `method`, `url`, `params` and `headers` may contain `{{var}}` templates. */
 export interface RequestDef {
   id: string;
@@ -92,6 +106,8 @@ export interface RequestDef {
   timeoutMs: number | null;
   /** `null` follows the engine default (true). */
   followRedirects: boolean | null;
+  /** Documented response examples from an imported spec; optional. */
+  responseExamples?: ApiResponseExample[];
 }
 
 /** A collection or a nested folder. Top-level collections are plain nodes. */
@@ -121,6 +137,14 @@ export interface WorkspaceMeta {
   updatedAt: string;
 }
 
+/** One named data model (schema) imported from an OpenAPI / Swagger document. */
+export interface ApiSchema {
+  /** Schema name from `components.schemas` / `definitions`. */
+  name: string;
+  /** The schema's JSON Schema / OpenAPI object, with local `$ref` resolved. */
+  schema: Record<string, unknown>;
+}
+
 /** A full workspace document persisted as one JSON file. */
 export interface WorkspaceTree {
   id: string;
@@ -129,6 +153,8 @@ export interface WorkspaceTree {
   revision: number;
   collections: CollectionNode[];
   environments: Environment[];
+  /** Data models imported from a spec; optional for older workspaces. */
+  schemas?: ApiSchema[];
   /** RFC 3339 timestamp. */
   updatedAt: string;
 }
@@ -175,6 +201,8 @@ export interface ImportResult {
   warnings: string[];
   /** Base URL inferred from the spec's `servers` / `host`, or `""` when absent. */
   baseUrl: string;
+  /** Data models imported from the spec's `components.schemas` / `definitions`. */
+  schemas?: ApiSchema[];
 }
 
 /** User options applied when importing. */

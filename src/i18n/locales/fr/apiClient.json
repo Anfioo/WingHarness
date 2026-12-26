@@ -315,12 +315,17 @@
     "tabs": {
       "body": "Corps",
       "headers": "En-têtes",
-      "raw": "Brut"
+      "raw": "Brut",
+      "curl": "cURL",
+      "code": "Code"
     },
     "copy": {
       "body": "Copier le corps",
       "bodyTruncated": "Copier le corps reçu (tronqué)",
-      "failed": "Impossible de copier dans le presse-papiers"
+      "failed": "Impossible de copier dans le presse-papiers",
+      "curl": "Copier cURL",
+      "code": "Copier le code",
+      "example": "Copier l’exemple"
     },
     "body": {
       "empty": "La réponse n'a pas de corps.",
@@ -334,6 +339,27 @@
       "name": "Nom",
       "value": "Valeur",
       "empty": "Aucun en-tête de réponse."
+    },
+    "snippet": {
+      "empty": "Sélectionnez d’abord une requête.",
+      "languages": {
+        "shell": "Shell",
+        "javascript": "JavaScript",
+        "python": "Python",
+        "powershell": "PowerShell",
+        "go": "Go",
+        "java": "Java",
+        "csharp": "C#",
+        "php": "PHP",
+        "ruby": "Ruby",
+        "swift": "Swift",
+        "c": "C"
+      }
+    },
+    "examples": {
+      "label": "Exemples",
+      "showLive": "Afficher la réponse réelle",
+      "empty": "Aucun corps d’exemple déclaré pour ce statut."
     }
   },
   "environment": {
@@ -496,5 +522,14 @@
       "noExportable": "Rien à exporter.",
       "plainCredentials": "L'export contient des identifiants en clair."
     }
+  },
+  "schemas": {
+    "title": "Schéma",
+    "model": "Modèle",
+    "empty": "Aucun modèle de données déclaré dans cette spécification.",
+    "fields": "Champs",
+    "type": "Type",
+    "required": "Obligatoire",
+    "yes": "Oui"
   }
 }

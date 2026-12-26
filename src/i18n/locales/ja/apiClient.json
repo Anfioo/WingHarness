@@ -315,12 +315,17 @@
     "tabs": {
       "body": "ボディ",
       "headers": "ヘッダー",
-      "raw": "生データ"
+      "raw": "生データ",
+      "curl": "cURL",
+      "code": "コード"
     },
     "copy": {
       "body": "ボディをコピー",
       "bodyTruncated": "受信したボディをコピー (切り詰め済み)",
-      "failed": "クリップボードにコピーできませんでした"
+      "failed": "クリップボードにコピーできませんでした",
+      "curl": "cURL をコピー",
+      "code": "コードをコピー",
+      "example": "例をコピー"
     },
     "body": {
       "empty": "レスポンスにボディはありません。",
@@ -334,6 +339,27 @@
       "name": "名前",
       "value": "値",
       "empty": "レスポンスヘッダーはありません。"
+    },
+    "snippet": {
+      "empty": "先にリクエストを選択してください。",
+      "languages": {
+        "shell": "Shell",
+        "javascript": "JavaScript",
+        "python": "Python",
+        "powershell": "PowerShell",
+        "go": "Go",
+        "java": "Java",
+        "csharp": "C#",
+        "php": "PHP",
+        "ruby": "Ruby",
+        "swift": "Swift",
+        "c": "C"
+      }
+    },
+    "examples": {
+      "label": "レスポンス例",
+      "showLive": "実際のレスポンスを表示",
+      "empty": "このステータスには本文の例がありません。"
     }
   },
   "environment": {
@@ -496,5 +522,14 @@
       "noExportable": "エクスポートするものがありません。",
       "plainCredentials": "エクスポートに平文の認証情報が含まれています。"
     }
+  },
+  "schemas": {
+    "title": "スキーマ",
+    "model": "モデル",
+    "empty": "この仕様にはデータモデルが宣言されていません。",
+    "fields": "フィールド",
+    "type": "型",
+    "required": "必須",
+    "yes": "はい"
   }
 }
