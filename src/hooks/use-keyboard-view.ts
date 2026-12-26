@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import i18n from "@/i18n";
 import {
   keyboardViewClearAll,
   keyboardViewClearToday,
@@ -99,8 +101,15 @@ export function useKeyboardView(): KeyboardViewPage {
       try {
         await keyboardViewSettingsUpdate({ ...current, ...patch });
         await loadSnapshot(rangeRef.current, false);
+        if (mountedRef.current) toast.success(i18n.t("keyboardView.policy.enabled"));
       } catch (error) {
-        if (mountedRef.current) setErrorKey(keyboardViewErrorKey(error));
+        if (mountedRef.current) {
+          const key = keyboardViewErrorKey(error);
+          setErrorKey(key);
+          toast.error(i18n.t("keyboardView.errors.saveFailed"), {
+            description: i18n.t(key),
+          });
+        }
       } finally {
         if (mountedRef.current) setBusy(false);
       }
@@ -114,8 +123,15 @@ export function useKeyboardView(): KeyboardViewPage {
       await keyboardViewClearToday();
       setSelectedVk(null);
       await loadSnapshot(rangeRef.current, false);
+      if (mountedRef.current) toast.success(i18n.t("keyboardView.clear.toastToday"));
     } catch (error) {
-      if (mountedRef.current) setErrorKey(keyboardViewErrorKey(error));
+      if (mountedRef.current) {
+        const key = keyboardViewErrorKey(error);
+        setErrorKey(key);
+        toast.error(i18n.t("keyboardView.errors.clearFailed"), {
+          description: i18n.t(key),
+        });
+      }
     } finally {
       if (mountedRef.current) setBusy(false);
     }
@@ -127,8 +143,15 @@ export function useKeyboardView(): KeyboardViewPage {
       await keyboardViewClearAll();
       setSelectedVk(null);
       await loadSnapshot(rangeRef.current, false);
+      if (mountedRef.current) toast.success(i18n.t("keyboardView.clear.toastAll"));
     } catch (error) {
-      if (mountedRef.current) setErrorKey(keyboardViewErrorKey(error));
+      if (mountedRef.current) {
+        const key = keyboardViewErrorKey(error);
+        setErrorKey(key);
+        toast.error(i18n.t("keyboardView.errors.clearFailed"), {
+          description: i18n.t(key),
+        });
+      }
     } finally {
       if (mountedRef.current) setBusy(false);
     }
