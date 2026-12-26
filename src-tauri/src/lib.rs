@@ -290,6 +290,12 @@ pub fn run() {
                         eprintln!("archive_integration_restore_failed error={error}");
                     }
                 }
+                // The keyboard statistics page keeps `stats.json` and
+                // `settings.json` under `<data dir>/keyboard-view`.
+                let _ = keyboard_view_core::paths::CONFIG_DIR
+                    .set(config::dir().join("keyboard-view"));
+                app.manage(keyboard_view_core::KeyboardViewState::new());
+                keyboard_view_core::start_background(app.handle());
                 // The environment page keeps `history.json` and `scan_dirs.json`
                 // under `<data dir>/mise`. The host data directory is published
                 // too: the runtime probe looks for the app's own Scoop shims
@@ -479,6 +485,7 @@ pub fn run() {
             // The archive queue owns 7-Zip children and their worker threads;
             // they must not outlive the window.
             archive_core::shutdown(app);
+            keyboard_view_core::shutdown(app);
             if let Some(moin) = app.try_state::<moin_core::MoinState>() {
                 moin_core::shutdown(&moin);
             }

@@ -4267,6 +4267,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "keyboard-view-core"
+version = "0.0.1"
+dependencies = [
+ "chrono",
+ "log",
+ "once_cell",
+ "serde",
+ "serde_json",
+ "tauri",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "keyring"
 version = "3.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10643,6 +10656,7 @@ dependencies = [
  "futures-util",
  "git-core",
  "indexmap 2.14.2",
+ "keyboard-view-core",
  "md-editor-core",
  "mise-core",
  "moin-core",
