@@ -11,6 +11,7 @@
   "groupMoin": "다운로드",
   "groupMise": "환경",
   "groupCodeg": "Codeg",
+  "groupKeyboardView": "키보드 통계",
   "groupOther": "기타",
   "labelFields": {
     "name": "이름",
@@ -281,6 +282,13 @@
       "scope": "포함된 Codeg / 개발",
       "description": "직접 빌드한 codeg-server와 로컬 Codeg 체크아웃의 next 내보내기 정적 사이트를 실행하는 동일한 Codeg 페이지: Codeg 코드를 편집하는 데 릴리스가 필요 없으며 서버를 다시 시작하면 됩니다. 저장소, 정적 내보내기 및 실행 파일 경로는 설정 - Codeg (개발)에서 구성하며, 포트와 데이터 디렉터리는 설치된 빌드와 공유됩니다. 패키지된 빌드에는 이 페이지와 해당 설정 섹션이 없습니다.",
       "items": ["로컬 체크아웃 지정", "직접 빌드한 codeg-server", "경로 → 탭", "개발 빌드 전용"]
+    },
+    "keyboardView": {
+      "navLabel": "Keyboard stats",
+      "title": "Keyboard Statistics",
+      "scope": "Local keyboard and mouse stats / single page",
+      "description": "Local keyboard and mouse statistics: when enabled, counts keystrokes, mouse clicks, scrolls and travel distance while the app runs, with a keycap heatmap, Top 10 and trend charts for today, the last 7 days, this month and this year. Collection is off by default and stores only key codes, never typed text.",
+      "items": ["Keycap heatmap", "Four date ranges", "Top 10", "Trend chart"]
     }
   }
 }

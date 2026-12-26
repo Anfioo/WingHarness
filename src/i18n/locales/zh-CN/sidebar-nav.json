@@ -11,6 +11,7 @@
   "groupMoin": "下载",
   "groupMise": "环境管理",
   "groupCodeg": "Codeg",
+  "groupKeyboardView": "按键统计",
   "groupOther": "其他",
   "labelFields": {
     "name": "名称",
@@ -238,6 +239,13 @@
       "scope": "嵌入 Codeg / 开发模式",
       "description": "同一个 Codeg 页面，跑的是本机 Codeg 检出里自己编译的 codeg-server 与 next 导出的静态站点：改完 Codeg 代码不用等发布，重启服务就是新版本。仓库、静态导出与可执行文件的路径在「设置 - Codeg（开发）」里配置，端口与数据目录与安装版共用。打包构建里这一页与它的设置分区都不存在。",
       "items": ["指向本地检出", "自编译 codeg-server", "路由 → 页签", "仅开发构建"]
+    },
+    "keyboardView": {
+      "navLabel": "按键统计",
+      "title": "按键统计",
+      "scope": "本机键鼠统计 / 单页",
+      "description": "本机键鼠按键统计：开启后随应用累计键盘敲击、鼠标点击、滚轮与移动距离，以键帽热力图、Top 10 与趋势图回看今日、近 7 天、本月和本年。采集开关默认关闭，只保存键码计数，不保存输入内容。",
+      "items": ["键帽热力图", "四档周期", "Top 10", "趋势图"]
     }
   }
 }

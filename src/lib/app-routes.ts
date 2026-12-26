@@ -15,6 +15,7 @@ import {
   GitFork,
   Globe,
   History,
+  Keyboard,
   Mail,
   NotebookPen,
   Network,
@@ -65,6 +66,7 @@ export type SidebarNav = {
   groupMoin: string;
   groupMise: string;
   groupCodeg: string;
+  groupKeyboardView: string;
   groupOther: string;
   labelFields: {
     name: string;
@@ -112,7 +114,8 @@ export type AppRouteGroup =
   | "oneMail"
   | "moin"
   | "mise"
-  | "codeg";
+  | "codeg"
+  | "keyboardView";
 
 /**
  * 侧栏 / 页头用的图标。大多是 lucide 图标，但 CC Switch 用它自己的品牌 logo
@@ -152,7 +155,8 @@ export type AppRouteId =
   | "mise"
   | "codeg"
   | "codegDev"
-  | "browser";
+  | "browser"
+  | "keyboardView";
 
 export type AppRoute = {
   id: AppRouteId;
@@ -527,6 +531,18 @@ const routeTable: AppRoute[] = [
     scope: "嵌入 Codeg / 开发模式",
     items: ["指向本地检出", "自编译 codeg-server", "路由 → 页签", "仅开发构建"],
     devOnly: true,
+  },
+  {
+    id: "keyboardView",
+    group: "keyboardView",
+    path: "/keyboard-view",
+    title: "按键统计",
+    navLabel: "按键统计",
+    description:
+      "本机键鼠按键统计：开启后随应用累计键盘敲击、鼠标点击、滚轮与移动距离，以键帽热力图、Top 10 与趋势图回看今日、近 7 天、本月和本年。采集开关默认关闭，只保存键码计数，不保存输入内容。",
+    icon: Keyboard,
+    scope: "本机键鼠统计 / 单页",
+    items: ["键帽热力图", "四档周期", "Top 10", "趋势图"],
   },
 ];
 

@@ -61,6 +61,7 @@ const pageMap = {
   "/browser": pageEntry(() => import("./pages/browser/index")),
   "/mise": pageEntry(() => import("./pages/mise/index")),
   "/task-manager": pageEntry(() => import("./pages/task-manager/index")),
+  "/keyboard-view": pageEntry(() => import("./pages/keyboard-view/index")),
   "/one-mail": pageEntry(() => import("./pages/one-mail/index")),
   "/database": pageEntry(() => import("./pages/database/index")),
   "/database-window": lazy(() => import("./pages/database/window")),

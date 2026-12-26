@@ -1,0 +1,108 @@
+{
+  "title": "Keyboard Statistics",
+  "subtitle": "Local keyboard and mouse activity counters: keys, clicks, scrolls and travel distance, with a keycap heatmap, Top 10 and trend charts.",
+  "range": {
+    "today": "Today",
+    "7d": "Last 7 days",
+    "month": "This month",
+    "year": "This year"
+  },
+  "actions": {
+    "refresh": "Refresh",
+    "clearToday": "Clear today",
+    "clearAll": "Clear all"
+  },
+  "clear": {
+    "confirmTitleToday": "Clear today's statistics?",
+    "confirmBodyToday": "This removes today's key and mouse counters. Earlier days stay intact.",
+    "confirmActionToday": "Clear today",
+    "toastToday": "Today's statistics cleared.",
+    "confirmTitleAll": "Clear all statistics?",
+    "confirmBodyAll": "This removes all recorded days and cannot be undone.",
+    "confirmActionAll": "Clear all",
+    "toastAll": "All statistics cleared."
+  },
+  "policy": {
+    "title": "Collection policy",
+    "enabled": "Enable keyboard and mouse statistics",
+    "enabledHint": "Counts key codes and mouse activity while the app is running. Disabled by default.",
+    "countKeyRepeat": "Count held-key repeats",
+    "countKeyRepeatHint": "Include auto-repeat events while a key is held down.",
+    "pausedBanner": "Collection is paused. Turn on the switch above to start counting.",
+    "unsupported": "Global key and mouse collection is not supported on this platform.",
+    "notRunning": "The collection hook is not running. Try refreshing or toggling the switch."
+  },
+  "kpi": {
+    "allTime": "All-time keystrokes",
+    "allTimeHint": "Total keystrokes across all recorded days",
+    "periodToday": "Today's keystrokes",
+    "period7d": "Last 7 days' keystrokes",
+    "periodMonth": "This month's keystrokes",
+    "periodYear": "This year's keystrokes",
+    "periodHint": "Keystrokes in the selected period",
+    "mouseClicks": "Mouse clicks",
+    "mouseClicksHint": "Left and right button clicks in the selected period",
+    "leftClicks": "Left",
+    "rightClicks": "Right",
+    "mouseDistance": "Mouse travel",
+    "mouseDistanceHint": "Pointer distance at 96 DPI plus scroll count",
+    "mouseDistanceValue": "{{value}} m",
+    "mouseDistanceHintValue": "{{count}} scrolls",
+    "scrolls": "Scrolls"
+  },
+  "heatmap": {
+    "title": "Keycap heatmap",
+    "layout104": "104 full",
+    "layout87": "87 TKL",
+    "layout60": "60 compact",
+    "paletteTheme": "Theme",
+    "paletteNebula": "Nebula",
+    "paletteThermal": "Thermal",
+    "less": "Less",
+    "more": "More",
+    "lockCaps": "Caps",
+    "lockNum": "Num",
+    "lockScroll": "Scroll",
+    "keyAria": "{{label}}: {{count}} presses"
+  },
+  "keyDetail": {
+    "title": "Key detail",
+    "hits": "Presses",
+    "share": "Share of period",
+    "selectHint": "Select a keycap or a Top 10 entry to inspect it.",
+    "clearSelection": "Clear selection"
+  },
+  "topKeys": {
+    "title": "Top 10 keys",
+    "empty": "No key presses recorded yet.",
+    "hits": "presses"
+  },
+  "trend": {
+    "titleToday": "Recent 7 days",
+    "title7d": "Last 7 days",
+    "titleMonth": "This month",
+    "titleYear": "This year",
+    "keys": "Keystrokes",
+    "clicks": "Clicks",
+    "peak": "Peak",
+    "average": "Daily average"
+  },
+  "common": {
+    "loading": "Loading statistics...",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "noData": "No data"
+  },
+  "errors": {
+    "unsupportedPlatform": "Collection is not supported on this platform.",
+    "invalidInput": "Invalid settings value.",
+    "notFound": "Statistics record not found.",
+    "io": "Could not read or write the statistics file.",
+    "hookFailed": "Could not install the global collection hook.",
+    "internal": "An unexpected error occurred.",
+    "loadFailed": "Failed to load statistics.",
+    "saveFailed": "Failed to save settings.",
+    "clearFailed": "Failed to clear statistics."
+  }
+}

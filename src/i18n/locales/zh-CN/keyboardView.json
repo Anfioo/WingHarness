@@ -1,0 +1,108 @@
+{
+  "title": "按键统计",
+  "subtitle": "本机键鼠活动统计：累计键盘敲击、鼠标点击、滚轮与移动距离，以键帽热力图、Top 10 与趋势图回看。",
+  "range": {
+    "today": "今日",
+    "7d": "近 7 天",
+    "month": "本月",
+    "year": "本年"
+  },
+  "actions": {
+    "refresh": "刷新",
+    "clearToday": "清空今日",
+    "clearAll": "清空全部"
+  },
+  "clear": {
+    "confirmTitleToday": "清空今日统计？",
+    "confirmBodyToday": "将清除今日的键鼠计数，历史日期不受影响。",
+    "confirmActionToday": "清空今日",
+    "toastToday": "已清空今日统计。",
+    "confirmTitleAll": "清空全部统计？",
+    "confirmBodyAll": "将清除所有日期的统计数据，此操作不可撤销。",
+    "confirmActionAll": "清空全部",
+    "toastAll": "已清空全部统计。"
+  },
+  "policy": {
+    "title": "采集策略",
+    "enabled": "启用键鼠统计",
+    "enabledHint": "应用运行时累计键码与鼠标活动，默认关闭。",
+    "countKeyRepeat": "统计长按连发",
+    "countKeyRepeatHint": "计入按住按键时系统产生的自动重复事件。",
+    "pausedBanner": "当前未采集。打开上方开关后开始累计。",
+    "unsupported": "当前平台不支持全局键鼠采集。",
+    "notRunning": "采集钩子未运行，请刷新或重新开关一次。"
+  },
+  "kpi": {
+    "allTime": "历史累计敲击",
+    "allTimeHint": "所有已记录日期的敲击总数",
+    "periodToday": "今日敲击",
+    "period7d": "近 7 天敲击",
+    "periodMonth": "本月敲击",
+    "periodYear": "本年敲击",
+    "periodHint": "所选周期内的敲击总数",
+    "mouseClicks": "鼠标点击",
+    "mouseClicksHint": "所选周期内的左右键点击次数",
+    "leftClicks": "左键",
+    "rightClicks": "右键",
+    "mouseDistance": "鼠标移动距离",
+    "mouseDistanceHint": "按 96 DPI 折算，并统计滚轮次数",
+    "mouseDistanceValue": "{{value}} 米",
+    "mouseDistanceHintValue": "{{count}} 次滚动",
+    "scrolls": "滚轮"
+  },
+  "heatmap": {
+    "title": "键帽热力图",
+    "layout104": "104 全键盘",
+    "layout87": "87 TKL",
+    "layout60": "60 紧凑",
+    "paletteTheme": "主题",
+    "paletteNebula": "星云",
+    "paletteThermal": "热感",
+    "less": "少",
+    "more": "多",
+    "lockCaps": "大写",
+    "lockNum": "数字",
+    "lockScroll": "滚动",
+    "keyAria": "{{label}}：{{count}} 次"
+  },
+  "keyDetail": {
+    "title": "单键透视",
+    "hits": "敲击次数",
+    "share": "占周期比例",
+    "selectHint": "点击键帽或 Top 10 条目查看单键详情。",
+    "clearSelection": "清除选择"
+  },
+  "topKeys": {
+    "title": "Top 10 按键",
+    "empty": "暂无按键记录。",
+    "hits": "次"
+  },
+  "trend": {
+    "titleToday": "最近 7 天",
+    "title7d": "近 7 天",
+    "titleMonth": "本月",
+    "titleYear": "本年",
+    "keys": "敲击",
+    "clicks": "点击",
+    "peak": "峰值",
+    "average": "日均"
+  },
+  "common": {
+    "loading": "正在加载统计...",
+    "retry": "重试",
+    "cancel": "取消",
+    "confirm": "确认",
+    "noData": "暂无数据"
+  },
+  "errors": {
+    "unsupportedPlatform": "当前平台不支持采集。",
+    "invalidInput": "设置值无效。",
+    "notFound": "未找到统计记录。",
+    "io": "读写统计文件失败。",
+    "hookFailed": "安装全局采集钩子失败。",
+    "internal": "发生意外错误。",
+    "loadFailed": "加载统计失败。",
+    "saveFailed": "保存设置失败。",
+    "clearFailed": "清空统计失败。"
+  }
+}

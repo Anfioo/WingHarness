@@ -11,6 +11,7 @@
   "groupMoin": "下載",
   "groupMise": "環境",
   "groupCodeg": "Codeg",
+  "groupKeyboardView": "按鍵統計",
   "groupOther": "其他",
   "labelFields": {
     "name": "名稱",
@@ -244,6 +245,13 @@
       "scope": "內嵌 Codeg／開發",
       "description": "相同的 Codeg 頁面，執行您自行建置的 codeg-server 與來自本機 Codeg 簽出項目的 next 匯出靜態網站：編輯 Codeg 程式碼無需發行版本，重新啟動伺服器即可。儲存庫、靜態匯出與執行檔路徑在設定 - Codeg（開發）中設定；連接埠與資料目錄與已安裝版本共用。封裝版本沒有此頁面與其設定區段。",
       "items": ["指向本機簽出項目", "自行建置的 codeg-server", "路由 → 分頁", "僅限開發版本"]
+    },
+    "keyboardView": {
+      "navLabel": "按鍵統計",
+      "title": "按鍵統計",
+      "scope": "本機鍵鼠統計 / 單頁",
+      "description": "本機鍵鼠按鍵統計：開啟後随應用程式累計鍵盤敲擊、滑鼠點擊、滾輪與移動距離，以鍵帽熱力圖、Top 10 與趨勢圖回看今日、近 7 天、本月和本年。採集開關預設關閉，只儲存鍵碼計數，不儲存輸入內容。",
+      "items": ["鍵帽熱力圖", "四檔週期", "Top 10", "趨勢圖"]
     }
   }
 }
