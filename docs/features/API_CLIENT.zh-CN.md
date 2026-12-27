@@ -2,8 +2,10 @@
 
 「API 客户端」页面是一个类 Postman 的 REST 客户端：以六种格式导入集合、cURL
 命令或 OpenAPI 3.x / Swagger 2.0 文档——或从空工作区开始——然后浏览请求树、
-编辑并发送请求，还可重新导出或用十二种语言生成代码。它位于侧边栏「工作台」
-分组下，与仓库类页面一样，由一个选择页加每个工作区一个窗口组成。
+编辑请求、管理工作区数据模型与结构化返回响应、按声明的 schema 校验响应、用
+本地 Mock 服务返回已保存的示例，再发送请求、重新导出或用十二种语言生成代码。
+它位于侧边栏「工作台」分组下，与仓库类页面一样，由一个选择页加每个工作区一个
+窗口组成。
 
 这种拆分是有意为之：解析、变量解析与 UI 状态由 TypeScript 负责
 （[`src/lib/api-core`](../../src/lib/api-core)），文件与套接字由 Rust 负责
@@ -21,11 +23,16 @@
 显示已有窗口。`api-ws-*` 前缀必须列在
 [`capabilities/default.json`](../../src-tauri/capabilities/default.json) 中。
 
-工作区窗口分三栏：左侧是集合树，中间是请求编辑器（URL 栏、方法，以及
-params / headers / body / auth 标签），右侧是响应查看器（状态、耗时、大小、
-响应头、正文、原始、cURL 与生成代码）。响应的正文、原始、cURL 与代码视图
-使用与笔记、服务器管理相同的 CodeMirror 编辑器，跟随编辑器的主题与字体设置。树的布局是每个工作区各自的 UI 状态，保存在
-`localStorage` 的 `api-client-layout:<id>` 键下——而不是数据目录里。
+工作区窗口分左侧栏、中间请求编辑器（URL 栏、方法，以及
+params / headers / body / auth / variables / responses 标签）和右侧响应查看器
+（状态、耗时、大小，以及正文 / 响应头 / 原始 / 示例 / cURL / 生成代码标签和
+「校验响应」开关）。左侧栏在集合与数据结构之间切换，与 Apifox 的侧栏一致。
+点击模型会在主区打开 `Schema: <名称>` 标签，横跨中间与右侧两栏；上方的固定
+「请求」标签切回编辑器。顶栏包含工作区名、Mock 服务设置入口与环境栏。响应的
+正文、原始、cURL 与代码视图使用与笔记、服务器管理相同的 CodeMirror 编辑器，
+跟随编辑器的主题与字体设置。树的布局是每个工作区各自的 UI 状态，保存在
+`localStorage` 的 `api-client-layout:<id>` 键下（模型视图带 `:model` 后缀）
+——而不是数据目录里。
 
 集合树右键菜单提供「导入 / 导出 / 生成代码 / 复制为 cURL」，请求编辑器工具栏
 提供「导入 cURL / 复制为 cURL / 生成代码 / 导出」。选择页的导入弹窗还带有
@@ -80,8 +87,8 @@ file or URL → api_read_text_file | api_fetch_spec_url     (8 MiB cap, 30 s tim
 | 外部或 URL 形式的 `$ref` | 跳过，并给出一条警告 |
 | `allOf` | 展平 |
 | `requestBody.content` | 优先 JSON，其次 form-urlencoded，再次 multipart，最后 raw |
-| `responses` | 在请求上记录状态码、描述以及成功/失败响应示例 |
-| `components.schemas` / `definitions` | 在工作区上记录命名数据模型 |
+| `responses` | 按状态码产出结构化返回响应：名称、说明、Content-Type、数据结构（内联或 `$ref`）、Headers 与命名示例 |
+| `components.schemas` / `definitions` | 在工作区上记录命名数据模型并保留完整 schema 元数据（description、format、enum、example、required、`$ref`） |
 | `http` bearer/basic、header 中的 `apiKey` | 映射到请求的 auth |
 | query 或 cookie 中的 `apiKey`、OAuth、callbacks、webhooks | 给出警告并留空 |
 
@@ -123,21 +130,82 @@ shell 外的其余十一种语言中选择（shell 即 cURL 命令）。两者�
 的已解析请求，之后修改草稿不会改变片段，直到下一次发送。在工作区窗口的
 任意位置按 Ctrl/Cmd+S 均可保存工作区。
 
-## 响应示例与数据模型
+## 数据模型
 
-导入 OpenAPI 3.x 或 Swagger 2.0 时，会把每个已声明的响应记录到请求的
-`responseExamples`：状态码、描述、成功/失败标记，以及来自 `examples`、
-`example`、`schema.example` 或 schema 占位值的示例正文。响应区在状态行与
-标签栏之间显示状态码芯片；点击后，正文/原始视图切换为该示例（格式化后显示，
-带复制按钮和「查看实际响应」入口）。默认仍展示实际响应，实际响应始终显示在
-状态行中。
+导入 OpenAPI 3.x 或 Swagger 2.0 时，会把 `components.schemas`（OpenAPI 3）或
+`definitions`（Swagger 2）记录为工作区的 `schemas`，并保留完整 JSON Schema
+——description、format、enum、example、required 与本地 `$ref` 指针。左侧栏的
+「数据结构」视图列出模型名与「新建模型」入口；点击模型名会在主区打开
+`Schema: <名称>` 标签，横跨中间与右侧两栏。字段表展示每个字段的名称、类型、
+格式、必填、说明与示例；展示时展平 `$ref` 与 `allOf`，未改动的属性写回时
+原样保留。
 
-同一次导入还会把 `components.schemas`（OpenAPI 3）或 `definitions`
-（Swagger 2）记录为工作区的 `schemas`。左侧「数据结构」栏列出模型名，并展示展平
-后的字段（解析 `$ref` 与 `allOf`）、类型、必填标记与代表性 JSON 示例。这两
-个字段在线上格式中都是可选的，旧工作区默认视为空，因此原有工作区文件仍可
-正常读取。Kivo 复制过来的导入/导出代码没有模型与响应示例结构，这两个字段
-是自有扩展，不会被 Kivo 的导出格式写出。
+- **编辑与保存**——修改字段或模型说明后，点击「保存模型」把模型暂存到工作区
+  窗口并标脏；按 Ctrl/Cmd+S（或在请求编辑器中保存）才把工作区写入磁盘。
+  「删除」移除模型并关闭其标签。
+- **从 JSON 生成**——粘贴 JSON 内容推导模型（object、array、string、integer、
+  number、boolean、null）；对象键记为必填属性，并以粘贴值作为示例。
+- **从响应提取**——取最近一次实际响应的 JSON 正文，按当前选中请求名生成唯一
+  模型名，并用同样的弹窗预先填好。
+- **生成模型代码**——把当前模型渲染为 TypeScript、Go、Java 或 Python 声明，
+  并提供复制按钮。
+- **模型引用**——请求 JSON Body 可通过「引用数据模型」选择模型，正文中保存
+  `{ "$ref": "<名称>" }`，编辑器下方展示该模型的字段表与示例。返回响应的
+  「数据结构」同样可以是内联 JSON Schema 或模型引用，两种形式都按工作区的
+  `schemas` 解析。
+
+## 结构化返回响应与示例
+
+每个请求保存 `responses: ApiResponse[]`，每个状态码（或 `"default"`）一条。
+每条包含状态码、名称、说明、Content-Type、数据结构（内联 JSON Schema 或指向
+工作区模型的 `$ref`）、响应 Headers 以及命名示例列表。请求编辑器的「返回
+响应」标签左侧列出各状态码、右侧编辑当前项：可手动新增任意状态码（含 400、
+404、500 等失败响应），非法或重复状态码会就地提示。所有编辑都会把工作区
+标脏。
+
+收到响应后，响应查看器在实际状态行下方显示只读的「返回响应」条：显示匹配
+定义的状态色调、名称、说明、Content-Type、引用的模型与示例数量；状态码未
+声明时给出提示。已声明的示例放在独立的「示例」标签中，按状态码与示例名
+选择要展示的内容；示例不会覆盖实际的正文/原始视图。
+
+旧 `responseExamples` 字段已删除且不迁移（决策 Q3）。旧工作区 JSON 仍可正常
+加载，其 `responses` 与 `schemas` 视为空；重新导入规范即可补齐。Kivo 复制
+过来的导入/导出代码没有模型与结构化返回响应结构，这些字段是自有扩展，不会
+被 Kivo 的导出格式写出。
+
+## 响应校验
+
+响应标签上方的「校验响应」开关会用最小 schema 校验，把实际响应正文与匹配
+实际状态码的返回响应定义（找不到时回退 `"default"`）进行比对。`$ref` 按
+工作区模型解析，结果展示通过与失败，以及每条不匹配明细及其 JSON 路径（如
+`$.items[0].id`）：
+
+- 缺少必填字段；
+- 基本类型不符（`string`、`integer`、`number`、`boolean`、`array`、
+  `object`、`null`）；
+- 值不在声明的 `enum` 中；
+- 响应正文不是合法 JSON。
+
+只做以上校验：不校验 `format`、`oneOf`/`anyOf` 与额外属性规则，也不引入
+JSON Schema 库。匹配到的返回响应没有声明数据结构时，面板会给出提示。
+
+## 本地 Mock 服务
+
+顶栏的 Mock 入口打开「本地 Mock」设置：启用开关、端口（`0` 由系统分配空闲
+端口）、可选的路径前缀、启动/停止按钮、运行/停止状态、带路径前缀的服务器
+URL（含复制按钮）以及最近一次错误。服务运行期间，工作区已保存的 revision
+每次变化都会通过 `api_mock_configure` 推送新的快照。
+
+服务只监听 `127.0.0.1`。它按请求方法与路径匹配已保存工作区的请求，把
+`{{baseUrl}}` 以及 `{param}` / `{{param}}` 路径占位符各视为一个路径段，并要求
+配置的前缀在路径段边界上匹配。命中的请求返回优先级最低且带示例的 2xx 响应
+（否则取第一条带示例的响应）的第一条命名示例：状态码、启用的响应 Headers
+与示例正文；若未声明 `Content-Type`，则按示例或响应的 Content-Type 补上。
+未命中或路径非法的请求返回纯文本 404；请求正文超过 1 MiB 返回 413。请求
+正文与 `Authorization` 头都不会写入日志。
+
+Mock 配置与状态保存在窗口内存中，监听器为进程级：在弹窗中停止，或随应用
+退出而结束。
 
 ## 命令
 
@@ -147,6 +215,7 @@ shell 外的其余十一种语言中选择（shell 即 cURL 命令）。两者�
 | 导入 | `api_read_text_file`、`api_fetch_spec_url`、`api_import_parse`、`api_import_apply` |
 | 导出 | `api_export_build`、`api_export_write_file` |
 | 发送 | `api_send_request`、`api_cancel_request` |
+| Mock | `api_mock_start`、`api_mock_stop`、`api_mock_status`、`api_mock_configure` |
 | 其他 | `api_app_version` |
 
 集合、请求与环境没有各自的命令：它们是 `WorkspaceTree` 的字段，由
@@ -163,7 +232,7 @@ revision，过期则拒绝，不会在打开窗口之下悄悄抬高 revision。
 ```
 <data dir>/.api-client/
 ├── workspaces.json      # 索引，形如 { id, name, … }
-└── <id>.json            # 一个 WorkspaceTree：collections、environments、revision
+└── <id>.json            # 一个 WorkspaceTree：collections、environments、schemas、revision
 ```
 
 工作区 id 最多 64 个字符，取自 `[A-Za-z0-9_-]`；名称会被清洗（100 个字符，
@@ -200,6 +269,8 @@ URL（按 `Content-Length` 和实际读到的字节）、解析后的导入内�
   JSON 中——请把数据目录视为敏感数据。
 - **活动环境只存在内存中。** 重新加载窗口会回退到第一个环境。
 - **没有流式 UI。** 响应在完成时才渲染，而不是边到达边渲染。
+- **Mock 配置与状态保存在窗口内存中**，不写入工作区文件；运行中的监听器为
+  进程级，只保留最后一次推送给它的快照。
 - **保存是手动的**，且先保存的窗口胜出；导入已有工作区时传入当前 revision，
   发生冲突会明确报错，而不是静默覆盖较新的保存。选择页的新建工作区导入会
   先创建工作区，因此不使用乐观锁。
@@ -209,8 +280,8 @@ URL（按 `Content-Length` 和实际读到的字节）、解析后的导入内�
 ## 将本模块接入其他应用
 
 1. 把 `api-core` 加入 `src-tauri/Cargo.toml`，并从 `invoke.rs` 暴露其命令。
-2. 把所有 `api_*` 命令加入 `build.rs` 的 `COMMANDS` 并授予 `allow-api-*`；
-   把 `api-ws-*` 加入 capability 的窗口列表。
+2. 把所有 `api_*` 命令加入 `build.rs` 的 `COMMANDS` 并授予 `allow-api-*`
+   （含 `allow-api-mock-*`）；把 `api-ws-*` 加入 capability 的窗口列表。
 3. 在 setup 中设置 `api_core::store::CONFIG_DIR`。
 4. 拷贝 `src/lib/api-core`、`src/features/api-client`、`src/pages/api-client`
    与 `src/lib/api-windows.ts`。
@@ -236,3 +307,8 @@ URL（按 `Content-Length` 和实际读到的字节）、解析后的导入内�
 | 导入跳过了非 HTTP 请求 | 仅支持 HTTP；`skippedNonHttp` 与预览警告会列出具体请求 |
 | 导出提示明文凭据 | 认证字段含字面量密钥；请启用脱敏或确认后再导出 |
 | 取消没有反应 | 发送已经结束，或请求 id 不匹配 |
+| Mock 服务启动失败 | 端口被占用或超出范围；弹窗会显示绑定错误，状态保持停止 |
+| 已保存的请求在 Mock 中返回 404 | 方法或路径不匹配、缺少配置的路径前缀，或没有带示例的返回响应 |
+| 旧工作区看不到模型和返回响应 | `responseExamples` 不迁移；请重新导入规范 |
+| 校验提示未声明数据结构 | 该状态码的返回响应 schema 为空 |
+| 保存的模型改动在重新打开后消失 | 只把模型保存到了窗口内；按 Ctrl/Cmd+S 才会写入工作区 |
