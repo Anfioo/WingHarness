@@ -46,12 +46,22 @@ impl KeyboardViewState {
     /// Apply a settings update, coordinating the global hook with persistence.
     ///
     /// A hook start failure leaves both the persisted settings and the in-memory
-    /// snapshot untouched, so the page never believes collection is enabled.
+    /// snapshot untouched, so the page never believes collection is enabled. A
+    /// save failure after the hook started also stops the hook again.
     pub fn update_settings(&self, next: StatsSettings) -> KeyboardViewResult<StatsSettings> {
-        if next.enabled && !hook::is_running() {
+        let started_hook = next.enabled && !hook::is_running();
+        if started_hook {
             hook::start(next.count_key_repeat)?;
         }
-        let saved = settings::save(&next)?;
+        let saved = match settings::save(&next) {
+            Ok(saved) => saved,
+            Err(error) => {
+                if started_hook {
+                    hook::stop();
+                }
+                return Err(error);
+            }
+        };
         hook::set_count_key_repeat(saved.count_key_repeat);
         if !saved.enabled {
             hook::stop();
