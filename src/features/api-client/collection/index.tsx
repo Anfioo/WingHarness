@@ -77,6 +77,7 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
   const selectedRequestId = useApiClient((state) => state.selectedRequestId);
   const draft = useApiClient((state) => state.draft);
   const selectRequest = useApiClient((state) => state.selectRequest);
+  const selectSchemaTab = useApiClient((state) => state.selectSchemaTab);
   const addRequest = useApiClient((state) => state.addRequest);
   const addFolder = useApiClient((state) => state.addFolder);
   const renameNode = useApiClient((state) => state.renameNode);
@@ -105,13 +106,20 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
   const openCreateDialog = (parentId: string, value: string) =>
     setNameDialog({ mode: "create", parentId, value });
 
+  // Selecting a request returns the main area to the fixed Request tab, so a
+  // model tab never hides the request the user just picked.
+  const openRequest = (id: string) => {
+    selectRequest(id);
+    selectSchemaTab(null);
+  };
+
   const openCollectionDialog = () => openCreateDialog("", t("defaults.collection"));
 
   const createRequest = (parentId: string) => {
     const request = createEmptyRequest(t("defaults.request"));
     addRequest(parentId, request);
     expand(parentId);
-    selectRequest(request.id);
+    openRequest(request.id);
   };
 
   const submitName = () => {
@@ -167,7 +175,7 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
         <ContextMenuTrigger asChild>
           <div
             data-selected={selected || undefined}
-            onClick={() => (node ? meta.toggle() : selectRequest(entry.id))}
+            onClick={() => (node ? meta.toggle() : openRequest(entry.id))}
             style={{ paddingLeft: 6 + meta.depth * 12 }}
             className={cn(
               "relative flex h-7 min-w-0 cursor-default items-center gap-1.5 rounded pr-2 text-xs",
@@ -319,7 +327,7 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
         onToggle={toggle}
         onActivate={(entry) => {
           if (entry.kind === "node") toggle(entry.id);
-          else selectRequest(entry.id);
+          else openRequest(entry.id);
         }}
         selectedKey={selectedRequestId}
         renderItem={renderRow}
