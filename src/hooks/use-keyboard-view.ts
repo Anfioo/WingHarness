@@ -97,11 +97,16 @@ export function useKeyboardView(): KeyboardViewPage {
     async (patch: Partial<StatsSettings>) => {
       const current = snapshotRef.current?.settings;
       if (!current) return;
+      // Layout and palette switches show their own visual feedback; only the
+      // collection policy switches need a confirmation toast.
+      const policyChanged = patch.enabled !== undefined || patch.countKeyRepeat !== undefined;
       setBusy(true);
       try {
         await keyboardViewSettingsUpdate({ ...current, ...patch });
         await loadSnapshot(rangeRef.current, false);
-        if (mountedRef.current) toast.success(i18n.t("keyboardView.policy.enabled"));
+        if (mountedRef.current && policyChanged) {
+          toast.success(i18n.t("keyboardView.policy.saveSuccess"));
+        }
       } catch (error) {
         if (mountedRef.current) {
           const key = keyboardViewErrorKey(error);

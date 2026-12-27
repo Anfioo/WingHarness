@@ -30,7 +30,8 @@
     "countKeyRepeatHint": "Include auto-repeat events while a key is held down.",
     "pausedBanner": "Collection is paused. Turn on the switch above to start counting.",
     "unsupported": "Global key and mouse collection is not supported on this platform.",
-    "notRunning": "The collection hook is not running. Try refreshing or toggling the switch."
+    "notRunning": "The collection hook is not running. Try refreshing or toggling the switch.",
+    "saveSuccess": "Settings saved."
   },
   "kpi": {
     "allTime": "All-time keystrokes",
