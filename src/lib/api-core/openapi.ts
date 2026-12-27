@@ -3,8 +3,9 @@
  *
  * A pure, dependency-light translator: it takes the text of a spec (JSON or
  * YAML) and produces the `ImportResult` the engine's `api_import_apply` command
- * consumes — one collection named after the spec title, one folder per tag, and
- * one request per operation.
+ * consumes — one collection named after the spec title, one folder per tag, one
+ * request per operation with structured `ApiResponse[]`, and the named data
+ * models from `components.schemas` / `definitions`.
  *
  * Supported: OpenAPI 3.0 `servers`/`components` and Swagger 2.0
  * `host`+`basePath`+`schemes`/`definitions`, local `$ref` (with a cycle guard),
@@ -16,9 +17,12 @@
  * with a warning).
  */
 import { parse as parseYaml } from "yaml";
+import { formatExampleBody } from "@/lib/api-core/response-definition";
 import { createEmptyAuth, newId } from "@/lib/api-core/request-model";
+import { refName } from "@/lib/api-core/schema-view";
 import type {
   ApiResponse,
+  ApiResponseExample,
   ApiSchema,
   Auth,
   CollectionNode,
@@ -677,10 +681,11 @@ class SpecConverter {
     );
   }
 
+  // --- responses -------------------------------------------------------------
+
   /**
-   * Documented response examples (success and failure) for one operation.
-   * Prefers an explicit `example` / `examples` / `schema.example`, then falls
-   * back to a representative value generated from the response schema.
+   * Structured response definitions for one operation, covering OpenAPI 3
+   * `content` and Swagger 2 `produces` + `examples` / `schema`.
    */
   private responses(operation: JsonObject): ApiResponse[] {
     const responses = this.deref(operation.responses);
@@ -690,65 +695,206 @@ class SpecConverter {
       const node = this.deref(raw);
       if (!isObject(node)) continue;
       const description = asString(node.description) ?? "";
+      const name = asString(node["x-apifox-name"]) ?? "";
       const success = /^2\d\d$/.test(status);
+
       const content = this.version === 3 ? (isObject(node.content) ? node.content : {}) : null;
       const mediaTypes = content ? Object.keys(content) : [];
-      const mediaType = mediaTypes.find((key) => key.includes("json")) ?? mediaTypes[0] ?? "";
+      const jsonMedia = mediaTypes.find((key) => key.includes("json"));
+      const produces = this.version === 2 ? this.produces(operation) : [];
+      const mediaType =
+        jsonMedia ??
+        mediaTypes[0] ??
+        produces.find((key) => key.includes("json")) ??
+        produces[0] ??
+        "";
       const media =
         mediaType && content ? (isObject(content[mediaType]) ? content[mediaType] : {}) : {};
 
-      let value: unknown;
-      if (mediaType && content) {
-        if (media.examples && isObject(media.examples)) {
-          const first = Object.values(media.examples).find(
-            (item) => isObject(item) && "value" in item
-          );
-          if (isObject(first)) value = first.value;
+      let schema: JsonObject = {};
+      if (this.version === 3) {
+        if (media.schema !== undefined) schema = this.schemaRefOrInline(media.schema);
+      } else if (node.schema !== undefined) {
+        schema = this.schemaRefOrInline(node.schema);
+      }
+
+      const examples: ApiResponseExample[] = [];
+      if (this.version === 3 && content) {
+        if (mediaType !== "") {
+          this.collectMediaExamples(media, mediaType, status, description, success, examples);
         }
-        if (value === undefined && media.example !== undefined) value = media.example;
-        if (value === undefined) value = this.exampleFor(media.schema, new Set());
       } else if (this.version === 2) {
-        if (node.examples && isObject(node.examples)) {
-          const first = Object.values(node.examples).find(
-            (item) => isObject(item) && "value" in item
-          );
-          if (isObject(first)) value = first.value;
-        }
-        if (value === undefined) {
-          const produces = this.produces(operation);
-          const jsonType = produces.find((item) => item.includes("json")) ?? produces[0] ?? "";
-          if (jsonType.includes("json")) value = this.exampleFor(node.schema, new Set());
-        }
+        this.collectSwaggerExamples(node, operation, status, description, success, examples);
       }
 
       // A response with only a description (no declared body) is still useful
       // as a status/description row; an empty body is shown as no example.
-      const body =
-        value === undefined || value === null
-          ? ""
-          : mediaType.includes("json") || (this.version === 2 && typeof value !== "string")
-            ? this.stringify(value, true)
-            : String(value);
+      if (examples.length === 0) {
+        examples.push({
+          name: "",
+          status,
+          description,
+          success,
+          body: "",
+          contentType: mediaType,
+        });
+      }
+
       out.push({
         status,
-        name: "",
+        name,
         description,
         contentType: mediaType,
-        schema: media.schema ? (this.deref(media.schema) ?? {}) : {},
-        headers: [],
-        examples: [
-          {
-            name: "",
-            status,
-            description,
-            success,
-            body,
-            contentType: mediaType,
-          },
-        ],
+        schema,
+        headers: this.responseHeaders(node),
+        examples,
       });
     }
     return out;
+  }
+
+  /**
+   * Keep a named model `$ref` intact so the response can link to a workspace
+   * model; otherwise inline the resolved schema.
+   */
+  private schemaRefOrInline(node: unknown): JsonObject {
+    if (
+      isObject(node) &&
+      typeof node.$ref === "string" &&
+      node.$ref.startsWith("#/") &&
+      refName(node.$ref) !== ""
+    ) {
+      return { $ref: node.$ref };
+    }
+    return this.deref(node) ?? {};
+  }
+
+  /** Collect all named examples from an OpenAPI 3 media-type object. */
+  private collectMediaExamples(
+    media: JsonObject,
+    mediaType: string,
+    status: string,
+    description: string,
+    success: boolean,
+    out: ApiResponseExample[]
+  ): void {
+    const isJson = mediaType.includes("json");
+    if (isObject(media.examples)) {
+      for (const [key, raw] of Object.entries(media.examples)) {
+        const entry = this.deref(raw);
+        if (!entry) continue;
+        const exampleDescription = asString(entry.description) ?? "";
+        const value = entry.value !== undefined ? entry.value : entry.externalValue;
+        out.push({
+          name: asString(entry.summary) ?? key,
+          status,
+          description: exampleDescription || description,
+          success,
+          body: this.exampleBody(value, isJson),
+          contentType: mediaType,
+        });
+      }
+    }
+    if (media.example !== undefined) {
+      out.push({
+        name: "",
+        status,
+        description,
+        success,
+        body: this.exampleBody(media.example, isJson),
+        contentType: mediaType,
+      });
+    }
+    if (out.length === 0 && media.schema !== undefined) {
+      const schema = this.deref(media.schema);
+      if (schema && schema.example !== undefined) {
+        out.push({
+          name: "",
+          status,
+          description,
+          success,
+          body: this.exampleBody(schema.example, isJson),
+          contentType: mediaType,
+        });
+      } else {
+        const value = this.exampleFor(media.schema, new Set());
+        out.push({
+          name: "",
+          status,
+          description,
+          success,
+          body: this.exampleBody(value, isJson),
+          contentType: mediaType,
+        });
+      }
+    }
+  }
+
+  /** Collect examples from a Swagger 2 response object. */
+  private collectSwaggerExamples(
+    node: JsonObject,
+    operation: JsonObject,
+    status: string,
+    description: string,
+    success: boolean,
+    out: ApiResponseExample[]
+  ): void {
+    const produces = this.produces(operation);
+    const mediaType = produces.find((item) => item.includes("json")) ?? produces[0] ?? "";
+    if (isObject(node.examples)) {
+      for (const [key, value] of Object.entries(node.examples)) {
+        // Swagger 2 keys `examples` by MIME type; a non-MIME key is a name.
+        const isMediaKey = key.includes("/");
+        const contentType = isMediaKey ? key : mediaType;
+        const isJson = contentType.includes("json");
+        out.push({
+          name: isMediaKey ? "" : key,
+          status,
+          description,
+          success,
+          body: this.exampleBody(value, isJson),
+          contentType,
+        });
+      }
+    } else if (node.schema !== undefined) {
+      const isJson = mediaType.includes("json");
+      const schema = this.deref(node.schema);
+      const value =
+        schema && schema.example !== undefined
+          ? schema.example
+          : this.exampleFor(node.schema, new Set());
+      out.push({
+        name: "",
+        status,
+        description,
+        success,
+        body: this.exampleBody(value, isJson),
+        contentType: mediaType,
+      });
+    }
+  }
+
+  /** Render an example value as text, pretty-printing JSON where applicable. */
+  private exampleBody(value: unknown, isJson: boolean): string {
+    if (value === undefined || value === null) return "";
+    if (typeof value === "string") return isJson ? formatExampleBody(value) : value;
+    if (typeof value === "number" || typeof value === "boolean") return String(value);
+    const text = this.stringify(value, true);
+    return isJson ? formatExampleBody(text) : text;
+  }
+
+  /** Response headers declared on one status, as editable key/value rows. */
+  private responseHeaders(node: JsonObject): KeyValue[] {
+    if (!isObject(node.headers)) return [];
+    return Object.entries(node.headers).map(([key, raw]) => {
+      const header = this.deref(raw) ?? {};
+      const hint = header.example ?? header.default;
+      return {
+        key,
+        value: hint === undefined ? "" : this.stringify(hint),
+        enabled: true,
+      };
+    });
   }
 
   /** The `produces` list of a Swagger 2.0 operation, falling back to the root's. */
