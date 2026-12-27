@@ -25,12 +25,12 @@ notice to `THIRD_PARTY_NOTICES.md`.
 | Path | Responsibility |
 | --- | --- |
 | `src/pages/keyboard-view/index.tsx` | Page shell inside `AppShell`; wires the eight child components to the hook |
-| `src/hooks/use-keyboard-view.ts` | State orchestration: snapshot, range, selection, settings, clear, refresh, 3 s polling and toasts |
+| `src/hooks/use-keyboard-view.ts` | State orchestration: snapshot, range, selection, settings, clear, refresh, 3 s snapshot polling (page-active and visibility aware), 90 ms pressed-key polling, release-triggered refresh and toasts |
 | `src/lib/keyboard-view/error-key.ts` | Maps a rejected command's `code` to `keyboardView.errors.*` |
 | `src/lib/keyboard-view/format.ts` | `formatThousands`, `formatCompactCount`, `formatMouseMeters` (pixels to metres at 96 DPI) |
-| `src/commands/services/keyboard-view/` | Typed wrappers over the five `keyboard_view_*` commands and their DTOs |
-| `src/components/keyboard-view/keycap-specs.ts` | 104 / 87 / 60 keycap tables, `findKeycapForVk`, `canonicalEntryForVk`, `buildTopKeyRanking` |
-| `src/components/keyboard-view/keyboard-heatmap.tsx` | Keycap heatmap, heat tiers, layout and palette switches, lock lamps, selection |
+| `src/commands/services/keyboard-view/` | Typed wrappers over the six `keyboard_view_*` commands and their DTOs |
+| `src/components/keyboard-view/keycap-specs.ts` | 104 / 87 / 60 cluster tables (main, navigation, numpad), `ALL_KEYCAP_SPECS`, `findKeycapForVk`, `canonicalEntryForVk`, `buildTopKeyRanking` |
+| `src/components/keyboard-view/keyboard-heatmap.tsx` | Three-cluster keycap heatmap with ResizeObserver geometry, heat tiers, shadcn-token theme palette, layout and palette switches, legend, lock LEDs/chips, live pressed state, peak/lock markers and selection |
 | `src/components/keyboard-view/top-keys.tsx` | Top 10 ranking, linked with the heatmap selection |
 | `src/components/keyboard-view/key-detail-bar.tsx` | Selected key's presses and share of the period |
 | `src/components/keyboard-view/stats-toolbar.tsx` | Range switch, refresh, clear today / clear all with confirmation |
@@ -40,13 +40,13 @@ notice to `THIRD_PARTY_NOTICES.md`.
 | `src/i18n/locales/<code>/keyboardView.json` | The `keyboardView.*` namespace for all twelve languages, key-for-key identical |
 | `src/i18n/locales/<code>/sidebar-nav.json` | `groupKeyboardView` and `routes.keyboardView` for all twelve languages |
 | `src-tauri/keyboard-view-core/src/lib.rs` | Module exports, `KeyboardViewState`, `start_background`, `shutdown` |
-| `src-tauri/keyboard-view-core/src/commands.rs` | The five `#[tauri::command]` thin forwarders |
+| `src-tauri/keyboard-view-core/src/commands.rs` | The six `#[tauri::command]` thin forwarders |
 | `src-tauri/keyboard-view-core/src/error.rs` | `KeyboardViewError { code, message, detail? }` and its kebab-case codes |
 | `src-tauri/keyboard-view-core/src/paths.rs` | `CONFIG_DIR`, `ensure_dir`, `stats_path`, `settings_path` |
 | `src-tauri/keyboard-view-core/src/models.rs` | DTOs, `StatsRange`, `KeyboardLayout`, `HeatmapPalette`, `RawDelta`, `StatsQuery` |
-| `src-tauri/keyboard-view-core/src/repeat_filter.rs` | `[AtomicU64; 8]` press bitmap for 512 slots |
+| `src-tauri/keyboard-view-core/src/repeat_filter.rs` | `[AtomicU64; 8]` press bitmap for 512 slots and `pressed_slots()` |
 | `src-tauri/keyboard-view-core/src/vk.rs` | `normalize_stats_vk` (numpad Enter to `0x10D`) and the reserved VK table |
-| `src-tauri/keyboard-view-core/src/hook.rs` | Lock-free counters, `drain_pending`, pure `apply_key_event` / `apply_mouse_event` |
+| `src-tauri/keyboard-view-core/src/hook.rs` | Lock-free counters, consistent `drain_pending`, `pressed_vks`, pure `apply_key_event` / `apply_mouse_event` |
 | `src-tauri/keyboard-view-core/src/hook_windows.rs` | `WH_KEYBOARD_LL` / `WH_MOUSE_LL` thread (`cfg(windows)`) |
 | `src-tauri/keyboard-view-core/src/store.rs` | Atomic JSON write (`<file>.tmp` → `sync_all` → rename) and corrupt-file backup |
 | `src-tauri/keyboard-view-core/src/stats.rs` | `StatsEngine`: loading, cross-day rollover, flusher, period aggregation, trend |
@@ -102,7 +102,9 @@ fresh layout and an existing custom `sidebar.json`.
 All dates are local calendar dates. `trend` is always calendar-filled from
 oldest to newest; missing days are zero, never skipped. `clicks` is
 `leftClicks + rightClicks`. `totalKeys` is the sum of every valid date entry in
-`stats.json`, regardless of the selected range.
+`stats.json`, regardless of the selected range. Within each drained delta
+`totalKeys` equals the sum of `keyMap` entries, so the totals and the heatmap
+always agree.
 
 | Range | `period` | `trend` |
 | --- | --- | --- |
@@ -139,14 +141,29 @@ and the elapsed days of the year for `year`, so future months do not dilute it.
   single step over 2000 px.
 - **Lifecycle** — the hook runs for as long as the app runs once enabled, so
   leaving the statistics page keeps counting. Turning the switch off stops and
-  uninstalls the hook immediately; turning it back on re-installs it and resets
-  the press bitmap.
+  uninstalls the hook immediately and clears the press bitmap; turning it back
+  on re-installs the hook and resets the bitmap again.
+- **Pressed keys** — while the hook is running, `keyboard_view_pressed_keys`
+  returns the statistics VKs of the keys physically held down, ascending. It
+  returns an empty list while the hook is stopped. The same press bitmap that
+  filters auto-repeat answers the query, so Shift+W and other multi-key combos
+  report every held key.
+- **Counter consistency** — `drain_pending` derives `total_keys` from the sum of
+  the per-key slots it drains instead of a separate atomic counter, so a key-down
+  landing mid-drain can never desynchronize `keyMap` from `totalKeys`; every
+  delta satisfies `sum(keyMap) == totalKeys`.
 - **Flushing** — a background thread drains the atomic counters every 2 seconds;
   `keyboard_view_snapshot`, `clear_today` and `clear_all` drain before they act,
   and app exit stops the hook and flushes once more.
-- **Polling** — the page polls `keyboard_view_snapshot` every 3 seconds only
-  while collection is enabled and the page is visible; silent poll failures
-  keep the last good snapshot. There are no Tauri events for this page.
+- **Polling** — while collection is enabled and the page is active and visible,
+  the page polls `keyboard_view_snapshot` every 3 seconds. `visibilitychange`,
+  window `focus`, and a cached page becoming active again trigger an immediate
+  silent refresh; polling pauses while the page is hidden or inactive, and
+  silent failures keep the last good snapshot. A separate 90 ms poll reads
+  `keyboard_view_pressed_keys` for the live press display; the press → all
+  released transition triggers one throttled silent snapshot refresh (at most
+  once every 600 ms) so typing appears on the heatmap right away. There are no
+  Tauri events for this page.
 
 ## Data files
 
@@ -206,6 +223,7 @@ at startup). Only two files are written there:
 | `keyboard_view_clear_today` | — | `()` |
 | `keyboard_view_clear_all` | — | `()` |
 | `keyboard_view_lock_states` | — | `KeyboardLockStates` |
+| `keyboard_view_pressed_keys` | — | `Vec<u32>` / `number[]`: statistics VKs currently held down, ascending (empty while paused) |
 
 DTOs use camelCase on the wire:
 
@@ -237,25 +255,65 @@ Errors serialize as `{ code, message, detail? }`; the frontend branches on
 
 ## Heatmap
 
-- **Layouts** — 104 full size, 87 TKL (no numeric keypad) and 60 compact (no
-  function row, navigation cluster or numeric keypad). The choice is saved to
-  `settings.json` as `keyboardLayout` and survives a restart.
-- **Heat tiers** — each keycap sums the counts of its mapped VKs. With the
-  current key map's maximum as the scale, a key with count 0 uses the base
-  colour for its role (alpha or modifier); non-zero keys map to four tiers by
-  `(count / max) ^ 0.48` with thresholds 0.3, 0.58 and 0.84. The keycap shows
-  its count inline in compact form (`1.2k`, `1.2M`) when it is non-zero.
-- **Palettes** — `theme` follows the app's light and dark tokens; `nebula` is a
-  purple and cyan neon ramp; `thermal` runs green, amber, orange to red. Each
-  palette has an explicit light and dark table so every tier stays readable in
-  both themes. The choice is saved as `heatmapPalette`.
-- **Interaction** — clicking a keycap selects its canonical VK; clicking the
-  same keycap again, clicking empty space in the heatmap, or clicking a Top 10
-  row again clears the selection. The selected keycap is outlined and the key
-  detail bar shows its presses and share of the period. Keycaps are buttons
-  with `aria-label` / `title` text that names the key and its count.
+- **Layouts** — three clusters sit side by side with a gap between them:
+  - **Main block (15u)** — optional function row (Esc + gap + F1–F4 + gap +
+    F5–F8 + gap + F9–F12, with the three gaps proportioned so the row is exactly
+    15u wide) above five alphanumeric rows.
+  - **Navigation cluster (3u)** — `Prt / Scr / Pau` at function-row height,
+    a section gap, `Ins / Home / PgUp`, `Del / End / PgDn`, one blank key-height
+    row, `[blank, ↑, blank]` and `[←, ↓, →]`.
+  - **Numpad cluster (4u)** — a lock LED strip at function-row height
+    (`Num / Caps / Scroll` LEDs), a section gap, `Num / * -`, the 3-column digit
+    block with a 2u `0`, and the two 2-row-tall keys `+` and `Ent` on the right.
+  - **104** renders main + navigation + numpad; **87 TKL** renders main +
+    navigation; **60 compact** renders only the five main rows with no function
+    row. The choice is saved to `settings.json` as `keyboardLayout` and survives
+    a restart.
+- **Geometry** — a `ResizeObserver` measures the keyboard stage width and solves
+  the unit size, gap, key height and function-row height from the reference
+  formula (104: 22u / 19 gaps / 2 cluster gaps; 87: 18 / 16 / 1; 60: 15 / 14 / 0;
+  unit clamped to 22..max unit), with shorter function-row keycaps. A container
+  narrower than the minimum keyboard width scrolls horizontally instead of
+  clipping or overflowing the card.
+- **Heat tiers** — each keycap sums the counts of its mapped VKs. The scale is
+  the maximum count across every keycap spec in all layouts (`ALL_KEYCAP_SPECS`);
+  a key with count 0 uses the base colour for its role (alpha or modifier), and
+  non-zero keys map to four tiers by `(count / max) ^ 0.48` with thresholds
+  0.3, 0.58 and 0.84. Keycaps render as 3D caps with a darker skirt, face
+  gradient/highlight, fine border and bottom shadow; the top tier can add a soft
+  glow. A non-function-row keycap with count > 0 shows its count inline in
+  compact form (`1.2k`, `1.2M`) when it is wide enough; function-row keys never
+  show inline counts. Homing bumps on F, J and Numpad 5 show while no inline
+  count is displayed.
+- **Peak and lock markers** — the period's peak key (scaled over all specs) gets
+  an amber border and a gold dot in its top-right corner; Caps Lock, Num Lock
+  and Scroll Lock keycaps get a green dot in the top-left corner while the lock
+  is active.
+- **Palettes** — `theme` derives its tiers live from the app's shadcn theme CSS
+  variables (`--primary`, `--primary-foreground`, `--card`, `--background`,
+  `--foreground`, `--muted`, `--muted-foreground`, `--border`, `--accent`) via
+  `var(--...)` / `color-mix(in oklch, var(--primary) …%, var(--card))`, so
+  switching the theme preset or light/dark mode repaints the keyboard
+  immediately without a hard-coded hex table. `nebula` (purple/pink neon) and
+  `thermal` (green, amber, orange, red) keep explicit light and dark colour
+  tables and re-render as soon as the `dark` class changes (MutationObserver).
+  The choice is saved as `heatmapPalette`. The palette buttons in the title row
+  carry a colour dot.
+- **Interaction and pressed state** — clicking a keycap selects its canonical
+  VK; clicking the same keycap again, clicking empty space in the heatmap, or
+  clicking a Top 10 row again clears the selection. The selected keycap keeps a
+  highlighted outline and `aria-pressed`, and the key detail bar shows its
+  presses and share of the period. Keycaps are buttons with `aria-label` /
+  `title` text that names the key and its count. While the page is visible and
+  collection is enabled, a keycap whose `vks` intersect the live pressed set
+  sinks and gets an emphasis border/glow marked with `data-pressed` (separate
+  from the selection `aria-pressed`); it recovers when the key is released, and
+  simultaneous keys and combos such as Shift+W light up correctly.
 - **Lock lamps** — Caps, Num and Scroll lock states come from the snapshot's
-  `lockStates` (refreshed with every snapshot) and light up when active.
+  `lockStates` (refreshed with every snapshot). In the 104 layout the three LEDs
+  sit in the lock strip at the top of the numpad instead of the header; 87 and
+  60 keep the three header chips. The legend (`Less` → four swatches → `More`)
+  sits below the keyboard.
 
 ## Clearing and persistence
 
@@ -292,8 +350,10 @@ pnpm exec prettier --check src/pages/keyboard-view src/components/keyboard-view 
 ```
 
 - **Rust unit tests** cover the repeat filter (first press, filtered and counted
-  auto-repeat, key-up, out-of-range slots, reset), VK normalization and the
-  reserved range table, store round-trip / no `.tmp` / corrupt backup, stats
+  auto-repeat, key-up, out-of-range slots, reset, `pressed_slots` ordering),
+  `pressed_vks` while stopped, `stop()` clearing the press bitmap,
+  `drain_pending` total/count consistency across drains, VK normalization and
+  the reserved range table, store round-trip / no `.tmp` / corrupt backup, stats
   merge, cross-day rollover, all four periods and their trend shapes, clear
   today / clear all, settings defaults, round-trip, corrupt and unknown values
   and the pure hook event logic. The one test that installs real Win32 hooks is
@@ -303,10 +363,15 @@ pnpm exec prettier --check src/pages/keyboard-view src/components/keyboard-view 
   structure).
 - **Manual checklist** — sidebar entry under Other for a fresh and an existing
   `sidebar.json`; first open shows the paused banner; enabling collection makes
-  keys, clicks, scrolls and travel grow within a few seconds; the repeat switch
-  behaves as described; range switching updates every block; layout and palette
-  switch and persist; keycap and Top 10 selection stay linked; lock lamps match
-  the system; clear today / clear all require confirmation; restart keeps
+  keys, clicks, scrolls and travel grow within a few seconds and a key release
+  refreshes the heatmap immediately; held keys, Shift+W combos and the page
+  returning from hidden/focus loss show the pressed state and refresh at once;
+  the repeat switch behaves as described; range switching updates every block;
+  layout and palette switch and persist, and switching the app's theme preset
+  or light/dark mode repaints the `theme` palette; the legend sits below the
+  keyboard and the 104 lock strip replaces the header lamps; keycap and Top 10
+  selection stay linked; lock lamps match the system; clear today / clear all
+  require confirmation; restart keeps
   statistics and settings; `config::dir()/keyboard-view/` holds only
   `stats.json` and `settings.json`; space preview and statistics work together;
   turning collection off stops counting; a corrupt `stats.json` is backed up
@@ -319,7 +384,8 @@ pnpm exec prettier --check src/pages/keyboard-view src/components/keyboard-view 
 | The enable switch is greyed out | The platform is not Windows; the unsupported banner explains it |
 | Turning collection on shows `hookFailed` | `SetWindowsHookExW` failed in this session; the settings stay disabled |
 | The not-running banner appears | Settings say enabled but the hook thread is gone; refresh or toggle the switch |
-| Counts do not grow while typing | Collection is off, or the page is hidden (polling pauses while not visible) |
+| Counts do not grow while typing | Collection is off, the hook is not running, or the page is hidden/inactive (polling pauses while not visible) |
+| Pressed keycaps do not light up | Collection is off, the hook is not running, or the page is hidden; check the hook status in the policy bar |
 | Settings reset to defaults | `settings.json` was unreadable; look for `settings.json.bak-*` |
 | History is empty after startup | `stats.json` was missing or corrupt; look for `stats.json.bak-*` |
 | A keycap count looks lower than expected | Several VKs map to one keycap and are summed; only physical presses count unless repeats are enabled |

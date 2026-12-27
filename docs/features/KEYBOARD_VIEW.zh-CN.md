@@ -13,12 +13,12 @@
 | 路径 | 职责 |
 | --- | --- |
 | `src/pages/keyboard-view/index.tsx` | `AppShell` 内的页面壳；把八个子组件接到 hook 上 |
-| `src/hooks/use-keyboard-view.ts` | 状态编排：快照、周期、选中键、设置、清空、刷新、3 秒轮询与 toast |
+| `src/hooks/use-keyboard-view.ts` | 状态编排：快照、周期、选中键、设置、清空、刷新、3 秒快照轮询（感知页面激活与可见性）、90 ms 按下态轮询、松手触发刷新与 toast |
 | `src/lib/keyboard-view/error-key.ts` | 把命令错误的 `code` 映射为 `keyboardView.errors.*` |
 | `src/lib/keyboard-view/format.ts` | `formatThousands`、`formatCompactCount`、`formatMouseMeters`（按 96 DPI 把像素折算为米） |
-| `src/commands/services/keyboard-view/` | 5 条 `keyboard_view_*` 命令及其 DTO 的类型化封装 |
-| `src/components/keyboard-view/keycap-specs.ts` | 104 / 87 / 60 键帽表，`findKeycapForVk`、`canonicalEntryForVk`、`buildTopKeyRanking` |
-| `src/components/keyboard-view/keyboard-heatmap.tsx` | 键帽热力图、热力分级、布局与配色切换、锁定灯牌、选中态 |
+| `src/commands/services/keyboard-view/` | 6 条 `keyboard_view_*` 命令及其 DTO 的类型化封装 |
+| `src/components/keyboard-view/keycap-specs.ts` | 104 / 87 / 60 三键区（主键区、导航区、小键盘区）布局表，`ALL_KEYCAP_SPECS`、`findKeycapForVk`、`canonicalEntryForVk`、`buildTopKeyRanking` |
+| `src/components/keyboard-view/keyboard-heatmap.tsx` | 三键区键帽热力图：ResizeObserver 几何、热力分级、跟随 shadcn 主题变量的 theme 配色、布局与配色切换、图例、锁定灯牌、实时按下态、峰值/锁定标记与选中态 |
 | `src/components/keyboard-view/top-keys.tsx` | Top 10 排行，与热力图选中联动 |
 | `src/components/keyboard-view/key-detail-bar.tsx` | 选中键在周期内的次数与占比 |
 | `src/components/keyboard-view/stats-toolbar.tsx` | 周期切换、刷新、带确认的清空今日 / 清空全部 |
@@ -28,13 +28,13 @@
 | `src/i18n/locales/<code>/keyboardView.json` | 12 种语言的 `keyboardView.*` 命名空间，逐键一致 |
 | `src/i18n/locales/<code>/sidebar-nav.json` | 12 种语言的 `groupKeyboardView` 与 `routes.keyboardView` |
 | `src-tauri/keyboard-view-core/src/lib.rs` | 模块导出、`KeyboardViewState`、`start_background`、`shutdown` |
-| `src-tauri/keyboard-view-core/src/commands.rs` | 5 条 `#[tauri::command]` 薄转发 |
+| `src-tauri/keyboard-view-core/src/commands.rs` | 6 条 `#[tauri::command]` 薄转发 |
 | `src-tauri/keyboard-view-core/src/error.rs` | `KeyboardViewError { code, message, detail? }` 与 kebab-case 错误码 |
 | `src-tauri/keyboard-view-core/src/paths.rs` | `CONFIG_DIR`、`ensure_dir`、`stats_path`、`settings_path` |
 | `src-tauri/keyboard-view-core/src/models.rs` | DTO、`StatsRange`、`KeyboardLayout`、`HeatmapPalette`、`RawDelta`、`StatsQuery` |
-| `src-tauri/keyboard-view-core/src/repeat_filter.rs` | 覆盖 512 个槽位的 `[AtomicU64; 8]` 按下位图 |
+| `src-tauri/keyboard-view-core/src/repeat_filter.rs` | 覆盖 512 个槽位的 `[AtomicU64; 8]` 按下位图与 `pressed_slots()` |
 | `src-tauri/keyboard-view-core/src/vk.rs` | `normalize_stats_vk`（小键盘回车记为 `0x10D`）与预留 VK 表 |
-| `src-tauri/keyboard-view-core/src/hook.rs` | 无锁计数器、`drain_pending`、纯函数 `apply_key_event` / `apply_mouse_event` |
+| `src-tauri/keyboard-view-core/src/hook.rs` | 无锁计数器、保持一致的 `drain_pending`、`pressed_vks`、纯函数 `apply_key_event` / `apply_mouse_event` |
 | `src-tauri/keyboard-view-core/src/hook_windows.rs` | `WH_KEYBOARD_LL` / `WH_MOUSE_LL` 线程（`cfg(windows)`） |
 | `src-tauri/keyboard-view-core/src/store.rs` | 原子 JSON 写入（`<file>.tmp` → `sync_all` → rename）与损坏文件备份 |
 | `src-tauri/keyboard-view-core/src/stats.rs` | `StatsEngine`：加载、跨天滚动、flush 线程、周期聚合、趋势 |
@@ -68,7 +68,7 @@
 
 ## 周期语义
 
-所有日期都是本地自然日。`trend` 始终从旧到新按日历补齐，缺失日期补 0 而不跳过。`clicks` 为 `leftClicks + rightClicks`。`totalKeys` 是 `stats.json` 中所有有效日期条目的 `totalKeys` 之和，与所选周期无关。
+所有日期都是本地自然日。`trend` 始终从旧到新按日历补齐，缺失日期补 0 而不跳过。`clicks` 为 `leftClicks + rightClicks`。`totalKeys` 是 `stats.json` 中所有有效日期条目的 `totalKeys` 之和，与所选周期无关。每次 drain 出的增量中 `totalKeys` 等于 `keyMap` 各项之和，因此总数与热力图始终一致。
 
 | 周期 | `period` | `trend` |
 | --- | --- | --- |
@@ -86,9 +86,11 @@
 - **钩子的行为**——专用线程安装 `WH_KEYBOARD_LL` 与 `WH_MOUSE_LL` 并运行 `GetMessageW` 消息循环。回调只操作原子变量与按下位图：不加锁、不分配、不做 I/O，所有分支都以 `CallNextHookEx` 结束，因此只观察输入而从不拦截。注入事件与预留或未分配的 VK 会被跳过；带扩展标志的 `VK_RETURN` 归一化为 `0x10D`。
 - **长按连发**——每个 VK 槽位在按下时置位、每次抬起都清位。第一次物理按下总是计数；系统自动重复事件只在开启**统计长按连发**时计数。
 - **鼠标**——左右键按下与滚轮事件计数；移动距离为相邻两次坐标的欧氏距离，单步超过 2000 px 的跳变被忽略。
-- **生命周期**——开启后钩子随应用常驻，离开统计页仍继续累计。关闭开关会立即停止并卸载钩子；重新开启会重新安装并重置按下位图。
+- **生命周期**——开启后钩子随应用常驻，离开统计页仍继续累计。关闭开关会立即停止并卸载钩子并清空按下位图；重新开启会重新安装并再次重置按下位图。
+- **按下键查询**——钩子运行时，`keyboard_view_pressed_keys` 返回当前物理按下的统计 VK（升序）；钩子停止时返回空数组。该查询复用过滤连发所用的同一张按下位图，因此 Shift+W 等组合与多键同时按下都会报告每个按住的键。
+- **计数一致性**——`drain_pending` 的 `total_keys` 由本次 drain 到的各键位计数求和得出，不再依赖单独的原子计数器，因此中途落地的 keydown 不会让 `keyMap` 与 `totalKeys` 脱节；每个增量都满足 `sum(keyMap) == totalKeys`。
 - **刷盘**——后台线程每 2 秒取走原子计数；`keyboard_view_snapshot`、`clear_today` 与 `clear_all` 在动作前先 drain；应用退出时先停止钩子再刷盘一次。
-- **轮询**——页面只在采集已启用且页面可见时每 3 秒轮询 `keyboard_view_snapshot`；静默轮询失败会保留上一份成功快照。本页面不使用 Tauri 事件。
+- **轮询**——采集已启用且页面激活且可见时，页面每 3 秒轮询 `keyboard_view_snapshot`；`visibilitychange`、窗口 `focus` 以及被缓存的页面重新激活时会立即静默刷新，页面隐藏或非激活时暂停轮询，静默失败保留上一份成功快照。另有独立的 90 ms 轮询读取 `keyboard_view_pressed_keys` 驱动实时按下显示；在“按下 → 全部松开”过渡时触发一次节流的静默快照刷新（至少间隔 600 ms），打字后计数立即出现在热力图。本页面不使用 Tauri 事件。
 
 ## 数据文件
 
@@ -137,6 +139,7 @@
 | `keyboard_view_clear_today` | — | `()` |
 | `keyboard_view_clear_all` | — | `()` |
 | `keyboard_view_lock_states` | — | `KeyboardLockStates` |
+| `keyboard_view_pressed_keys` | — | `Vec<u32>` / `number[]`：当前物理按下的统计 VK，升序（暂停时为空） |
 
 DTO 在线上格式中使用 camelCase：
 
@@ -164,11 +167,17 @@ StatsSnapshot     = { range, today, period, trend, totalKeys, settings, collecti
 
 ## 热力图
 
-- **布局**——104 全键盘、87 TKL（无数字小键盘）与 60 紧凑（无功能排、导航区与数字小键盘）。选择保存为 `settings.json` 的 `keyboardLayout`，重启后保持。
-- **热力分级**——每个键帽把映射到的 VK 计数相加。以当前键位表的最大值为尺度，0 次的键使用其角色（字母键或修饰键）的基础色；非零键按 `(count / max) ^ 0.48` 映射到 4 个热力阶，阈值 0.3、0.58、0.84。键帽在非零时以内联紧凑形式显示次数（`1.2k`、`1.2M`）。
-- **配色**——`theme` 跟随本仓明暗主题；`nebula` 为紫青霓虹色阶；`thermal` 由绿、琥珀、橙到红。每套配色都有独立的明暗色表，两种主题下各热力阶都可读。选择保存为 `heatmapPalette`。
-- **交互**——点击键帽选中其规范 VK；再次点击同一键帽、点击热力图空白处或再次点击 Top 10 行都会清除选择。选中的键帽带描边，单键透视条显示其次数与占周期比例。键帽是可聚焦按钮，带说明键名与次数的 `aria-label` / `title`。
-- **锁定灯牌**——Caps、Num 与 Scroll 锁定状态来自快照的 `lockStates`（随每次快照刷新），开启时点亮。
+- **布局**——三大键区并排、之间留 clusterGap：
+  - **主键区（15u）**——可选功能排（Esc + 间隙 + F1–F4 + 间隙 + F5–F8 + 间隙 + F9–F12，三段间隙按比例分配使总宽恰为 15u）加 5 行字母区。
+  - **导航区（3u）**——功能排高度的 `Prt / Scr / Pau`，section 间距，`Ins / Home / PgUp`、`Del / End / PgDn`，一行空白键高，`[空白, ↑, 空白]` 与 `[←, ↓, →]`。
+  - **小键盘区（4u）**——功能排等高的锁定灯牌（`Num / Caps / Scroll` 三个 LED）、section 间距、`Num / * -`、左列 3 列数字区（含 2u 的 `0`），以及右侧竖排两枚 2 行高键 `+` 与 `Ent`。
+  - **104** 渲染主键区 + 导航区 + 小键盘区；**87 TKL** 渲染主键区 + 导航区；**60 紧凑** 仅渲染 5 行主键区、没有功能排。选择保存为 `settings.json` 的 `keyboardLayout`，重启后保持。
+- **几何**——用 `ResizeObserver` 测量键盘舞台宽度，按参考公式反解单位 px、间隙、键高与功能排高度（104：22u / 19 个间隙 / 2 个 cluster 间隙；87：18 / 16 / 1；60：15 / 14 / 0；unit 约 clamp 22..最大 unit），功能排键帽略矮。窄于最小键盘宽度时外层横向滚动，不裁切、不撑破卡片。
+- **热力分级**——每个键帽把映射到的 VK 计数相加。尺度取全部键位规格 `ALL_KEYCAP_SPECS`（覆盖所有布局）的最大值；0 次的键使用其角色（字母键或修饰键）的基础色，非零键按 `(count / max) ^ 0.48` 映射到 4 个热力阶，阈值 0.3、0.58、0.84。键帽渲染为带底裙的 3D 键帽（更深底裙色、顶面渐变/高光、细边框与底部阴影），最高阶可带柔光。非功能排且 count > 0 且足够宽时内联 `formatCompactCount`（`1.2k`、`1.2M`），功能排不显示内联计数；F、J、Numpad 5 的 homing 凸条在内联计数未显示时出现。
+- **峰值与锁定标记**——周期最高频键（以全部键位规格为尺度）带琥珀边框与右上金色圆点；Caps Lock、Num Lock、Scroll Lock 锁定键激活时键帽左上角显示绿点。
+- **配色**——`theme` 通过 `var(--...)` / `color-mix(in oklch, var(--primary) …%, var(--card))` 实时跟随本仓 shadcn 主题 CSS 变量（`--primary`、`--primary-foreground`、`--card`、`--background`、`--foreground`、`--muted`、`--muted-foreground`、`--border`、`--accent`），切换主题预设或明暗时立即重绘，不使用写死的 hex 色表。`nebula`（紫粉霓虹）与 `thermal`（绿、琥珀、橙、红）保留独立明暗色表，并在 `dark` class 变化时通过 MutationObserver 即时切换。选择保存为 `heatmapPalette`；标题行的配色按钮带色点。
+- **交互与按下态**——点击键帽选中其规范 VK；再次点击同一键帽、点击热力图空白处或再次点击 Top 10 行都会清除选择。选中的键帽保持高亮描边与 `aria-pressed`，单键透视条显示其次数与占周期比例。键帽是可聚焦按钮，带说明键名与次数的 `aria-label` / `title`。页面可见且采集已启用时，`vks` 命中实时按下集合的键帽会下沉并带强调边框/发光，以 `data-pressed` 标记（与选中态的 `aria-pressed` 区分），松手恢复，多键同时按下与 Shift+W 等组合都能正确点亮。
+- **锁定灯牌**——Caps、Num 与 Scroll 锁定状态来自快照的 `lockStates`（随每次快照刷新）。104 布局下三枚 LED 位于小键盘顶部的锁定灯牌中，不再在页头重复显示；87 与 60 保留页头三枚锁定灯牌 chips。图例（少 → 4 个色块 → 多）位于键盘下方。
 
 ## 清空与持久化
 
@@ -194,9 +203,9 @@ pnpm exec eslint src/pages/keyboard-view src/components/keyboard-view src/hooks/
 pnpm exec prettier --check src/pages/keyboard-view src/components/keyboard-view src/hooks/use-keyboard-view.ts src/lib/keyboard-view src/commands/services/keyboard-view src/i18n/locales/*/keyboardView.json
 ```
 
-- **Rust 单元测试**覆盖连发过滤（首次按下、被过滤与计入的自动重复、抬起、越界槽位、重置）、VK 归一化与预留范围表、store 往返 / 无 `.tmp` / 损坏备份、stats 合并、跨天滚动、四档周期及其趋势形状、清空今日 / 清空全部、设置默认值、往返、损坏与未知值，以及钩子事件纯逻辑。唯一安装真实 Win32 钩子的用例标为 `#[ignore]`。
+- **Rust 单元测试**覆盖连发过滤（首次按下、被过滤与计入的自动重复、抬起、越界槽位、重置、`pressed_slots` 升序）、钩子停止时 `pressed_vks` 返回空、`stop()` 清空按下位图、`drain_pending` 跨多次 drain 的总数/计数一致性、VK 归一化与预留范围表、store 往返 / 无 `.tmp` / 损坏备份、stats 合并、跨天滚动、四档周期及其趋势形状、清空今日 / 清空全部、设置默认值、往返、损坏与未知值，以及钩子事件纯逻辑。唯一安装真实 Win32 钩子的用例标为 `#[ignore]`。
 - **前端检查**——`pnpm build`、上面的定向 ESLint 与 Prettier 命令，以及 `pnpm exec vitest run src/i18n/locales.test.ts`（12 语言结构）。
-- **手工清单**——全新与已有 `sidebar.json` 下侧栏入口都在「其他」；首次打开显示暂停横幅；开启采集后敲键、点击、滚轮与移动在数秒内增长；连发开关行为符合说明；切换周期更新所有区块；布局与配色可切换并持久化；键帽与 Top 10 选中联动；锁定灯与系统一致；清空今日 / 清空全部需要确认；重启后统计与设置保持；`config::dir()/keyboard-view/` 只有 `stats.json` 与 `settings.json`；空格预览与统计可同时工作；关闭采集后停止计数；损坏的 `stats.json` 被备份，页面从空数据开始。
+- **手工清单**——全新与已有 `sidebar.json` 下侧栏入口都在「其他」；首次打开显示暂停横幅；开启采集后敲键、点击、滚轮与移动在数秒内增长，松手后热力图立即刷新；按住按键、Shift+W 组合以及从隐藏/失焦恢复时能看到按下态并立即刷新；连发开关行为符合说明；切换周期更新所有区块；布局与配色可切换并持久化，切换主题预设或明暗时 `theme` 配色即时重绘；图例在键盘下方，104 的锁定灯牌替代页头灯牌；键帽与 Top 10 选中联动；锁定灯与系统一致；清空今日 / 清空全部需要确认；重启后统计与设置保持；`config::dir()/keyboard-view/` 只有 `stats.json` 与 `settings.json`；空格预览与统计可同时工作；关闭采集后停止计数；损坏的 `stats.json` 被备份，页面从空数据开始。
 
 ## 常见问题
 
@@ -205,7 +214,8 @@ pnpm exec prettier --check src/pages/keyboard-view src/components/keyboard-view 
 | 总开关是灰的 | 平台不是 Windows；不支持横幅会说明 |
 | 开启采集时报 `hookFailed` | 当前会话中 `SetWindowsHookExW` 失败；设置保持关闭 |
 | 出现钩子未运行横幅 | 设置显示已启用但钩子线程已不在；刷新或重新开关一次 |
-| 打字时计数不增长 | 采集未开启，或页面不可见（不可见时暂停轮询） |
+| 打字时计数不增长 | 采集未开启、钩子未运行，或页面不可见/非激活（不可见时暂停轮询） |
+| 按下按键时键帽不亮 | 采集未开启、钩子未运行，或页面隐藏；查看策略条中的钩子状态 |
 | 设置恢复为默认值 | `settings.json` 不可读；查找 `settings.json.bak-*` |
 | 启动后历史为空 | `stats.json` 缺失或损坏；查找 `stats.json.bak-*` |
 | 键帽次数看起来偏少 | 多个 VK 映射到同一键帽会合并计数；未开启连发时只计物理按下 |
