@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { FileWarning } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { CodeletView, type CodeletLanguage } from "@/components/codelet-view";
 import { EmptyPane } from "@/components/api-client/empty-pane";
 import { detectContentType, formatBytes, prettyJson, prettyXml } from "@/lib/api-core/format";
 import type { HttpResponse } from "@/lib/api-core/types";
-import { escapeHtml, highlight, type BodyLanguage } from "./highlight";
 
 /**
  * Above these lengths the body is shown verbatim: pretty-printing and syntax
@@ -32,12 +32,12 @@ export function bodyClipboardText(response: HttpResponse): string {
   return response.bodyText ?? response.bodyBase64 ?? "";
 }
 
-/** Pre-rendered, syntax-highlighted code; `html` is already escaped by the caller. */
-function CodeBlock({ html }: { html: string }): ReactNode {
+/** The response viewer's editor: CodeMirror with the app's editor theme and font. */
+function ResponseCode({ text, language }: { text: string; language: CodeletLanguage }): ReactNode {
   return (
-    <pre className="font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
-      <code dangerouslySetInnerHTML={{ __html: html }} />
-    </pre>
+    <div className="h-full min-h-0">
+      <CodeletView value={text} language={language} ariaLabel="Response" />
+    </div>
   );
 }
 
@@ -72,19 +72,21 @@ export function BodyView({ response }: { response: HttpResponse }): ReactNode {
 
   const contentType = response.contentType || detectContentType(response.headers) || "";
   const kind = bodyKind(contentType, text);
-  const language: BodyLanguage | null = kind === "text" ? null : kind;
+  const language: CodeletLanguage = kind === "text" ? "plain" : kind;
 
   let display = text;
-  if (language && text.length <= MAX_FORMAT_LENGTH) {
-    display = language === "json" ? prettyJson(text) : prettyXml(text);
+  if (kind !== "text" && text.length <= MAX_FORMAT_LENGTH) {
+    display = kind === "json" ? prettyJson(text) : prettyXml(text);
   }
 
-  const html =
-    language && display.length <= MAX_HIGHLIGHT_LENGTH
-      ? highlight(display, language)
-      : escapeHtml(display);
-
-  return <CodeBlock html={html} />;
+  // Past the cap neither coding nor syntax highlighting would add anything
+  // useful, so show the verbatim text in plain mode.
+  return (
+    <ResponseCode
+      text={display}
+      language={display.length <= MAX_HIGHLIGHT_LENGTH ? language : "plain"}
+    />
+  );
 }
 
 /** The Raw tab: the response body exactly as received, unformatted and uncoloured. */
@@ -95,5 +97,5 @@ export function RawView({ response }: { response: HttpResponse }): ReactNode {
   if (response.bodyText === "") {
     return <p className="text-muted-foreground px-1 py-2 text-[11px]">{t("body.empty")}</p>;
   }
-  return <CodeBlock html={escapeHtml(response.bodyText)} />;
+  return <ResponseCode text={response.bodyText} language="plain" />;
 }

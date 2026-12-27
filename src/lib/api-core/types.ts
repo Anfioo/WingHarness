@@ -69,6 +69,57 @@ export interface Auth {
   apiKeyValue: string;
 }
 
+/** One named response example attached to a status-code response definition. */
+export interface ApiResponseExample {
+  /** Name of this example; empty when unnamed. */
+  name: string;
+  /** HTTP status code, or `"default"` when the spec uses the default response. */
+  status: string;
+  /** Short description from the spec (OpenAPI `description`). */
+  description: string;
+  /** True for 2xx statuses. */
+  success: boolean;
+  /** The example body as text, pretty-printed when it is JSON. */
+  body: string;
+  /** Content type of the example body, when the spec declares one. */
+  contentType: string;
+}
+
+/** A structured response definition for one HTTP status code. */
+export interface ApiResponse {
+  /** HTTP status code, or `"default"` when the spec uses the default response. */
+  status: string;
+  /** Short name for this response. */
+  name: string;
+  /** Description from the spec or entered by the user. */
+  description: string;
+  /** MIME type of the response body. */
+  contentType: string;
+  /** Inline JSON Schema or `{ "$ref": "<modelName>" }`. */
+  schema: Record<string, unknown>;
+  /** Response headers declared for this status. */
+  headers: KeyValue[];
+  /** Multiple named examples for this status. */
+  examples: ApiResponseExample[];
+}
+
+/** Configuration of the local loopback Mock server. */
+export interface MockConfig {
+  enabled: boolean;
+  /** `0` lets the OS allocate a free port. */
+  port: number;
+  /** Optional path prefix the Mock server listens under. */
+  basePath: string;
+}
+
+/** Current state of the local loopback Mock server. */
+export interface MockStatus {
+  running: boolean;
+  port: number;
+  url: string;
+  error: string | null;
+}
+
 /** A saved request. `method`, `url`, `params` and `headers` may contain `{{var}}` templates. */
 export interface RequestDef {
   id: string;
@@ -92,6 +143,8 @@ export interface RequestDef {
   timeoutMs: number | null;
   /** `null` follows the engine default (true). */
   followRedirects: boolean | null;
+  /** Structured response definitions keyed by status code; optional. */
+  responses?: ApiResponse[];
 }
 
 /** A collection or a nested folder. Top-level collections are plain nodes. */
@@ -121,6 +174,14 @@ export interface WorkspaceMeta {
   updatedAt: string;
 }
 
+/** One named data model (schema) imported from an OpenAPI / Swagger document. */
+export interface ApiSchema {
+  /** Schema name from `components.schemas` / `definitions`. */
+  name: string;
+  /** The schema's JSON Schema / OpenAPI object, with local `$ref` resolved. */
+  schema: Record<string, unknown>;
+}
+
 /** A full workspace document persisted as one JSON file. */
 export interface WorkspaceTree {
   id: string;
@@ -129,6 +190,8 @@ export interface WorkspaceTree {
   revision: number;
   collections: CollectionNode[];
   environments: Environment[];
+  /** Data models imported from a spec; optional for older workspaces. */
+  schemas?: ApiSchema[];
   /** RFC 3339 timestamp. */
   updatedAt: string;
 }
@@ -175,6 +238,8 @@ export interface ImportResult {
   warnings: string[];
   /** Base URL inferred from the spec's `servers` / `host`, or `""` when absent. */
   baseUrl: string;
+  /** Data models imported from the spec's `components.schemas` / `definitions`. */
+  schemas?: ApiSchema[];
 }
 
 /** User options applied when importing. */

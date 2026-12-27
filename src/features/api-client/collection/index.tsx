@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronRight,
   Code2,
+  Braces,
   Download,
   FilePlus2,
   Folder,
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
 import { AllFormatImportDialog } from "@/features/api-client/import/all-format-dialog";
+import { SchemaPane } from "@/features/api-client/schemas/schema-pane";
 import { findRequestInTree, useApiClient } from "@/features/api-client/store";
 import { buildCurlCommandFromRequest } from "@/lib/api-core/kivo/adapter";
 import { createEmptyRequest } from "@/lib/api-core/request-model";
@@ -69,11 +71,13 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.collection" });
   const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
   const { t: tTransfer } = useTranslation("translation", { keyPrefix: "apiClient.transfer" });
+  const { t: tSchemas } = useTranslation("translation", { keyPrefix: "apiClient.schemas" });
 
   const tree = useApiClient((state) => state.tree);
   const selectedRequestId = useApiClient((state) => state.selectedRequestId);
   const draft = useApiClient((state) => state.draft);
   const selectRequest = useApiClient((state) => state.selectRequest);
+  const selectSchemaTab = useApiClient((state) => state.selectSchemaTab);
   const addRequest = useApiClient((state) => state.addRequest);
   const addFolder = useApiClient((state) => state.addFolder);
   const renameNode = useApiClient((state) => state.renameNode);
@@ -85,6 +89,7 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importTargetId, setImportTargetId] = useState<string | undefined>(undefined);
+  const [sidebarView, setSidebarView] = useState<"collections" | "schemas">("collections");
 
   const collections = tree?.collections ?? null;
   const topLevelIds = useMemo(() => (collections ?? []).map((node) => node.id), [collections]);
@@ -101,13 +106,20 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
   const openCreateDialog = (parentId: string, value: string) =>
     setNameDialog({ mode: "create", parentId, value });
 
+  // Selecting a request returns the main area to the fixed Request tab, so a
+  // model tab never hides the request the user just picked.
+  const openRequest = (id: string) => {
+    selectRequest(id);
+    selectSchemaTab(null);
+  };
+
   const openCollectionDialog = () => openCreateDialog("", t("defaults.collection"));
 
   const createRequest = (parentId: string) => {
     const request = createEmptyRequest(t("defaults.request"));
     addRequest(parentId, request);
     expand(parentId);
-    selectRequest(request.id);
+    openRequest(request.id);
   };
 
   const submitName = () => {
@@ -163,7 +175,7 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
         <ContextMenuTrigger asChild>
           <div
             data-selected={selected || undefined}
-            onClick={() => (node ? meta.toggle() : selectRequest(entry.id))}
+            onClick={() => (node ? meta.toggle() : openRequest(entry.id))}
             style={{ paddingLeft: 6 + meta.depth * 12 }}
             className={cn(
               "relative flex h-7 min-w-0 cursor-default items-center gap-1.5 rounded pr-2 text-xs",
@@ -315,7 +327,7 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
         onToggle={toggle}
         onActivate={(entry) => {
           if (entry.kind === "node") toggle(entry.id);
-          else selectRequest(entry.id);
+          else openRequest(entry.id);
         }}
         selectedKey={selectedRequestId}
         renderItem={renderRow}
@@ -343,45 +355,72 @@ export function CollectionPane({ onExport, onGenerateCode }: CollectionPaneProps
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-border flex h-9 shrink-0 items-center gap-2 border-b px-3">
-        <span className="text-muted-foreground truncate text-[11px] font-semibold tracking-wide uppercase">
-          {t("title")}
-        </span>
+      <div className="border-border flex h-9 shrink-0 items-center gap-1 border-b px-2">
         <Button
+          type="button"
           variant="ghost"
-          size="icon-xs"
-          className="ml-auto"
-          onClick={openCollectionDialog}
-          disabled={tree === null}
-          aria-label={t("newCollection")}
+          size="xs"
+          aria-pressed={sidebarView === "collections"}
+          onClick={() => setSidebarView("collections")}
+          className={cn("gap-1.5 px-2 text-xs", sidebarView === "collections" && "bg-accent")}
         >
-          <Plus className="size-3.5" />
+          <FolderTree className="size-3.5" />
+          <span className="truncate">{t("title")}</span>
         </Button>
         <Button
+          type="button"
           variant="ghost"
-          size="icon-xs"
-          onClick={() => openImportDialog()}
-          disabled={tree === null}
-          aria-label={tTransfer("import.collectionOrCurl")}
+          size="xs"
+          aria-pressed={sidebarView === "schemas"}
+          onClick={() => setSidebarView("schemas")}
+          className={cn("gap-1.5 px-2 text-xs", sidebarView === "schemas" && "bg-accent")}
         >
-          <Upload className="size-3.5" />
+          <Braces className="size-3.5" />
+          <span className="truncate">{tSchemas("title")}</span>
         </Button>
+        {sidebarView === "collections" ? (
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={openCollectionDialog}
+              disabled={tree === null}
+              aria-label={t("newCollection")}
+            >
+              <Plus className="size-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => openImportDialog()}
+              disabled={tree === null}
+              aria-label={tTransfer("import.collectionOrCurl")}
+            >
+              <Upload className="size-3.5" />
+            </Button>
+          </div>
+        ) : null}
       </div>
 
-      <div className="border-border shrink-0 border-b px-3 py-2">
-        <div className="relative">
-          <Search className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("searchPlaceholder")}
-            aria-label={t("searchLabel")}
-            className="h-7 pl-8 text-xs"
-          />
-        </div>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-auto">{body}</div>
+      {sidebarView === "collections" ? (
+        <>
+          <div className="border-border shrink-0 border-b px-3 py-2">
+            <div className="relative">
+              <Search className="text-faint pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("searchPlaceholder")}
+                aria-label={t("searchLabel")}
+                className="h-7 pl-8 text-xs"
+              />
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto">{body}</div>
+        </>
+      ) : (
+        <SchemaPane embedded />
+      )}
 
       <NodeNameDialog
         open={nameDialog !== null}

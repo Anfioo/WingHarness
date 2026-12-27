@@ -101,6 +101,7 @@ fn sample_tree() -> WorkspaceTree {
         id: "ws-1".to_string(),
         name: "Sample API".to_string(),
         revision: 0,
+        schemas: Vec::new(),
         collections: vec![CollectionNode {
             id: "col-1".to_string(),
             name: "Users".to_string(),
@@ -355,6 +356,7 @@ fn apply_import_optimistic_lock_accepts_current_and_rejects_stale() {
             collections: parsed.result.collections.clone(),
             warnings: Vec::new(),
             base_url: String::new(),
+            schemas: Vec::new(),
         },
         ImportOptions::default(),
         Some(0),
@@ -476,6 +478,7 @@ fn request_fields_survive_bridge_roundtrip() {
         id: "ws-1".to_string(),
         name: "API".to_string(),
         revision: 0,
+        schemas: Vec::new(),
         collections: vec![CollectionNode {
             id: String::new(),
             name: "Root".to_string(),

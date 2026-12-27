@@ -125,6 +125,7 @@ pub fn create(name: &str) -> AppResult<WorkspaceMeta> {
         revision: 0,
         collections: Vec::new(),
         environments: vec![default_environment()],
+        schemas: Vec::new(),
         updated_at: now,
     };
     store::write_json(&workspace_file(&id)?, &tree)?;
@@ -209,6 +210,7 @@ pub fn save(id: &str, tree: &WorkspaceTree, expected_revision: Option<u64>) -> A
         revision,
         collections: tree.collections.clone(),
         environments: tree.environments.clone(),
+        schemas: tree.schemas.clone(),
         updated_at,
     };
     store::write_json(&file, &next)?;
@@ -249,6 +251,8 @@ pub fn apply_import(
     let updated_at = Utc::now();
     let mut collections = current.collections;
     collections.extend(imported);
+    let mut schemas = current.schemas;
+    schemas.extend(result.schemas);
     let mut environments = current.environments;
     let base_url = options.base_url.trim();
     if base_url.is_empty() {
@@ -262,6 +266,7 @@ pub fn apply_import(
         revision,
         collections,
         environments,
+        schemas,
         updated_at,
     };
     store::write_json(&file, &next)?;

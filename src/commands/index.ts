@@ -664,6 +664,10 @@ export {
   apiImportParse,
   apiExportBuild,
   apiExportWriteFile,
+  apiMockStart,
+  apiMockStop,
+  apiMockStatus,
+  apiMockConfigure,
 } from "./services/api-client";
 export type {
   CancelRequestPayload,
@@ -676,6 +680,10 @@ export type {
   ImportParsePayload,
   ImportParseResult,
   KivoImportTarget,
+  MockConfig,
+  MockConfigurePayload,
+  MockStartPayload,
+  MockStatus,
   ReadTextFilePayload,
   SendRequestPayload,
   WorkspaceCreatePayload,

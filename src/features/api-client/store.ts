@@ -17,8 +17,12 @@ import {
 } from "@/lib/api-core/request-model";
 import { resolveRequest } from "@/lib/api-core/resolve-request";
 import type {
+  ApiResponse,
+  ApiSchema,
   CollectionNode,
   Environment,
+  MockConfig,
+  MockStatus,
   RequestDef,
   SendRequest,
   SendState,
@@ -103,6 +107,12 @@ function cloneRequest(request: RequestDef): RequestDef {
     },
     auth: { ...request.auth },
     variables: request.variables.map((row) => ({ ...row })),
+    responses: request.responses?.map((item) => ({
+      ...item,
+      schema: { ...item.schema },
+      headers: item.headers.map((row) => ({ ...row })),
+      examples: item.examples.map((example) => ({ ...example })),
+    })),
   };
 }
 
@@ -301,6 +311,15 @@ interface ApiClientState {
   sendState: SendState;
   activeRequestId: string | null;
   sendOrigin: SendOrigin | null;
+  /** The exact payload sent for the current response; powers Curl / Code snippets. */
+  sentRequest: SendRequest | null;
+
+  /** Main-area tab state: `null` shows the fixed Request tab, a name opens a model tab. */
+  activeSchemaTab: string | null;
+  openSchemaTabs: string[];
+  /** Local Mock server status and configuration. */
+  mockStatus: MockStatus;
+  mockConfig: MockConfig;
 
   loadWorkspaces: () => Promise<void>;
   createWorkspace: (name: string) => Promise<WorkspaceMeta>;
@@ -332,6 +351,30 @@ interface ApiClientState {
   setBaseUrl: (value: string) => void;
   send: () => Promise<void>;
   cancel: () => Promise<void>;
+  /** Open a model tab in the main area; `null` returns to the fixed Request tab. */
+  selectSchemaTab: (name: string | null) => void;
+  /** Close one model tab, falling back to Request when it was active. */
+  closeSchemaTab: (name: string) => void;
+  /** Insert or replace a data model in the workspace and mark it dirty. */
+  saveSchema: (schema: ApiSchema) => void;
+  /** Remove a data model by name and close its tab when open. */
+  removeSchema: (name: string) => void;
+  /** Replace the structured response definitions of a request and mark it dirty. */
+  updateResponses: (requestId: string, responses: ApiResponse[]) => void;
+  /** Set the last-known local Mock server status. */
+  setMockStatus: (status: MockStatus) => void;
+  /** Set the local Mock server configuration. */
+  setMockConfig: (config: MockConfig) => void;
+}
+
+/** The idle Mock status; a fresh object each time so selectors re-render. */
+function idleMockStatus(): MockStatus {
+  return { running: false, port: 0, url: "", error: null };
+}
+
+/** The default Mock configuration: OS-assigned port, no path prefix. */
+function defaultMockConfig(): MockConfig {
+  return { enabled: false, port: 0, basePath: "" };
 }
 
 /**
@@ -363,6 +406,11 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
   sendState: idleSend(),
   activeRequestId: null,
   sendOrigin: null,
+  sentRequest: null,
+  activeSchemaTab: null,
+  openSchemaTabs: [],
+  mockStatus: idleMockStatus(),
+  mockConfig: defaultMockConfig(),
 
   loadWorkspaces: async () => {
     set({ listLoading: true, listError: null });
@@ -407,6 +455,9 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
         sendState: idleSend(),
         activeRequestId: null,
         sendOrigin: null,
+        sentRequest: null,
+        activeSchemaTab: null,
+        openSchemaTabs: [],
       });
     }
     await get().loadWorkspaces();
@@ -431,6 +482,9 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
         sendState: idleSend(),
         activeRequestId: null,
         sendOrigin: null,
+        sentRequest: null,
+        activeSchemaTab: null,
+        openSchemaTabs: [],
       });
     } catch (error) {
       set({ openLoading: false, openError: messageOf(error) });
@@ -453,6 +507,9 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
       sendState: idleSend(),
       activeRequestId: null,
       sendOrigin: null,
+      sentRequest: null,
+      activeSchemaTab: null,
+      openSchemaTabs: [],
     });
   },
 
@@ -675,6 +732,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
     set({
       activeRequestId: requestId,
       sendOrigin: origin,
+      sentRequest: null,
       sendState: { status: "sending", response: null, errorMessage: null, startedAt },
     });
     try {
@@ -682,6 +740,7 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
       if (get().activeRequestId !== requestId) return; // cancelled meanwhile
       set({
         activeRequestId: null,
+        sentRequest: request,
         sendState: { status: "done", response, errorMessage: null, startedAt },
       });
     } catch (error) {
@@ -705,4 +764,93 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
       }));
     }
   },
+
+  selectSchemaTab: (name) => {
+    set((state) => {
+      if (name === null) return { activeSchemaTab: null };
+      return {
+        activeSchemaTab: name,
+        openSchemaTabs: state.openSchemaTabs.includes(name)
+          ? state.openSchemaTabs
+          : [...state.openSchemaTabs, name],
+      };
+    });
+  },
+
+  closeSchemaTab: (name) => {
+    set((state) => {
+      const tabs = state.openSchemaTabs.filter((tab) => tab !== name);
+      return {
+        openSchemaTabs: tabs,
+        activeSchemaTab: state.activeSchemaTab === name ? null : state.activeSchemaTab,
+      };
+    });
+  },
+
+  saveSchema: (schema) => {
+    set((state) => {
+      if (!state.tree) return {};
+      const schemas = state.tree.schemas ?? [];
+      const exists = schemas.some((item) => item.name === schema.name);
+      return {
+        tree: {
+          ...state.tree,
+          schemas: exists
+            ? schemas.map((item) => (item.name === schema.name ? schema : item))
+            : [...schemas, schema],
+        },
+        dirty: true,
+      };
+    });
+  },
+
+  removeSchema: (name) => {
+    set((state) => {
+      if (!state.tree) return {};
+      const schemas = (state.tree.schemas ?? []).filter((item) => item.name !== name);
+      return {
+        tree: { ...state.tree, schemas },
+        dirty: true,
+        openSchemaTabs: state.openSchemaTabs.filter((tab) => tab !== name),
+        activeSchemaTab: state.activeSchemaTab === name ? null : state.activeSchemaTab,
+      };
+    });
+  },
+
+  updateResponses: (requestId, responses) => {
+    set((state) => {
+      if (!state.tree) return {};
+      const nextResponses = responses.map((item) => ({
+        ...item,
+        schema: { ...item.schema },
+        headers: item.headers.map((row) => ({ ...row })),
+        examples: item.examples.map((example) => ({ ...example })),
+      }));
+      const collections = state.tree.collections.flatMap((node) => {
+        const found = findRequest(node, requestId);
+        return found
+          ? [replaceRequest(node, requestId, { ...found, responses: nextResponses })]
+          : [node];
+      });
+      const draft =
+        state.draft && state.draft.id === requestId
+          ? { ...state.draft, responses: nextResponses }
+          : state.draft;
+      return {
+        tree: { ...state.tree, collections },
+        dirty: true,
+        draft,
+        draftVersions:
+          state.draft && state.draft.id === requestId
+            ? {
+                ...state.draftVersions,
+                [requestId]: (state.draftVersions[requestId] ?? 0) + 1,
+              }
+            : state.draftVersions,
+      };
+    });
+  },
+
+  setMockStatus: (status) => set({ mockStatus: status }),
+  setMockConfig: (config) => set({ mockConfig: config }),
 }));

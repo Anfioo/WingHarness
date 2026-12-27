@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-mock-start"
+description = "Enables the api_mock_start command without any pre-configured scope."
+commands.allow = ["api_mock_start"]
+
+[[permission]]
+identifier = "deny-api-mock-start"
+description = "Denies the api_mock_start command without any pre-configured scope."
+commands.deny = ["api_mock_start"]

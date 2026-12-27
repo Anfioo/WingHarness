@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-api-mock-status"
+description = "Enables the api_mock_status command without any pre-configured scope."
+commands.allow = ["api_mock_status"]
+
+[[permission]]
+identifier = "deny-api-mock-status"
+description = "Denies the api_mock_status command without any pre-configured scope."
+commands.deny = ["api_mock_status"]
