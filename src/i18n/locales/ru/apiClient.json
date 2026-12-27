@@ -536,12 +536,10 @@
     "closeTab": "Закрыть вкладку {{name}}",
     "list": "Модели данных",
     "add": "Новая модель",
-    "edit": "Изменить модель",
     "save": "Сохранить модель",
     "delete": "Удалить модель",
     "name": "Имя модели",
     "namePlaceholder": "например, Pet",
-    "jsonSchema": "JSON Schema",
     "generateFromJson": "Создать из JSON",
     "extractFromResponse": "Извлечь ответ как модель",
     "generateCode": "Создать код модели",
@@ -556,7 +554,6 @@
     "format": "Формат",
     "description": "Описание",
     "example": "Пример",
-    "enum": "Перечисление",
     "deleteConfirm": "Удалить модель «{{name}}»?",
     "saveSuccess": "Модель «{{name}}» сохранена.",
     "deleteSuccess": "Модель «{{name}}» удалена.",
@@ -637,7 +634,6 @@
     "startFailed": "Не удалось запустить Mock-сервер: {{message}}",
     "stopFailed": "Не удалось остановить Mock-сервер: {{message}}",
     "configureFailed": "Не удалось обновить данные Mock: {{message}}",
-    "noMatch": "Подходящий Mock-ответ не найден.",
     "portInvalid": "Порт должен быть числом от 0 до 65535."
   }
 }

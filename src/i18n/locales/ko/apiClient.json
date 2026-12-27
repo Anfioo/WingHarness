@@ -536,12 +536,10 @@
     "closeTab": "{{name}} 탭 닫기",
     "list": "데이터 모델",
     "add": "모델 추가",
-    "edit": "모델 편집",
     "save": "모델 저장",
     "delete": "모델 삭제",
     "name": "모델 이름",
     "namePlaceholder": "예: Pet",
-    "jsonSchema": "JSON Schema",
     "generateFromJson": "JSON에서 생성",
     "extractFromResponse": "응답에서 모델 추출",
     "generateCode": "모델 코드 생성",
@@ -556,7 +554,6 @@
     "format": "형식",
     "description": "설명",
     "example": "예",
-    "enum": "열거형",
     "deleteConfirm": "모델 “{{name}}”을(를) 삭제할까요?",
     "saveSuccess": "모델 “{{name}}”을(를) 저장했습니다.",
     "deleteSuccess": "모델 “{{name}}”을(를) 삭제했습니다.",
@@ -637,7 +634,6 @@
     "startFailed": "Mock 서버를 시작할 수 없습니다: {{message}}",
     "stopFailed": "Mock 서버를 중지할 수 없습니다: {{message}}",
     "configureFailed": "Mock 데이터를 업데이트할 수 없습니다: {{message}}",
-    "noMatch": "일치하는 Mock 응답이 없습니다.",
     "portInvalid": "포트는 0~65535 사이의 숫자여야 합니다."
   }
 }
