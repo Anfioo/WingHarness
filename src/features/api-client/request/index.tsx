@@ -31,16 +31,17 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CodegenDialog } from "@/features/api-client/codegen/dialog";
 import { ExportDialog } from "@/features/api-client/export/dialog";
-import { useApiClient, pickEnvironment } from "@/features/api-client/store";
+import { findRequestInTree, useApiClient, pickEnvironment } from "@/features/api-client/store";
 import { buildCurlCommandFromRequest, parseCurlRequest } from "@/lib/api-core/kivo/adapter";
 import { URL_PROBLEM_KEYS, validateMethod } from "@/lib/api-core/request-model";
 import { requestVariableNames, resolveRequest } from "@/lib/api-core/resolve-request";
 import { variablesToMap } from "@/lib/api-core/template";
-import type { KeyValue } from "@/lib/api-core/types";
+import type { ApiResponse, KeyValue } from "@/lib/api-core/types";
 import { AuthEditor } from "./auth-editor";
 import { BodyEditor } from "./body-editor";
 import { MethodSelect } from "./method-select";
 import { RequestSettings } from "./request-settings";
+import { ResponsesTab } from "./responses-tab";
 import { displayUrl, paramsFromUrl, splitUrl, urlWithParams } from "./url-params";
 
 /**
@@ -58,6 +59,7 @@ export function RequestPane() {
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.request" });
   const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
   const { t: tTransfer } = useTranslation("translation", { keyPrefix: "apiClient.transfer" });
+  const { t: tResponses } = useTranslation("translation", { keyPrefix: "apiClient.responses" });
   const { t: tRoot } = useTranslation();
 
   const draft = useApiClient((state) => state.draft);
@@ -69,6 +71,7 @@ export function RequestPane() {
   const sending = useApiClient((state) => state.sendState.status === "sending");
   const sendOrigin = useApiClient((state) => state.sendOrigin);
   const updateRequest = useApiClient((state) => state.updateRequest);
+  const updateResponses = useApiClient((state) => state.updateResponses);
   const addRequest = useApiClient((state) => state.addRequest);
   const saveWorkspace = useApiClient((state) => state.saveWorkspace);
   const send = useApiClient((state) => state.send);
@@ -153,6 +156,18 @@ export function RequestPane() {
   };
 
   const onHeadersChange = (rows: KeyValue[]) => updateRequest({ headers: rows });
+
+  // `updateResponses` only patches the tree, so also patch the draft copy to
+  // keep later `updateRequest` calls from writing a stale responses array back.
+  const onResponsesChange = (next: ApiResponse[]) => {
+    if (!draft) return;
+    updateResponses(draft.id, next);
+    updateRequest({ responses: next });
+  };
+
+  const treeRequest = draft && tree ? findRequestInTree(tree, draft.id) : null;
+  const responses = treeRequest?.responses ?? draft?.responses ?? [];
+  const models = tree?.schemas ?? [];
 
   const copyAsCurl = async () => {
     if (!draft) return;
@@ -392,6 +407,7 @@ export function RequestPane() {
                 <TabsTrigger value="body">{tCommon("labels.body")}</TabsTrigger>
                 <TabsTrigger value="auth">{tCommon("labels.auth")}</TabsTrigger>
                 <TabsTrigger value="variables">{tCommon("labels.variables")}</TabsTrigger>
+                <TabsTrigger value="responses">{tResponses("title")}</TabsTrigger>
               </TabsList>
             </div>
 
@@ -402,7 +418,11 @@ export function RequestPane() {
               <KeyValueTable rows={draft.headers} onChange={onHeadersChange} />
             </TabsContent>
             <TabsContent value="body" className="mt-2 min-h-0 flex-1 overflow-auto px-3 pb-3">
-              <BodyEditor body={draft.body} onChange={(body) => updateRequest({ body })} />
+              <BodyEditor
+                body={draft.body}
+                models={models}
+                onChange={(body) => updateRequest({ body })}
+              />
             </TabsContent>
             <TabsContent value="auth" className="mt-2 min-h-0 flex-1 overflow-auto px-3 pb-3">
               <AuthEditor auth={draft.auth} onChange={(auth) => updateRequest({ auth })} />
@@ -454,6 +474,17 @@ export function RequestPane() {
               <KeyValueTable
                 rows={draft.variables}
                 onChange={(variables) => updateRequest({ variables })}
+              />
+            </TabsContent>
+            <TabsContent
+              value="responses"
+              className="mt-2 min-h-0 flex-1 overflow-hidden px-3 pb-3"
+            >
+              <ResponsesTab
+                key={draft.id}
+                responses={responses}
+                models={models}
+                onChange={onResponsesChange}
               />
             </TabsContent>
           </Tabs>
