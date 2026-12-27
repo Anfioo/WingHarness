@@ -117,6 +117,7 @@ for the project name (2026-11-05).
 | [Zephyr](https://github.com/Juwan-Hwang/Zephyr)                       | MIT          | Mihomo GUI design                                                                                 |
 | [nest-unzip](https://github.com/LingLingDayo/nest-unzip)              | No licence   | Archive extraction behaviour: nested depth, per-directory sibling skip, rollback, progress        |
 | [Zinnia](https://github.com/BurntToasters/Zinnia)                     | MPL-2.0      | Windows classic context-menu layout, argv routing, multi-select handoff                           |
+| [Tools3000](https://github.com/yuan278501381/Tools3000)               | GPL-3.0 + Windows linking exception | Keyboard statistics page information architecture, keycap layout tables, auto-repeat filtering and hook statistics semantics; the implementation was rewritten in this repository |
 
 ## Porting checklist
 
