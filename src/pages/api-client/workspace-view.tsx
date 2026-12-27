@@ -11,6 +11,7 @@ import { ExportDialog } from "@/features/api-client/export/dialog";
 import { AllFormatImportDialog } from "@/features/api-client/import/all-format-dialog";
 import { RequestPane } from "@/features/api-client/request";
 import { ResponsePane } from "@/features/api-client/response";
+import { ModelTab } from "@/features/api-client/schemas/model-tab";
 import { findRequestInTree, useApiClient } from "@/features/api-client/store";
 import { useApiClientSaveShortcut } from "@/features/api-client/use-save-shortcut";
 import { showApiHome } from "@/lib/api-windows";
@@ -266,14 +267,7 @@ export function WorkspaceView({
           </Panel>
           <Separator className="bg-border w-px" />
           <Panel id="request" defaultSize="38" minSize="24" className="h-full overflow-hidden">
-            {activeSchemaTab === null ? (
-              <RequestPane />
-            ) : (
-              /* F2 mounts the model detail tab (SchemaTab) here. */
-              <div className="text-muted-foreground flex h-full items-center justify-center p-4 text-xs">
-                {tSchemas("tabLabel", { name: activeSchemaTab })}
-              </div>
-            )}
+            {activeSchemaTab === null ? <RequestPane /> : <ModelTab name={activeSchemaTab} />}
           </Panel>
           <Separator className="bg-border w-px" />
           <Panel

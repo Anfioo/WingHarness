@@ -832,7 +832,22 @@ export const useApiClient = create<ApiClientState>((set, get) => ({
           ? [replaceRequest(node, requestId, { ...found, responses: nextResponses })]
           : [node];
       });
-      return { tree: { ...state.tree, collections }, dirty: true };
+      const draft =
+        state.draft && state.draft.id === requestId
+          ? { ...state.draft, responses: nextResponses }
+          : state.draft;
+      return {
+        tree: { ...state.tree, collections },
+        dirty: true,
+        draft,
+        draftVersions:
+          state.draft && state.draft.id === requestId
+            ? {
+                ...state.draftVersions,
+                [requestId]: (state.draftVersions[requestId] ?? 0) + 1,
+              }
+            : state.draftVersions,
+      };
     });
   },
 

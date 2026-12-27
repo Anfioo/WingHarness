@@ -317,7 +317,8 @@
       "headers": "Headers",
       "raw": "Raw",
       "curl": "cURL",
-      "code": "Code"
+      "code": "Code",
+      "examples": "Examples"
     },
     "copy": {
       "body": "Copy body",
@@ -562,7 +563,12 @@
     "refLabel": "Reference a data model",
     "refNone": "No reference (inline schema)",
     "schemaRequired": "Enter a model name and schema first.",
-    "duplicateName": "A model with this name already exists."
+    "duplicateName": "A model with this name already exists.",
+    "fieldName": "Field name",
+    "addField": "Add field",
+    "removeField": "Remove {{name}}",
+    "invalidJson": "Enter valid JSON.",
+    "newDescription": "Give the new model a name."
   },
   "responses": {
     "title": "Responses",
@@ -594,7 +600,10 @@
     "noExamples": "This response has no examples.",
     "schemaMode": "Data structure source",
     "schemaInline": "Inline schema",
-    "schemaRef": "Reference model"
+    "schemaRef": "Reference model",
+    "addHint": "Add a response in the request editor.",
+    "notDeclared": "No response declared for status {{status}}.",
+    "schemaInvalid": "Invalid JSON schema."
   },
   "validation": {
     "title": "Validate response",

@@ -317,7 +317,8 @@
       "headers": "الترويسات",
       "raw": "خام",
       "curl": "cURL",
-      "code": "الرمز"
+      "code": "الرمز",
+      "examples": "أمثلة"
     },
     "copy": {
       "body": "نسخ الجسم",
@@ -562,7 +563,12 @@
     "refLabel": "الإشارة إلى نموذج بيانات",
     "refNone": "بدون إشارة (مخطط مضمّن)",
     "schemaRequired": "أدخل اسم النموذج والمخطط أولًا.",
-    "duplicateName": "يوجد نموذج بهذا الاسم بالفعل."
+    "duplicateName": "يوجد نموذج بهذا الاسم بالفعل.",
+    "fieldName": "اسم الحقل",
+    "addField": "إضافة حقل",
+    "removeField": "إزالة {{name}}",
+    "invalidJson": "أدخل JSON صالحًا.",
+    "newDescription": "أعطِ النموذج الجديد اسمًا."
   },
   "responses": {
     "title": "الاستجابات",
@@ -594,7 +600,10 @@
     "noExamples": "لا توجد أمثلة لهذه الاستجابة.",
     "schemaMode": "مصدر بنية البيانات",
     "schemaInline": "مخطط مضمّن",
-    "schemaRef": "الإشارة إلى نموذج"
+    "schemaRef": "الإشارة إلى نموذج",
+    "addHint": "أضف استجابة في محرر الطلب.",
+    "notDeclared": "لم يتم تعريف استجابة للحالة {{status}}.",
+    "schemaInvalid": "مخطط JSON غير صالح."
   },
   "validation": {
     "title": "التحقق من الاستجابة",
