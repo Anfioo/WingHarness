@@ -9,8 +9,32 @@ export type KeyCapSpec = {
   role: KeyRole;
   homing: boolean;
 };
-export type KeycapRow = { caps: KeyCapSpec[]; gapAfter?: "cluster" | "section" };
-export type KeycapCluster = { rows: KeycapRow[] };
+
+export type MainCluster = {
+  kind: "main";
+  /** `[Esc, F1..F12]`; null for the 60% layout, which has no function row. */
+  functionRow: KeyCapSpec[] | null;
+  rows: KeyCapSpec[][];
+};
+
+export type NavCluster = {
+  kind: "nav";
+  systemRow: KeyCapSpec[];
+  editRows: KeyCapSpec[][];
+  /** Arrow rows keep their empty corner slots so the inverted-T stays aligned. */
+  arrowUpRow: Array<KeyCapSpec | null>;
+  arrowBottomRow: Array<KeyCapSpec | null>;
+};
+
+export type NumpadCluster = {
+  kind: "numpad";
+  topRow: KeyCapSpec[];
+  leftRows: KeyCapSpec[][];
+  /** The two 2-row-tall keys on the right edge (`+` and `Ent`). */
+  rightKeys: KeyCapSpec[];
+};
+
+export type KeycapCluster = MainCluster | NavCluster | NumpadCluster;
 
 function cap(
   label: string,
@@ -23,7 +47,15 @@ function cap(
   return { label, fullName, vks, units, role, homing };
 }
 
-// Main alphanumeric block: five rows, each 15u wide including inter-key gaps.
+const ESC_CAP = cap("Esc", "Escape", [0x1b], 1, "modifier");
+const F_GROUPS: KeyCapSpec[][] = [
+  [0x70, 0x71, 0x72, 0x73].map((vk) => cap(`F${vk - 0x6f}`, `F${vk - 0x6f}`, [vk])),
+  [0x74, 0x75, 0x76, 0x77].map((vk) => cap(`F${vk - 0x6f}`, `F${vk - 0x6f}`, [vk], 1, "modifier")),
+  [0x78, 0x79, 0x7a, 0x7b].map((vk) => cap(`F${vk - 0x6f}`, `F${vk - 0x6f}`, [vk])),
+];
+const FUNCTION_ROW: KeyCapSpec[] = [ESC_CAP, ...F_GROUPS.flat()];
+
+// Main alphanumeric block: five rows, each 15u wide.
 const MAIN_ROWS: KeyCapSpec[][] = [
   [
     cap("`", "Backquote", [0xc0]),
@@ -98,125 +130,82 @@ const MAIN_ROWS: KeyCapSpec[][] = [
   ],
 ];
 
-const ESC_CAP = cap("Esc", "Escape", [0x1b], 1, "modifier");
-const F_GROUPS: KeyCapSpec[][] = [
-  [0x70, 0x71, 0x72, 0x73].map((vk) => cap(`F${vk - 0x6f}`, `F${vk - 0x6f}`, [vk])),
-  [0x74, 0x75, 0x76, 0x77].map((vk) => cap(`F${vk - 0x6f}`, `F${vk - 0x6f}`, [vk], 1, "modifier")),
-  [0x78, 0x79, 0x7a, 0x7b].map((vk) => cap(`F${vk - 0x6f}`, `F${vk - 0x6f}`, [vk])),
-];
-
-const NAV_SYS_CAPS = [
-  cap("Prt", "Print Screen", [0x2c], 1, "modifier"),
-  cap("Scr", "Scroll Lock", [0x91], 1, "modifier"),
-  cap("Pau", "Pause", [0x13], 1, "modifier"),
-];
-const NAV_EDIT_ROWS: KeyCapSpec[][] = [
-  [
-    cap("Ins", "Insert", [0x2d], 1, "modifier"),
-    cap("Home", "Home", [0x24], 1, "modifier"),
-    cap("PgUp", "Page Up", [0x21], 1, "modifier"),
+// Navigation cluster (3u): system row, editing keys and the inverted-T arrows.
+const NAV_CLUSTER: NavCluster = {
+  kind: "nav",
+  systemRow: [
+    cap("Prt", "Print Screen", [0x2c], 1, "modifier"),
+    cap("Scr", "Scroll Lock", [0x91], 1, "modifier"),
+    cap("Pau", "Pause", [0x13], 1, "modifier"),
   ],
-  [
-    cap("Del", "Delete", [0x2e], 1, "modifier"),
-    cap("End", "End", [0x23], 1, "modifier"),
-    cap("PgDn", "Page Down", [0x22], 1, "modifier"),
+  editRows: [
+    [
+      cap("Ins", "Insert", [0x2d], 1, "modifier"),
+      cap("Home", "Home", [0x24], 1, "modifier"),
+      cap("PgUp", "Page Up", [0x21], 1, "modifier"),
+    ],
+    [
+      cap("Del", "Delete", [0x2e], 1, "modifier"),
+      cap("End", "End", [0x23], 1, "modifier"),
+      cap("PgDn", "Page Down", [0x22], 1, "modifier"),
+    ],
   ],
-];
-const ARROW_UP = cap("↑", "Up Arrow", [0x26], 1, "modifier");
-const ARROW_BOTTOM = [
-  cap("←", "Left Arrow", [0x25], 1, "modifier"),
-  cap("↓", "Down Arrow", [0x28], 1, "modifier"),
-  cap("→", "Right Arrow", [0x27], 1, "modifier"),
-];
-
-const NUMPAD_TOP = [
-  cap("Num", "Num Lock", [0x90], 1, "modifier"),
-  cap("/", "Numpad /", [0x6f], 1, "modifier"),
-  cap("*", "Numpad *", [0x6a], 1, "modifier"),
-  cap("-", "Numpad -", [0x6d], 1, "modifier"),
-];
-const NUMPAD_LEFT_ROWS: KeyCapSpec[][] = [
-  [0x67, 0x68, 0x69].map((vk) => cap(String(vk - 0x60), `Numpad ${vk - 0x60}`, [vk])),
-  [0x64, 0x65, 0x66].map((vk) =>
-    cap(String(vk - 0x60), `Numpad ${vk - 0x60}`, [vk], 1, "alpha", vk === 0x65)
-  ),
-  [0x61, 0x62, 0x63].map((vk) => cap(String(vk - 0x60), `Numpad ${vk - 0x60}`, [vk])),
-  [cap("0", "Numpad 0", [0x60], 2), cap(".", "Numpad .", [0x6e])],
-];
-const NUMPAD_PLUS = cap("+", "Numpad +", [0x6b], 1, "modifier");
-const NUMPAD_ENTER = cap("Ent", "Numpad Enter", [0x10d], 1, "modifier");
-
-// Full 104-key layout: top function band, main block, nav cluster and numpad.
-const FULL_104: KeycapCluster[] = [
-  {
-    rows: [
-      {
-        caps: [ESC_CAP, ...F_GROUPS[0], ...F_GROUPS[1], ...F_GROUPS[2], ...NAV_SYS_CAPS],
-        gapAfter: "section",
-      },
-      { caps: MAIN_ROWS[0], gapAfter: "cluster" },
-      ...NAV_EDIT_ROWS.map((caps, index): KeycapRow => ({
-        caps,
-        gapAfter: index === 0 ? undefined : "cluster",
-      })),
-      ...[0, 1].map((index): KeycapRow => ({
-        caps: [...MAIN_ROWS[index + 1], ...(index === 0 ? [NUMPAD_PLUS] : [NUMPAD_ENTER])],
-        gapAfter: "cluster",
-      })),
-      { caps: [...MAIN_ROWS[3], ...NUMPAD_LEFT_ROWS[2]], gapAfter: "cluster" },
-      { caps: [...MAIN_ROWS[4], ...NUMPAD_LEFT_ROWS[3]] },
-    ],
-  },
-  {
-    rows: [{ caps: [ARROW_UP] }],
-  },
-  {
-    rows: [{ caps: ARROW_BOTTOM }],
-  },
-];
-
-// TKL 87-key layout: function band and navigation cluster without the numpad.
-const TKL_87: KeycapCluster[] = [
-  {
-    rows: [
-      {
-        caps: [ESC_CAP, ...F_GROUPS[0], ...F_GROUPS[1], ...F_GROUPS[2], ...NAV_SYS_CAPS],
-        gapAfter: "section",
-      },
-      { caps: MAIN_ROWS[0], gapAfter: "cluster" },
-      ...NAV_EDIT_ROWS.map((caps): KeycapRow => ({ caps, gapAfter: "cluster" })),
-      ...MAIN_ROWS.slice(1).map((caps): KeycapRow => ({ caps, gapAfter: "cluster" })),
-    ],
-  },
-  { rows: [{ caps: [ARROW_UP] }] },
-  { rows: [{ caps: ARROW_BOTTOM }] },
-];
-
-// Compact 60% layout: main alphanumeric block only.
-const COMPACT_60: KeycapCluster[] = [{ rows: MAIN_ROWS.map((caps): KeycapRow => ({ caps })) }];
-
-const LAYOUT_CLUSTERS: Record<KeyboardLayout, KeycapCluster[]> = {
-  "104": FULL_104,
-  "87": TKL_87,
-  "60": COMPACT_60,
+  arrowUpRow: [null, cap("↑", "Up Arrow", [0x26], 1, "modifier"), null],
+  arrowBottomRow: [
+    cap("←", "Left Arrow", [0x25], 1, "modifier"),
+    cap("↓", "Down Arrow", [0x28], 1, "modifier"),
+    cap("→", "Right Arrow", [0x27], 1, "modifier"),
+  ],
 };
 
-const ALL_SPECS: KeyCapSpec[] = [
-  ESC_CAP,
-  ...F_GROUPS.flat(),
+// Numpad cluster (4u): top operator row, 3-column digit block and tall +/Enter keys.
+const NUMPAD_CLUSTER: NumpadCluster = {
+  kind: "numpad",
+  topRow: [
+    cap("Num", "Num Lock", [0x90], 1, "modifier"),
+    cap("/", "Numpad /", [0x6f], 1, "modifier"),
+    cap("*", "Numpad *", [0x6a], 1, "modifier"),
+    cap("-", "Numpad -", [0x6d], 1, "modifier"),
+  ],
+  leftRows: [
+    [0x67, 0x68, 0x69].map((vk) => cap(String(vk - 0x60), `Numpad ${vk - 0x60}`, [vk])),
+    [0x64, 0x65, 0x66].map((vk) =>
+      cap(String(vk - 0x60), `Numpad ${vk - 0x60}`, [vk], 1, "alpha", vk === 0x65)
+    ),
+    [0x61, 0x62, 0x63].map((vk) => cap(String(vk - 0x60), `Numpad ${vk - 0x60}`, [vk])),
+    [cap("0", "Numpad 0", [0x60], 2), cap(".", "Numpad .", [0x6e])],
+  ],
+  rightKeys: [
+    cap("+", "Numpad +", [0x6b], 1, "modifier"),
+    cap("Ent", "Numpad Enter", [0x10d], 1, "modifier"),
+  ],
+};
+
+const LAYOUT_CLUSTERS: Record<KeyboardLayout, KeycapCluster[]> = {
+  "104": [
+    { kind: "main", functionRow: FUNCTION_ROW, rows: MAIN_ROWS },
+    NAV_CLUSTER,
+    NUMPAD_CLUSTER,
+  ],
+  "87": [{ kind: "main", functionRow: FUNCTION_ROW, rows: MAIN_ROWS }, NAV_CLUSTER],
+  "60": [{ kind: "main", functionRow: null, rows: MAIN_ROWS }],
+};
+
+/** Every keycap spec across all layouts; used for hot-key scaling and peak detection. */
+export const ALL_KEYCAP_SPECS: KeyCapSpec[] = [
+  ...FUNCTION_ROW,
   ...MAIN_ROWS.flat(),
-  ...NAV_SYS_CAPS,
-  ...NAV_EDIT_ROWS.flat(),
-  ARROW_UP,
-  ...ARROW_BOTTOM,
-  ...NUMPAD_TOP,
-  ...NUMPAD_LEFT_ROWS.flat(),
-  NUMPAD_PLUS,
-  NUMPAD_ENTER,
+  ...NAV_CLUSTER.systemRow,
+  ...NAV_CLUSTER.editRows.flat(),
+  ...NAV_CLUSTER.arrowBottomRow.filter((spec): spec is KeyCapSpec => spec !== null),
+  ...NAV_CLUSTER.arrowUpRow.filter((spec): spec is KeyCapSpec => spec !== null),
+  ...NUMPAD_CLUSTER.topRow,
+  ...NUMPAD_CLUSTER.leftRows.flat(),
+  ...NUMPAD_CLUSTER.rightKeys,
 ];
 
 const VK_TO_SPEC = new Map<number, KeyCapSpec>();
-for (const spec of ALL_SPECS) {
+for (const spec of ALL_KEYCAP_SPECS) {
   for (const vk of spec.vks) {
     VK_TO_SPEC.set(vk, spec);
   }
@@ -227,9 +216,22 @@ export function keycapClusters(layout: KeyboardLayout): KeycapCluster[] {
   return LAYOUT_CLUSTERS[layout];
 }
 
-/** Flat keycap list for the selected physical layout. */
+/** Every keycap spec that appears in one physical layout. */
 export function keycapLayout(layout: KeyboardLayout): KeyCapSpec[] {
-  return LAYOUT_CLUSTERS[layout].flatMap((cluster) => cluster.rows.flatMap((row) => row.caps));
+  const specs: KeyCapSpec[] = [];
+  for (const cluster of LAYOUT_CLUSTERS[layout]) {
+    if (cluster.kind === "main") {
+      if (cluster.functionRow) specs.push(...cluster.functionRow);
+      specs.push(...cluster.rows.flat());
+    } else if (cluster.kind === "nav") {
+      specs.push(...cluster.systemRow, ...cluster.editRows.flat());
+      specs.push(...cluster.arrowUpRow.filter((spec): spec is KeyCapSpec => spec !== null));
+      specs.push(...cluster.arrowBottomRow.filter((spec): spec is KeyCapSpec => spec !== null));
+    } else {
+      specs.push(...cluster.topRow, ...cluster.leftRows.flat(), ...cluster.rightKeys);
+    }
+  }
+  return specs;
 }
 
 /** Find the keycap and its canonical VK for any statistics VK. */
