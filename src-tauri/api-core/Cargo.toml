@@ -30,9 +30,10 @@ reqwest = { version = "0.12", default-features = false, features = [
   "charset",
 ] }
 # `sync` backs the cancellation registry, `time` the per-request timeouts, `fs`
-# streaming multipart file fields, and `rt` spawn_blocking for blocking reads.
-# The runtime itself is Tauri's.
-tokio = { version = "1", features = ["sync", "time", "fs", "rt"] }
+# streaming multipart file fields, `rt` spawn_blocking for blocking reads and
+# spawning the Mock listener, `net` its loopback TCP listener, and `io-util` its
+# HTTP line/byte reads. The runtime itself is Tauri's.
+tokio = { version = "1", features = ["sync", "time", "fs", "rt", "net", "io-util"] }
 futures-util = "0.3"
 bytes = "1"
 url = "2"
