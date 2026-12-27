@@ -219,4 +219,16 @@ mod tests {
         let error = save_to_path(&path, &StatsSettings::default()).unwrap_err();
         assert_eq!(error.code, KeyboardViewErrorCode::Io);
     }
+
+    #[test]
+    fn unknown_version_falls_back_to_defaults_without_backup() {
+        let dir = TempDir::new("unknown-version");
+        let path = dir.path("settings.json");
+        let raw = br#"{"version":2,"enabled":true,"countKeyRepeat":true,"keyboardLayout":"87","heatmapPalette":"thermal"}"#;
+        std::fs::write(&path, raw).unwrap();
+
+        assert_eq!(load_from_path(&path), StatsSettings::default());
+        assert!(path.exists());
+        assert!(dir.backups("settings.json").is_empty());
+    }
 }

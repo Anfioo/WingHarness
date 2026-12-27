@@ -246,4 +246,24 @@ mod tests {
         let error = read_json_or_backup::<Sample>(&path).unwrap_err();
         assert_eq!(error.code, crate::error::KeyboardViewErrorCode::Io);
     }
+
+    #[test]
+    fn repeated_corrupt_reads_keep_distinct_backups() {
+        let dir = TempDir::new("repeat-corrupt");
+        let path = dir.path("stats.json");
+
+        for payload in [b"{ first".as_slice(), b"{ second".as_slice()] {
+            std::fs::write(&path, payload).unwrap();
+            assert_eq!(read_json_or_backup::<Sample>(&path).unwrap(), None);
+        }
+
+        let mut backups: Vec<_> = std::fs::read_dir(&dir.0)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.starts_with("stats.json.bak-"))
+            .collect();
+        backups.sort();
+        assert_eq!(backups.len(), 2);
+        assert!(!path.exists());
+    }
 }

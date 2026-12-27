@@ -829,4 +829,61 @@ mod tests {
         assert_eq!(q.trend.last().unwrap().clicks, 2);
         assert_eq!(q.period.key_map.get(&65), Some(&8));
     }
+
+    #[test]
+    fn seven_day_window_crosses_month_boundary() {
+        let days = BTreeMap::from([
+            ("2026-02-23".to_string(), day("2026-02-23", 99, 0, 0)),
+            ("2026-02-24".to_string(), day("2026-02-24", 1, 1, 0)),
+            ("2026-03-01".to_string(), day("2026-03-01", 2, 0, 1)),
+            ("2026-03-02".to_string(), day("2026-03-02", 3, 1, 1)),
+        ]);
+
+        let (period, trend, total) = aggregate_range(&days, "2026-03-02", StatsRange::SevenDays);
+
+        assert_eq!(trend.len(), 7);
+        assert_eq!(trend.first().unwrap().key, "2026-02-24");
+        assert_eq!(trend.last().unwrap().key, "2026-03-02");
+        assert_eq!(trend[0].keys, 1);
+        assert_eq!(trend[5].keys, 2);
+        assert_eq!(trend[6].keys, 3);
+        assert_eq!(trend[6].clicks, 2);
+        assert_eq!(period.total_keys, 6);
+        // Out-of-window days still count toward the all-time total.
+        assert_eq!(total, 105);
+    }
+
+    #[test]
+    fn merge_delta_ignores_non_finite_and_negative_distance() {
+        let mut stats = day("2026-12-27", 1, 0, 0);
+        stats.mouse_distance = 10.0;
+
+        for distance in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -4.0] {
+            merge_delta(
+                &mut stats,
+                &RawDelta {
+                    total_keys: 2,
+                    mouse_distance: distance,
+                    ..RawDelta::default()
+                },
+            );
+        }
+
+        assert_eq!(stats.total_keys, 9);
+        assert_eq!(stats.mouse_distance, 10.0);
+    }
+
+    #[test]
+    fn invalid_today_falls_back_to_single_zero_point() {
+        let days = sample_days();
+        let (period, trend, total) = aggregate_range(&days, "not-a-date", StatsRange::Today);
+
+        assert_eq!(period.date, "not-a-date");
+        assert_eq!(period.total_keys, 0);
+        assert_eq!(trend.len(), 1);
+        assert_eq!(trend[0].key, "not-a-date");
+        assert_eq!(trend[0].keys, 0);
+        assert_eq!(trend[0].clicks, 0);
+        assert_eq!(total, 150);
+    }
 }
