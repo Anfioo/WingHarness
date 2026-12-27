@@ -30,7 +30,8 @@
     "countKeyRepeatHint": "计入按住按键时系统产生的自动重复事件。",
     "pausedBanner": "当前未采集。打开上方开关后开始累计。",
     "unsupported": "当前平台不支持全局键鼠采集。",
-    "notRunning": "采集钩子未运行，请刷新或重新开关一次。"
+    "notRunning": "采集钩子未运行，请刷新或重新开关一次。",
+    "saveSuccess": "设置已保存。"
   },
   "kpi": {
     "allTime": "历史累计敲击",

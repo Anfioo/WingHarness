@@ -30,7 +30,8 @@
     "countKeyRepeatHint": "計入按住按鍵時系統產生的自動重複事件。",
     "pausedBanner": "目前未採集。開啟上方開關後開始累計。",
     "unsupported": "目前平台不支援全域鍵鼠採集。",
-    "notRunning": "採集鉤子未執行，請重新整理或重新切換開關。"
+    "notRunning": "採集鉤子未執行，請重新整理或重新切換開關。",
+    "saveSuccess": "設定已儲存。"
   },
   "kpi": {
     "allTime": "歷史累計敲擊",
