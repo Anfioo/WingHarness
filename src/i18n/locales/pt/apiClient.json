@@ -536,12 +536,10 @@
     "closeTab": "Fechar aba {{name}}",
     "list": "Modelos de dados",
     "add": "Novo modelo",
-    "edit": "Editar modelo",
     "save": "Guardar modelo",
     "delete": "Eliminar modelo",
     "name": "Nome do modelo",
     "namePlaceholder": "ex. Pet",
-    "jsonSchema": "JSON Schema",
     "generateFromJson": "Gerar a partir de JSON",
     "extractFromResponse": "Extrair resposta como modelo",
     "generateCode": "Gerar código do modelo",
@@ -556,7 +554,6 @@
     "format": "Formato",
     "description": "Descrição",
     "example": "Exemplo",
-    "enum": "Enumeração",
     "deleteConfirm": "Eliminar o modelo «{{name}}»?",
     "saveSuccess": "Modelo «{{name}}» guardado.",
     "deleteSuccess": "Modelo «{{name}}» eliminado.",
@@ -637,7 +634,6 @@
     "startFailed": "Não foi possível iniciar o servidor Mock: {{message}}",
     "stopFailed": "Não foi possível parar o servidor Mock: {{message}}",
     "configureFailed": "Não foi possível atualizar os dados Mock: {{message}}",
-    "noMatch": "Nenhuma resposta Mock correspondente.",
     "portInvalid": "A porta deve ser um número entre 0 e 65535."
   }
 }

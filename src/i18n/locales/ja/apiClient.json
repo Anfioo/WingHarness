@@ -536,12 +536,10 @@
     "closeTab": "{{name}} タブを閉じる",
     "list": "データモデル",
     "add": "モデルを追加",
-    "edit": "モデルを編集",
     "save": "モデルを保存",
     "delete": "モデルを削除",
     "name": "モデル名",
     "namePlaceholder": "例: Pet",
-    "jsonSchema": "JSON Schema",
     "generateFromJson": "JSON から生成",
     "extractFromResponse": "レスポンスからモデルを抽出",
     "generateCode": "モデルコードを生成",
@@ -556,7 +554,6 @@
     "format": "形式",
     "description": "説明",
     "example": "例",
-    "enum": "列挙",
     "deleteConfirm": "モデル「{{name}}」を削除しますか？",
     "saveSuccess": "モデル「{{name}}」を保存しました。",
     "deleteSuccess": "モデル「{{name}}」を削除しました。",
@@ -637,7 +634,6 @@
     "startFailed": "Mock サーバーを開始できません: {{message}}",
     "stopFailed": "Mock サーバーを停止できません: {{message}}",
     "configureFailed": "Mock データを更新できません: {{message}}",
-    "noMatch": "一致する Mock レスポンスがありません。",
     "portInvalid": "ポートは 0〜65535 の数値で入力してください。"
   }
 }

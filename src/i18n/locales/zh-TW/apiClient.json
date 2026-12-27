@@ -536,12 +536,10 @@
     "closeTab": "關閉 {{name}} 標籤",
     "list": "資料模型",
     "add": "新增模型",
-    "edit": "編輯模型",
     "save": "儲存模型",
     "delete": "刪除模型",
     "name": "模型名稱",
     "namePlaceholder": "例如 Pet",
-    "jsonSchema": "JSON Schema",
     "generateFromJson": "從 JSON 產生",
     "extractFromResponse": "從回應擷取為模型",
     "generateCode": "產生模型程式碼",
@@ -556,7 +554,6 @@
     "format": "格式",
     "description": "說明",
     "example": "範例",
-    "enum": "列舉",
     "deleteConfirm": "刪除模型「{{name}}」？",
     "saveSuccess": "已儲存模型「{{name}}」。",
     "deleteSuccess": "已刪除模型「{{name}}」。",
@@ -637,7 +634,6 @@
     "startFailed": "無法啟動 Mock 服務：{{message}}",
     "stopFailed": "無法停止 Mock 服務：{{message}}",
     "configureFailed": "無法更新 Mock 資料：{{message}}",
-    "noMatch": "沒有符合的 Mock 回應。",
     "portInvalid": "連接埠必須是 0–65535 之間的數字。"
   }
 }

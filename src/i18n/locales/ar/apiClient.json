@@ -536,12 +536,10 @@
     "closeTab": "إغلاق تبويب {{name}}",
     "list": "نماذج البيانات",
     "add": "نموذج جديد",
-    "edit": "تعديل النموذج",
     "save": "حفظ النموذج",
     "delete": "حذف النموذج",
     "name": "اسم النموذج",
     "namePlaceholder": "مثال: Pet",
-    "jsonSchema": "JSON Schema",
     "generateFromJson": "إنشاء من JSON",
     "extractFromResponse": "استخراج الاستجابة كنموذج",
     "generateCode": "إنشاء كود النموذج",
@@ -556,7 +554,6 @@
     "format": "التنسيق",
     "description": "الوصف",
     "example": "مثال",
-    "enum": "تعداد",
     "deleteConfirm": "حذف النموذج «{{name}}»؟",
     "saveSuccess": "تم حفظ النموذج «{{name}}».",
     "deleteSuccess": "تم حذف النموذج «{{name}}».",
@@ -637,7 +634,6 @@
     "startFailed": "تعذر تشغيل خادم Mock: {{message}}",
     "stopFailed": "تعذر إيقاف خادم Mock: {{message}}",
     "configureFailed": "تعذر تحديث بيانات Mock: {{message}}",
-    "noMatch": "لا توجد استجابة Mock مطابقة.",
     "portInvalid": "يجب أن يكون المنفذ رقمًا بين 0 و 65535."
   }
 }

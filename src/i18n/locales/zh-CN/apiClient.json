@@ -536,12 +536,10 @@
     "closeTab": "关闭 {{name}} 标签",
     "list": "数据模型",
     "add": "新建模型",
-    "edit": "编辑模型",
     "save": "保存模型",
     "delete": "删除模型",
     "name": "模型名称",
     "namePlaceholder": "例如 Pet",
-    "jsonSchema": "JSON Schema",
     "generateFromJson": "从 JSON 生成",
     "extractFromResponse": "从响应提取为模型",
     "generateCode": "生成模型代码",
@@ -556,7 +554,6 @@
     "format": "格式",
     "description": "说明",
     "example": "示例",
-    "enum": "枚举",
     "deleteConfirm": "删除模型“{{name}}”？",
     "saveSuccess": "已保存模型“{{name}}”。",
     "deleteSuccess": "已删除模型“{{name}}”。",
@@ -637,7 +634,6 @@
     "startFailed": "无法启动 Mock 服务：{{message}}",
     "stopFailed": "无法停止 Mock 服务：{{message}}",
     "configureFailed": "无法更新 Mock 数据：{{message}}",
-    "noMatch": "没有匹配的 Mock 响应。",
     "portInvalid": "端口必须是 0–65535 之间的数字。"
   }
 }

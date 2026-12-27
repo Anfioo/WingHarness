@@ -536,12 +536,10 @@
     "closeTab": "Tab „{{name}}“ schließen",
     "list": "Datenmodelle",
     "add": "Neues Modell",
-    "edit": "Modell bearbeiten",
     "save": "Modell speichern",
     "delete": "Modell löschen",
     "name": "Modellname",
     "namePlaceholder": "z. B. Pet",
-    "jsonSchema": "JSON Schema",
     "generateFromJson": "Aus JSON erzeugen",
     "extractFromResponse": "Antwort als Modell extrahieren",
     "generateCode": "Modellcode erzeugen",
@@ -556,7 +554,6 @@
     "format": "Format",
     "description": "Beschreibung",
     "example": "Beispiel",
-    "enum": "Aufzählung",
     "deleteConfirm": "Modell „{{name}}“ löschen?",
     "saveSuccess": "Modell „{{name}}“ gespeichert.",
     "deleteSuccess": "Modell „{{name}}“ gelöscht.",
@@ -637,7 +634,6 @@
     "startFailed": "Mock-Server konnte nicht gestartet werden: {{message}}",
     "stopFailed": "Mock-Server konnte nicht gestoppt werden: {{message}}",
     "configureFailed": "Mock-Daten konnten nicht aktualisiert werden: {{message}}",
-    "noMatch": "Keine passende Mock-Antwort.",
     "portInvalid": "Der Port muss eine Zahl zwischen 0 und 65535 sein."
   }
 }
