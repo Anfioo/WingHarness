@@ -148,7 +148,16 @@ export function KeyboardHeatmap({
   ];
 
   return (
-    <section className="bg-card border-border flex flex-col gap-3 rounded-xl border p-4 shadow-xs">
+    <section
+      className="bg-card border-border flex flex-col gap-3 rounded-xl border p-4 shadow-xs"
+      onClick={(event) => {
+        // A click on empty space (anything that is not a keycap or control)
+        // clears the locked key selection.
+        if (selectedVk !== null && !(event.target as HTMLElement).closest("button")) {
+          onSelectVk(null);
+        }
+      }}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold">{t("keyboardView.heatmap.title")}</h2>
         <div className="flex flex-wrap items-center gap-2">
