@@ -317,7 +317,8 @@
       "headers": "En-têtes",
       "raw": "Brut",
       "curl": "cURL",
-      "code": "Code"
+      "code": "Code",
+      "examples": "Exemples"
     },
     "copy": {
       "body": "Copier le corps",
@@ -562,7 +563,12 @@
     "refLabel": "Référencer un modèle",
     "refNone": "Aucune référence (schéma en ligne)",
     "schemaRequired": "Saisissez d’abord un nom et un schéma.",
-    "duplicateName": "Un modèle portant ce nom existe déjà."
+    "duplicateName": "Un modèle portant ce nom existe déjà.",
+    "fieldName": "Nom du champ",
+    "addField": "Ajouter un champ",
+    "removeField": "Supprimer {{name}}",
+    "invalidJson": "Saisissez un JSON valide.",
+    "newDescription": "Donnez un nom au nouveau modèle."
   },
   "responses": {
     "title": "Réponses",
@@ -594,7 +600,10 @@
     "noExamples": "Cette réponse n’a aucun exemple.",
     "schemaMode": "Source de la structure",
     "schemaInline": "Schéma en ligne",
-    "schemaRef": "Référencer un modèle"
+    "schemaRef": "Référencer un modèle",
+    "addHint": "Ajoutez une réponse dans l'éditeur de requête.",
+    "notDeclared": "Aucune réponse déclarée pour le statut {{status}}.",
+    "schemaInvalid": "Schéma JSON invalide."
   },
   "validation": {
     "title": "Valider la réponse",

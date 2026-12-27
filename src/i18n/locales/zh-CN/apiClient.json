@@ -317,7 +317,8 @@
       "headers": "响应头",
       "raw": "原始",
       "curl": "cURL",
-      "code": "代码"
+      "code": "代码",
+      "examples": "示例"
     },
     "copy": {
       "body": "复制正文",
@@ -562,7 +563,12 @@
     "refLabel": "引用数据模型",
     "refNone": "不引用（内联 Schema）",
     "schemaRequired": "请先填写模型名称与 Schema。",
-    "duplicateName": "已存在同名模型。"
+    "duplicateName": "已存在同名模型。",
+    "fieldName": "字段名",
+    "addField": "添加字段",
+    "removeField": "移除 {{name}}",
+    "invalidJson": "请输入有效的 JSON。",
+    "newDescription": "请为新模型命名。"
   },
   "responses": {
     "title": "返回响应",
@@ -594,7 +600,10 @@
     "noExamples": "该响应没有示例。",
     "schemaMode": "数据结构来源",
     "schemaInline": "内联 Schema",
-    "schemaRef": "引用模型"
+    "schemaRef": "引用模型",
+    "addHint": "在请求编辑器的「返回响应」中添加。",
+    "notDeclared": "未声明状态码 {{status}} 的返回响应。",
+    "schemaInvalid": "JSON 数据结构格式无效。"
   },
   "validation": {
     "title": "校验响应",

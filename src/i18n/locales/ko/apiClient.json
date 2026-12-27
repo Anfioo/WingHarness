@@ -317,7 +317,8 @@
       "headers": "헤더",
       "raw": "원시",
       "curl": "cURL",
-      "code": "코드"
+      "code": "코드",
+      "examples": "예제"
     },
     "copy": {
       "body": "본문 복사",
@@ -562,7 +563,12 @@
     "refLabel": "데이터 모델 참조",
     "refNone": "참조 없음(인라인 Schema)",
     "schemaRequired": "모델 이름과 Schema를 입력하세요.",
-    "duplicateName": "같은 이름의 모델이 이미 있습니다."
+    "duplicateName": "같은 이름의 모델이 이미 있습니다.",
+    "fieldName": "필드 이름",
+    "addField": "필드 추가",
+    "removeField": "{{name}} 제거",
+    "invalidJson": "올바른 JSON을 입력하세요.",
+    "newDescription": "새 모델에 이름을 지정하세요."
   },
   "responses": {
     "title": "반환 응답",
@@ -594,7 +600,10 @@
     "noExamples": "이 응답에는 예시가 없습니다.",
     "schemaMode": "데이터 구조 출처",
     "schemaInline": "인라인 Schema",
-    "schemaRef": "모델 참조"
+    "schemaRef": "모델 참조",
+    "addHint": "요청 편집기에서 응답을 추가하세요.",
+    "notDeclared": "상태 {{status}}에 대한 응답이 선언되지 않았습니다.",
+    "schemaInvalid": "잘못된 JSON 스키마입니다."
   },
   "validation": {
     "title": "응답 검증",

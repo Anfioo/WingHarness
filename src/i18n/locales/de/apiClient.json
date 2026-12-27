@@ -317,7 +317,8 @@
       "headers": "Header",
       "raw": "Roh",
       "curl": "cURL",
-      "code": "Code"
+      "code": "Code",
+      "examples": "Beispiele"
     },
     "copy": {
       "body": "Body kopieren",
@@ -562,7 +563,12 @@
     "refLabel": "Datenmodell referenzieren",
     "refNone": "Keine Referenz (Inline-Schema)",
     "schemaRequired": "Geben Sie zuerst Modellname und Schema ein.",
-    "duplicateName": "Ein Modell mit diesem Namen existiert bereits."
+    "duplicateName": "Ein Modell mit diesem Namen existiert bereits.",
+    "fieldName": "Feldname",
+    "addField": "Feld hinzufügen",
+    "removeField": "{{name}} entfernen",
+    "invalidJson": "Geben Sie gültiges JSON ein.",
+    "newDescription": "Geben Sie dem neuen Modell einen Namen."
   },
   "responses": {
     "title": "Antworten",
@@ -594,7 +600,10 @@
     "noExamples": "Diese Antwort hat keine Beispiele.",
     "schemaMode": "Quelle der Datenstruktur",
     "schemaInline": "Inline-Schema",
-    "schemaRef": "Modell referenzieren"
+    "schemaRef": "Modell referenzieren",
+    "addHint": "Fügen Sie eine Antwort im Anfrageeditor hinzu.",
+    "notDeclared": "Für Status {{status}} ist keine Antwort deklariert.",
+    "schemaInvalid": "Ungültiges JSON-Schema."
   },
   "validation": {
     "title": "Antwort validieren",

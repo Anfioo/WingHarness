@@ -317,7 +317,8 @@
       "headers": "ヘッダー",
       "raw": "生データ",
       "curl": "cURL",
-      "code": "コード"
+      "code": "コード",
+      "examples": "例"
     },
     "copy": {
       "body": "ボディをコピー",
@@ -562,7 +563,12 @@
     "refLabel": "データモデルを参照",
     "refNone": "参照なし（インライン Schema）",
     "schemaRequired": "モデル名と Schema を入力してください。",
-    "duplicateName": "同名のモデルが既に存在します。"
+    "duplicateName": "同名のモデルが既に存在します。",
+    "fieldName": "フィールド名",
+    "addField": "フィールドを追加",
+    "removeField": "{{name}} を削除",
+    "invalidJson": "有効な JSON を入力してください。",
+    "newDescription": "新しいモデルに名前を付けてください。"
   },
   "responses": {
     "title": "レスポンス定義",
@@ -594,7 +600,10 @@
     "noExamples": "このレスポンスには例がありません。",
     "schemaMode": "データ構造の取得元",
     "schemaInline": "インライン Schema",
-    "schemaRef": "モデルを参照"
+    "schemaRef": "モデルを参照",
+    "addHint": "リクエストエディタでレスポンスを追加してください。",
+    "notDeclared": "ステータス {{status}} のレスポンスは宣言されていません。",
+    "schemaInvalid": "JSON スキーマが無効です。"
   },
   "validation": {
     "title": "レスポンスを検証",
