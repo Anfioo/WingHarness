@@ -146,4 +146,20 @@ mod tests {
         assert!(!filter.is_pressed(63));
         assert!(filter.on_key_down(63, false));
     }
+
+    #[test]
+    fn key_up_without_a_press_is_harmless() {
+        let filter = KeyPressRepeatFilter::new();
+        filter.on_key_up(0x41);
+        filter.on_key_up(511);
+        filter.on_key_up(512);
+        assert!(!filter.is_pressed(0x41));
+        assert!(filter.on_key_down(0x41, false));
+        assert!(!filter.on_key_down(0x41, false));
+        // A repeated key-up clears the bit exactly once and keeps it cleared.
+        filter.on_key_up(0x41);
+        filter.on_key_up(0x41);
+        assert!(!filter.is_pressed(0x41));
+        assert!(filter.on_key_down(0x41, false));
+    }
 }
