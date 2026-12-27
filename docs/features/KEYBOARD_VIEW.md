@@ -25,7 +25,7 @@ notice to `THIRD_PARTY_NOTICES.md`.
 | Path | Responsibility |
 | --- | --- |
 | `src/pages/keyboard-view/index.tsx` | Page shell inside `AppShell`; wires the eight child components to the hook |
-| `src/hooks/use-keyboard-view.ts` | State orchestration: snapshot, range, selection, settings, clear, refresh, 3 s snapshot polling (page-active and visibility aware), 90 ms pressed-key polling, release-triggered refresh and toasts |
+| `src/hooks/use-keyboard-view.ts` | State orchestration: snapshot, range, selection, settings, clear, refresh, event-driven refresh (`visibilitychange` / focus / blur / `pagehide` / `pageshow`), 3 s snapshot polling, 90 ms pressed-key polling with graceful degradation, scroll-key guard, release-triggered refresh and toasts |
 | `src/lib/keyboard-view/error-key.ts` | Maps a rejected command's `code` to `keyboardView.errors.*` |
 | `src/lib/keyboard-view/format.ts` | `formatThousands`, `formatCompactCount`, `formatMouseMeters` (pixels to metres at 96 DPI) |
 | `src/commands/services/keyboard-view/` | Typed wrappers over the six `keyboard_view_*` commands and their DTOs |
@@ -47,7 +47,7 @@ notice to `THIRD_PARTY_NOTICES.md`.
 | `src-tauri/keyboard-view-core/src/repeat_filter.rs` | `[AtomicU64; 8]` press bitmap for 512 slots and `pressed_slots()` |
 | `src-tauri/keyboard-view-core/src/vk.rs` | `normalize_stats_vk` (numpad Enter to `0x10D`) and the reserved VK table |
 | `src-tauri/keyboard-view-core/src/hook.rs` | Lock-free counters, consistent `drain_pending`, `pressed_vks`, pure `apply_key_event` / `apply_mouse_event` |
-| `src-tauri/keyboard-view-core/src/hook_windows.rs` | `WH_KEYBOARD_LL` / `WH_MOUSE_LL` thread (`cfg(windows)`) |
+| `src-tauri/keyboard-view-core/src/hook_windows.rs` | `WH_KEYBOARD_LL` / `WH_MOUSE_LL` thread with synchronized `stop()` teardown (`cfg(windows)`) |
 | `src-tauri/keyboard-view-core/src/store.rs` | Atomic JSON write (`<file>.tmp` → `sync_all` → rename) and corrupt-file backup |
 | `src-tauri/keyboard-view-core/src/stats.rs` | `StatsEngine`: loading, cross-day rollover, flusher, period aggregation, trend |
 | `src-tauri/keyboard-view-core/src/settings.rs` | `settings.json` load/save, defaults, missing-field fill |
@@ -142,7 +142,13 @@ and the elapsed days of the year for `year`, so future months do not dilute it.
 - **Lifecycle** — the hook runs for as long as the app runs once enabled, so
   leaving the statistics page keeps counting. Turning the switch off stops and
   uninstalls the hook immediately and clears the press bitmap; turning it back
-  on re-installs the hook and resets the bitmap again.
+  on re-installs the hook and resets the bitmap again. `stop()` posts `WM_QUIT`
+  and waits (up to 2 s) for the hook thread to exit under the lifecycle lock, so
+  the old `UnhookWindowsHookEx` finishes before a following `start()` installs
+  new hooks. `start()` installs the hooks first and resets the press bitmap only
+  after a successful install. Injected events never touch the bitmap; an
+  injected key-up cannot clear a physically held key, while a non-injected
+  key-up for a reserved/unassigned VK clears its stale press bit.
 - **Pressed keys** — while the hook is running, `keyboard_view_pressed_keys`
   returns the statistics VKs of the keys physically held down, ascending. It
   returns an empty list while the hook is stopped. The same press bitmap that
@@ -155,15 +161,33 @@ and the elapsed days of the year for `year`, so future months do not dilute it.
 - **Flushing** — a background thread drains the atomic counters every 2 seconds;
   `keyboard_view_snapshot`, `clear_today` and `clear_all` drain before they act,
   and app exit stops the hook and flushes once more.
+- **Event-driven refresh** — while the page is active and visible,
+  `visibilitychange`, window `focus` / `blur`, `pagehide` / `pageshow`, and a
+  cached page becoming active again drive state directly. Re-entering visibility
+  or gaining focus immediately pulls one silent snapshot (and one pressed-key
+  read), so counts that were flushed while the window was unfocused show up at
+  once instead of waiting for the next poll; blur / `pagehide` / hiding clears
+  the pressed set so a held key can never stick. Silent failures log a
+  `console.warn` in English and keep the last good snapshot instead of showing
+  an error banner.
 - **Polling** — while collection is enabled and the page is active and visible,
-  the page polls `keyboard_view_snapshot` every 3 seconds. `visibilitychange`,
-  window `focus`, and a cached page becoming active again trigger an immediate
-  silent refresh; polling pauses while the page is hidden or inactive, and
-  silent failures keep the last good snapshot. A separate 90 ms poll reads
-  `keyboard_view_pressed_keys` for the live press display; the press → all
+  the page polls `keyboard_view_snapshot` every 3 seconds; polling pauses while
+  the page is hidden or inactive. A separate 90 ms poll reads
+  `keyboard_view_pressed_keys` for the live press display regardless of window
+  focus, because the global hook observes physical keys even when another
+  window has focus. If the command is missing (older backend) or fails three
+  times in a row, the poll silently stops and retries after a collection, hook,
+  visibility or focus state change, so it never spams errors. The press → all
   released transition triggers one throttled silent snapshot refresh (at most
   once every 600 ms) so typing appears on the heatmap right away. There are no
   Tauri events for this page.
+- **Scroll-key guard** — while the page is active, visible and collection is
+  enabled, `keydown` calls `preventDefault()` for `Space`, `ArrowUp`,
+  `ArrowDown`, `ArrowLeft`, `ArrowRight`, `PageUp` and `PageDown` so typing and
+  Space do not scroll the page. Inputs, textareas, selects and contenteditable
+  elements are untouched; Space on a normal button still activates it, while
+  Space on a keycap (`data-keycap`) is suppressed so it lights up the keycap
+  without toggling its selection.
 
 ## Data files
 
@@ -303,12 +327,14 @@ Errors serialize as `{ code, message, detail? }`; the frontend branches on
   VK; clicking the same keycap again, clicking empty space in the heatmap, or
   clicking a Top 10 row again clears the selection. The selected keycap keeps a
   highlighted outline and `aria-pressed`, and the key detail bar shows its
-  presses and share of the period. Keycaps are buttons with `aria-label` /
-  `title` text that names the key and its count. While the page is visible and
-  collection is enabled, a keycap whose `vks` intersect the live pressed set
-  sinks and gets an emphasis border/glow marked with `data-pressed` (separate
-  from the selection `aria-pressed`); it recovers when the key is released, and
-  simultaneous keys and combos such as Shift+W light up correctly.
+  presses and share of the period. Keycaps are buttons marked with `data-keycap`
+  and `aria-label` / `title` text that names the key and its count. While the
+  page is visible and collection is enabled, a keycap whose `vks` intersect the
+  live pressed set sinks deeper and repaints its face, skirt and label with the
+  theme's `--primary` / `--primary-foreground` colours plus a thick accent ring
+  and glow, marked with `data-pressed` (separate from the selection
+  `aria-pressed`); it recovers when the key is released, and simultaneous keys
+  and combos such as Shift+W light up correctly.
 - **Lock lamps** — Caps, Num and Scroll lock states come from the snapshot's
   `lockStates` (refreshed with every snapshot). In the 104 layout the three LEDs
   sit in the lock strip at the top of the numpad instead of the header; 87 and
@@ -352,6 +378,7 @@ pnpm exec prettier --check src/pages/keyboard-view src/components/keyboard-view 
 - **Rust unit tests** cover the repeat filter (first press, filtered and counted
   auto-repeat, key-up, out-of-range slots, reset, `pressed_slots` ordering),
   `pressed_vks` while stopped, `stop()` clearing the press bitmap,
+  injected / reserved key-up bitmap clearing without fake counts,
   `drain_pending` total/count consistency across drains, VK normalization and
   the reserved range table, store round-trip / no `.tmp` / corrupt backup, stats
   merge, cross-day rollover, all four periods and their trend shapes, clear
@@ -371,7 +398,9 @@ pnpm exec prettier --check src/pages/keyboard-view src/components/keyboard-view 
   or light/dark mode repaints the `theme` palette; the legend sits below the
   keyboard and the 104 lock strip replaces the header lamps; keycap and Top 10
   selection stay linked; lock lamps match the system; clear today / clear all
-  require confirmation; restart keeps
+  require confirmation; Space and arrow / page keys do not scroll the page while
+  typing on the heatmap and Space on keycaps does not toggle selection; holding
+  a key shows a prominent pressed state; restart keeps
   statistics and settings; `config::dir()/keyboard-view/` holds only
   `stats.json` and `settings.json`; space preview and statistics work together;
   turning collection off stops counting; a corrupt `stats.json` is backed up
@@ -384,8 +413,9 @@ pnpm exec prettier --check src/pages/keyboard-view src/components/keyboard-view 
 | The enable switch is greyed out | The platform is not Windows; the unsupported banner explains it |
 | Turning collection on shows `hookFailed` | `SetWindowsHookExW` failed in this session; the settings stay disabled |
 | The not-running banner appears | Settings say enabled but the hook thread is gone; refresh or toggle the switch |
-| Counts do not grow while typing | Collection is off, the hook is not running, or the page is hidden/inactive (polling pauses while not visible) |
-| Pressed keycaps do not light up | Collection is off, the hook is not running, or the page is hidden; check the hook status in the policy bar |
+| Counts do not grow while typing | Collection is off, the hook is not running, or the page is hidden/inactive (polling pauses while not visible); focus and visibility changes refresh immediately |
+| Pressed keycaps do not light up | Collection is off, the hook is not running, the page is hidden, or the running backend is an older build without `keyboard_view_pressed_keys` (live polling degrades silently); check the hook status in the policy bar and rebuild the app |
+| Space or arrow keys scroll the page | Collection is off or the page is inactive/hidden; the scroll-key guard only acts while the page is active, visible and collecting |
 | Settings reset to defaults | `settings.json` was unreadable; look for `settings.json.bak-*` |
 | History is empty after startup | `stats.json` was missing or corrupt; look for `stats.json.bak-*` |
 | A keycap count looks lower than expected | Several VKs map to one keycap and are summed; only physical presses count unless repeats are enabled |

@@ -68,15 +68,17 @@ pub fn platform_supported() -> bool {
 
 /// Installs the global keyboard and mouse hooks.
 pub fn start(count_key_repeat: bool) -> KeyboardViewResult<()> {
-    COUNT_KEY_REPEAT.store(count_key_repeat, Ordering::Relaxed);
     #[cfg(windows)]
     {
-        hook_windows::start()
+        hook_windows::start()?;
     }
     #[cfg(not(windows))]
     {
-        Err(crate::error::KeyboardViewError::unsupported_platform())
+        return Err(crate::error::KeyboardViewError::unsupported_platform());
     }
+    COUNT_KEY_REPEAT.store(count_key_repeat, Ordering::Relaxed);
+    reset_filter();
+    Ok(())
 }
 
 /// Uninstalls the global hooks and stops the hook thread. Safe to call twice.
@@ -183,7 +185,16 @@ pub(crate) fn apply_key_event(
     count_key_repeat: bool,
     filter: &KeyPressRepeatFilter,
 ) {
-    if (flags & LLKHF_INJECTED) != 0 || vk::is_reserved_or_unassigned(vk_code) {
+    // Injected events never touch the bitmap, so simulated input cannot clear a
+    // physically held key. An injected key-up for a reserved/unassigned VK can
+    // still clear its stale press bit from an earlier event.
+    if (flags & LLKHF_INJECTED) != 0 {
+        return;
+    }
+    if vk::is_reserved_or_unassigned(vk_code) {
+        if matches!(message, WM_KEYUP | WM_SYSKEYUP) && vk_code < STATS_VK_MAX as u32 {
+            filter.on_key_up(vk_code);
+        }
         return;
     }
     let stats_vk = vk::normalize_stats_vk(vk_code, (flags & LLKHF_EXTENDED) != 0);
@@ -330,10 +341,37 @@ mod tests {
             apply_key_event(WM_KEYUP, 0x41, 0, false, &filter);
             apply_key_event(WM_KEYDOWN, 0x0D, LLKHF_EXTENDED, false, &filter);
             apply_key_event(WM_SYSKEYDOWN, 0x41, 0, false, &filter);
+            assert_eq!(filter.pressed_slots(), vec![0x41, 269]);
 
             let delta = drain_pending();
             assert_eq!(delta.total_keys, 3);
             assert_eq!(delta.key_counts, vec![(0x41, 2), (269, 1)]);
+        });
+    }
+
+    #[test]
+    fn reserved_and_injected_key_up_clears_only_non_injected_bits() {
+        isolated(|| {
+            let filter = KeyPressRepeatFilter::new();
+            filter.on_key_down(0xE8, false);
+            filter.on_key_down(0x41, false);
+            assert_eq!(filter.pressed_slots(), vec![0x41, 0xE8]);
+
+            // An injected key-up must not clear a physically held key.
+            apply_key_event(WM_KEYUP, 0x41, LLKHF_INJECTED, false, &filter);
+            apply_key_event(WM_KEYUP, 0xE8, LLKHF_INJECTED, false, &filter);
+            assert_eq!(filter.pressed_slots(), vec![0x41, 0xE8]);
+
+            // A reserved key-up clears its stale bit without adding counts.
+            apply_key_event(WM_SYSKEYUP, 0xE8, 0, false, &filter);
+            assert_eq!(filter.pressed_slots(), vec![0x41]);
+            // Out-of-range reserved VKs are ignored.
+            apply_key_event(WM_KEYUP, 0x10D, 0, false, &filter);
+            assert_eq!(filter.pressed_slots(), vec![0x41]);
+            assert_eq!(drain_pending(), RawDelta::default());
+
+            apply_key_event(WM_KEYUP, 0x41, 0, false, &filter);
+            assert!(filter.pressed_slots().is_empty());
         });
     }
 

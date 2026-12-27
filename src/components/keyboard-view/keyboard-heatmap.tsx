@@ -502,20 +502,32 @@ export function KeyboardHeatmap({
       labelPx = geo.unitPx >= 34 ? 9.8 : 8.8;
     }
 
-    const borderColor = selected
+    const borderColor = pressed
       ? "var(--primary)"
-      : isPeak
-        ? "#f59e0b"
-        : pressed
-          ? "var(--primary)"
+      : selected
+        ? "var(--primary)"
+        : isPeak
+          ? "#f59e0b"
           : colorSet.border;
+
+    const faceTop = pressed
+      ? "color-mix(in oklch, var(--primary) 62%, var(--card))"
+      : colorSet.faceTop;
+    const faceBottom = pressed
+      ? "color-mix(in oklch, var(--primary) 92%, var(--card))"
+      : colorSet.faceBottom;
+    const skirt = pressed ? "color-mix(in oklch, var(--primary) 70%, black 30%)" : colorSet.skirt;
+    const fg = pressed ? "var(--primary-foreground)" : colorSet.fg;
+    const subFg = pressed
+      ? "color-mix(in oklch, var(--primary-foreground) 80%, var(--primary))"
+      : colorSet.subFg;
 
     const shadows = [
       "0 1.5px 2.5px rgba(0, 0, 0, 0.32)",
       colorSet.glow ? `0 2px 8px ${colorSet.glow}` : "",
       selected ? "0 0 0 2px var(--card), 0 0 0 3.5px var(--primary)" : "",
       pressed
-        ? "0 0 0 1.5px var(--primary), 0 0 12px color-mix(in oklch, var(--primary) 45%, transparent)"
+        ? "0 0 0 2px var(--primary), 0 0 14px color-mix(in oklch, var(--primary) 60%, transparent), inset 0 2px 5px rgba(0, 0, 0, 0.35)"
         : "",
     ]
       .filter(Boolean)
@@ -525,52 +537,59 @@ export function KeyboardHeatmap({
       <button
         key={spec.fullName}
         type="button"
+        data-keycap="true"
         data-pressed={pressed ? "true" : "false"}
         aria-label={ariaLabel}
         aria-pressed={selected}
         title={ariaLabel}
         onClick={() => onSelectVk(selected ? null : canonicalVk)}
         className={cn(
-          "hover:border-primary focus-visible:outline-ring relative flex shrink-0 rounded-[6px] border border-[color:var(--cap-border)] p-0 transition-[transform,box-shadow,border-color,filter] focus-visible:outline-2 focus-visible:outline-offset-2",
-          pressed && "z-10 brightness-110"
+          "hover:border-primary focus-visible:outline-ring relative flex shrink-0 rounded-[6px] border border-[color:var(--cap-border)] p-0 transition-[transform,box-shadow,border-color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2",
+          pressed && "z-10"
         )}
         style={
           {
             "--cap-border": borderColor,
             width: capWidth,
             height,
-            backgroundColor: colorSet.skirt,
+            backgroundColor: skirt,
             paddingTop: "0.5px",
             paddingRight: "1px",
-            paddingBottom: isFunctionRow ? "2.5px" : "3.5px",
+            paddingBottom: pressed
+              ? isFunctionRow
+                ? "1px"
+                : "2px"
+              : isFunctionRow
+                ? "2.5px"
+                : "3.5px",
             paddingLeft: "1px",
             boxShadow: shadows,
-            transform: pressed ? "translateY(1px) scale(0.97)" : undefined,
+            transform: pressed ? "translateY(2.5px) scale(0.95)" : undefined,
           } as React.CSSProperties
         }
       >
         <span
           className="relative flex h-full w-full flex-col items-center justify-center gap-0.5 overflow-hidden rounded-[4.5px] border-t px-[1.5px] py-[1px]"
           style={{
-            backgroundImage: `linear-gradient(180deg, ${colorSet.faceTop} 0%, ${colorSet.faceBottom} 100%)`,
+            backgroundImage: `linear-gradient(180deg, ${faceTop} 0%, ${faceBottom} 100%)`,
             borderTopColor: "rgba(255, 255, 255, 0.24)",
-            color: colorSet.fg,
+            color: fg,
           }}
         >
           <span
             className={cn(
               "leading-none",
               count > 0 ? "font-bold" : "font-semibold",
-              pressed && "translate-y-[0.5px]"
+              pressed && "translate-y-[1px]"
             )}
-            style={{ fontSize: labelPx, color: colorSet.fg }}
+            style={{ fontSize: labelPx, color: fg }}
           >
             {spec.label}
           </span>
           {showInlineCount && (
             <span
               className="text-[10px] leading-none font-medium tabular-nums"
-              style={{ color: colorSet.subFg }}
+              style={{ color: subFg }}
             >
               {formatCompactCount(count)}
             </span>
@@ -580,7 +599,7 @@ export function KeyboardHeatmap({
           <span
             aria-hidden="true"
             className="absolute bottom-[3.5px] left-1/2 h-[1.5px] w-[9px] -translate-x-1/2 rounded-full"
-            style={{ backgroundColor: colorSet.subFg }}
+            style={{ backgroundColor: subFg }}
           />
         )}
         {isPeak && (
