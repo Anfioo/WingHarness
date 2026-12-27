@@ -3,9 +3,11 @@
 The **API 客户端** (API client) page is a Postman-like REST client: import a
 collection in six formats, a cURL command or an OpenAPI 3.x / Swagger 2.0
 document — or start from an empty workspace — then browse the request tree,
-edit a request, send it, export it again, or generate code in twelve languages.
-It sits in the sidebar under **工作台**, and like the repository pages it is a
-picker plus one window per workspace.
+edit a request, manage workspace data models and structured response
+definitions, validate a response against its declared schema, serve saved
+examples from a local Mock server, send the request, export it again, or
+generate code in twelve languages. It sits in the sidebar under **工作台**, and
+like the repository pages it is a picker plus one window per workspace.
 
 The split is deliberate: parsing, variable resolution and UI state are
 TypeScript ([`src/lib/api-core`](../../src/lib/api-core)), while the files and the
@@ -23,15 +25,20 @@ The window label is `api-ws-` plus the FNV-1a 64-bit hash of the workspace id;
 opening the same id again shows the existing window. The `api-ws-*` prefix must
 be listed in [`capabilities/default.json`](../../src-tauri/capabilities/default.json).
 
-A workspace window has three panes: the collection tree on the left, the request
-editor in the middle (URL bar, method, tabs for params / headers / body / auth),
-and the response viewer on the right (status, duration, size, headers, body,
-raw, cURL and generated code). The left sidebar switches between Collections
-and Data Models, like Apifox's sidebar. The response's Body, Raw, cURL and Code
-views, as well as the Data Models example view, use the same CodeMirror editor
-as the Notes and Server Manager pages, honouring the editor's theme and
-typography settings. The tree layout is per-workspace UI state and is kept in
-`localStorage` under `api-client-layout:<id>` — not in the data directory.
+A workspace window has a left sidebar, a middle request editor (URL bar, method,
+tabs for params / headers / body / auth / variables / responses) and a right
+response viewer (status, duration, size, and body / headers / raw / examples /
+cURL / generated code tabs, plus a Validate response switch). The left sidebar
+switches between Collections and Data Models, like Apifox's sidebar. Clicking a
+model opens a `Schema: <name>` tab in the main area that covers the middle and
+right columns; the fixed **Request** tab above returns to the editor. The top
+bar holds the workspace name, the Mock server settings entry and the
+environment bar. The response's Body, Raw, cURL and Code views, as well as the
+Data Models example view, use the same CodeMirror editor as the Notes and
+Server Manager pages, honouring the editor's theme and typography settings. The
+tree layout is per-workspace UI state and is kept in `localStorage` under
+`api-client-layout:<id>` (the model view uses a `:model` suffix) — not in the
+data directory.
 
 The collection tree's context menu offers **Import**, **Export**, **Generate
 Code** and **Copy as cURL**; the request editor's toolbar offers **Import cURL**,
@@ -90,8 +97,8 @@ file or URL → api_read_text_file | api_fetch_spec_url     (8 MiB cap, 30 s tim
 | External or URL `$ref` | Skipped, with a warning |
 | `allOf` | Flattened |
 | `requestBody.content` | JSON preferred, then form-urlencoded, then multipart, then raw |
-| `responses` | Status, description and success/failure example bodies captured on each request |
-| `components.schemas` / `definitions` | Named data models captured on the workspace |
+| `responses` | Structured response definitions per status: name, description, content type, schema (inline or `$ref`), headers and named examples |
+| `components.schemas` / `definitions` | Named data models with full schema metadata (description, format, enum, example, required, `$ref`) |
 | `http` bearer/basic, `apiKey` in header | Mapped to the request's auth |
 | `apiKey` in query or cookie, OAuth, callbacks, webhooks | Warned and left unset |
 
@@ -140,25 +147,101 @@ resolved request captured at send time, so editing the draft afterwards does
 not change the snippet until the next send. Ctrl/Cmd+S saves the workspace from
 anywhere in the workspace window.
 
-## Response examples and data models
+## Data models
 
-An OpenAPI 3.x or Swagger 2.0 import captures every documented response on its
-request (`responseExamples`): status, description, success/failure tone and an
-example body from `examples`, `example`, `schema.example` or a schema-generated
-placeholder. The response pane shows those statuses as chips between the status
-line and the tabs; selecting one replaces the Body / Raw view with that example
-(pretty-printed, with a copy button and a "show live response" link). By
-default the live response stays visible. Actual responses are always shown in
-the status line.
+An OpenAPI 3.x or Swagger 2.0 import captures `components.schemas` (OpenAPI 3)
+or `definitions` (Swagger 2) as `schemas` on the workspace, keeping each full
+JSON Schema — description, format, enum, example, required and local `$ref`
+pointers. The left sidebar's **Data Models** view lists the model names and a
+**New model** action; clicking a name opens a `Schema: <name>` tab in the main
+area that covers the middle and right columns. Its field table shows each
+field's name, type, format, required flag, description and example, with `$ref`
+and `allOf` flattened for display while untouched properties are written back
+unchanged.
 
-The same import captures `components.schemas` (OpenAPI 3) or `definitions`
-(Swagger 2) as `schemas` on the workspace. The Data Models sidebar lists those
-names and shows each model's flattened fields (`$ref` and `allOf` resolved),
-types, required flags and a representative JSON example. Both arrays are
-optional on the wire and default to empty for older workspaces, so existing
-workspace JSON files keep loading. Kivo's copied import/export code has no
-schema or response-example model; these fields are first-party extensions and
-are not emitted by Kivo's export formats.
+- **Edit and save** — change fields or the model description, then **Save
+  model** stages the model in the workspace window and marks it dirty; Ctrl/Cmd+S
+  (or a save in the request editor) writes the workspace to disk. **Delete**
+  removes the model and closes its tab.
+- **Generate from JSON** — paste a JSON payload to infer a model (object, array,
+  string, integer, number, boolean, null); object keys become required
+  properties whose examples are the pasted values.
+- **Extract response as model** — takes the JSON body of the latest live
+  response, suggests a unique model name from the selected request's name and
+  opens the same dialog prefilled.
+- **Generate model code** — renders the current model as TypeScript, Go, Java
+  or Python declarations with a copy button.
+- **Model references** — a request's JSON body can pick a model from
+  **Reference a data model**, which stores `{ "$ref": "<name>" }` in the body
+  text and shows the model's field table and example below the editor. A
+  response definition's data structure can likewise be inline JSON Schema or a
+  model reference; both forms resolve against the workspace's `schemas`.
+
+## Structured responses and examples
+
+Each request stores `responses: ApiResponse[]`, one entry per status code (or
+`"default"`). An entry holds the status code, name, description, content type,
+data structure (inline JSON Schema or a `$ref` to a workspace model), response
+headers and a list of named examples. The request editor's **Responses** tab
+lists the statuses on the left and edits the selected one on the right: any
+status code can be added by hand — including 400, 404 and 500 failure
+responses — and malformed or duplicate codes are rejected inline. Every edit
+marks the workspace dirty.
+
+After a response arrives, the response viewer shows a read-only
+documented-response bar under the live status line: the matching definition's
+status tone, name, description, content type, referenced model and example
+count, or a hint when the status is not declared. Documented examples live in
+their own **Examples** tab, where a status picker and an example-name picker
+choose what to display; examples never replace the live Body/Raw views.
+
+The legacy `responseExamples` field was removed without migration (decision
+Q3). Older workspace JSON files still load, with empty `responses` and
+`schemas`; re-import the spec to repopulate them. Kivo's copied import/export
+code has no schema or structured-response model; these fields are first-party
+extensions and are not emitted by Kivo's export formats.
+
+## Response validation
+
+The **Validate response** switch above the response tabs checks the live
+response body against the definition matching the live status code (falling
+back to `"default"`) with a minimal schema check. `$ref` resolves against the
+workspace models, and the result shows pass/fail plus one row per mismatch with
+a JSON path such as `$.items[0].id`:
+
+- required fields that are missing;
+- basic type mismatches (`string`, `integer`, `number`, `boolean`, `array`,
+  `object`, `null`);
+- values outside a declared `enum`;
+- a body that is not valid JSON.
+
+Only those checks run: `format`, `oneOf`/`anyOf` and extra-property rules are
+not validated and no JSON Schema library is bundled. When the matched response
+declares no data structure, the panel says so.
+
+## Local Mock server
+
+The top bar's Mock entry opens the **Local Mock** settings: an enable switch, a
+port (`0` lets the OS pick a free port), an optional path prefix, Start/Stop,
+the live running/stopped status, the server URL (including the path prefix)
+with a copy button, and the last error. While the server is running, every
+saved workspace revision change pushes the new snapshot through
+`api_mock_configure`.
+
+The server listens on `127.0.0.1` only. It matches an incoming request by
+method and path against the saved workspace's requests, treating `{{baseUrl}}`
+and `{param}` / `{{param}}` path placeholders as single segments and requiring
+the configured prefix on a path-segment boundary. For the matched request it
+serves the lowest 2xx response that has an example (otherwise the first
+response with an example) and that response's first named example: the
+response's status code, its enabled headers and the example body. If no
+`Content-Type` header is declared, one is added from the example's or the
+response's content type. Unmatched requests and malformed paths receive a
+plain-text 404; request bodies above 1 MiB receive a 413. Request bodies and
+`Authorization` headers are never logged.
+
+Mock configuration and status live in the window's memory, while the listener
+is process-wide: it stops from the dialog or when the app exits.
 
 ## Commands
 
@@ -168,6 +251,7 @@ are not emitted by Kivo's export formats.
 | Import | `api_read_text_file`, `api_fetch_spec_url`, `api_import_parse`, `api_import_apply` |
 | Export | `api_export_build`, `api_export_write_file` |
 | Send | `api_send_request`, `api_cancel_request` |
+| Mock | `api_mock_start`, `api_mock_stop`, `api_mock_status`, `api_mock_configure` |
 | Misc | `api_app_version` |
 
 Collections, requests and environments have no commands of their own: they are
@@ -183,7 +267,7 @@ Errors serialise as `{ code, message }` with `http`, `io`, `not_found`, `json`,
 ```
 <data dir>/.api-client/
 ├── workspaces.json      # index of { id, name, … }
-└── <id>.json            # one WorkspaceTree: collections, environments, revision
+└── <id>.json            # one WorkspaceTree: collections, environments, schemas, revision
 ```
 
 Workspace ids are at most 64 characters of `[A-Za-z0-9_-]`, and names are
@@ -226,6 +310,9 @@ reads it on a blocking thread so a large upload cannot stall the async runtime.
   to the first environment.
 - **No streaming UI.** A response is rendered when it finishes, not as it
   arrives.
+- **Mock configuration and status live in the window's memory**, not in the
+  workspace file; the running listener is process-wide and keeps the last
+  snapshot pushed to it.
 - **Save is manual** and one window wins; an import into an existing workspace
   passes the current revision, so a conflict is reported instead of silently
   overwriting a newer save. The picker's new-workspace import creates its own
@@ -238,8 +325,9 @@ reads it on a blocking thread so a large upload cannot stall the async runtime.
 
 1. Add `api-core` to `src-tauri/Cargo.toml` and expose its commands from
    `invoke.rs`.
-2. Add every `api_*` command to `build.rs` `COMMANDS` and grant `allow-api-*`;
-   add `api-ws-*` to the capability's window list.
+2. Add every `api_*` command to `build.rs` `COMMANDS` and grant `allow-api-*`
+   (including `allow-api-mock-*`); add `api-ws-*` to the capability's window
+   list.
 3. Set `api_core::store::CONFIG_DIR` in setup.
 4. Copy `src/lib/api-core`, `src/features/api-client`,
    `src/pages/api-client` and `src/lib/api-windows.ts`.
@@ -265,3 +353,8 @@ reads it on a blocking thread so a large upload cannot stall the async runtime.
 | An import skipped non-HTTP requests | Only HTTP requests are supported; `skippedNonHttp` and the preview warnings name each one |
 | Export warns about plain-text credentials | Auth contains a literal secret; enable redaction or confirm before exporting |
 | Cancel does nothing | The send already finished, or the request id does not match |
+| Mock server does not start | The port is already in use or out of range; the dialog shows the bind error and the status stays stopped |
+| Mock returns 404 for a saved request | The method or path does not match, the configured path prefix is missing, or no response has an example |
+| Old workspace shows no models or responses | `responseExamples` is not migrated; re-import the spec |
+| Validation says no data structure is declared | The response definition for that status has an empty schema |
+| A saved model change is gone after reopening | Only the window's model was saved; press Ctrl/Cmd+S to persist the workspace |
