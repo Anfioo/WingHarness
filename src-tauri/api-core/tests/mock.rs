@@ -267,7 +267,11 @@ async fn start_serves_example_and_stop_releases_port() {
     let status = commands::api_mock_start(config.clone()).await.unwrap();
     assert!(status.running);
     assert!(status.port > 0);
-    assert_eq!(status.url, format!("http://127.0.0.1:{}", status.port));
+    assert_eq!(
+        status.url,
+        format!("http://127.0.0.1:{}/v1", status.port),
+        "the status URL carries the configured base path"
+    );
     // Starting twice keeps the same listener.
     let again = commands::api_mock_start(config).await.unwrap();
     assert_eq!(again, status);

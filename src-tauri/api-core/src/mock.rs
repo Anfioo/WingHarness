@@ -112,7 +112,9 @@ fn status_from(state: &MockState) -> MockStatus {
         Some(server) => MockStatus {
             running: true,
             port: server.port,
-            url: format!("http://127.0.0.1:{}", server.port),
+            // Requests must carry the configured path prefix, so the displayed
+            // base URL includes it as well.
+            url: format!("http://127.0.0.1:{}{}", server.port, state.config.base_path),
             error: state.last_error.clone(),
         },
         None => MockStatus {
