@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
 import { Button } from "@/components/ui/button";
@@ -105,10 +105,17 @@ export function WorkspaceView({
 }) {
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.welcome" });
   const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
+  const { t: tSchemas } = useTranslation("translation", { keyPrefix: "apiClient.schemas" });
+  const { t: tMock } = useTranslation("translation", { keyPrefix: "apiClient.mock" });
   const open = useApiClient((state) => state.openWorkspace);
   const tree = useApiClient((state) => state.tree);
   const openLoading = useApiClient((state) => state.openLoading);
   const openError = useApiClient((state) => state.openError);
+  const activeSchemaTab = useApiClient((state) => state.activeSchemaTab);
+  const openSchemaTabs = useApiClient((state) => state.openSchemaTabs);
+  const selectSchemaTab = useApiClient((state) => state.selectSchemaTab);
+  const closeSchemaTab = useApiClient((state) => state.closeSchemaTab);
+  const mockStatus = useApiClient((state) => state.mockStatus);
   useApiClientSaveShortcut();
 
   const layoutId = useMemo(() => `api-client-layout:${workspaceId}`, [workspaceId]);
@@ -195,13 +202,55 @@ export function WorkspaceView({
           <Loader2 className="text-muted-foreground size-3.5 shrink-0 animate-spin" />
         ) : null}
         {tree ? (
-          <div className="shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
+            <span
+              className="text-muted-foreground text-[11px]"
+              title={mockStatus.error ?? undefined}
+            >
+              {mockStatus.running ? tMock("statusRunning") : tMock("statusStopped")}
+            </span>
             <EnvironmentBar onManage={() => setEnvironmentOpen(true)} />
           </div>
         ) : null}
       </div>
       <EnvironmentDialog open={environmentOpen} onOpenChange={setEnvironmentOpen} />
       <TransferDialogHost {...activeDialogs} workspaceId={workspaceId} />
+      {tree ? (
+        <div className="border-border flex h-8 shrink-0 items-center gap-1 border-b px-2">
+          <button
+            type="button"
+            onClick={() => selectSchemaTab(null)}
+            className={
+              activeSchemaTab === null
+                ? "bg-muted text-foreground rounded px-2 py-0.5 text-xs font-medium"
+                : "text-muted-foreground hover:text-foreground rounded px-2 py-0.5 text-xs"
+            }
+          >
+            {tCommon("labels.request")}
+          </button>
+          {openSchemaTabs.map((name) => (
+            <span
+              key={name}
+              className={
+                activeSchemaTab === name
+                  ? "bg-muted text-foreground flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium"
+                  : "text-muted-foreground hover:text-foreground flex items-center gap-1 rounded px-2 py-0.5 text-xs"
+              }
+            >
+              <button type="button" onClick={() => selectSchemaTab(name)}>
+                {tSchemas("tabLabel", { name })}
+              </button>
+              <button
+                type="button"
+                onClick={() => closeSchemaTab(name)}
+                aria-label={tSchemas("closeTab", { name })}
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className="min-h-0 flex-1">
         <Group className="h-full" defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
           <Panel
@@ -217,7 +266,14 @@ export function WorkspaceView({
           </Panel>
           <Separator className="bg-border w-px" />
           <Panel id="request" defaultSize="38" minSize="24" className="h-full overflow-hidden">
-            <RequestPane />
+            {activeSchemaTab === null ? (
+              <RequestPane />
+            ) : (
+              /* F2 mounts the model detail tab (SchemaTab) here. */
+              <div className="text-muted-foreground flex h-full items-center justify-center p-4 text-xs">
+                {tSchemas("tabLabel", { name: activeSchemaTab })}
+              </div>
+            )}
           </Panel>
           <Separator className="bg-border w-px" />
           <Panel
@@ -226,7 +282,7 @@ export function WorkspaceView({
             minSize="24"
             className="h-full overflow-hidden"
           >
-            <ResponsePane />
+            {activeSchemaTab === null ? <ResponsePane /> : null}
           </Panel>
         </Group>
       </div>

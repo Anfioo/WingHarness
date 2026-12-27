@@ -54,17 +54,17 @@ describe("OpenAPI response examples and data models", () => {
   it("extracts documented success and failure examples", () => {
     const result = parseOpenApiDocument(JSON.stringify(SPEC));
     const request = result.collections[0]!.children[0]!.requests[0]!;
-    expect(request.responseExamples).toHaveLength(2);
-    const ok = request.responseExamples!.find((item) => item.status === "200");
-    const missing = request.responseExamples!.find((item) => item.status === "404");
-    expect(ok?.success).toBe(true);
-    expect(JSON.parse(ok!.body)).toEqual({
+    expect(request.responses).toHaveLength(2);
+    const ok = request.responses!.find((item) => item.status === "200");
+    const missing = request.responses!.find((item) => item.status === "404");
+    expect(ok?.examples[0]?.success).toBe(true);
+    expect(JSON.parse(ok!.examples[0]!.body)).toEqual({
       id: 0,
       name: "Rex",
       owner: { email: "user@example.com" },
     });
-    expect(missing?.success).toBe(false);
-    expect(JSON.parse(missing!.body)).toEqual({ error: "missing" });
+    expect(missing?.examples[0]?.success).toBe(false);
+    expect(JSON.parse(missing!.examples[0]!.body)).toEqual({ error: "missing" });
   });
 
   it("extracts named schemas with resolved fields and examples", () => {

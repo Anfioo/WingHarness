@@ -355,7 +355,7 @@ fn request_from_kivo(record: &RequestRecord) -> RequestDef {
         variables: Vec::new(),
         timeout_ms: (record.timeout_ms > 0).then_some(record.timeout_ms),
         follow_redirects: Some(record.follow_redirects),
-        response_examples: Vec::new(),
+        responses: Vec::new(),
     }
 }
 

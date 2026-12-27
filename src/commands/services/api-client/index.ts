@@ -16,6 +16,8 @@ import type {
   ImportParseResult,
   ImportResult,
   KivoImportTarget,
+  MockConfig,
+  MockStatus,
   SendRequest,
   TextFile,
   WorkspaceMeta,
@@ -27,6 +29,8 @@ import type {
   FetchSpecUrlPayload,
   ImportApplyPayload,
   ImportParsePayload,
+  MockConfigurePayload,
+  MockStartPayload,
   ReadTextFilePayload,
   SendRequestPayload,
   WorkspaceCreatePayload,
@@ -155,4 +159,24 @@ export function apiExportWriteFile(path: string, content: string): Promise<TextF
     path,
     content,
   });
+}
+
+/** Start the local Mock server with the given configuration. */
+export function apiMockStart(config: MockConfig): Promise<MockStatus> {
+  return invokeCommand<MockStartPayload, MockStatus>("api_mock_start", { config });
+}
+
+/** Stop the local Mock server. */
+export function apiMockStop(): Promise<MockStatus> {
+  return invokeCommand<Record<string, never>, MockStatus>("api_mock_stop", {});
+}
+
+/** Query the current local Mock server status. */
+export function apiMockStatus(): Promise<MockStatus> {
+  return invokeCommand<Record<string, never>, MockStatus>("api_mock_status", {});
+}
+
+/** Push the current workspace snapshot into the local Mock server. */
+export function apiMockConfigure(tree: WorkspaceTree): Promise<MockStatus> {
+  return invokeCommand<MockConfigurePayload, MockStatus>("api_mock_configure", { tree });
 }

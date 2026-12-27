@@ -187,10 +187,13 @@ export function ResponsePane(): ReactNode {
   }
 
   const isSnippet = tab === "curl" || tab === "code";
-  const examples = (draft?.responseExamples ?? []).map((item) => ({
-    ...item,
-    body: formatExampleBody(item.body),
-  }));
+  const examples = (draft?.responses ?? []).flatMap((item) =>
+    item.examples.map((example) => ({
+      ...example,
+      status: item.status,
+      body: formatExampleBody(example.body),
+    }))
+  );
   const selectedExample = examples.find((item) => item.status === exampleStatus) ?? null;
 
   return (

@@ -3,6 +3,7 @@
 //! [`crate::cancel`]); payloads are the shared [`crate::models`] types.
 
 pub mod kivo;
+pub mod mock;
 
 use std::time::Duration;
 

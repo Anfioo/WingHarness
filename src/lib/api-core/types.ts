@@ -69,8 +69,10 @@ export interface Auth {
   apiKeyValue: string;
 }
 
-/** A documented success / failure response example from an imported specification. */
+/** One named response example attached to a status-code response definition. */
 export interface ApiResponseExample {
+  /** Name of this example; empty when unnamed. */
+  name: string;
   /** HTTP status code, or `"default"` when the spec uses the default response. */
   status: string;
   /** Short description from the spec (OpenAPI `description`). */
@@ -81,6 +83,41 @@ export interface ApiResponseExample {
   body: string;
   /** Content type of the example body, when the spec declares one. */
   contentType: string;
+}
+
+/** A structured response definition for one HTTP status code. */
+export interface ApiResponse {
+  /** HTTP status code, or `"default"` when the spec uses the default response. */
+  status: string;
+  /** Short name for this response. */
+  name: string;
+  /** Description from the spec or entered by the user. */
+  description: string;
+  /** MIME type of the response body. */
+  contentType: string;
+  /** Inline JSON Schema or `{ "$ref": "<modelName>" }`. */
+  schema: Record<string, unknown>;
+  /** Response headers declared for this status. */
+  headers: KeyValue[];
+  /** Multiple named examples for this status. */
+  examples: ApiResponseExample[];
+}
+
+/** Configuration of the local loopback Mock server. */
+export interface MockConfig {
+  enabled: boolean;
+  /** `0` lets the OS allocate a free port. */
+  port: number;
+  /** Optional path prefix the Mock server listens under. */
+  basePath: string;
+}
+
+/** Current state of the local loopback Mock server. */
+export interface MockStatus {
+  running: boolean;
+  port: number;
+  url: string;
+  error: string | null;
 }
 
 /** A saved request. `method`, `url`, `params` and `headers` may contain `{{var}}` templates. */
@@ -106,8 +143,8 @@ export interface RequestDef {
   timeoutMs: number | null;
   /** `null` follows the engine default (true). */
   followRedirects: boolean | null;
-  /** Documented response examples from an imported spec; optional. */
-  responseExamples?: ApiResponseExample[];
+  /** Structured response definitions keyed by status code; optional. */
+  responses?: ApiResponse[];
 }
 
 /** A collection or a nested folder. Top-level collections are plain nodes. */
