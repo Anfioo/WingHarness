@@ -9,6 +9,7 @@ import { EnvironmentBar } from "@/features/api-client/environment/env-bar";
 import { EnvironmentDialog } from "@/features/api-client/environment/dialog";
 import { ExportDialog } from "@/features/api-client/export/dialog";
 import { AllFormatImportDialog } from "@/features/api-client/import/all-format-dialog";
+import { MockSettings } from "@/features/api-client/mock-settings";
 import { RequestPane } from "@/features/api-client/request";
 import { ResponsePane } from "@/features/api-client/response";
 import { ModelTab } from "@/features/api-client/schemas/model-tab";
@@ -107,7 +108,6 @@ export function WorkspaceView({
   const { t } = useTranslation("translation", { keyPrefix: "apiClient.welcome" });
   const { t: tCommon } = useTranslation("translation", { keyPrefix: "apiClient.common" });
   const { t: tSchemas } = useTranslation("translation", { keyPrefix: "apiClient.schemas" });
-  const { t: tMock } = useTranslation("translation", { keyPrefix: "apiClient.mock" });
   const open = useApiClient((state) => state.openWorkspace);
   const tree = useApiClient((state) => state.tree);
   const openLoading = useApiClient((state) => state.openLoading);
@@ -116,7 +116,6 @@ export function WorkspaceView({
   const openSchemaTabs = useApiClient((state) => state.openSchemaTabs);
   const selectSchemaTab = useApiClient((state) => state.selectSchemaTab);
   const closeSchemaTab = useApiClient((state) => state.closeSchemaTab);
-  const mockStatus = useApiClient((state) => state.mockStatus);
   useApiClientSaveShortcut();
 
   const layoutId = useMemo(() => `api-client-layout:${workspaceId}`, [workspaceId]);
@@ -204,12 +203,7 @@ export function WorkspaceView({
         ) : null}
         {tree ? (
           <div className="flex shrink-0 items-center gap-2">
-            <span
-              className="text-muted-foreground text-[11px]"
-              title={mockStatus.error ?? undefined}
-            >
-              {mockStatus.running ? tMock("statusRunning") : tMock("statusStopped")}
-            </span>
+            <MockSettings />
             <EnvironmentBar onManage={() => setEnvironmentOpen(true)} />
           </div>
         ) : null}
