@@ -63,9 +63,19 @@ export function TrendChart({ range, trend }: TrendChartProps): React.ReactElemen
   );
 
   const peak = points.reduce((max, point) => Math.max(max, point.keys), 0);
-  const average = Math.round(
-    points.reduce((sum, point) => sum + point.keys, 0) / Math.max(points.length, 1)
-  );
+  // The daily average divides by the elapsed calendar days of the period, so
+  // the year view's twelve monthly buckets are not diluted by future months.
+  const averageDays = useMemo(() => {
+    if (range !== "year") return Math.max(points.length, 1);
+    const year = Number(points[0]?.key.slice(0, 4));
+    if (!Number.isInteger(year) || year < 1970) return Math.max(points.length, 1);
+    const now = new Date();
+    const start = new Date(year, 0, 1).getTime();
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const elapsed = Math.floor((end - start) / 86_400_000) + 1;
+    return Math.max(1, Math.min(elapsed, 366));
+  }, [range, points]);
+  const average = Math.round(points.reduce((sum, point) => sum + point.keys, 0) / averageDays);
   const ceiling = Math.max(1, ...points.map((point) => Math.max(point.keys, point.clicks)));
   const activeIndex = hoverIndex !== null && hoverIndex < points.length ? hoverIndex : null;
   const active = activeIndex !== null ? points[activeIndex] : null;
