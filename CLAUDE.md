@@ -23,6 +23,7 @@ example of each platform feature are done; what the app is *for* is yours to add
 | Backup <!-- backup --> | `src-tauri/backup-core/`, `src-tauri/src/commands/backup/`, `src/pages/backup/`, `src/components/backup/` | Rust/React | Encrypted `.whz` create and restore, scheduled restore mode, path rewriting, external checklist and project database workspaces | [BACKUP.md](./docs/features/BACKUP.md) |
 | Vault <!-- vault --> | `src-tauri/vault-core/`, `src-tauri/src/commands/vault.rs`, `src/pages/vault/`, `src/components/vault/` | Rust/React | Encrypted credential vault for servers, mail, database and FRP, with unlock, lock, remember, reveal and first migration | [VAULT.md](./docs/features/VAULT.md) |
 | Autostart <!-- autostart --> | `src-tauri/src/autostart/`, `src-tauri/src/commands/autostart.rs`, `src/windows/settings/autostart-section.tsx`, `src/components/autostart/` | Rust/React | Login registration, elevation and the modules that start with the app | [AUTOSTART.md](./docs/features/AUTOSTART.md) |
+| Keyboard statistics <!-- keyboard-view --> | `src-tauri/keyboard-view-core/`, `src/pages/keyboard-view/`, `src/components/keyboard-view/` | Rust/React | Global keyboard and mouse counters (off by default), keycap heatmap, Top 10, single-key detail and trend chart across four periods | [KEYBOARD_VIEW.md](./docs/features/KEYBOARD_VIEW.md) |
 | Documentation | `docs/` | Markdown | Cross-cutting guides at the root; one guide per feature under `docs/features/` | — |
 
 Both module guides are loaded automatically when working inside those
@@ -160,6 +161,7 @@ Features — one per directory under `docs/features/`, each with a `.zh-CN.md`:
 - [FILE_PREVIEW.md](./docs/features/FILE_PREVIEW.md) — the viewer subsystem and how to add a format
 - [FRP.md](./docs/features/FRP.md) — the FRP console, `frpc` processes and generated configs
 - [GIT.md](./docs/features/GIT.md) — the local Git client
+- [KEYBOARD_VIEW.md](./docs/features/KEYBOARD_VIEW.md) — keyboard and mouse statistics: collection switches, data files, four periods, keycap heatmap and trend chart
 - [MCP_HUB.md](./docs/features/MCP_HUB.md) — the local MCP gateway
 - [MCP_SERVERS.md](./docs/features/MCP_SERVERS.md) — the built-in `servers` MCP tools and AI terminal
 - [MD_EDITOR.md](./docs/features/MD_EDITOR.md) — the multi-tab Markdown editor

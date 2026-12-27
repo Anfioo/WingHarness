@@ -103,6 +103,7 @@ WingHarness 源自作者自己的私有工作流应用
 | [Zephyr](https://github.com/Juwan-Hwang/Zephyr)                       | MIT          | Mihomo GUI 设计                                                                            |
 | [nest-unzip](https://github.com/LingLingDayo/nest-unzip)              | 无许可证     | 归档解压行为：嵌套深度、按父目录跳过同级包、回滚、进度                                     |
 | [Zinnia](https://github.com/BurntToasters/Zinnia)                     | MPL-2.0      | Windows 经典右键菜单布局、argv 路由、多选交接                                              |
+| [Tools3000](https://github.com/yuan278501381/Tools3000)               | GPL-3.0 + Windows 链接例外 | 按键统计页面信息架构、键帽布局表、连发过滤与键鼠钩子统计语义；实现全部为本仓重写           |
 
 ## 移植检查清单
 

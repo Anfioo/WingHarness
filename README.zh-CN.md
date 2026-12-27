@@ -164,6 +164,7 @@ pnpm dlx shadcn@latest add button
 | [FILE_PREVIEW.zh-CN.md](./docs/features/FILE_PREVIEW.zh-CN.md)                 | 预览引擎、独立空格窗口、文本编辑、支持的格式、如何新增一种格式                                                          |
 | [FRP.zh-CN.md](./docs/features/FRP.zh-CN.md)                                   | FRP 控制台：生成 `frpc` 配置、子进程与日志                                                                              |
 | [GIT.zh-CN.md](./docs/features/GIT.zh-CN.md)                                   | 本地 Git 客户端，每个仓库一个窗口                                                                                       |
+| [KEYBOARD_VIEW.zh-CN.md](./docs/features/KEYBOARD_VIEW.zh-CN.md)               | 键鼠按键统计：键帽热力图、Top 10、趋势图与四档周期；全局采集默认关闭                                                    |
 | [MCP_HUB.zh-CN.md](./docs/features/MCP_HUB.zh-CN.md)                           | 用一个本地端点聚合本地 MCP 服务器                                                                                       |
 | [MCP_SERVERS.zh-CN.md](./docs/features/MCP_SERVERS.zh-CN.md)                   | 内置 MCP 服务器 `servers`：SSH/SFTP 工具、AI 终端、权限策略、令牌范围与存储                                             |
 | [MD_EDITOR.zh-CN.md](./docs/features/MD_EDITOR.zh-CN.md)                       | 多标签 Markdown 编辑器，文件留在原处                                                                                    |
