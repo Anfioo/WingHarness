@@ -34,7 +34,6 @@ const LLKHF_INJECTED: u32 = 0x10;
 const LLMHF_INJECTED: u32 = 0x01;
 
 static KEY_SLOTS: [AtomicU64; KEY_SLOT_COUNT] = [const { AtomicU64::new(0) }; KEY_SLOT_COUNT];
-static TOTAL_KEYS: AtomicU64 = AtomicU64::new(0);
 static LEFT_CLICKS: AtomicU64 = AtomicU64::new(0);
 static RIGHT_CLICKS: AtomicU64 = AtomicU64::new(0);
 static SCROLLS: AtomicU64 = AtomicU64::new(0);
@@ -84,6 +83,7 @@ pub fn start(count_key_repeat: bool) -> KeyboardViewResult<()> {
 pub fn stop() {
     #[cfg(windows)]
     hook_windows::stop();
+    reset_filter();
 }
 
 /// Whether the global hooks are currently installed and running.
@@ -109,21 +109,35 @@ pub fn reset_filter() {
     MOUSE_MOVE_STATE.has_last.store(false, Ordering::Release);
 }
 
+/// Statistics VKs of the keys physically held down right now, ascending.
+///
+/// Returns an empty list while the hook is not installed.
+pub fn pressed_vks() -> Vec<u32> {
+    if !is_running() {
+        return Vec::new();
+    }
+    REPEAT_FILTER.pressed_slots()
+}
+
 /// Atomically drains all pending counters into a `RawDelta`.
 ///
 /// Only the statistics flusher and explicit flush calls invoke this; the
-/// `StatsEngine` lock serializes concurrent callers.
+/// `StatsEngine` lock serializes concurrent callers. The total key count is
+/// derived from the drained per-key counts so a key-down landing mid-drain can
+/// never desynchronize `key_counts` from `total_keys`.
 pub fn drain_pending() -> RawDelta {
     let mut key_counts = Vec::new();
+    let mut total_keys = 0u64;
     for (vk, slot) in KEY_SLOTS.iter().enumerate() {
         let count = slot.swap(0, Ordering::AcqRel);
         if count > 0 {
+            total_keys = total_keys.saturating_add(count);
             key_counts.push((vk as u32, count));
         }
     }
     let mouse_distance_fp = MOUSE_DISTANCE_FP.swap(0, Ordering::AcqRel);
     RawDelta {
-        total_keys: TOTAL_KEYS.swap(0, Ordering::AcqRel),
+        total_keys,
         left_clicks: LEFT_CLICKS.swap(0, Ordering::AcqRel),
         right_clicks: RIGHT_CLICKS.swap(0, Ordering::AcqRel),
         scrolls: SCROLLS.swap(0, Ordering::AcqRel),
@@ -138,7 +152,6 @@ pub(crate) fn record_key_down(stats_vk: u32) {
         return;
     }
     KEY_SLOTS[slot].fetch_add(1, Ordering::Relaxed);
-    TOTAL_KEYS.fetch_add(1, Ordering::Relaxed);
 }
 
 pub(crate) fn record_left_click() {
@@ -244,12 +257,55 @@ mod tests {
             let delta = drain_pending();
             assert_eq!(delta.total_keys, 3);
             assert_eq!(delta.key_counts, vec![(0x41, 2), (269, 1)]);
+            assert_eq!(
+                delta.total_keys,
+                delta.key_counts.iter().map(|(_, count)| count).sum::<u64>()
+            );
             assert_eq!(delta.left_clicks, 1);
             assert_eq!(delta.right_clicks, 1);
             assert_eq!(delta.scrolls, 1);
             assert!((delta.mouse_distance - 7.0).abs() < 0.002);
 
             assert_eq!(drain_pending(), RawDelta::default());
+        });
+    }
+
+    #[test]
+    fn drain_total_matches_key_count_sum_across_drains() {
+        isolated(|| {
+            for vk in [0x10, 0x57, 0x57, 0x10D, 0, 511] {
+                record_key_down(vk);
+            }
+            let first = drain_pending();
+            assert_eq!(
+                first.total_keys,
+                first.key_counts.iter().map(|(_, count)| count).sum::<u64>()
+            );
+            assert_eq!(
+                first.key_counts,
+                vec![(0, 1), (0x10, 1), (0x57, 2), (0x10D, 1), (511, 1)]
+            );
+
+            record_key_down(0x41);
+            let second = drain_pending();
+            assert_eq!(second.total_keys, 1);
+            assert_eq!(second.key_counts, vec![(0x41, 1)]);
+            assert_eq!(drain_pending(), RawDelta::default());
+        });
+    }
+
+    #[test]
+    fn pressed_vks_is_empty_while_stopped_and_stop_clears_filter() {
+        isolated(|| {
+            assert!(REPEAT_FILTER.on_key_down(0x10, false));
+            assert!(REPEAT_FILTER.on_key_down(0x57, false));
+            assert_eq!(REPEAT_FILTER.pressed_slots(), vec![0x10, 0x57]);
+            // The hook is not installed in tests, so the query reports nothing.
+            assert!(pressed_vks().is_empty());
+
+            stop();
+            assert!(REPEAT_FILTER.pressed_slots().is_empty());
+            assert!(pressed_vks().is_empty());
         });
     }
 

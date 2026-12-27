@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-keyboard-view-pressed-keys"
+description = "Enables the keyboard_view_pressed_keys command without any pre-configured scope."
+commands.allow = ["keyboard_view_pressed_keys"]
+
+[[permission]]
+identifier = "deny-keyboard-view-pressed-keys"
+description = "Denies the keyboard_view_pressed_keys command without any pre-configured scope."
+commands.deny = ["keyboard_view_pressed_keys"]

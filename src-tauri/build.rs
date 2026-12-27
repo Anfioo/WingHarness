@@ -412,6 +412,7 @@ const COMMANDS: &[&str] = &[
     "keyboard_view_clear_all",
     "keyboard_view_clear_today",
     "keyboard_view_lock_states",
+    "keyboard_view_pressed_keys",
     "keyboard_view_settings_update",
     "keyboard_view_snapshot",
     "list_claude_families",

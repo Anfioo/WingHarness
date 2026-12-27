@@ -50,3 +50,9 @@ pub fn keyboard_view_clear_all() -> KeyboardViewResult<()> {
 pub fn keyboard_view_lock_states() -> KeyboardViewResult<KeyboardLockStates> {
     Ok(locks::read())
 }
+
+/// Return the statistics VKs of the keys currently held down (empty while paused).
+#[tauri::command]
+pub fn keyboard_view_pressed_keys() -> KeyboardViewResult<Vec<u32>> {
+    Ok(hook::pressed_vks())
+}

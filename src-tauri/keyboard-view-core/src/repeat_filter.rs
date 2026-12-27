@@ -66,6 +66,20 @@ impl KeyPressRepeatFilter {
             None => false,
         }
     }
+
+    /// Returns every slot whose press bit is currently set, in ascending order.
+    pub fn pressed_slots(&self) -> Vec<u32> {
+        let mut slots = Vec::new();
+        for (word_idx, word) in self.pressed_bits.iter().enumerate() {
+            let mut bits = word.load(Ordering::Acquire);
+            while bits != 0 {
+                let bit = bits.trailing_zeros();
+                slots.push(word_idx as u32 * BITS_PER_WORD + bit);
+                bits &= bits - 1;
+            }
+        }
+        slots
+    }
 }
 
 impl Default for KeyPressRepeatFilter {
@@ -145,6 +159,21 @@ mod tests {
         assert!(filter.is_pressed(64));
         assert!(!filter.is_pressed(63));
         assert!(filter.on_key_down(63, false));
+    }
+
+    #[test]
+    fn pressed_slots_lists_combo_keys_in_ascending_order() {
+        let filter = KeyPressRepeatFilter::new();
+        assert!(filter.pressed_slots().is_empty());
+        assert!(filter.on_key_down(0x57, false)); // W
+        assert!(filter.on_key_down(0x10, false)); // Shift
+        assert!(filter.on_key_down(0x10D, false)); // Numpad Enter
+        assert!(filter.on_key_down(0, false)); // slot 0
+        assert_eq!(filter.pressed_slots(), vec![0, 0x10, 0x57, 0x10D]);
+        filter.on_key_up(0x10);
+        assert_eq!(filter.pressed_slots(), vec![0, 0x57, 0x10D]);
+        filter.reset_all();
+        assert!(filter.pressed_slots().is_empty());
     }
 
     #[test]
