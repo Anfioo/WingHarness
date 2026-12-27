@@ -2,7 +2,7 @@
  * Helpers for the documented success / failure response examples extracted
  * from an OpenAPI 3.x or Swagger 2.0 operation.
  */
-import type { ApiResponseExample, RequestDef } from "./types";
+import type { ApiResponse, RequestDef } from "./types";
 
 /** Pretty-print a response example body when it is compact JSON. */
 export function formatExampleBody(body: string): string {
@@ -15,16 +15,16 @@ export function formatExampleBody(body: string): string {
   }
 }
 
-/** Add `responseExamples` to a request while keeping its field order stable. */
-export function withResponseExamples(
-  request: RequestDef,
-  responseExamples: ApiResponseExample[]
-): RequestDef {
+/** Add `responses` to a request while keeping its field order stable. */
+export function withResponses(request: RequestDef, responses: ApiResponse[]): RequestDef {
   return {
     ...request,
-    responseExamples: responseExamples.map((item) => ({
+    responses: responses.map((item) => ({
       ...item,
-      body: formatExampleBody(item.body),
+      examples: item.examples.map((example) => ({
+        ...example,
+        body: formatExampleBody(example.body),
+      })),
     })),
   };
 }

@@ -12,6 +12,7 @@ import type {
   ImportOptions,
   ImportResult,
   KivoImportTarget,
+  MockConfig,
   SendRequest,
   WorkspaceTree,
 } from "@/lib/api-core/types";
@@ -34,6 +35,8 @@ export type {
   ImportResult,
   KeyValue,
   KivoImportTarget,
+  MockConfig,
+  MockStatus,
   RequestBody,
   RequestDef,
   RequestSendStatus,
@@ -118,4 +121,14 @@ export interface ExportBuildPayload {
 export interface WriteExportFilePayload {
   path: string;
   content: string;
+}
+
+/** Arguments of `api_mock_start`. */
+export interface MockStartPayload {
+  config: MockConfig;
+}
+
+/** Arguments of `api_mock_configure`. */
+export interface MockConfigurePayload {
+  tree: WorkspaceTree;
 }

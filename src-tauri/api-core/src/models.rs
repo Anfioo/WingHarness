@@ -88,10 +88,12 @@ pub struct Auth {
     pub api_key_value: String,
 }
 
-/// A documented success / failure response example from an imported spec.
+/// One named response example attached to a status-code response definition.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiResponseExample {
+    #[serde(default)]
+    pub name: String,
     #[serde(default)]
     pub status: String,
     #[serde(default)]
@@ -102,6 +104,53 @@ pub struct ApiResponseExample {
     pub body: String,
     #[serde(default)]
     pub content_type: String,
+}
+
+/// A structured response definition for one HTTP status code.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiResponse {
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub content_type: String,
+    /// Inline JSON Schema or `{ "$ref": "<modelName>" }`.
+    #[serde(default)]
+    pub schema: serde_json::Value,
+    #[serde(default)]
+    pub headers: Vec<KeyValue>,
+    #[serde(default)]
+    pub examples: Vec<ApiResponseExample>,
+}
+
+/// Configuration of the local loopback Mock server.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MockConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub port: u16,
+    #[serde(default)]
+    pub base_path: String,
+}
+
+/// Current state of the local loopback Mock server.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MockStatus {
+    #[serde(default)]
+    pub running: bool,
+    #[serde(default)]
+    pub port: u16,
+    #[serde(default)]
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// A saved request definition inside the collection tree.
@@ -136,9 +185,9 @@ pub struct RequestDef {
     /// `None` uses the engine default (true).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follow_redirects: Option<bool>,
-    /// Documented response examples from an imported spec.
+    /// Structured response definitions keyed by status code.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub response_examples: Vec<ApiResponseExample>,
+    pub responses: Vec<ApiResponse>,
 }
 
 /// One named data model (schema) imported from a specification.

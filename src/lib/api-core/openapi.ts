@@ -18,7 +18,7 @@
 import { parse as parseYaml } from "yaml";
 import { createEmptyAuth, newId } from "@/lib/api-core/request-model";
 import type {
-  ApiResponseExample,
+  ApiResponse,
   ApiSchema,
   Auth,
   CollectionNode,
@@ -166,7 +166,7 @@ class SpecConverter {
         const operation = this.deref(rawOperation) ?? rawOperation;
         try {
           const request = this.buildRequest(method.toUpperCase(), path, pathItem, operation, base);
-          request.responseExamples = this.responseExamples(operation);
+          request.responses = this.responses(operation);
           folderFor(this.tagFor(operation)).requests.push(request);
           operations += 1;
         } catch (error) {
@@ -682,10 +682,10 @@ class SpecConverter {
    * Prefers an explicit `example` / `examples` / `schema.example`, then falls
    * back to a representative value generated from the response schema.
    */
-  private responseExamples(operation: JsonObject): ApiResponseExample[] {
+  private responses(operation: JsonObject): ApiResponse[] {
     const responses = this.deref(operation.responses);
     if (!isObject(responses)) return [];
-    const out: ApiResponseExample[] = [];
+    const out: ApiResponse[] = [];
     for (const [status, raw] of Object.entries(responses)) {
       const node = this.deref(raw);
       if (!isObject(node)) continue;
@@ -731,10 +731,21 @@ class SpecConverter {
             : String(value);
       out.push({
         status,
+        name: "",
         description,
-        success,
-        body,
         contentType: mediaType,
+        schema: media.schema ? (this.deref(media.schema) ?? {}) : {},
+        headers: [],
+        examples: [
+          {
+            name: "",
+            status,
+            description,
+            success,
+            body,
+            contentType: mediaType,
+          },
+        ],
       });
     }
     return out;
