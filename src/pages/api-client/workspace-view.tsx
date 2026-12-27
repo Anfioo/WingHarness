@@ -118,7 +118,13 @@ export function WorkspaceView({
   const closeSchemaTab = useApiClient((state) => state.closeSchemaTab);
   useApiClientSaveShortcut();
 
-  const layoutId = useMemo(() => `api-client-layout:${workspaceId}`, [workspaceId]);
+  // A model tab takes over the middle and right columns, so the two views keep
+  // their own saved panel layout.
+  const modelMode = activeSchemaTab !== null;
+  const layoutId = useMemo(
+    () => `api-client-layout:${workspaceId}${modelMode ? ":model" : ""}`,
+    [workspaceId, modelMode]
+  );
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: layoutId });
   const [environmentOpen, setEnvironmentOpen] = useState(false);
   const [localTransferDialogs, setLocalTransferDialogs] = useState<TransferDialogs>({
@@ -247,7 +253,12 @@ export function WorkspaceView({
         </div>
       ) : null}
       <div className="min-h-0 flex-1">
-        <Group className="h-full" defaultLayout={defaultLayout} onLayoutChanged={onLayoutChanged}>
+        <Group
+          key={layoutId}
+          className="h-full"
+          defaultLayout={defaultLayout}
+          onLayoutChanged={onLayoutChanged}
+        >
           <Panel
             id="collection"
             defaultSize={`${COLLECTION_DEFAULT_SIZE}`}
@@ -260,18 +271,26 @@ export function WorkspaceView({
             />
           </Panel>
           <Separator className="bg-border w-px" />
-          <Panel id="request" defaultSize="38" minSize="24" className="h-full overflow-hidden">
-            {activeSchemaTab === null ? <RequestPane /> : <ModelTab name={activeSchemaTab} />}
-          </Panel>
-          <Separator className="bg-border w-px" />
-          <Panel
-            id="response"
-            defaultSize={`${RESPONSE_DEFAULT_SIZE}`}
-            minSize="24"
-            className="h-full overflow-hidden"
-          >
-            {activeSchemaTab === null ? <ResponsePane /> : null}
-          </Panel>
+          {activeSchemaTab === null ? (
+            <>
+              <Panel id="request" defaultSize="38" minSize="24" className="h-full overflow-hidden">
+                <RequestPane />
+              </Panel>
+              <Separator className="bg-border w-px" />
+              <Panel
+                id="response"
+                defaultSize={`${RESPONSE_DEFAULT_SIZE}`}
+                minSize="24"
+                className="h-full overflow-hidden"
+              >
+                <ResponsePane />
+              </Panel>
+            </>
+          ) : (
+            <Panel id="model" defaultSize="78" minSize="30" className="h-full overflow-hidden">
+              <ModelTab name={activeSchemaTab} />
+            </Panel>
+          )}
         </Group>
       </div>
     </div>
