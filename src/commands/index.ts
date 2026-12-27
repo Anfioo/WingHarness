@@ -1043,6 +1043,7 @@ export {
   keyboardViewClearAll,
   keyboardViewClearToday,
   keyboardViewLockStates,
+  keyboardViewPressedKeys,
   keyboardViewSettingsUpdate,
   keyboardViewSnapshot,
 } from "./services/keyboard-view";

@@ -76,6 +76,7 @@ export default function KeyboardViewPage() {
               layout={snapshot.settings.keyboardLayout}
               palette={snapshot.settings.heatmapPalette}
               lockStates={snapshot.lockStates}
+              pressedVks={page.pressedVks}
               selectedVk={page.selectedVk}
               onSelectVk={page.setSelectedVk}
               onLayoutChange={(keyboardLayout) => void page.updateSettings({ keyboardLayout })}

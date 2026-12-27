@@ -19,7 +19,7 @@ export type KeyboardHeatmapProps = {
   layout: KeyboardLayout;
   palette: HeatmapPalette;
   lockStates: KeyboardLockStates;
-  pressedVks?: number[];
+  pressedVks: number[];
   selectedVk: number | null;
   onSelectVk: (vk: number | null) => void;
   onLayoutChange: (layout: KeyboardLayout) => void;
@@ -422,7 +422,7 @@ export function KeyboardHeatmap({
   layout,
   palette,
   lockStates,
-  pressedVks = [],
+  pressedVks,
   selectedVk,
   onSelectVk,
   onLayoutChange,

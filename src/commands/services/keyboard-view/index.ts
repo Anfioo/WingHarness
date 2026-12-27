@@ -34,3 +34,7 @@ export async function keyboardViewLockStates(): Promise<KeyboardLockStates> {
     {}
   );
 }
+
+export async function keyboardViewPressedKeys(): Promise<number[]> {
+  return await invokeCommand<Record<string, never>, number[]>("keyboard_view_pressed_keys", {});
+}
