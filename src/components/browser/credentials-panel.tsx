@@ -122,7 +122,7 @@ export function CredentialsPanel({
       onEscapeKeyDown={(event) => {
         if (pendingDelete) event.preventDefault();
       }}
-      className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,calc(100vw-1rem))] max-w-[var(--radix-popover-content-available-width)] flex-col gap-0 p-0"
+      className="flex max-h-[min(28rem,var(--radix-popover-content-available-height,28rem))] w-[min(22rem,calc(100vw-1rem))] max-w-[var(--radix-popover-content-available-width,22rem)] flex-col gap-0 p-0"
     >
       <div className="flex shrink-0 flex-col gap-1 border-b px-3 py-2">
         <div className="flex items-center gap-2">
