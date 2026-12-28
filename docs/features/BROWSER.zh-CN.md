@@ -1,8 +1,8 @@
 # 浏览器
 
 **浏览器**页面在多标签中浏览任意 `http` / `https` 网址，并启动本地 `.exe` /
-`.lnk` 快捷方式。它是主窗口内的一个页面，不单独开窗口；全新布局把它放在侧栏的
-**工作台**分组。页面有两个视图：**网页**与**应用**。
+`.lnk` 快捷方式。它是主窗口内的一个页面，唯一会打开的窗口是保存密码小弹窗；全新布局
+把它放在侧栏的**工作台**分组。页面有两个视图：**网页**与**应用**。
 
 每个导航过的标签都是一个直接用 wry 创建、而非经 Tauri 创建的原生子 webview，所有
 标签共用一个 WebView2 配置目录，因此登录态能跨重启保留。Tauri 会向它创建的每个
@@ -21,6 +21,7 @@ webview 子系统只用于参考行为，没有复制代码。
 | 路由 | 渲染内容 |
 | --- | --- |
 | `/browser` | 页面：网页视图（标签、地址栏、页面容器）与本地应用视图 |
+| `/browser-credentials` | 独立的保存密码弹窗窗口（`browser-credentials`） |
 
 | 路径 | 职责 |
 | --- | --- |
@@ -31,8 +32,10 @@ webview 子系统只用于参考行为，没有复制代码。
 | `src/components/browser/blank-page.tsx` | 空白标签的书签网格 |
 | `src/components/browser/bookmark-dialog.tsx` | 新建与编辑单条书签 |
 | `src/components/browser/app-dialog.tsx` | 新建与编辑单个本地应用 |
-| `src/components/browser/credentials-panel.tsx` | 当前站点已保存账号的弹出面板 |
+| `src/components/browser/credentials-panel.tsx` | 在弹窗窗口中渲染的已保存账号面板主体 |
 | `src/components/browser/credential-dialog.tsx` | 新建与编辑单个网站账号 |
+| `src/pages/browser/credentials-window.tsx` | 保存密码弹窗页面：面板、账号对话框、解锁框与自适应尺寸 |
+| `src/lib/browser-credentials-window.ts` | 弹窗窗口的打开、定位、关闭与 query 解析 |
 | `src/hooks/use-browser-tabs.ts` | 标签状态机：新增、切换、打开、关闭、首次导航创建 webview |
 | `src/hooks/use-browser-links.ts` | 书签存储、`browser:links-changed` 订阅与增删改 |
 | `src/hooks/use-browser-apps.ts` | 本地应用存储、`browser:apps-changed` 订阅与增删改 |
@@ -52,8 +55,11 @@ webview 子系统只用于参考行为，没有复制代码。
 | `src-tauri/src/commands/browser.rs` | 二十四条命令的薄层 |
 | `src-tauri/backup-core/src/catalog/items.rs` | `core.browser` 备份条目 |
 
-没有 `standalonePaths` 条目，也没有窗口记录：一切都在主窗口内发生，侧栏分组用
-已有的 `workspace`。
+`/browser` 是主窗口内的页面：没有 `standalonePaths` 条目，也没有窗口记录，侧栏
+分组用已有的 `workspace`。保存密码弹窗是本功能打开的唯一独立路由
+（`/browser-credentials`）；它的 `browser-credentials` 窗口由前端按需创建，写在
+`capabilities/default.json` 而不写在 `tauri.conf.json`，并且被排除在窗口状态插件
+之外，因此每次打开都从工具条按钮的矩形重新定位。
 
 ## 页面结构
 
@@ -63,15 +69,19 @@ webview 子系统只用于参考行为，没有复制代码。
 ├── 网页视图
 │   ├── 标签栏    每个页面一个标签，外加「新标签页」
 │   ├── 工具条    后退、前进、重载、地址栏、外部打开、已保存密码
-│   ├── 页面槽    活动子 webview 被移动到的矩形
-│   │   └── BlankPage  标签尚无 webview 时显示的书签网格
-│   ├── CredentialsPanel  当前 origin 已保存的账号
-│   └── CredentialDialog  新建 / 编辑单个账号
+│   └── 页面槽    活动子 webview 被移动到的矩形
+│       └── BlankPage  标签尚无 webview 时显示的书签网格
 ├── 应用视图
 │   ├── 工具栏    搜索与「添加应用」
 │   └── 网格      每个应用一张卡片：图标、名称、路径、启动、编辑、删除
 ├── BookmarkDialog
 └── AppDialog
+
+/browser-credentials（独立窗口，贴靠工具条钥匙按钮下方）
+├── CredentialsPanelBody  当前 origin 已保存的账号
+├── CredentialDialog      新建 / 编辑单个账号
+├── 删除确认              在 CredentialsPanelBody 内
+└── VaultUnlockDialog     共用保险库解锁框
 ```
 
 ## 网页视图
@@ -91,8 +101,9 @@ webview 子系统只用于参考行为，没有复制代码。
   清理会关闭本文档拥有的全部标签；开启页面缓存时页面保持挂载，则由活动标签可见性
   规则隐藏原生页面。关闭标签、离开未缓存的页面以及整页卸载是唯一销毁 webview 的
   路径。
-- **覆盖层** —— 原生子页面始终画在 DOM 之上，因此页面级对话框打开时（凭据面板与
-  账号对话框、书签对话框、清除数据确认框）会用 `set_visible(false)` 让页面隐藏。
+- **覆盖层** —— 原生子页面始终画在 DOM 之上，因此页面级对话框打开时（书签对话框、
+  清除数据确认框）会用 `set_visible(false)` 让页面隐藏。保存密码面板是独立窗口，
+  打开它或填充账号不再隐藏原生页面。
 - **地址栏** —— 回车导航活动标签。标签仍是空白时调用 `browser_open`（首次加载），
   之后调用 `browser_navigate`。缺少 scheme 时补成 `https://`。页面地址每 400 ms 用
   `browser_current_url` 轮询一次；轮询结果不会覆盖用户正在输入的草稿。
@@ -191,8 +202,13 @@ Tauri 原本的方式接好。同一模块也支撑服务器管理器的隧道�
 
 ### 面板
 
-工具条的钥匙按钮打开**当前标签 origin** 的面板。标签尚未加载页面时按钮禁用；切换
-标签或 origin 时面板关闭，因此一个站点的账号不会留在另一个站点上。
+工具条的钥匙按钮会打开**当前标签 origin** 的面板，它位于独立的无边框置顶小窗
+（`browser-credentials`）中。标签尚未加载页面时按钮禁用。弹窗右边缘对齐钥匙按钮、
+顶部位于按钮下方，高度自适应内容；在按 Escape、失去焦点（弹窗内对话框打开时除外）、
+填充成功后，以及切换标签或 origin、切到应用视图、离开浏览器页时关闭，因此一个站点
+的账号不会留在另一个站点上。
+
+弹窗的 query 只携带标签 id、origin 与 insecure 标记，不传任何用户名或密码。
 
 | 状态 | 面板显示 |
 | --- | --- |
@@ -202,15 +218,15 @@ Tauri 原本的方式接好。同一模块也支撑服务器管理器的隧道�
 | 没有账号 | 空态与「保存账号」 |
 | 有账号 | 每账号一行：用户名（或占位文案）、名称、更新时间、填充、编辑、删除 |
 
-- **保存账号**打开账号对话框。origin 不在那里编辑：它由标签固定，换站点要删除后
-  重新添加。
+- **保存账号**在弹窗内打开账号对话框，打开期间弹窗会临时加宽加高。origin 不在那里
+  编辑：它由标签固定，换站点要删除后重新添加。
 - **编辑**时密码框留空，并提示「留空表示保留当前密码」；新建时留空会被拒绝。
-- **删除**先要求二次确认。
-- **在保险库中管理**打开保险库窗口，同样的条目列在 `浏览器` 分组下。
+- **删除**先要求二次确认，确认框也在同一弹窗内。
+- **在保险库中管理**打开保险库窗口（同样的条目列在 `浏览器` 分组下），并关闭弹窗。
 - 使用明文 `http` 的页面会多一行提示：在此填充会以明文发送密码。保存与填充仍可用。
-- 浏览器页是 OS 级子 webview，会盖住弹出层，因此面板、账号对话框或其他任何页面级
-  对话框打开期间都用 `browser_set_visible(false)` 让页面让位。关闭覆盖层后页面恢复，
-  且不会重新加载。
+- 弹窗是独立窗口，因此浏览器页的原生子 webview 保持在后面可见，面板与账号对话框
+  不再需要 `browser_set_visible(false)` 隐藏页面。填充成功后弹窗关闭并在主窗口提示
+  「已请求填充。」；失败则在弹窗内提示。
 
 ### 数据模型
 
@@ -338,9 +354,9 @@ Tauri 原本的方式接好。同一模块也支撑服务器管理器的隧道�
 - 导航闸门与 app origin 拒绝，是阻止远程页面到达 Local origin 的唯一屏障。
 - 日志与错误消息从不打印完整 URL 查询串（可能含 token），也不回显应用的 `args`
   原文。被拦截的导航只记 scheme 与 host；启动只记 id 与扩展名。
-- 网站密码从不进入主窗口的 JavaScript：面板只收到元数据，后端把秘密注入标签页。
-  明文只存在于加密保险库、后端内存、`eval` 字符串与页面自己的输入框中——见
-  [安全边界](#安全边界)。
+- 网站密码从不进入主窗口的 JavaScript：面板只收到元数据，凭据弹窗只收到标签 id、
+  origin 与 insecure 标记，后端把秘密注入标签页。明文只存在于加密保险库、后端内存、
+  `eval` 字符串与页面自己的输入框中——见 [安全边界](#安全边界)。
 - 密码、用户名与 CSV 行从不写日志，导入也不复制源文件。
 
 ## 疑难排查

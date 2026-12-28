@@ -19,6 +19,7 @@
     "server-manager",
     "database-*",
     "project-*",
+    "browser-credentials",
     "vault",
     "backup",
     "preview"
@@ -48,6 +49,7 @@
     "core:window:allow-outer-size",
     "core:window:allow-scale-factor",
     "core:window:allow-set-position",
+    "core:window:allow-set-size",
     "core:window:allow-center",
     "core:event:allow-emit",
     "core:event:allow-listen",

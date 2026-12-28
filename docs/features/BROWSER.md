@@ -2,9 +2,9 @@
 
 The **浏览器** (Browser) page browses arbitrary `http` / `https` addresses in
 tabs and launches local `.exe` / `.lnk` shortcuts. It is one page in the main
-window — it opens no window of its own — and a fresh layout places it in the
-sidebar under **工作台** (Workbench). The page has two views: **网页** (Web) and
-**应用** (Apps).
+window — the only window it opens is the small saved-passwords popup — and a
+fresh layout places it in the sidebar under **工作台** (Workbench). The page has
+two views: **网页** (Web) and **应用** (Apps).
 
 Every navigated tab is a native child webview built directly on wry rather than
 through Tauri, and every tab shares one WebView2 profile, so a login survives a
@@ -26,6 +26,7 @@ CSV export. See [Saved website passwords](#saved-website-passwords).
 | Route | Renders |
 | --- | --- |
 | `/browser` | The page: the web view (tabs, address bar, page container) and the local-app view |
+| `/browser-credentials` | The standalone saved-passwords popup window (`browser-credentials`) |
 
 | Path | Responsibility |
 | --- | --- |
@@ -36,8 +37,10 @@ CSV export. See [Saved website passwords](#saved-website-passwords).
 | `src/components/browser/blank-page.tsx` | A blank tab's bookmark grid |
 | `src/components/browser/bookmark-dialog.tsx` | Create and edit one bookmark |
 | `src/components/browser/app-dialog.tsx` | Create and edit one local app |
-| `src/components/browser/credentials-panel.tsx` | The saved-account popover for the active site |
+| `src/components/browser/credentials-panel.tsx` | The saved-account panel body rendered in the popup window |
 | `src/components/browser/credential-dialog.tsx` | Create and edit one website account |
+| `src/pages/browser/credentials-window.tsx` | The saved-passwords popup page: panel, account dialog, unlock dialog and auto-sizing |
+| `src/lib/browser-credentials-window.ts` | Opening, positioning, closing and query parsing for the popup window |
 | `src/hooks/use-browser-tabs.ts` | Tab state machine: add, switch, open, close, first-navigation webview |
 | `src/hooks/use-browser-links.ts` | Bookmark store, the `browser:links-changed` subscription and CRUD |
 | `src/hooks/use-browser-apps.ts` | Local-app store, the `browser:apps-changed` subscription and CRUD |
@@ -57,8 +60,13 @@ CSV export. See [Saved website passwords](#saved-website-passwords).
 | `src-tauri/src/commands/browser.rs` | The twenty-four-command thin layer |
 | `src-tauri/backup-core/src/catalog/items.rs` | The `core.browser` catalog item |
 
-There is no `standalonePaths` entry and no window record: everything happens in
-the main window, and the sidebar group is the existing `workspace`.
+`/browser` is a page of the main window: it has no `standalonePaths` entry and
+no window record, and the sidebar group is the existing `workspace`. The
+saved-passwords popup is the one standalone route this feature opens
+(`/browser-credentials`); its `browser-credentials` window is created on demand
+by the frontend and is listed in `capabilities/default.json` but not in
+`tauri.conf.json`, and it is denied to the window-state plugin so every open
+starts from the toolbar button's rectangle.
 
 ## Page structure
 
@@ -68,15 +76,19 @@ the main window, and the sidebar group is the existing `workspace`.
 ├── web view
 │   ├── tab strip    one tab per page, plus New tab
 │   ├── toolbar      back, forward, reload, address bar, open externally, saved passwords
-│   ├── page slot    the rectangle the active child webview is moved onto
-│   │   └── BlankPage  the bookmark grid, shown while the tab has no webview
-│   ├── CredentialsPanel  the accounts saved for the active origin
-│   └── CredentialDialog  create / edit one account
+│   └── page slot    the rectangle the active child webview is moved onto
+│       └── BlankPage  the bookmark grid, shown while the tab has no webview
 ├── app view
 │   ├── toolbar      search and Add app
 │   └── grid         one card per app: icon, name, path, launch, edit, delete
 ├── BookmarkDialog
 └── AppDialog
+
+/browser-credentials (separate window, anchored under the toolbar key button)
+├── CredentialsPanelBody  the accounts saved for the active origin
+├── CredentialDialog      create / edit one account
+├── delete confirmation   inside CredentialsPanelBody
+└── VaultUnlockDialog     the shared vault unlock prompt
 ```
 
 ## Web view
@@ -105,8 +117,9 @@ the main window, and the sidebar group is the existing `workspace`.
   webview.
 - **Overlays** — a native child page paints above the DOM, so the page hides
   itself with `set_visible(false)` while a page-level dialog is open (the
-  credentials panel and account dialog, the bookmark dialog and the clear-data
-  confirmation).
+  bookmark dialog and the clear-data confirmation). The saved-passwords panel is
+  a separate window, so opening it or filling an account no longer hides the
+  native page.
 - **Address bar** — Enter navigates the active tab. When the tab is still blank
   it calls `browser_open` (the first load); afterwards it calls
   `browser_navigate`. A missing scheme is completed to `https://`. The address
@@ -237,10 +250,17 @@ vault engine.
 
 ### Panel
 
-The toolbar's key button opens the panel for the **active tab's origin**. It is
-disabled until the tab has loaded a page, and the panel closes when the tab or
-the origin changes, so one site's accounts are never left on screen over
-another.
+The toolbar's key button opens the panel for the **active tab's origin** in its
+own frameless, always-on-top popup window (`browser-credentials`). It is
+disabled until the tab has loaded a page. The popup is anchored with its right
+edge on the key button and its top just below it, sizes itself to its content,
+and closes on Escape, on losing focus (unless a dialog inside it is open), after
+a successful fill, and whenever the tab or origin changes, the Apps view is
+selected or the browser page is left — so one site's accounts are never left on
+screen over another.
+
+The popup's query string carries only the tab id, the origin and the insecure
+flag; no username or password is ever passed to it.
 
 | State | What the panel shows |
 | --- | --- |
@@ -250,20 +270,21 @@ another.
 | No accounts | The empty state and **Save account** |
 | Accounts | One row per account: username (or the placeholder), label, update time, Fill, Edit, Delete |
 
-- **Save account** opens the account dialog. The origin is not editable there:
-  it is fixed by the tab, so moving an account to another site means deleting it
-  and adding it again.
+- **Save account** opens the account dialog inside the popup; the popup widens
+  and grows while it is open. The origin is not editable there: it is fixed by
+  the tab, so moving an account to another site means deleting it and adding it
+  again.
 - **Edit** leaves the password field empty with the hint "Leave empty to keep the
   current password"; an empty field on create is refused.
-- **Delete** asks for confirmation first.
+- **Delete** asks for confirmation first, in the same popup.
 - **Manage in vault** opens the vault window, where the same entries are listed
-  under the `浏览器` (Browser) group.
+  under the `浏览器` (Browser) group, and closes the popup.
 - A page served over plain `http` gets a warning line: filling there sends the
   password in clear text. Saving and filling still work.
-- The browser page is an OS-level child webview and would paint over a popover,
-  so the page is hidden with `browser_set_visible(false)` while the panel, the
-  account dialog or any other page-level dialog is open. Closing the overlay
-  brings it back without reloading.
+- The popup is a window of its own, so the browser page's native child webview
+  stays visible behind it and is never hidden with `browser_set_visible(false)`
+  for the panel or the account dialog. A successful fill closes the popup and
+  shows "Fill requested." in the main window; failures are toasted in the popup.
 
 ### Data model
 
@@ -424,9 +445,10 @@ credential; its backup and restore rules are unchanged.
   an app's `args` verbatim. A blocked navigation logs only the scheme and host;
   a launch logs only the id and the extension.
 - Website passwords never enter the main window's JavaScript: the panel receives
-  metadata, and the backend injects the secret into the tab. The plaintext
-  exists only in the encrypted vault, backend memory, the `eval` string and the
-  page's own inputs — see [Security boundary](#security-boundary).
+  metadata, the credentials popup receives only the tab id, origin and insecure
+  flag, and the backend injects the secret into the tab. The plaintext exists
+  only in the encrypted vault, backend memory, the `eval` string and the page's
+  own inputs — see [Security boundary](#security-boundary).
 - Passwords, usernames and CSV rows are never logged, and an import does not
   copy the source file.
 
