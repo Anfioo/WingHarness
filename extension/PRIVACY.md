@@ -29,11 +29,13 @@ credit decisions or lending.
   the desktop app. This lets the app download files from sites where you are
   signed in. Session cookies can grant access to your account. The extension
   does not ask for your website passwords.
-- **Pairing.** To pair automatically, the extension sends its browser family,
-  extension ID and version to `127.0.0.1`. The browser attaches the extension's
-  origin so the app can verify it. After you confirm the request in WingHarness,
-  the app returns the access token over the same loopback connection. No pairing
-  data is sent to any third party.
+- **Pairing.** When the extension is installed from WingHarness's Settings page,
+  the app records a 10-minute installation window for that browser family. The
+  extension sends its browser family, extension ID and version to `127.0.0.1`;
+  the browser attaches the extension's origin so the app can verify it. WingHarness
+  returns its access token once over the same loopback connection. Ordinary store
+  installs have no window and receive `403`. No pairing data is sent to any third
+  party.
 
 ## Where the data goes
 
@@ -41,8 +43,8 @@ The extension sends download details and pairing requests to `http://127.0.0.1`
 on the configured port on your computer (default `47653`). It sends the
 WingHarness access token with connection tests and download submissions to
 authenticate these requests, and receives the token over loopback when you
-confirm pairing in the app. Only pair the extension with a local WingHarness
-installation you trust.
+start the installation from WingHarness's Settings page. Only pair the extension
+with a local WingHarness installation you trust.
 
 **The download itself is not local-only.** Your browser may contact the source
 site to resolve a link. The desktop app then contacts the download server and

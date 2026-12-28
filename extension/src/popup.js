@@ -28,12 +28,11 @@ let pairing = false;
 // the state of a value the user has already changed.
 let inputVersion = 0;
 
-// Pairing states that should show in the status card while there is no token.
+// Install-exchange states that should show in the status card while there is no token.
 const PAIR_STATUS = {
-  pending: ["popupPairing", "muted"],
+  pending: ["popupPairPending", "muted"],
   denied: ["popupPairDenied", "bad"],
   unreachable: ["popupPairUnreachable", "bad"],
-  expired: ["popupPairExpired", "bad"],
   error: ["popupPairError", "bad"],
   unconfigured: ["popupPairError", "bad"],
 };
@@ -115,13 +114,13 @@ async function checkConnection() {
   }
 }
 
-/** Ask the background worker to pair (it dedupes and owns the poll loop). */
+/** Ask the background worker to retry the install exchange. */
 async function requestPair(force) {
   if (pairing) return;
   pairing = true;
   pairEl.disabled = true;
   pairEl.setAttribute("aria-busy", "true");
-  setState("popupPairing", "muted");
+  setState("popupPairPending", "muted");
   try {
     const result = await B.runtime.sendMessage({ type: "wingharness-pair", force });
     if (result?.ok) {
@@ -168,11 +167,10 @@ async function init() {
   }
   await checkConnection();
   if (cfg && !cfg.token) {
-    // Show the last known pairing state, then ask the background to pair
-    // (non-force; it reuses an in-flight request if one is already running).
+    // Show the last known exchange state; automatic pairing only runs when the
+    // extension is installed from WingHarness's Settings page.
     const stored = await loadPairState();
     if (stored?.state && stored.state !== "paired") showPairState(stored.state);
-    void requestPair(false);
   }
 }
 

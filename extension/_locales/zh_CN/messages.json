@@ -15,7 +15,7 @@
     "message": "配对"
   },
   "pairingDesc": {
-    "message": "安装后若 WingHarness 正在运行，扩展会自动发起配对——请在应用中确认配对对话框。请确保已在 WingHarness 的「设置 → 下载 → 浏览器集成」中启用浏览器集成且端口一致（默认 47653）。如果自动配对不可用，也可以从那里复制访问令牌并粘贴到下方作为后备。在 WingHarness 中更改启用开关或端口后需要重启 WingHarness 才会生效；本页的修改会随改随存。"
+    "message": "从 WingHarness 的「设置 → 下载 → 浏览器扩展」发起安装：应用会开放 10 分钟的配对窗口，扩展会自动获得访问令牌。普通从商店安装没有该授权——请从「设置 → 下载 → 浏览器集成」复制访问令牌并粘贴到下方。请确保已启用浏览器集成且端口一致（默认 47653）。在 WingHarness 中更改启用开关或端口后需要重启才会生效；本页的修改会随改随存。"
   },
   "portLabel": {
     "message": "端口"
@@ -33,7 +33,7 @@
     "message": "测试连接"
   },
   "pairButton": {
-    "message": "重新配对"
+    "message": "按安装窗口配对"
   },
   "statusNotTested": {
     "message": "尚未测试"
@@ -96,19 +96,13 @@
     "message": "无法保存设置——再次修改该值即可重试。"
   },
   "popupNotPaired": {
-    "message": "尚未配对——请在下方粘贴访问令牌。"
-  },
-  "popupPairing": {
-    "message": "正在等待 WingHarness 确认…请在应用中允许配对"
+    "message": "尚未配对——请从 WingHarness 设置页安装，或在下方粘贴访问令牌。"
   },
   "popupPairDenied": {
-    "message": "配对请求已被拒绝"
+    "message": "没有来自 WingHarness 的有效安装——请从其设置页安装或粘贴令牌"
   },
   "popupPairUnreachable": {
     "message": "无法连接 WingHarness —— 请启动应用并在其设置中启用浏览器集成"
-  },
-  "popupPairExpired": {
-    "message": "配对请求已过期 —— 请重试"
   },
   "popupPairError": {
     "message": "配对失败 —— 请检查端口后重试"
@@ -162,7 +156,7 @@
     "message": "WingHarness 尚未配置"
   },
   "notifyNotSetUpBody": {
-    "message": "打开扩展弹窗并点击「重新配对」以自动发起配对，或在选项页中粘贴 WingHarness 的访问令牌。"
+    "message": "打开扩展弹窗，粘贴「设置 → 下载 → 浏览器集成」中的访问令牌（或从该设置页安装扩展以自动配对）。"
   },
   "notifyNotRunningTitle": {
     "message": "WingHarness 未运行"
@@ -176,12 +170,6 @@
   "notifyPairedBody": {
     "message": "WingHarness 已连接。"
   },
-  "notifyPairingTitle": {
-    "message": "正在与 WingHarness 配对"
-  },
-  "notifyPairingBody": {
-    "message": "请在 WingHarness 应用中允许配对请求，然后重试此下载。"
-  },
   "notifySentTitle": {
     "message": "已发送到 WingHarness"
   },
@@ -189,9 +177,12 @@
     "message": "WingHarness 拒绝了令牌"
   },
   "notifyBadTokenBody": {
-    "message": "打开扩展弹窗并点击「重新配对」，或在选项页中粘贴当前令牌。"
+    "message": "请从「设置 → 下载 → 浏览器集成」粘贴 WingHarness 当前的访问令牌。"
   },
   "notifySendFailedTitle": {
     "message": "无法发送到 WingHarness"
+  },
+  "popupPairPending": {
+    "message": "正在请求安装配对窗口…"
   }
 }

@@ -39,11 +39,9 @@ let cachedConfig = { ...DEFAULTS };
 loadConfig().then((c) => (cachedConfig = c));
 B.storage.onChanged.addListener(() => loadConfig().then((c) => (cachedConfig = c)));
 
-// ---- Auto pairing --------------------------------------------------------
+// ---- Install pairing -----------------------------------------------------
 
-// One pairing attempt at a time. An explicit "Pair again" (`force`) reuses an
-// in-flight request instead of starting a second one: the app allows only one
-// pending dialog per extension, and the user already sees that dialog.
+// One exchange at a time. A "Pair on install" click reuses an in-flight request.
 let pairInFlight = null;
 
 function ensurePaired({ force = false } = {}) {
@@ -97,8 +95,8 @@ function setupMenus() {
 
 B.runtime.onInstalled.addListener(() => {
   setupMenus();
-  // Installs/updates ask to pair once; when the app isn't running this only
-  // records `unreachable` in pairState, without bothering the user.
+  // Installs/updates ask to pair once using the app's 10-minute installation
+  // window; ordinary installs are refused without bothering the user.
   void ensurePaired();
 });
 B.runtime.onStartup.addListener(() => {
@@ -338,10 +336,8 @@ async function resolveDownloadUrl(item) {
 async function capture({ url, referrer, tabId, filename }) {
   const cfg = await loadConfig();
   if (!cfg.token) {
-    // Kick off pairing (the app shows its confirmation dialog) and let the
-    // browser continue the download normally.
-    void ensurePaired();
-    notify(t("notifyPairingTitle"), t("notifyPairingBody"));
+    // A token is required; ordinary installs have none and must pair manually.
+    notify(t("notifyNotSetUpTitle"), t("notifyNotSetUpBody"));
     return "failed";
   }
 

@@ -264,7 +264,7 @@
       "engine": "Welche Engine direkte Downloads übernimmt.",
       "rpcEnabled": "Ermöglicht der Erweiterung, Downloads an WingHarness zu übergeben. Gilt nach einem Neustart.",
       "rpcPort": "Der Port, mit dem sich die Erweiterung verbindet. Gilt nach einem Neustart.",
-      "rpcToken": "Die Erweiterung fordert nach der Installation automatisch eine Kopplung an. Du kannst dieses Token weiterhin kopieren und zur manuellen Kopplung in die Erweiterung einfügen.",
+      "rpcToken": "Eine über die Einstellungen gestartete Installation erlaubt 10 Minuten automatische Kopplung. Sonst kopiere dieses Token und füge es in die Erweiterung ein.",
       "proxyBypass": "Hosts, die den Proxy umgehen; als NO_PROXY exportiert.",
       "unlimited": "0 bedeutet kein Limit.",
       "osDefault": "0 verwendet den Systemstandard.",
@@ -322,7 +322,7 @@
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
     "github": "GitHub",
-    "pairHint": "Nach der Installation fordert die Erweiterung automatisch eine Kopplung an — klicke einfach im WingHarness-Dialog auf Zulassen. Das Zugriffstoken oben wird nur für die manuelle Kopplung benötigt."
+    "pairHint": "Eine Installation über die Schaltflächen oben gewährt der Erweiterung 10 Minuten für die automatische Kopplung. Bei einer normalen Store-Installation kein Zugriff — kopiere das Token und füge es in die Erweiterung ein."
   },
   "rpc": {
     "lastAuthenticated": "Letzte authentifizierte Anfrage: {{time}}",
@@ -334,28 +334,10 @@
     "regenerate": "Neu erzeugen",
     "regenerateLabel": "Zugriffstoken neu erzeugen",
     "regenerating": "Wird neu erzeugt…",
-    "regenerated": "Token neu erzeugt. Klicke im Popup der Erweiterung auf „Erneut koppeln“.",
-    "pairingNote": "Neu erzeugen macht bestehende Kopplungen ungültig; die Erweiterung muss sich in ihrem Popup erneut koppeln.",
+    "regenerated": "Token neu erzeugt. Füge das neue Token in das Erweiterungs-Popup oder die Optionen ein.",
+    "pairingNote": "Das Neuerzeugen macht bestehende Kopplungen sofort ungültig.",
     "regenerateTitle": "Zugriffstoken neu erzeugen?",
-    "regenerateDescription": "Ein neues Token macht bestehende Erweiterungskopplungen sofort ungültig. Klicke im Popup der Erweiterung auf „Erneut koppeln“."
-  },
-  "pair": {
-    "title": "Browsererweiterung koppeln?",
-    "description": "Diese Erweiterung möchte sich mit WingHarness verbinden und auf deine Download-Warteschlange zugreifen. Erlaube dies nur, wenn du die WingHarness-Erweiterung gerade selbst installiert hast.",
-    "origin": "Ursprung der Erweiterung",
-    "browser": "Browser",
-    "version": "Version",
-    "browserChrome": "Google Chrome",
-    "browserEdge": "Microsoft Edge",
-    "browserFirefox": "Mozilla Firefox",
-    "browserOther": "Anderer Browser",
-    "verified": "Verifizierte Store-Erweiterung",
-    "unverified": "Unverifizierte Quelle — stelle sicher, dass dies die Erweiterung ist, die du installiert hast",
-    "allow": "Zulassen",
-    "deny": "Ablehnen",
-    "allowed": "Erweiterung gekoppelt",
-    "denied": "Kopplung abgelehnt",
-    "failed": "Die Kopplungsanfrage konnte nicht beantwortet werden"
+    "regenerateDescription": "Ein neues Token macht bestehende Kopplungen sofort ungültig. Füge das neue Token in die Erweiterung ein."
   },
   "error": {
     "not-found": "Das Element existiert nicht mehr.",

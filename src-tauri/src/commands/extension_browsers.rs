@@ -249,6 +249,9 @@ pub fn extension_launch(path: String) -> Result<(), String> {
         .arg(target)
         .spawn()
         .map_err(|e| format!("Could not launch browser: {e}"))?;
+    // Only launches started from Settings get a short pairing window; grant it
+    // after the spawn succeeds so a failed launch leaves no authorization.
+    moin_core::rpc::grant_install(browser.family)?;
     Ok(())
 }
 

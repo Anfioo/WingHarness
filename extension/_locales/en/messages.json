@@ -15,7 +15,7 @@
     "message": "Pairing"
   },
   "pairingDesc": {
-    "message": "The extension pairs automatically after install when WingHarness is running — confirm the pairing dialog in the app. Make sure browser integration is enabled in WingHarness's Settings → Downloads → Browser integration and the port matches (default 47653). If automatic pairing doesn't work, copy the access token from there and paste it below as a fallback. Changing the enable switch or port in WingHarness takes effect after restarting WingHarness; settings on this page save as you change them."
+    "message": "Install the extension from WingHarness's Settings → Downloads → Browser extensions: the app grants a 10-minute pairing window so the extension receives its access token automatically. An ordinary store install has no grant — copy the access token from Settings → Downloads → Browser integration and paste it below. Make sure browser integration is enabled and the port matches (default 47653). Changing the enable switch or port in WingHarness takes effect after restarting WingHarness; settings on this page save as you change them."
   },
   "portLabel": {
     "message": "Port"
@@ -33,7 +33,7 @@
     "message": "Test connection"
   },
   "pairButton": {
-    "message": "Pair again"
+    "message": "Pair on install"
   },
   "statusNotTested": {
     "message": "Not tested yet"
@@ -96,19 +96,13 @@
     "message": "Couldn't save settings — change the value again to retry."
   },
   "popupNotPaired": {
-    "message": "Not paired yet — paste the access token below."
-  },
-  "popupPairing": {
-    "message": "Waiting for WingHarness confirmation… allow pairing in the app"
+    "message": "Not paired yet — install from WingHarness Settings or paste the access token below."
   },
   "popupPairDenied": {
-    "message": "Pairing request was denied"
+    "message": "No active installation from WingHarness — install from its Settings or paste the token below"
   },
   "popupPairUnreachable": {
     "message": "Can't reach WingHarness — start the app and enable browser integration in its settings"
-  },
-  "popupPairExpired": {
-    "message": "Pairing request expired — try again"
   },
   "popupPairError": {
     "message": "Pairing failed — check the port and try again"
@@ -162,7 +156,7 @@
     "message": "WingHarness isn't set up"
   },
   "notifyNotSetUpBody": {
-    "message": "Open the extension popup and click \"Pair again\" to request pairing automatically, or paste WingHarness's access token in the options."
+    "message": "Open the extension popup and paste WingHarness's access token from Settings → Downloads → Browser integration (or install the extension from there to pair automatically)."
   },
   "notifyNotRunningTitle": {
     "message": "WingHarness isn't running"
@@ -176,12 +170,6 @@
   "notifyPairedBody": {
     "message": "WingHarness is now connected."
   },
-  "notifyPairingTitle": {
-    "message": "Pairing with WingHarness"
-  },
-  "notifyPairingBody": {
-    "message": "Allow the pairing request in the WingHarness app, then try the download again."
-  },
   "notifySentTitle": {
     "message": "Sent to WingHarness"
   },
@@ -189,9 +177,12 @@
     "message": "WingHarness rejected the token"
   },
   "notifyBadTokenBody": {
-    "message": "Open the extension popup and click \"Pair again\", or paste the current token in the options."
+    "message": "Paste WingHarness's current access token from Settings → Downloads → Browser integration."
   },
   "notifySendFailedTitle": {
     "message": "Couldn't send to WingHarness"
+  },
+  "popupPairPending": {
+    "message": "Requesting the install pairing window…"
   }
 }

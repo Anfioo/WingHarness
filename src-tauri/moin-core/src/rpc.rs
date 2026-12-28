@@ -21,51 +21,30 @@
 //! else means "not reachable". So the checks run in that order — token, then
 //! body, then URL — and never collapse into one code.
 //!
-//! ## Auto-pairing
-//!
-//! Pairing replaces the manual token copy. Both routes are gated on the
-//! `Origin` header instead of the bearer token, because the extension does not
-//! have the token yet:
-//!
-//! - `POST /pair` with `Origin: chrome-extension://<id>` or
-//!   `moz-extension://<id>` → `202 { "id": "<uuid>", "expiresInMs": 90000 }`.
-//!   The request is queued for 90 seconds, the `main` window is brought forward
-//!   and `moin:pair-request` is emitted with
-//!   `{ id, origin, browser, extensionId, version, verified }`. A live pending
-//!   request from the same origin is deduped (same id, no second event). At most
-//!   8 live requests may exist; the 9th gets `429`. An empty configured token
-//!   answers `503` so an unconfigured app can never hand one out.
-//! - `GET` or `POST /pair/<id>` with the same `Origin` → `200 { "status": "pending" }`,
-//!   `200 { "status": "approved", "token": "...", "port": 47653 }` (token and
-//!   port read fresh from settings) or `200 { "status": "denied" }`. Unknown or
-//!   expired ids answer `404`; a different origin answers `403`. Decisions are
-//!   kept readable until the entry expires, so repeated polls within the TTL
-//!   work. `POST` is accepted as well because browsers always attach `Origin`
-//!   to it, while some fetch paths drop the header on a plain `GET`.
-//! - `OPTIONS /pair*` echoes a valid extension origin (`204`), otherwise it
-//!   omits `Access-Control-Allow-Origin` so a browser blocks the response.
-//! - No `/pair*` response ever sends `Access-Control-Allow-Origin: *`: the
-//!   wildcard would let any web page read the token. `/ping` and `/add` keep
-//!   the wildcard they always had.
+//! - `POST /pair` with a browser-extension `Origin` → `200 { "token": "...", "port": 47653 }`
+//!   when the app recorded an installation launch for that browser family within
+//!   the last 10 minutes, `403` for a non-extension origin or a normal install
+//!   with no active launch window, `503` when the app has no configured token.
+//!   Chromium origins must also match the published Chrome/Edge store id. No
+//!   polling or UI confirmation is involved: the extension saves the token it
+//!   receives immediately.
 //!
 //! The HTTP layer is hand-written on `tokio::net` on purpose: one request per
 //! connection, no keep-alive, no dependency on `hyper` / `axum`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tauri::{Emitter, Manager};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
-use crate::error::{MoinError, MoinResult};
-use crate::events;
+use crate::error::MoinResult;
 use crate::models::{Settings, Task};
 use crate::state::MoinState;
 
@@ -87,101 +66,77 @@ const MAX_HEAD: usize = 16 * 1024;
 /// stay connected forever by dribbling a byte at a time.
 const READ_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// How long a pairing request stays alive waiting for the user's decision.
-const PAIR_TTL_MS: i64 = 90_000;
+/// How long an installation launched from Settings keeps pairing allowed.
+const INSTALL_GRANT_TTL: Duration = Duration::from_secs(10 * 60);
 
-/// Largest number of live pairing requests kept at once.
-const MAX_PENDING_PAIRS: usize = 8;
-
-/// Longest string kept from the pairing request body before it reaches the UI.
-const PAIR_FIELD_MAX_CHARS: usize = 64;
-
-/// One live pairing request, waiting for `moin_pair_decision` or expiry.
-struct Pending {
-    request: PairRequest,
-    /// Monotonic creation order; timestamps only have millisecond resolution
-    /// and two extensions can ask in the same tick.
-    seq: u64,
-    expires_at: i64,
-    /// `None` while pending, `Some(true)` approved, `Some(false)` denied.
-    decision: Option<bool>,
+/// One installation launch recorded by the Settings window. Consumed on the
+/// first successful extension exchange, so a single launch authorizes one
+/// browser family once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct InstallGrant {
+    family: &'static str,
+    expires_at: u64,
 }
 
-/// The pairing request payload shared by the `moin:pair-request` event and the
-/// `moin_pending_pairs` command.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PairRequest {
-    pub id: String,
-    pub origin: String,
-    pub browser: String,
-    pub extension_id: String,
-    pub version: String,
-    pub verified: bool,
+static INSTALL_GRANT: OnceLock<Mutex<Option<InstallGrant>>> = OnceLock::new();
+
+fn grant_slot() -> &'static Mutex<Option<InstallGrant>> {
+    INSTALL_GRANT.get_or_init(|| Mutex::new(None))
 }
 
-static PENDING: OnceLock<Mutex<HashMap<String, Pending>>> = OnceLock::new();
-static PAIR_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-fn pending_table() -> &'static Mutex<HashMap<String, Pending>> {
-    PENDING.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
-fn prune_expired(map: &mut HashMap<String, Pending>, now: i64) {
-    map.retain(|_, entry| now < entry.expires_at);
-}
-
-#[cfg(test)]
-fn reset_pending_for_test() {
-    if let Ok(mut map) = pending_table().lock() {
-        map.clear();
-    }
-}
-
-#[cfg(test)]
-fn expire_pair_for_test(id: &str) {
-    if let Ok(mut map) = pending_table().lock() {
-        if let Some(entry) = map.get_mut(id) {
-            entry.expires_at = 0;
-        }
-    }
-}
-
-/// Resolve a live pairing request. Unknown or expired ids are an input error;
-/// deciding an entry twice is an idempotent no-op that keeps the first answer.
-pub fn decide_pair(id: &str, allow: bool) -> MoinResult<()> {
-    let now = crate::models::now_ms();
-    let mut map = pending_table()
+/// Record that the user just launched an extension install from Settings.
+/// Only the browser family and an expiry are kept — no token is written to disk
+/// or handed to the extension here.
+pub fn grant_install(family: &str) -> Result<(), String> {
+    let family = match family {
+        // Edge's extension origin is also `chrome-extension://`; the published
+        // store id distinguishes it from Chrome during pairing.
+        "chrome" | "edge" => "chrome",
+        "firefox" => "firefox",
+        _ => return Err("Unknown browser family".into()),
+    };
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| error.to_string())?
+        .as_secs();
+    let mut slot = grant_slot()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    prune_expired(&mut map, now);
-    let Some(entry) = map.get_mut(id) else {
-        return Err(MoinError::invalid_input(
-            "id",
-            "Unknown or expired pairing request.",
-        ));
-    };
-    if entry.decision.is_none() {
-        entry.decision = Some(allow);
-    }
+    *slot = Some(InstallGrant {
+        family,
+        expires_at: now + INSTALL_GRANT_TTL.as_secs(),
+    });
     Ok(())
 }
 
-/// Live, undecided pairing requests in creation order, so a dialog mounted
-/// after the event can still catch up.
-pub fn pending_pairs() -> Vec<PairRequest> {
-    let now = crate::models::now_ms();
-    let mut map = pending_table()
+#[cfg(test)]
+fn set_grant_for_test(family: Option<&'static str>, expires_at: u64) {
+    let mut slot = grant_slot()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    prune_expired(&mut map, now);
-    let mut live: Vec<(u64, PairRequest)> = map
-        .values()
-        .filter(|entry| entry.decision.is_none())
-        .map(|entry| (entry.seq, entry.request.clone()))
-        .collect();
-    live.sort_by_key(|(seq, _)| *seq);
-    live.into_iter().map(|(_, request)| request).collect()
+    *slot = family.map(|family| InstallGrant { family, expires_at });
+}
+
+fn epoch_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|value| value.as_secs())
+        .unwrap_or(0)
+}
+
+/// Consume a matching, unexpired installation launch.
+fn take_install_grant(family: &str) -> bool {
+    let now = epoch_secs();
+    let mut slot = grant_slot()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let matches = slot
+        .as_ref()
+        .is_some_and(|grant| grant.family == family && now < grant.expires_at);
+    if matches {
+        *slot = None;
+    }
+    matches
 }
 
 static BOUND: OnceLock<RwLock<Option<SocketAddr>>> = OnceLock::new();
@@ -306,10 +261,6 @@ trait CaptureSink: Send + Sync {
 
     /// Queue a captured link, resolving its category first.
     async fn capture(&self, payload: AddPayload) -> MoinResult<Task>;
-
-    /// Tell the front end a new pairing request is waiting for a decision and
-    /// bring the main window forward.
-    fn notify_pair_request(&self, request: &PairRequest);
 }
 
 #[async_trait::async_trait]
@@ -341,18 +292,6 @@ impl CaptureSink for MoinState {
         engine
             .add_http(payload.url, dir, category, payload.headers, payload.filename)
             .await
-    }
-
-    fn notify_pair_request(&self, request: &PairRequest) {
-        // Only the main window hosts the confirmation dialog; a request that
-        // arrives while that window is gone is still picked up by the dialog's
-        // `moin_pending_pairs` catch-up when the window comes back.
-        let _ = self.app.emit_to("main", events::PAIR_REQUEST, request);
-        if let Some(window) = self.app.get_webview_window("main") {
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
-        }
     }
 }
 
@@ -557,14 +496,14 @@ async fn read_request(stream: &mut TcpStream) -> Result<Option<HttpRequest>, Req
 /// (including the error ones, or the browser hides the real status).
 ///
 /// `cors_origin` is `Some("*")` for the existing `/ping` and `/add` routes,
-/// `Some(origin)` when a `/pair*` route echoes a validated extension origin,
-/// and `None` when a `/pair*` route must omit `Access-Control-Allow-Origin`
-/// entirely (a wildcard there would let any web page read the token).
+/// `Some(origin)` when `/pair` echoes a validated extension origin, and `None`
+/// when `/pair` must omit `Access-Control-Allow-Origin` entirely (a wildcard
+/// there would let any web page read the token).
 struct Response {
     status: u16,
     body: Vec<u8>,
     cors_origin: Option<String>,
-    /// `/pair*` responses use the narrower allow-list and add `Vary: Origin`.
+    /// `/pair` responses use the narrower allow-list and add `Vary: Origin`.
     pair_cors: bool,
 }
 
@@ -592,8 +531,8 @@ impl Response {
         }
     }
 
-    /// Mark a response as belonging to the `/pair*` family. `origin` is the
-    /// validated extension origin to echo, or `None` to omit the header.
+    /// Mark a response as belonging to `/pair`. `origin` is the validated
+    /// extension origin to echo, or `None` to omit the header.
     fn pair_cors(mut self, origin: Option<String>) -> Self {
         self.cors_origin = origin;
         self.pair_cors = true;
@@ -665,30 +604,20 @@ async fn dispatch(request: &HttpRequest, sink: &dyn CaptureSink) -> Response {
     let path = request.path.as_str();
 
     // Preflight carries no credentials, so it is answered before any check.
-    // `/pair*` echoes a validated extension origin instead of `*`; everything
+    // `/pair` echoes a validated extension origin instead of `*`; everything
     // else keeps the wildcard it always had.
     if method == "OPTIONS" {
-        if is_pair_path(path) {
+        if path == "/pair" {
             return handle_pair_options(request);
         }
         return Response::empty(204);
     }
 
-    if is_pair_path(path) {
+    if path == "/pair" {
         let cors = pair_origin(request);
-        return match (method, path) {
-            ("POST", "/pair") => handle_pair_create(request, sink).await,
-            ("GET", "/pair") => Response::error(405, "method not allowed").pair_cors(cors),
-            (_, "/pair") => Response::error(405, "method not allowed").pair_cors(cors),
-            // Polling accepts GET and POST: browsers always send `Origin` on a
-            // POST, while a plain GET may omit it on some fetch paths.
-            ("GET", _) | ("POST", _) => match pair_id(path) {
-                Some(id) => handle_pair_status(id, request, sink).await,
-                None => Response::error(404, "not found").pair_cors(cors),
-            },
-            // Any other method on a concrete id is not a route; a malformed
-            // `/pair/...` tail is simply unknown.
-            (_, _) => Response::error(405, "method not allowed").pair_cors(cors),
+        return match method {
+            "POST" => handle_pair(cors.as_deref(), sink).await,
+            _ => Response::error(405, "method not allowed").pair_cors(cors),
         };
     }
 
@@ -704,21 +633,6 @@ async fn dispatch(request: &HttpRequest, sink: &dyn CaptureSink) -> Response {
         ("GET", "/add") | ("POST", "/ping") => Response::error(405, "method not allowed"),
         _ => Response::error(404, "not found"),
     }
-}
-
-/// Whether the path belongs to the pairing endpoints (`/pair` or `/pair/...`).
-fn is_pair_path(path: &str) -> bool {
-    path == "/pair" || path.starts_with("/pair/")
-}
-
-/// The single path segment after `/pair/`, if the tail is exactly one non-empty
-/// segment with no further slash.
-fn pair_id(path: &str) -> Option<&str> {
-    let rest = path.strip_prefix("/pair/")?;
-    if rest.is_empty() || rest.contains('/') {
-        return None;
-    }
-    Some(rest)
 }
 
 /// The request's `Origin` when it is a well-formed browser-extension origin,
@@ -746,42 +660,6 @@ fn valid_extension_origin(origin: Option<&str>) -> Option<&str> {
     Some(origin)
 }
 
-/// Trim a caller-supplied display string to a bounded, control-free label.
-fn sanitize_pair_field(value: Option<&str>) -> Option<String> {
-    let value = value?;
-    let cleaned: String = value
-        .chars()
-        .filter(|ch| !ch.is_control())
-        .take(PAIR_FIELD_MAX_CHARS)
-        .collect();
-    let trimmed = cleaned.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
-}
-
-/// The optional JSON body of `POST /pair`.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PairPayload {
-    #[serde(default)]
-    browser: Option<String>,
-    #[serde(default)]
-    extension_id: Option<String>,
-    #[serde(default)]
-    version: Option<String>,
-}
-
-/// The `202` body of `POST /pair`.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct PairAccepted {
-    id: String,
-    expires_in_ms: i64,
-}
-
 /// The cached extension release index, only the two store ids matter here.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -805,13 +683,14 @@ fn extensions_index_path() -> Option<PathBuf> {
     )
 }
 
-/// Whether the origin is the published Chrome or Edge extension. Firefox is
-/// always `false` because `moz-extension://` ids are random per profile.
-fn verify_origin(origin: &str) -> bool {
-    verify_origin_at(origin, extensions_index_path().as_deref())
+/// Whether the origin is one of the published Chrome or Edge extension ids.
+/// Firefox ids are random per profile, so Firefox relies on the 10-minute
+/// installation grant alone.
+fn verify_chromium_origin(origin: &str) -> bool {
+    verify_chromium_origin_at(origin, extensions_index_path().as_deref())
 }
 
-fn verify_origin_at(origin: &str, index: Option<&Path>) -> bool {
+fn verify_chromium_origin_at(origin: &str, index: Option<&Path>) -> bool {
     let Some(index) = index else {
         return false;
     };
@@ -836,17 +715,32 @@ fn handle_pair_options(request: &HttpRequest) -> Response {
     Response::empty(204).pair_cors(origin)
 }
 
-async fn handle_pair_create(request: &HttpRequest, sink: &dyn CaptureSink) -> Response {
-    let Some(origin) = valid_extension_origin(request.header("origin")).map(str::to_string) else {
+/// Exchange a fresh Settings-initiated install launch for the app's token.
+///
+/// The grant is consumed before the token is read: a normal install (no grant)
+/// never learns whether a token is configured, and gets no dialog to click.
+async fn handle_pair(origin: Option<&str>, sink: &dyn CaptureSink) -> Response {
+    let Some(origin) = origin else {
         return Response::error(403, "pairing is only available to browser extensions")
             .pair_cors(None);
     };
-    let cors = Some(origin.clone());
-
-    let payload: PairPayload = match serde_json::from_slice(&request.body) {
-        Ok(payload) => payload,
-        Err(_) => return Response::error(400, "the request body is not valid JSON").pair_cors(cors),
+    let cors = Some(origin.to_string());
+    let family = if origin.starts_with("moz-extension://") {
+        "firefox"
+    } else if origin.starts_with("chrome-extension://") {
+        "chrome"
+    } else {
+        return Response::error(403, "pairing is only available to browser extensions")
+            .pair_cors(None);
     };
+    // Chromium can prove it is the published extension by its Origin; Firefox
+    // cannot, so the short-lived installation launch is the only proof there.
+    if family == "chrome" && !verify_chromium_origin(origin) {
+        return Response::error(403, "no active installation from WingHarness").pair_cors(cors);
+    }
+    if !take_install_grant(family) {
+        return Response::error(403, "no active installation from WingHarness").pair_cors(cors);
+    }
 
     let settings = match sink.settings().await {
         Ok(settings) => settings,
@@ -859,121 +753,14 @@ async fn handle_pair_create(request: &HttpRequest, sink: &dyn CaptureSink) -> Re
     if settings.rpc_token.is_empty() {
         return Response::error(503, "the access token is not configured").pair_cors(cors);
     }
-
-    let browser = sanitize_pair_field(payload.browser.as_deref())
-        .unwrap_or_else(|| "unknown".to_string());
-    let extension_id = sanitize_pair_field(payload.extension_id.as_deref()).unwrap_or_default();
-    let version = sanitize_pair_field(payload.version.as_deref()).unwrap_or_default();
-
-    let now = crate::models::now_ms();
-    let created = {
-        let mut map = pending_table()
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        prune_expired(&mut map, now);
-        // A live, still-undecided request from the same origin is reused so a
-        // retrying extension does not spam the user with dialogs.
-        if let Some(existing) = map
-            .values()
-            .find(|entry| entry.decision.is_none() && entry.request.origin == origin)
-        {
-            Some((existing.request.id.clone(), None))
-        } else if map.len() >= MAX_PENDING_PAIRS {
-            None
-        } else {
-            let id = uuid::Uuid::new_v4().to_string();
-            let request = PairRequest {
-                id: id.clone(),
-                origin: origin.clone(),
-                browser,
-                extension_id,
-                version,
-                verified: verify_origin(&origin),
-            };
-            map.insert(
-                id.clone(),
-                Pending {
-                    request: request.clone(),
-                    seq: PAIR_SEQ.fetch_add(1, Ordering::Relaxed),
-                    expires_at: now + PAIR_TTL_MS,
-                    decision: None,
-                },
-            );
-            Some((id, Some(request)))
-        }
-    };
-
-    match created {
-        Some((id, request)) => {
-            if let Some(request) = &request {
-                sink.notify_pair_request(request);
-            }
-            Response::json(
-                202,
-                &PairAccepted {
-                    id,
-                    expires_in_ms: PAIR_TTL_MS,
-                },
-            )
-            .pair_cors(cors)
-        }
-        None => Response::error(429, "too many pairing requests").pair_cors(cors),
-    }
-}
-
-async fn handle_pair_status(
-    id: &str,
-    request: &HttpRequest,
-    sink: &dyn CaptureSink,
-) -> Response {
-    let Some(origin) = valid_extension_origin(request.header("origin")).map(str::to_string) else {
-        return Response::error(403, "pairing is only available to browser extensions")
-            .pair_cors(None);
-    };
-    let cors = Some(origin.clone());
-
-    let now = crate::models::now_ms();
-    let found = {
-        let mut map = pending_table()
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        prune_expired(&mut map, now);
-        map.get(id)
-            .map(|entry| (entry.request.origin.clone(), entry.decision))
-    };
-
-    let Some((owner, decision)) = found else {
-        return Response::error(404, "unknown or expired pairing request").pair_cors(cors);
-    };
-    if owner != origin {
-        return Response::error(403, "pairing request belongs to a different origin").pair_cors(cors);
-    }
-
-    match decision {
-        None => Response::json(200, &serde_json::json!({ "status": "pending" })).pair_cors(cors),
-        Some(false) => Response::json(200, &serde_json::json!({ "status": "denied" })).pair_cors(cors),
-        Some(true) => {
-            let settings = match sink.settings().await {
-                Ok(settings) => settings,
-                Err(error) => {
-                    log::warn!("The browser integration could not read its settings: {error}");
-                    return Response::error(500, "the download engine is unavailable").pair_cors(cors);
-                }
-            };
-            if settings.rpc_token.is_empty() {
-                return Response::error(503, "the access token is not configured").pair_cors(cors);
-            }
-            Response::json(
-                200,
-                &serde_json::json!({
-                    "status": "approved",
-                    "token": settings.rpc_token,
-                    "port": settings.rpc_port,
-                }),
-            )
-            .pair_cors(cors)
-        }
-    }
+    Response::json(
+        200,
+        &serde_json::json!({
+            "token": settings.rpc_token,
+            "port": settings.rpc_port,
+        }),
+    )
+    .pair_cors(cors)
 }
 
 /// The `/ping` body. Unauthenticated on purpose: it lets the extension's options
@@ -1218,7 +1005,6 @@ mod tests {
     struct StubSink {
         settings: Mutex<Settings>,
         captured: Mutex<Vec<String>>,
-        pairs: Mutex<Vec<PairRequest>>,
     }
 
     impl StubSink {
@@ -1226,7 +1012,6 @@ mod tests {
             Self {
                 settings: Mutex::new(settings),
                 captured: Mutex::new(Vec::new()),
-                pairs: Mutex::new(Vec::new()),
             }
         }
 
@@ -1234,13 +1019,6 @@ mod tests {
             if let Ok(mut current) = self.settings.lock() {
                 *current = settings;
             }
-        }
-
-        fn pairs(&self) -> Vec<PairRequest> {
-            self.pairs
-                .lock()
-                .map(|list| list.clone())
-                .unwrap_or_default()
         }
     }
 
@@ -1264,20 +1042,14 @@ mod tests {
             }
             Ok(stub_task(&payload.url))
         }
-
-        fn notify_pair_request(&self, request: &PairRequest) {
-            if let Ok(mut pairs) = self.pairs.lock() {
-                pairs.push(request.clone());
-            }
-        }
     }
 
-    /// Serializes the pairing tests: they share the process-wide pending table.
-    static PAIR_TESTS: Mutex<()> = Mutex::new(());
+    /// Serializes the tests that share the process-wide installation grant.
+    static GRANT_TESTS: Mutex<()> = Mutex::new(());
 
-    fn pair_guard() -> std::sync::MutexGuard<'static, ()> {
-        let guard = PAIR_TESTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        reset_pending_for_test();
+    fn grant_guard() -> std::sync::MutexGuard<'static, ()> {
+        let guard = GRANT_TESTS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        set_grant_for_test(None, 0);
         guard
     }
 
@@ -1289,12 +1061,7 @@ mod tests {
         }
     }
 
-    fn pair_request(
-        method: &str,
-        path: &str,
-        origin: Option<&str>,
-        body: &str,
-    ) -> HttpRequest {
+    fn pair_request(method: &str, path: &str, origin: Option<&str>, body: &str) -> HttpRequest {
         let mut headers = BTreeMap::new();
         if let Some(origin) = origin {
             headers.insert("origin".to_string(), origin.to_string());
@@ -1471,8 +1238,9 @@ mod tests {
     }
 
     #[test]
-    fn pair_origin_must_be_an_extension_and_never_gets_wildcard_cors() {
-        let _guard = pair_guard();
+    fn pair_rejects_non_extension_origins_without_wildcard_cors() {
+        let _guard = grant_guard();
+        set_grant_for_test(Some("chrome"), epoch_secs() + 600);
         let sink = StubSink::new(test_settings());
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
@@ -1490,181 +1258,83 @@ mod tests {
             );
             let text = encoded(response);
             assert!(!text.contains("Access-Control-Allow-Origin"), "{text}");
-            assert!(!text.contains("Access-Control-Allow-Origin: *"), "{text}");
             assert!(text.contains("Vary: Origin"), "{text}");
         }
-        assert!(sink.pairs().is_empty());
+        // A rejected request must not spend the grant.
+        assert!(take_install_grant("chrome"));
     }
 
     #[test]
-    fn pair_accepts_valid_origin_and_emits_sanitized_request() {
-        let _guard = pair_guard();
+    fn pair_requires_a_fresh_matching_install_grant() {
+        let _guard = grant_guard();
         let sink = StubSink::new(test_settings());
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
             .expect("a test runtime");
-        let origin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
-        let long_version = format!("{}\u{7}", "v".repeat(80));
+        let chrome_store = "a".repeat(32);
+        let origin = format!("chrome-extension://{chrome_store}");
+        let dir = tempfile::tempdir().unwrap();
+        let index = dir.path().join("extensions.json");
+        std::fs::write(
+            &index,
+            serde_json::json!({ "storeId": chrome_store }).to_string(),
+        )
+        .unwrap();
+        // The store check is exercised through verify_chromium_origin_at; the
+        // dispatch path uses the app's configured index, so cover the grant
+        // state machine directly here and the origin check separately below.
+        assert!(verify_chromium_origin_at(&origin, Some(&index)));
 
-        let response = runtime.block_on(dispatch(
-            &pair_request(
-                "POST",
-                "/pair",
-                Some(origin),
-                &serde_json::json!({
-                    "browser": "chrome\u{1}",
-                    "extensionId": "abcdefghijklmnopabcdefghijklmnop",
-                    "version": long_version,
-                })
-                .to_string(),
-            ),
+        // No install launch: refused.
+        let denied = runtime.block_on(dispatch(
+            &pair_request("POST", "/pair", Some(&origin), "{}"),
             &sink,
         ));
-
-        assert_eq!(response.status, 202);
-        let body = body_json(&response);
-        let id = body["id"].as_str().expect("an id").to_string();
-        assert!(uuid::Uuid::parse_str(&id).is_ok(), "not a UUID: {id}");
-        assert_eq!(body["expiresInMs"], 90000);
-        let text = encoded(response);
-        assert!(
-            text.contains(&format!("Access-Control-Allow-Origin: {origin}\r\n")),
-            "{text}"
-        );
-        assert!(text.contains("Vary: Origin"), "{text}");
-        assert!(!text.contains("Access-Control-Allow-Origin: *"), "{text}");
-
-        let emitted = sink.pairs();
-        assert_eq!(emitted.len(), 1);
-        assert_eq!(emitted[0].id, id);
-        assert_eq!(emitted[0].origin, origin);
-        assert_eq!(emitted[0].browser, "chrome");
-        assert_eq!(emitted[0].extension_id, "abcdefghijklmnopabcdefghijklmnop");
-        assert_eq!(emitted[0].version.chars().count(), 64);
-        assert!(!emitted[0].version.contains('\u{7}'));
-        assert!(!emitted[0].verified);
-
-        // Missing browser falls back to "unknown".
-        let other = "moz-extension://other-id";
-        let response = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some(other), "{}"),
-            &sink,
-        ));
-        assert_eq!(response.status, 202);
-        let emitted = sink.pairs();
-        assert_eq!(emitted.len(), 2);
-        assert_eq!(emitted[1].browser, "unknown");
-        assert_eq!(emitted[1].extension_id, "");
-        assert_eq!(emitted[1].version, "");
-        assert!(!emitted[1].verified);
-    }
-
-    #[test]
-    fn pair_rejects_malformed_json_and_empty_token() {
-        let _guard = pair_guard();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .expect("a test runtime");
-        let origin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
-        let sink = StubSink::new(test_settings());
-
-        let response = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some(origin), "{not json"),
-            &sink,
-        ));
-        assert_eq!(response.status, 400);
-        assert!(sink.pairs().is_empty());
-
-        let empty_token = StubSink::new(Settings {
-            rpc_token: String::new(),
-            ..test_settings()
-        });
-        let response = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some(origin), "{}"),
-            &empty_token,
-        ));
-        assert_eq!(response.status, 503);
+        assert_eq!(denied.status, 403);
         assert_eq!(
-            body_json(&response)["error"],
-            "the access token is not configured"
+            body_json(&denied)["error"],
+            "no active installation from WingHarness"
         );
-        assert!(empty_token.pairs().is_empty());
-        assert!(!encoded(response).contains("Access-Control-Allow-Origin: *"));
+
+        // Expired launch: refused.
+        set_grant_for_test(Some("chrome"), epoch_secs().saturating_sub(1));
+        let expired = runtime.block_on(dispatch(
+            &pair_request("POST", "/pair", Some(&origin), "{}"),
+            &sink,
+        ));
+        assert_eq!(expired.status, 403);
+
+        // Wrong browser family: refused without consuming the grant.
+        set_grant_for_test(Some("firefox"), epoch_secs() + 600);
+        let wrong_family = runtime.block_on(dispatch(
+            &pair_request("POST", "/pair", Some(&origin), "{}"),
+            &sink,
+        ));
+        assert_eq!(wrong_family.status, 403);
+        assert!(take_install_grant("firefox"));
     }
 
     #[test]
-    fn pair_dedupes_same_origin_and_separates_different_origins() {
-        let _guard = pair_guard();
+    fn pair_spends_the_grant_and_reads_token_fresh() {
+        let _guard = grant_guard();
         let sink = StubSink::new(test_settings());
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
             .expect("a test runtime");
-        let origin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
-        let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba";
+        let origin = "moz-extension://profile-uuid";
+        set_grant_for_test(Some("firefox"), epoch_secs() + 600);
 
-        let first = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some(origin), "{}"),
-            &sink,
-        ));
-        let second = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some(origin), "{}"),
-            &sink,
-        ));
-        assert_eq!(first.status, 202);
-        assert_eq!(second.status, 202);
-        let first_id = body_json(&first)["id"].as_str().unwrap().to_string();
-        let second_id = body_json(&second)["id"].as_str().unwrap().to_string();
-        assert_eq!(first_id, second_id);
-        assert_eq!(sink.pairs().len(), 1);
-
-        let third = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some(other), "{}"),
-            &sink,
-        ));
-        let third_id = body_json(&third)["id"].as_str().unwrap().to_string();
-        assert_ne!(third_id, first_id);
-        assert_eq!(sink.pairs().len(), 2);
-    }
-
-    #[test]
-    fn pair_poll_reports_pending_approved_denied_and_errors() {
-        let _guard = pair_guard();
-        let sink = StubSink::new(test_settings());
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .expect("a test runtime");
-        let origin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
-        let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba";
-
-        let created = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some(origin), "{}"),
-            &sink,
-        ));
-        let id = body_json(&created)["id"].as_str().unwrap().to_string();
-
-        // Pending.
-        let pending = runtime.block_on(dispatch(
-            &pair_request("GET", &format!("/pair/{id}"), Some(origin), ""),
-            &sink,
-        ));
-        assert_eq!(pending.status, 200);
-        assert_eq!(body_json(&pending)["status"], "pending");
-
-        // Approved with token and port read fresh at request time.
         let mut updated = test_settings();
         updated.rpc_token = "fresh-token".to_string();
         updated.rpc_port = 51234;
         sink.set_settings(updated);
-        decide_pair(&id, true).expect("approve");
-        // Deciding twice is an idempotent no-op.
-        decide_pair(&id, true).expect("approve again");
+
         let approved = runtime.block_on(dispatch(
-            &pair_request("GET", &format!("/pair/{id}"), Some(origin), ""),
+            &pair_request("POST", "/pair", Some(origin), "{}"),
             &sink,
         ));
         assert_eq!(approved.status, 200);
         let body = body_json(&approved);
-        assert_eq!(body["status"], "approved");
         assert_eq!(body["token"], "fresh-token");
         assert_eq!(body["port"], 51234);
         let text = encoded(approved);
@@ -1672,127 +1342,43 @@ mod tests {
             text.contains(&format!("Access-Control-Allow-Origin: {origin}\r\n")),
             "{text}"
         );
+        assert!(text.contains("Vary: Origin"), "{text}");
         assert!(!text.contains("Access-Control-Allow-Origin: *"), "{text}");
 
-        // Still readable on a repeated poll within the TTL.
-        let again = runtime.block_on(dispatch(
-            &pair_request("GET", &format!("/pair/{id}"), Some(origin), ""),
-            &sink,
-        ));
-        assert_eq!(body_json(&again)["status"], "approved");
-
-        // Wrong origin is refused, an unknown id is 404.
-        let wrong = runtime.block_on(dispatch(
-            &pair_request("GET", &format!("/pair/{id}"), Some(other), ""),
-            &sink,
-        ));
-        assert_eq!(wrong.status, 403);
-        let unknown = runtime.block_on(dispatch(
-            &pair_request("GET", "/pair/00000000-0000-4000-8000-000000000000", Some(origin), ""),
-            &sink,
-        ));
-        assert_eq!(unknown.status, 404);
-        assert_eq!(
-            body_json(&unknown)["error"],
-            "unknown or expired pairing request"
-        );
-
-        // Denied.
-        let denied_origin = "moz-extension://denied-request";
-        let created = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some(denied_origin), "{}"),
-            &sink,
-        ));
-        let denied_id = body_json(&created)["id"].as_str().unwrap().to_string();
-        decide_pair(&denied_id, false).expect("deny");
-        let denied = runtime.block_on(dispatch(
-            &pair_request("GET", &format!("/pair/{denied_id}"), Some(denied_origin), ""),
-            &sink,
-        ));
-        assert_eq!(denied.status, 200);
-        assert_eq!(body_json(&denied)["status"], "denied");
-
-        // Expired entries disappear from both poll and decision.
-        expire_pair_for_test(&id);
-        let expired = runtime.block_on(dispatch(
-            &pair_request("GET", &format!("/pair/{id}"), Some(origin), ""),
-            &sink,
-        ));
-        assert_eq!(expired.status, 404);
-        assert!(decide_pair(&id, true).is_err());
-    }
-
-    #[test]
-    fn pair_caps_live_requests_and_evicts_expired() {
-        let _guard = pair_guard();
-        let sink = StubSink::new(test_settings());
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .expect("a test runtime");
-
-        let mut ids = Vec::new();
-        for index in 0..MAX_PENDING_PAIRS {
-            let origin = format!("chrome-extension://origin-{index}");
-            let response = runtime.block_on(dispatch(
-                &pair_request("POST", "/pair", Some(&origin), "{}"),
-                &sink,
-            ));
-            assert_eq!(response.status, 202, "request {index}");
-            ids.push(body_json(&response)["id"].as_str().unwrap().to_string());
-        }
-        let overflow = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some("chrome-extension://origin-overflow"), "{}"),
-            &sink,
-        ));
-        assert_eq!(overflow.status, 429);
-        assert_eq!(body_json(&overflow)["error"], "too many pairing requests");
-
-        expire_pair_for_test(&ids[0]);
-        let after_expiry = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some("chrome-extension://origin-overflow"), "{}"),
-            &sink,
-        ));
-        assert_eq!(after_expiry.status, 202);
-    }
-
-    #[test]
-    fn pending_pairs_lists_only_live_undecided_requests() {
-        let _guard = pair_guard();
-        let sink = StubSink::new(test_settings());
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .expect("a test runtime");
-
-        let first = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some("chrome-extension://first"), "{}"),
-            &sink,
-        ));
-        let first_id = body_json(&first)["id"].as_str().unwrap().to_string();
+        // The grant is single-use: a second exchange fails.
         let second = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair", Some("chrome-extension://second"), "{}"),
+            &pair_request("POST", "/pair", Some(origin), "{}"),
             &sink,
         ));
-        let second_id = body_json(&second)["id"].as_str().unwrap().to_string();
+        assert_eq!(second.status, 403);
+    }
 
-        let listed = pending_pairs();
+    #[test]
+    fn pair_rejects_empty_configured_token() {
+        let _guard = grant_guard();
+        let sink = StubSink::new(Settings {
+            rpc_token: String::new(),
+            ..test_settings()
+        });
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("a test runtime");
+        set_grant_for_test(Some("firefox"), epoch_secs() + 600);
+        let response = runtime.block_on(dispatch(
+            &pair_request("POST", "/pair", Some("moz-extension://profile-uuid"), "{}"),
+            &sink,
+        ));
+        assert_eq!(response.status, 503);
         assert_eq!(
-            listed.iter().map(|request| request.id.clone()).collect::<Vec<_>>(),
-            vec![first_id.clone(), second_id.clone()]
+            body_json(&response)["error"],
+            "the access token is not configured"
         );
-        // The payload is the same camelCase shape the event carries.
-        let value = serde_json::to_value(&listed[0]).unwrap();
-        for field in ["id", "origin", "browser", "extensionId", "version", "verified"] {
-            assert!(value.get(field).is_some(), "missing {field}");
-        }
-
-        decide_pair(&first_id, false).unwrap();
-        expire_pair_for_test(&second_id);
-        assert!(pending_pairs().is_empty());
+        assert!(!encoded(response).contains("Access-Control-Allow-Origin: *"));
     }
 
     #[test]
     fn pair_methods_options_and_cors_keep_existing_routes_intact() {
-        let _guard = pair_guard();
+        let _guard = grant_guard();
         let sink = StubSink::new(test_settings());
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
@@ -1810,7 +1396,6 @@ mod tests {
         assert_eq!(add.status, 400);
         assert!(encoded(add).contains("Access-Control-Allow-Origin: *\r\n"));
 
-        // Pair routing.
         let get_pair = runtime.block_on(dispatch(
             &pair_request("GET", "/pair", Some(origin), ""),
             &sink,
@@ -1818,20 +1403,12 @@ mod tests {
         assert_eq!(get_pair.status, 405);
         assert!(!encoded(get_pair).contains("Access-Control-Allow-Origin: *"));
 
-        let post_id = runtime.block_on(dispatch(
-            &pair_request("POST", "/pair/some-id", Some(origin), "{}"),
-            &sink,
-        ));
-        assert_eq!(post_id.status, 404);
-        assert!(!encoded(post_id).contains("Access-Control-Allow-Origin: *"));
-
-        for path in ["/pair/", "/pair/a/b", "/pair/a?x=1"] {
+        for path in ["/pair/some-id", "/pair/"] {
             let response = runtime.block_on(dispatch(
                 &pair_request("GET", path, Some(origin), ""),
                 &sink,
             ));
             assert_eq!(response.status, 404, "{path}");
-            assert!(!encoded(response).contains("Access-Control-Allow-Origin: *"));
         }
 
         // Preflight on /pair echoes a valid origin, omits it otherwise.
@@ -1847,7 +1424,7 @@ mod tests {
         assert!(text.contains("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"));
 
         let bad_preflight = runtime.block_on(dispatch(
-            &pair_request("OPTIONS", "/pair/abc", Some("https://evil.test"), ""),
+            &pair_request("OPTIONS", "/pair", Some("https://evil.test"), ""),
             &sink,
         ));
         assert_eq!(bad_preflight.status, 204);
@@ -1860,7 +1437,7 @@ mod tests {
     }
 
     #[test]
-    fn verified_origin_matches_cached_store_ids_only_for_chrome() {
+    fn verified_chromium_origin_matches_cached_store_ids_only() {
         let dir = tempfile::tempdir().unwrap();
         let index = dir.path().join("extensions.json");
         let store = "a".repeat(32);
@@ -1871,16 +1448,17 @@ mod tests {
         )
         .unwrap();
 
-        assert!(verify_origin_at(&format!("chrome-extension://{store}"), Some(&index)));
-        assert!(verify_origin_at(&format!("chrome-extension://{edge}"), Some(&index)));
-        assert!(!verify_origin_at("chrome-extension://cccc", Some(&index)));
-        assert!(!verify_origin_at(&format!("moz-extension://{store}"), Some(&index)));
-        assert!(!verify_origin_at(&format!("chrome-extension://{store}"), None));
+        assert!(verify_chromium_origin_at(&format!("chrome-extension://{store}"), Some(&index)));
+        assert!(verify_chromium_origin_at(&format!("chrome-extension://{edge}"), Some(&index)));
+        assert!(!verify_chromium_origin_at("chrome-extension://cccc", Some(&index)));
+        assert!(!verify_chromium_origin_at(&format!("moz-extension://{store}"), Some(&index)));
+        assert!(!verify_chromium_origin_at(&format!("chrome-extension://{store}"), None));
 
         let missing = dir.path().join("missing.json");
-        assert!(!verify_origin_at(&format!("chrome-extension://{store}"), Some(&missing)));
+        assert!(!verify_chromium_origin_at(&format!("chrome-extension://{store}"), Some(&missing)));
 
         std::fs::write(&index, "not json").unwrap();
-        assert!(!verify_origin_at(&format!("chrome-extension://{store}"), Some(&index)));
+        assert!(!verify_chromium_origin_at(&format!("chrome-extension://{store}"), Some(&index)));
     }
+
 }

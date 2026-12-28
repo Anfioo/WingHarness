@@ -43,30 +43,35 @@ In Settings → Downloads → Browser extensions, choose Cloudflare or GitHub an
 
 `<data dir>/runtime/browser-extension/` holds the release metadata and Firefox package for offline Firefox installation. Missing store IDs or signed packages disable the corresponding actions. Older releases lack `extensions.json`. See the [release setup](../../extension/README.md). The manual loading steps below are for development.
 
-Pairing is still required. Since extension 0.1.3 the extension requests pairing automatically after install; you only need to confirm the dialog in WingHarness. The last authenticated request includes connection tests and download submissions since startup, not proof of installation or a live connection in any particular browser.
+Pairing still applies. Installing from Settings opens a 10-minute pairing
+window for that browser family; the extension exchanges it for the access token
+as soon as it loads. An ordinary store install has no window and must be paired
+manually by copying the token from Settings → Downloads → Browser integration.
+The last authenticated request includes connection tests and download submissions
+since startup, not proof of installation or a live connection in any particular
+browser.
 
 ## Pairing
 
-1. Start WingHarness, open **Settings → Downloads → Browser integration** and enable
-   browser integration (default port `47653`). The app generates and stores the
-   access token; the extension never invents one. Changing the switch or port
-   takes effect after an app restart.
-2. After installing or updating the extension (and on browser startup when no
-   token is stored), the extension asks the app to pair. WingHarness shows a
-   confirmation dialog in its own window; click **Allow**. The extension polls
-   for up to 90 seconds, then saves the token and port itself and notifies that
-   the extension is paired.
-3. If WingHarness isn't running or browser integration is disabled, the request
-   stays silent and is recorded as unreachable. Open the extension's popup to see
-   the pairing status and click **Pair again** to retry.
-4. Manual pairing remains as a fallback: paste the access token and enter the
-   same port in the popup or options page, then click **Test connection**;
-   **Open settings** opens the full options page.
-
-Regenerating the token takes effect immediately and invalidates the old one. The
-extension does not re-pair automatically: a `401` on capture tells you to open
-the extension popup and click **Pair again**, or paste the current token in the
-options.
+1. Start WingHarness, open **Settings → Downloads → Browser integration** and
+   enable browser integration (default port `47653`). The app generates and
+   stores the access token; the extension never invents one. Changing the switch
+   or port takes effect after an app restart.
+2. Start the extension installation from **Settings → Downloads → Browser
+   extensions** and finish it in the browser within 10 minutes. When the
+   extension loads, `POST /pair` with its extension `Origin` receives the app's
+   current token and port once and saves them; no dialog or polling is involved.
+   Chromium origins must also match the published Chrome or Edge store id;
+   Firefox origins cannot be pinned to a store id, so the 10-minute window is
+   the only proof of a Settings-initiated install there.
+3. An ordinary store install, an expired window, or an unpaired update gets
+   `403`. Paste the access token and enter the same port in the popup or options
+   page, then click **Test connection**; **Open settings** opens the full options
+   page. The popup's **Pair on install** button retries the exchange — it works
+   only while a Settings-initiated window is active.
+4. Regenerating the token takes effect immediately and invalidates the old one.
+   The extension does not re-pair automatically: a `401` on capture tells you to
+   paste the current token in the popup or options.
 
 ## Interface, language and About
 
@@ -153,18 +158,14 @@ After submission, WingHarness can persist the request headers in
   `{ "url": "https://…", "headers": { "Cookie": "…", "Referer": "…", "User-Agent": "…" }, "filename": "…" }`.
   Success returns the created task. Failure returns a non-2xx response with
   `{ "error": "…" }`.
-- `POST /pair` requires no token. The browser attaches its extension `Origin`
-  automatically; the body is
-  `{ "browser": "chrome" | "edge" | "firefox", "extensionId": "…", "version": "…" }`.
-  It returns `202 { "id": "…", "expiresInMs": 90000 }`, `403` for a non-extension
-  origin, `429` when too many pairing requests are pending, or `503` when the app
-  has no configured token.
-- `GET` or `POST /pair/<id>` (same extension origin) returns
-  `200 { "status": "pending" }`, `200 { "status": "approved", "token": "…", "port": 47653 }`,
-  `200 { "status": "denied" }`, or `404` when the request is unknown or expired
-  (90-second TTL). The extension polls with `POST` because browsers always attach
-  `Origin` to it. `/pair*` never returns wildcard CORS headers; only valid
-  extension origins are allowed.
+- `POST /pair` requires no token, only a valid browser-extension `Origin`
+  (`chrome-extension://…` or `moz-extension://…`) and an active 10-minute
+  installation window recorded when the user launched the install from Settings.
+  On success it returns `200 { "token": "…", "port": 47653 }` once and consumes
+  the window. Chromium origins must additionally match the cached published
+  store id. A non-extension origin or an install without a fresh window gets
+  `403`; an empty configured token gets `503`. `/pair` never returns wildcard
+  CORS headers; only valid extension origins are allowed.
 
 The connection test deliberately posts `{}` to `/add`: `401` means the token is
 wrong, while `400` for the missing URL proves that the app is reachable and the
@@ -176,6 +177,7 @@ token is accepted.
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | WingHarness is unreachable                | Start the app, enable browser integration and make the ports match. Restart after changing the app's switch or port.                                                                                                       |
 | The test returns 401                      | Copy the current token from the app and paste it into the extension. No app restart is needed for a token change.                                                                                                          |
+| Pairing returns 403                       | The extension was not installed from Settings, or the 10-minute window expired. Paste the token from Settings → Downloads → Browser integration, or reinstall from Settings.                                               |
 | The port is occupied                      | Choose another port in the app, restart it, then use the same port in the extension. A bind failure does not crash WingHarness.                                                                                            |
 | Chromium still opens a save dialog        | Enable auto-capture. Chromium exposes the download after redirect resolution, so the dialog may appear first; disable **Ask where to save each file before downloading** to suppress it.                                   |
 | WingHarness receives HTML instead of file | Reload the extension so the updated version is active. Enable auto-capture; the extension no longer intercepts links by filename and now submits the browser's original download-request URL after a real response starts. |

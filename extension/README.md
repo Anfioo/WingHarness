@@ -37,9 +37,9 @@ and the browser downloads it normally.
 ## Options, language and About
 
 Clicking the toolbar icon opens the extension's popup. It shows whether
-WingHarness is reachable, pairs automatically when no token is stored (with a
-**Pair again** button and pairing status), lets you paste the port and access
-token inline as a fallback, and has the capture toggles. The options page — via
+WingHarness is reachable, pairs automatically when installed from WingHarness's Settings (with a
+**Pair on install** button and pairing status), lets you paste the port and access
+token inline for ordinary installs, and has the capture toggles. The options page — via
 the popup's **Open settings** button or the browser's extension menu — repeats
 the pairing and toggles with longer explanations and carries an **About** card
 with the WingHarness repository, the upstream [moin](https://github.com/exxvius/moin)
@@ -62,19 +62,21 @@ WingHarness logo is `icons/icon.svg`, with 16/32/48/128 PNG renders for Chromium
    token; the extension never invents one. Changing the switch or port takes
    effect after restarting the app.
 2. Load the extension (below).
-3. On install (and on browser startup when no token is stored), the extension
-   asks WingHarness to pair. Confirm the **Allow** dialog in the app — within 90
-   seconds the extension saves the token and port automatically and notifies you
-   that it is paired. If the app wasn't running, open the extension's popup and
-   click **Pair again**; the status card shows the pairing state.
-4. Manual fallback: open the extension's popup or options page, paste the access
-   token from the app, set the port if you changed it, and click **Test
-   connection** — it should say "Connected to WingHarness ✓".
+3. Start the install from **Settings → Downloads → Browser extensions**. That
+   opens a 10-minute pairing window for the chosen browser family; when the
+   extension loads, it exchanges its extension `Origin` for the current token and
+   port once and saves them. Chromium origins must also match the published store
+   id; Firefox cannot pin an origin to a store id, so the window is the proof.
+4. Ordinary store installs have no pairing window (`403`). Open the extension's
+   popup or options page, paste the access token from **Settings → Downloads →
+   Browser integration**, set the port if you changed it, and click **Test
+   connection** — it should say "Connected to WingHarness ✓". The popup's
+   **Pair on install** button retries the exchange while the window is active.
 
 Port and token must match on both sides. A regenerated token takes effect
 immediately and invalidates the old one; the extension does not re-pair
-automatically — a `401` on capture prompts you to open the popup and click
-**Pair again**, or paste the new token in the options.
+automatically — a `401` on capture means pasting the current token in the popup
+or options.
 
 ## Load it (development)
 
@@ -189,19 +191,12 @@ leaves your machine.
 - `POST /add` with `Authorization: Bearer <token>` and
   `{ "url": "...", "headers": { "Cookie": "...", "Referer": "...", "User-Agent": "..." }, "filename": "..." }`.
   Returns the created task, or a non-2xx with `{ "error": "..." }`.
-- `POST /pair` with `Content-Type: application/json` and
-  `{ "browser": "chrome" | "edge" | "firefox", "extensionId": "<runtime id>", "version": "<manifest version>" }`.
-  The browser attaches the extension `Origin` automatically. Returns
-  `202 { "id": "...", "expiresInMs": 90000 }`, `403` for a non-extension origin,
-  `429` when too many requests are pending, or `503` when the app has no token.
-- `GET` or `POST /pair/<id>` (same origin) → `200 { "status": "pending" }`,
-  `200 { "status": "approved", "token": "...", "port": 47653 }`,
-  `200 { "status": "denied" }`, or `404` when the request is unknown or expired
-  (90-second TTL). `/pair*` never returns wildcard CORS headers.
-
-The extension polls `/pair/<id>` with `POST` every second (browsers always send
-`Origin` on `POST`) until it is approved, denied or expires, then saves the
-returned token and port itself. The "Test connection"
+- `POST /pair` with a browser-extension `Origin` and an active 10-minute
+  installation window recorded when the user launched the install from Settings.
+  Returns `200 { "token": "...", "port": 47653 }` once and consumes the window;
+  `403` for a non-extension origin or a normal store install, `503` when the app
+  has no token. Chromium origins must also match the cached published store id.
+  `/pair` never returns wildcard CORS headers. The "Test connection"
 button posts an empty body to `/add`: `401` means the token is wrong, `400` ("no
 URL") means the token is right and the app is reachable.
 
@@ -214,8 +209,7 @@ one in the extension's options (default `47653`). Browser integration only binds
 once at startup — if you just changed the port or enabled it, restart the app.
 
 **"Reached WingHarness, but the token is wrong" (401).**
-The token in the extension is stale. Open the extension popup and click **Pair
-again** to request a fresh pairing, or copy the current token from **Settings →
+The token in the extension is stale. Copy the current token from **Settings →
 Browser integration** and paste it in the popup or options page — the app reads
 the token on every request, so no restart is needed. If you regenerated it, the
 old one stops working everywhere.

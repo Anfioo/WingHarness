@@ -37,18 +37,15 @@ function baseUrl(cfg) {
   return `http://127.0.0.1:${cfg.port}`;
 }
 
-// ---- Auto pairing --------------------------------------------------------
+// ---- Install pairing -----------------------------------------------------
 
-// Per-request timeout and poll interval for the pairing handshake. The app
-// expires requests after 90 seconds; poll a little past that so the app's 404
-// (or final decision) is observed before we give up locally.
+// Per-request timeout for the one-shot install exchange. WingHarness grants a
+// 10-minute window when the user launches an install from its Settings page;
+// there is no polling or confirmation dialog.
 const PAIR_REQUEST_TIMEOUT_MS = 5000;
-const PAIR_POLL_INTERVAL_MS = 1000;
-const PAIR_DEFAULT_TTL_MS = 90000;
-const PAIR_EXPIRY_MARGIN_MS = 2000;
 const PAIR_STATE_KEY = "pairState";
 
-/** Which browser family the app should record for this extension. */
+/** Which browser family the app should match against its installation grant. */
 function browserFamily() {
   const ua = (globalThis.navigator && navigator.userAgent) || "";
   if (ua.includes("Firefox/")) return "firefox";
@@ -77,31 +74,23 @@ async function savePairState(state) {
 }
 
 /**
- * Ask WingHarness to pair with this extension and wait for the user to approve
- * the app's dialog. On approval the token (and port) are saved into storage.
+ * Exchange the app's Settings-initiated installation launch for its token.
  * Returns:
- *   { ok: true, already: true }                 — a token was already configured
- *   { ok: true, token, port }                   — newly paired
- *   { ok: false, reason, status? }              — denied | expired | unreachable |
- *                                                  unconfigured | error
+ *   { ok: true, already: true }        — a token was already configured
+ *   { ok: true, token, port }          — paired on install
+ *   { ok: false, reason, status? }     — denied | unreachable | unconfigured |
+ *                                         error
  *
  * The browser attaches the extension Origin automatically; only
  * `Content-Type: application/json` is set so the request stays a simple CORS
  * request (the app rejects other origins).
  */
-async function pairApp(cfg, { force = false, onState } = {}) {
+async function pairApp(cfg, { force = false } = {}) {
   if (!force && cfg.token) return { ok: true, already: true };
 
   const report = async (state) => {
     const record = { state, at: Date.now() };
     await savePairState(record);
-    if (onState) {
-      try {
-        onState(state, record);
-      } catch (e) {
-        console.warn(`${LOG} pairing state callback failed`, e);
-      }
-    }
   };
 
   await report("pending");
@@ -132,10 +121,10 @@ async function pairApp(cfg, { force = false, onState } = {}) {
     await report("unconfigured");
     return { ok: false, reason: "unconfigured", status: 503 };
   }
-  if (res.status !== 202) {
+  if (res.status !== 200) {
     console.warn(`${LOG} /pair returned ${res.status}`);
-    await report("error");
-    return { ok: false, reason: "error", status: res.status };
+    await report(res.status === 403 ? "denied" : "error");
+    return { ok: false, reason: res.status === 403 ? "denied" : "error", status: res.status };
   }
 
   let body;
@@ -144,81 +133,15 @@ async function pairApp(cfg, { force = false, onState } = {}) {
   } catch {
     body = null;
   }
-  const id = body?.id;
-  if (typeof id !== "string" || !id) {
+  const token = typeof body?.token === "string" ? body.token : "";
+  if (!token) {
     await report("error");
     return { ok: false, reason: "error", status: res.status };
   }
-
-  const ttl = Number.isFinite(body?.expiresInMs) ? body.expiresInMs : PAIR_DEFAULT_TTL_MS;
-  const deadline = Date.now() + ttl + PAIR_EXPIRY_MARGIN_MS;
-  const pollUrl = `${baseUrl(cfg)}/pair/${encodeURIComponent(id)}`;
-
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, PAIR_POLL_INTERVAL_MS));
-
-    let pollRes;
-    try {
-      // POST rather than GET: browsers always attach the extension `Origin` to
-      // a POST, and the app requires it to recognise the polling extension.
-      pollRes = await fetchWithTimeout(
-        pollUrl,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: "{}",
-        },
-        PAIR_REQUEST_TIMEOUT_MS,
-      );
-    } catch (e) {
-      console.warn(`${LOG} /pair/${id} poll failed on port ${cfg.port}`, e);
-      await report("unreachable");
-      return { ok: false, reason: "unreachable" };
-    }
-
-    if (pollRes.status === 404) {
-      await report("expired");
-      return { ok: false, reason: "expired" };
-    }
-    if (!pollRes.ok) {
-      console.warn(`${LOG} /pair/${id} returned ${pollRes.status}`);
-      await report("error");
-      return { ok: false, reason: "error", status: pollRes.status };
-    }
-
-    let pollBody;
-    try {
-      pollBody = await pollRes.json();
-    } catch {
-      pollBody = null;
-    }
-    const status = pollBody?.status;
-
-    if (status === "pending") continue;
-
-    if (status === "approved") {
-      const token = typeof pollBody.token === "string" ? pollBody.token : "";
-      if (!token) {
-        await report("error");
-        return { ok: false, reason: "error", status: pollRes.status };
-      }
-      const port = typeof pollBody.port === "number" ? pollBody.port : cfg.port;
-      await saveConfig({ token, port });
-      await report("paired");
-      return { ok: true, token, port };
-    }
-
-    if (status === "denied") {
-      await report("denied");
-      return { ok: false, reason: "denied" };
-    }
-
-    await report("error");
-    return { ok: false, reason: "error", status: pollRes.status };
-  }
-
-  await report("expired");
-  return { ok: false, reason: "expired" };
+  const port = typeof body.port === "number" ? body.port : cfg.port;
+  await saveConfig({ token, port });
+  await report("paired");
+  return { ok: true, token, port };
 }
 
 /** Is WingHarness running and reachable? A short timeout keeps a dead port snappy. */
