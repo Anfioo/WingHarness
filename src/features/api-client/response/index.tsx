@@ -38,7 +38,7 @@ import { ValidationView } from "./validation-view";
  * `sendState` and its `sendOrigin` provenance and renders the matching slice —
  * an idle/sending/cancelled/error notice, or, once a response arrives, the
  * status line, the read-only documented response bar and the
- * Body/Headers/Raw/Examples/cURL/Code tabs. Documented examples live in their
+ * Body/Headers/Raw/Examples/Code tabs. Documented examples live in their
  * own tab and never replace the live response body. Retry is only offered
  * while the origin still matches the visible draft and environment; otherwise
  * the origin is named and the user can return to it or send the current draft
@@ -210,7 +210,7 @@ export function ResponsePane(): ReactNode {
     );
   }
 
-  const isSnippet = tab === "curl" || tab === "code";
+  const isSnippet = tab === "code";
   const draftRequest = draft && tree ? findRequestInTree(tree, draft.id) : null;
   const responses = draftRequest?.responses ?? draft?.responses ?? [];
   const models = tree?.schemas ?? [];
@@ -255,7 +255,6 @@ export function ResponsePane(): ReactNode {
               <TabsTrigger value="headers">{t("tabs.headers")}</TabsTrigger>
               <TabsTrigger value="raw">{t("tabs.raw")}</TabsTrigger>
               <TabsTrigger value="examples">{t("tabs.examples")}</TabsTrigger>
-              <TabsTrigger value="curl">{t("tabs.curl")}</TabsTrigger>
               <TabsTrigger value="code">{t("tabs.code")}</TabsTrigger>
             </TabsList>
           </div>
@@ -372,18 +371,9 @@ export function ResponsePane(): ReactNode {
             </div>
           )}
         </TabsContent>
-        <TabsContent value="curl" className="mt-2 min-h-0 flex-1 overflow-hidden">
-          <SnippetView
-            request={sentRequest ?? draft}
-            kind="curl"
-            language={codeLanguage}
-            onLanguageChange={setCodeLanguage}
-          />
-        </TabsContent>
         <TabsContent value="code" className="mt-2 min-h-0 flex-1 overflow-hidden">
           <SnippetView
             request={sentRequest ?? draft}
-            kind="code"
             language={codeLanguage}
             onLanguageChange={setCodeLanguage}
           />

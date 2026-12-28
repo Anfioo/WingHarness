@@ -316,7 +316,6 @@
       "body": "Cuerpo",
       "headers": "Encabezados",
       "raw": "Sin procesar",
-      "curl": "cURL",
       "code": "Código",
       "examples": "Ejemplos"
     },
@@ -324,7 +323,6 @@
       "body": "Copiar cuerpo",
       "bodyTruncated": "Copiar cuerpo recibido (truncado)",
       "failed": "No se pudo copiar al portapapeles",
-      "curl": "Copiar cURL",
       "code": "Copiar código",
       "example": "Copiar ejemplo"
     },

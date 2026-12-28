@@ -316,7 +316,6 @@
       "body": "본문",
       "headers": "헤더",
       "raw": "원시",
-      "curl": "cURL",
       "code": "코드",
       "examples": "예제"
     },
@@ -324,7 +323,6 @@
       "body": "본문 복사",
       "bodyTruncated": "받은 본문 복사 (잘림)",
       "failed": "클립보드에 복사할 수 없습니다",
-      "curl": "cURL 복사",
       "code": "코드 복사",
       "example": "예시 복사"
     },

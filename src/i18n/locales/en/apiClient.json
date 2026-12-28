@@ -316,7 +316,6 @@
       "body": "Body",
       "headers": "Headers",
       "raw": "Raw",
-      "curl": "cURL",
       "code": "Code",
       "examples": "Examples"
     },
@@ -324,7 +323,6 @@
       "body": "Copy body",
       "bodyTruncated": "Copy received body (truncated)",
       "failed": "Could not copy to clipboard",
-      "curl": "Copy cURL",
       "code": "Copy code",
       "example": "Copy example"
     },

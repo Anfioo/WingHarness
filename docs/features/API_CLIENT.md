@@ -28,12 +28,12 @@ be listed in [`capabilities/default.json`](../../src-tauri/capabilities/default.
 A workspace window has a left sidebar, a middle request editor (URL bar, method,
 tabs for params / headers / body / auth / variables / responses) and a right
 response viewer (status, duration, size, and body / headers / raw / examples /
-cURL / generated code tabs, plus a Validate response switch). The left sidebar
+generated code tabs, plus a Validate response switch). The left sidebar
 switches between Collections and Data Models, like Apifox's sidebar. Clicking a
 model opens a `Schema: <name>` tab in the main area that covers the middle and
 right columns; the fixed **Request** tab above returns to the editor. The top
 bar holds the workspace name, the Mock server settings entry and the
-environment bar. The response's Body, Raw, cURL and Code views, as well as the
+environment bar. The response's Body, Raw and Code views, as well as the
 Data Models example view, use the same CodeMirror editor as the Notes and
 Server Manager pages, honouring the editor's theme and typography settings. The
 tree layout is per-workspace UI state and is kept in `localStorage` under
@@ -139,13 +139,12 @@ current request plus the active environment. `shell` is `buildCurlCommand`'s
 cURL output. **Copy as cURL** is disabled when there is no request in the editor;
 the collection tree can also copy any saved request as cURL.
 
-Once a response arrives, its **cURL** and **Code** tabs show the request that
-produced it, rendered in the shared editor with a copy button in the tab bar.
-The cURL tab shows the command; the Code tab lets you pick any of the same
-eleven non-shell languages (Shell is the cURL command). Both use the exact
-resolved request captured at send time, so editing the draft afterwards does
-not change the snippet until the next send. Ctrl/Cmd+S saves the workspace from
-anywhere in the workspace window.
+Once a response arrives, its **Code** tab shows the request that produced it,
+rendered in the shared editor with a nested tab strip of the same eleven
+languages (Shell is the cURL command) and a copy button in the tab bar. It uses
+the exact resolved request captured at send time, so editing the draft
+afterwards does not change the snippet until the next send. Ctrl/Cmd+S saves
+the workspace from anywhere in the workspace window.
 
 ## Data models
 

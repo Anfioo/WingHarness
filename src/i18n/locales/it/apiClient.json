@@ -316,7 +316,6 @@
       "body": "Corpo",
       "headers": "Intestazioni",
       "raw": "Raw",
-      "curl": "cURL",
       "code": "Codice",
       "examples": "Esempi"
     },
@@ -324,7 +323,6 @@
       "body": "Copia corpo",
       "bodyTruncated": "Copia corpo ricevuto (troncato)",
       "failed": "Impossibile copiare negli appunti",
-      "curl": "Copia cURL",
       "code": "Copia codice",
       "example": "Copia esempio"
     },

@@ -316,7 +316,6 @@
       "body": "Body",
       "headers": "Header",
       "raw": "Roh",
-      "curl": "cURL",
       "code": "Code",
       "examples": "Beispiele"
     },
@@ -324,7 +323,6 @@
       "body": "Body kopieren",
       "bodyTruncated": "Empfangenen Body kopieren (abgeschnitten)",
       "failed": "Kopieren in die Zwischenablage fehlgeschlagen",
-      "curl": "cURL kopieren",
       "code": "Code kopieren",
       "example": "Beispiel kopieren"
     },

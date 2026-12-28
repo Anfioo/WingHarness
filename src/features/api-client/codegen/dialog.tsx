@@ -4,6 +4,14 @@ import { AlertTriangle, Check, Code2, Copy, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -134,28 +142,27 @@ export function CodegenDialog({ open, onOpenChange, request }: CodegenDialogProp
         </DialogHeader>
 
         <div className="min-h-0 space-y-3 overflow-y-auto pr-1">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium" htmlFor="api-codegen-language">
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="api-codegen-language" className="text-xs font-medium">
               {t("apiClient.transfer.codegen.languageLabel")}
-            </label>
-            <select
-              id="api-codegen-language"
-              value={language}
-              onChange={(event) => setLanguage(event.target.value)}
-              disabled={!request || busy}
-              className="border-input bg-background h-8 w-full rounded-md border px-2 text-xs"
-            >
-              {codegenLanguageOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            </Label>
+            <Select value={language} onValueChange={setLanguage} disabled={!request || busy}>
+              <SelectTrigger id="api-codegen-language" size="sm" className="w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {codegenLanguageOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {request ? (
             <pre
-              className="border-border bg-muted/40 max-h-[50vh] overflow-auto rounded-md border p-3 font-mono text-xs whitespace-pre"
+              className="border-border bg-muted/40 max-h-[50vh] overflow-auto rounded-lg border p-3 font-mono text-xs leading-relaxed whitespace-pre"
               aria-label={t("apiClient.transfer.codegen.languageLabel")}
             >
               {snippet}

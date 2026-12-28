@@ -316,7 +316,6 @@
       "body": "Corpo",
       "headers": "Cabeçalhos",
       "raw": "Bruto",
-      "curl": "cURL",
       "code": "Código",
       "examples": "Exemplos"
     },
@@ -324,7 +323,6 @@
       "body": "Copiar corpo",
       "bodyTruncated": "Copiar corpo recebido (truncado)",
       "failed": "Não foi possível copiar para a área de transferência",
-      "curl": "Copiar cURL",
       "code": "Copiar código",
       "example": "Copiar exemplo"
     },

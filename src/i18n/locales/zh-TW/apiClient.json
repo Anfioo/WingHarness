@@ -316,7 +316,6 @@
       "body": "主體",
       "headers": "標頭",
       "raw": "原始",
-      "curl": "cURL",
       "code": "程式碼",
       "examples": "範例"
     },
@@ -324,7 +323,6 @@
       "body": "複製主體",
       "bodyTruncated": "複製收到的主體（已截斷）",
       "failed": "無法複製到剪貼簿",
-      "curl": "複製 cURL",
       "code": "複製程式碼",
       "example": "複製範例"
     },

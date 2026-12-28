@@ -316,7 +316,6 @@
       "body": "正文",
       "headers": "响应头",
       "raw": "原始",
-      "curl": "cURL",
       "code": "代码",
       "examples": "示例"
     },
@@ -324,7 +323,6 @@
       "body": "复制正文",
       "bodyTruncated": "复制已接收的正文（已截断）",
       "failed": "复制到剪贴板失败",
-      "curl": "复制 cURL",
       "code": "复制代码",
       "example": "复制示例"
     },
