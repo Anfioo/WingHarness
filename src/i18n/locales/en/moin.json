@@ -322,7 +322,10 @@
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
     "github": "GitHub",
-    "pairHint": "Installing from the buttons above grants the extension a 10-minute window to receive the access token automatically. An ordinary store install has no grant — copy the token and paste it into the extension manually."
+    "pairHint": "Installing from the buttons above grants the extension a 10-minute window to receive the access token automatically. An ordinary store install has no grant — copy the token and paste it into the extension manually.",
+    "pairWindowActive": "Pairing window: {{time}} left",
+    "pairWindowPaired": "Paired — the pairing window has ended.",
+    "pairWindowExpired": "The pairing window has expired. Start the installation again or paste the token manually."
   },
   "rpc": {
     "lastAuthenticated": "Last authenticated request: {{time}}",

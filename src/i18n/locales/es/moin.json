@@ -322,7 +322,10 @@
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
     "github": "GitHub",
-    "pairHint": "Una instalación iniciada desde los botones anteriores abre una ventana de 10 minutos para vincular la extensión automáticamente. Una instalación normal desde la tienda no tiene autorización: copia el token y pégalo en la extensión."
+    "pairHint": "Una instalación iniciada desde los botones anteriores abre una ventana de 10 minutos para vincular la extensión automáticamente. Una instalación normal desde la tienda no tiene autorización: copia el token y pégalo en la extensión.",
+    "pairWindowActive": "Ventana de emparejamiento: quedan {{time}}",
+    "pairWindowPaired": "Emparejado: la ventana de emparejamiento ha terminado.",
+    "pairWindowExpired": "La ventana de emparejamiento ha caducado. Inicia la instalación de nuevo o pega el token manualmente."
   },
   "rpc": {
     "lastAuthenticated": "Última solicitud autenticada: {{time}}",

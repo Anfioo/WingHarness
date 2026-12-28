@@ -1280,6 +1280,7 @@ export type {
   MoinCategory,
   MoinError,
   MoinErrorCode,
+  MoinInstallGrantStatus,
   MoinRpcStatus,
   MoinSegmentProgress,
   MoinSettings,

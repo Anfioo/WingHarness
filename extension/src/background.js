@@ -41,16 +41,16 @@ B.storage.onChanged.addListener(() => loadConfig().then((c) => (cachedConfig = c
 
 // ---- Install pairing -----------------------------------------------------
 
-// One exchange at a time. A "Pair on install" click reuses an in-flight request.
+// One exchange at a time.
 let pairInFlight = null;
 
-function ensurePaired({ force = false } = {}) {
+function ensurePaired() {
   if (pairInFlight) return pairInFlight;
   pairInFlight = (async () => {
     try {
       const cfg = await loadConfig();
-      if (!force && cfg.token) return { ok: true, already: true };
-      const result = await pairApp(cfg, { force });
+      if (cfg.token) return { ok: true, already: true };
+      const result = await pairApp(cfg);
       if (result.ok && !result.already) {
         notify(t("notifyPairedTitle"), t("notifyPairedBody"));
       } else if (!result.ok) {
@@ -68,18 +68,6 @@ function ensurePaired({ force = false } = {}) {
   })();
   return pairInFlight;
 }
-
-B.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg?.type !== "wingharness-pair") return;
-  ensurePaired({ force: !!msg.force }).then(
-    (result) => sendResponse(result),
-    (e) => {
-      console.warn(`${LOG} pairing message failed`, e);
-      sendResponse({ ok: false, reason: "error" });
-    }
-  );
-  return true;
-});
 
 // ---- Context menu (manual capture) --------------------------------------
 

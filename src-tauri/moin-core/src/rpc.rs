@@ -27,7 +27,9 @@
 //!   with no active launch window, `503` when the app has no configured token.
 //!   Chromium origins must also match the published Chrome/Edge store id. No
 //!   polling or UI confirmation is involved: the extension saves the token it
-//!   receives immediately.
+//!   receives immediately. The Settings page shows the window's remaining time;
+//!   a successful exchange, or any authenticated request such as the extension's
+//!   connection test, marks it paired and ends the countdown.
 //!
 //! The HTTP layer is hand-written on `tokio::net` on purpose: one request per
 //! connection, no keep-alive, no dependency on `hyper` / `axum`.
@@ -45,7 +47,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
 use crate::error::MoinResult;
-use crate::models::{Settings, Task};
+use crate::models::{InstallGrantStatus, Settings, Task};
 use crate::state::MoinState;
 
 /// Name the extension sees in `/ping`.
@@ -69,13 +71,15 @@ const READ_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long an installation launched from Settings keeps pairing allowed.
 const INSTALL_GRANT_TTL: Duration = Duration::from_secs(10 * 60);
 
-/// One installation launch recorded by the Settings window. Consumed on the
-/// first successful extension exchange, so a single launch authorizes one
-/// browser family once.
+/// One installation launch recorded by the Settings window. `paired` flips on
+/// the first successful exchange or authenticated request, so the same launch
+/// can never authorize a second exchange and the Settings page can show that
+/// pairing is complete.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct InstallGrant {
     family: &'static str,
     expires_at: u64,
+    paired: bool,
 }
 
 static INSTALL_GRANT: OnceLock<Mutex<Option<InstallGrant>>> = OnceLock::new();
@@ -105,6 +109,7 @@ pub fn grant_install(family: &str) -> Result<(), String> {
     *slot = Some(InstallGrant {
         family,
         expires_at: now + INSTALL_GRANT_TTL.as_secs(),
+        paired: false,
     });
     Ok(())
 }
@@ -114,7 +119,11 @@ fn set_grant_for_test(family: Option<&'static str>, expires_at: u64) {
     let mut slot = grant_slot()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    *slot = family.map(|family| InstallGrant { family, expires_at });
+    *slot = family.map(|family| InstallGrant {
+        family,
+        expires_at,
+        paired: false,
+    });
 }
 
 fn epoch_secs() -> u64 {
@@ -124,19 +133,55 @@ fn epoch_secs() -> u64 {
         .unwrap_or(0)
 }
 
-/// Consume a matching, unexpired installation launch.
+/// Consume a matching, unexpired installation launch. The grant stays in the
+/// slot with `paired` set so the Settings page can show the result and a
+/// second exchange is always refused.
 fn take_install_grant(family: &str) -> bool {
     let now = epoch_secs();
     let mut slot = grant_slot()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let matches = slot
-        .as_ref()
-        .is_some_and(|grant| grant.family == family && now < grant.expires_at);
-    if matches {
-        *slot = None;
+    let Some(grant) = slot.as_mut() else {
+        return false;
+    };
+    if grant.paired || grant.family != family || now >= grant.expires_at {
+        return false;
     }
-    matches
+    grant.paired = true;
+    true
+}
+
+/// Drop the installation launch after an exchange failed to deliver a token.
+fn clear_install_grant() {
+    let mut slot = grant_slot()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *slot = None;
+}
+
+/// An authenticated request during the installation window — the extension's
+/// connection test is enough — proves pairing succeeded and ends the countdown.
+fn complete_install_grant() {
+    let mut slot = grant_slot()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(grant) = slot.as_mut() {
+        grant.paired = true;
+    }
+}
+
+/// The current installation window for the Settings page, if one was opened
+/// during this session. Expiry is left to the reader: an expired window stays
+/// visible as not paired so the page can say it ran out.
+pub fn install_grant_status() -> Option<InstallGrantStatus> {
+    let slot = grant_slot()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let grant = (*slot)?;
+    Some(InstallGrantStatus {
+        expires_at_ms: grant.expires_at.saturating_mul(1000) as i64,
+        paired: grant.paired,
+    })
 }
 
 static BOUND: OnceLock<RwLock<Option<SocketAddr>>> = OnceLock::new();
@@ -746,11 +791,13 @@ async fn handle_pair(origin: Option<&str>, sink: &dyn CaptureSink) -> Response {
         Ok(settings) => settings,
         Err(error) => {
             log::warn!("The browser integration could not read its settings: {error}");
+            clear_install_grant();
             return Response::error(500, "the download engine is unavailable").pair_cors(cors);
         }
     };
     // Never hand out an empty token.
     if settings.rpc_token.is_empty() {
+        clear_install_grant();
         return Response::error(503, "the access token is not configured").pair_cors(cors);
     }
     Response::json(
@@ -797,6 +844,9 @@ async fn handle_add(request: &HttpRequest, sink: &dyn CaptureSink) -> Response {
     }
 
     LAST_AUTHENTICATED.store(crate::models::now_ms(), Ordering::Relaxed);
+    // The connection probe posts `{}` and reaches this point once the token is
+    // accepted, so a successful test also ends the install countdown.
+    complete_install_grant();
 
     let payload: AddPayload = match serde_json::from_slice(&request.body) {
         Ok(payload) => payload,
@@ -1374,6 +1424,81 @@ mod tests {
             "the access token is not configured"
         );
         assert!(!encoded(response).contains("Access-Control-Allow-Origin: *"));
+        // The failed exchange spent the launch and must not read as paired.
+        assert!(install_grant_status().is_none());
+    }
+
+    #[test]
+    fn install_grant_status_reports_the_window_and_tracks_pairing() {
+        let _guard = grant_guard();
+        let sink = StubSink::new(test_settings());
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("a test runtime");
+        let expires = epoch_secs() + 600;
+        set_grant_for_test(Some("firefox"), expires);
+
+        let before = install_grant_status().expect("a recorded window");
+        assert_eq!(before.expires_at_ms, expires as i64 * 1000);
+        assert!(!before.paired);
+
+        let origin = "moz-extension://profile-uuid";
+        let approved = runtime.block_on(dispatch(
+            &pair_request("POST", "/pair", Some(origin), "{}"),
+            &sink,
+        ));
+        assert_eq!(approved.status, 200);
+        assert!(install_grant_status().expect("the window is kept").paired);
+
+        // Still single-use after the exchange.
+        let second = runtime.block_on(dispatch(
+            &pair_request("POST", "/pair", Some(origin), "{}"),
+            &sink,
+        ));
+        assert_eq!(second.status, 403);
+    }
+
+    #[test]
+    fn authenticated_request_ends_the_install_grant() {
+        let _guard = grant_guard();
+        let sink = StubSink::new(test_settings());
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("a test runtime");
+        set_grant_for_test(Some("firefox"), epoch_secs() + 600);
+
+        let mut wrong = pair_request("POST", "/add", None, "{}");
+        wrong
+            .headers
+            .insert("authorization".to_string(), "Bearer wrong".to_string());
+        let rejected = runtime.block_on(dispatch(&wrong, &sink));
+        assert_eq!(rejected.status, 401);
+        assert!(!install_grant_status().expect("an active window").paired);
+
+        // The extension's connection test: the token is accepted, only the URL is missing.
+        let mut probe = pair_request("POST", "/add", None, "{}");
+        probe
+            .headers
+            .insert("authorization".to_string(), "Bearer test-token".to_string());
+        let tested = runtime.block_on(dispatch(&probe, &sink));
+        assert_eq!(tested.status, 400);
+        assert!(install_grant_status().expect("the window is kept").paired);
+
+        let exchange = runtime.block_on(dispatch(
+            &pair_request("POST", "/pair", Some("moz-extension://profile-uuid"), "{}"),
+            &sink,
+        ));
+        assert_eq!(exchange.status, 403);
+    }
+
+    #[test]
+    fn expired_install_grant_stays_visible_as_not_paired() {
+        let _guard = grant_guard();
+        let expired = epoch_secs().saturating_sub(1);
+        set_grant_for_test(Some("firefox"), expired);
+        let status = install_grant_status().expect("the expired window is still reported");
+        assert_eq!(status.expires_at_ms, expired as i64 * 1000);
+        assert!(!status.paired);
     }
 
     #[test]

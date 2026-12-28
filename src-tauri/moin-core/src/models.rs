@@ -272,6 +272,16 @@ pub struct BackendInfo {
     pub available: bool,
 }
 
+/// The Settings-initiated installation window, as the Settings page renders it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct InstallGrantStatus {
+    /// Unix epoch milliseconds when the window closes.
+    pub expires_at_ms: i64,
+    /// True once the extension received the token or proved it with an
+    /// authenticated request; the countdown has ended.
+    pub paired: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct RpcStatus {
     pub enabled: bool,
@@ -279,6 +289,7 @@ pub struct RpcStatus {
     pub bound: bool,
     pub last_authenticated_ms: Option<i64>,
     pub address: Option<String>,
+    pub install_grant: Option<InstallGrantStatus>,
 }
 
 pub fn now_ms() -> i64 {

@@ -32,9 +32,6 @@
   "testButton": {
     "message": "测试连接"
   },
-  "pairButton": {
-    "message": "按安装窗口配对"
-  },
   "statusNotTested": {
     "message": "尚未测试"
   },
