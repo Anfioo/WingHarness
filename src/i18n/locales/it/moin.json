@@ -322,7 +322,10 @@
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
     "github": "GitHub",
-    "pairHint": "Un’installazione avviata dai pulsanti sopra concede 10 minuti per l’abbinamento automatico. Un’installazione normale dallo store non ha autorizzazione: copia il token e incollalo nell’estensione."
+    "pairHint": "Un’installazione avviata dai pulsanti sopra concede 10 minuti per l’abbinamento automatico. Un’installazione normale dallo store non ha autorizzazione: copia il token e incollalo nell’estensione.",
+    "pairWindowActive": "Finestra di abbinamento: {{time}} rimanenti",
+    "pairWindowPaired": "Abbinato — la finestra di abbinamento è terminata.",
+    "pairWindowExpired": "La finestra di abbinamento è scaduta. Avvia di nuovo l'installazione o incolla il token manualmente."
   },
   "rpc": {
     "lastAuthenticated": "Ultima richiesta autenticata: {{time}}",

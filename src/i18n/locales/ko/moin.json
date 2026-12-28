@@ -322,7 +322,10 @@
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
     "github": "GitHub",
-    "pairHint": "위 버튼에서 설치를 시작하면 확장 프로그램에 10분간 자동 페어링 권한이 부여됩니다. 스토어의 일반 설치에는 권한이 없으므로 토큰을 복사해 확장 프로그램에 붙여넣으세요."
+    "pairHint": "위 버튼에서 설치를 시작하면 확장 프로그램에 10분간 자동 페어링 권한이 부여됩니다. 스토어의 일반 설치에는 권한이 없으므로 토큰을 복사해 확장 프로그램에 붙여넣으세요.",
+    "pairWindowActive": "페어링 윈도우 남은 시간: {{time}}",
+    "pairWindowPaired": "페어링 완료 — 유효 기간이 종료되었습니다.",
+    "pairWindowExpired": "페어링 윈도우가 만료되었습니다. 설치를 다시 시작하거나 토큰을 직접 붙여넣으세요."
   },
   "rpc": {
     "lastAuthenticated": "마지막으로 인증된 요청: {{time}}",

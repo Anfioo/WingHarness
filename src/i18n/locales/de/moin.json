@@ -322,7 +322,10 @@
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
     "github": "GitHub",
-    "pairHint": "Eine Installation über die Schaltflächen oben gewährt der Erweiterung 10 Minuten für die automatische Kopplung. Bei einer normalen Store-Installation kein Zugriff — kopiere das Token und füge es in die Erweiterung ein."
+    "pairHint": "Eine Installation über die Schaltflächen oben gewährt der Erweiterung 10 Minuten für die automatische Kopplung. Bei einer normalen Store-Installation kein Zugriff — kopiere das Token und füge es in die Erweiterung ein.",
+    "pairWindowActive": "Kopplungsfenster: noch {{time}}",
+    "pairWindowPaired": "Gekoppelt — das Kopplungsfenster ist beendet.",
+    "pairWindowExpired": "Das Kopplungsfenster ist abgelaufen. Starte die Installation erneut oder füge das Token manuell ein."
   },
   "rpc": {
     "lastAuthenticated": "Letzte authentifizierte Anfrage: {{time}}",

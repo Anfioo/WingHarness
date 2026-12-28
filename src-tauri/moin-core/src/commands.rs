@@ -177,6 +177,7 @@ pub async fn moin_rpc_status(state: State<'_, MoinState>) -> MoinResult<RpcStatu
         bound: bound.is_some(),
         last_authenticated_ms: crate::rpc::last_authenticated_ms(),
         address: bound.map(|address| address.to_string()),
+        install_grant: crate::rpc::install_grant_status(),
     })
 }
 

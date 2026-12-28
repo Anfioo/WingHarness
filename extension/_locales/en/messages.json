@@ -32,9 +32,6 @@
   "testButton": {
     "message": "Test connection"
   },
-  "pairButton": {
-    "message": "Pair on install"
-  },
   "statusNotTested": {
     "message": "Not tested yet"
   },

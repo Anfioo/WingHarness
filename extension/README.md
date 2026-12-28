@@ -37,8 +37,8 @@ and the browser downloads it normally.
 ## Options, language and About
 
 Clicking the toolbar icon opens the extension's popup. It shows whether
-WingHarness is reachable, pairs automatically when installed from WingHarness's Settings (with a
-**Pair on install** button and pairing status), lets you paste the port and access
+WingHarness is reachable, pairs automatically when installed from WingHarness's Settings (with
+pairing status), lets you paste the port and access
 token inline for ordinary installs, and has the capture toggles. The options page — via
 the popup's **Open settings** button or the browser's extension menu — repeats
 the pairing and toggles with longer explanations and carries an **About** card
@@ -63,15 +63,17 @@ WingHarness logo is `icons/icon.svg`, with 16/32/48/128 PNG renders for Chromium
    effect after restarting the app.
 2. Load the extension (below).
 3. Start the install from **Settings → Downloads → Browser extensions**. That
-   opens a 10-minute pairing window for the chosen browser family; when the
-   extension loads, it exchanges its extension `Origin` for the current token and
-   port once and saves them. Chromium origins must also match the published store
-   id; Firefox cannot pin an origin to a store id, so the window is the proof.
+   opens a 10-minute pairing window for the chosen browser family; the Settings
+   window counts down the remaining time. When the extension loads, it exchanges
+   its extension `Origin` for the current token and port once and saves them,
+   which ends the countdown as paired. A successful **Test connection** in the
+   extension ends the countdown as paired too. Chromium origins must also match
+   the published store id; Firefox cannot pin an origin to a store id, so the
+   window is the proof.
 4. Ordinary store installs have no pairing window (`403`). Open the extension's
    popup or options page, paste the access token from **Settings → Downloads →
    Browser integration**, set the port if you changed it, and click **Test
-   connection** — it should say "Connected to WingHarness ✓". The popup's
-   **Pair on install** button retries the exchange while the window is active.
+   connection** — it should say "Connected to WingHarness ✓".
 
 Port and token must match on both sides. A regenerated token takes effect
 immediately and invalidates the old one; the extension does not re-pair

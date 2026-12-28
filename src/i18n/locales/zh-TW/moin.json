@@ -322,7 +322,10 @@
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
     "github": "GitHub",
-    "pairHint": "從上方按鈕發起安裝後，應用程式會開放 10 分鐘配對視窗，擴充功能可自動取得存取 token。一般商店安裝沒有授權，需複製上方 token 並手動貼入擴充功能。"
+    "pairHint": "從上方按鈕發起安裝後，應用程式會開放 10 分鐘配對視窗，擴充功能可自動取得存取 token。一般商店安裝沒有授權，需複製上方 token 並手動貼入擴充功能。",
+    "pairWindowActive": "配對視窗有效期：剩餘 {{time}}",
+    "pairWindowPaired": "配對完成，有效期已結束。",
+    "pairWindowExpired": "配對視窗已過期，請重新發起安裝或手動貼上 token。"
   },
   "rpc": {
     "lastAuthenticated": "最近一次通過驗證的請求：{{time}}",

@@ -322,7 +322,10 @@
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
     "github": "GitHub",
-    "pairHint": "Uma instalação iniciada pelos botões acima concede 10 minutos para emparelhar automaticamente. Uma instalação comum pela loja não tem autorização — copie o token e cole na extensão."
+    "pairHint": "Uma instalação iniciada pelos botões acima concede 10 minutos para emparelhar automaticamente. Uma instalação comum pela loja não tem autorização — copie o token e cole na extensão.",
+    "pairWindowActive": "Janela de emparelhamento: faltam {{time}}",
+    "pairWindowPaired": "Emparelhado — a janela de emparelhamento terminou.",
+    "pairWindowExpired": "A janela de emparelhamento expirou. Inicie a instalação novamente ou cole o token manualmente."
   },
   "rpc": {
     "lastAuthenticated": "Última solicitação autenticada: {{time}}",

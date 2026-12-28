@@ -44,12 +44,14 @@ In Settings → Downloads → Browser extensions, choose Cloudflare or GitHub an
 `<data dir>/runtime/browser-extension/` holds the release metadata and Firefox package for offline Firefox installation. Missing store IDs or signed packages disable the corresponding actions. Older releases lack `extensions.json`. See the [release setup](../../extension/README.md). The manual loading steps below are for development.
 
 Pairing still applies. Installing from Settings opens a 10-minute pairing
-window for that browser family; the extension exchanges it for the access token
-as soon as it loads. An ordinary store install has no window and must be paired
-manually by copying the token from Settings → Downloads → Browser integration.
-The last authenticated request includes connection tests and download submissions
-since startup, not proof of installation or a live connection in any particular
-browser.
+window for that browser family and shows its remaining time in the Settings
+window; the extension exchanges it for the access token as soon as it loads.
+The countdown ends as soon as the exchange succeeds or the extension makes an
+authenticated request — a successful connection test is enough. An ordinary
+store install has no window and must be paired manually by copying the token from
+Settings → Downloads → Browser integration. The last authenticated request
+includes connection tests and download submissions since startup, not proof of
+installation or a live connection in any particular browser.
 
 ## Pairing
 
@@ -58,17 +60,18 @@ browser.
    stores the access token; the extension never invents one. Changing the switch
    or port takes effect after an app restart.
 2. Start the extension installation from **Settings → Downloads → Browser
-   extensions** and finish it in the browser within 10 minutes. When the
-   extension loads, `POST /pair` with its extension `Origin` receives the app's
-   current token and port once and saves them; no dialog or polling is involved.
-   Chromium origins must also match the published Chrome or Edge store id;
-   Firefox origins cannot be pinned to a store id, so the 10-minute window is
-   the only proof of a Settings-initiated install there.
+   extensions** and finish it in the browser within 10 minutes. The Settings
+   window shows the window's remaining time; when the extension loads,
+   `POST /pair` with its extension `Origin` receives the app's current token and
+   port once and saves them, and the countdown ends as paired. A successful
+   **Test connection** in the extension also ends the countdown as paired. No
+   dialog or polling is involved. Chromium origins must also match the published
+   Chrome or Edge store id; Firefox origins cannot be pinned to a store id, so
+   the 10-minute window is the only proof of a Settings-initiated install there.
 3. An ordinary store install, an expired window, or an unpaired update gets
    `403`. Paste the access token and enter the same port in the popup or options
    page, then click **Test connection**; **Open settings** opens the full options
-   page. The popup's **Pair on install** button retries the exchange — it works
-   only while a Settings-initiated window is active.
+   page.
 4. Regenerating the token takes effect immediately and invalidates the old one.
    The extension does not re-pair automatically: a `401` on capture tells you to
    paste the current token in the popup or options.
@@ -163,9 +166,11 @@ After submission, WingHarness can persist the request headers in
   installation window recorded when the user launched the install from Settings.
   On success it returns `200 { "token": "…", "port": 47653 }` once and consumes
   the window. Chromium origins must additionally match the cached published
-  store id. A non-extension origin or an install without a fresh window gets
-  `403`; an empty configured token gets `503`. `/pair` never returns wildcard
-  CORS headers; only valid extension origins are allowed.
+  store id. A successful exchange, or any authenticated `/add` request such as
+  the connection test, marks the installation window paired and ends the
+  countdown in Settings. A non-extension origin or an install without a fresh
+  window gets `403`; an empty configured token gets `503`. `/pair` never returns
+  wildcard CORS headers; only valid extension origins are allowed.
 
 The connection test deliberately posts `{}` to `/add`: `401` means the token is
 wrong, while `400` for the missing URL proves that the app is reachable and the

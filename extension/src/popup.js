@@ -9,7 +9,6 @@ const tokenEl = document.getElementById("token");
 const enabledEl = document.getElementById("enabled");
 const autoEl = document.getElementById("autoCapture");
 const testEl = document.getElementById("test");
-const pairEl = document.getElementById("pair");
 const statusCardEl = document.getElementById("status-card");
 const statusEl = document.getElementById("status");
 const saveErrorEl = document.getElementById("saveError");
@@ -23,7 +22,6 @@ versionEl.textContent = `v${B.runtime.getManifest().version}`;
 let initialized = false;
 let testing = false;
 let checkQueued = false;
-let pairing = false;
 // Bumped on every input edit, so a slow connection check can never overwrite
 // the state of a value the user has already changed.
 let inputVersion = 0;
@@ -114,42 +112,8 @@ async function checkConnection() {
   }
 }
 
-/** Ask the background worker to retry the install exchange. */
-async function requestPair(force) {
-  if (pairing) return;
-  pairing = true;
-  pairEl.disabled = true;
-  pairEl.setAttribute("aria-busy", "true");
-  setState("popupPairPending", "muted");
-  try {
-    const result = await B.runtime.sendMessage({ type: "wingharness-pair", force });
-    if (result?.ok) {
-      const cfg = await loadConfig();
-      if (!tokenEl.value.trim() || document.activeElement !== tokenEl) {
-        tokenEl.value = cfg.token;
-      }
-      if (parsePort(portEl.value) !== cfg.port) portEl.value = String(cfg.port);
-      validatePort(false);
-      inputVersion += 1;
-      await checkConnection();
-    } else if (force || !tokenEl.value.trim()) {
-      const reason = result?.reason || "error";
-      if (!showPairState(reason)) setState("popupPairError", "bad");
-    }
-  } catch {
-    if (force || !tokenEl.value.trim()) {
-      if (!showPairState("error")) setState("popupPairError", "bad");
-    }
-  } finally {
-    pairing = false;
-    pairEl.disabled = false;
-    pairEl.removeAttribute("aria-busy");
-  }
-}
-
 async function init() {
   testEl.disabled = true;
-  pairEl.disabled = true;
   let cfg = null;
   try {
     cfg = await loadConfig();
@@ -163,7 +127,6 @@ async function init() {
     validatePort(false);
     initialized = true;
     testEl.disabled = false;
-    pairEl.disabled = false;
   }
   await checkConnection();
   if (cfg && !cfg.token) {
@@ -211,11 +174,6 @@ testEl.addEventListener("click", async () => {
     return;
   }
   await checkConnection();
-});
-
-pairEl.addEventListener("click", () => {
-  if (!initialized || pairing) return;
-  void requestPair(true);
 });
 
 openOptionsEl.addEventListener("click", async () => {

@@ -322,7 +322,10 @@
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
     "github": "GitHub",
-    "pairHint": "Une installation lancée depuis les boutons ci-dessus ouvre une fenêtre de 10 minutes pour appairer automatiquement l’extension. Une installation depuis le magasin ne bénéficie d’aucune autorisation — copiez le jeton et collez-le dans l’extension."
+    "pairHint": "Une installation lancée depuis les boutons ci-dessus ouvre une fenêtre de 10 minutes pour appairer automatiquement l’extension. Une installation depuis le magasin ne bénéficie d’aucune autorisation — copiez le jeton et collez-le dans l’extension.",
+    "pairWindowActive": "Fenêtre d’appairage : {{time}} restant",
+    "pairWindowPaired": "Appairé — la fenêtre d’appairage est terminée.",
+    "pairWindowExpired": "La fenêtre d’appairage a expiré. Relancez l’installation ou collez le jeton manuellement."
   },
   "rpc": {
     "lastAuthenticated": "Dernière requête authentifiée : {{time}}",

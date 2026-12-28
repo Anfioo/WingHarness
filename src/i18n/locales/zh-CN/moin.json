@@ -322,7 +322,10 @@
     "xpi": "Firefox · XPI",
     "cloudflare": "Cloudflare",
     "github": "GitHub",
-    "pairHint": "从上方按钮发起安装后，应用会开放 10 分钟配对窗口，扩展可自动获得访问令牌。普通商店安装没有授权，需复制上方令牌并手动粘贴到扩展中。"
+    "pairHint": "从上方按钮发起安装后，应用会开放 10 分钟配对窗口，扩展可自动获得访问令牌。普通商店安装没有授权，需复制上方令牌并手动粘贴到扩展中。",
+    "pairWindowActive": "配对窗口有效期：剩余 {{time}}",
+    "pairWindowPaired": "配对完成，有效期已结束。",
+    "pairWindowExpired": "配对窗口已过期，请重新发起安装或手动粘贴令牌。"
   },
   "rpc": {
     "lastAuthenticated": "最近一次通过验证的请求：{{time}}",

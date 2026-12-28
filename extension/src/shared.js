@@ -85,8 +85,8 @@ async function savePairState(state) {
  * `Content-Type: application/json` is set so the request stays a simple CORS
  * request (the app rejects other origins).
  */
-async function pairApp(cfg, { force = false } = {}) {
-  if (!force && cfg.token) return { ok: true, already: true };
+async function pairApp(cfg) {
+  if (cfg.token) return { ok: true, already: true };
 
   const report = async (state) => {
     const record = { state, at: Date.now() };
