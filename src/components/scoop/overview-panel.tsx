@@ -22,6 +22,7 @@ import type { ScoopPageController } from "@/hooks/use-scoop-page";
 import type { ScoopApp } from "@/commands/services/scoop/types";
 import { samePath } from "@/lib/scoop/page";
 import { cn } from "@/lib/utils";
+import { ScoopAppIcon } from "./app-icon";
 import { InfoRow } from "./info-row";
 import { ScoopPathRows } from "./path-rows";
 
@@ -147,6 +148,7 @@ export function ScoopOverviewPanel({ page }: { page: ScoopPageController }) {
                 key={`${app.global ? "g" : "u"}-${app.name}`}
                 className="flex items-start gap-3 py-2"
               >
+                <ScoopAppIcon app={app} className="mt-0.5 shrink-0" />
                 <button
                   type="button"
                   onClick={() => page.openPackageDetail(app.name, app.bucket, app.global)}

@@ -647,6 +647,7 @@ const COMMANDS: &[&str] = &[
     "runtime_target",
     "runtime_write_file",
     "scoop_add_bucket",
+    "scoop_app_favicon",
     "scoop_apply_location",
     "scoop_bucket_info",
     "scoop_cache_clear",
