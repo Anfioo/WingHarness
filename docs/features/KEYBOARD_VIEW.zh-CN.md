@@ -13,9 +13,10 @@
 | 路径 | 职责 |
 | --- | --- |
 | `src/pages/keyboard-view/index.tsx` | `AppShell` 内的页面壳；把八个子组件接到 hook 上 |
-| `src/hooks/use-keyboard-view.ts` | 状态编排：快照、周期、选中键、设置、清空、刷新、事件驱动刷新（`visibilitychange` / focus / blur / `pagehide` / `pageshow`）、3 秒快照轮询、带优雅降级的 90 ms 按下态轮询、滚动键防护、松手触发刷新与 toast |
+| `src/hooks/use-keyboard-view.ts` | 状态编排：快照、周期、选中键、设置、清空、刷新、事件驱动刷新（`visibilitychange` / focus / blur / `pagehide` / `pageshow`）、3 秒快照轮询、页面按键事件驱动的实时按下显示、滚动键防护、松手触发刷新与 toast |
 | `src/lib/keyboard-view/error-key.ts` | 把命令错误的 `code` 映射为 `keyboardView.errors.*` |
 | `src/lib/keyboard-view/format.ts` | `formatThousands`、`formatCompactCount`、`formatMouseMeters`（按 96 DPI 把像素折算为米） |
+| `src/lib/keyboard-view/vk.ts` | 把 DOM 按键事件映射为统计 VK（左右修饰键分别映射，小键盘回车映射为 `0x10D`） |
 | `src/commands/services/keyboard-view/` | 6 条 `keyboard_view_*` 命令及其 DTO 的类型化封装 |
 | `src/components/keyboard-view/keycap-specs.ts` | 104 / 87 / 60 三键区（主键区、导航区、小键盘区）布局表，`ALL_KEYCAP_SPECS`、`findKeycapForVk`、`canonicalEntryForVk`、`buildTopKeyRanking` |
 | `src/components/keyboard-view/keyboard-heatmap.tsx` | 三键区键帽热力图：ResizeObserver 几何、热力分级、跟随 shadcn 主题变量的 theme 配色、布局与配色切换、图例、锁定灯牌、实时按下态、峰值/锁定标记与选中态 |
@@ -87,11 +88,12 @@
 - **长按连发**——每个 VK 槽位在按下时置位、每次抬起都清位。第一次物理按下总是计数；系统自动重复事件只在开启**统计长按连发**时计数。
 - **鼠标**——左右键按下与滚轮事件计数；移动距离为相邻两次坐标的欧氏距离，单步超过 2000 px 的跳变被忽略。
 - **生命周期**——开启后钩子随应用常驻，离开统计页仍继续累计。关闭开关会立即停止并卸载钩子并清空按下位图；重新开启会重新安装并再次重置按下位图。`stop()` 在生命周期锁下投递 `WM_QUIT` 并同步等待钩子线程退出（上限 2 秒），确保旧线程的 `UnhookWindowsHookEx` 完成后才允许下一次 `start()` 安装新钩子；`start()` 先安装成功，再重置按下位图。注入事件永不改动位图（模拟按键抬起不会清掉物理按住的键），但非注入的预留/未分配 VK 抬起会清掉对应的残留位。
-- **按下键查询**——钩子运行时，`keyboard_view_pressed_keys` 返回当前物理按下的统计 VK（升序）；钩子停止时返回空数组。该查询复用过滤连发所用的同一张按下位图，因此 Shift+W 等组合与多键同时按下都会报告每个按住的键。
+- **按下键查询（后端）**——钩子运行时，`keyboard_view_pressed_keys` 返回当前物理按下的统计 VK（升序）；钩子停止时返回空数组。该查询复用过滤连发所用的同一张按下位图，因此 Shift+W 等组合与多键同时按下都会报告每个按住的键。该命令只是可选查询，页面实时键帽高亮并不依赖它。
+- **实时按下显示**——页面激活且可见时，页面直接监听 DOM 的 `keydown` / `keyup` 事件并映射为统计 VK（左右修饰键使用各自一侧的 VK，小键盘回车为 `0x10D`）。按下的键立即点亮对应键帽，抬起时恢复；系统自动重复的 keydown 幂等处理。该显示在采集暂停或钩子未安装时也能工作，因为它只观察在页面上按下的按键。窗口失焦、`pagehide`、页面隐藏或离开页面时会清空按下集合，避免键帽卡住。
 - **计数一致性**——`drain_pending` 的 `total_keys` 由本次 drain 到的各键位计数求和得出，不再依赖单独的原子计数器，因此中途落地的 keydown 不会让 `keyMap` 与 `totalKeys` 脱节；每个增量都满足 `sum(keyMap) == totalKeys`。
 - **刷盘**——后台线程每 2 秒取走原子计数；`keyboard_view_snapshot`、`clear_today` 与 `clear_all` 在动作前先 drain；应用退出时先停止钩子再刷盘一次。
-- **事件驱动刷新**——页面激活且可见时，`visibilitychange`、窗口 `focus` / `blur`、`pagehide` / `pageshow` 以及缓存页重新激活都会直接驱动状态。重新可见或获得焦点时立即静默拉取一次快照（并读一次按下态），窗口失焦期间刷盘的计数因此马上显示，不必等下一次轮询；失焦、`pagehide` 或隐藏时清空按下集合，避免按住的键卡住。静默失败只输出英文 `console.warn` 并保留上一份成功快照，不弹错误横幅。
-- **轮询**——采集已启用且页面激活且可见时，页面每 3 秒轮询 `keyboard_view_snapshot`，页面隐藏或非激活时暂停轮询。另有独立的 90 ms 轮询读取 `keyboard_view_pressed_keys` 驱动实时按下显示，不依赖窗口焦点，因为全局钩子在其它窗口有焦点时依然观察物理按键。若旧版后端没有这条命令或连续 3 次失败，轮询会静默停表，并在采集、钩子、可见性或焦点状态变化时重试，不会每 90 ms 刷屏报错。在“按下 → 全部松开”过渡时触发一次节流的静默快照刷新（至少间隔 600 ms），打字后计数立即出现在热力图。本页面不使用 Tauri 事件。
+- **事件驱动刷新**——页面激活且可见时，`visibilitychange`、窗口 `focus` / `blur`、`pagehide` / `pageshow` 以及缓存页重新激活都会直接驱动状态。重新可见或获得焦点时立即静默拉取一次快照，窗口失焦期间刷盘的计数因此马上显示，不必等下一次轮询；失焦、`pagehide` 或隐藏时清空按下集合，避免按住的键卡住。静默失败只输出英文 `console.warn` 并保留上一份成功快照，不弹错误横幅。
+- **轮询**——采集已启用且页面激活且可见时，页面每 3 秒轮询 `keyboard_view_snapshot`，页面隐藏或非激活时暂停轮询。实时按下显示读取 DOM 按键事件，不再轮询 IPC。在“按下 → 全部松开”过渡时触发一次节流的静默快照刷新（至少间隔 600 ms），打字后计数立即出现在热力图。本页面不使用 Tauri 事件。
 - **滚动键防护**——页面激活、可见且采集已启用时，`keydown` 对 `Space`、`ArrowUp`、`ArrowDown`、`ArrowLeft`、`ArrowRight`、`PageUp`、`PageDown` 调用 `preventDefault()`，避免打字与空格使页面下滚。输入框、文本域、下拉框与可编辑元素不受影响；普通按钮上的空格仍可触发按钮，而键帽（`data-keycap`）上的空格会被抑制，以便只点亮键帽而不切换选中态。
 
 ## 数据文件
@@ -141,7 +143,7 @@
 | `keyboard_view_clear_today` | — | `()` |
 | `keyboard_view_clear_all` | — | `()` |
 | `keyboard_view_lock_states` | — | `KeyboardLockStates` |
-| `keyboard_view_pressed_keys` | — | `Vec<u32>` / `number[]`：当前物理按下的统计 VK，升序（暂停时为空） |
+| `keyboard_view_pressed_keys` | — | `Vec<u32>` / `number[]`：钩子当前记录的物理按下统计 VK，升序（暂停时为空；页面的实时键帽使用本地按键事件） |
 
 DTO 在线上格式中使用 camelCase：
 
@@ -217,7 +219,7 @@ pnpm exec prettier --check src/pages/keyboard-view src/components/keyboard-view 
 | 开启采集时报 `hookFailed` | 当前会话中 `SetWindowsHookExW` 失败；设置保持关闭 |
 | 出现钩子未运行横幅 | 设置显示已启用但钩子线程已不在；刷新或重新开关一次 |
 | 打字时计数不增长 | 采集未开启、钩子未运行，或页面不可见/非激活（不可见时暂停轮询）；重新可见或获得焦点会立即刷新 |
-| 按下按键时键帽不亮 | 采集未开启、钩子未运行、页面隐藏，或运行的是缺少 `keyboard_view_pressed_keys` 命令的旧版后端（实时轮询静默降级）；查看策略条钩子状态并重新构建/安装应用 |
+| 按下按键时键帽不亮 | 页面隐藏/非激活，或窗口没有焦点；页面监听自身的 DOM 按键事件，不需要开启采集也能高亮 |
 | 空格或方向键让页面滚动 | 采集未开启或页面非激活/隐藏；滚动键防护只在页面激活、可见且采集中生效 |
 | 设置恢复为默认值 | `settings.json` 不可读；查找 `settings.json.bak-*` |
 | 启动后历史为空 | `stats.json` 缺失或损坏；查找 `stats.json.bak-*` |

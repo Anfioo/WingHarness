@@ -4,7 +4,6 @@ import i18n from "@/i18n";
 import {
   keyboardViewClearAll,
   keyboardViewClearToday,
-  keyboardViewPressedKeys,
   keyboardViewSettingsUpdate,
   keyboardViewSnapshot,
   type StatsRange,
@@ -12,6 +11,7 @@ import {
   type StatsSnapshot,
 } from "@/commands";
 import { keyboardViewErrorKey } from "@/lib/keyboard-view/error-key";
+import { statsVkFromKeyEvent } from "@/lib/keyboard-view/vk";
 import { usePageActive } from "@/lib/page-active";
 
 export type KeyboardViewPage = {
@@ -32,9 +32,7 @@ export type KeyboardViewPage = {
 };
 
 const POLL_INTERVAL_MS = 3000;
-const PRESSED_POLL_INTERVAL_MS = 90;
 const RELEASE_REFRESH_THROTTLE_MS = 600;
-const PRESSED_FAILURES_BEFORE_DISABLE = 3;
 
 const SCROLL_KEYS = new Set([
   "Space",
@@ -64,9 +62,6 @@ export function useKeyboardView(): KeyboardViewPage {
   const [selectedVk, setSelectedVk] = useState<number | null>(null);
   const [pressedVks, setPressedVks] = useState<number[]>([]);
   const [documentVisible, setDocumentVisible] = useState(documentIsVisible);
-  const [windowFocused, setWindowFocused] = useState(
-    () => typeof document === "undefined" || document.hasFocus()
-  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -76,10 +71,10 @@ export function useKeyboardView(): KeyboardViewPage {
   const mountedRef = useRef(true);
   const rangeRef = useRef(range);
   const snapshotRef = useRef(snapshot);
+  const pressedSetRef = useRef<Set<number>>(new Set());
   const pressedVksRef = useRef<number[]>([]);
   const hadPressedRef = useRef(false);
   const lastReleaseRefreshAtRef = useRef(0);
-  const pressedFailuresRef = useRef(0);
   rangeRef.current = range;
   snapshotRef.current = snapshot;
 
@@ -92,16 +87,8 @@ export function useKeyboardView(): KeyboardViewPage {
 
   useEffect(() => {
     const handleVisibility = () => setDocumentVisible(documentIsVisible());
-    const handleFocus = () => setWindowFocused(true);
-    const handleBlur = () => setWindowFocused(false);
     document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("focus", handleFocus);
-    window.addEventListener("blur", handleBlur);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("focus", handleFocus);
-      window.removeEventListener("blur", handleBlur);
-    };
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, []);
 
   const loadSnapshot = useCallback(async (targetRange: StatsRange, silent: boolean) => {
@@ -218,10 +205,10 @@ export function useKeyboardView(): KeyboardViewPage {
   }, [loadSnapshot]);
 
   const enabled = snapshot?.settings.enabled ?? false;
-  const hookRunning = snapshot?.collection.hookRunning ?? false;
   const pageVisible = pageActive && documentVisible;
 
   const clearPressed = useCallback(() => {
+    pressedSetRef.current = new Set();
     pressedVksRef.current = [];
     hadPressedRef.current = false;
     setPressedVks((current) => (current.length === 0 ? current : []));
@@ -235,7 +222,6 @@ export function useKeyboardView(): KeyboardViewPage {
     const handleVisibility = () => {
       if (!mountedRef.current) return;
       if (documentIsVisible()) {
-        pressedFailuresRef.current = 0;
         void loadSnapshot(rangeRef.current, true);
       } else {
         clearPressed();
@@ -245,14 +231,12 @@ export function useKeyboardView(): KeyboardViewPage {
       if (!mountedRef.current) return;
       // Counts may have been flushed while the window was unfocused, so always
       // refresh on blur -> focus even when no key is currently held down.
-      pressedFailuresRef.current = 0;
       if (documentIsVisible()) void loadSnapshot(rangeRef.current, true);
     };
     const handleBlur = () => clearPressed();
     const handlePageHide = () => clearPressed();
     const handlePageShow = () => {
       if (!mountedRef.current) return;
-      pressedFailuresRef.current = 0;
       if (documentIsVisible()) void loadSnapshot(rangeRef.current, true);
     };
     document.addEventListener("visibilitychange", handleVisibility);
@@ -280,75 +264,62 @@ export function useKeyboardView(): KeyboardViewPage {
     return () => window.clearInterval(timer);
   }, [enabled, pageVisible, loadSnapshot]);
 
-  // Retry live presses after a collection / hook / focus state change.
+  // Live press state from the page's own keyboard events: keydown lights the
+  // keycap and keyup releases it, independent of whether global collection is
+  // enabled or the hook is running. Auto-repeat keydowns are idempotent, and
+  // blur / pagehide clear the set so a held key can never stick on a keycap.
+  // A press -> all released transition triggers one throttled silent snapshot
+  // refresh so typing appears on the heatmap right away.
   useEffect(() => {
-    pressedFailuresRef.current = 0;
-  }, [enabled, hookRunning, pageVisible, windowFocused]);
-
-  // Live press-state polling: 90 ms while the page is active and visible, with
-  // no dependence on window focus because the global hook observes physical keys
-  // even while another window has focus. A press -> release transition triggers
-  // one throttled silent snapshot refresh so typing appears on the heatmap.
-  // If the backend lacks `keyboard_view_pressed_keys`, stop the timer after
-  // three consecutive failures instead of logging on every tick.
-  useEffect(() => {
-    if (!enabled || !pageVisible) {
+    if (!pageVisible) {
       clearPressed();
       return;
     }
 
-    let cancelled = false;
-    let inFlight = false;
-    let timer = 0;
-    const pollPressed = async () => {
-      if (inFlight || cancelled || pressedFailuresRef.current >= PRESSED_FAILURES_BEFORE_DISABLE) {
-        return;
-      }
-      inFlight = true;
-      try {
-        const next = await keyboardViewPressedKeys();
-        if (cancelled) return;
-        pressedFailuresRef.current = 0;
-        const previous = pressedVksRef.current;
-        const changed =
-          next.length !== previous.length || next.some((vk, index) => vk !== previous[index]);
-        if (changed) {
-          pressedVksRef.current = next;
-          setPressedVks(next);
+    const publishPressed = () => {
+      const next = [...pressedSetRef.current].sort((a, b) => a - b);
+      const previous = pressedVksRef.current;
+      const changed =
+        next.length !== previous.length || next.some((vk, index) => vk !== previous[index]);
+      if (!changed) return;
+      pressedVksRef.current = next;
+      setPressedVks(next);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const vk = statsVkFromKeyEvent(event);
+      if (vk === null || pressedSetRef.current.has(vk)) return;
+      pressedSetRef.current.add(vk);
+      hadPressedRef.current = true;
+      publishPressed();
+    };
+
+    const handleKeyUp = (event: KeyboardEvent) => {
+      const vk = statsVkFromKeyEvent(event);
+      if (vk === null || !pressedSetRef.current.delete(vk)) return;
+      publishPressed();
+      if (pressedSetRef.current.size === 0 && hadPressedRef.current) {
+        hadPressedRef.current = false;
+        const now = Date.now();
+        if (now - lastReleaseRefreshAtRef.current >= RELEASE_REFRESH_THROTTLE_MS) {
+          lastReleaseRefreshAtRef.current = now;
+          void loadSnapshot(rangeRef.current, true);
         }
-        if (next.length > 0) {
-          hadPressedRef.current = true;
-        } else if (hadPressedRef.current) {
-          hadPressedRef.current = false;
-          const now = Date.now();
-          if (now - lastReleaseRefreshAtRef.current >= RELEASE_REFRESH_THROTTLE_MS) {
-            lastReleaseRefreshAtRef.current = now;
-            void loadSnapshot(rangeRef.current, true);
-          }
-        }
-      } catch (error) {
-        if (cancelled) return;
-        pressedFailuresRef.current += 1;
-        if (pressedFailuresRef.current >= PRESSED_FAILURES_BEFORE_DISABLE) {
-          window.clearInterval(timer);
-          console.warn(
-            "Keyboard view pressed keys command unavailable; stopping live poll:",
-            error
-          );
-        }
-      } finally {
-        inFlight = false;
       }
     };
 
-    void pollPressed();
-    timer = window.setInterval(() => void pollPressed(), PRESSED_POLL_INTERVAL_MS);
+    window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("keyup", handleKeyUp, true);
+    window.addEventListener("blur", clearPressed);
+    window.addEventListener("pagehide", clearPressed);
     return () => {
-      cancelled = true;
-      window.clearInterval(timer);
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("keyup", handleKeyUp, true);
+      window.removeEventListener("blur", clearPressed);
+      window.removeEventListener("pagehide", clearPressed);
       clearPressed();
     };
-  }, [clearPressed, enabled, pageVisible, loadSnapshot]);
+  }, [clearPressed, loadSnapshot, pageVisible]);
 
   // Prevent Space and arrow / page keys from scrolling the page while observing
   // the heatmap. Editable elements keep their normal input behaviour, and Space

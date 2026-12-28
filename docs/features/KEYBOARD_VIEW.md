@@ -25,9 +25,10 @@ notice to `THIRD_PARTY_NOTICES.md`.
 | Path | Responsibility |
 | --- | --- |
 | `src/pages/keyboard-view/index.tsx` | Page shell inside `AppShell`; wires the eight child components to the hook |
-| `src/hooks/use-keyboard-view.ts` | State orchestration: snapshot, range, selection, settings, clear, refresh, event-driven refresh (`visibilitychange` / focus / blur / `pagehide` / `pageshow`), 3 s snapshot polling, 90 ms pressed-key polling with graceful degradation, scroll-key guard, release-triggered refresh and toasts |
+| `src/hooks/use-keyboard-view.ts` | State orchestration: snapshot, range, selection, settings, clear, refresh, event-driven refresh (`visibilitychange` / focus / blur / `pagehide` / `pageshow`), 3 s snapshot polling, live pressed keys from page keyboard events, scroll-key guard, release-triggered refresh and toasts |
 | `src/lib/keyboard-view/error-key.ts` | Maps a rejected command's `code` to `keyboardView.errors.*` |
 | `src/lib/keyboard-view/format.ts` | `formatThousands`, `formatCompactCount`, `formatMouseMeters` (pixels to metres at 96 DPI) |
+| `src/lib/keyboard-view/vk.ts` | Maps a DOM keyboard event to the statistics VK (side-specific modifiers, Numpad Enter to `0x10D`) |
 | `src/commands/services/keyboard-view/` | Typed wrappers over the six `keyboard_view_*` commands and their DTOs |
 | `src/components/keyboard-view/keycap-specs.ts` | 104 / 87 / 60 cluster tables (main, navigation, numpad), `ALL_KEYCAP_SPECS`, `findKeycapForVk`, `canonicalEntryForVk`, `buildTopKeyRanking` |
 | `src/components/keyboard-view/keyboard-heatmap.tsx` | Three-cluster keycap heatmap with ResizeObserver geometry, heat tiers, shadcn-token theme palette, layout and palette switches, legend, lock LEDs/chips, live pressed state, peak/lock markers and selection |
@@ -149,11 +150,21 @@ and the elapsed days of the year for `year`, so future months do not dilute it.
   after a successful install. Injected events never touch the bitmap; an
   injected key-up cannot clear a physically held key, while a non-injected
   key-up for a reserved/unassigned VK clears its stale press bit.
-- **Pressed keys** — while the hook is running, `keyboard_view_pressed_keys`
-  returns the statistics VKs of the keys physically held down, ascending. It
-  returns an empty list while the hook is stopped. The same press bitmap that
-  filters auto-repeat answers the query, so Shift+W and other multi-key combos
-  report every held key.
+- **Pressed keys (backend)** — while the hook is running,
+  `keyboard_view_pressed_keys` returns the statistics VKs of the keys
+  physically held down, ascending. It returns an empty list while the hook is
+  stopped. The same press bitmap that filters auto-repeat answers the query,
+  so Shift+W and other multi-key combos report every held key. This command is
+  an optional query; the page's live keycap highlight does not depend on it.
+- **Live press display** — while the page is active and visible, the page
+  listens to DOM `keydown` / `keyup` events directly and maps each event to its
+  statistics VK (left/right modifiers get their side-specific VKs, Numpad
+  Enter becomes `0x10D`). A held key lights its keycap immediately and releases
+  on keyup; OS auto-repeat keydowns are idempotent. The display works even
+  when global collection is paused or the hook is not installed, because it
+  only observes keys pressed on the page itself. Window blur, `pagehide`,
+  visibility loss and leaving the page clear the pressed set so no keycap can
+  stick.
 - **Counter consistency** — `drain_pending` derives `total_keys` from the sum of
   the per-key slots it drains instead of a separate atomic counter, so a key-down
   landing mid-drain can never desynchronize `keyMap` from `totalKeys`; every
@@ -164,23 +175,18 @@ and the elapsed days of the year for `year`, so future months do not dilute it.
 - **Event-driven refresh** — while the page is active and visible,
   `visibilitychange`, window `focus` / `blur`, `pagehide` / `pageshow`, and a
   cached page becoming active again drive state directly. Re-entering visibility
-  or gaining focus immediately pulls one silent snapshot (and one pressed-key
-  read), so counts that were flushed while the window was unfocused show up at
-  once instead of waiting for the next poll; blur / `pagehide` / hiding clears
+  or gaining focus immediately pulls one silent snapshot, so counts that were
+  flushed while the window was unfocused show up at once instead of waiting for
+  the next poll; blur / `pagehide` / hiding clears
   the pressed set so a held key can never stick. Silent failures log a
   `console.warn` in English and keep the last good snapshot instead of showing
   an error banner.
 - **Polling** — while collection is enabled and the page is active and visible,
   the page polls `keyboard_view_snapshot` every 3 seconds; polling pauses while
-  the page is hidden or inactive. A separate 90 ms poll reads
-  `keyboard_view_pressed_keys` for the live press display regardless of window
-  focus, because the global hook observes physical keys even when another
-  window has focus. If the command is missing (older backend) or fails three
-  times in a row, the poll silently stops and retries after a collection, hook,
-  visibility or focus state change, so it never spams errors. The press → all
-  released transition triggers one throttled silent snapshot refresh (at most
-  once every 600 ms) so typing appears on the heatmap right away. There are no
-  Tauri events for this page.
+  the page is hidden or inactive. The live press display reads DOM key events
+  instead of polling IPC. The press → all released transition triggers one
+  throttled silent snapshot refresh (at most once every 600 ms) so typing
+  appears on the heatmap right away. There are no Tauri events for this page.
 - **Scroll-key guard** — while the page is active, visible and collection is
   enabled, `keydown` calls `preventDefault()` for `Space`, `ArrowUp`,
   `ArrowDown`, `ArrowLeft`, `ArrowRight`, `PageUp` and `PageDown` so typing and
@@ -247,7 +253,7 @@ at startup). Only two files are written there:
 | `keyboard_view_clear_today` | — | `()` |
 | `keyboard_view_clear_all` | — | `()` |
 | `keyboard_view_lock_states` | — | `KeyboardLockStates` |
-| `keyboard_view_pressed_keys` | — | `Vec<u32>` / `number[]`: statistics VKs currently held down, ascending (empty while paused) |
+| `keyboard_view_pressed_keys` | — | `Vec<u32>` / `number[]`: statistics VKs currently held down by the hook, ascending (empty while paused; the page's live keycaps use local key events) |
 
 DTOs use camelCase on the wire:
 
@@ -414,7 +420,7 @@ pnpm exec prettier --check src/pages/keyboard-view src/components/keyboard-view 
 | Turning collection on shows `hookFailed` | `SetWindowsHookExW` failed in this session; the settings stay disabled |
 | The not-running banner appears | Settings say enabled but the hook thread is gone; refresh or toggle the switch |
 | Counts do not grow while typing | Collection is off, the hook is not running, or the page is hidden/inactive (polling pauses while not visible); focus and visibility changes refresh immediately |
-| Pressed keycaps do not light up | Collection is off, the hook is not running, the page is hidden, or the running backend is an older build without `keyboard_view_pressed_keys` (live polling degrades silently); check the hook status in the policy bar and rebuild the app |
+| Pressed keycaps do not light up | The page is hidden or inactive, or the window is not focused; the page listens to its own DOM key events, and collection does not need to be enabled for the highlight |
 | Space or arrow keys scroll the page | Collection is off or the page is inactive/hidden; the scroll-key guard only acts while the page is active, visible and collecting |
 | Settings reset to defaults | `settings.json` was unreadable; look for `settings.json.bak-*` |
 | History is empty after startup | `stats.json` was missing or corrupt; look for `stats.json.bak-*` |
