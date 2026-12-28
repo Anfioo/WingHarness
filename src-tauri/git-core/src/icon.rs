@@ -403,7 +403,8 @@ fn detect_declared_icon(root: &Path) -> Option<ProjectIcon> {
             continue;
         };
         for candidate in icon_href_candidates(&href, source_file) {
-            if let Some(icon) = read_image_icon(root, &candidate) {
+            if let Some(mut icon) = read_image_icon(root, &candidate) {
+                icon.source = "declared".to_string();
                 return Some(icon);
             }
         }
@@ -609,13 +610,14 @@ mod tests {
         std::fs::create_dir_all(dir.join("assets")).unwrap();
         std::fs::write(
             dir.join("index.html"),
-            r#"<html><head><link rel="icon" href="/assets/icon.webp?v=2"></head></html>"#,
+            r#"<html><head><link rel="icon" href="/assets/site-icon.webp?v=2"></head></html>"#,
         )
         .unwrap();
         let webp = b"RIFF\x00\x00\x00\x00WEBP".to_vec();
-        std::fs::write(dir.join("assets/icon.webp"), &webp).unwrap();
+        std::fs::write(dir.join("assets/site-icon.webp"), &webp).unwrap();
         let icon = detect(dir.to_str().unwrap()).unwrap();
-        assert_eq!(icon.label, "assets/icon.webp");
+        assert_eq!(icon.source, "declared");
+        assert_eq!(icon.label, "assets/site-icon.webp");
         assert!(icon.src.starts_with("data:image/webp;base64,"));
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -627,14 +629,15 @@ mod tests {
         std::fs::create_dir_all(dir.join("app/routes")).unwrap();
         std::fs::write(
             dir.join("app/routes/__root.tsx"),
-            "export const links = () => [{ rel: \"icon\", href: '/favicon.ico' }]",
+            "export const links = () => [{ rel: \"icon\", href: '/brand.ico' }]",
         )
         .unwrap();
         // The .tsx entry lives under app/routes; its relative candidate walks up
         // only through the public/ fallback.
-        std::fs::write(dir.join("public/favicon.ico"), &[0u8, 0, 1, 0, 0, 0][..]).unwrap();
+        std::fs::write(dir.join("public/brand.ico"), &[0u8, 0, 1, 0, 0, 0][..]).unwrap();
         let icon = detect(dir.to_str().unwrap()).unwrap();
-        assert_eq!(icon.label, "public/favicon.ico");
+        assert_eq!(icon.source, "declared");
+        assert_eq!(icon.label, "public/brand.ico");
         assert!(icon.src.starts_with("data:image/x-icon;base64,"));
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -198,6 +198,14 @@ and none of its storage: `/database` never lists a project source, and this pane
 never lists an app-wide one. `.wh` is excluded from the file tree, so the two
 views cannot fight over the same files.
 
+## Project icons
+
+The project picker rows and the project window's title bar draw a detected icon tile
+with the same right-click menu and detail dialog as the Git page (**View Project
+Icon…**, **Copy Icon URL**). Detection order, the initials fallback and the shared
+`<data dir>/.git-repo/project-icons.json` cache are described under
+[Git Repository — Project icons](./GIT.md#project-icons).
+
 ## Projects on other pages
 
 Three pages work on a project without having one of their own. Each puts a

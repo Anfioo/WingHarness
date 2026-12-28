@@ -1,4 +1,5 @@
 import { ThemeProvider } from "@/components/theme-provider";
+import { ProjectIconDialogHost } from "@/components/git/project-icon-dialog";
 import { WindowContextMenu } from "@/components/window-context-menu";
 import { useMaximized } from "@/hooks/use-maximized";
 import { cn } from "@/lib/utils";
@@ -97,6 +98,7 @@ export function WindowFrame({
             />
           ))}
         <WindowContextMenu />
+        <ProjectIconDialogHost />
         {/* A page can pin a fixed overlay over the frame — the main sidebar is one
             — and it paints over the border the root draws underneath. Fixed
             escapes the root's `overflow-hidden`, so this ring is not clipped and

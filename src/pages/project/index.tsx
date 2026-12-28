@@ -5,6 +5,7 @@ import {
   Clock,
   FolderGit2,
   FolderOpen,
+  Image as ImageIcon,
   Loader2,
   MoreHorizontal,
   RefreshCw,
@@ -12,7 +13,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ProjectIconMark } from "@/components/git/project-icon";
+import { openProjectIconDialog } from "@/components/git/project-icon-dialog";
+import { ProjectIconMenu } from "@/components/git/project-icon-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -439,6 +441,7 @@ export default function ProjectPage() {
                         open: t("projectHome.recent.open"),
                         focus: t("projectHome.recent.focus"),
                         reveal: t("projectHome.recent.reveal"),
+                        viewIcon: t("projectIcon.menu.view"),
                         remove: t("projectHome.recent.remove"),
                       }}
                       onOpen={() => void openProject(project.path)}
@@ -463,6 +466,7 @@ interface RecentRowLabels {
   open: string;
   focus: string;
   reveal: string;
+  viewIcon: string;
   remove: string;
 }
 
@@ -495,7 +499,8 @@ function RecentRow({
         disabled={isMissing}
         className="focus-visible:outline-foreground flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-not-allowed"
       >
-        <ProjectIconMark
+        <ProjectIconMenu
+          path={project.path}
           name={project.name || project.path}
           icon={icon}
           missing={isMissing}
@@ -552,6 +557,12 @@ function RecentRow({
           <DropdownMenuItem onSelect={onReveal} disabled={isMissing}>
             <FolderOpen className="size-3.5" />
             {labels.reveal}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => openProjectIconDialog(project.path, project.name || project.path)}
+          >
+            <ImageIcon className="size-3.5" />
+            {labels.viewIcon}
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={onRemove}>
             <Trash2 className="size-3.5" />

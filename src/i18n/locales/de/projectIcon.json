@@ -1,0 +1,43 @@
+{
+  "menu": {
+    "view": "Projektsymbol anzeigen…",
+    "copyUrl": "Symbol-URL kopieren"
+  },
+  "toast": {
+    "urlCopied": "Symbol-URL kopiert",
+    "copyFailed": "Symbol-URL konnte nicht kopiert werden"
+  },
+  "dialog": {
+    "title": "Projektsymbol",
+    "description": "Für dieses Projekt erkanntes Symbol, seine Quelle und sein Cache-Status.",
+    "close": "Schließen"
+  },
+  "fields": {
+    "source": "Quelle",
+    "url": "URL",
+    "cache": "Cache"
+  },
+  "source": {
+    "file": "Übliche Symboldatei",
+    "declared": "In der Seite deklariert",
+    "favicon": "Website-Favicon",
+    "github": "GitHub-Avatar",
+    "monogram": "Initialen verwenden",
+    "unknown": "Unbekannte Quelle"
+  },
+  "cache": {
+    "cached": "Im Cache · {{time}}",
+    "fresh": "Im Cache (in dieser Sitzung erkannt)",
+    "none": "Nicht im Cache",
+    "detecting": "Wird erkannt…",
+    "hidden": "Ausgeblendet, Initialen werden angezeigt"
+  },
+  "actions": {
+    "copyUrl": "URL kopieren",
+    "copied": "Kopiert",
+    "refresh": "Erneut erkennen",
+    "refreshing": "Wird erkannt…",
+    "useMonogram": "Initialen verwenden",
+    "showIcon": "Projektsymbol anzeigen"
+  }
+}

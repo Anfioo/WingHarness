@@ -9,6 +9,7 @@ import {
   FolderSearch,
   FolderTree,
   GitBranchPlus,
+  Image as ImageIcon,
   MoreHorizontal,
   Search,
   Trash2,
@@ -17,7 +18,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { ProjectIconMark } from "@/components/git/project-icon";
+import { openProjectIconDialog } from "@/components/git/project-icon-dialog";
+import { ProjectIconMenu } from "@/components/git/project-icon-menu";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -520,6 +522,7 @@ export function WelcomeView() {
                     focus: t("recent.focus"),
                     reveal: t("recent.reveal"),
                     copyPath: t("recent.copyPath"),
+                    viewIcon: t("projectIcon.menu.view"),
                     remove: t("recent.remove"),
                   }}
                   onOpen={() => openRepository(repo.path)}
@@ -544,6 +547,7 @@ interface RecentRowLabels {
   focus: string;
   reveal: string;
   copyPath: string;
+  viewIcon: string;
   remove: string;
 }
 
@@ -585,7 +589,8 @@ function RecentRow({
         aria-describedby={isMissing ? missingId : undefined}
         className="focus-visible:outline-primary flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-default"
       >
-        <ProjectIconMark
+        <ProjectIconMenu
+          path={repo.path}
           name={repo.name}
           icon={icon}
           missing={isMissing}
@@ -664,6 +669,10 @@ function RecentRow({
           <DropdownMenuItem onSelect={onCopyPath}>
             <Copy className="size-3.5" />
             {labels.copyPath}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => openProjectIconDialog(repo.path, repo.name)}>
+            <ImageIcon className="size-3.5" />
+            {labels.viewIcon}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={onRemove}>

@@ -1,0 +1,43 @@
+{
+  "menu": {
+    "view": "查看项目图标…",
+    "copyUrl": "复制图标地址"
+  },
+  "toast": {
+    "urlCopied": "已复制图标地址",
+    "copyFailed": "无法复制图标地址"
+  },
+  "dialog": {
+    "title": "项目图标",
+    "description": "此项目检测到的图标、来源与缓存状态。",
+    "close": "关闭"
+  },
+  "fields": {
+    "source": "来源",
+    "url": "URL",
+    "cache": "缓存"
+  },
+  "source": {
+    "file": "常规图标文件",
+    "declared": "页面声明",
+    "favicon": "主页 favicon",
+    "github": "GitHub 头像",
+    "monogram": "使用首字母",
+    "unknown": "未知来源"
+  },
+  "cache": {
+    "cached": "已缓存 · {{time}}",
+    "fresh": "已缓存（本次探测）",
+    "none": "未缓存",
+    "detecting": "正在探测…",
+    "hidden": "已隐藏，使用首字母"
+  },
+  "actions": {
+    "copyUrl": "复制 URL",
+    "copied": "已复制",
+    "refresh": "重新探测",
+    "refreshing": "正在探测…",
+    "useMonogram": "使用首字母",
+    "showIcon": "显示项目图标"
+  }
+}

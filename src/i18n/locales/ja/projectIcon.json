@@ -1,0 +1,43 @@
+{
+  "menu": {
+    "view": "プロジェクトアイコンを表示…",
+    "copyUrl": "アイコンの URL をコピー"
+  },
+  "toast": {
+    "urlCopied": "アイコンの URL をコピーしました",
+    "copyFailed": "アイコンの URL をコピーできませんでした"
+  },
+  "dialog": {
+    "title": "プロジェクトアイコン",
+    "description": "このプロジェクトで検出されたアイコン、そのソース、キャッシュ状態。",
+    "close": "閉じる"
+  },
+  "fields": {
+    "source": "ソース",
+    "url": "URL",
+    "cache": "キャッシュ"
+  },
+  "source": {
+    "file": "標準アイコンファイル",
+    "declared": "ページで宣言",
+    "favicon": "サイトの favicon",
+    "github": "GitHub アバター",
+    "monogram": "イニシャルを使用",
+    "unknown": "不明なソース"
+  },
+  "cache": {
+    "cached": "キャッシュ済み · {{time}}",
+    "fresh": "キャッシュ済み（今回の検出）",
+    "none": "未キャッシュ",
+    "detecting": "検出中…",
+    "hidden": "非表示、イニシャルを表示中"
+  },
+  "actions": {
+    "copyUrl": "URL をコピー",
+    "copied": "コピーしました",
+    "refresh": "再検出",
+    "refreshing": "検出中…",
+    "useMonogram": "イニシャルを使用",
+    "showIcon": "プロジェクトアイコンを表示"
+  }
+}
