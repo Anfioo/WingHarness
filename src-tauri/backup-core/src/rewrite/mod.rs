@@ -40,6 +40,13 @@ pub struct RewriteWrite {
     pub value: Value,
 }
 
+/// One raw file to replace, used by TOML documents and git pointer files.
+#[derive(Debug, Clone)]
+pub struct RawWrite {
+    pub path: PathBuf,
+    pub bytes: Vec<u8>,
+}
+
 /// One folder to rename, used by the database project workspace recompute.
 #[derive(Debug, Clone)]
 pub struct RewriteRename {
@@ -58,6 +65,7 @@ pub struct RewritePlan {
     pub notes: Vec<String>,
     pub actions: Vec<RewriteAction>,
     pub writes: Vec<RewriteWrite>,
+    pub raw_writes: Vec<RawWrite>,
     pub renames: Vec<RewriteRename>,
     /// moin SQLite snapshots that need [`crate::sqlite::rewrite_moin_snapshot`].
     pub moin_databases: Vec<PathBuf>,
@@ -78,6 +86,7 @@ pub fn plan(
         notes: Vec::new(),
         actions: Vec::new(),
         writes: Vec::new(),
+        raw_writes: Vec::new(),
         renames: Vec::new(),
         moin_databases: Vec::new(),
     };
@@ -100,6 +109,9 @@ pub fn apply(plan: &RewritePlan) -> BackupResult<()> {
     }
     for write in &plan.writes {
         json::write_json_atomic(&write.path, &write.value)?;
+    }
+    for write in &plan.raw_writes {
+        json::write_bytes_atomic(&write.path, &write.bytes)?;
     }
     if !plan.moin_databases.is_empty() {
         let old_home = plan.manifest.source.home.clone();
@@ -138,6 +150,26 @@ pub(crate) fn record(
     plan.writes.push(RewriteWrite {
         path: path.to_path_buf(),
         value,
+    });
+}
+
+/// Record a changed raw document: its write, its action and the plan's work
+/// list.
+pub(crate) fn record_raw(
+    plan: &mut RewritePlan,
+    kind: &str,
+    path: &Path,
+    detail: impl Into<String>,
+    bytes: Vec<u8>,
+) {
+    plan.actions.push(RewriteAction {
+        kind: kind.to_string(),
+        target: path.display().to_string(),
+        detail: detail.into(),
+    });
+    plan.raw_writes.push(RawWrite {
+        path: path.to_path_buf(),
+        bytes,
     });
 }
 

@@ -66,7 +66,7 @@ fn clear_server_flags(plan: &mut RewritePlan) {
     }
 }
 
-/// `frp/frp.json`: no auth token and no runtime path survives.
+/// `frp/frp.json`: no auth token flag survives.
 fn clear_frp_flags(plan: &mut RewritePlan) {
     let path = plan.paths.data_dir.join("frp").join("frp.json");
     let Some(mut value) = load(plan, &path) else {
@@ -88,20 +88,13 @@ fn clear_frp_flags(plan: &mut RewritePlan) {
                 }
             }
         }
-        if let Some(Value::Array(runtimes)) = object.get_mut("runtimes") {
-            for runtime in runtimes.iter_mut() {
-                if let Some(runtime) = runtime.as_object_mut() {
-                    runtime.insert("path".into(), Value::String(String::new()));
-                }
-            }
-        }
     }
     if value != before {
         record(
             plan,
             "frp-flags",
             &path,
-            "cleared the FRP token flags and runtime paths because the vault was not restored",
+            "cleared the FRP token flags because the vault was not restored",
             value,
         );
     }

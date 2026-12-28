@@ -66,6 +66,19 @@ pub struct StatsEngine {
 
 static ENGINE: OnceLock<StatsEngine> = OnceLock::new();
 static FLUSHER_STARTED: AtomicBool = AtomicBool::new(false);
+/// While set, `stats.json` flushes are skipped so a backup can copy the file
+/// without a concurrent write; pending hook counters stay in their atomics.
+static FLUSH_PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// Pause or resume `stats.json` flushes for the backup create pipeline.
+pub fn set_flush_paused(paused: bool) {
+    FLUSH_PAUSED.store(paused, Ordering::SeqCst);
+}
+
+/// Whether flushes are currently paused.
+pub fn flush_paused() -> bool {
+    FLUSH_PAUSED.load(Ordering::SeqCst)
+}
 
 /// Lazily initializes the singleton from `<data dir>/keyboard-view/stats.json`.
 pub fn engine() -> &'static StatsEngine {
@@ -139,9 +152,15 @@ impl StatsEngine {
 
     /// Drain pending hook counters, roll the date forward and persist if dirty.
     pub fn flush_now(&self) -> KeyboardViewResult<()> {
+        if flush_paused() {
+            return Ok(());
+        }
         let _guard = self.lock_flush();
+        if flush_paused() {
+            return Ok(());
+        }
         let delta = crate::hook::drain_pending();
-        self.flush_locked(&local_today(), &delta)
+        self.flush_locked_unchecked(&local_today(), &delta)
     }
 
     #[cfg(test)]
@@ -151,8 +170,17 @@ impl StatsEngine {
     }
 
     /// Merge `delta` into `today`'s record and write the file when needed.
-    /// The caller must hold `flush_lock`.
+    /// Skipped while flushes are paused. The caller must hold `flush_lock`.
     fn flush_locked(&self, today: &str, delta: &RawDelta) -> KeyboardViewResult<()> {
+        if flush_paused() {
+            return Ok(());
+        }
+        self.flush_locked_unchecked(today, delta)
+    }
+
+    /// The unchecked flush body; the caller has already verified the pause
+    /// switch and holds `flush_lock`.
+    fn flush_locked_unchecked(&self, today: &str, delta: &RawDelta) -> KeyboardViewResult<()> {
         let has_delta = delta != &RawDelta::default();
         let snapshot = {
             let mut state = self.lock_state();
@@ -182,9 +210,11 @@ impl StatsEngine {
     /// Flush pending counters, then aggregate the requested range.
     pub fn query(&self, range: StatsRange) -> KeyboardViewResult<StatsQuery> {
         let _guard = self.lock_flush();
-        let delta = crate::hook::drain_pending();
         let today = local_today();
-        self.flush_locked(&today, &delta)?;
+        if !flush_paused() {
+            let delta = crate::hook::drain_pending();
+            self.flush_locked_unchecked(&today, &delta)?;
+        }
         self.aggregate_locked(&today, range)
     }
 
@@ -520,6 +550,13 @@ mod tests {
         }
     }
 
+    /// Serializes tests that call flush methods, because the pause switch is
+    /// process-wide.
+    fn flush_test_lock() -> std::sync::MutexGuard<'static, ()> {
+        static LOCK: Mutex<()> = Mutex::new(());
+        LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     fn day(date: &str, keys: u64, left: u64, right: u64) -> DailyStats {
         DailyStats {
             date: date.to_string(),
@@ -693,6 +730,7 @@ mod tests {
 
     #[test]
     fn engine_flush_persist_reload_and_clear_round_trip() {
+        let _guard = flush_test_lock();
         let dir = TempDir::new("engine");
         let engine = StatsEngine::from_dir(&dir.0).unwrap();
 
@@ -766,6 +804,7 @@ mod tests {
 
     #[test]
     fn engine_rolls_date_forward_and_keeps_previous_day() {
+        let _guard = flush_test_lock();
         let dir = TempDir::new("rollover");
         let engine = StatsEngine::from_dir(&dir.0).unwrap();
 
@@ -810,6 +849,7 @@ mod tests {
 
     #[test]
     fn query_at_rolls_today_entry_into_period_and_total() {
+        let _guard = flush_test_lock();
         let dir = TempDir::new("query-today");
         let engine = StatsEngine::from_dir(&dir.0).unwrap();
         let delta = RawDelta {
@@ -885,5 +925,30 @@ mod tests {
         assert_eq!(trend[0].keys, 0);
         assert_eq!(trend[0].clicks, 0);
         assert_eq!(total, 150);
+    }
+    #[test]
+    fn paused_flush_writes_nothing_and_resume_flushes_normally() {
+        let _guard = flush_test_lock();
+        let dir = TempDir::new("pause");
+        let engine = StatsEngine::from_dir(&dir.0).unwrap();
+        let delta = RawDelta {
+            total_keys: 5,
+            left_clicks: 1,
+            ..RawDelta::default()
+        };
+
+        set_flush_paused(true);
+        engine.flush_now().unwrap();
+        engine.flush_at("2026-12-27", &delta).unwrap();
+        let wrote_while_paused = dir.file().exists();
+        set_flush_paused(false);
+        assert!(!wrote_while_paused, "paused flushes must not write stats.json");
+
+        engine.flush_at("2026-12-27", &delta).unwrap();
+        assert!(dir.file().exists(), "resumed flushes must write stats.json");
+        let saved = store::read_json_or_backup::<StatsFile>(&dir.file())
+            .unwrap()
+            .unwrap();
+        assert_eq!(saved.days["2026-12-27"].total_keys, 5);
     }
 }

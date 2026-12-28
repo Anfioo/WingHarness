@@ -90,6 +90,14 @@
       "mdSettings": {
         "title": "Markdown editor settings",
         "note": "Editor preferences only; documents live in your own folders."
+      },
+      "archive": {
+        "title": "Archive preferences",
+        "note": "Archive page preferences. Restore rewrites the 7-Zip tool path and extract folder; the Explorer integration is replayed on start."
+      },
+      "keyboardSettings": {
+        "title": "Keyboard statistics settings",
+        "note": "Collection switch and view preferences."
       }
     },
     "content": {
@@ -111,7 +119,7 @@
       },
       "moinSettings": {
         "title": "Download settings",
-        "note": "The aria2 RPC token is never packed."
+        "note": "The standard tier clears the aria2 RPC token, and restore clears it on every tier."
       },
       "moinCategories": {
         "title": "Download categories",
@@ -128,6 +136,10 @@
       "mdSession": {
         "title": "Editor session",
         "note": "Open tabs and the active document."
+      },
+      "keyboardStats": {
+        "title": "Keyboard statistics",
+        "note": "Daily keyboard and mouse counters. No key text or window titles are stored."
       }
     },
     "workspace": {
@@ -189,7 +201,15 @@
       },
       "frp": {
         "title": "FRP profiles",
-        "note": "Tunnel profiles. Tokens stay in the vault; runtime paths are cleared."
+        "note": "Tunnel profiles. Tokens stay in the vault; runtime paths are rewritten on restore."
+      },
+      "forwards": {
+        "title": "Port forwarding rules",
+        "note": "Persisted manual port forwarding rules."
+      },
+      "agentRules": {
+        "title": "AI terminal rules",
+        "note": "Command policies, allowlist and blocklist for the AI terminal."
       }
     },
     "platform": {
@@ -218,6 +238,10 @@
       "mcphub": {
         "title": "MCP Hub configuration",
         "note": "Contains environment values and tokens."
+      },
+      "agentSync": {
+        "title": "AI config sync",
+        "note": "Repository, project worktrees, local ledger and sync state. Scan indexes and reports are excluded; may contain plaintext MCP credentials, so only the full tier includes it."
       }
     },
     "vault": {
@@ -322,6 +346,18 @@
       "runtimeCaches": {
         "title": "Runtime and caches",
         "detail": "Downloaded again by each feature when needed."
+      },
+      "autostart": {
+        "title": "Login startup entries",
+        "detail": "Login startup entries and the administrator scheduled task are registered by Windows and are not restored with the package. Run Repair in Settings > Startup after a restore."
+      },
+      "argusHistory": {
+        "title": "Task manager history",
+        "detail": "History belongs to the old machine and keeps only the last 7 days; it is not restored."
+      },
+      "browserProfile": {
+        "title": "Browser profile",
+        "detail": "Browser WebView profiles (cookies and sign-in state) are not restored. Saved website passwords live in the vault."
       }
     },
     "dev": {

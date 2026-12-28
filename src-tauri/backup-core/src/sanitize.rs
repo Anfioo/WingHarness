@@ -1,9 +1,10 @@
 //! Field-level scrubbing applied before a standard-tier archive is written.
 //!
 //! The standard tier may carry user content but no credentials, so proxy
-//! userinfo, API authentication and the moin RPC token are stripped while the
-//! rest of each file stays intact. The full tier keeps everything: the archive
-//! is encrypted, so the credentials stay inside the package.
+//! userinfo, API credentials (auth, variables, sensitive headers and bodies,
+//! URL query credentials) and the moin RPC token are stripped while the rest
+//! of each file stays intact. The full tier keeps everything: the archive is
+//! encrypted, so the credentials stay inside the package.
 //!
 //! A file that does not parse as JSON is returned untouched rather than failing
 //! the whole backup; one broken document must not block the remaining items.
@@ -20,6 +21,25 @@ const API_AUTH_SECRET_KEYS: [&str; 5] = [
     "password",
     "apiKeyName",
     "apiKeyValue",
+];
+
+/// Substrings that mark a key or query parameter as credential-bearing.
+const API_SENSITIVE_NAMES: [&str; 15] = [
+    "authorization",
+    "cookie",
+    "token",
+    "secret",
+    "password",
+    "passwd",
+    "api-key",
+    "apikey",
+    "api_key",
+    "access-key",
+    "private-key",
+    "credential",
+    "signature",
+    "session",
+    "bearer",
 ];
 
 /// Scrub one package file when its item carries credentials in the standard
@@ -88,18 +108,32 @@ fn sanitize_config(bytes: Vec<u8>) -> BackupResult<Vec<u8>> {
     Ok(serde_json::to_vec(&value)?)
 }
 
-/// `workspace.api/**/*.json`: every object with an `auth` object and a `kind`
-/// field becomes an unauthenticated request while the rest of the document is
-/// preserved.
+/// `workspace.api/**/*.json`: credentials are cleared throughout the document
+/// while the rest of the shape is preserved.
 fn sanitize_api_file(bytes: Vec<u8>) -> BackupResult<Vec<u8>> {
     let Ok(mut value) = serde_json::from_slice::<Value>(&bytes) else {
         return Ok(bytes);
     };
-    scrub_api_auth(&mut value);
+    scrub_api_value(&mut value);
     Ok(serde_json::to_vec(&value)?)
 }
 
-fn scrub_api_auth(value: &mut Value) {
+/// Whether a key or query parameter name can carry a credential. The match
+/// ignores case and treats any known credential substring as sensitive;
+/// `key` and `auth` are sensitive only as whole names.
+pub fn is_sensitive_api_name(name: &str) -> bool {
+    let lower = name.trim().to_ascii_lowercase();
+    if lower == "key" || lower == "auth" {
+        return true;
+    }
+    API_SENSITIVE_NAMES
+        .iter()
+        .any(|pattern| lower.contains(pattern))
+}
+
+/// Clear every credential-bearing field in one API client JSON document.
+/// Used by both the standard-tier create scrub and the post-restore fallback.
+pub(crate) fn scrub_api_value(value: &mut Value) {
     match value {
         Value::Object(map) => {
             if let Some(Value::Object(auth)) = map.get_mut("auth") {
@@ -112,17 +146,160 @@ fn scrub_api_auth(value: &mut Value) {
                     }
                 }
             }
-            for (_, child) in map.iter_mut() {
-                scrub_api_auth(child);
+            // Environment and request-private variables: every value is a
+            // candidate credential; keep the key and enabled flag.
+            if let Some(Value::Array(rows)) = map.get_mut("variables") {
+                for row in rows.iter_mut() {
+                    if let Some(object) = row.as_object_mut() {
+                        object.insert("value".into(), Value::String(String::new()));
+                    }
+                }
+            }
+            for field in ["headers", "params"] {
+                if let Some(Value::Array(rows)) = map.get_mut(field) {
+                    clear_sensitive_rows(rows);
+                }
+            }
+            if let Some(Value::Object(body)) = map.get_mut("body") {
+                if let Some(Value::Array(rows)) = body.get_mut("rows") {
+                    clear_sensitive_rows(rows);
+                }
+                scrub_body_text(body);
+            }
+            if let Some(Value::Array(examples)) = map.get_mut("examples") {
+                for example in examples.iter_mut() {
+                    let Some(object) = example.as_object_mut() else {
+                        continue;
+                    };
+                    if let Some(Value::String(body)) = object.get_mut("body") {
+                        scrub_json_text(body);
+                    }
+                }
+            }
+            if let Some(Value::String(url)) = map.get_mut("url") {
+                *url = scrub_url(url);
+            }
+            for child in map.values_mut() {
+                scrub_api_value(child);
             }
         }
         Value::Array(items) => {
             for child in items {
-                scrub_api_auth(child);
+                scrub_api_value(child);
             }
         }
         _ => {}
     }
+}
+
+fn clear_sensitive_rows(rows: &mut [Value]) {
+    for row in rows.iter_mut() {
+        let Some(object) = row.as_object_mut() else {
+            continue;
+        };
+        let Some(name) = object.get("key").and_then(Value::as_str) else {
+            continue;
+        };
+        if is_sensitive_api_name(name) {
+            object.insert("value".into(), Value::String(String::new()));
+        }
+    }
+}
+
+fn scrub_body_text(body: &mut serde_json::Map<String, Value>) {
+    let is_json = body
+        .get("kind")
+        .and_then(Value::as_str)
+        .map(|kind| kind.eq_ignore_ascii_case("json"))
+        .unwrap_or(false)
+        || body
+            .get("rawContentType")
+            .and_then(Value::as_str)
+            .map(|content_type| content_type.to_ascii_lowercase().contains("json"))
+            .unwrap_or(false);
+    if !is_json {
+        return;
+    }
+    if let Some(Value::String(text)) = body.get_mut("text") {
+        scrub_json_text(text);
+    }
+}
+
+/// Parse a JSON text field and clear the strings under sensitive keys; an
+/// unparsable text stays exactly as it was.
+fn scrub_json_text(text: &mut String) {
+    let Ok(mut parsed) = serde_json::from_str::<Value>(text) else {
+        return;
+    };
+    scrub_sensitive_json(&mut parsed);
+    if let Ok(encoded) = serde_json::to_string(&parsed) {
+        *text = encoded;
+    }
+}
+
+fn scrub_sensitive_json(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map.iter_mut() {
+                if is_sensitive_api_name(key) {
+                    clear_string_leaves(child);
+                } else {
+                    scrub_sensitive_json(child);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for child in items {
+                scrub_sensitive_json(child);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn clear_string_leaves(value: &mut Value) {
+    match value {
+        Value::String(text) => text.clear(),
+        Value::Array(items) => {
+            for child in items {
+                clear_string_leaves(child);
+            }
+        }
+        Value::Object(map) => {
+            for child in map.values_mut() {
+                clear_string_leaves(child);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Remove URL userinfo and empty the values of sensitive query parameters.
+fn scrub_url(url: &str) -> String {
+    let stripped = strip_url_userinfo(url);
+    let Some(question) = stripped.find('?') else {
+        return stripped;
+    };
+    let (head, rest) = stripped.split_at(question + 1);
+    let (query, fragment) = match rest.find('#') {
+        Some(index) => (&rest[..index], &rest[index..]),
+        None => (rest, ""),
+    };
+    let pairs: Vec<String> = query
+        .split('&')
+        .map(|pair| match pair.find('=') {
+            Some(equals) => {
+                let name = &pair[..equals];
+                if is_sensitive_api_name(name) {
+                    format!("{name}=")
+                } else {
+                    pair.to_string()
+                }
+            }
+            None => pair.to_string(),
+        })
+        .collect();
+    format!("{head}{}{fragment}", pairs.join("&"))
 }
 
 /// `moin/settings.json`: the extension RPC token is the only credential.
@@ -284,6 +461,83 @@ mod tests {
             .unwrap(),
             moin
         );
+    }
+
+    #[test]
+    fn api_scrub_clears_all_credential_fields() {
+        let input = br#"{
+            "environments": [{"id":"e1","variables":[{"key":"TOKEN","value":"env-secret","enabled":true},{"key":"BASE_URL","value":"https://x","enabled":true}]}],
+            "requests": [{
+                "url": "http://user:pass@example.test/a?token=qsecret&page=2#frag",
+                "variables": [{"key":"privateVar","value":"var-secret","enabled":true}],
+                "headers": [{"key":"Authorization","value":"Bearer h","enabled":true},{"key":"X-Ok","value":"keep","enabled":true}],
+                "params": [{"key":"api_key","value":"psecret","enabled":true},{"key":"page","value":"2","enabled":true}],
+                "body": {
+                    "kind": "json",
+                    "text": "{\"token\":\"jsecret\",\"nested\":{\"password\":{\"inner\":\"deep\"},\"ok\":\"keep\"},\"list\":[{\"secret\":\"s\"}]}",
+                    "rows": [{"key":"password","value":"rsecret","enabled":true},{"key":"user","value":"u","enabled":true}],
+                    "filePaths": {},
+                    "rawContentType": ""
+                },
+                "responses": [{
+                    "headers": [{"key":"Set-Cookie","value":"c","enabled":true},{"key":"X-Trace","value":"keep","enabled":true}],
+                    "examples": [{"body":"{\"access_token\":\"abc\",\"ok\":\"yes\"}"}]
+                }]
+            }],
+            "rawJson": {"url": "{{baseUrl}}/raw", "body": {"kind": "raw", "text": "{\"apikey\":\"raw-secret\"}", "rows": [], "filePaths": {}, "rawContentType": "application/json"}}
+        }"#;
+        let output = sanitize_file(
+            "workspace.api",
+            ".api-client/workspace.json",
+            input.to_vec(),
+            BackupTier::Standard,
+        )
+        .unwrap();
+        let value: Value = serde_json::from_slice(&output).unwrap();
+        let env = &value["environments"][0]["variables"];
+        assert_eq!(env[0]["key"], "TOKEN");
+        assert_eq!(env[0]["value"], "");
+        assert_eq!(env[0]["enabled"], true);
+        assert_eq!(env[1]["value"], "");
+        let request = &value["requests"][0];
+        assert_eq!(request["variables"][0]["value"], "");
+        assert_eq!(request["headers"][0]["value"], "");
+        assert_eq!(request["headers"][1]["value"], "keep");
+        assert_eq!(request["params"][0]["value"], "");
+        assert_eq!(request["params"][1]["value"], "2");
+        assert_eq!(request["body"]["rows"][0]["value"], "");
+        assert_eq!(request["body"]["rows"][1]["value"], "u");
+        assert_eq!(
+            request["url"],
+            "http://example.test/a?token=&page=2#frag"
+        );
+        let body: Value =
+            serde_json::from_str(request["body"]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(body["token"], "");
+        assert_eq!(body["nested"]["password"]["inner"], "");
+        assert_eq!(body["nested"]["ok"], "keep");
+        assert_eq!(body["list"][0]["secret"], "");
+        assert_eq!(request["responses"][0]["headers"][0]["value"], "");
+        assert_eq!(request["responses"][0]["headers"][1]["value"], "keep");
+        let example: Value = serde_json::from_str(
+            request["responses"][0]["examples"][0]["body"].as_str().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(example["access_token"], "");
+        assert_eq!(example["ok"], "yes");
+        let raw = &value["rawJson"]["body"];
+        let raw_body: Value = serde_json::from_str(raw["text"].as_str().unwrap()).unwrap();
+        assert_eq!(raw_body["apikey"], "");
+        assert_eq!(value["rawJson"]["url"], "{{baseUrl}}/raw");
+    }
+
+    #[test]
+    fn api_scrub_leaves_unparsable_body_text_alone() {
+        let mut value = serde_json::json!({
+            "body": { "kind": "json", "text": "not json {", "rows": [], "filePaths": {}, "rawContentType": "" }
+        });
+        scrub_api_value(&mut value);
+        assert_eq!(value["body"]["text"], "not json {");
     }
 
     #[test]

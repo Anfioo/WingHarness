@@ -70,18 +70,18 @@ header
 | **标准** | 默认。含用户数据与私有内容，但不含凭据                 |
 | **完整** | 增加全部凭据项，需要输入确认。Scoop persist 默认仍不选 |
 
-清单包含 7 个分组共 41 个可打包条目，另有 22 条外部/系统记录写入 manifest，但从不
+清单包含 7 个分组共 47 个可打包条目，另有 25 条外部/系统记录写入 manifest，但从不
 打包。
 
 | 分组         | 内容                                                                                     |
 | ------------ | ---------------------------------------------------------------------------------------- |
-| `core`       | `config.json`、项目列表、侧栏、图标、托盘、插件、浏览器（书签与本地应用）、预览、系统工具、Markdown 设置、界面偏好 |
-| `content`    | 笔记、邮件数据库与设置、moin 数据库/设置/分类、Claude 历史、Markdown 最近与会话文件      |
+| `core`       | `config.json`、项目列表、侧栏、图标、托盘、插件、浏览器（书签与本地应用）、预览、系统工具、Markdown 设置、归档偏好、键盘统计设置、界面偏好 |
+| `content`    | 笔记、邮件数据库与设置、moin 数据库/设置/分类、Claude 历史、Markdown 最近与会话文件、键盘统计 |
 | `workspace`  | 数据库工作区、Git、Subversion、API 客户端存储                                            |
 | `dev`        | mise 配置、Scoop 清单、Scoop persist、插件 persist、Scoop 配置                           |
-| `connection` | 服务器档案、SSH 主机密钥、FRP 档案                                                       |
+| `connection` | 服务器档案、SSH 主机密钥、FRP 档案、手动端口转发规则、AI 终端规则                        |
 | `platform`   | 任务管理器、Clash、Clash 档案、Codeg                                                     |
-| `ai`         | CCS 供应商、MCP Hub、保险库文件                                                          |
+| `ai`         | CCS 供应商、MCP Hub、AI 配置同步、保险库文件                                              |
 
 档位内的条目可逐项勾选。必选条目（邮件与 moin 数据库、配置、保险库文件）不能取消。
 计划会扫描每一项的大小与文件数，并对缺失来源、空目录、超过 100,000 个文件或单文件
@@ -92,7 +92,9 @@ header
 标准归档在字节进入包之前清除凭据：
 
 - `config.json`：移除代理 URL 中的用户信息（`user:password@`）。
-- API 客户端文件：每个 `auth` 对象替换为 `kind: "none"`，秘密字段清空。
+- API 客户端文件：每个 `auth` 对象替换为 `kind: "none"` 并清空秘密字段；环境变量与请求变量
+  清空取值；敏感请求头、参数与表单行清空；JSON 请求体文本与响应示例中的敏感键清空；
+  URL 去除用户信息并清空敏感查询参数的值。
 - moin 设置：清空 aria2 RPC token；moin 的 SQLite 快照移除 headers 表内容。
 
 无法解析的文件保持原样，而不是让整个备份失败。
@@ -108,8 +110,9 @@ header
 1. `backup_plan` 生成该档位的条目列表并扫描大小，不读取密码。
 2. 页面收集勾选、密码（至少 12 字符，输入两次）与输出路径。完整档还要求勾选
    「包含凭据」并输入 `INCLUDE`。
-3. `backup_create` 校验输入，创建 `<数据目录>/backup/tmp/<uuid>`，并发出
-   `backup:quiesce`；笔记页 flush 并暂停对账一秒钟。
+3. `backup_create` 校验输入，创建 `<数据目录>/backup/tmp/<uuid>`，暂停键盘统计的
+   flush、持有 agent-sync 引擎锁直到创建结束，并发出 `backup:quiesce`；笔记页 flush
+   并暂停对账一秒钟。
 4. 逐项收集：普通文件与目录、SQLite 快照、标准档脱敏，以及生成项（界面设置与
    Scoop 清单）。
 5. 容器先扫描每个文件一次，计算哈希并选择压缩；第二遍写入 manifest 与数据区。
@@ -185,13 +188,18 @@ header
 | --------------- | ------------------------------------------------------------------------------ |
 | `core.config`   | 重置 Codeg 路径；清空 CCS 配置目录；剥离代理用户信息；loopback 代理改为 system |
 | `core.projects` | 最近与活动项目路径改写为新 home；缺失根被丢弃；活动项回退                      |
-| `workspace.db`  | 按新根重算项目数据库目录（`<slug>-<fnv1a32>`）                                 |
-| Git 存储        | 改写并过滤 worktree 路径、页签、快捷方式、clone 根与 SSH 密钥路径              |
+| `workspace.db`  | 按新根重算项目数据库目录（`<slug>-<fnv1a32>`）；改写 `data-sources.toml` 路径并清空不存在的 TLS 文件 |
+| Git 存储        | 改写并过滤 worktree 路径、页签、快捷方式、clone 根与 SSH 密钥路径；改写 Git AI CLI 路径并丢弃缺失的检测项 |
+| `core.archive`  | 改写 7-Zip 工具路径与解压目录；缺失目标清空                                    |
+| `core.browser`  | 改写本地应用路径；工作目录仅在存在时保留                                       |
 | SVN 存储        | 清空 `svnPath`；改写最近工作区与 stash；缺失路径过滤                           |
 | Markdown 存储   | 最近文件与会话页签过滤为仍存在的文件                                           |
 | mise            | 改写并过滤 `scan_dirs.json`                                                    |
 | moin            | 改写保存与未完成目录；清空下载目录与 aria2 路径；清空 RPC token                |
-| API 客户端      | 非完整档清空认证                                                               |
+| API 客户端      | 非完整档清除凭据；改写本地 `filePaths` 并移除不存在的文件                      |
+| `conn.servers`  | 改写本地 SFTP 面板目录；缺失目录清空                                           |
+| `conn.frp`      | 改写运行时路径；未恢复保险库文件时清空 token 标志                              |
+| `ai.agentSync`  | 改写本地 JSON 路径；缺失项目根置空；改写 git worktree 指针与本地 URL           |
 | 凭据标志        | 未恢复保险库文件时，服务器与 FRP 秘密标记为缺失；Git 账号重置为未验证          |
 | 任务管理器      | 关闭后台监控                                                                   |
 | Clash           | 不改动；以备注提示控制端口冲突                                                 |
@@ -201,13 +209,13 @@ header
 
 ## 外部清单与界面设置
 
-22 条外部/系统记录从不自动执行。它们在恢复报告中以清单形式出现，带动作（`rebuild`、
+25 条外部/系统记录从不自动执行。它们在恢复报告中以清单形式出现，带动作（`rebuild`、
 `reinstall`、`relogin`、`skip`）与英文备注：
 
 Windows 凭据管理器与 SSH 条目、任务管理器服务及其启动项、Scoop 链接与已装应用、
-系统代理、mise 安装、CCS 外部投影、浏览器扩展、Codeg 服务、FRP 运行时、保险库解锁、
-数据目录指针、窗口状态、WebView2 配置、机器状态、Claude 会话、MCP token、日志与
-运行时缓存。
+系统代理、mise 安装、CCS 外部投影、浏览器扩展、登录启动项、Codeg 服务、FRP 运行时、
+保险库解锁、数据目录指针、窗口状态、WebView2 配置、浏览器配置档、任务管理器历史、
+机器状态、Claude 会话、MCP token、日志与运行时缓存。
 
 Scoop 清单被重建为命令，而不是复制安装树：`scoop bucket add <name> <remote>`、
 `scoop install [-g] <app>`、`scoop hold [-g] <app>`，含空格的名称会加引号。
@@ -253,7 +261,8 @@ Scoop 清单被重建为命令，而不是复制安装树：`scoop bucket add <n
 - **不提供 Claude 会话。** `~/.claude/projects/**` 与其他外部 CLI 投影不会进包；
   恢复后需要重新切换供应商。
 - **空目录不会被保存**，reparse point 与已知安装树会被跳过：Scoop 应用、缓存与 shims、
-  Codeg 服务及其二进制和浏览器配置、mise 安装、运行时、日志与缓存。
+  Codeg 服务及其二进制和浏览器配置、mise 安装、运行时、日志与缓存。AI 配置同步的扫描
+  索引与报告不会进包；浏览器配置档、任务管理器历史与登录启动注册状态不会恢复。
 - **不做云上传、定时、增量或去重备份**，也不做合并恢复。一个归档就是一份完整副本。
 - **项目归档只能恢复到它记录的项目根。**
 - **只恢复十个白名单界面设置键。**

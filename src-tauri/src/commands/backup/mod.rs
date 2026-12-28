@@ -214,6 +214,24 @@ impl CreateHooks for CodegHooks {
     }
 }
 
+/// Keeps the keyboard statistics flusher from writing `stats.json` while a
+/// backup copies it. Pending hook counters stay in their atomics and the next
+/// flush after resume writes them.
+struct KeyboardFlushPause;
+
+impl KeyboardFlushPause {
+    fn pause() -> Self {
+        keyboard_view_core::stats::set_flush_paused(true);
+        Self
+    }
+}
+
+impl Drop for KeyboardFlushPause {
+    fn drop(&mut self) {
+        keyboard_view_core::stats::set_flush_paused(false);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Create side
 // ---------------------------------------------------------------------------
@@ -257,6 +275,18 @@ pub async fn backup_create(
         state
             .begin(BackupTaskKind::Create)
             .ok_or_else(BackupError::already_running)?
+    };
+
+    // Pause the keyboard statistics flusher and hold the agent-sync engine
+    // lock for the whole create, so neither writes into the directories being
+    // copied. Both guards release on every exit path.
+    let _keyboard_pause = KeyboardFlushPause::pause();
+    let agent_sync_lock = app
+        .try_state::<crate::agent_sync::AgentSyncState>()
+        .map(|state| state.lock.clone());
+    let _agent_sync_guard = match agent_sync_lock {
+        Some(lock) => Some(lock.lock_owned().await),
+        None => None,
     };
 
     // Notes flush and pause their reconciliation while their directory is

@@ -90,6 +90,14 @@
       "mdSettings": {
         "title": "Impostazioni dell'editor Markdown",
         "note": "Solo preferenze dell'editor; i documenti risiedono nelle tue cartelle."
+      },
+      "archive": {
+        "title": "Preferenze archivio",
+        "note": "Preferenze della pagina Archivio. Il ripristino riscrive il percorso di 7-Zip e la cartella di estrazione; l'integrazione con Esplora file viene riapplicata all'avvio."
+      },
+      "keyboardSettings": {
+        "title": "Impostazioni statistiche tastiera",
+        "note": "Interruttore di raccolta e preferenze di visualizzazione."
       }
     },
     "content": {
@@ -111,7 +119,7 @@
       },
       "moinSettings": {
         "title": "Impostazioni dei download",
-        "note": "Il token RPC di aria2 non viene mai incluso."
+        "note": "Il livello standard svuota il token RPC di aria2 e il ripristino lo svuota in tutti i livelli."
       },
       "moinCategories": {
         "title": "Categorie di download",
@@ -128,6 +136,10 @@
       "mdSession": {
         "title": "Sessione dell'editor",
         "note": "Schede aperte e documento attivo."
+      },
+      "keyboardStats": {
+        "title": "Statistiche tastiera",
+        "note": "Contatori giornalieri di tastiera e mouse. Non vengono salvati testi dei tasti né titoli delle finestre."
       }
     },
     "workspace": {
@@ -189,7 +201,15 @@
       },
       "frp": {
         "title": "Profili FRP",
-        "note": "Profili dei tunnel. I token restano nell'archivio; i percorsi dei runtime vengono svuotati."
+        "note": "Profili dei tunnel. I token restano nell'archivio credenziali; i percorsi dei runtime vengono riscritti al ripristino."
+      },
+      "forwards": {
+        "title": "Regole di inoltro porte",
+        "note": "Regole manuali di inoltro porte persistenti."
+      },
+      "agentRules": {
+        "title": "Regole del terminale IA",
+        "note": "Criteri dei comandi, lista consentita e lista bloccata del terminale IA."
       }
     },
     "platform": {
@@ -218,6 +238,10 @@
       "mcphub": {
         "title": "Configurazione MCP Hub",
         "note": "Contiene variabili d'ambiente e token."
+      },
+      "agentSync": {
+        "title": "Sincronizzazione configurazione IA",
+        "note": "Repository, worktree dei progetti, registro locale e stato di sincronizzazione. Gli indici di scansione e i report sono esclusi; può contenere credenziali MCP in chiaro, quindi è incluso solo nel livello completo."
       }
     },
     "vault": {
@@ -322,6 +346,18 @@
       "runtimeCaches": {
         "title": "Runtime e cache",
         "detail": "Scaricati di nuovo da ogni funzione quando servono."
+      },
+      "autostart": {
+        "title": "Voci di avvio",
+        "detail": "Le voci di accesso e l'attività pianificata di amministrazione sono registrate da Windows e non vengono ripristinate con il pacchetto. Dopo il ripristino esegui Ripara in Impostazioni > Avvio."
+      },
+      "argusHistory": {
+        "title": "Cronologia del gestore attività",
+        "detail": "La cronologia appartiene alla vecchia macchina e conserva solo gli ultimi 7 giorni; non viene ripristinata."
+      },
+      "browserProfile": {
+        "title": "Profilo del browser",
+        "detail": "I profili WebView del browser (cookie e stato di accesso) non vengono ripristinati. Le password dei siti salvate sono nell'archivio credenziali."
       }
     },
     "dev": {

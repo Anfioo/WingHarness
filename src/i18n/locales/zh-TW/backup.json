@@ -90,6 +90,14 @@
       "mdSettings": {
         "title": "Markdown 編輯器設定",
         "note": "僅編輯器偏好設定；文件位於您自己的資料夾。"
+      },
+      "archive": {
+        "title": "封存設定",
+        "note": "封存頁面偏好。還原時會改寫 7-Zip 工具路徑與解壓縮目錄；檔案總管整合會在啟動時重播。"
+      },
+      "keyboardSettings": {
+        "title": "按鍵統計設定",
+        "note": "收集開關與檢視偏好。"
       }
     },
     "content": {
@@ -111,7 +119,7 @@
       },
       "moinSettings": {
         "title": "下載設定",
-        "note": "aria2 RPC token 永遠不會打包。"
+        "note": "標準層級會清除 aria2 RPC token，還原時所有層級都會清除。"
       },
       "moinCategories": {
         "title": "下載分類",
@@ -128,6 +136,10 @@
       "mdSession": {
         "title": "編輯器工作階段",
         "note": "開啟的分頁與目前文件。"
+      },
+      "keyboardStats": {
+        "title": "按鍵統計",
+        "note": "每日鍵鼠計數，不含按鍵文字與視窗標題。"
       }
     },
     "workspace": {
@@ -189,7 +201,15 @@
       },
       "frp": {
         "title": "FRP 設定檔",
-        "note": "通道設定檔。Token 保存在保險庫；執行階段路徑會清除。"
+        "note": "通道設定檔。Token 留在保險庫；執行階段路徑會在還原時改寫。"
+      },
+      "forwards": {
+        "title": "連接埠轉送規則",
+        "note": "已保存的手動連接埠轉送規則。"
+      },
+      "agentRules": {
+        "title": "AI 終端機規則",
+        "note": "AI 終端機的命令原則、白名單與黑名單。"
       }
     },
     "platform": {
@@ -218,6 +238,10 @@
       "mcphub": {
         "title": "MCP Hub 設定",
         "note": "包含環境值與 token。"
+      },
+      "agentSync": {
+        "title": "AI 設定同步",
+        "note": "儲存庫、專案 worktree、本機 ledger 與同步狀態。不包含掃描索引與報告；可能含明文 MCP 憑證，因此僅完整層級包含。"
       }
     },
     "vault": {
@@ -322,6 +346,18 @@
       "runtimeCaches": {
         "title": "執行階段與快取",
         "detail": "各功能需要時會重新下載。"
+      },
+      "autostart": {
+        "title": "登入啟動項",
+        "detail": "登入啟動項與管理員排程工作由 Windows 註冊，不會隨封裝還原。還原後請在 設定 → 啟動 中執行修復。"
+      },
+      "argusHistory": {
+        "title": "工作管理員歷史記錄",
+        "detail": "歷史記錄屬於舊電腦且只保留最近 7 天，不會還原。"
+      },
+      "browserProfile": {
+        "title": "瀏覽器設定檔",
+        "detail": "瀏覽器 WebView 設定檔（cookie 與登入狀態）不會還原；儲存的網站密碼位於保險庫。"
       }
     },
     "dev": {

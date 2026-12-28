@@ -90,6 +90,14 @@
       "mdSettings": {
         "title": "Markdown-Editor-Einstellungen",
         "note": "Nur Editor-Präferenzen; Dokumente liegen in deinen eigenen Ordnern."
+      },
+      "archive": {
+        "title": "Archiveinstellungen",
+        "note": "Einstellungen der Archivseite. Bei der Wiederherstellung werden der 7-Zip-Pfad und der Extraktionsordner neu geschrieben; die Explorer-Integration wird beim Start erneut angewandt."
+      },
+      "keyboardSettings": {
+        "title": "Tastaturstatistik-Einstellungen",
+        "note": "Erfassungsschalter und Ansichtseinstellungen."
       }
     },
     "content": {
@@ -111,7 +119,7 @@
       },
       "moinSettings": {
         "title": "Download-Einstellungen",
-        "note": "Das aria2-RPC-Token wird nie gepackt."
+        "note": "Die Standardstufe leert das aria2-RPC-Token; die Wiederherstellung leert es in jeder Stufe."
       },
       "moinCategories": {
         "title": "Download-Kategorien",
@@ -128,6 +136,10 @@
       "mdSession": {
         "title": "Editor-Sitzung",
         "note": "Geöffnete Tabs und das aktive Dokument."
+      },
+      "keyboardStats": {
+        "title": "Tastaturstatistik",
+        "note": "Tägliche Tastatur- und Mauszähler. Keine Tastentexte oder Fenstertitel werden gespeichert."
       }
     },
     "workspace": {
@@ -189,7 +201,15 @@
       },
       "frp": {
         "title": "FRP-Profile",
-        "note": "Tunnelprofile. Tokens bleiben im Tresor; Laufzeitpfade werden geleert."
+        "note": "Tunnelprofile. Tokens bleiben im Tresor; Laufzeitpfade werden bei der Wiederherstellung neu geschrieben."
+      },
+      "forwards": {
+        "title": "Portweiterleitungsregeln",
+        "note": "Gespeicherte manuelle Portweiterleitungsregeln."
+      },
+      "agentRules": {
+        "title": "KI-Terminal-Regeln",
+        "note": "Befehlrichtlinien, Positiv- und Negativliste des KI-Terminals."
       }
     },
     "platform": {
@@ -218,6 +238,10 @@
       "mcphub": {
         "title": "MCP-Hub-Konfiguration",
         "note": "Enthält Umgebungswerte und Tokens."
+      },
+      "agentSync": {
+        "title": "KI-Konfigurationssynchronisierung",
+        "note": "Repository, Projekt-Worktrees, lokales Register und Synchronisierungszustand. Scan-Indizes und Berichte sind ausgeschlossen; kann MCP-Zugangsdaten im Klartext enthalten, daher nur in der vollständigen Stufe."
       }
     },
     "vault": {
@@ -322,6 +346,18 @@
       "runtimeCaches": {
         "title": "Laufzeiten und Caches",
         "detail": "Werden bei Bedarf von jedem Feature erneut heruntergeladen."
+      },
+      "autostart": {
+        "title": "Anmelde-Starteinträge",
+        "detail": "Anmelde-Starteinträge und die administrativen geplanten Aufgaben werden von Windows registriert und nicht mit dem Paket wiederhergestellt. Führen Sie nach der Wiederherstellung unter Einstellungen > Autostart die Reparatur aus."
+      },
+      "argusHistory": {
+        "title": "Task-Manager-Verlauf",
+        "detail": "Der Verlauf gehört zum alten Rechner und bewahrt nur die letzten 7 Tage auf; er wird nicht wiederhergestellt."
+      },
+      "browserProfile": {
+        "title": "Browserprofil",
+        "detail": "Browser-WebView-Profile (Cookies und Anmeldestatus) werden nicht wiederhergestellt. Gespeicherte Website-Passwörter liegen im Tresor."
       }
     },
     "dev": {

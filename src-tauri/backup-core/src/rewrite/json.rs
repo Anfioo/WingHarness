@@ -112,15 +112,15 @@ pub fn state_mut(value: &mut Value) -> &mut Value {
     }
 }
 
-/// Replace the old home prefix of `value` with the new one.
+/// Replace the old prefix of `value` with the new one, returning `None` when
+/// the value does not start with the old prefix.
 ///
 /// The comparison ignores case and treats `\` and `/` alike; the rest of the
-/// path is kept and its separators become the platform's own. A value that
-/// does not start with the old home is returned unchanged.
-pub fn rewrite_path(value: &str, old_home: &str, new_home: &str) -> String {
-    let old = normalize_prefix(old_home);
+/// path is kept and its separators become the platform's own.
+pub fn try_rewrite_path(value: &str, old_prefix: &str, new_prefix: &str) -> Option<String> {
+    let old = normalize_prefix(old_prefix);
     if old.is_empty() || value.is_empty() {
-        return value.to_string();
+        return None;
     }
 
     let normalized = value.replace('\\', "/");
@@ -132,14 +132,50 @@ pub fn rewrite_path(value: &str, old_home: &str, new_home: &str) -> String {
             .map(|rest| rest.starts_with('/'))
             .unwrap_or(false);
     if !matched {
-        return value.to_string();
+        return None;
     }
 
     let suffix = &normalized[old.len()..];
-    let mut rewritten = String::with_capacity(new_home.len() + suffix.len());
-    rewritten.push_str(new_home.trim_end_matches(['\\', '/']));
+    let mut rewritten = String::with_capacity(new_prefix.len() + suffix.len());
+    rewritten.push_str(new_prefix.trim_end_matches(['\\', '/']));
     rewritten.push_str(&suffix.replace('/', std::path::MAIN_SEPARATOR_STR));
-    rewritten
+    Some(rewritten)
+}
+
+/// Replace the old prefix of `value` with the new one. A value that does not
+/// start with the old prefix is returned unchanged.
+pub fn rewrite_path(value: &str, old_prefix: &str, new_prefix: &str) -> String {
+    try_rewrite_path(value, old_prefix, new_prefix).unwrap_or_else(|| value.to_string())
+}
+
+/// The machine directories a restored path can point into: the old and new
+/// data directories and the old and new home directories.
+#[derive(Debug, Clone)]
+pub struct MachinePaths {
+    pub old_data_dir: String,
+    pub new_data_dir: String,
+    pub old_home: String,
+    pub new_home: String,
+}
+
+impl MachinePaths {
+    /// Rewrite a machine path: try the data directory first, then the home
+    /// directory, and return the input unchanged when neither matches.
+    pub fn rewrite(&self, value: &str) -> String {
+        if let Some(rewritten) =
+            try_rewrite_path(value, &self.old_data_dir, &self.new_data_dir)
+        {
+            return rewritten;
+        }
+        try_rewrite_path(value, &self.old_home, &self.new_home)
+            .unwrap_or_else(|| value.to_string())
+    }
+
+    /// Rewrite a machine path for a git pointer or config file, where written
+    /// paths always use `/` separators.
+    pub fn rewrite_slashes(&self, value: &str) -> String {
+        self.rewrite(value).replace('\\', "/")
+    }
 }
 
 /// Rewrite a path and return it only when the result exists as `kind`.
@@ -237,5 +273,36 @@ mod tests {
     #[test]
     fn project_folder_matches_db_core() {
         assert_eq!(project_folder(r"C:\work\app"), "c-work-app-b088708a");
+    }
+
+    #[test]
+    fn try_rewrite_path_reports_whether_the_prefix_matched() {
+        assert_eq!(
+            try_rewrite_path(r"C:\Users\Old\data", r"C:\Users\Old", r"D:\Data"),
+            Some(r"D:\Data\data".to_string())
+        );
+        assert_eq!(
+            try_rewrite_path(r"C:\Users\Older\data", r"C:\Users\Old", r"D:\Data"),
+            None
+        );
+    }
+
+    #[test]
+    fn machine_paths_prefer_the_data_directory() {
+        let paths = MachinePaths {
+            old_data_dir: r"C:\Users\Old\AppData\WingHarness".into(),
+            new_data_dir: r"D:\Data".into(),
+            old_home: r"C:\Users\Old".into(),
+            new_home: r"C:\Users\New".into(),
+        };
+        assert_eq!(
+            paths.rewrite(r"C:\Users\Old\AppData\WingHarness\notes\a.md"),
+            r"D:\Data\notes\a.md"
+        );
+        assert_eq!(
+            paths.rewrite(r"C:\Users\Old\work\app"),
+            r"C:\Users\New\work\app"
+        );
+        assert_eq!(paths.rewrite("https://github.com/a/b"), "https://github.com/a/b");
     }
 }

@@ -84,18 +84,18 @@ carries the first three.
 | **Standard** | Default. User data including private content, but no credentials                |
 | **Full**     | Adds every credential item, after a typed confirmation. Scoop persist stays off |
 
-The catalog has 41 packable items in seven groups, plus 22 external/system
+The catalog has 47 packable items in seven groups, plus 25 external/system
 records that are written to the manifest but never packed.
 
 | Group        | Covers                                                                                                                  |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `core`       | `config.json`, projects list, sidebar, icons, tray, plugins, browser (bookmarks and local apps), preview, system tools, Markdown settings, UI preferences |
-| `content`    | Notes, mail database and settings, moin database/settings/categories, Claude history, Markdown recent and session files |
+| `core`       | `config.json`, projects list, sidebar, icons, tray, plugins, browser (bookmarks and local apps), preview, system tools, Markdown settings, archive preferences, keyboard statistics settings, UI preferences |
+| `content`    | Notes, mail database and settings, moin database/settings/categories, Claude history, Markdown recent and session files, keyboard statistics |
 | `workspace`  | Databases workspace, Git, Subversion and API client stores                                                              |
 | `dev`        | mise configuration, Scoop inventory, Scoop persist, plugin persist, Scoop config                                        |
-| `connection` | Server profiles, SSH host keys, FRP profiles                                                                            |
+| `connection` | Server profiles, SSH host keys, FRP profiles, manual port forwarding rules, AI terminal rules                          |
 | `platform`   | Task manager, Clash, Clash profiles, Codeg                                                                              |
-| `ai`         | CCS providers, MCP Hub, vault file                                                                                      |
+| `ai`         | CCS providers, MCP Hub, AI config sync, vault file                                                                      |
 
 Items are selectable individually within a tier. Required items (the mail and
 moin databases, config, the vault file) cannot be deselected. The plan scans
@@ -108,7 +108,10 @@ The standard archive scrubs credentials before the bytes enter the package:
 
 - `config.json`: proxy URL user info (`user:password@`) is removed.
 - API client files: every `auth` object is replaced with `kind: "none"` and its
-  secret fields cleared.
+  secret fields cleared; environment and request variables have their values
+  emptied; sensitive headers, params and body rows are cleared; JSON body text
+  and response examples have sensitive keys emptied; URL userinfo is stripped
+  and sensitive query values are blanked.
 - moin settings: the aria2 RPC token is cleared; the moin SQLite snapshot has
   its headers table stripped.
 
@@ -129,9 +132,10 @@ modified.
 2. The page collects the selection, the password (at least 12 characters,
    entered twice) and the output path. The full tier additionally requires
    ticking that credentials are included and typing `INCLUDE`.
-3. `backup_create` validates the input, creates `<data dir>/backup/tmp/<uuid>`
-   and emits `backup:quiesce`; the notes page flushes and pauses its
-   reconciliation for one second.
+3. `backup_create` validates the input, creates `<data dir>/backup/tmp/<uuid>`,
+   pauses the keyboard statistics flusher, holds the agent-sync engine lock
+   until the create finishes and emits `backup:quiesce`; the notes page flushes
+   and pauses its reconciliation for one second.
 4. Each item is collected: plain files and directories, SQLite snapshots,
    standard-tier scrubbing, and generated items (the UI settings and the Scoop
    inventory).
@@ -230,13 +234,18 @@ report is written, so the next normal boot starts with valid paths:
 | ---------------- | --------------------------------------------------------------------------------------------------- |
 | `core.config`    | Codeg paths reset; CCS config dirs cleared; proxy user info stripped; loopback proxy becomes system |
 | `core.projects`  | Recent and active project paths rewritten to the new home; missing roots dropped; active falls back |
-| `workspace.db`   | Project database folders recomputed from the new root (`<slug>-<fnv1a32>`)                          |
-| Git stores       | Worktree paths, tabs, shortcuts, clone root and SSH key path rewritten and filtered                 |
+| `workspace.db`   | Project database folders recomputed from the new root (`<slug>-<fnv1a32>`); `data-sources.toml` file paths rewritten and missing TLS files cleared |
+| Git stores       | Worktree paths, tabs, shortcuts, clone root and SSH key path rewritten and filtered; Git AI CLI paths rewritten and missing agents dropped |
+| `core.archive`   | 7-Zip tool path and extract folder rewritten; missing targets cleared                                |
+| `core.browser`   | Local app paths rewritten; working folders kept only when they exist                                |
 | SVN stores       | `svnPath` cleared; recent workspaces and stashes rewritten; missing paths filtered                  |
 | Markdown stores  | Recent files and session tabs filtered to files that exist                                          |
 | mise             | `scan_dirs.json` rewritten and filtered                                                             |
 | moin             | Save and incomplete dirs rewritten; download dir and aria2 path cleared; RPC token cleared          |
-| API client       | Auth cleared outside the full tier                                                                  |
+| API client       | Credentials scrubbed outside the full tier; local `filePaths` rewritten and missing files removed   |
+| `conn.servers`   | Local SFTP pane folder rewritten; missing folders cleared                                            |
+| `conn.frp`       | Runtime paths rewritten; token flags cleared when the vault file is not restored                     |
+| `ai.agentSync`   | Local JSON paths rewritten; missing project roots unbound; git worktree pointers and local URLs rewritten |
 | Credential flags | Server and FRP secrets marked absent when the vault file is not restored; Git accounts unverified   |
 | Task manager     | Background monitoring turned off                                                                    |
 | Clash            | Left unchanged; a note warns about controller port conflicts                                        |
@@ -247,15 +256,16 @@ dropped or reset.
 
 ## External checklist and UI settings
 
-The 22 external/system records are never executed. They appear in the restore
+The 25 external/system records are never executed. They appear in the restore
 report as a checklist with their action (`rebuild`, `reinstall`, `relogin`,
 `skip`) and an English note:
 
 Windows credential-manager and SSH entries, the task manager service and its
 startup entries, Scoop links and installed apps, the system proxy, mise installs,
-the CCS external projection, browser extensions, the Codeg server, the FRP
-runtime, vault unlock, the data-directory pointer, window state, the WebView2
-profile, machine state, Claude sessions, MCP tokens, logs and runtime caches.
+the CCS external projection, browser extensions, login startup entries, the
+Codeg server, the FRP runtime, vault unlock, the data-directory pointer, window
+state, the WebView2 profile, browser profiles, task manager history, machine
+state, Claude sessions, MCP tokens, logs and runtime caches.
 
 The Scoop inventory is rebuilt as commands instead of a copied install tree:
 `scoop bucket add <name> <remote>`, `scoop install [-g] <app>` and
@@ -314,7 +324,9 @@ a create or restore is running.
   projections are not packed; switch providers again after a restore.
 - **Empty directories are not stored**, and reparse points plus known install
   trees are skipped: Scoop apps, cache and shims, the Codeg server and its
-  binaries and browser profiles, mise installs, runtimes, logs and caches.
+  binaries and browser profiles, mise installs, runtimes, logs and caches. The
+  AI config sync scan indexes and reports are not packed; browser profiles,
+  task manager history and autostart registration state are not restored.
 - **No cloud, schedule, incremental or deduplicated backups**, and no merge
   restore. One archive is one full copy.
 - **A project archive restores only to its recorded project root.**

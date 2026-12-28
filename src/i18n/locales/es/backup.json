@@ -90,6 +90,14 @@
       "mdSettings": {
         "title": "Ajustes del editor Markdown",
         "note": "Solo preferencias del editor; los documentos están en tus propias carpetas."
+      },
+      "archive": {
+        "title": "Preferencias de archivo",
+        "note": "Preferencias de la página de archivo. Al restaurar se reescriben la ruta de 7-Zip y la carpeta de extracción; la integración con el Explorador se vuelve a aplicar al iniciar."
+      },
+      "keyboardSettings": {
+        "title": "Ajustes de estadísticas del teclado",
+        "note": "Interruptor de recopilación y preferencias de vista."
       }
     },
     "content": {
@@ -111,7 +119,7 @@
       },
       "moinSettings": {
         "title": "Ajustes de descargas",
-        "note": "El token RPC de aria2 nunca se empaqueta."
+        "note": "El nivel estándar vacía el token RPC de aria2 y la restauración lo vacía en todos los niveles."
       },
       "moinCategories": {
         "title": "Categorías de descargas",
@@ -128,6 +136,10 @@
       "mdSession": {
         "title": "Sesión del editor",
         "note": "Pestañas abiertas y documento activo."
+      },
+      "keyboardStats": {
+        "title": "Estadísticas del teclado",
+        "note": "Contadores diarios de teclado y ratón. No se guardan textos de teclas ni títulos de ventanas."
       }
     },
     "workspace": {
@@ -189,7 +201,15 @@
       },
       "frp": {
         "title": "Perfiles de FRP",
-        "note": "Perfiles de túneles. Los tokens están en la bóveda; las rutas de ejecución se vacían."
+        "note": "Perfiles de túneles. Los tokens están en la bóveda; las rutas de ejecución se reescriben al restaurar."
+      },
+      "forwards": {
+        "title": "Reglas de reenvío de puertos",
+        "note": "Reglas manuales de reenvío de puertos persistentes."
+      },
+      "agentRules": {
+        "title": "Reglas de terminal de IA",
+        "note": "Políticas de comandos, lista blanca y lista negra del terminal de IA."
       }
     },
     "platform": {
@@ -218,6 +238,10 @@
       "mcphub": {
         "title": "Configuración de MCP Hub",
         "note": "Contiene valores de entorno y tokens."
+      },
+      "agentSync": {
+        "title": "Sincronización de configuración de IA",
+        "note": "Repositorio, worktrees de proyectos, registro local y estado de sincronización. Se excluyen los índices de escaneo y los informes; puede contener credenciales MCP en texto plano, por lo que solo se incluye en el nivel completo."
       }
     },
     "vault": {
@@ -322,6 +346,18 @@
       "runtimeCaches": {
         "title": "Entornos de ejecución y cachés",
         "detail": "Cada función los descarga de nuevo cuando los necesita."
+      },
+      "autostart": {
+        "title": "Entradas de inicio de sesión",
+        "detail": "Las entradas de inicio de sesión y la tarea programada de administrador las registra Windows y no se restauran con el paquete. Tras restaurar, ejecute Reparar en Configuración > Inicio."
+      },
+      "argusHistory": {
+        "title": "Historial del administrador de tareas",
+        "detail": "El historial pertenece al equipo anterior y solo conserva los últimos 7 días; no se restaura."
+      },
+      "browserProfile": {
+        "title": "Perfil del navegador",
+        "detail": "Los perfiles WebView del navegador (cookies y sesión iniciada) no se restauran. Las contraseñas de sitios guardadas están en la bóveda."
       }
     },
     "dev": {

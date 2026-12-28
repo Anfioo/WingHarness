@@ -7,31 +7,44 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
-use super::json::{self, Loaded};
-use super::{item_applied, record, RewritePlan};
+use super::json::{self, Loaded, MachinePaths};
+use super::{item_applied, record, record_raw, RewritePlan};
 use crate::models::BackupTier;
 
 /// Build the JSON rewrite plan for every applied item that carries a path.
 pub(crate) fn plan(plan: &mut RewritePlan) {
     let old_home = plan.manifest.source.home.clone();
     let new_home = plan.paths.home.to_string_lossy().into_owned();
+    let machine = MachinePaths {
+        old_data_dir: plan.manifest.source.data_dir.clone(),
+        new_data_dir: plan.paths.data_dir.to_string_lossy().into_owned(),
+        old_home: old_home.clone(),
+        new_home: new_home.clone(),
+    };
     let tier = plan.manifest.tier;
 
     if item_applied(plan, "core.config") {
         rewrite_config(plan, tier);
     }
+    if item_applied(plan, "core.archive") {
+        rewrite_archive(plan, &machine);
+    }
+    if item_applied(plan, "core.browser") {
+        rewrite_browser_apps(plan, &machine);
+    }
     if item_applied(plan, "core.projects") {
         rewrite_projects(plan, &old_home, &new_home);
     }
     if item_applied(plan, "workspace.db") {
-        rewrite_db_folders(plan, &old_home, &new_home);
+        let renamed = rewrite_db_folders(plan, &old_home, &new_home);
+        rewrite_db_sources(plan, &machine, &renamed);
     }
     if item_applied(plan, "workspace.git") {
-        rewrite_git(plan, &old_home, &new_home);
+        rewrite_git(plan, &machine);
     }
     if item_applied(plan, "workspace.svn") {
         rewrite_svn(plan, &old_home, &new_home);
@@ -54,11 +67,20 @@ pub(crate) fn plan(plan: &mut RewritePlan) {
     if item_applied(plan, "content.moinDb") {
         plan_moin_database(plan);
     }
+    if item_applied(plan, "conn.servers") {
+        rewrite_server_prefs(plan, &machine);
+    }
+    if item_applied(plan, "conn.frp") {
+        rewrite_frp_runtimes(plan, &machine);
+    }
     if item_applied(plan, "platform.argus") {
         rewrite_argus(plan);
     }
-    if item_applied(plan, "workspace.api") && tier != BackupTier::Full {
-        scrub_api_workspace(plan);
+    if item_applied(plan, "workspace.api") {
+        rewrite_api_workspace(plan, tier, &machine);
+    }
+    if item_applied(plan, "ai.agentSync") {
+        rewrite_agent_sync(plan, &machine);
     }
 
     if item_applied(plan, "platform.clash") || item_applied(plan, "platform.clashProfiles") {
@@ -73,6 +95,9 @@ pub(crate) fn plan(plan: &mut RewritePlan) {
 
 /// Read a target document, recording a note when it exists but does not parse.
 pub(super) fn load(plan: &mut RewritePlan, path: &Path) -> Option<Value> {
+    if let Some(existing) = plan.writes.iter().rev().find(|write| write.path == path) {
+        return Some(existing.value.clone());
+    }
     match json::load(path) {
         Loaded::Missing => None,
         Loaded::Invalid => {
@@ -193,6 +218,108 @@ fn proxy_host_is_loopback(url: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// archive/settings.json
+// ---------------------------------------------------------------------------
+
+fn rewrite_archive(plan: &mut RewritePlan, machine: &MachinePaths) {
+    let path = plan.paths.data_dir.join("archive").join("settings.json");
+    let Some(mut value) = load(plan, &path) else {
+        return;
+    };
+    let before = value.clone();
+    {
+        let Some(object) = value.as_object_mut() else {
+            plan.notes.push(format!(
+                "skipped {}: the document is not an object",
+                path.display()
+            ));
+            return;
+        };
+        if let Some(Value::String(raw)) = object.get("toolPath") {
+            if !raw.trim().is_empty() {
+                let rewritten = machine.rewrite(raw);
+                let next = if Path::new(&rewritten).is_file() {
+                    Value::String(rewritten)
+                } else {
+                    Value::Null
+                };
+                object.insert("toolPath".into(), next);
+            }
+        }
+        if let Some(Value::String(raw)) = object.get("extractToDirectory") {
+            if !raw.trim().is_empty() {
+                let rewritten = machine.rewrite(raw);
+                let next = if Path::new(&rewritten).is_dir() {
+                    Value::String(rewritten)
+                } else {
+                    Value::Null
+                };
+                object.insert("extractToDirectory".into(), next);
+            }
+        }
+    }
+    commit(
+        plan,
+        &path,
+        before,
+        value,
+        "archive-settings",
+        "rewrote the archive tool path and extract folder",
+    );
+}
+
+// ---------------------------------------------------------------------------
+// browser/apps.json
+// ---------------------------------------------------------------------------
+
+fn rewrite_browser_apps(plan: &mut RewritePlan, machine: &MachinePaths) {
+    let path = plan.paths.data_dir.join("browser").join("apps.json");
+    let Some(mut value) = load(plan, &path) else {
+        return;
+    };
+    let before = value.clone();
+    {
+        let Some(object) = value.as_object_mut() else {
+            plan.notes.push(format!(
+                "skipped {}: the document is not an object",
+                path.display()
+            ));
+            return;
+        };
+        if let Some(Value::Array(apps)) = object.get_mut("apps") {
+            for app in apps.iter_mut() {
+                let Some(app) = app.as_object_mut() else {
+                    continue;
+                };
+                if let Some(Value::String(raw)) = app.get("path") {
+                    let rewritten = machine.rewrite(raw);
+                    app.insert("path".into(), Value::String(rewritten));
+                }
+                if let Some(Value::String(raw)) = app.get("workdir") {
+                    if !raw.trim().is_empty() {
+                        let rewritten = machine.rewrite(raw);
+                        let next = if Path::new(&rewritten).is_dir() {
+                            Value::String(rewritten)
+                        } else {
+                            Value::Null
+                        };
+                        app.insert("workdir".into(), next);
+                    }
+                }
+            }
+        }
+    }
+    commit(
+        plan,
+        &path,
+        before,
+        value,
+        "browser-apps",
+        "rewrote the local browser application paths",
+    );
+}
+
+// ---------------------------------------------------------------------------
 // projects.json
 // ---------------------------------------------------------------------------
 
@@ -270,13 +397,18 @@ fn rewrite_projects(plan: &mut RewritePlan, old_home: &str, new_home: &str) {
 // db/projects/<slug>-<hash>
 // ---------------------------------------------------------------------------
 
-fn rewrite_db_folders(plan: &mut RewritePlan, old_home: &str, new_home: &str) {
+fn rewrite_db_folders(
+    plan: &mut RewritePlan,
+    old_home: &str,
+    new_home: &str,
+) -> std::collections::BTreeMap<String, String> {
+    let mut renamed = std::collections::BTreeMap::new();
     let Some(old_projects) = plan.old_projects.clone() else {
         plan.notes.push(
             "project workspace folders were not recomputed: the archive has no project list"
                 .to_string(),
         );
-        return;
+        return renamed;
     };
 
     let projects_dir = plan.paths.data_dir.join("db").join("projects");
@@ -324,21 +456,145 @@ fn rewrite_db_folders(plan: &mut RewritePlan, old_home: &str, new_home: &str) {
             from: source,
             to: target,
         });
+        renamed.insert(old_folder, new_folder);
     }
+    renamed
+}
+
+// ---------------------------------------------------------------------------
+// db/data-sources.toml
+// ---------------------------------------------------------------------------
+
+fn rewrite_db_sources(
+    plan: &mut RewritePlan,
+    machine: &MachinePaths,
+    renamed: &std::collections::BTreeMap<String, String>,
+) {
+    let db_dir = plan.paths.data_dir.join("db");
+    let global = db_dir.join("data-sources.toml");
+    rewrite_data_sources_toml(plan, &global, &global, machine);
+
+    let projects_dir = db_dir.join("projects");
+    let Ok(entries) = fs::read_dir(&projects_dir) else {
+        return;
+    };
+    let mut folders: Vec<String> = entries
+        .flatten()
+        .filter(|entry| {
+            entry
+                .file_type()
+                .map(|kind| kind.is_dir())
+                .unwrap_or(false)
+        })
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    folders.sort();
+    for folder in folders {
+        let final_folder = renamed.get(&folder).cloned().unwrap_or_else(|| folder.clone());
+        let source = projects_dir.join(&folder).join("data-sources.toml");
+        let target = projects_dir.join(&final_folder).join("data-sources.toml");
+        rewrite_data_sources_toml(plan, &source, &target, machine);
+    }
+}
+
+fn rewrite_data_sources_toml(
+    plan: &mut RewritePlan,
+    source: &Path,
+    target: &Path,
+    machine: &MachinePaths,
+) {
+    let bytes = match fs::read(source) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+        Err(error) => {
+            plan.notes.push(format!(
+                "skipped {}: the file cannot be read ({error})",
+                source.display()
+            ));
+            return;
+        }
+    };
+    let Ok(text) = String::from_utf8(bytes) else {
+        plan.notes.push(format!(
+            "skipped {}: the file is not valid UTF-8",
+            source.display()
+        ));
+        return;
+    };
+    let mut value: toml::Value = match toml::from_str(&text) {
+        Ok(value) => value,
+        Err(error) => {
+            plan.notes.push(format!(
+                "skipped {}: the file is not valid TOML ({error})",
+                source.display()
+            ));
+            return;
+        }
+    };
+    let before = value.clone();
+    if let Some(list) = value
+        .get_mut("data-source")
+        .and_then(toml::Value::as_array_mut)
+    {
+        for table in list.iter_mut().filter_map(toml::Value::as_table_mut) {
+            if let Some(toml::Value::String(raw)) = table.get("file") {
+                if !raw.trim().is_empty() {
+                    let rewritten = machine.rewrite(raw);
+                    table.insert("file".into(), toml::Value::String(rewritten));
+                }
+            }
+            for key in ["sslCaFile", "sslCertFile", "sslKeyFile"] {
+                if let Some(toml::Value::String(raw)) = table.get(key) {
+                    if !raw.trim().is_empty() {
+                        let rewritten = machine.rewrite(raw);
+                        let next = if Path::new(&rewritten).is_file() {
+                            rewritten
+                        } else {
+                            String::new()
+                        };
+                        table.insert(key.into(), toml::Value::String(next));
+                    }
+                }
+            }
+        }
+    }
+    if value == before {
+        return;
+    }
+    let serialized = match toml::to_string_pretty(&value) {
+        Ok(serialized) => serialized,
+        Err(error) => {
+            plan.notes.push(format!(
+                "skipped {}: the document cannot be encoded ({error})",
+                source.display()
+            ));
+            return;
+        }
+    };
+    record_raw(
+        plan,
+        "db-sources",
+        target,
+        "rewrote the database source file paths",
+        serialized.into_bytes(),
+    );
 }
 
 // ---------------------------------------------------------------------------
 // .git-repo
 // ---------------------------------------------------------------------------
 
-fn rewrite_git(plan: &mut RewritePlan, old_home: &str, new_home: &str) {
+fn rewrite_git(plan: &mut RewritePlan, machine: &MachinePaths) {
     let dir = plan.paths.data_dir.join(".git-repo");
+    let old_home = machine.old_home.as_str();
+    let new_home = machine.new_home.as_str();
     rewrite_git_settings(plan, &dir, old_home, new_home);
     rewrite_git_tabs(plan, &dir, old_home, new_home);
     rewrite_git_shortcuts(plan, &dir, old_home, new_home);
     rewrite_git_prefs(plan, &dir, old_home, new_home);
     rewrite_git_identity(plan, &dir, old_home, new_home);
     rewrite_git_drafts(plan, &dir, old_home, new_home);
+    rewrite_git_ai(plan, &dir, machine);
     rewrite_recent_repositories(plan, &dir, old_home, new_home);
 }
 
@@ -614,6 +870,64 @@ fn rewrite_git_drafts(plan: &mut RewritePlan, dir: &Path, old_home: &str, new_ho
         value,
         "git-commit-drafts",
         "rewrote the draft commit messages",
+    );
+}
+
+fn rewrite_git_ai(plan: &mut RewritePlan, dir: &Path, machine: &MachinePaths) {
+    let path = dir.join("git-ai.json");
+    let Some(mut value) = load(plan, &path) else {
+        return;
+    };
+    let before = value.clone();
+    {
+        let state = json::state_mut(&mut value);
+        let Some(object) = state.as_object_mut() else {
+            plan.notes.push(format!(
+                "skipped {}: the state is not an object",
+                path.display()
+            ));
+            return;
+        };
+        if let Some(Value::Object(ai)) = object.get_mut("ai") {
+            if let Some(Value::String(raw)) = ai.get("cliPath") {
+                let rewritten = machine.rewrite(raw);
+                let next = if Path::new(&rewritten).is_file() {
+                    rewritten
+                } else {
+                    String::new()
+                };
+                ai.insert("cliPath".into(), Value::String(next));
+            }
+        }
+        if let Some(Value::Array(agents)) = object.get_mut("cliAgents") {
+            let original = std::mem::take(agents);
+            for mut agent in original {
+                let Some(agent_object) = agent.as_object_mut() else {
+                    continue;
+                };
+                let Some(raw) = agent_object
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+                else {
+                    continue;
+                };
+                let rewritten = machine.rewrite(&raw);
+                if !Path::new(&rewritten).is_file() {
+                    continue;
+                }
+                agent_object.insert("path".into(), Value::String(rewritten));
+                agents.push(agent);
+            }
+        }
+    }
+    commit(
+        plan,
+        &path,
+        before,
+        value,
+        "git-ai",
+        "rewrote the AI CLI paths in the Git AI settings",
     );
 }
 
@@ -1111,33 +1425,114 @@ fn rewrite_argus(plan: &mut RewritePlan) {
 }
 
 // ---------------------------------------------------------------------------
-// .api-client (defensive auth reset)
+// server/servers.json
 // ---------------------------------------------------------------------------
 
-/// The JSON keys an API client's `auth` object may hold a credential in.
-const API_AUTH_SECRET_KEYS: [&str; 5] = [
-    "token",
-    "username",
-    "password",
-    "apiKeyName",
-    "apiKeyValue",
-];
+fn rewrite_server_prefs(plan: &mut RewritePlan, machine: &MachinePaths) {
+    let path = plan.paths.data_dir.join("server").join("servers.json");
+    let Some(mut value) = load(plan, &path) else {
+        return;
+    };
+    let before = value.clone();
+    {
+        let Some(object) = value.as_object_mut() else {
+            plan.notes.push(format!(
+                "skipped {}: the document is not an object",
+                path.display()
+            ));
+            return;
+        };
+        if let Some(Value::Object(prefs)) = object.get_mut("prefs") {
+            if let Some(Value::String(raw)) = prefs.get("localPanePath") {
+                if !raw.trim().is_empty() {
+                    let rewritten = machine.rewrite(raw);
+                    let next = if Path::new(&rewritten).is_dir() {
+                        Value::String(rewritten)
+                    } else {
+                        Value::Null
+                    };
+                    prefs.insert("localPanePath".into(), next);
+                }
+            }
+        }
+    }
+    commit(
+        plan,
+        &path,
+        before,
+        value,
+        "server-prefs",
+        "rewrote the local SFTP pane folder",
+    );
+}
 
-fn scrub_api_workspace(plan: &mut RewritePlan) {
+// ---------------------------------------------------------------------------
+// frp/frp.json
+// ---------------------------------------------------------------------------
+
+fn rewrite_frp_runtimes(plan: &mut RewritePlan, machine: &MachinePaths) {
+    let path = plan.paths.data_dir.join("frp").join("frp.json");
+    let Some(mut value) = load(plan, &path) else {
+        return;
+    };
+    let before = value.clone();
+    {
+        let Some(object) = value.as_object_mut() else {
+            plan.notes.push(format!(
+                "skipped {}: the document is not an object",
+                path.display()
+            ));
+            return;
+        };
+        if let Some(Value::Array(runtimes)) = object.get_mut("runtimes") {
+            for runtime in runtimes.iter_mut() {
+                let Some(runtime) = runtime.as_object_mut() else {
+                    continue;
+                };
+                if let Some(Value::String(raw)) = runtime.get("path") {
+                    if !raw.trim().is_empty() {
+                        let rewritten = machine.rewrite(raw);
+                        runtime.insert("path".into(), Value::String(rewritten));
+                    }
+                }
+            }
+        }
+    }
+    commit(
+        plan,
+        &path,
+        before,
+        value,
+        "frp-runtimes",
+        "rewrote the FRP runtime paths",
+    );
+}
+
+// ---------------------------------------------------------------------------
+// .api-client: credential scrub fallback and local file paths
+// ---------------------------------------------------------------------------
+
+fn rewrite_api_workspace(plan: &mut RewritePlan, tier: BackupTier, machine: &MachinePaths) {
     let root = plan.paths.data_dir.join(".api-client");
     if !root.is_dir() {
         return;
     }
     let mut rewritten = 0usize;
-    scrub_api_directory(plan, &root, &mut rewritten);
+    rewrite_api_directory(plan, &root, tier, machine, &mut rewritten);
     if rewritten > 0 {
         plan.notes.push(format!(
-            "cleared API authentication from {rewritten} workspace files"
+            "updated {rewritten} API workspace files after the restore"
         ));
     }
 }
 
-fn scrub_api_directory(plan: &mut RewritePlan, dir: &Path, rewritten: &mut usize) {
+fn rewrite_api_directory(
+    plan: &mut RewritePlan,
+    dir: &Path,
+    tier: BackupTier,
+    machine: &MachinePaths,
+    rewritten: &mut usize,
+) {
     let Ok(entries) = fs::read_dir(dir) else {
         plan.notes.push(format!(
             "skipped {}: the directory cannot be read",
@@ -1151,7 +1546,7 @@ fn scrub_api_directory(plan: &mut RewritePlan, dir: &Path, rewritten: &mut usize
             continue;
         };
         if file_type.is_dir() {
-            scrub_api_directory(plan, &path, rewritten);
+            rewrite_api_directory(plan, &path, tier, machine, rewritten);
             continue;
         }
         if !file_type.is_file()
@@ -1166,42 +1561,456 @@ fn scrub_api_directory(plan: &mut RewritePlan, dir: &Path, rewritten: &mut usize
             continue;
         };
         let before = value.clone();
-        scrub_api_auth(&mut value);
+        let mut scrubbed = false;
+        if tier != BackupTier::Full {
+            let before_scrub = value.clone();
+            crate::sanitize::scrub_api_value(&mut value);
+            scrubbed = value != before_scrub;
+        }
+        let paths_changed = rewrite_api_file_paths(&mut value, machine);
         if value != before {
             *rewritten += 1;
-            record(
-                plan,
-                "api-client",
-                &path,
-                "cleared the saved API authentication",
-                value,
-            );
+            let detail = match (scrubbed, paths_changed) {
+                (true, true) => "cleared the saved API credentials and rewrote local file paths",
+                (true, false) => "cleared the saved API credentials",
+                (false, true) => "rewrote the local API file paths",
+                (false, false) => "updated the API workspace document",
+            };
+            record(plan, "api-client", &path, detail, value);
         }
     }
 }
 
-fn scrub_api_auth(value: &mut Value) {
+/// Rewrite every `body.filePaths` entry in an API client document; a value
+/// whose rewritten path is not a file is removed.
+fn rewrite_api_file_paths(value: &mut Value, machine: &MachinePaths) -> bool {
+    let mut changed = false;
     match value {
         Value::Object(map) => {
-            if let Some(Value::Object(auth)) = map.get_mut("auth") {
-                if auth.contains_key("kind") {
-                    auth.insert("kind".into(), json!("none"));
-                    for key in API_AUTH_SECRET_KEYS {
-                        if auth.contains_key(key) {
-                            auth.insert(key.into(), json!(""));
+            if let Some(Value::Object(body)) = map.get_mut("body") {
+                if let Some(Value::Object(file_paths)) = body.get_mut("filePaths") {
+                    let original = std::mem::take(file_paths);
+                    for (key, entry) in original {
+                        match entry {
+                            Value::String(raw) => {
+                                let rewritten = machine.rewrite(&raw);
+                                if Path::new(&rewritten).is_file() {
+                                    if rewritten != raw {
+                                        changed = true;
+                                    }
+                                    file_paths.insert(key, Value::String(rewritten));
+                                } else {
+                                    changed = true;
+                                }
+                            }
+                            other => {
+                                file_paths.insert(key, other);
+                            }
                         }
                     }
                 }
             }
             for child in map.values_mut() {
-                scrub_api_auth(child);
+                if rewrite_api_file_paths(child, machine) {
+                    changed = true;
+                }
             }
         }
         Value::Array(items) => {
             for child in items {
-                scrub_api_auth(child);
+                if rewrite_api_file_paths(child, machine) {
+                    changed = true;
+                }
             }
         }
         _ => {}
     }
+    changed
+}
+
+// ---------------------------------------------------------------------------
+// agent-sync/
+// ---------------------------------------------------------------------------
+
+fn rewrite_agent_sync(plan: &mut RewritePlan, machine: &MachinePaths) {
+    let dir = plan.paths.data_dir.join("agent-sync");
+    if !dir.is_dir() {
+        return;
+    }
+    rewrite_agent_sync_global(plan, &dir, machine);
+    rewrite_agent_sync_projects(plan, &dir, machine);
+    rewrite_agent_sync_git(plan, &dir, machine);
+}
+
+fn rewrite_string_field(
+    object: &mut Map<String, Value>,
+    key: &str,
+    machine: &MachinePaths,
+) -> bool {
+    let Some(Value::String(raw)) = object.get(key) else {
+        return false;
+    };
+    if raw.is_empty() {
+        return false;
+    }
+    let rewritten = machine.rewrite(raw);
+    if rewritten == *raw {
+        return false;
+    }
+    object.insert(key.into(), Value::String(rewritten));
+    true
+}
+
+fn rewrite_root_field(
+    object: &mut Map<String, Value>,
+    key: &str,
+    machine: &MachinePaths,
+) -> bool {
+    let Some(Value::String(raw)) = object.get(key) else {
+        return false;
+    };
+    let rewritten = machine.rewrite(raw);
+    let next = if !rewritten.trim().is_empty() && !Path::new(&rewritten).is_dir() {
+        String::new()
+    } else {
+        rewritten
+    };
+    if next == *raw {
+        return false;
+    }
+    object.insert(key.into(), Value::String(next));
+    true
+}
+
+fn rewrite_agent_sync_global(plan: &mut RewritePlan, dir: &Path, machine: &MachinePaths) {
+    let path = dir.join("global.local.json");
+    let Some(mut value) = load(plan, &path) else {
+        return;
+    };
+    let before = value.clone();
+    {
+        let Some(object) = value.as_object_mut() else {
+            plan.notes.push(format!(
+                "skipped {}: the document is not an object",
+                path.display()
+            ));
+            return;
+        };
+        rewrite_string_field(object, "repoPath", machine);
+        rewrite_string_field(object, "remote", machine);
+        if let Some(Value::Array(projects)) = object.get_mut("projects") {
+            for project in projects.iter_mut() {
+                if let Some(project) = project.as_object_mut() {
+                    rewrite_root_field(project, "root", machine);
+                    rewrite_string_field(project, "worktreePath", machine);
+                }
+            }
+        }
+        if let Some(Value::Array(source_map)) = object.get_mut("sourceMap") {
+            for entry in source_map.iter_mut() {
+                let Some(entry) = entry.as_object_mut() else {
+                    continue;
+                };
+                if let Some(Value::Array(sources)) = entry.get_mut("sources") {
+                    for source in sources.iter_mut() {
+                        if let Some(source) = source.as_object_mut() {
+                            rewrite_string_field(source, "root", machine);
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(Value::Array(install_map)) = object.get_mut("installMap") {
+            for entry in install_map.iter_mut() {
+                let Some(entry) = entry.as_object_mut() else {
+                    continue;
+                };
+                if let Some(Value::Array(targets)) = entry.get_mut("targets") {
+                    for target in targets.iter_mut() {
+                        if let Some(target) = target.as_object_mut() {
+                            rewrite_string_field(target, "path", machine);
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(Value::Array(trust)) = object.get_mut("trust") {
+            for entry in trust.iter_mut() {
+                if let Some(entry) = entry.as_object_mut() {
+                    rewrite_string_field(entry, "remote", machine);
+                }
+            }
+        }
+    }
+    commit(
+        plan,
+        &path,
+        before,
+        value,
+        "agent-sync",
+        "rewrote the agent-sync local paths",
+    );
+}
+
+fn rewrite_agent_sync_projects(plan: &mut RewritePlan, dir: &Path, machine: &MachinePaths) {
+    let projects_dir = dir.join("projects");
+    let Ok(entries) = fs::read_dir(&projects_dir) else {
+        return;
+    };
+    let mut files: Vec<PathBuf> = entries
+        .flatten()
+        .filter(|entry| {
+            entry
+                .file_type()
+                .map(|kind| kind.is_file())
+                .unwrap_or(false)
+                && entry
+                    .file_name()
+                    .to_string_lossy()
+                    .ends_with(".local.json")
+        })
+        .map(|entry| entry.path())
+        .collect();
+    files.sort();
+    for path in files {
+        let Some(mut value) = load(plan, &path) else {
+            continue;
+        };
+        let before = value.clone();
+        {
+            let Some(object) = value.as_object_mut() else {
+                plan.notes.push(format!(
+                    "skipped {}: the document is not an object",
+                    path.display()
+                ));
+                continue;
+            };
+            rewrite_root_field(object, "projectRoot", machine);
+            rewrite_string_field(object, "worktreePath", machine);
+            rewrite_string_field(object, "remote", machine);
+            if let Some(Value::Array(source_map)) = object.get_mut("sourceMap") {
+                for entry in source_map.iter_mut() {
+                    let Some(entry) = entry.as_object_mut() else {
+                        continue;
+                    };
+                    if let Some(Value::Array(sources)) = entry.get_mut("sources") {
+                        for source in sources.iter_mut() {
+                            if let Some(source) = source.as_object_mut() {
+                                rewrite_string_field(source, "path", machine);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        commit(
+            plan,
+            &path,
+            before,
+            value,
+            "agent-sync",
+            "rewrote the project agent-sync local paths",
+        );
+    }
+}
+
+fn rewrite_agent_sync_git(plan: &mut RewritePlan, dir: &Path, machine: &MachinePaths) {
+    let repo_git = dir.join("repo").join(".git");
+    let worktrees = repo_git.join("worktrees");
+    if let Ok(entries) = fs::read_dir(&worktrees) {
+        let mut directories: Vec<PathBuf> = entries
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_type()
+                    .map(|kind| kind.is_dir())
+                    .unwrap_or(false)
+            })
+            .map(|entry| entry.path())
+            .collect();
+        directories.sort();
+        for worktree in directories {
+            let gitdir = worktree.join("gitdir");
+            if gitdir.is_file() {
+                rewrite_agent_sync_gitdir(plan, &gitdir, machine);
+            }
+        }
+    }
+
+    if let Ok(entries) = fs::read_dir(dir) {
+        let mut stores: Vec<PathBuf> = entries
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_type()
+                    .map(|kind| kind.is_dir())
+                    .unwrap_or(false)
+                    && entry
+                        .file_name()
+                        .to_string_lossy()
+                        .starts_with("repo-")
+            })
+            .map(|entry| entry.path())
+            .collect();
+        stores.sort();
+        for store in stores {
+            let pointer = store.join(".git");
+            if pointer.is_file() {
+                rewrite_agent_sync_worktree_file(plan, &pointer, machine);
+            }
+        }
+    }
+
+    let config = repo_git.join("config");
+    if config.is_file() {
+        rewrite_agent_sync_git_config(plan, &config, machine);
+    }
+}
+
+fn split_line_ending(text: &str) -> (&str, &str) {
+    let end = text.trim_end_matches(['\r', '\n']).len();
+    (&text[..end], &text[end..])
+}
+
+fn rewrite_agent_sync_gitdir(plan: &mut RewritePlan, path: &Path, machine: &MachinePaths) {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) => {
+            plan.notes.push(format!(
+                "skipped {}: the file cannot be read ({error})",
+                path.display()
+            ));
+            return;
+        }
+    };
+    let (body, ending) = split_line_ending(&text);
+    let line = body.trim();
+    let rewritten = machine.rewrite_slashes(line);
+    if rewritten == line {
+        return;
+    }
+    let new_text = format!("{rewritten}{ending}");
+    record_raw(
+        plan,
+        "agent-sync-git",
+        path,
+        "rewrote the agent-sync worktree pointer",
+        new_text.into_bytes(),
+    );
+}
+
+fn rewrite_agent_sync_worktree_file(
+    plan: &mut RewritePlan,
+    path: &Path,
+    machine: &MachinePaths,
+) {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) => {
+            plan.notes.push(format!(
+                "skipped {}: the file cannot be read ({error})",
+                path.display()
+            ));
+            return;
+        }
+    };
+    let (body, ending) = split_line_ending(&text);
+    let Some(rest) = body.strip_prefix("gitdir:") else {
+        plan.notes.push(format!(
+            "skipped {}: unrecognized git worktree pointer",
+            path.display()
+        ));
+        return;
+    };
+    let whitespace_len = rest.len() - rest.trim_start().len();
+    let whitespace = &rest[..whitespace_len];
+    let raw_path = rest[whitespace_len..].trim_end();
+    let rewritten = machine.rewrite_slashes(raw_path);
+    let new_body = format!("gitdir:{whitespace}{rewritten}");
+    if new_body == body {
+        return;
+    }
+    let new_text = format!("{new_body}{ending}");
+    record_raw(
+        plan,
+        "agent-sync-git",
+        path,
+        "rewrote the agent-sync worktree pointer",
+        new_text.into_bytes(),
+    );
+}
+
+fn rewrite_agent_sync_git_config(plan: &mut RewritePlan, path: &Path, machine: &MachinePaths) {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) => {
+            plan.notes.push(format!(
+                "skipped {}: the file cannot be read ({error})",
+                path.display()
+            ));
+            return;
+        }
+    };
+    let mut output = String::with_capacity(text.len());
+    let mut changed = false;
+    for line in text.split_inclusive('\n') {
+        let (content, ending) = if let Some(stripped) = line.strip_suffix("\r\n") {
+            (stripped, "\r\n")
+        } else if let Some(stripped) = line.strip_suffix('\n') {
+            (stripped, "\n")
+        } else {
+            (line, "")
+        };
+        match rewrite_git_config_line(content, machine) {
+            Some(rewritten) => {
+                output.push_str(&rewritten);
+                output.push_str(ending);
+                changed = true;
+            }
+            None => output.push_str(line),
+        }
+    }
+    if changed {
+        record_raw(
+            plan,
+            "agent-sync-git",
+            path,
+            "rewrote the local repository URLs in the agent-sync git config",
+            output.into_bytes(),
+        );
+    }
+}
+
+fn rewrite_git_config_line(line: &str, machine: &MachinePaths) -> Option<String> {
+    let indented = line.trim_start();
+    let indent_len = line.len() - indented.len();
+    let equals = indented.find('=')?;
+    let key = indented[..equals].trim();
+    if !(key.eq_ignore_ascii_case("url") || key.eq_ignore_ascii_case("pushurl")) {
+        return None;
+    }
+    let after = &indented[equals + 1..];
+    let leading_len = after.len() - after.trim_start().len();
+    let leading = &after[..leading_len];
+    let value_with_trailing = after.trim_start();
+    let value_len = value_with_trailing.trim_end().len();
+    let value = &value_with_trailing[..value_len];
+    let trailing = &value_with_trailing[value_len..];
+    if value.is_empty() {
+        return None;
+    }
+    let (prefix_quote, inner, suffix_quote) =
+        if value.len() >= 2 && value.starts_with('"') && value.ends_with('"') {
+            ("\"", &value[1..value.len() - 1], "\"")
+        } else {
+            ("", value, "")
+        };
+    let rewritten_inner = machine.rewrite_slashes(inner);
+    if rewritten_inner == inner {
+        return None;
+    }
+    let indent = &line[..indent_len];
+    let key_part = &indented[..equals];
+    let new_value = format!("{prefix_quote}{rewritten_inner}{suffix_quote}");
+    Some(format!("{indent}{key_part}={leading}{new_value}{trailing}"))
 }

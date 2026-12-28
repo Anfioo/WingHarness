@@ -90,6 +90,14 @@
       "mdSettings": {
         "title": "Markdown 编辑器设置",
         "note": "只包含编辑器偏好；文档保存在你自己的目录中。"
+      },
+      "archive": {
+        "title": "归档偏好",
+        "note": "归档页偏好。恢复时会改写 7-Zip 工具路径与解压目录；资源管理器集成在启动时重放。"
+      },
+      "keyboardSettings": {
+        "title": "键盘统计设置",
+        "note": "采集开关与视图偏好。"
       }
     },
     "content": {
@@ -111,7 +119,7 @@
       },
       "moinSettings": {
         "title": "下载设置",
-        "note": "aria2 RPC token 永不进包。"
+        "note": "标准档会清空 aria2 RPC token，恢复时会对所有档位清空。"
       },
       "moinCategories": {
         "title": "下载分类",
@@ -128,6 +136,10 @@
       "mdSession": {
         "title": "编辑器会话",
         "note": "打开的标签页与当前文档。"
+      },
+      "keyboardStats": {
+        "title": "键盘统计",
+        "note": "每日键鼠计数，不含按键文本与窗口标题。"
       }
     },
     "workspace": {
@@ -189,7 +201,15 @@
       },
       "frp": {
         "title": "FRP 档案",
-        "note": "隧道档案。token 留在保险库；运行时路径会被清空。"
+        "note": "隧道档案。token 留在保险库；运行时路径在恢复时改写。"
+      },
+      "forwards": {
+        "title": "端口转发规则",
+        "note": "持久化的手动端口转发规则。"
+      },
+      "agentRules": {
+        "title": "AI 终端规则",
+        "note": "AI 终端的命令策略、白名单与黑名单。"
       }
     },
     "platform": {
@@ -218,6 +238,10 @@
       "mcphub": {
         "title": "MCP Hub 配置",
         "note": "含环境变量与 token。"
+      },
+      "agentSync": {
+        "title": "AI 配置同步",
+        "note": "仓库、项目 worktree、本机 ledger 与同步状态。不包含扫描索引与报告；可能含明文 MCP 凭据，故仅完整档包含。"
       }
     },
     "vault": {
@@ -322,6 +346,18 @@
       "runtimeCaches": {
         "title": "运行时与缓存",
         "detail": "各功能需要时会重新下载。"
+      },
+      "autostart": {
+        "title": "登录启动项",
+        "detail": "登录启动项与管理员计划任务由 Windows 注册，不随包恢复。恢复后请在 设置 → 启动 中运行修复。"
+      },
+      "argusHistory": {
+        "title": "任务管理器历史",
+        "detail": "历史属于旧机器且只保留最近 7 天，不恢复。"
+      },
+      "browserProfile": {
+        "title": "浏览器配置档",
+        "detail": "浏览器 WebView 配置档（cookie 与登录态）不恢复；保存的网站密码在保险库中。"
       }
     },
     "dev": {

@@ -90,6 +90,14 @@
       "mdSettings": {
         "title": "Paramètres de l'éditeur Markdown",
         "note": "Préférences de l'éditeur uniquement ; les documents vivent dans vos propres dossiers."
+      },
+      "archive": {
+        "title": "Préférences d'archive",
+        "note": "Préférences de la page Archive. La restauration réécrit le chemin de 7-Zip et le dossier d'extraction ; l'intégration à l'Explorateur est rejouée au démarrage."
+      },
+      "keyboardSettings": {
+        "title": "Paramètres des statistiques clavier",
+        "note": "Activation de la collecte et préférences d'affichage."
       }
     },
     "content": {
@@ -111,7 +119,7 @@
       },
       "moinSettings": {
         "title": "Paramètres de téléchargement",
-        "note": "Le jeton RPC d'aria2 n'est jamais inclus dans l'archive."
+        "note": "Le niveau standard efface le jeton RPC d'aria2, et la restauration l'efface à tous les niveaux."
       },
       "moinCategories": {
         "title": "Catégories de téléchargement",
@@ -128,6 +136,10 @@
       "mdSession": {
         "title": "Session de l'éditeur",
         "note": "Onglets ouverts et document actif."
+      },
+      "keyboardStats": {
+        "title": "Statistiques clavier",
+        "note": "Compteurs quotidiens clavier et souris. Aucun texte de touche ni titre de fenêtre n'est enregistré."
       }
     },
     "workspace": {
@@ -189,7 +201,15 @@
       },
       "frp": {
         "title": "Profils FRP",
-        "note": "Profils de tunnels. Les jetons restent dans le coffre ; les chemins d'exécution sont effacés."
+        "note": "Profils de tunnels. Les jetons restent dans le coffre ; les chemins d'exécution sont réécrits lors de la restauration."
+      },
+      "forwards": {
+        "title": "Règles de transfert de ports",
+        "note": "Règles manuelles de transfert de ports persistantes."
+      },
+      "agentRules": {
+        "title": "Règles du terminal IA",
+        "note": "Politiques de commandes, liste d'autorisation et liste de blocage du terminal IA."
       }
     },
     "platform": {
@@ -218,6 +238,10 @@
       "mcphub": {
         "title": "Configuration MCP Hub",
         "note": "Contient des valeurs d'environnement et des jetons."
+      },
+      "agentSync": {
+        "title": "Synchronisation de configuration IA",
+        "note": "Dépôt, worktrees de projets, registre local et état de synchronisation. Les index de scan et les rapports sont exclus ; peut contenir des identifiants MCP en clair, donc réservé au niveau complet."
       }
     },
     "vault": {
@@ -322,6 +346,18 @@
       "runtimeCaches": {
         "title": "Runtimes et caches",
         "detail": "Retéléchargés par chaque fonctionnalité en cas de besoin."
+      },
+      "autostart": {
+        "title": "Entrées de démarrage",
+        "detail": "Les entrées de démarrage et la tâche planifiée d'administration sont enregistrées par Windows et ne sont pas restaurées avec l'archive. Après la restauration, exécutez Réparer dans Paramètres > Démarrage."
+      },
+      "argusHistory": {
+        "title": "Historique du gestionnaire de tâches",
+        "detail": "L'historique appartient à l'ancienne machine et ne conserve que les 7 derniers jours ; il n'est pas restauré."
+      },
+      "browserProfile": {
+        "title": "Profil du navigateur",
+        "detail": "Les profils WebView du navigateur (cookies et état de connexion) ne sont pas restaurés. Les mots de passe de sites enregistrés résident dans le coffre."
       }
     },
     "dev": {

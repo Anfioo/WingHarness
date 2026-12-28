@@ -82,7 +82,7 @@ async fn setup() -> (TempDir, BackupPaths) {
     );
     write(
         &paths.data_dir.join(".api-client/a.json"),
-        br#"{"auth":{"kind":"bearer","token":"secret-token","username":"u","password":"p"},"url":"/x"}"#,
+        br#"{"auth":{"kind":"bearer","token":"secret-token","username":"u","password":"p"},"url":"http://user:pass@example.test/x?token=qsecret&page=2","headers":[{"key":"Authorization","value":"Bearer h","enabled":true},{"key":"X-Trace","value":"keep","enabled":true}],"environments":[{"id":"e1","variables":[{"key":"TOKEN","value":"env-secret","enabled":true}]}]}"#,
     );
     write(
         &paths.data_dir.join("moin/settings.json"),
@@ -267,6 +267,16 @@ async fn standard_create_sanitizes_credentials_and_keeps_content() {
         serde_json::from_slice(&archive_file(&mut archive, &api_path)).unwrap();
     assert_eq!(api["auth"]["kind"].as_str().unwrap(), "none");
     assert_eq!(api["auth"]["token"].as_str().unwrap(), "");
+    assert_eq!(
+        api["url"].as_str().unwrap(),
+        "http://example.test/x?token=&page=2"
+    );
+    assert_eq!(api["headers"][0]["value"].as_str().unwrap(), "");
+    assert_eq!(api["headers"][1]["value"].as_str().unwrap(), "keep");
+    assert_eq!(
+        api["environments"][0]["variables"][0]["value"].as_str().unwrap(),
+        ""
+    );
 
     let moin_settings_path = single_file_path(item(archive.manifest(), "content.moinSettings"));
     let moin: serde_json::Value =
@@ -346,6 +356,15 @@ async fn full_create_keeps_every_credential() {
     let api: serde_json::Value =
         serde_json::from_slice(&archive_file(&mut archive, &api_path)).unwrap();
     assert_eq!(api["auth"]["token"].as_str().unwrap(), "secret-token");
+    assert_eq!(
+        api["url"].as_str().unwrap(),
+        "http://user:pass@example.test/x?token=qsecret&page=2"
+    );
+    assert_eq!(api["headers"][0]["value"].as_str().unwrap(), "Bearer h");
+    assert_eq!(
+        api["environments"][0]["variables"][0]["value"].as_str().unwrap(),
+        "env-secret"
+    );
 
     let moin_settings_path = single_file_path(item(archive.manifest(), "content.moinSettings"));
     let moin: serde_json::Value =

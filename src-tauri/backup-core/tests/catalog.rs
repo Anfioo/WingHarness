@@ -121,9 +121,9 @@ fn tiers_offer_the_expected_item_counts_and_defaults() {
     };
 
     assert_eq!(light.scope, ArchiveScope::App);
-    assert_eq!(file_items(&light.items).len(), 13);
-    assert_eq!(file_items(&standard.items).len(), 31);
-    assert_eq!(file_items(&full.items).len(), 41);
+    assert_eq!(file_items(&light.items).len(), 15);
+    assert_eq!(file_items(&standard.items).len(), 36);
+    assert_eq!(file_items(&full.items).len(), 47);
     assert_eq!(full_with_inventory.items.len(), full.items.len());
 
     // Skip records are present in every tier and never selectable.
@@ -133,7 +133,7 @@ fn tiers_offer_the_expected_item_counts_and_defaults() {
             .iter()
             .filter(|item| item.scope == backup_core::BackupScope::System)
             .collect();
-        assert_eq!(skip_records.len(), 22);
+        assert_eq!(skip_records.len(), 25);
         for record in skip_records {
             assert!(!record.selectable);
             assert!(!record.default_selected);
@@ -161,7 +161,7 @@ fn tiers_offer_the_expected_item_counts_and_defaults() {
                     && item.sensitivity == Sensitivity::Secret
             })
             .count(),
-        10
+        11
     );
 
     // Light and standard select everything they offer; the full tier follows
@@ -276,7 +276,7 @@ fn collect_applies_whitelists_and_global_exclusions() {
 }
 
 #[test]
-fn git_workspace_only_collects_the_eight_whitelisted_files() {
+fn git_workspace_only_collects_the_whitelisted_files() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().join("data");
     let names = [
@@ -286,6 +286,9 @@ fn git_workspace_only_collects_the_eight_whitelisted_files() {
         "git-repository-prefs.json",
         "git-identity.json",
         "git-commit-drafts.json",
+        "git-ai.json",
+        "git-ui.json",
+        "git-commit-history.json",
         "recent-repositories.json",
         "accounts.json",
     ];
@@ -296,7 +299,7 @@ fn git_workspace_only_collects_the_eight_whitelisted_files() {
 
     let plan = backup_core::catalog::plan(&input(dir.path(), BackupTier::Standard)).unwrap();
     let item = find(&plan.items, "workspace.git");
-    assert_eq!(item.file_count, 8);
+    assert_eq!(item.file_count, 11);
 
     let collected = backup_core::catalog::collect(
         item,
@@ -471,6 +474,103 @@ fn empty_directories_stay_available_with_an_explaining_note() {
     assert_eq!(notes.size, 0);
     assert_eq!(notes.file_count, 0);
     assert!(notes.note.contains("Empty directories are not stored"));
+}
+
+#[test]
+fn new_items_have_the_expected_tiers_defaults_and_filters() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("data");
+    write(&data, "archive/settings.json", b"{}");
+    write(&data, "keyboard-view/settings.json", b"{}");
+    write(&data, "keyboard-view/stats.json", b"{}");
+    write(&data, "server/forwards.json", b"{}");
+    write(&data, "server/agent.json", b"{}");
+    write(&data, "agent-sync/global.local.json", b"{}");
+    write(&data, "agent-sync/scan/index.json", b"{}");
+    write(&data, "agent-sync/reports/last-check.json", b"{}");
+
+    let light = backup_core::catalog::plan(&input(dir.path(), BackupTier::Light)).unwrap();
+    let standard = backup_core::catalog::plan(&input(dir.path(), BackupTier::Standard)).unwrap();
+    let full = backup_core::catalog::plan(&input(dir.path(), BackupTier::Full)).unwrap();
+
+    let light_ids: Vec<&str> = file_items(&light.items).iter().map(|item| item.id.as_str()).collect();
+    assert!(light_ids.contains(&"core.archive"));
+    assert!(light_ids.contains(&"core.keyboardSettings"));
+    assert!(!light_ids.contains(&"content.keyboardStats"));
+    assert!(!light_ids.contains(&"conn.forwards"));
+    assert!(!light_ids.contains(&"conn.agentRules"));
+    assert!(!light_ids.contains(&"ai.agentSync"));
+
+    let standard_ids: Vec<&str> =
+        file_items(&standard.items).iter().map(|item| item.id.as_str()).collect();
+    for id in [
+        "core.archive",
+        "core.keyboardSettings",
+        "content.keyboardStats",
+        "conn.forwards",
+        "conn.agentRules",
+    ] {
+        let item = find(&standard.items, id);
+        assert!(item.selectable, "{id} should be selectable");
+        assert!(item.default_selected, "{id} should default on");
+    }
+    assert!(!standard_ids.contains(&"ai.agentSync"));
+
+    let agent_sync = find(&full.items, "ai.agentSync");
+    assert_eq!(agent_sync.group, "ai");
+    assert_eq!(agent_sync.mode, ItemMode::Directory);
+    assert_eq!(agent_sync.sensitivity, Sensitivity::Secret);
+    assert!(agent_sync.selectable);
+    assert!(agent_sync.default_selected);
+    let filters = agent_sync.filters.as_ref().expect("agent-sync filters");
+    assert!(filters.include.is_empty());
+    assert!(filters.exclude.iter().any(|pattern| pattern == "scan/**"));
+    assert!(filters.exclude.iter().any(|pattern| pattern == "reports/**"));
+    let files = backup_core::catalog::collect(
+        agent_sync,
+        &input(dir.path(), BackupTier::Full),
+        &CancelToken::new(),
+    )
+    .unwrap();
+    let paths = package_paths(&files);
+    assert!(paths.contains(&"agent-sync/global.local.json".to_string()));
+    assert!(!paths.iter().any(|path| path.contains("/scan/")));
+    assert!(!paths.iter().any(|path| path.contains("/reports/")));
+
+    let clash = find(&standard.items, "platform.clash");
+    assert!(clash
+        .filters
+        .as_ref()
+        .unwrap()
+        .include
+        .iter()
+        .any(|pattern| pattern == "prism/**"));
+    let codeg = find(&full.items, "platform.codeg");
+    assert!(codeg
+        .filters
+        .as_ref()
+        .unwrap()
+        .include
+        .iter()
+        .any(|pattern| pattern == "personal-agent-bots/**"));
+    let ccs = find(&full.items, "ai.ccs");
+    assert!(ccs
+        .filters
+        .as_ref()
+        .unwrap()
+        .include
+        .iter()
+        .any(|pattern| pattern == "config-shape-v2"));
+
+    let skip_ids: Vec<&str> = full
+        .items
+        .iter()
+        .filter(|item| item.scope == backup_core::BackupScope::System)
+        .map(|item| item.id.as_str())
+        .collect();
+    for id in ["system.autostart", "system.argusHistory", "system.browserProfile"] {
+        assert!(skip_ids.contains(&id));
+    }
 }
 
 #[cfg(windows)]
