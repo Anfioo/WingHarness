@@ -934,6 +934,10 @@ impl EffectiveProxy {
     }
 
     fn env(&self) -> Vec<(&'static str, String)> {
+        // Scoop's `scoop config proxy` only reaches its own PowerShell
+        // downloads. Git and aria2 that it spawns need the proxy in the
+        // environment, just like `envp` in an interactive shell; in system
+        // mode the address comes from Windows Internet Settings.
         let (http, https, all, no_proxy) = match self.mode {
             EffectiveMode::Custom => {
                 let url = self.url.clone().unwrap_or_default();
@@ -947,12 +951,15 @@ impl EffectiveProxy {
                 String::new(),
                 "*".to_string(),
             ),
-            EffectiveMode::System => (
-                String::new(),
-                String::new(),
-                String::new(),
-                LOOPBACK_BYPASS.to_string(),
-            ),
+            EffectiveMode::System => match self.url.as_deref().and_then(proxy_url) {
+                Some(url) => (url.clone(), url.clone(), url, LOOPBACK_BYPASS.to_string()),
+                None => (
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    LOOPBACK_BYPASS.to_string(),
+                ),
+            },
         };
 
         vec![
@@ -989,6 +996,28 @@ impl EffectiveProxy {
 fn scoop_proxy_address(url: &str) -> String {
     let address = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
     address.trim_end_matches('/').to_string()
+}
+
+/// A proxy URL for environment variables: a bare `host:port` from Windows
+/// Internet Settings needs `http://` for tools that parse it as a URL.
+///
+/// A PAC URL or anything with a path is not a proxy endpoint and is skipped:
+/// in system mode the address field can hold the AutoConfigURL when no
+/// explicit server is configured.
+fn proxy_url(url: &str) -> Option<String> {
+    let url = url.trim();
+    if url.is_empty() {
+        return None;
+    }
+    let (scheme, rest) = match url.split_once("://") {
+        Some((scheme, rest)) => (scheme, rest),
+        None => ("http", url),
+    };
+    let rest = rest.trim_end_matches('/');
+    if rest.is_empty() || rest.contains('/') || rest.contains('=') || rest.contains('?') {
+        return None;
+    }
+    Some(format!("{scheme}://{rest}"))
 }
 
 fn proxy_warnings(proxy: &EffectiveProxy) -> Vec<String> {
@@ -1294,17 +1323,11 @@ fn environment(applied: &AppliedLocation, proxy: &EffectiveProxy) -> Result<Vec<
     let mut values = vec![
         ("SCOOP", applied.scoop.root.display().to_string()),
         ("SCOOP_GLOBAL", applied.global.root.display().to_string()),
-        ("SCOOP_TARGET", applied.scoop.target.display().to_string()),
-        (
-            "SCOOP_GLOBAL_TARGET",
-            applied.global.target.display().to_string(),
-        ),
         (
             "SCOOP_INSTALL_PS1",
             install_script_path().display().to_string(),
         ),
         ("SCOOP_WRAPPER", wrapper.display().to_string()),
-        ("SCOOP_PROXY_LABEL", proxy.label()),
         (
             "SCOOP_PROXY_ADDRESS",
             proxy
@@ -1385,12 +1408,6 @@ fn install_script_text(proxy: &EffectiveProxy, run_as_admin: bool) -> String {
     let mut script = String::new();
     script.push_str("@echo off\r\n");
     script.push_str("chcp 65001 >nul\r\n");
-    script.push_str("echo [scoop] proxy: %SCOOP_PROXY_LABEL%\r\n");
-    script.push_str("echo [scoop] SCOOP link        : %SCOOP%\r\n");
-    script.push_str("echo [scoop] SCOOP real        : %SCOOP_TARGET%\r\n");
-    script.push_str("echo [scoop] SCOOP_GLOBAL link : %SCOOP_GLOBAL%\r\n");
-    script.push_str("echo [scoop] SCOOP_GLOBAL real : %SCOOP_GLOBAL_TARGET%\r\n");
-    script.push_str("echo [scoop] installer: %SCOOP_INSTALL_PS1%\r\n");
     script.push_str(
         "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%SCOOP_INSTALL_PS1%\" \
          -ScoopDir \"%SCOOP%\" -ScoopGlobalDir \"%SCOOP_GLOBAL%\"",
@@ -1408,11 +1425,9 @@ fn install_script_text(proxy: &EffectiveProxy, run_as_admin: bool) -> String {
     }
     script.push_str("\r\n");
     script.push_str("set \"SCOOP_EXIT=%ERRORLEVEL%\"\r\n");
-    script.push_str("echo [scoop] installer exited with code %SCOOP_EXIT%\r\n");
     // `goto` rather than an `if (...)` block: a `)` inside an expanded proxy
     // address would close the block early.
     script.push_str("if not \"%SCOOP_EXIT%\"==\"0\" goto scoop_done\r\n");
-    script.push_str("echo [scoop] configuring the Scoop proxy for future installs\r\n");
     let config = proxy_config_args(proxy);
     scoop_call(&mut script, &config);
     script.push_str(":scoop_done\r\n");
@@ -1424,74 +1439,53 @@ fn run_script_text(kind: &str, proxy: &EffectiveProxy, update_globals: bool) -> 
     let mut script = String::new();
     script.push_str("@echo off\r\n");
     script.push_str("chcp 65001 >nul\r\n");
-    script.push_str("echo [scoop] proxy: %SCOOP_PROXY_LABEL%\r\n");
-    script.push_str("echo [scoop] SCOOP link        : %SCOOP%\r\n");
-    script.push_str("echo [scoop] SCOOP real        : %SCOOP_TARGET%\r\n");
-    script.push_str("echo [scoop] SCOOP_GLOBAL link : %SCOOP_GLOBAL%\r\n");
-    script.push_str("echo [scoop] SCOOP_GLOBAL real : %SCOOP_GLOBAL_TARGET%\r\n");
 
     let config = proxy_config_args(proxy);
 
     if kind == "config" {
-        script.push_str("echo [scoop] applying the proxy to Scoop\r\n");
         scoop_call(&mut script, &config);
     } else if kind == "update" {
         // No app argument: Scoop updates itself and every cloned bucket.
-        script.push_str("echo [scoop] command: scoop update\r\n");
         scoop_call(&mut script, &config);
         scoop_call(&mut script, "update");
     } else if kind == "apps-update" {
         // `*` is every app in one root, and Scoop skips the held ones itself,
         // which is the whole point of holding: a pinned version stays put.
-        script.push_str("echo [scoop] command: scoop update *\r\n");
         scoop_call(&mut script, &config);
         scoop_call(&mut script, "update *");
         if update_globals {
             script.push_str("set \"SCOOP_EXIT=%ERRORLEVEL%\"\r\n");
             script.push_str("if not \"%SCOOP_EXIT%\"==\"0\" goto scoop_run_done\r\n");
-            script.push_str("echo [scoop] command: scoop update -g *\r\n");
             scoop_call(&mut script, "update -g *");
         }
     } else if kind == "cleanup" {
         // `cleanup *` deletes every version folder a newer install replaced; the
         // `current` one is what Scoop keeps.
-        script.push_str("echo [scoop] command: scoop cleanup *\r\n");
         scoop_call(&mut script, &config);
         scoop_call(&mut script, "cleanup *");
         if update_globals {
             script.push_str("set \"SCOOP_EXIT=%ERRORLEVEL%\"\r\n");
             script.push_str("if not \"%SCOOP_EXIT%\"==\"0\" goto scoop_run_done\r\n");
-            script.push_str("echo [scoop] command: scoop cleanup -g *\r\n");
             scoop_call(&mut script, "cleanup -g *");
         }
     } else if kind == "app-update" {
-        script.push_str(
-            "echo [scoop] command: scoop update %SCOOP_GLOBAL_FLAG% %SCOOP_APP_ARGS%\r\n",
-        );
         scoop_call(&mut script, &config);
         scoop_call(&mut script, "update %SCOOP_GLOBAL_FLAG% %SCOOP_APP_ARGS%");
     } else if kind == "uninstall" {
         // Scoop keeps the app's `persist` folder unless it is given `-p`, which
         // is what a reinstall needs to find the user's settings again.
-        script.push_str(
-            "echo [scoop] command: scoop uninstall %SCOOP_GLOBAL_FLAG% %SCOOP_PURGE_FLAG% %SCOOP_APP_ARGS%\r\n",
-        );
         scoop_call(
             &mut script,
             "uninstall %SCOOP_GLOBAL_FLAG% %SCOOP_PURGE_FLAG% %SCOOP_APP_ARGS%",
         );
     } else {
         let subcommand = if kind == "search" { "search" } else { "install" };
-        script.push_str(&format!(
-            "echo [scoop] command: scoop {subcommand} %SCOOP_APP_ARGS%\r\n"
-        ));
         scoop_call(&mut script, &config);
         scoop_call(&mut script, &format!("{subcommand} %SCOOP_APP_ARGS%"));
     }
 
     script.push_str(":scoop_run_done\r\n");
     script.push_str("set \"SCOOP_EXIT=%ERRORLEVEL%\"\r\n");
-    script.push_str("echo [scoop] scoop exited with code %SCOOP_EXIT%\r\n");
     script.push_str("exit /b %SCOOP_EXIT%\r\n");
     script
 }
@@ -3240,6 +3234,71 @@ mod tests {
             .expect("the removal line is missing");
         // Anything after the redirect would become its target.
         assert!(line.ends_with(">nul 2>&1"), "{line}");
+    }
+
+    #[test]
+    fn the_system_proxy_is_exported_to_the_child_process() {
+        let system = EffectiveProxy {
+            mode: EffectiveMode::System,
+            url: Some("127.0.0.1:7890".to_string()),
+            source: "settings",
+        };
+        let env = system.env();
+        assert_eq!(
+            env.iter()
+                .find(|(name, _)| *name == "HTTP_PROXY")
+                .map(|(_, value)| value.as_str()),
+            Some("http://127.0.0.1:7890")
+        );
+        assert_eq!(
+            env.iter()
+                .find(|(name, _)| *name == "https_proxy")
+                .map(|(_, value)| value.as_str()),
+            Some("http://127.0.0.1:7890")
+        );
+
+        let none = EffectiveProxy {
+            mode: EffectiveMode::None,
+            url: None,
+            source: "page",
+        };
+        assert_eq!(
+            none.env()
+                .iter()
+                .find(|(name, _)| *name == "HTTP_PROXY")
+                .map(|(_, value)| value.as_str()),
+            Some("")
+        );
+    }
+
+    #[test]
+    fn a_pac_url_is_not_exported_as_a_proxy_address() {
+        let system = EffectiveProxy {
+            mode: EffectiveMode::System,
+            url: Some("http://wpad.example/proxy.pac".to_string()),
+            source: "settings",
+        };
+        assert_eq!(
+            system
+                .env()
+                .into_iter()
+                .find(|(name, _)| *name == "HTTP_PROXY")
+                .map(|(_, value)| value),
+            Some(String::new())
+        );
+    }
+
+    #[test]
+    fn the_run_script_has_no_header_echo() {
+        let system = EffectiveProxy {
+            mode: EffectiveMode::System,
+            url: Some("127.0.0.1:7890".to_string()),
+            source: "settings",
+        };
+        let script = run_script_text("update", &system, false);
+        assert!(!script.contains("echo [scoop]"));
+        assert!(script.contains("%SCOOP_WRAPPER%\" update\r\n"));
+        assert!(script.contains("set \"SCOOP_EXIT=%ERRORLEVEL%\""));
     }
 
     #[test]

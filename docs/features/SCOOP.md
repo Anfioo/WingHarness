@@ -85,7 +85,9 @@ Three things carry it to Scoop, because no single mechanism covers both the
 installer and later `scoop install` runs:
 
 1. **Environment** — `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and their
-   lowercase forms are set for the child process. This is what `git` uses.
+   lowercase forms are set for the child process. This is what `git` and aria2
+   use; in system mode the address is read from Windows Internet Settings and
+   exported as `http://host:port`, the same as `envp` in an interactive shell.
 2. **Installer flags** — `install.ps1` gets `-Proxy "<url>"`, `-NoProxy`, or no
    flag at all (the system proxy answers).
 3. **Scoop's own config** — Scoop's `setup_proxy` reads its `proxy` setting and
@@ -141,10 +143,10 @@ is also a line in the run log (`Installer runs as: …`), so the terminal shows 
 | `scoop-run.ps1` | The wrapper every Scoop call goes through |
 
 The batch files are ASCII-only. Paths and proxy values travel through the
-child's environment (`%SCOOP%`, `%SCOOP_TARGET%`, `%HTTP_PROXY%`,
-`%SCOOP_PROXY_ADDRESS%`, `%SCOOP_WRAPPER%`) rather than being pasted into the
-file, which keeps a non-ASCII user name or folder out of `cmd.exe`'s encoding
-problems. `chcp 65001` is set for readable output.
+child's environment (`%SCOOP%`, `%SCOOP_GLOBAL%`, `%SCOOP_INSTALL_PS1%`,
+`%HTTP_PROXY%`, `%SCOOP_PROXY_ADDRESS%`, `%SCOOP_WRAPPER%`) rather than being
+pasted into the file, which keeps a non-ASCII user name or folder out of
+`cmd.exe`'s encoding problems. `chcp 65001` is set for readable output.
 
 Scoop itself is PowerShell, so a call is never pure `cmd`: what the scripts pin
 is the *host*. They call `powershell.exe -File "%SCOOP_WRAPPER%" …` rather than
@@ -162,10 +164,10 @@ exits. That is what keeps a table such as `scoop bucket list` visible: a bare
 
 Each script
 
-- echoes the proxy and both links with their real folders before doing anything;
-- runs the work;
-- stores `%ERRORLEVEL%`, prints it, and returns it, so the PTY's exit event
-  carries the real status to the page.
+- runs the work directly, without a header block or a wrapper echo of the
+  command: the terminal shows the same output an interactive shell would;
+- stores `%ERRORLEVEL%` and returns it, so the PTY's exit event carries the
+  real status to the page.
 
 The page streams the script through the existing pseudo-console
 (`local_shell_start` with `command` / `cwd` / `env`), so the terminal UI is the

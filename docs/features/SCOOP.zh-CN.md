@@ -72,7 +72,8 @@ Scoop 有两个根目录，各自由一个固定链接指代：
 `scoop install`：
 
 1. **环境变量** —— 给子进程设置 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY` 及其小写
-   形式。`git` 读的是它们。
+   形式。`git` 和 aria2 读的是它们；system 模式下从 Windows Internet Settings
+   读取地址并导出为 `http://host:port`，与交互终端里执行 `envp` 一致。
 2. **安装脚本参数** —— `install.ps1` 拿到 `-Proxy "<url>"`、`-NoProxy`，或两者都
    不传（由系统代理回答）。
 3. **Scoop 自身配置** —— Scoop 的 `setup_proxy` 读取它自己的 `proxy` 设置并写入
@@ -120,8 +121,8 @@ PowerShell 调用加上 `-RunAsAdmin`，别的不变：Scoop 仍然装进上面�
 | `scoop-run.ps1` | 每一次 Scoop 调用都经过的包装脚本 |
 
 批处理文件里只有 ASCII。路径与代理值通过子进程环境
-（`%SCOOP%`、`%SCOOP_TARGET%`、`%HTTP_PROXY%`、`%SCOOP_PROXY_ADDRESS%`、
-`%SCOOP_WRAPPER%`）传递，而不是拼进文件，从而避免非 ASCII 用户名或目录在
+（`%SCOOP%`、`%SCOOP_GLOBAL%`、`%SCOOP_INSTALL_PS1%`、`%HTTP_PROXY%`、
+`%SCOOP_PROXY_ADDRESS%`、`%SCOOP_WRAPPER%`）传递，而不是拼进文件，从而避免非 ASCII 用户名或目录在
 `cmd.exe` 里的编码问题。为让输出可读，脚本开头会 `chcp 65001`。
 
 Scoop 本身是 PowerShell，所以调用不可能纯 `cmd`；脚本固定的是**宿主**。它们调用
@@ -137,9 +138,9 @@ PowerShell 上；而且它会吞掉退出码 —— Scoop 的 `exec` 是 `& $pat
 
 每个脚本都会
 
-- 先回显代理，以及两个链接与各自的真实目录；
-- 执行工作；
-- 保存 `%ERRORLEVEL%`、打印并返回它，让 PTY 的退出事件把真实状态带回页面。
+- 直接执行工作，不输出代理/目录头信息，也不重复回显命令：终端里看到的与交互
+  shell 里直接运行一样；
+- 保存 `%ERRORLEVEL%` 并返回它，让 PTY 的退出事件把真实状态带回页面。
 
 页面复用现有的伪终端把脚本流式显示出来（`local_shell_start` 新增
 `command` / `cwd` / `env`），因此终端界面与终端页是同一套 xterm。任何时刻只允许
