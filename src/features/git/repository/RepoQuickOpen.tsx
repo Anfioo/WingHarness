@@ -3,7 +3,7 @@ import { Command } from "cmdk";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { pathsExist, type RecentRepository } from "@/commands";
-import { ProjectIconMark } from "@/components/git/project-icon";
+import { ProjectIconMenu } from "@/components/git/project-icon-menu";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { useUi } from "@/features/git/ui-store";
 import { useProjectIcons } from "@/hooks/use-project-icons";
@@ -121,7 +121,8 @@ export function RepoQuickOpen() {
                   <AlertTriangle className="size-4 text-red-600 dark:text-red-400" />
                 </span>
               ) : (
-                <ProjectIconMark
+                <ProjectIconMenu
+                  path={repo.path}
                   name={repo.name}
                   icon={icons.get(repo.path)}
                   className="size-8"

@@ -49,7 +49,7 @@ export function projectMonogram(name: string): string {
   return lead + (first[1] ?? "");
 }
 
-interface ProjectIconMarkProps {
+export interface ProjectIconMarkProps {
   name: string;
   icon?: ProjectIcon | null;
   /** Folder is gone: show the muted placeholder instead of a monogram. */

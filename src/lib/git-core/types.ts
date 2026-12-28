@@ -50,11 +50,17 @@ export interface RepositoryScan {
   truncated: boolean;
 }
 
-/** An automatically detected project icon (see `git-core/src/icon.rs`). */
+/**
+ * An automatically detected project icon (see `git-core/src/icon.rs`).
+ * `source` names how it was found: `"file"` for a conventional image file in
+ * the worktree, `"declared"` for an icon href declared by an entry HTML/JSX
+ * file, `"favicon"` for the website named by `package.json`'s homepage, and
+ * `"github"` for the GitHub owner's avatar.
+ */
 export interface ProjectIcon {
   type: "image";
   src: string;
-  source: "file" | "favicon" | "github";
+  source: "file" | "declared" | "favicon" | "github";
   label: string;
 }
 

@@ -1293,6 +1293,7 @@ export type {
 } from "./services/moin/types";
 export {
   scoopAddBucket,
+  scoopAppFavicon,
   scoopApplyLocation,
   scoopBucketInfo,
   scoopCacheClear,

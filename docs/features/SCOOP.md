@@ -141,6 +141,7 @@ is also a line in the run log (`Installer runs as: …`), so the terminal shows 
 | `install.cmd` | Creates nothing itself; runs the installer and then sets the proxy |
 | `run.cmd` | One `scoop install` / `scoop search` / `scoop update` / `scoop update *` / `scoop uninstall`, or the proxy sync |
 | `scoop-run.ps1` | The wrapper every Scoop call goes through |
+| `icon-cache/` | Derived homepage favicons, one JSON file per origin (see [App icons](#app-icons)) |
 
 The batch files are ASCII-only. Paths and proxy values travel through the
 child's environment (`%SCOOP%`, `%SCOOP_GLOBAL%`, `%SCOOP_INSTALL_PS1%`,
@@ -187,7 +188,8 @@ rather than as one block.
 No `scoop list` process is needed for the overview:
 
 - **apps** — `apps/*/current/scoop-manifest.json` (version, description,
-  homepage) plus `scoop-install.json` (bucket), read from both `scoop` and
+  homepage and the icon path the manifest names) plus `scoop-install.json`
+  (bucket), read from both `scoop` and
   `scoopg`; apps from the global folder carry a global badge. `current` is a
   junction, which is followed transparently. Those are the names a current Scoop
   writes; an install made by an older one still carries `manifest.json` and
@@ -208,6 +210,41 @@ The install input accepts `7zip`, `scoop install 7zip`, `scoop install
 extras/vscode git`, and the same forms for search. Tokens are restricted to
 `A-Z a-z 0-9 . - _ + / @`, because the result is expanded by `cmd.exe` and a
 shell metacharacter would be an injection.
+
+## App icons
+
+Every installed app row starts with a 28 px icon. The sources are tried in
+order, and the first one that yields an image wins:
+
+1. **The app's own icon** — `ScoopAppView.iconPath` names a file under
+   `current` that the manifest points at: a `shortcuts` entry's fourth (icon)
+   or second (target) item, or a top-level `icon`. Paths must be relative to
+   `current` (a leading `$dir\` is stripped) and may not use `..`, or be an
+   absolute path or a URL. `bin` executables are not consulted: a command line
+   tool would only show a generic console icon. The frontend asks the shell for
+   the file's icon through `sp_file_icon` (`systemFileIcon`).
+2. **The homepage favicon** — when there is no local icon and the manifest has
+   a `homepage`, `scoop_app_favicon(homepage)` downloads it and returns a data
+   URL.
+3. **A monogram** — the same `ProjectIconMark` tile the Git and project pages
+   use for an icon-less project.
+
+The favicon cache lives at `<data dir>/scoop-page/icon-cache/`: one
+`<sha256(origin)>.json` per homepage origin, written atomically. A successful
+result is kept for seven days; a failure is cached as a negative entry for
+twenty-four hours so a missing icon or an offline machine does not make every
+overview refresh wait on the network. It is a derived cache only: `apps.json`
+is untouched, there is no per-app choice or hide control, and the directory is
+not part of a backup.
+
+The command only accepts public `http`/`https` addresses: `localhost`,
+`*.local` and loopback/private/link-local IPs are refused, and resolved
+addresses are checked the same way. Each request has a five-second timeout, at
+most three redirects and a 256 KiB body limit. It tries
+`<origin>/favicon.ico` first, then reads the homepage HTML for
+`<link rel="icon">` / `rel="shortcut icon"`. The response is identified by its
+magic bytes (PNG, ICO, JPEG, GIF, WebP; an SVG must start with `<svg` and carry
+no `<script>`) and returned as `data:<mime>;base64,…`.
 
 ## The details sheet
 
@@ -452,6 +489,7 @@ window — the two buttons it needs are one call each.
 | `scoop_shim_add` | `request` | writes `<name>.shim` plus a copy of `shim.exe`; returns the refreshed list |
 | `scoop_shim_toggle` | `name` | renames the launcher to hide or show the shim; returns the refreshed list |
 | `scoop_shim_remove` | `name` | deletes every file of that shim; returns the refreshed list |
+| `scoop_app_favicon` | `homepage` | the homepage favicon as a data URL, cached under `<data dir>/scoop-page/icon-cache`; `null` when unavailable |
 
 `local_shell_start` gained optional `command`, `cwd` and `env`; with them it runs
 a line and exits instead of opening an interactive shell.

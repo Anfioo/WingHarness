@@ -8,6 +8,7 @@ import {
   Copy,
   FolderOpen,
   FolderTree,
+  Image,
   Keyboard,
   Pencil,
   Plus,
@@ -15,7 +16,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ProjectIconMark } from "@/components/git/project-icon";
+import { openProjectIconDialog } from "@/components/git/project-icon-dialog";
+import { ProjectIconMenu } from "@/components/git/project-icon-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,7 +64,8 @@ type PendingFocus =
 function RepoTabIcon({ path, name }: { path: string; name: string }) {
   const icons = useProjectIcons([path]);
   return (
-    <ProjectIconMark
+    <ProjectIconMenu
+      path={path}
       name={name}
       icon={icons.get(path)}
       className="size-4"
@@ -554,6 +557,11 @@ export function RepoTabs() {
               }}
             >
               <Copy /> {t("gitRepo.extras.tabs.copyPath")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => openProjectIconDialog(tabMenu.path, label(tabMenu.path))}
+            >
+              <Image /> {t("projectIcon.menu.view")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => close(tabMenu.path)}>

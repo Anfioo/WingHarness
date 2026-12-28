@@ -26,6 +26,7 @@ pub mod extension_browsers;
 pub mod extension_runtime;
 pub mod runtime;
 pub mod scoop;
+pub mod scoop_icons;
 pub mod sidebar;
 pub mod theme;
 pub mod tray;

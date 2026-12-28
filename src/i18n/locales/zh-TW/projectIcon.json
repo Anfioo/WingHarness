@@ -1,0 +1,43 @@
+{
+  "menu": {
+    "view": "查看專案圖示…",
+    "copyUrl": "複製圖示網址"
+  },
+  "toast": {
+    "urlCopied": "已複製圖示網址",
+    "copyFailed": "無法複製圖示網址"
+  },
+  "dialog": {
+    "title": "專案圖示",
+    "description": "此專案偵測到的圖示、來源與快取狀態。",
+    "close": "關閉"
+  },
+  "fields": {
+    "source": "來源",
+    "url": "URL",
+    "cache": "快取"
+  },
+  "source": {
+    "file": "一般圖示檔案",
+    "declared": "頁面宣告",
+    "favicon": "首頁 favicon",
+    "github": "GitHub 頭像",
+    "monogram": "使用首字母",
+    "unknown": "未知來源"
+  },
+  "cache": {
+    "cached": "已快取 · {{time}}",
+    "fresh": "已快取（本次偵測）",
+    "none": "未快取",
+    "detecting": "正在偵測…",
+    "hidden": "已隱藏，使用首字母"
+  },
+  "actions": {
+    "copyUrl": "複製 URL",
+    "copied": "已複製",
+    "refresh": "重新偵測",
+    "refreshing": "正在偵測…",
+    "useMonogram": "使用首字母",
+    "showIcon": "顯示專案圖示"
+  }
+}

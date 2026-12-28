@@ -1,0 +1,43 @@
+{
+  "menu": {
+    "view": "View Project Icon…",
+    "copyUrl": "Copy Icon URL"
+  },
+  "toast": {
+    "urlCopied": "Icon URL copied",
+    "copyFailed": "Could not copy the icon URL"
+  },
+  "dialog": {
+    "title": "Project Icon",
+    "description": "Icon detected for this project, its source and cache state.",
+    "close": "Close"
+  },
+  "fields": {
+    "source": "Source",
+    "url": "URL",
+    "cache": "Cache"
+  },
+  "source": {
+    "file": "Conventional icon file",
+    "declared": "Declared in page",
+    "favicon": "Website favicon",
+    "github": "GitHub avatar",
+    "monogram": "Using initials",
+    "unknown": "Unknown source"
+  },
+  "cache": {
+    "cached": "Cached · {{time}}",
+    "fresh": "Cached (detected this session)",
+    "none": "Not cached",
+    "detecting": "Detecting…",
+    "hidden": "Hidden, using initials"
+  },
+  "actions": {
+    "copyUrl": "Copy URL",
+    "copied": "Copied",
+    "refresh": "Re-probe",
+    "refreshing": "Probing…",
+    "useMonogram": "Use initials",
+    "showIcon": "Show project icon"
+  }
+}

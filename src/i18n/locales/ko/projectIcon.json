@@ -1,0 +1,43 @@
+{
+  "menu": {
+    "view": "프로젝트 아이콘 보기…",
+    "copyUrl": "아이콘 URL 복사"
+  },
+  "toast": {
+    "urlCopied": "아이콘 URL을 복사했습니다",
+    "copyFailed": "아이콘 URL을 복사하지 못했습니다"
+  },
+  "dialog": {
+    "title": "프로젝트 아이콘",
+    "description": "이 프로젝트에서 감지된 아이콘, 출처 및 캐시 상태입니다.",
+    "close": "닫기"
+  },
+  "fields": {
+    "source": "출처",
+    "url": "URL",
+    "cache": "캐시"
+  },
+  "source": {
+    "file": "기본 아이콘 파일",
+    "declared": "페이지에 선언됨",
+    "favicon": "웹사이트 favicon",
+    "github": "GitHub 아바타",
+    "monogram": "이니셜 사용",
+    "unknown": "알 수 없는 출처"
+  },
+  "cache": {
+    "cached": "캐시됨 · {{time}}",
+    "fresh": "캐시됨(이번 감지)",
+    "none": "캐시되지 않음",
+    "detecting": "감지 중…",
+    "hidden": "숨김, 이니셜 표시 중"
+  },
+  "actions": {
+    "copyUrl": "URL 복사",
+    "copied": "복사됨",
+    "refresh": "다시 감지",
+    "refreshing": "감지 중…",
+    "useMonogram": "이니셜 사용",
+    "showIcon": "프로젝트 아이콘 표시"
+  }
+}

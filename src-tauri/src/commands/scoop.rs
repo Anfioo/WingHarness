@@ -144,6 +144,10 @@ pub struct ScoopAppView {
     /// A WingHarness plugin: the app name carries the plugin prefix, see
     /// [`crate::plugins::manifest::PLUGIN_PREFIX`].
     pub plugin: bool,
+    /// The app's own icon file, when its manifest names one that exists under
+    /// `current`. `bin` executables are deliberately not considered: a command
+    /// line tool has no meaningful executable icon.
+    pub icon_path: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -474,6 +478,81 @@ fn flag_field(value: &Option<serde_json::Value>, key: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// The paths a manifest names as an app icon, in the order they are checked.
+///
+/// Scoop shortcuts are `[displayName, target, args?, icon?]` entries relative
+/// to the app's `current` folder. The icon wins over the target; a manifest-level
+/// `icon` string is the last candidate. `bin` is not consulted on purpose.
+fn manifest_icon_candidates(manifest: &serde_json::Value) -> Vec<String> {
+    let mut candidates = Vec::new();
+    if let Some(shortcuts) = manifest.get("shortcuts").and_then(|value| value.as_array()) {
+        for shortcut in shortcuts {
+            let Some(entries) = shortcut.as_array() else {
+                continue;
+            };
+            if let Some(icon) = entries.get(3).and_then(|value| value.as_str()) {
+                candidates.push(icon.to_string());
+            }
+            if let Some(target) = entries.get(1).and_then(|value| value.as_str()) {
+                candidates.push(target.to_string());
+            }
+        }
+    }
+    if let Some(icon) = manifest.get("icon").and_then(|value| value.as_str()) {
+        candidates.push(icon.to_string());
+    }
+    candidates
+}
+
+/// Resolves `raw` as a file strictly below `current`.
+///
+/// A manifest comes from a third-party bucket and is not an arbitrary path
+/// reader, so absolute paths, `..` and URLs are refused. `$dir` is the one
+/// variable Scoop manifests use for the app folder. The result must exist and
+/// be a file.
+fn resolve_relative_file(current: &Path, raw: &str) -> Option<PathBuf> {
+    let mut raw = raw.trim();
+    if raw.is_empty() || raw.contains("://") {
+        return None;
+    }
+    for prefix in ["$dir\\", "$dir/"] {
+        if let Some(rest) = raw.strip_prefix(prefix) {
+            raw = rest;
+            break;
+        }
+    }
+    let candidate = Path::new(raw);
+    if candidate.is_absolute() {
+        return None;
+    }
+    let mut relative = PathBuf::new();
+    for component in candidate.components() {
+        match component {
+            std::path::Component::Normal(part) => relative.push(part),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => return None,
+        }
+    }
+    if relative.as_os_str().is_empty() {
+        return None;
+    }
+    let resolved = current.join(&relative);
+    if !resolved.starts_with(current) {
+        return None;
+    }
+    resolved.is_file().then_some(resolved)
+}
+
+/// The icon file an installed manifest points at, resolved under `current`.
+fn resolve_icon_path(current: &Path, manifest: &serde_json::Value) -> Option<String> {
+    manifest_icon_candidates(manifest)
+        .iter()
+        .find_map(|raw| resolve_relative_file(current, raw))
+        .map(|path| path.display().to_string())
+}
+
 fn read_apps(target: &Path, global: bool) -> Vec<ScoopAppView> {
     let Ok(entries) = fs::read_dir(target.join("apps")) else {
         return Vec::new();
@@ -487,6 +566,9 @@ fn read_apps(target: &Path, global: bool) -> Vec<ScoopAppView> {
             let manifest = read_app_json(&current, APP_MANIFEST_FILE, LEGACY_MANIFEST_FILE);
             let install = read_app_json(&current, APP_INSTALL_FILE, LEGACY_INSTALL_FILE);
             let name = entry.file_name().to_string_lossy().to_string();
+            let icon_path = manifest
+                .as_ref()
+                .and_then(|value| resolve_icon_path(&current, value));
             ScoopAppView {
                 plugin: crate::plugins::manifest::is_plugin_app(&name),
                 name,
@@ -496,6 +578,7 @@ fn read_apps(target: &Path, global: bool) -> Vec<ScoopAppView> {
                 bucket: text_field(&install, "bucket"),
                 hold: flag_field(&install, "hold"),
                 global,
+                icon_path,
             }
         })
         .collect();
@@ -3042,8 +3125,8 @@ mod tests {
         app_of_shim_target, bin_names, cache_entries, check_uninstall_targets, clone_proxy,
         flag_field, install_script_text, is_inside, is_package_name, license_fields, notes_field,
         parse_bucket_name, parse_bucket_spec, parse_cache_name, parse_spec, parse_version,
-        read_app_json, read_json, read_shim_lines, read_shims, run_script_text, same_path,
-        same_repository, set_app_hold, string_list, strip_verbatim, text_of, EffectiveMode,
+        read_app_json, read_json, read_shim_lines, read_shims, resolve_icon_path, run_script_text,
+        same_path, same_repository, set_app_hold, string_list, strip_verbatim, text_of, EffectiveMode,
         EffectiveProxy, PathKind, APP_INSTALL_FILE, APP_MANIFEST_FILE, LEGACY_INSTALL_FILE,
         LEGACY_MANIFEST_FILE,
     };
@@ -3617,6 +3700,73 @@ mod tests {
         assert_eq!(dark.app, None);
         assert!(!dark.hidden);
         assert!(listed[2].hidden);
+
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_shortcut_icon_is_resolved_inside_the_app() {
+        let root =
+            std::env::temp_dir().join(format!("wingharness-icon-path-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let current = root.join("apps/demo/current");
+        fs::create_dir_all(current.join("sub")).unwrap();
+        fs::write(current.join("app.exe"), "").unwrap();
+        fs::write(current.join("icon.ico"), "").unwrap();
+        fs::write(current.join("sub/alt.exe"), "").unwrap();
+
+        // The shortcut's icon wins over its target, and both are resolved
+        // relative to `current`.
+        let manifest = serde_json::json!({
+            "shortcuts": [["Demo", "app.exe", "", "icon.ico"]],
+        });
+        assert_eq!(
+            resolve_icon_path(&current, &manifest).as_deref(),
+            Some(current.join("icon.ico").display().to_string().as_str())
+        );
+
+        // A missing icon falls through to the target, with `$dir` accepted.
+        let manifest = serde_json::json!({
+            "shortcuts": [["Demo", "$dir\\sub\\alt.exe", "", "missing.ico"]],
+        });
+        assert_eq!(
+            resolve_icon_path(&current, &manifest).as_deref(),
+            Some(
+                current
+                    .join("sub")
+                    .join("alt.exe")
+                    .display()
+                    .to_string()
+                    .as_str()
+            )
+        );
+
+        // A top-level `icon` is the last candidate.
+        let manifest = serde_json::json!({ "icon": "icon.ico" });
+        assert_eq!(
+            resolve_icon_path(&current, &manifest).as_deref(),
+            Some(current.join("icon.ico").display().to_string().as_str())
+        );
+
+        // No shortcut or file: nothing, and `bin` is never consulted.
+        assert_eq!(resolve_icon_path(&current, &serde_json::json!({})), None);
+        let manifest = serde_json::json!({ "bin": ["app.exe"] });
+        assert_eq!(resolve_icon_path(&current, &manifest), None);
+
+        // A path that climbs out of `current`, is absolute, or is a URL is
+        // refused even when the file exists.
+        let outside = root.join("outside.exe");
+        fs::write(&outside, "").unwrap();
+        let manifest = serde_json::json!({
+            "shortcuts": [["Demo", "../../../outside.exe", "", null]],
+        });
+        assert_eq!(resolve_icon_path(&current, &manifest), None);
+        let manifest = serde_json::json!({
+            "shortcuts": [["Demo", outside.display().to_string(), "", null]],
+        });
+        assert_eq!(resolve_icon_path(&current, &manifest), None);
+        let manifest = serde_json::json!({ "icon": "https://example.com/icon.ico" });
+        assert_eq!(resolve_icon_path(&current, &manifest), None);
 
         fs::remove_dir_all(&root).unwrap();
     }

@@ -183,6 +183,32 @@ frontend and applied by the engine.
 key is an error rather than a silent unsigned commit, and the signer has 60 s
 before the commit fails.
 
+## Project icons
+
+The Git pages, the SVN workspace page and the project picker and project window all
+show a small icon tile in front of each project name. `git-core/src/icon.rs` detects
+an icon in this order: a conventional image file in the worktree (`public/favicon.png`,
+`assets/logo.svg`, …), an icon href declared by an entry HTML/JSX file, the website
+named by `package.json`'s `homepage` (through Google's favicon endpoint), and finally
+the GitHub owner's avatar from the `origin`/`upstream` remote. A project with no match
+shows the name's initials on a coloured tile.
+
+Detection results are cached across windows and restarts in
+`<data dir>/.git-repo/project-icons.json` through the git key/value store
+(`git_store_read` / `git_store_write`, key `project-icons`). Entries expire after
+7 days, the cache keeps at most 40 entries and at most 1.5 MB of `src` data in
+total, and a probe that finds nothing is not cached. Writes re-read the store first
+and emit `project-icons-changed`, so another open window merges instead of
+overwriting concurrent updates.
+
+Every icon tile has a context menu. **View Project Icon…** opens the detail dialog —
+source (`Conventional icon file`, `Declared in page`, `Website favicon`, `GitHub
+avatar` or `Using initials`), source detail, URL (a data-URL summary or the full
+remote URL), copy URL, cache state and time, re-probe, and the choice between the
+icon and initials. **Copy Icon URL** copies the raw `src`. The same dialog is reachable
+from the recent-list three-dot menu in the project, Git and SVN pickers. Hidden paths
+show initials in every window; the frontend never uses localStorage for this cache.
+
 ## Limits
 
 | Limit | Value | Where |

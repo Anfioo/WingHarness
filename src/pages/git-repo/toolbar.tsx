@@ -25,7 +25,7 @@ import {
 import { toast } from "sonner";
 import { rebaseAbort, rebaseContinue, stateCleanup, stashPop } from "@/commands";
 import { confirmDialog } from "@/components/confirm";
-import { ProjectIconMark } from "@/components/git/project-icon";
+import { ProjectIconMenu } from "@/components/git/project-icon-menu";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -106,7 +106,8 @@ function RepoSwitcher() {
           className="hover:bg-accent focus-visible:outline-foreground mx-1 flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid"
         >
           {repo ? (
-            <ProjectIconMark
+            <ProjectIconMenu
+              path={repo.path}
               name={repo.name}
               icon={icons.get(repo.path)}
               className="size-4"
@@ -144,7 +145,8 @@ function RepoSwitcher() {
         ) : null}
         {recents.slice(0, 6).map((recent) => (
           <DropdownMenuItem key={recent.path} onSelect={() => switchTo(recent.path)}>
-            <ProjectIconMark
+            <ProjectIconMenu
+              path={recent.path}
               name={recent.name}
               icon={icons.get(recent.path)}
               className="size-4"

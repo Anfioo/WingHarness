@@ -163,6 +163,28 @@ fixup / drop）在前端编译，由引擎应用。
 **签名。** 在签名配置上提交需要 `user.signingKey`；缺少密钥会报错，而不是
 静默地无签名提交，签名器有 60 秒，超时提交失败。
 
+## 项目图标
+
+Git 页面、SVN 工作副本页面以及项目选择页与项目窗口，都会在项目名称前显示一个小
+图标块。`git-core/src/icon.rs` 按以下顺序探测图标：工作树中的约定图片文件
+（`public/favicon.png`、`assets/logo.svg` 等）、入口 HTML/JSX 文件声明的 icon
+href、`package.json` 的 `homepage` 指向的网站（通过 Google 的 favicon 接口），
+最后是 `origin`/`upstream` 远程对应的 GitHub 所有者头像。都没有匹配时，显示项目
+名称首字母的彩色色块。
+
+探测结果通过 Git 键值存储（`git_store_read` / `git_store_write`，键
+`project-icons`）跨窗口、跨重启缓存在 `<data dir>/.git-repo/project-icons.json`。
+条目 7 天后过期；缓存最多保留 40 条，`src` 总大小上限 1.5 MB；没有结果的探测不会
+写入缓存。写入前会先重新读取存储，写入后广播 `project-icons-changed`，让其他
+打开的窗口合并更新，而不是覆盖并发写入。
+
+每个图标块都带右键菜单：**查看项目图标…** 打开详情对话框——显示来源（常规图标
+文件、页面声明、主页 favicon、GitHub 头像或使用首字母）、来源明细、URL（data URL
+显示摘要，远程 URL 显示全文）、复制 URL、缓存状态与时间、重新探测，以及图标与
+首字母之间的切换；**复制图标地址**直接复制原始 `src`。项目、Git、SVN 选择页最近
+列表的三点菜单也能打开同一对话框。被隐藏的路径在所有窗口里都显示首字母；前端不用
+localStorage 保存该缓存。
+
 ## 限制
 
 | 限制 | 取值 | 位置 |

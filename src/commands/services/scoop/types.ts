@@ -37,6 +37,8 @@ export interface ScoopApp {
   hold: boolean;
   /** A WingHarness plugin: the app name carries the plugin prefix. */
   plugin: boolean;
+  /** The app's own icon file, resolved under `current` from its manifest. */
+  iconPath: string | null;
 }
 
 export interface ScoopSearchHit {

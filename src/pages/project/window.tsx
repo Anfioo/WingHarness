@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { ArrowLeft, FolderGit2 } from "lucide-react";
-import { ProjectIconMark } from "@/components/git/project-icon";
+import { ProjectIconMenu } from "@/components/git/project-icon-menu";
 import { TitleBar } from "@/components/title-bar";
 import { WindowFrame } from "@/components/window-frame";
 import { useAppTranslation } from "@/hooks/use-app-translation";
@@ -36,7 +36,8 @@ export default function ProjectWindow() {
           title={title}
           titleIcon={
             root ? (
-              <ProjectIconMark
+              <ProjectIconMenu
+                path={root}
                 name={title}
                 icon={icons.get(root)}
                 className="size-4"

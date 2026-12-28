@@ -410,10 +410,12 @@ pub fn run() {
         .manage(git_core::watcher::WatcherState::default())
         // The tray popup is show/hide-only and positioned on every open, so it
         // must not be tracked here: a run that exits while the menu is open
-        // would save it as visible and pop it up on the next start.
+        // would save it as visible and pop it up on the next start. The browser
+        // credentials popup is likewise anchored to the toolbar button on every
+        // open and sizes itself to its content.
         .plugin(
             tauri_plugin_window_state::Builder::new()
-                .with_denylist(&["tray-menu", "preview"])
+                .with_denylist(&["tray-menu", "preview", "browser-credentials"])
                 .build(),
         )
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {

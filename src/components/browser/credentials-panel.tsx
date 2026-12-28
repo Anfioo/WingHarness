@@ -12,10 +12,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { PopoverContent } from "@/components/ui/popover";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 
-export type CredentialsPanelProps = {
+export type CredentialsPanelBodyProps = {
   /** The exact site the list belongs to; filled in by the active tab. */
   origin: string;
   /** The page is served over plain http, so a fill is sent in clear text. */
@@ -43,12 +42,12 @@ function formatUpdatedAt(value: number, language: string): string {
 /**
  * The saved accounts for the active tab.
  *
- * It renders the popover's content only: the web view owns the open state and
- * the anchor, because the anchor is the toolbar's key button. Nothing here
- * touches a command — save, remove and fill arrive as callbacks, and a failure
- * is toasted by the caller with the mapped copy.
+ * It renders only the panel body: the standalone credentials window owns the
+ * frame and the auto-sizing, and the browser page opens and closes it. Nothing
+ * here touches a command — save, remove and fill arrive as callbacks, and a
+ * failure is toasted by the caller with the mapped copy.
  */
-export function CredentialsPanel({
+export function CredentialsPanelBody({
   origin,
   insecure,
   entries,
@@ -63,7 +62,7 @@ export function CredentialsPanel({
   onRemove,
   onFill,
   onManage,
-}: CredentialsPanelProps) {
+}: CredentialsPanelBodyProps) {
   const { t, language } = useAppTranslation();
 
   const [pendingDelete, setPendingDelete] = useState<BrowserCredentialView | null>(null);
@@ -76,7 +75,7 @@ export function CredentialsPanel({
     try {
       await onFill(entry);
     } catch {
-      // The web view maps and toasts the failure; the panel stays as it is.
+      // The caller maps and toasts the failure; the panel stays as it is.
     } finally {
       setFillingId(null);
     }
@@ -90,7 +89,7 @@ export function CredentialsPanel({
     try {
       await onRemove(entry);
     } catch {
-      // Toasted by the web view; the confirmation still closes.
+      // Toasted by the caller; the confirmation still closes.
     } finally {
       setDeleting(false);
       setPendingDelete(null);
@@ -100,30 +99,7 @@ export function CredentialsPanel({
   const canAdd = initialized !== false && !locked;
 
   return (
-    <PopoverContent
-      align="end"
-      sideOffset={4}
-      // While the delete confirmation is up it is a layer of its own: an
-      // outside click must not unmount the popover and take the dialog with it.
-      // The toolbar's key button is the trigger, so its own press reaches its
-      // toggle instead of closing the panel first and being reopened by it.
-      onInteractOutside={(event) => {
-        if (pendingDelete) {
-          event.preventDefault();
-          return;
-        }
-        if (
-          event.target instanceof Element &&
-          event.target.closest("[data-browser-credentials-trigger]")
-        ) {
-          event.preventDefault();
-        }
-      }}
-      onEscapeKeyDown={(event) => {
-        if (pendingDelete) event.preventDefault();
-      }}
-      className="flex max-h-[min(28rem,var(--radix-popover-content-available-height,28rem))] w-[min(22rem,calc(100vw-1rem))] max-w-[var(--radix-popover-content-available-width,22rem)] flex-col gap-0 p-0"
-    >
+    <div className="flex max-h-[28rem] w-full flex-col gap-0">
       <div className="flex shrink-0 flex-col gap-1 border-b px-3 py-2">
         <div className="flex items-center gap-2">
           <KeyRound className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
@@ -318,6 +294,6 @@ export function CredentialsPanel({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </PopoverContent>
+    </div>
   );
 }

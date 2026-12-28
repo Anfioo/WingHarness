@@ -160,3 +160,11 @@ export function scoopShimToggle(name: string): Promise<ScoopShim[]> {
 export function scoopShimRemove(name: string): Promise<ScoopShim[]> {
   return invokeCommand<{ name: string }, ScoopShim[]>("scoop_shim_remove", { name });
 }
+
+/**
+ * The cached favicon of an app's homepage as a data URL, or `null` when the
+ * site has no usable icon or could not be reached.
+ */
+export function scoopAppFavicon(homepage: string): Promise<string | null> {
+  return invokeCommand<{ homepage: string }, string | null>("scoop_app_favicon", { homepage });
+}

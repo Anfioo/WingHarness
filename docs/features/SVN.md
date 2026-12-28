@@ -160,6 +160,14 @@ instead of hanging the app.
 Windows. Output is decoded lossily as UTF-8 and merged from stdout and stderr for
 the error message.
 
+## Project icons
+
+Recent working copies and the workspace header draw the same automatically detected
+project icon as the Git page. The icon tile's right-click menu (**View Project
+Icon…**, **Copy Icon URL**), the detail dialog and the persistent cache described
+under [Git Repository — Project icons](./GIT.md#project-icons) are shared with it,
+so hiding an icon or re-probing applies in every window.
+
 ## Limits
 
 | Limit | Value |

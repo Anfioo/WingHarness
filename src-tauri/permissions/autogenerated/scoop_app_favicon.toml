@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-scoop-app-favicon"
+description = "Enables the scoop_app_favicon command without any pre-configured scope."
+commands.allow = ["scoop_app_favicon"]
+
+[[permission]]
+identifier = "deny-scoop-app-favicon"
+description = "Denies the scoop_app_favicon command without any pre-configured scope."
+commands.deny = ["scoop_app_favicon"]

@@ -23,10 +23,12 @@ export type BrowserToolbarProps = {
   disabled: boolean;
   /** The site has no address yet, so its saved accounts cannot be listed. */
   credentialsDisabled?: boolean;
-  /** The credentials popover is showing. */
+  /** The credentials window is showing. */
   credentialsActive?: boolean;
-  /** Toggles the saved-accounts popover; the web view owns its placement. */
+  /** Toggles the standalone credentials window; the web view positions it. */
   onCredentials: () => void;
+  /** The saved-passwords button, used as the anchor for the popup window. */
+  credentialsButtonRef?: React.Ref<HTMLButtonElement>;
   /** The address input, for Ctrl+L and for focusing after a new tab. */
   addressRef: React.RefObject<HTMLInputElement | null>;
   /** Reports focus changes so the caller can keep the poll out of a draft. */
@@ -53,6 +55,7 @@ export function BrowserToolbar({
   credentialsDisabled = false,
   credentialsActive = false,
   onCredentials,
+  credentialsButtonRef,
   addressRef,
   onEditingChange,
 }: BrowserToolbarProps) {
@@ -158,12 +161,10 @@ export function BrowserToolbar({
       </div>
 
       <Button
+        ref={credentialsButtonRef}
         type="button"
         variant="ghost"
         size="icon-xs"
-        // The panel treats a press on this button as its own toggle rather
-        // than as a dismissal, so it must be able to find it in the DOM.
-        data-browser-credentials-trigger=""
         className={cn(credentialsActive && "bg-muted text-foreground")}
         disabled={credentialsDisabled}
         title={t("browser.credentials.title")}

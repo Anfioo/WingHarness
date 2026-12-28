@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ProjectIconMark } from "@/components/git/project-icon";
+import { ProjectIconMenu } from "@/components/git/project-icon-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -204,7 +204,8 @@ export function WorkspaceView({ path }: { path: string }) {
         >
           <ArrowLeft className="size-4" />
         </Button>
-        <ProjectIconMark
+        <ProjectIconMenu
+          path={workspacePath}
           name={baseName(workspacePath)}
           icon={icons.get(workspacePath)}
           className="size-4"

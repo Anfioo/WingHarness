@@ -119,6 +119,7 @@ PowerShell 调用加上 `-RunAsAdmin`，别的不变：Scoop 仍然装进上面�
 | `install.cmd` | 自己不建任何东西；运行安装脚本，然后写入代理设置 |
 | `run.cmd` | 一次 `scoop install` / `scoop search` / `scoop update` / `scoop update *` / `scoop uninstall`，或一次代理同步 |
 | `scoop-run.ps1` | 每一次 Scoop 调用都经过的包装脚本 |
+| `icon-cache/` | 派生缓存的主页 favicon，每个 origin 一个 JSON 文件（见[应用图标](#应用图标)） |
 
 批处理文件里只有 ASCII。路径与代理值通过子进程环境
 （`%SCOOP%`、`%SCOOP_GLOBAL%`、`%SCOOP_INSTALL_PS1%`、`%HTTP_PROXY%`、
@@ -153,7 +154,8 @@ PowerShell 上；而且它会吞掉退出码 —— Scoop 的 `exec` 是 `& $pat
 每个已装清单再问一次 CLI 版本，等它回来后再覆盖那个预判。加载屏按页面本身的形状画
 （页签行、三个计数卡、路径卡与软件卡），而不是一整块。
 
-- **已装软件** —— `apps/*/current/scoop-manifest.json`（版本、描述、主页）加上
+- **已装软件** —— `apps/*/current/scoop-manifest.json`（版本、描述、主页与清单里写的
+  图标路径）加上
   `scoop-install.json`（桶），从 `scoop` 与 `scoopg` 两处读取；来自全局目录的软件带
   “全局”标记。`current` 是一个联接，会被透明地跟随。这两个是当前 Scoop 写下的文件名；
   旧版 Scoop 装的软件仍带着 `manifest.json` 与 `install.json`，所以每处读取都会回退到
@@ -169,6 +171,30 @@ PowerShell 上；而且它会吞掉退出码 —— Scoop 的 `exec` 是 `& $pat
 安装输入接受 `7zip`、`scoop install 7zip`、`scoop install extras/vscode git`，
 搜索输入也接受相同形式。词元只允许 `A-Z a-z 0-9 . - _ + / @`：结果会被
 `cmd.exe` 展开，出现 shell 元字符就是命令注入。
+
+## 应用图标
+
+已装软件的每一行最左侧都有一个 28 px 图标。按以下顺序尝试，第一个拿到图片的来源生效：
+
+1. **软件自己的图标** —— `ScoopAppView.iconPath` 指向清单在 `current` 下写明的文件：
+   `shortcuts` 条目的第 4 项（icon）或第 2 项（target），以及顶层 `icon`。路径必须
+   相对于 `current`（开头的 `$dir\` 会被去掉），不能含 `..`，也不能是绝对路径或 URL。
+   不会读取 `bin` 里的可执行文件：命令行工具只会得到通用的控制台图标。前端通过
+   `sp_file_icon`（`systemFileIcon`）向系统 shell 取该文件的图标。
+2. **主页 favicon** —— 没有本地图标且清单带 `homepage` 时，由
+   `scoop_app_favicon(homepage)` 下载并返回 data URL。
+3. **字母色块** —— 与 Git 和项目页无图标项目相同的 `ProjectIconMark`。
+
+favicon 缓存位于 `<数据目录>/scoop-page/icon-cache/`：每个主页 origin 一个
+`<sha256(origin)>.json`，原子写入。成功结果保留 7 天；失败结果写入负缓存 24 小时，
+这样缺少图标或断网时不会让每次刷新概览都去等网络。它只是派生缓存：不改
+`apps.json`，没有按软件选择/隐藏图标的设置，也不进备份。
+
+该命令只接受公网 `http`/`https` 地址：拒绝 `localhost`、`*.local` 以及回环、私网、
+链路本地 IP，解析出的地址同样检查。每次请求 5 秒超时、最多 3 次重定向、响应体上限
+256 KiB。先请求 `<origin>/favicon.ico`，失败再读取主页 HTML 里的
+`<link rel="icon">` / `rel="shortcut icon"`。按魔数识别响应（PNG、ICO、JPEG、GIF、
+WebP；SVG 必须以 `<svg` 开头且不含 `<script>`），并以 `data:<mime>;base64,…` 返回。
 
 ## 详情面板
 
@@ -370,6 +396,7 @@ Windows 上也照样读到 `NTFS`。**安装**和**克隆**就是页面本来就
 | `scoop_shim_add` | `request` | 写入 `<name>.shim` 并复制一份 `shim.exe`；返回刷新后的列表 |
 | `scoop_shim_toggle` | `name` | 改启动器的名字来隐藏或显示 shim；返回刷新后的列表 |
 | `scoop_shim_remove` | `name` | 删掉这个 shim 的所有文件；返回刷新后的列表 |
+| `scoop_app_favicon` | `homepage` | 主页 favicon 的 data URL，缓存在 `<数据目录>/scoop-page/icon-cache`；取不到时返回 `null` |
 
 `local_shell_start` 新增可选的 `command`、`cwd` 与 `env`；带上它们时执行一行命令
 后退出，而不是打开交互式 shell。

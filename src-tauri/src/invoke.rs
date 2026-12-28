@@ -680,6 +680,7 @@ macro_rules! all_commands {
             crate::commands::runtime::runtime_target,
             crate::commands::runtime::runtime_write_file,
             crate::commands::scoop::scoop_add_bucket,
+            crate::commands::scoop_icons::scoop_app_favicon,
             crate::commands::scoop::scoop_apply_location,
             crate::commands::scoop::scoop_bucket_info,
             crate::commands::scoop::scoop_cache_clear,
