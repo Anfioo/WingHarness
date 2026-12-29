@@ -46,10 +46,7 @@ pub async fn frp_profile_update(
 
 /// Stops the profile's process first, then cascades to tunnels, config and logs.
 #[tauri::command]
-pub async fn frp_profile_delete(
-    state: tauri::State<'_, FrpState>,
-    id: String,
-) -> FrpResult<()> {
+pub async fn frp_profile_delete(state: tauri::State<'_, FrpState>, id: String) -> FrpResult<()> {
     profiles::delete(&state, &id).await
 }
 
@@ -89,10 +86,7 @@ pub async fn frp_tunnel_update(
 }
 
 #[tauri::command]
-pub async fn frp_tunnel_delete(
-    state: tauri::State<'_, FrpState>,
-    id: String,
-) -> FrpResult<()> {
+pub async fn frp_tunnel_delete(state: tauri::State<'_, FrpState>, id: String) -> FrpResult<()> {
     tunnels::delete(&state, &id).await
 }
 
@@ -120,10 +114,7 @@ pub async fn frp_runtime_import(
 }
 
 #[tauri::command]
-pub async fn frp_runtime_delete(
-    state: tauri::State<'_, FrpState>,
-    id: String,
-) -> FrpResult<()> {
+pub async fn frp_runtime_delete(state: tauri::State<'_, FrpState>, id: String) -> FrpResult<()> {
     runtime::delete(&state, id).await
 }
 

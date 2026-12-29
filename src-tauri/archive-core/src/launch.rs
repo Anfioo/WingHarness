@@ -106,13 +106,15 @@ pub fn parse_args(args: &[String]) -> Vec<ArchiveLaunchRequest> {
 
     for raw in args {
         if let Some(action) = action_for_flag(raw) {
-            current = Some(match groups.iter().position(|(known, _)| *known == action) {
-                Some(index) => index,
-                None => {
-                    groups.push((action, Vec::new()));
-                    groups.len() - 1
-                }
-            });
+            current = Some(
+                match groups.iter().position(|(known, _)| *known == action) {
+                    Some(index) => index,
+                    None => {
+                        groups.push((action, Vec::new()));
+                        groups.len() - 1
+                    }
+                },
+            );
             continue;
         }
         if raw.starts_with("--") {
@@ -364,12 +366,12 @@ fn plan_route(
             format: "zip".to_string(),
             start: false,
         }),
-        ArchiveLaunchAction::ExtractHere => {
-            extract(ArchiveExtractTarget::InPlace { overwrite: false }, true, false)
-        }
-        ArchiveLaunchAction::EnqueueExtract => {
-            extract(ArchiveExtractTarget::Sibling, false, false)
-        }
+        ArchiveLaunchAction::ExtractHere => extract(
+            ArchiveExtractTarget::InPlace { overwrite: false },
+            true,
+            false,
+        ),
+        ArchiveLaunchAction::EnqueueExtract => extract(ArchiveExtractTarget::Sibling, false, false),
         ArchiveLaunchAction::Open => match settings.double_click_mode {
             ArchiveDoubleClickMode::ExtractSibling => {
                 extract(ArchiveExtractTarget::Sibling, true, false)
@@ -390,9 +392,7 @@ fn plan_route(
                     true,
                 )
             }
-            ArchiveDoubleClickMode::Enqueue => {
-                extract(ArchiveExtractTarget::Sibling, false, false)
-            }
+            ArchiveDoubleClickMode::Enqueue => extract(ArchiveExtractTarget::Sibling, false, false),
         },
     }
 }
@@ -443,9 +443,9 @@ fn execute(
         ArchiveError::invalid_input("paths", "The launch carries no usable path.")
     })?;
 
-    let state = app.try_state::<ArchiveState>().ok_or_else(|| {
-        ArchiveError::internal("The archive engine is not running.")
-    })?;
+    let state = app
+        .try_state::<ArchiveState>()
+        .ok_or_else(|| ArchiveError::internal("The archive engine is not running."))?;
 
     match plan {
         RoutePlan::Compress { format, start } => {
@@ -713,8 +713,14 @@ mod tests {
     #[test]
     fn parks_the_same_verb_into_one_request() {
         let mut inner = Inner::default();
-        park(&mut inner, request(ArchiveLaunchAction::CompressZip, &["C:\\a"]));
-        park(&mut inner, request(ArchiveLaunchAction::CompressZip, &["C:\\b"]));
+        park(
+            &mut inner,
+            request(ArchiveLaunchAction::CompressZip, &["C:\\a"]),
+        );
+        park(
+            &mut inner,
+            request(ArchiveLaunchAction::CompressZip, &["C:\\b"]),
+        );
         assert_eq!(inner.entries.len(), 1);
         assert_eq!(inner.entries[0].request.paths, vec!["C:\\a", "C:\\b"]);
     }
@@ -722,19 +728,37 @@ mod tests {
     #[test]
     fn parks_different_verbs_and_opens_separately() {
         let mut inner = Inner::default();
-        park(&mut inner, request(ArchiveLaunchAction::CompressZip, &["C:\\a"]));
-        park(&mut inner, request(ArchiveLaunchAction::ExtractHere, &["C:\\b"]));
-        park(&mut inner, request(ArchiveLaunchAction::Open, &["C:\\c.zip"]));
-        park(&mut inner, request(ArchiveLaunchAction::Open, &["C:\\d.zip"]));
+        park(
+            &mut inner,
+            request(ArchiveLaunchAction::CompressZip, &["C:\\a"]),
+        );
+        park(
+            &mut inner,
+            request(ArchiveLaunchAction::ExtractHere, &["C:\\b"]),
+        );
+        park(
+            &mut inner,
+            request(ArchiveLaunchAction::Open, &["C:\\c.zip"]),
+        );
+        park(
+            &mut inner,
+            request(ArchiveLaunchAction::Open, &["C:\\d.zip"]),
+        );
         assert_eq!(inner.entries.len(), 4);
     }
 
     #[test]
     fn does_not_merge_into_a_routed_request() {
         let mut inner = Inner::default();
-        park(&mut inner, request(ArchiveLaunchAction::CompressZip, &["C:\\a"]));
+        park(
+            &mut inner,
+            request(ArchiveLaunchAction::CompressZip, &["C:\\a"]),
+        );
         inner.entries[0].routed = true;
-        park(&mut inner, request(ArchiveLaunchAction::CompressZip, &["C:\\b"]));
+        park(
+            &mut inner,
+            request(ArchiveLaunchAction::CompressZip, &["C:\\b"]),
+        );
         assert_eq!(inner.entries.len(), 2);
         assert_eq!(inner.entries[1].request.paths, vec!["C:\\b"]);
     }
@@ -749,7 +773,10 @@ mod tests {
             });
         }
         let oldest = inner.entries[0].request.request_id.clone();
-        park(&mut inner, request(ArchiveLaunchAction::CompressZip, &["C:\\b"]));
+        park(
+            &mut inner,
+            request(ArchiveLaunchAction::CompressZip, &["C:\\b"]),
+        );
         assert_eq!(inner.entries.len(), MAX_PENDING);
         assert!(!inner
             .entries
@@ -762,8 +789,14 @@ mod tests {
         let state = State::default();
         {
             let mut inner = lock(&state.inner);
-            park(&mut inner, request(ArchiveLaunchAction::CompressZip, &["C:\\a"]));
-            park(&mut inner, request(ArchiveLaunchAction::Open, &["C:\\b.zip"]));
+            park(
+                &mut inner,
+                request(ArchiveLaunchAction::CompressZip, &["C:\\a"]),
+            );
+            park(
+                &mut inner,
+                request(ArchiveLaunchAction::Open, &["C:\\b.zip"]),
+            );
             for entry in inner.entries.iter_mut() {
                 entry.routed = true;
             }
@@ -798,21 +831,33 @@ mod tests {
     #[test]
     fn routes_the_compress_verbs() {
         let settings = ArchiveSettings::default();
-        match plan_route(ArchiveLaunchAction::CompressZip, &settings, &paths(&["C:\\a"])) {
+        match plan_route(
+            ArchiveLaunchAction::CompressZip,
+            &settings,
+            &paths(&["C:\\a"]),
+        ) {
             Some(RoutePlan::Compress { format, start }) => {
                 assert_eq!(format, "zip");
                 assert!(start);
             }
             other => panic!("unexpected plan: {other:?}"),
         }
-        match plan_route(ArchiveLaunchAction::Compress7z, &settings, &paths(&["C:\\a"])) {
+        match plan_route(
+            ArchiveLaunchAction::Compress7z,
+            &settings,
+            &paths(&["C:\\a"]),
+        ) {
             Some(RoutePlan::Compress { format, start }) => {
                 assert_eq!(format, "7z");
                 assert!(start);
             }
             other => panic!("unexpected plan: {other:?}"),
         }
-        match plan_route(ArchiveLaunchAction::EnqueueCompress, &settings, &paths(&["C:\\a"])) {
+        match plan_route(
+            ArchiveLaunchAction::EnqueueCompress,
+            &settings,
+            &paths(&["C:\\a"]),
+        ) {
             Some(RoutePlan::Compress { format, start }) => {
                 assert_eq!(format, "zip");
                 assert!(!start);
@@ -824,13 +869,20 @@ mod tests {
     #[test]
     fn extract_here_targets_the_archive_folder() {
         let settings = ArchiveSettings::default();
-        match plan_route(ArchiveLaunchAction::ExtractHere, &settings, &paths(&["C:\\a.zip"])) {
+        match plan_route(
+            ArchiveLaunchAction::ExtractHere,
+            &settings,
+            &paths(&["C:\\a.zip"]),
+        ) {
             Some(RoutePlan::Extract {
                 request,
                 start,
                 prompt_destination,
             }) => {
-                assert_eq!(request.target, ArchiveExtractTarget::InPlace { overwrite: false });
+                assert_eq!(
+                    request.target,
+                    ArchiveExtractTarget::InPlace { overwrite: false }
+                );
                 assert!(start);
                 assert!(!prompt_destination);
                 assert!(request.nested.is_none());
@@ -843,7 +895,11 @@ mod tests {
     #[test]
     fn enqueue_extract_queues_a_sibling_target() {
         let settings = ArchiveSettings::default();
-        match plan_route(ArchiveLaunchAction::EnqueueExtract, &settings, &paths(&["C:\\a.zip"])) {
+        match plan_route(
+            ArchiveLaunchAction::EnqueueExtract,
+            &settings,
+            &paths(&["C:\\a.zip"]),
+        ) {
             Some(RoutePlan::Extract {
                 request,
                 start,

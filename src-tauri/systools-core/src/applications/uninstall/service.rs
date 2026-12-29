@@ -85,7 +85,11 @@ pub(crate) fn close_applications(
         }
         seen.push(id.as_str());
     }
-    let catalog = current_catalog(catalog_revision, false, "systools_uninstall_close_applications")?;
+    let catalog = current_catalog(
+        catalog_revision,
+        false,
+        "systools_uninstall_close_applications",
+    )?;
     let mut targets = Vec::with_capacity(request.application_ids.len());
     for id in &request.application_ids {
         let target = catalog
@@ -94,9 +98,7 @@ pub(crate) fn close_applications(
                 !target.executable_names.is_empty() || !target.executable_paths.is_empty()
             })
             .ok_or_else(|| {
-                log::warn!(
-                    "systools_uninstall_close_target_unavailable application_id={id}"
-                );
+                log::warn!("systools_uninstall_close_target_unavailable application_id={id}");
                 SystoolsError::invalid_input("systools_uninstall_close_applications")
             })?;
         targets.push(target);
@@ -110,14 +112,13 @@ pub(crate) fn close_applications(
     let close_results = process_control::close_application_processes_many(&targets, mode);
 
     let mut target_results = Vec::with_capacity(close_results.len());
-    let (mut matched, mut requested, mut remaining, mut failed_targets) = (0_u64, 0_u64, 0_u64, 0_u64);
+    let (mut matched, mut requested, mut remaining, mut failed_targets) =
+        (0_u64, 0_u64, 0_u64, 0_u64);
     for (id, result) in request.application_ids.iter().zip(close_results) {
         let result = match result {
             Ok(result) => result,
             Err(error) => {
-                log::warn!(
-                    "systools_uninstall_close_failed application_id={id} error={error}"
-                );
+                log::warn!("systools_uninstall_close_failed application_id={id} error={error}");
                 failed_targets = failed_targets.saturating_add(1);
                 target_results.push(ApplicationCloseTargetResult {
                     target_id: id.clone(),
@@ -272,11 +273,12 @@ pub(crate) fn prepare_batch(
         })?;
         plans.push(plan);
     }
-    let batch = uninstall_plan::create_batch_plan(plans, catalog_revision, created_at_ms)
-        .map_err(|reason| {
+    let batch = uninstall_plan::create_batch_plan(plans, catalog_revision, created_at_ms).map_err(
+        |reason| {
             log::warn!("systools_uninstall_prepare_rejected reason={reason}");
             SystoolsError::invalid_input("systools_uninstall_prepare_batch")
-        })?;
+        },
+    )?;
     let previews = batch
         .plans
         .iter()
@@ -314,8 +316,7 @@ pub(crate) fn execute_batch(
     let started = Instant::now();
     let started_at = execution_history::timestamp_rfc3339();
     let cancellation = service_state::begin_execution();
-    let mut reporter =
-        ProgressReporter::new(app, batch.plans.len(), started);
+    let mut reporter = ProgressReporter::new(app, batch.plans.len(), started);
     reporter.emit(ApplicationUninstallExecutionStage::Validating, None);
 
     let catalog = service_state::current();
@@ -495,15 +496,14 @@ pub(crate) fn remove_record(application_id: &str) -> SystoolsResult<()> {
             "systools_uninstall_remove_record",
         ));
     }
-    let catalog = service_state::current().ok_or_else(|| {
-        SystoolsError::invalid_input("systools_uninstall_remove_record")
-    })?;
-    let application = catalog.application(application_id).ok_or_else(|| {
-        SystoolsError::invalid_input("systools_uninstall_remove_record")
-    })?;
-    let candidate = catalog.candidate(application_id).ok_or_else(|| {
-        SystoolsError::invalid_input("systools_uninstall_remove_record")
-    })?;
+    let catalog = service_state::current()
+        .ok_or_else(|| SystoolsError::invalid_input("systools_uninstall_remove_record"))?;
+    let application = catalog
+        .application(application_id)
+        .ok_or_else(|| SystoolsError::invalid_input("systools_uninstall_remove_record"))?;
+    let candidate = catalog
+        .candidate(application_id)
+        .ok_or_else(|| SystoolsError::invalid_input("systools_uninstall_remove_record"))?;
     if candidate.record_state
         != crate::applications::models::ApplicationUninstallRecordState::OrphanedRegistration
     {
@@ -604,9 +604,7 @@ fn execute_one(
                 }
             }
             ApplicationUninstallComponentKind::ApplicationSupport
-            | ApplicationUninstallComponentKind::Cache => {
-                delete_component(plan, candidate, item)
-            }
+            | ApplicationUninstallComponentKind::Cache => delete_component(plan, candidate, item),
             _ => preflight::failed_action(
                 item,
                 ApplicationUninstallActionReason::UnsupportedExecutor,
@@ -701,14 +699,21 @@ fn history_record(
     started_at: &str,
     started: Instant,
 ) -> serde_json::Value {
-    let affected = results.iter().filter(|result| result.affected_item_count > 0).count() as u64;
-    let failed = results.iter().filter(|result| result.failed_item_count > 0).count() as u64;
+    let affected = results
+        .iter()
+        .filter(|result| result.affected_item_count > 0)
+        .count() as u64;
+    let failed = results
+        .iter()
+        .filter(|result| result.failed_item_count > 0)
+        .count() as u64;
     let cancelled = results
         .iter()
         .filter(|result| {
-            result.actions.iter().any(|action| {
-                action.status == ApplicationUninstallActionStatus::Cancelled
-            })
+            result
+                .actions
+                .iter()
+                .any(|action| action.status == ApplicationUninstallActionStatus::Cancelled)
         })
         .count() as u64;
     let outcome = if failed > 0 && affected > 0 {
@@ -809,9 +814,7 @@ const fn capability_reason(
     }
 }
 
-fn platform_reason(
-    error: ApplicationUninstallPlatformError,
-) -> ApplicationUninstallActionReason {
+fn platform_reason(error: ApplicationUninstallPlatformError) -> ApplicationUninstallActionReason {
     match error {
         ApplicationUninstallPlatformError::UserCancelled => {
             ApplicationUninstallActionReason::NativeInstallerFailed
@@ -957,11 +960,12 @@ impl<'a> ProgressReporter<'a> {
         } else {
             ApplicationUninstallExecutionItemStatus::Completed
         };
-        self.completed.push(ApplicationUninstallExecutionItemResult {
-            application_id: result.application_id.clone(),
-            status,
-            released_bytes: result.released_bytes,
-        });
+        self.completed
+            .push(ApplicationUninstallExecutionItemResult {
+                application_id: result.application_id.clone(),
+                status,
+                released_bytes: result.released_bytes,
+            });
     }
 
     fn emit(
@@ -969,10 +973,9 @@ impl<'a> ProgressReporter<'a> {
         stage: ApplicationUninstallExecutionStage,
         current_application_id: Option<String>,
     ) {
-        let released_bytes = self
-            .completed
-            .iter()
-            .fold(0_u64, |total, item| total.saturating_add(item.released_bytes));
+        let released_bytes = self.completed.iter().fold(0_u64, |total, item| {
+            total.saturating_add(item.released_bytes)
+        });
         let failed_application_count = self
             .completed
             .iter()

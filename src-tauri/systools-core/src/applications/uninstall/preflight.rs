@@ -9,8 +9,8 @@ use crate::applications::contracts::InstalledApplication;
 use crate::applications::models::{
     ApplicationUninstallActionReason, ApplicationUninstallActionResult,
     ApplicationUninstallActionStatus, ApplicationUninstallBatchResult,
-    ApplicationUninstallCandidate, ApplicationUninstallComponent,
-    ApplicationUninstallPlan, ApplicationUninstallPlanItem, ApplicationUninstallResult,
+    ApplicationUninstallCandidate, ApplicationUninstallComponent, ApplicationUninstallPlan,
+    ApplicationUninstallPlanItem, ApplicationUninstallResult,
 };
 
 /// One component's revalidation outcome. `None` means the evidence still
@@ -31,13 +31,13 @@ pub(crate) fn compare(
                 .iter()
                 .find(|component| component.component_id == item.component_id);
             let Some(component) = component else {
-                return (item.component_id.clone(), Some(ApplicationUninstallActionReason::ComponentUnavailable));
+                return (
+                    item.component_id.clone(),
+                    Some(ApplicationUninstallActionReason::ComponentUnavailable),
+                );
             };
             match super::plan::component_snapshot(application, component) {
-                Ok(snapshot) => (
-                    item.component_id.clone(),
-                    compare_snapshot(item, &snapshot),
-                ),
+                Ok(snapshot) => (item.component_id.clone(), compare_snapshot(item, &snapshot)),
                 Err(_) => (
                     item.component_id.clone(),
                     Some(ApplicationUninstallActionReason::ComponentUnavailable),
@@ -162,13 +162,15 @@ fn result_from_actions_inner(
         .iter()
         .filter(|action| action.status == ApplicationUninstallActionStatus::Failed)
         .count() as u64;
-    let released_bytes = actions
-        .iter()
-        .fold(0_u64, |total, action| total.saturating_add(action.released_bytes));
+    let released_bytes = actions.iter().fold(0_u64, |total, action| {
+        total.saturating_add(action.released_bytes)
+    });
     let previewed_bytes = actions
         .iter()
         .filter(|action| action.status == ApplicationUninstallActionStatus::Previewed)
-        .fold(0_u64, |total, action| total.saturating_add(action.expected_bytes));
+        .fold(0_u64, |total, action| {
+            total.saturating_add(action.expected_bytes)
+        });
     ApplicationUninstallResult {
         plan_id: plan.plan_id.clone(),
         application_id: plan.application_id.clone(),
@@ -242,9 +244,9 @@ mod tests {
     };
 
     fn plan(items: Vec<ApplicationUninstallPlanItem>) -> ApplicationUninstallPlan {
-        let expected_bytes = items
-            .iter()
-            .fold(0_u64, |total, item| total.saturating_add(item.expected_bytes));
+        let expected_bytes = items.iter().fold(0_u64, |total, item| {
+            total.saturating_add(item.expected_bytes)
+        });
         let mut plan = ApplicationUninstallPlan {
             schema_version: APPLICATION_UNINSTALL_PLAN_SCHEMA_VERSION,
             plan_id: format!("plan-{}", "a".repeat(32)),
@@ -297,7 +299,10 @@ mod tests {
         );
         let cancelled = cancel_all(&plan, None);
         assert_eq!(cancelled.failed_item_count, 0);
-        assert_eq!(cancelled.actions[0].status, ApplicationUninstallActionStatus::Cancelled);
+        assert_eq!(
+            cancelled.actions[0].status,
+            ApplicationUninstallActionStatus::Cancelled
+        );
     }
 
     #[test]

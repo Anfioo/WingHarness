@@ -48,9 +48,7 @@ pub(super) fn user_directories() -> PlatformResult<UserDirectories> {
 pub(super) fn system_directory() -> PlatformResult<PathBuf> {
     environment_path("SystemRoot")
         .or_else(|| environment_path("windir"))
-        .ok_or_else(|| {
-            PlatformError::operation_failed("Windows system directory lookup failed")
-        })
+        .ok_or_else(|| PlatformError::operation_failed("Windows system directory lookup failed"))
 }
 
 pub(super) fn program_files_directories() -> PlatformResult<Vec<PathBuf>> {

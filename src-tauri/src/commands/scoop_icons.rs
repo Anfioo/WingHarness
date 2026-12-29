@@ -419,7 +419,10 @@ async fn fetch_image(client: &reqwest::Client, url: &Url) -> Result<(String, Str
     let body = read_limited(response).await?;
     let mime = detect_image_mime(&body)
         .ok_or_else(|| "The response is not a supported image.".to_string())?;
-    let src = format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&body));
+    let src = format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&body)
+    );
     Ok((src, mime.to_string()))
 }
 
@@ -434,10 +437,7 @@ async fn fetch_html(client: &reqwest::Client, url: &Url) -> Result<String, Strin
 }
 
 /// `/favicon.ico` first, then the homepage's `<link rel="icon">` entries.
-async fn fetch_favicon(
-    homepage: &Url,
-    origin: &str,
-) -> Result<Option<(String, String)>, String> {
+async fn fetch_favicon(homepage: &Url, origin: &str) -> Result<Option<(String, String)>, String> {
     let client = build_client()?;
 
     let ico_url = Url::parse(&format!("{origin}/favicon.ico"))
@@ -559,7 +559,12 @@ mod tests {
 
     #[test]
     fn private_addresses_are_recognised() {
-        for public in ["8.8.8.8", "1.1.1.1", "93.184.216.34", "2606:4700:4700::1111"] {
+        for public in [
+            "8.8.8.8",
+            "1.1.1.1",
+            "93.184.216.34",
+            "2606:4700:4700::1111",
+        ] {
             assert!(is_public_ip(public.parse::<IpAddr>().unwrap()), "{public}");
         }
         for private in [
@@ -577,7 +582,10 @@ mod tests {
             "fe80::1",
             "::ffff:127.0.0.1",
         ] {
-            assert!(!is_public_ip(private.parse::<IpAddr>().unwrap()), "{private}");
+            assert!(
+                !is_public_ip(private.parse::<IpAddr>().unwrap()),
+                "{private}"
+            );
         }
     }
 
@@ -631,7 +639,10 @@ mod tests {
             detect_image_mime(b"  \n<svg><circle /></svg>"),
             Some("image/svg+xml")
         );
-        assert_eq!(detect_image_mime(b"<svg><script>alert(1)</script></svg>"), None);
+        assert_eq!(
+            detect_image_mime(b"<svg><script>alert(1)</script></svg>"),
+            None
+        );
         assert_eq!(detect_image_mime(b"<html></html>"), None);
         assert_eq!(detect_image_mime(b""), None);
     }

@@ -33,7 +33,11 @@ pub fn explain_statement(driver: DbDriver, statement: &str) -> String {
 /// `columns` are the column names of `rows`, both as the driver returned them.
 /// The nodes come back depth first and a parent always precedes its children,
 /// so the frontend renders indentation from the array order alone.
-pub fn parse(driver: DbDriver, columns: &[String], rows: &[Vec<Option<String>>]) -> DbResult<Vec<PlanNode>> {
+pub fn parse(
+    driver: DbDriver,
+    columns: &[String],
+    rows: &[Vec<Option<String>>],
+) -> DbResult<Vec<PlanNode>> {
     match driver {
         DbDriver::Sqlite => sqlite(columns, rows),
         DbDriver::Postgres => postgres(columns, rows),
@@ -45,7 +49,10 @@ pub fn parse(driver: DbDriver, columns: &[String], rows: &[Vec<Option<String>>])
 }
 
 fn prop(name: &str, value: impl Into<String>) -> PlanProperty {
-    PlanProperty { name: name.to_owned(), value: value.into() }
+    PlanProperty {
+        name: name.to_owned(),
+        value: value.into(),
+    }
 }
 
 /// A scalar JSON value as text; arrays and objects have no place in the panel.
@@ -60,27 +67,49 @@ fn scalar(value: &Value) -> Option<String> {
 
 /// The scalar fields of `object` as properties.
 fn scalars(object: &Map<String, Value>) -> Vec<PlanProperty> {
-    object.iter().filter_map(|(name, value)| scalar(value).map(|value| prop(name, value))).collect()
+    object
+        .iter()
+        .filter_map(|(name, value)| scalar(value).map(|value| prop(name, value)))
+        .collect()
 }
 
 /// `text` on one line, cut to `EXCERPT_CHARS` characters, for an error message.
 fn excerpt(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(EXCERPT_CHARS).collect()
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(EXCERPT_CHARS)
+        .collect()
 }
 
 /// The first cell of the first row, taken from column `name` when it exists.
 fn first_cell(columns: &[String], rows: &[Vec<Option<String>>], name: &str) -> Option<String> {
     let row = rows.first()?;
-    let index = columns.iter().position(|column| column.eq_ignore_ascii_case(name)).unwrap_or(0);
-    row.get(index).cloned().flatten().filter(|text| !text.trim().is_empty())
+    let index = columns
+        .iter()
+        .position(|column| column.eq_ignore_ascii_case(name))
+        .unwrap_or(0);
+    row.get(index)
+        .cloned()
+        .flatten()
+        .filter(|text| !text.trim().is_empty())
 }
 
 /// The JSON of an `EXPLAIN` answer, with the text it was read from for errors.
-fn plan_json(columns: &[String], rows: &[Vec<Option<String>>], name: &str, what: &str) -> DbResult<(Value, String)> {
+fn plan_json(
+    columns: &[String],
+    rows: &[Vec<Option<String>>],
+    name: &str,
+    what: &str,
+) -> DbResult<(Value, String)> {
     let text = first_cell(columns, rows, name)
         .ok_or_else(|| DbError::protocol(format!("{what} plan: the EXPLAIN result has no rows")))?;
     let json = serde_json::from_str(&text).map_err(|error| {
-        DbError::protocol(format!("{what} plan: the EXPLAIN result is not JSON ({error}): {}", excerpt(&text)))
+        DbError::protocol(format!(
+            "{what} plan: the EXPLAIN result is not JSON ({error}): {}",
+            excerpt(&text)
+        ))
     })?;
     Ok((json, text))
 }
@@ -95,14 +124,24 @@ struct SqliteRow {
 /// SQLite rows: `id, parent, notused, detail` (`SCAN o`, `SEARCH c USING …`).
 fn sqlite(columns: &[String], rows: &[Vec<Option<String>>]) -> DbResult<Vec<PlanNode>> {
     if rows.is_empty() {
-        return Err(DbError::protocol("SQLite plan: the EXPLAIN QUERY PLAN result is empty"));
+        return Err(DbError::protocol(
+            "SQLite plan: the EXPLAIN QUERY PLAN result is empty",
+        ));
     }
-    let find = |name: &str| columns.iter().position(|column| column.eq_ignore_ascii_case(name));
+    let find = |name: &str| {
+        columns
+            .iter()
+            .position(|column| column.eq_ignore_ascii_case(name))
+    };
     let (id_col, parent_col, detail_col) = match (find("id"), find("parent"), find("detail")) {
         (Some(id), Some(parent), Some(detail)) => (id, parent, detail),
         // Some builds name the columns differently; the order is still id, parent, …, detail.
         _ if rows.iter().all(|row| row.len() >= 4) => (0, 1, 3),
-        _ => return Err(DbError::protocol("SQLite plan: expected the id, parent and detail columns")),
+        _ => {
+            return Err(DbError::protocol(
+                "SQLite plan: expected the id, parent and detail columns",
+            ))
+        }
     };
     let entries: Vec<SqliteRow> = rows
         .iter()
@@ -117,7 +156,10 @@ fn sqlite(columns: &[String], rows: &[Vec<Option<String>>]) -> DbResult<Vec<Plan
     let mut roots = Vec::new();
     for (index, entry) in entries.iter().enumerate() {
         // A top-level row points at parent 0, which is not a row of the plan.
-        match entries.iter().position(|candidate| candidate.id == entry.parent) {
+        match entries
+            .iter()
+            .position(|candidate| candidate.id == entry.parent)
+        {
             Some(parent) if parent != index => children[parent].push(index),
             _ => roots.push(index),
         }
@@ -166,12 +208,27 @@ fn sqlite_visit(
 /// A SQLite step (`SCAN o`, `SEARCH c USING …`) as an operation and its target.
 fn sqlite_operation(detail: &str) -> (String, String) {
     let words: Vec<&str> = detail.split_whitespace().collect();
-    let object = |index: usize| words.get(index).map(|word| format!("table: {word};")).unwrap_or_default();
-    let using = || detail.find(" USING ").map(|index| detail[index + 1..].to_owned()).unwrap_or_default();
+    let object = |index: usize| {
+        words
+            .get(index)
+            .map(|word| format!("table: {word};"))
+            .unwrap_or_default()
+    };
+    let using = || {
+        detail
+            .find(" USING ")
+            .map(|index| detail[index + 1..].to_owned())
+            .unwrap_or_default()
+    };
     match words.first().copied() {
-        Some("SCAN") if detail.contains(" USING ") => ("Index Scan".into(), format!("{} {}", object(1), using())),
+        Some("SCAN") if detail.contains(" USING ") => {
+            ("Index Scan".into(), format!("{} {}", object(1), using()))
+        }
         Some("SCAN") => ("Full Scan".into(), object(1)),
-        Some("SEARCH") => ("Index Scan".into(), format!("{} {}", object(1), using()).trim().to_owned()),
+        Some("SEARCH") => (
+            "Index Scan".into(),
+            format!("{} {}", object(1), using()).trim().to_owned(),
+        ),
         Some("USE") if detail.contains("ORDER BY") => ("Order By".into(), String::new()),
         Some("USE") if detail.contains("GROUP BY") => ("Group By".into(), String::new()),
         Some("USE") if detail.contains("DISTINCT") => ("Distinct".into(), String::new()),
@@ -184,7 +241,10 @@ fn sqlite_operation(detail: &str) -> (String, String) {
 fn postgres(columns: &[String], rows: &[Vec<Option<String>>]) -> DbResult<Vec<PlanNode>> {
     let (json, text) = plan_json(columns, rows, "QUERY PLAN", "PostgreSQL")?;
     let roots = json.as_array().ok_or_else(|| {
-        DbError::protocol(format!("PostgreSQL plan: the EXPLAIN result is not an array: {}", excerpt(&text)))
+        DbError::protocol(format!(
+            "PostgreSQL plan: the EXPLAIN result is not an array: {}",
+            excerpt(&text)
+        ))
     })?;
     let mut out = Vec::new();
     for root in roots {
@@ -193,7 +253,10 @@ fn postgres(columns: &[String], rows: &[Vec<Option<String>>]) -> DbResult<Vec<Pl
         }
     }
     if out.is_empty() {
-        return Err(DbError::protocol(format!("PostgreSQL plan: the EXPLAIN result has no Plan: {}", excerpt(&text))));
+        return Err(DbError::protocol(format!(
+            "PostgreSQL plan: the EXPLAIN result has no Plan: {}",
+            excerpt(&text)
+        )));
     }
     Ok(out)
 }
@@ -220,7 +283,12 @@ fn postgres_node(node: &Value, parent: Option<u32>, depth: u32, out: &mut Vec<Pl
         detail: text("Relation Name").to_owned(),
         properties,
     });
-    for child in node.get("Plans").and_then(Value::as_array).into_iter().flatten() {
+    for child in node
+        .get("Plans")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         postgres_node(child, Some(id), depth + 1, out);
     }
 }
@@ -229,15 +297,29 @@ fn postgres_node(node: &Value, parent: Option<u32>, depth: u32, out: &mut Vec<Pl
 fn mysql(columns: &[String], rows: &[Vec<Option<String>>]) -> DbResult<Vec<PlanNode>> {
     let (json, text) = plan_json(columns, rows, "EXPLAIN", "MySQL")?;
     let block = json.get("query_block").ok_or_else(|| {
-        DbError::protocol(format!("MySQL plan: the EXPLAIN result has no query_block: {}", excerpt(&text)))
+        DbError::protocol(format!(
+            "MySQL plan: the EXPLAIN result has no query_block: {}",
+            excerpt(&text)
+        ))
     })?;
     let mut out = Vec::new();
     mysql_block(block, None, 0, &mut out);
     if out.is_empty() {
         // A block with no table (`SELECT 1`) still has a plan: show the block.
         let properties = block.as_object().map(scalars).unwrap_or_default();
-        let operation = block.get("message").and_then(Value::as_str).unwrap_or("Query Block").to_owned();
-        out.push(PlanNode { id: 0, parent: None, depth: 0, operation, detail: String::new(), properties });
+        let operation = block
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("Query Block")
+            .to_owned();
+        out.push(PlanNode {
+            id: 0,
+            parent: None,
+            depth: 0,
+            operation,
+            detail: String::new(),
+            properties,
+        });
     }
     Ok(out)
 }
@@ -293,11 +375,17 @@ fn mysql_value(value: &Value, parent: Option<u32>, depth: u32, out: &mut Vec<Pla
                 id,
                 parent,
                 depth,
-                operation: text("table_name").or_else(|| text("access_type")).unwrap_or("Table").to_owned(),
+                operation: text("table_name")
+                    .or_else(|| text("access_type"))
+                    .unwrap_or("Table")
+                    .to_owned(),
                 detail: text("access_type").unwrap_or_default().to_owned(),
                 properties: scalars(map),
             });
-            for child in map.values().filter(|value| value.is_object() || value.is_array()) {
+            for child in map
+                .values()
+                .filter(|value| value.is_object() || value.is_array())
+            {
                 mysql_value(child, Some(id), depth + 1, out);
             }
         }
@@ -320,7 +408,10 @@ mod tests {
     }
 
     fn rows(values: Vec<Vec<&str>>) -> Vec<Vec<Option<String>>> {
-        values.into_iter().map(|row| row.into_iter().map(|cell| Some(cell.to_owned())).collect()).collect()
+        values
+            .into_iter()
+            .map(|row| row.into_iter().map(|cell| Some(cell.to_owned())).collect())
+            .collect()
     }
 
     fn json_rows(text: &str) -> Vec<Vec<Option<String>>> {
@@ -329,9 +420,18 @@ mod tests {
 
     #[test]
     fn explains_per_dialect() {
-        assert_eq!(explain_statement(DbDriver::Sqlite, "select 1;"), "EXPLAIN QUERY PLAN select 1");
-        assert_eq!(explain_statement(DbDriver::Postgres, " select 1 "), "EXPLAIN (FORMAT JSON) select 1");
-        assert_eq!(explain_statement(DbDriver::Mysql, "SELECT 1"), "EXPLAIN FORMAT=JSON SELECT 1");
+        assert_eq!(
+            explain_statement(DbDriver::Sqlite, "select 1;"),
+            "EXPLAIN QUERY PLAN select 1"
+        );
+        assert_eq!(
+            explain_statement(DbDriver::Postgres, " select 1 "),
+            "EXPLAIN (FORMAT JSON) select 1"
+        );
+        assert_eq!(
+            explain_statement(DbDriver::Mysql, "SELECT 1"),
+            "EXPLAIN FORMAT=JSON SELECT 1"
+        );
         // The three drivers without a plan get the statement back unchanged.
         for driver in [DbDriver::SqlServer, DbDriver::Clickhouse, DbDriver::Oracle] {
             assert_eq!(explain_statement(driver, " select 1; "), " select 1; ");
@@ -346,7 +446,12 @@ mod tests {
             &rows(vec![
                 vec!["2", "0", "0", "CO-ROUTINE sub"],
                 vec!["3", "2", "0", "SCAN t"],
-                vec!["5", "0", "0", "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)"],
+                vec![
+                    "5",
+                    "0",
+                    "0",
+                    "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+                ],
             ]),
         )
         .unwrap();
@@ -359,8 +464,14 @@ mod tests {
         assert_eq!(plan[1].operation, "Full Scan");
         assert_eq!(plan[1].detail, "table: t;");
         assert_eq!(plan[2].operation, "Index Scan");
-        assert_eq!(plan[2].detail, "table: c; USING INTEGER PRIMARY KEY (rowid=?)");
-        assert!(plan[1].properties.iter().any(|property| property.name == "Detail" && property.value == "SCAN t"));
+        assert_eq!(
+            plan[2].detail,
+            "table: c; USING INTEGER PRIMARY KEY (rowid=?)"
+        );
+        assert!(plan[1]
+            .properties
+            .iter()
+            .any(|property| property.name == "Detail" && property.value == "SCAN t"));
     }
 
     #[test]
@@ -385,20 +496,46 @@ mod tests {
               {"Node Type": "Seq Scan", "Relation Name": "users", "Alias": "u"},
               {"Node Type": "Index Scan", "Relation Name": "orders", "Index Name": "orders_pkey"}
             ]}}]"#;
-        let plan = parse(DbDriver::Postgres, &columns(&["QUERY PLAN"]), &json_rows(json)).unwrap();
+        let plan = parse(
+            DbDriver::Postgres,
+            &columns(&["QUERY PLAN"]),
+            &json_rows(json),
+        )
+        .unwrap();
         assert_eq!(plan.len(), 3);
         assert_eq!((plan[0].id, plan[0].parent, plan[0].depth), (0, None, 0));
-        assert_eq!((plan[0].operation.as_str(), plan[0].detail.as_str()), ("Hash Join", ""));
+        assert_eq!(
+            (plan[0].operation.as_str(), plan[0].detail.as_str()),
+            ("Hash Join", "")
+        );
         assert_eq!((plan[1].parent, plan[1].depth), (Some(0), 1));
-        assert_eq!((plan[1].operation.as_str(), plan[1].detail.as_str()), ("Seq Scan", "users"));
+        assert_eq!(
+            (plan[1].operation.as_str(), plan[1].detail.as_str()),
+            ("Seq Scan", "users")
+        );
         assert_eq!((plan[2].parent, plan[2].depth), (Some(0), 1));
         for name in ["Node Type", "Relation Name"] {
-            assert!(plan[1].properties.iter().any(|property| property.name == name), "{name} is in the panel");
+            assert!(
+                plan[1]
+                    .properties
+                    .iter()
+                    .any(|property| property.name == name),
+                "{name} is in the panel"
+            );
         }
-        assert!(plan[0].properties.iter().any(|property| property.name == "Total Cost" && property.value == "12.5"));
+        assert!(plan[0]
+            .properties
+            .iter()
+            .any(|property| property.name == "Total Cost" && property.value == "12.5"));
         // Arrays are skipped, and the nested `Plans` never shows up as a property.
-        assert!(plan[0].properties.iter().all(|property| property.name != "Output"));
-        assert!(plan[0].properties.iter().all(|property| property.name != "Plans"));
+        assert!(plan[0]
+            .properties
+            .iter()
+            .all(|property| property.name != "Output"));
+        assert!(plan[0]
+            .properties
+            .iter()
+            .all(|property| property.name != "Plans"));
     }
 
     #[test]
@@ -408,8 +545,14 @@ mod tests {
         let plan = parse(DbDriver::Mysql, &columns(&["EXPLAIN"]), &json_rows(json)).unwrap();
         assert_eq!(plan.len(), 1);
         assert_eq!((plan[0].id, plan[0].parent, plan[0].depth), (0, None, 0));
-        assert_eq!((plan[0].operation.as_str(), plan[0].detail.as_str()), ("users", "ALL"));
-        assert!(plan[0].properties.iter().any(|property| property.name == "rows_examined_per_scan"));
+        assert_eq!(
+            (plan[0].operation.as_str(), plan[0].detail.as_str()),
+            ("users", "ALL")
+        );
+        assert!(plan[0]
+            .properties
+            .iter()
+            .any(|property| property.name == "rows_examined_per_scan"));
     }
 
     #[test]
@@ -420,22 +563,49 @@ mod tests {
         ]}}"#;
         let plan = parse(DbDriver::Mysql, &columns(&["EXPLAIN"]), &json_rows(json)).unwrap();
         assert_eq!(plan.len(), 3);
-        assert_eq!((plan[0].operation.as_str(), plan[0].parent, plan[0].depth), ("Nested Loop", None, 0));
-        assert_eq!((plan[1].operation.as_str(), plan[1].parent, plan[1].depth), ("a", Some(0), 1));
-        assert_eq!((plan[2].operation.as_str(), plan[2].parent, plan[2].depth), ("b", Some(0), 1));
-        assert!(plan[2].properties.iter().any(|property| property.name == "key" && property.value == "PRIMARY"));
+        assert_eq!(
+            (plan[0].operation.as_str(), plan[0].parent, plan[0].depth),
+            ("Nested Loop", None, 0)
+        );
+        assert_eq!(
+            (plan[1].operation.as_str(), plan[1].parent, plan[1].depth),
+            ("a", Some(0), 1)
+        );
+        assert_eq!(
+            (plan[2].operation.as_str(), plan[2].parent, plan[2].depth),
+            ("b", Some(0), 1)
+        );
+        assert!(plan[2]
+            .properties
+            .iter()
+            .any(|property| property.name == "key" && property.value == "PRIMARY"));
     }
 
     #[test]
     fn rejects_answers_it_cannot_read() {
-        let invalid = parse(DbDriver::Postgres, &columns(&["QUERY PLAN"]), &json_rows("not json")).unwrap_err();
+        let invalid = parse(
+            DbDriver::Postgres,
+            &columns(&["QUERY PLAN"]),
+            &json_rows("not json"),
+        )
+        .unwrap_err();
         assert_eq!(invalid.code, DbErrorCode::Protocol);
         assert!(invalid.message.contains("not json"), "{}", invalid.message);
 
-        let no_plan = parse(DbDriver::Postgres, &columns(&["QUERY PLAN"]), &json_rows(r#"[{"Other": 1}]"#)).unwrap_err();
+        let no_plan = parse(
+            DbDriver::Postgres,
+            &columns(&["QUERY PLAN"]),
+            &json_rows(r#"[{"Other": 1}]"#),
+        )
+        .unwrap_err();
         assert_eq!(no_plan.code, DbErrorCode::Protocol);
 
-        let no_block = parse(DbDriver::Mysql, &columns(&["EXPLAIN"]), &json_rows(r#"{"other": 1}"#)).unwrap_err();
+        let no_block = parse(
+            DbDriver::Mysql,
+            &columns(&["EXPLAIN"]),
+            &json_rows(r#"{"other": 1}"#),
+        )
+        .unwrap_err();
         assert_eq!(no_block.code, DbErrorCode::Protocol);
 
         let no_rows = parse(DbDriver::Postgres, &columns(&["QUERY PLAN"]), &[]).unwrap_err();
@@ -445,14 +615,24 @@ mod tests {
         assert_eq!(no_columns.code, DbErrorCode::Protocol);
 
         // SQLite cannot be explained through `parse` without the plan columns.
-        let narrow = parse(DbDriver::Sqlite, &columns(&["a", "b"]), &rows(vec![vec!["1", "0"]])).unwrap_err();
+        let narrow = parse(
+            DbDriver::Sqlite,
+            &columns(&["a", "b"]),
+            &rows(vec![vec!["1", "0"]]),
+        )
+        .unwrap_err();
         assert_eq!(narrow.code, DbErrorCode::Protocol);
     }
 
     #[test]
     fn error_messages_are_english_and_quote_a_short_excerpt() {
         let long = "x".repeat(1000);
-        let error = parse(DbDriver::Postgres, &columns(&["QUERY PLAN"]), &json_rows(&long)).unwrap_err();
+        let error = parse(
+            DbDriver::Postgres,
+            &columns(&["QUERY PLAN"]),
+            &json_rows(&long),
+        )
+        .unwrap_err();
         assert!(error.message.is_ascii(), "{}", error.message);
         assert!(error.message.len() < 400, "{}", error.message);
     }

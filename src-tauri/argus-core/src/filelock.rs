@@ -51,7 +51,10 @@ pub struct LockReport {
 }
 
 impl LockReport {
-    pub fn combine(base: ArgusResult<Self>, handles: crate::handles::HandleReport) -> ArgusResult<Self> {
+    pub fn combine(
+        base: ArgusResult<Self>,
+        handles: crate::handles::HandleReport,
+    ) -> ArgusResult<Self> {
         let mut report = match base {
             Ok(report) => report,
             Err(_) if handles.summary.available => Self {
@@ -310,10 +313,12 @@ mod tests {
         .unwrap();
         assert_eq!(report.lockers.len(), 1);
         assert!(report.restart_error.is_some());
-        assert!(LockReport::combine(
-            Err(ArgusError::new(ArgusErrorCode::NotFound, "missing")),
-            HandleReport::default()
-        )
-        .is_err());
+        assert!(
+            LockReport::combine(
+                Err(ArgusError::new(ArgusErrorCode::NotFound, "missing")),
+                HandleReport::default()
+            )
+            .is_err()
+        );
     }
 }

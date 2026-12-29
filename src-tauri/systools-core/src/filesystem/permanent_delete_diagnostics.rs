@@ -32,9 +32,7 @@ mod volume_filesystem {
         ptr,
     };
 
-    use windows_sys::Win32::Storage::FileSystem::{
-        GetVolumeInformationW, GetVolumePathNameW,
-    };
+    use windows_sys::Win32::Storage::FileSystem::{GetVolumeInformationW, GetVolumePathNameW};
 
     // The crate enables `windows-sys` without `Win32_System_Diagnostics_Debug`, so the
     // thread error-mode entry points are bound directly to kernel32. Signatures match
@@ -53,7 +51,8 @@ mod volume_filesystem {
     impl CriticalErrorMode {
         fn enter() -> io::Result<Self> {
             let previous = unsafe { GetThreadErrorMode() };
-            if unsafe { SetThreadErrorMode(previous | SEM_FAILCRITICALERRORS, ptr::null_mut()) } == 0
+            if unsafe { SetThreadErrorMode(previous | SEM_FAILCRITICALERRORS, ptr::null_mut()) }
+                == 0
             {
                 return Err(io::Error::last_os_error());
             }

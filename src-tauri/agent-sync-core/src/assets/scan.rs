@@ -23,8 +23,8 @@ use walkdir::WalkDir;
 use crate::adapters::{self, McpConfigFormat};
 use crate::assets::{
     AgentSyncError, AgentSyncErrorCode, AssetFile, AssetKind, GlobalSourceRef, Result,
-    ScanDecision, ScanFileChange, ScanFileStatus, ScanIndex, ScanIndexAsset, ScanIndexStatus,
-    meta, repo, scan_index, tree,
+    ScanDecision, ScanFileChange, ScanFileStatus, ScanIndex, ScanIndexAsset, ScanIndexStatus, meta,
+    repo, scan_index, tree,
 };
 use crate::mcp::{EnvValue, McpServer};
 use crate::model::{AgentId, Scope};
@@ -711,10 +711,7 @@ fn discover_mcp(scope: Scope, base: &Path, out: &mut Vec<Candidate>, skipped: &m
 /// directories (`base` = the home directory) or one project root. Import
 /// re-runs this to re-read the winning source and verify the index digests
 /// before writing.
-pub(crate) fn discover_candidates(
-    scope: Scope,
-    base: &Path,
-) -> (Vec<Candidate>, Vec<String>) {
+pub(crate) fn discover_candidates(scope: Scope, base: &Path) -> (Vec<Candidate>, Vec<String>) {
     let mut skipped: Vec<String> = Vec::new();
     let mut candidates: Vec<Candidate> = Vec::new();
     discover_skills(scope, base, &mut candidates, &mut skipped);

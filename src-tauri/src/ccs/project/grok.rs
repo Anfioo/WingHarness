@@ -49,8 +49,8 @@ pub fn project(provider: &Provider) -> Result<Vec<PatchOp>, String> {
         text.parse::<toml::Value>()
             .map_err(|e| format!("Invalid Grok Build config.toml: {e}"))?
     };
-    let json_doc = serde_json::to_value(doc)
-        .map_err(|e| format!("Invalid Grok Build config.toml: {e}"))?;
+    let json_doc =
+        serde_json::to_value(doc).map_err(|e| format!("Invalid Grok Build config.toml: {e}"))?;
 
     let Some(name) = resolve_table_name(&json_doc)? else {
         // Empty configuration: nothing to project.

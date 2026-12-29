@@ -2,8 +2,7 @@ use super::*;
 use crate::{
     filesystem::metadata::display_path,
     storage::{
-        analysis::models::AnalysisScanMode,
-        large_files::models::LARGE_FILE_CANDIDATE_FLOOR_BYTES,
+        analysis::models::AnalysisScanMode, large_files::models::LARGE_FILE_CANDIDATE_FLOOR_BYTES,
         traversal::analysis_projection::analysis_result,
         traversal::large_file_projection::large_file_entries_from_snapshot,
     },

@@ -16,7 +16,9 @@ use md_editor_core::{recent, session, settings, store};
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 fn serial() -> MutexGuard<'static, ()> {
-    TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn scratch_dir(name: &str) -> PathBuf {
@@ -346,7 +348,9 @@ fn session_drops_tabs_without_a_path() {
 fn session_caps_the_tab_list() {
     let _guard = serial();
     reset_config_dir();
-    let tabs: Vec<MdSessionTab> = (0..60).map(|index| tab(&format!("C:\\docs\\{index}.md"))).collect();
+    let tabs: Vec<MdSessionTab> = (0..60)
+        .map(|index| tab(&format!("C:\\docs\\{index}.md")))
+        .collect();
 
     session::set(&MdSession {
         tabs,

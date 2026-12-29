@@ -13,8 +13,8 @@ use std::io;
 
 use winreg::{
     enums::{
-        HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, KEY_WOW64_32KEY,
-        KEY_WOW64_64KEY,
+        HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
+        KEY_WRITE,
     },
     transaction::Transaction,
     RegKey,
@@ -67,7 +67,10 @@ fn parse_arguments(arguments: &[OsString]) -> Option<(&str, &str)> {
 /// Only `WindowsRegistered` and `WindowsMsi` registrations own a removable
 /// record. AppX packages and winget products are managed by their own stores,
 /// so they are rejected as unsupported instead of guessing a registry key.
-pub(crate) fn remove_record(application: &InstalledApplication, dry_run: bool) -> PlatformResult<()> {
+pub(crate) fn remove_record(
+    application: &InstalledApplication,
+    dry_run: bool,
+) -> PlatformResult<()> {
     let Some(registration) = application.uninstall_registration.as_ref() else {
         return Err(PlatformError::new(
             PlatformErrorCode::Unsupported,
@@ -118,7 +121,10 @@ fn remove_msi(
 ) -> PlatformResult<()> {
     validate_key_name(product_code)?;
     // MSI records can live in either registry view depending on the package.
-    let views = [WindowsRegistryView::Registry64, WindowsRegistryView::Registry32];
+    let views = [
+        WindowsRegistryView::Registry64,
+        WindowsRegistryView::Registry32,
+    ];
     if dry_run {
         for view in views {
             record_exists(product_code, scope, view)?;
@@ -129,9 +135,7 @@ fn remove_msi(
     for view in views {
         removed |= delete_record(product_code, scope, view)?;
     }
-    log::info!(
-        "systools_application_record_removed scope={scope:?} kind=msi removed={removed}"
-    );
+    log::info!("systools_application_record_removed scope={scope:?} kind=msi removed={removed}");
     Ok(())
 }
 
@@ -156,10 +160,8 @@ fn record_exists(
     view: WindowsRegistryView,
 ) -> PlatformResult<bool> {
     let root = registry_root(scope);
-    let parent = match root.open_subkey_with_flags(
-        UNINSTALL_PATH,
-        KEY_READ | registry_flags(view),
-    ) {
+    let parent = match root.open_subkey_with_flags(UNINSTALL_PATH, KEY_READ | registry_flags(view))
+    {
         Ok(parent) => parent,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(registry_error("open uninstall key", &error)),
@@ -188,8 +190,8 @@ fn delete_record(
     let mut descendants = Vec::new();
     collect_descendants(&parent, key_name, &mut descendants)
         .map_err(|error| registry_error("enumerate application record children", &error))?;
-    let transaction = Transaction::new()
-        .map_err(|error| registry_error("begin registry transaction", &error))?;
+    let transaction =
+        Transaction::new().map_err(|error| registry_error("begin registry transaction", &error))?;
     // Children are collected child-first, so every delete is a leaf delete.
     for path in &descendants {
         parent
@@ -214,19 +216,13 @@ fn delete_record(
 }
 
 /// Lists every descendant of `path` below `parent`, deepest first.
-fn collect_descendants(
-    parent: &RegKey,
-    path: &str,
-    output: &mut Vec<String>,
-) -> io::Result<()> {
+fn collect_descendants(parent: &RegKey, path: &str, output: &mut Vec<String>) -> io::Result<()> {
     let key = match parent.open_subkey_with_flags(path, KEY_READ) {
         Ok(key) => key,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(error),
     };
-    let children = key
-        .enum_keys()
-        .collect::<io::Result<Vec<String>>>()?;
+    let children = key.enum_keys().collect::<io::Result<Vec<String>>>()?;
     // The read handle must be released before the transaction commits.
     drop(key);
     for child in children {

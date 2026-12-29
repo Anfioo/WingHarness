@@ -224,13 +224,11 @@ fn sources_for(prepared: &[&PreparedRequest]) -> Vec<IconSource> {
     order
         .into_iter()
         .filter_map(|identity| {
-            chosen
-                .remove(&identity)
-                .map(|(path, mode, _)| IconSource {
-                    identity,
-                    path,
-                    mode,
-                })
+            chosen.remove(&identity).map(|(path, mode, _)| IconSource {
+                identity,
+                path,
+                mode,
+            })
         })
         .collect()
 }
@@ -245,11 +243,7 @@ fn resolve(sources: &[IconSource], cache_root: &Path) -> HashMap<String, Vec<u8>
             Some(png) => {
                 resolved.insert(source.identity.clone(), png);
             }
-            None => misses.push((
-                source.identity.clone(),
-                source.path.clone(),
-                key,
-            )),
+            None => misses.push((source.identity.clone(), source.path.clone(), key)),
         }
     }
     if misses.is_empty() {
@@ -474,7 +468,11 @@ mod tests {
                 FileIconItemKind::File,
                 FileIconMode::Automatic,
             ),
-            request("relative.pdf", FileIconItemKind::File, FileIconMode::Generic),
+            request(
+                "relative.pdf",
+                FileIconItemKind::File,
+                FileIconMode::Generic,
+            ),
         ];
 
         let batch = load_file_icons(&requests, &cache_root).expect("the batch must not fail");

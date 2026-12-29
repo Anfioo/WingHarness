@@ -3,8 +3,8 @@
 //! `argus-core` owns the on-disk format (atomic staged write, corrupt-file
 //! backup, clamping); this module only names the operations the commands use.
 
-use argus_core::ArgusError;
 use argus_core::models::ArgusSettings;
+use argus_core::ArgusError;
 
 pub use argus_core::store::{load, save};
 

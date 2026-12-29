@@ -13,9 +13,9 @@ pub static CONFIG_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 /// Resolve the data directory.
 pub fn dir() -> ServerResult<&'static PathBuf> {
-    CONFIG_DIR.get().ok_or_else(|| {
-        ServerError::internal("The server data directory is unavailable.")
-    })
+    CONFIG_DIR
+        .get()
+        .ok_or_else(|| ServerError::internal("The server data directory is unavailable."))
 }
 
 /// The directory itself, created on first use.

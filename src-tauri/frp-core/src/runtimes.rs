@@ -12,7 +12,9 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 use crate::error::{FrpError, FrpResult};
-use crate::models::{FrpProfile, RuntimePolicy, RuntimeProbe, RuntimeRecord, RuntimeView, Workspace};
+use crate::models::{
+    FrpProfile, RuntimePolicy, RuntimeProbe, RuntimeRecord, RuntimeView, Workspace,
+};
 use crate::runtime_probe;
 use crate::store::unix_now;
 
@@ -381,7 +383,9 @@ mod tests {
                     .map(|version| format!("frpc version {version}"))
                     .unwrap_or_else(|| "frpc: something odd".to_string()),
             ),
-            error: version.is_none().then(|| "No version could be parsed.".to_string()),
+            error: version
+                .is_none()
+                .then(|| "No version could be parsed.".to_string()),
         }
     }
 
@@ -397,16 +401,13 @@ mod tests {
         let path = binary(&directory, "frpc.exe");
 
         let mut workspace = Workspace::default();
-        let record = import(&mut workspace, &path, &probe_result(&path, Some("0.69.0")))
-            .expect("import");
+        let record =
+            import(&mut workspace, &path, &probe_result(&path, Some("0.69.0"))).expect("import");
 
         assert_eq!(workspace.runtimes.len(), 1);
         assert_eq!(record.version, "0.69.0");
         assert_eq!(record.path, display_path(&path));
-        assert_eq!(
-            record.platform.as_str(),
-            runtime_probe::platform()
-        );
+        assert_eq!(record.platform.as_str(), runtime_probe::platform());
         assert_eq!(record.size_bytes, b"fake frpc binary".len() as u64);
         assert_eq!(record.sha256.len(), 64);
         assert!(record.last_checked_at.is_some());
@@ -510,7 +511,8 @@ mod tests {
         let record =
             import(&mut workspace, &path, &probe_result(&path, Some("0.69.0"))).expect("import");
 
-        let error = delete(&mut workspace, &record.id, |id| id == record.id).expect_err("must refuse");
+        let error =
+            delete(&mut workspace, &record.id, |id| id == record.id).expect_err("must refuse");
         assert_eq!(error.code, crate::error::FrpErrorCode::RuntimeInUse);
         assert_eq!(workspace.runtimes.len(), 1);
     }
@@ -547,7 +549,9 @@ mod tests {
         let mut workspace = Workspace::default();
         let unbound = profile("p1", RuntimePolicy::Pinned, None);
         assert_eq!(
-            resolve_for_profile(&unbound, &workspace).expect_err("must fail").code,
+            resolve_for_profile(&unbound, &workspace)
+                .expect_err("must fail")
+                .code,
             crate::error::FrpErrorCode::RuntimeMissing
         );
 
@@ -563,7 +567,9 @@ mod tests {
 
         std::fs::remove_file(&path).expect("remove binary");
         assert_eq!(
-            resolve_for_profile(&bound, &workspace).expect_err("must fail").code,
+            resolve_for_profile(&bound, &workspace)
+                .expect_err("must fail")
+                .code,
             crate::error::FrpErrorCode::RuntimeMissing
         );
     }
@@ -588,7 +594,10 @@ mod tests {
         .expect("import");
 
         let bound = profile("p1", RuntimePolicy::Recommended, Some(&old.id));
-        assert_eq!(resolve_for_profile(&bound, &workspace).expect("resolve").id, old.id);
+        assert_eq!(
+            resolve_for_profile(&bound, &workspace).expect("resolve").id,
+            old.id
+        );
     }
 
     #[test]
@@ -626,7 +635,9 @@ mod tests {
 
         let unbound = profile("p1", RuntimePolicy::Recommended, None);
         assert_eq!(
-            resolve_for_profile(&unbound, &workspace).expect("resolve").id,
+            resolve_for_profile(&unbound, &workspace)
+                .expect("resolve")
+                .id,
             "new"
         );
     }
@@ -636,7 +647,9 @@ mod tests {
         let workspace = Workspace::default();
         let unbound = profile("p1", RuntimePolicy::Recommended, None);
         assert_eq!(
-            resolve_for_profile(&unbound, &workspace).expect_err("must fail").code,
+            resolve_for_profile(&unbound, &workspace)
+                .expect_err("must fail")
+                .code,
             crate::error::FrpErrorCode::RuntimeMissing
         );
     }
@@ -652,7 +665,9 @@ mod tests {
 
         let unbound = profile("p1", RuntimePolicy::Recommended, None);
         assert_eq!(
-            resolve_for_profile(&unbound, &workspace).expect_err("must fail").code,
+            resolve_for_profile(&unbound, &workspace)
+                .expect_err("must fail")
+                .code,
             crate::error::FrpErrorCode::RuntimeMissing
         );
     }
@@ -694,7 +709,10 @@ mod tests {
     #[test]
     fn unknown_versions_rank_below_known_ones() {
         assert_eq!(compare_versions(UNKNOWN_VERSION, "0.1.0"), Ordering::Less);
-        assert_eq!(compare_versions("0.1.0", UNKNOWN_VERSION), Ordering::Greater);
+        assert_eq!(
+            compare_versions("0.1.0", UNKNOWN_VERSION),
+            Ordering::Greater
+        );
         assert_eq!(
             compare_versions(UNKNOWN_VERSION, UNKNOWN_VERSION),
             Ordering::Equal

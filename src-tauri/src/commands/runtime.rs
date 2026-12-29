@@ -150,7 +150,8 @@ pub fn runtime_read_archive(path: String) -> Result<Response, String> {
             MAX_ARCHIVE_BYTES / 1024 / 1024
         ));
     }
-    let bytes = std::fs::read(path).map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
+    let bytes =
+        std::fs::read(path).map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
     Ok(Response::new(bytes))
 }
 
@@ -254,9 +255,28 @@ fn is_reserved_device(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or(name).to_ascii_uppercase();
     matches!(
         stem.as_str(),
-        "CON" | "PRN" | "AUX" | "NUL" | "COM1" | "COM2" | "COM3" | "COM4" | "COM5"
-            | "COM6" | "COM7" | "COM8" | "COM9" | "LPT1" | "LPT2" | "LPT3" | "LPT4"
-            | "LPT5" | "LPT6" | "LPT7" | "LPT8" | "LPT9"
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
     )
 }
 
@@ -388,7 +408,10 @@ mod tests {
 
     #[test]
     fn kind_names_and_bytes_are_exact() {
-        assert!(matches!(RuntimeKind::parse("clash"), Ok(RuntimeKind::Clash)));
+        assert!(matches!(
+            RuntimeKind::parse("clash"),
+            Ok(RuntimeKind::Clash)
+        ));
         assert!(matches!(RuntimeKind::parse("frp"), Ok(RuntimeKind::Frp)));
         assert!(RuntimeKind::parse("Clash").is_err());
         assert!(RuntimeKind::parse("").is_err());

@@ -240,9 +240,11 @@ fn percent_decode(s: &str) -> String {
 /// The driver speaking the protocol of URL scheme `scheme` (wire-compatible products included).
 pub fn scheme_driver(scheme: &str) -> Option<DbDriver> {
     match scheme.to_ascii_lowercase().as_str() {
-        "postgres" | "postgresql" | "pgsql" | "redshift" | "cockroachdb" | "cockroach" | "yugabytedb"
-        | "timescaledb" | "greenplum" => Some(DbDriver::Postgres),
-        "mysql" | "mariadb" | "tidb" | "singlestore" | "memsql" | "oceanbase" => Some(DbDriver::Mysql),
+        "postgres" | "postgresql" | "pgsql" | "redshift" | "cockroachdb" | "cockroach"
+        | "yugabytedb" | "timescaledb" | "greenplum" => Some(DbDriver::Postgres),
+        "mysql" | "mariadb" | "tidb" | "singlestore" | "memsql" | "oceanbase" => {
+            Some(DbDriver::Mysql)
+        }
         "sqlserver" | "mssql" | "mssqlserver" => Some(DbDriver::SqlServer),
         "sqlite" | "sqlite3" => Some(DbDriver::Sqlite),
         "clickhouse" | "http" | "https" => Some(DbDriver::Clickhouse),
@@ -256,12 +258,17 @@ pub fn scheme_driver(scheme: &str) -> Option<DbDriver> {
 pub fn parse_url(raw: &str) -> DbResult<ParsedUrl> {
     let bad = || DbError::invalid("invalid database URL");
     let url = raw.trim();
-    let url = url.strip_prefix("jdbc:").or_else(|| url.strip_prefix("JDBC:")).unwrap_or(url);
+    let url = url
+        .strip_prefix("jdbc:")
+        .or_else(|| url.strip_prefix("JDBC:"))
+        .unwrap_or(url);
     let (scheme, rest) = url.split_once(':').ok_or_else(bad)?;
     let driver = scheme_driver(scheme).ok_or_else(bad)?;
     // JDBC thin URLs: `jdbc:oracle:thin:@//host:port/service` (after the `jdbc:` prefix).
     let rest = if driver == DbDriver::Oracle {
-        rest.strip_prefix("thin:@").or_else(|| rest.strip_prefix("thin:/@")).unwrap_or(rest)
+        rest.strip_prefix("thin:@")
+            .or_else(|| rest.strip_prefix("thin:/@"))
+            .unwrap_or(rest)
     } else {
         rest
     };
@@ -271,7 +278,11 @@ pub fn parse_url(raw: &str) -> DbResult<ParsedUrl> {
         if file.is_empty() {
             return Err(bad());
         }
-        return Ok(ParsedUrl { driver: Some(driver), file: Some(percent_decode(file)), ..Default::default() });
+        return Ok(ParsedUrl {
+            driver: Some(driver),
+            file: Some(percent_decode(file)),
+            ..Default::default()
+        });
     }
     let rest = rest.strip_prefix("//").ok_or_else(bad)?;
     let (main, query) = rest.split_once('?').unwrap_or((rest, ""));
@@ -333,7 +344,10 @@ impl DataSource {
         let u = parse_url(&self.url)?;
         let mut s = self.clone();
         if u.driver.is_some_and(|driver| driver != s.driver) {
-            return Err(DbError::invalid(format!("the URL is not for the {:?} driver", s.driver)));
+            return Err(DbError::invalid(format!(
+                "the URL is not for the {:?} driver",
+                s.driver
+            )));
         }
         if s.driver == DbDriver::Sqlite {
             s.file = u.file;
@@ -464,15 +478,23 @@ fn write(path: &Path, sources: &[DataSource]) -> DbResult<()> {
         std::fs::create_dir_all(dir)?;
     }
     let internal = |e: &dyn std::fmt::Display| DbError::internal(e.to_string());
-    let mut value =
-        toml::Value::try_from(SourcesFile { sources: sources.to_vec() }).map_err(|e| internal(&e))?;
+    let mut value = toml::Value::try_from(SourcesFile {
+        sources: sources.to_vec(),
+    })
+    .map_err(|e| internal(&e))?;
     // `global` is implied by the file a data source was read from, so it is never written.
-    if let Some(list) = value.get_mut("data-source").and_then(toml::Value::as_array_mut) {
+    if let Some(list) = value
+        .get_mut("data-source")
+        .and_then(toml::Value::as_array_mut)
+    {
         for table in list.iter_mut().filter_map(toml::Value::as_table_mut) {
             table.remove("global");
         }
     }
-    std::fs::write(path, toml::to_string_pretty(&value).map_err(|e| internal(&e))?)?;
+    std::fs::write(
+        path,
+        toml::to_string_pretty(&value).map_err(|e| internal(&e))?,
+    )?;
     Ok(())
 }
 
@@ -514,7 +536,10 @@ mod tests {
         let s = load(&path).unwrap().remove(0);
         assert_eq!(s.ssl, DbSslMode::Require);
         assert!(s.introspection.all_databases && s.introspection.all_schemas);
-        assert_eq!((s.color, s.url_only, s.options.transaction), (None, false, DbTxMode::Auto));
+        assert_eq!(
+            (s.color, s.url_only, s.options.transaction),
+            (None, false, DbTxMode::Auto)
+        );
     }
 
     #[test]
@@ -530,9 +555,20 @@ mod tests {
             comment: "careful".into(),
             ssl: DbSslMode::VerifyFull,
             ssl_ca_file: "~/ca.pem".into(),
-            options: DbOptions { time_zone: "UTC".into(), keep_alive_secs: Some(60), ..Default::default() },
-            introspection: DbIntrospection { all_schemas: false, schemas: vec!["app*".into()], ..Default::default() },
-            properties: vec![DbProperty { name: "sql_mode".into(), value: "ANSI".into() }],
+            options: DbOptions {
+                time_zone: "UTC".into(),
+                keep_alive_secs: Some(60),
+                ..Default::default()
+            },
+            introspection: DbIntrospection {
+                all_schemas: false,
+                schemas: vec!["app*".into()],
+                ..Default::default()
+            },
+            properties: vec![DbProperty {
+                name: "sql_mode".into(),
+                value: "ANSI".into(),
+            }],
             ..Default::default()
         };
         save(&path, std::slice::from_ref(&s)).unwrap();
@@ -549,22 +585,57 @@ mod tests {
 
     #[test]
     fn parses_urls() {
-        let u =
-            parse_url("jdbc:postgresql://ann:s%40cret@db.local:5433/shop?sslmode=require&search_path=app").unwrap();
+        let u = parse_url(
+            "jdbc:postgresql://ann:s%40cret@db.local:5433/shop?sslmode=require&search_path=app",
+        )
+        .unwrap();
         assert_eq!(u.driver, Some(DbDriver::Postgres));
-        assert_eq!((u.host.as_str(), u.port, u.database.as_str()), ("db.local", Some(5433), "shop"));
-        assert_eq!((u.user.as_str(), u.password.as_deref()), ("ann", Some("s@cret")));
-        assert_eq!(u.params, vec![("sslmode".into(), "require".into()), ("search_path".into(), "app".into())]);
+        assert_eq!(
+            (u.host.as_str(), u.port, u.database.as_str()),
+            ("db.local", Some(5433), "shop")
+        );
+        assert_eq!(
+            (u.user.as_str(), u.password.as_deref()),
+            ("ann", Some("s@cret"))
+        );
+        assert_eq!(
+            u.params,
+            vec![
+                ("sslmode".into(), "require".into()),
+                ("search_path".into(), "app".into())
+            ]
+        );
         let u = parse_url("mysql://[::1]/app?user=root").unwrap();
-        assert_eq!((u.host.as_str(), u.port, u.user.as_str()), ("::1", None, "root"));
-        assert_eq!(parse_url("jdbc:redshift://r:5439/dev").unwrap().driver, Some(DbDriver::Postgres));
-        assert_eq!(parse_url("tidb://h:4000").unwrap().driver, Some(DbDriver::Mysql));
-        assert_eq!(parse_url("sqlite:/tmp/a.db").unwrap().file.as_deref(), Some("/tmp/a.db"));
+        assert_eq!(
+            (u.host.as_str(), u.port, u.user.as_str()),
+            ("::1", None, "root")
+        );
+        assert_eq!(
+            parse_url("jdbc:redshift://r:5439/dev").unwrap().driver,
+            Some(DbDriver::Postgres)
+        );
+        assert_eq!(
+            parse_url("tidb://h:4000").unwrap().driver,
+            Some(DbDriver::Mysql)
+        );
+        assert_eq!(
+            parse_url("sqlite:/tmp/a.db").unwrap().file.as_deref(),
+            Some("/tmp/a.db")
+        );
         let u = parse_url("oracle://scott:tiger@db.local:1521/ORCLPDB1").unwrap();
         assert_eq!(u.driver, Some(DbDriver::Oracle));
-        assert_eq!((u.host.as_str(), u.port, u.database.as_str()), ("db.local", Some(1521), "ORCLPDB1"));
-        assert_eq!((u.user.as_str(), u.password.as_deref()), ("scott", Some("tiger")));
-        assert_eq!(parse_url("oracledb://hr@db.local/hrdb").unwrap().driver, Some(DbDriver::Oracle));
+        assert_eq!(
+            (u.host.as_str(), u.port, u.database.as_str()),
+            ("db.local", Some(1521), "ORCLPDB1")
+        );
+        assert_eq!(
+            (u.user.as_str(), u.password.as_deref()),
+            ("scott", Some("tiger"))
+        );
+        assert_eq!(
+            parse_url("oracledb://hr@db.local/hrdb").unwrap().driver,
+            Some(DbDriver::Oracle)
+        );
         assert!(parse_url("postgres://h:99999/db").is_err());
     }
 
@@ -579,13 +650,38 @@ mod tests {
             ..Default::default()
         };
         let r = s.resolved().unwrap();
-        assert_eq!((r.host.as_str(), r.port, r.database.as_str(), r.user.as_str()), ("h", Some(6543), "app", "ann"));
-        assert_eq!((r.ssl, r.ssl_ca_file.as_str()), (DbSslMode::VerifyFull, "/ca.pem"));
+        assert_eq!(
+            (
+                r.host.as_str(),
+                r.port,
+                r.database.as_str(),
+                r.user.as_str()
+            ),
+            ("h", Some(6543), "app", "ann")
+        );
+        assert_eq!(
+            (r.ssl, r.ssl_ca_file.as_str()),
+            (DbSslMode::VerifyFull, "/ca.pem")
+        );
         let names: Vec<_> = r.properties.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, ["statement_timeout", "work_mem"]);
         assert_eq!(s.url_password().as_deref(), Some("pw"));
-        assert!(DataSource { url: "mysql://h/db".into(), ..s.clone() }.resolved().is_err());
-        assert_eq!(DataSource { url_only: false, ..s }.resolved().unwrap().host, "localhost");
+        assert!(DataSource {
+            url: "mysql://h/db".into(),
+            ..s.clone()
+        }
+        .resolved()
+        .is_err());
+        assert_eq!(
+            DataSource {
+                url_only: false,
+                ..s
+            }
+            .resolved()
+            .unwrap()
+            .host,
+            "localhost"
+        );
     }
 
     #[test]
@@ -605,11 +701,22 @@ mod tests {
         assert_eq!(resolved.ssl, DbSslMode::VerifyFull);
         assert_eq!(source.url_password().as_deref(), Some("s@cret"));
         assert_eq!(resolved.properties[0].name, "max_execution_time");
-        let http = DataSource { url: "http://localhost/default".into(), ..source.clone() }.resolved().unwrap();
+        let http = DataSource {
+            url: "http://localhost/default".into(),
+            ..source.clone()
+        }
+        .resolved()
+        .unwrap();
         assert_eq!(http.ssl, DbSslMode::Disable);
-        let jdbc = DataSource { url: "jdbc:clickhouse://localhost/analytics".into(), ..source.clone() };
+        let jdbc = DataSource {
+            url: "jdbc:clickhouse://localhost/analytics".into(),
+            ..source.clone()
+        };
         assert_eq!(jdbc.resolved().unwrap().database, "analytics");
-        let secure = DataSource { url: "https://db.example/default?sslmode=disable".into(), ..source };
+        let secure = DataSource {
+            url: "https://db.example/default?sslmode=disable".into(),
+            ..source
+        };
         assert_eq!(secure.resolved().unwrap().ssl, DbSslMode::VerifyFull);
         let error = parse_url("clickhouse://reader:secret@db.example:invalid/default").unwrap_err();
         assert!(!error.message.contains("secret"));
@@ -617,8 +724,8 @@ mod tests {
 
     #[test]
     fn sanitize_url_moves_the_password_out_and_keeps_the_username() {
-        let (url, password) = sanitize_url("postgres://ann:s%40cret@db.local:6543/app?sslmode=require")
-            .unwrap();
+        let (url, password) =
+            sanitize_url("postgres://ann:s%40cret@db.local:6543/app?sslmode=require").unwrap();
         assert_eq!(url, "postgres://ann@db.local:6543/app?sslmode=require");
         assert_eq!(password.as_deref().map(String::as_str), Some("s@cret"));
         // The sanitized URL still resolves the fields the connection needs.
@@ -629,14 +736,16 @@ mod tests {
             ..Default::default()
         };
         let resolved = source.resolved().unwrap();
-        assert_eq!((resolved.user.as_str(), resolved.host.as_str()), ("ann", "db.local"));
+        assert_eq!(
+            (resolved.user.as_str(), resolved.host.as_str()),
+            ("ann", "db.local")
+        );
         assert_eq!(source.url_password(), None);
     }
 
     #[test]
     fn sanitize_url_handles_jdbc_and_leaves_other_urls_alone() {
-        let (url, password) =
-            sanitize_url("jdbc:mysql://root:pw@db.local:3306/app").unwrap();
+        let (url, password) = sanitize_url("jdbc:mysql://root:pw@db.local:3306/app").unwrap();
         assert_eq!(url, "jdbc:mysql://root@db.local:3306/app");
         assert_eq!(password.as_deref().map(String::as_str), Some("pw"));
 

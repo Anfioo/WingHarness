@@ -70,9 +70,8 @@ pub(crate) fn can_force_quit(path: &Path) -> bool {
 }
 
 pub(crate) fn is_current_application(path: &Path) -> bool {
-    std::env::current_exe().is_ok_and(|current| {
-        path_identity_key(&current) == path_identity_key(path)
-    })
+    std::env::current_exe()
+        .is_ok_and(|current| path_identity_key(&current) == path_identity_key(path))
 }
 
 fn is_protected(path: &Path) -> bool {

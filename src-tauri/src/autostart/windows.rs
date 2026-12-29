@@ -109,7 +109,7 @@ mod platform {
     use std::time::{Duration, Instant};
 
     use tauri::AppHandle;
-    use windows::core::{BSTR, Interface, PCWSTR};
+    use windows::core::{Interface, BSTR, PCWSTR};
     use windows::Win32::Foundation::{
         CloseHandle, GetLastError, ERROR_CANCELLED, HANDLE, RPC_E_CHANGED_MODE, WAIT_OBJECT_0,
     };
@@ -128,9 +128,7 @@ mod platform {
         GetCurrentProcess, OpenProcess, OpenProcessToken, WaitForSingleObject, PROCESS_SYNCHRONIZE,
     };
     use windows::Win32::System::Variant::VARIANT;
-    use windows::Win32::UI::Shell::{
-        ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
-    };
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
     use windows::Win32::UI::WindowsAndMessaging::{GetShellWindow, SW_SHOWNORMAL};
     use windows_registry::{Type, CURRENT_USER};
 
@@ -155,9 +153,7 @@ mod platform {
         fn initialize() -> Result<Self, String> {
             let result = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
             if result.is_ok() {
-                Ok(Self {
-                    uninitialize: true,
-                })
+                Ok(Self { uninitialize: true })
             } else if result.0 == RPC_E_CHANGED_MODE.0 {
                 Ok(Self {
                     uninitialize: false,
@@ -206,9 +202,11 @@ mod platform {
     }
 
     fn arguments_request_autostart(arguments: &str) -> bool {
-        arguments
-            .split_whitespace()
-            .any(|argument| argument.trim_matches('"').eq_ignore_ascii_case(AUTOSTART_FLAG))
+        arguments.split_whitespace().any(|argument| {
+            argument
+                .trim_matches('"')
+                .eq_ignore_ascii_case(AUTOSTART_FLAG)
+        })
     }
 
     fn startup_approved_enabled() -> bool {
@@ -277,11 +275,9 @@ mod platform {
         // not an error, so a failed write is only reported in the log.
         match CURRENT_USER.create(STARTUP_APPROVED_KEY) {
             Ok(key) => {
-                if let Err(error) = key.set_bytes(
-                    RUN_VALUE,
-                    Type::Bytes,
-                    &STARTUP_APPROVED_ENABLED_BLOB,
-                ) {
+                if let Err(error) =
+                    key.set_bytes(RUN_VALUE, Type::Bytes, &STARTUP_APPROVED_ENABLED_BLOB)
+                {
                     eprintln!("autostart_startup_approved_write_failed error={error}");
                 }
             }
@@ -337,7 +333,10 @@ mod platform {
                 return false;
             }
         };
-        if !unsafe { task.Enabled() }.map(|enabled| enabled.as_bool()).unwrap_or(false) {
+        if !unsafe { task.Enabled() }
+            .map(|enabled| enabled.as_bool())
+            .unwrap_or(false)
+        {
             return false;
         }
         let definition = match unsafe { task.Definition() } {

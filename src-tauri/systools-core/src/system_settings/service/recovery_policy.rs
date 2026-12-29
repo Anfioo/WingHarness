@@ -171,8 +171,8 @@ pub(super) fn reconciled_recovery_items(
 mod tests {
     use super::*;
     use crate::system_settings::models::{
-        SystemSettingCategory, SystemSettingChangePlanItem, SystemSettingSelectionKind,
-        SystemSettingRiskLevel, SystemSettingItem,
+        SystemSettingCategory, SystemSettingChangePlanItem, SystemSettingItem,
+        SystemSettingRiskLevel, SystemSettingSelectionKind,
     };
 
     fn native(
@@ -270,12 +270,7 @@ mod tests {
 
     #[test]
     fn missing_states_disable_restore_availability() {
-        let mut items = vec![native(
-            "windows.a",
-            SystemSettingStatus::Optimized,
-            1,
-            1,
-        )];
+        let mut items = vec![native("windows.a", SystemSettingStatus::Optimized, 1, 1)];
         assert!(!mark_restore_availability(&mut items, None));
         assert!(!items[0].public.restore_available);
     }
@@ -378,7 +373,9 @@ mod tests {
         let pending_items = vec![pending("windows.a", SystemSettingTargetState::Optimized)];
         let item = recovery_intent(Some(&previous), &pending_items);
         assert_eq!(item.len(), 2);
-        assert!(item.iter().any(|entry| entry.setting_id == "windows.unrelated"));
+        assert!(item
+            .iter()
+            .any(|entry| entry.setting_id == "windows.unrelated"));
         assert!(item.iter().any(|entry| entry.setting_id == "windows.a"));
     }
 

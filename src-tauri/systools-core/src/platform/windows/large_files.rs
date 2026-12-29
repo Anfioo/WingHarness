@@ -19,8 +19,8 @@ use std::{
 
 use windows_sys::Win32::{
     Foundation::{
-        GetLastError, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES,
-        ERROR_NOT_SUPPORTED, HANDLE, INVALID_HANDLE_VALUE,
+        GetLastError, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED,
+        ERROR_NO_MORE_FILES, HANDLE, INVALID_HANDLE_VALUE,
     },
     Storage::FileSystem::{
         FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW, FindNextFileW,

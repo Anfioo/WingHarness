@@ -51,10 +51,7 @@ impl HostKeyProbe {
     }
 
     pub(crate) fn take(&self) -> Option<PresentedHostKey> {
-        self.presented
-            .lock()
-            .ok()
-            .and_then(|mut slot| slot.take())
+        self.presented.lock().ok().and_then(|mut slot| slot.take())
     }
 }
 
@@ -134,7 +131,9 @@ impl russh::client::Handler for Client {
                 return Ok(());
             };
             reply.accept().await;
-            tokio::spawn(crate::forward::bridge_forwarded_channel(channel, host, port));
+            tokio::spawn(crate::forward::bridge_forwarded_channel(
+                channel, host, port,
+            ));
             Ok(())
         }
     }

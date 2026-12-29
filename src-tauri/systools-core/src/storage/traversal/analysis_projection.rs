@@ -19,8 +19,8 @@ use crate::{
         scan_entry_metadata,
     },
     platform::contracts::{
-        current_platform, FileSpaceUsage, NameExclusions, Platform, ScanOmissionCounts, ScanPurpose,
-        SkipReason,
+        current_platform, FileSpaceUsage, NameExclusions, Platform, ScanOmissionCounts,
+        ScanPurpose, SkipReason,
     },
     storage::analysis::models::{
         AnalysisCoverage, AnalysisDirectoryNode, AnalysisEntrySizeStatus, AnalysisIndexSnapshot,
@@ -183,30 +183,30 @@ pub(crate) fn analysis_result_from_snapshot(
     workers: usize,
 ) -> Result<AnalysisResult, String> {
     let scan_mode: AnalysisScanMode = root_aggregate.byte_metric.into();
-    let (entries, total_entry_count) =
-        match cached_list(root, root_aggregate, directories, files) {
-            CachedList::Ready {
-                entries,
-                total_entry_count,
-            } => (entries, total_entry_count),
-            CachedList::NeedsDirectoryRead(reason) => {
-                log::info!(
-                    "analysis_directory_read_required root={} reason={} stage=initial_result",
-                    diagnostic_path(root),
-                    reason.as_str()
-                );
-                let children = read_analysis_children_with_metadata(
-                    root,
-                    excluded_roots,
-                    excluded_names,
-                    AnalysisChildMetadata::ScanSnapshot,
-                )?;
-                let measured = measure_snapshot_files(&children, files, workers, scan_mode);
-                let entries = build_analysis_entries(children, scan_mode, directories, files, &measured);
-                let count = entries.iter().filter(|entry| entry.bytes > 0).count();
-                (entries, count)
-            }
-        };
+    let (entries, total_entry_count) = match cached_list(root, root_aggregate, directories, files) {
+        CachedList::Ready {
+            entries,
+            total_entry_count,
+        } => (entries, total_entry_count),
+        CachedList::NeedsDirectoryRead(reason) => {
+            log::info!(
+                "analysis_directory_read_required root={} reason={} stage=initial_result",
+                diagnostic_path(root),
+                reason.as_str()
+            );
+            let children = read_analysis_children_with_metadata(
+                root,
+                excluded_roots,
+                excluded_names,
+                AnalysisChildMetadata::ScanSnapshot,
+            )?;
+            let measured = measure_snapshot_files(&children, files, workers, scan_mode);
+            let entries =
+                build_analysis_entries(children, scan_mode, directories, files, &measured);
+            let count = entries.iter().filter(|entry| entry.bytes > 0).count();
+            (entries, count)
+        }
+    };
     let mut result = build_result(
         root,
         root_aggregate,
@@ -259,9 +259,7 @@ fn cached_list(
                 matches!(measurement, ChildMeasurement::Directory(value) if value.bytes > 0)
             })
             .count();
-    if aggregate.file_count != retained_count
-        && total_entry_count <= ANALYSIS_VISIBLE_ENTRY_LIMIT
-    {
+    if aggregate.file_count != retained_count && total_entry_count <= ANALYSIS_VISIBLE_ENTRY_LIMIT {
         return CachedList::NeedsDirectoryRead(DirectoryReadReason::IncompleteDetail);
     }
     let ordinary_count = aggregate.direct_file_count.saturating_sub(shared_owners);
@@ -448,14 +446,17 @@ fn build_analysis_entries(
             let mut entry = if metadata.is_dir() {
                 directory_entry(
                     &path,
-                    directories.get(&path).copied().unwrap_or(DirectoryAggregate {
-                        skipped_count: 1,
-                        omissions: ScanOmissionCounts {
-                            other: 1,
+                    directories
+                        .get(&path)
+                        .copied()
+                        .unwrap_or(DirectoryAggregate {
+                            skipped_count: 1,
+                            omissions: ScanOmissionCounts {
+                                other: 1,
+                                ..Default::default()
+                            },
                             ..Default::default()
-                        },
-                        ..Default::default()
-                    }),
+                        }),
                 )
             } else {
                 let usage = measured
@@ -520,7 +521,9 @@ fn file_name(path: &Path) -> String {
 }
 
 fn entry_size_status(aggregate: DirectoryAggregate) -> AnalysisEntrySizeStatus {
-    let counts = aggregate.omissions.with_unclassified(aggregate.skipped_count);
+    let counts = aggregate
+        .omissions
+        .with_unclassified(aggregate.skipped_count);
     if counts.total() == 0 {
         AnalysisEntrySizeStatus::Complete
     } else if aggregate.bytes == 0
@@ -875,7 +878,9 @@ fn project_navigation(
     for name in index.directory_names(parent).unwrap_or_default() {
         let path = parent.join(name);
         let aggregate = directories.get(&path).copied().ok_or_else(|| {
-            CoreError::operation_failed("the analysis directory index does not match its navigation")
+            CoreError::operation_failed(
+                "the analysis directory index does not match its navigation",
+            )
         })?;
         if aggregate.bytes >= minimum_bytes {
             siblings.push((path, OwnedMeasurement::Directory(aggregate)));

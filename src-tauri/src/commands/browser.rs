@@ -155,7 +155,10 @@ pub async fn browser_links_list() -> Result<LinksFile, String> {
 #[tauri::command]
 pub async fn browser_links_save(app: AppHandle, links: Vec<Link>) -> Result<LinksFile, String> {
     let saved = off_thread_t(move || link_store::save(links)).await?;
-    let _ = app.emit(BROWSER_LINKS_CHANGED, serde_json::json!({ "links": &saved.links }));
+    let _ = app.emit(
+        BROWSER_LINKS_CHANGED,
+        serde_json::json!({ "links": &saved.links }),
+    );
     Ok(saved)
 }
 
@@ -163,7 +166,10 @@ pub async fn browser_links_save(app: AppHandle, links: Vec<Link>) -> Result<Link
 #[tauri::command]
 pub async fn browser_links_remove(app: AppHandle, id: String) -> Result<LinksFile, String> {
     let saved = off_thread_t(move || link_store::remove(&id)).await?;
-    let _ = app.emit(BROWSER_LINKS_CHANGED, serde_json::json!({ "links": &saved.links }));
+    let _ = app.emit(
+        BROWSER_LINKS_CHANGED,
+        serde_json::json!({ "links": &saved.links }),
+    );
     Ok(saved)
 }
 
@@ -177,7 +183,10 @@ pub async fn browser_apps_list() -> Result<AppsView, String> {
 #[tauri::command]
 pub async fn browser_apps_save(handle: AppHandle, app: LocalApp) -> Result<AppsView, String> {
     let saved = off_thread_t(move || apps::save(app)).await?;
-    let _ = handle.emit(BROWSER_APPS_CHANGED, serde_json::json!({ "apps": &saved.apps }));
+    let _ = handle.emit(
+        BROWSER_APPS_CHANGED,
+        serde_json::json!({ "apps": &saved.apps }),
+    );
     Ok(saved)
 }
 
@@ -185,7 +194,10 @@ pub async fn browser_apps_save(handle: AppHandle, app: LocalApp) -> Result<AppsV
 #[tauri::command]
 pub async fn browser_apps_remove(app: AppHandle, id: String) -> Result<AppsView, String> {
     let saved = off_thread_t(move || apps::remove(&id)).await?;
-    let _ = app.emit(BROWSER_APPS_CHANGED, serde_json::json!({ "apps": &saved.apps }));
+    let _ = app.emit(
+        BROWSER_APPS_CHANGED,
+        serde_json::json!({ "apps": &saved.apps }),
+    );
     Ok(saved)
 }
 
@@ -251,10 +263,9 @@ pub async fn browser_credentials_import_csv(
     app: AppHandle,
     path: String,
 ) -> Result<CsvImportReport, String> {
-    let (report, origins) = off_thread_t(move || {
-        credentials::import_csv_with_origins(std::path::Path::new(&path))
-    })
-    .await?;
+    let (report, origins) =
+        off_thread_t(move || credentials::import_csv_with_origins(std::path::Path::new(&path)))
+            .await?;
     let _ = app.emit(
         BROWSER_CREDENTIALS_CHANGED,
         serde_json::json!({ "origins": origins }),

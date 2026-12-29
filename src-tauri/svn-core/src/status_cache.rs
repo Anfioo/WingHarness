@@ -126,7 +126,9 @@ pub async fn cached_status(
     let root = tokio::task::spawn_blocking(move || std::fs::canonicalize(owned_path))
         .await
         .map_err(|error| SvnError::CommandFailed(error.to_string()))?
-        .map_err(|error| SvnError::CommandFailed(format!("cannot access the working copy: {error}")))?;
+        .map_err(|error| {
+            SvnError::CommandFailed(format!("cannot access the working copy: {error}"))
+        })?;
     let workspace = get_workspace(&root)?;
     let mut workspace = workspace.lock().await;
     let scan_root = root.clone();

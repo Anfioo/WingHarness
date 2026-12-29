@@ -130,7 +130,11 @@ pub(crate) fn reference_directory_tree_aggregate(root: &std::path::Path) -> Dire
             Ok(entries) => entries,
             Err(error) => {
                 *skipped_count = skipped_count.saturating_add(1);
-                read_failures.record(directory, &error, crate::platform::contracts::FileReadStage::OpenDirectory);
+                read_failures.record(
+                    directory,
+                    &error,
+                    crate::platform::contracts::FileReadStage::OpenDirectory,
+                );
                 return;
             }
         };
@@ -139,7 +143,11 @@ pub(crate) fn reference_directory_tree_aggregate(root: &std::path::Path) -> Dire
                 Ok(entry) => entry,
                 Err(error) => {
                     *skipped_count = skipped_count.saturating_add(1);
-                    read_failures.record(directory, &error, crate::platform::contracts::FileReadStage::ReadDirectory);
+                    read_failures.record(
+                        directory,
+                        &error,
+                        crate::platform::contracts::FileReadStage::ReadDirectory,
+                    );
                     continue;
                 }
             };
@@ -148,7 +156,11 @@ pub(crate) fn reference_directory_tree_aggregate(root: &std::path::Path) -> Dire
                 Ok(metadata) => metadata,
                 Err(error) => {
                     *skipped_count = skipped_count.saturating_add(1);
-                    read_failures.record(&path, &error, crate::platform::contracts::FileReadStage::ReadMetadata);
+                    read_failures.record(
+                        &path,
+                        &error,
+                        crate::platform::contracts::FileReadStage::ReadMetadata,
+                    );
                     continue;
                 }
             };

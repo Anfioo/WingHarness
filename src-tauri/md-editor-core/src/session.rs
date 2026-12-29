@@ -36,11 +36,5 @@ pub fn set(session: &MdSession) -> MdEditorResult<()> {
         .filter(|path| !path.trim().is_empty())
         .cloned();
 
-    save_json(
-        &path,
-        &MdSession {
-            tabs,
-            active_path,
-        },
-    )
+    save_json(&path, &MdSession { tabs, active_path })
 }

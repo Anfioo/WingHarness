@@ -28,10 +28,7 @@ pub async fn start(
     joined.map_err(|_| FrpError::internal(TASK_CANCELLED))?
 }
 
-pub async fn stop(
-    state: State<'_, FrpState>,
-    profile_id: String,
-) -> FrpResult<ConnectionSnapshot> {
+pub async fn stop(state: State<'_, FrpState>, profile_id: String) -> FrpResult<ConnectionSnapshot> {
     let registry = registry(&state);
     let joined = tauri::async_runtime::spawn_blocking(move || registry.stop(&profile_id)).await;
     joined.map_err(|_| FrpError::internal(TASK_CANCELLED))?
@@ -55,45 +52,46 @@ pub async fn restart(
 pub async fn start_all_state(state: &FrpState) -> FrpResult<BatchResult> {
     let registry = Arc::clone(&state.process);
     let cached = state.cached_workspace();
-    let joined = tauri::async_runtime::spawn_blocking(move || -> FrpResult<(BatchResult, Workspace)> {
-        let mut workspace = match cached {
-            Some(workspace) => workspace,
-            None => crate::store::load()?,
-        };
-        registry.set_log_prefs(workspace.prefs.clone());
+    let joined =
+        tauri::async_runtime::spawn_blocking(move || -> FrpResult<(BatchResult, Workspace)> {
+            let mut workspace = match cached {
+                Some(workspace) => workspace,
+                None => crate::store::load()?,
+            };
+            registry.set_log_prefs(workspace.prefs.clone());
 
-        let mut profiles = workspace.profiles.clone();
-        profiles.sort_by(|left, right| {
-            left.sort_order
-                .cmp(&right.sort_order)
-                .then_with(|| left.created_at.cmp(&right.created_at))
-        });
+            let mut profiles = workspace.profiles.clone();
+            profiles.sort_by(|left, right| {
+                left.sort_order
+                    .cmp(&right.sort_order)
+                    .then_with(|| left.created_at.cmp(&right.created_at))
+            });
 
-        let mut result = BatchResult {
-            succeeded: Vec::new(),
-            failed: Vec::new(),
-        };
-        for profile in profiles {
-            match prepare_launch(workspace.clone(), &profile.id) {
-                Ok((launch, updated)) => {
-                    workspace = updated;
-                    match registry.start(launch) {
-                        Ok(_) => result.succeeded.push(profile.id),
-                        Err(error) => result.failed.push(BatchFailure {
-                            profile_id: profile.id,
-                            error,
-                        }),
+            let mut result = BatchResult {
+                succeeded: Vec::new(),
+                failed: Vec::new(),
+            };
+            for profile in profiles {
+                match prepare_launch(workspace.clone(), &profile.id) {
+                    Ok((launch, updated)) => {
+                        workspace = updated;
+                        match registry.start(launch) {
+                            Ok(_) => result.succeeded.push(profile.id),
+                            Err(error) => result.failed.push(BatchFailure {
+                                profile_id: profile.id,
+                                error,
+                            }),
+                        }
                     }
+                    Err(error) => result.failed.push(BatchFailure {
+                        profile_id: profile.id,
+                        error,
+                    }),
                 }
-                Err(error) => result.failed.push(BatchFailure {
-                    profile_id: profile.id,
-                    error,
-                }),
             }
-        }
-        Ok((result, workspace))
-    })
-    .await;
+            Ok((result, workspace))
+        })
+        .await;
 
     let (result, workspace) = joined.map_err(|_| FrpError::internal(TASK_CANCELLED))??;
     state.cache_workspace(workspace);

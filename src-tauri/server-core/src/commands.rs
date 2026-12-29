@@ -180,7 +180,9 @@ pub async fn server_connection_close(
 }
 
 #[tauri::command]
-pub fn server_sessions_list(state: tauri::State<'_, ServerState>) -> ServerResult<Vec<SessionInfo>> {
+pub fn server_sessions_list(
+    state: tauri::State<'_, ServerState>,
+) -> ServerResult<Vec<SessionInfo>> {
     Ok(ssh::sessions(&state))
 }
 
@@ -307,10 +309,7 @@ pub async fn server_local_home() -> ServerResult<String> {
 }
 
 #[tauri::command]
-pub async fn server_local_list(
-    path: String,
-    show_hidden: bool,
-) -> ServerResult<Vec<SftpEntry>> {
+pub async fn server_local_list(path: String, show_hidden: bool) -> ServerResult<Vec<SftpEntry>> {
     local::list(&path, show_hidden).await
 }
 

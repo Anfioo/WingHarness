@@ -334,7 +334,6 @@ pub fn adopt_project_branches(main_root: &Path, data_dir: &Path) -> Result<Vec<P
     Ok(adoptions)
 }
 
-
 /// The status card of the project assets tab: worktree path, branch, HEAD,
 /// cleanliness and how many commits have not reached `origin/<branch>` yet.
 ///
@@ -1126,7 +1125,8 @@ mod tests {
     use super::*;
     use std::process::Command;
 
-    const MARKER: &str = r#"{"schema":2,"kind":"agent-sync-store","created_at":0,"tool_version":"test"}"#;
+    const MARKER: &str =
+        r#"{"schema":2,"kind":"agent-sync-store","created_at":0,"tool_version":"test"}"#;
 
     fn git(dir: &Path, args: &[&str]) -> String {
         let output = Command::new("git")
@@ -1168,7 +1168,10 @@ mod tests {
     }
 
     fn store_files() -> [(&'static str, &'static str); 2] {
-        [(repo::MARKER_FILE, MARKER), (repo::GITATTRIBUTES_FILE, "* -text\n")]
+        [
+            (repo::MARKER_FILE, MARKER),
+            (repo::GITATTRIBUTES_FILE, "* -text\n"),
+        ]
     }
 
     /// An origin with `main` plus one orphan project branch per id.
@@ -1213,7 +1216,10 @@ mod tests {
             assert!(worktree.join(repo::MARKER_FILE).is_file());
             assert!(worktree.join(repo::GITATTRIBUTES_FILE).is_file());
             assert_eq!(
-                git(&clone, &["rev-parse", "--abbrev-ref", &format!("{id}@{{upstream}}")]),
+                git(
+                    &clone,
+                    &["rev-parse", "--abbrev-ref", &format!("{id}@{{upstream}}")]
+                ),
                 format!("origin/{id}")
             );
         }

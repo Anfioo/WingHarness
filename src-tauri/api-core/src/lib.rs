@@ -16,8 +16,9 @@ pub mod test_api {
     pub use crate::cancel::{cancel, register, CancelToken};
     pub use crate::models::{
         ApiResponse, ApiResponseExample, ApiSchema, Auth, AuthKind, BodyKind, CollectionNode,
-        Environment, HttpResponse, ImportApplied, ImportOptions, ImportResult, KeyValue, MockConfig,
-        MockStatus, RequestBody, RequestDef, SendRequest, TextFile, WorkspaceMeta, WorkspaceTree,
+        Environment, HttpResponse, ImportApplied, ImportOptions, ImportResult, KeyValue,
+        MockConfig, MockStatus, RequestBody, RequestDef, SendRequest, TextFile, WorkspaceMeta,
+        WorkspaceTree,
     };
     pub use crate::send::send;
     pub use crate::store::CONFIG_DIR;

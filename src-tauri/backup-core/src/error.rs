@@ -126,10 +126,7 @@ impl From<std::io::Error> for BackupError {
 
 impl From<serde_json::Error> for BackupError {
     fn from(error: serde_json::Error) -> Self {
-        Self::new(
-            BackupErrorCode::Internal,
-            format!("JSON error: {error}"),
-        )
+        Self::new(BackupErrorCode::Internal, format!("JSON error: {error}"))
     }
 }
 

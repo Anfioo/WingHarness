@@ -18,9 +18,7 @@ use std::{
 };
 
 use windows_sys::Win32::{
-    Foundation::{
-        CloseHandle, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM,
-    },
+    Foundation::{CloseHandle, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM},
     Security::{GetTokenInformation, TokenSessionId, TOKEN_QUERY},
     System::Threading::{
         GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken,
@@ -311,7 +309,10 @@ fn log_close_summary(
         remaining
     );
     if remaining > 0 {
-        log::info!("systools_application_close_pending mode={}", close_mode_code(mode));
+        log::info!(
+            "systools_application_close_pending mode={}",
+            close_mode_code(mode)
+        );
     }
 }
 
@@ -765,7 +766,8 @@ mod tests {
 
     #[test]
     fn missing_targets_produce_no_close_results() {
-        assert!(close_application_processes_many(&[], ApplicationProcessCloseMode::Graceful)
-            .is_empty());
+        assert!(
+            close_application_processes_many(&[], ApplicationProcessCloseMode::Graceful).is_empty()
+        );
     }
 }

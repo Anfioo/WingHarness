@@ -80,10 +80,13 @@ pub async fn close(id: &str) -> Result<(), String> {
 
 pub async fn close_all() -> Result<(), String> {
     let (client, base, secret) = client()?;
-    let response = authorized(client.delete(format!("{base}/connections")), secret.as_deref())
-        .send()
-        .await
-        .map_err(offline)?;
+    let response = authorized(
+        client.delete(format!("{base}/connections")),
+        secret.as_deref(),
+    )
+    .send()
+    .await
+    .map_err(offline)?;
     if response.status().is_success() {
         Ok(())
     } else {

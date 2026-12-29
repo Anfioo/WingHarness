@@ -67,7 +67,8 @@ fn save_to(path: &Path, preferences: PreviewPreferences) -> SpacePreviewResult<P
 fn normalize(mut preferences: PreviewPreferences) -> PreviewPreferences {
     let defaults = PreviewPreferences::default();
     preferences.version = 1;
-    preferences.reading_width = in_range(preferences.reading_width, 360, 2400, defaults.reading_width);
+    preferences.reading_width =
+        in_range(preferences.reading_width, 360, 2400, defaults.reading_width);
     preferences.font_size = in_range(preferences.font_size, 10, 40, defaults.font_size);
     preferences.text_preview_threshold_kb = in_range(
         preferences.text_preview_threshold_kb,
@@ -75,16 +76,23 @@ fn normalize(mut preferences: PreviewPreferences) -> PreviewPreferences {
         65536,
         defaults.text_preview_threshold_kb,
     );
-    preferences.max_preview_mib =
-        in_range(preferences.max_preview_mib, 16, 2048, defaults.max_preview_mib);
+    preferences.max_preview_mib = in_range(
+        preferences.max_preview_mib,
+        16,
+        2048,
+        defaults.max_preview_mib,
+    );
     preferences.max_archive_entry_mib = in_range(
         preferences.max_archive_entry_mib,
         16,
         1024,
         defaults.max_archive_entry_mib,
     );
-    preferences.default_encoding =
-        one_of(preferences.default_encoding, ENCODINGS, &defaults.default_encoding);
+    preferences.default_encoding = one_of(
+        preferences.default_encoding,
+        ENCODINGS,
+        &defaults.default_encoding,
+    );
     preferences.font = one_of(preferences.font, FONTS, &defaults.font);
     preferences.html = one_of(preferences.html, HTML_VIEWS, &defaults.html);
     preferences.preview_key = one_of(preferences.preview_key, PREVIEW_KEYS, &defaults.preview_key);

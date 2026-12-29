@@ -95,7 +95,8 @@ fn parse_proxy_url(raw: &str) -> OneMailResult<ProxyEndpoint> {
     };
     // A proxy address is host and port only. A path means the value is not a
     // proxy address at all, such as a PAC script URL.
-    if !matches!(parsed.path(), "" | "/") || parsed.query().is_some() || parsed.fragment().is_some() {
+    if !matches!(parsed.path(), "" | "/") || parsed.query().is_some() || parsed.fragment().is_some()
+    {
         return Err(invalid_proxy());
     }
     let host = match parsed.host() {
@@ -134,13 +135,21 @@ fn is_bypassed(host: &str, no_proxy: &str) -> bool {
     if host.is_empty() {
         return false;
     }
-    for entry in no_proxy.split(',').map(str::trim).filter(|entry| !entry.is_empty()) {
+    for entry in no_proxy
+        .split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+    {
         if entry == "*" {
             return true;
         }
         let entry = entry.trim_start_matches("*.").trim_start_matches('.');
         let entry = if entry.starts_with('[') {
-            entry.split(']').next().unwrap_or("").trim_start_matches('[')
+            entry
+                .split(']')
+                .next()
+                .unwrap_or("")
+                .trim_start_matches('[')
         } else if entry.matches(':').count() == 1 {
             // `host:port` excludes the host for every port.
             entry.split(':').next().unwrap_or("")

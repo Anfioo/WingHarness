@@ -314,8 +314,7 @@ mod tests {
             assert_eq!(report.skipped, 0);
             assert!(report.errors.is_empty());
 
-            let password =
-                vault_secrets::read("profile-1", vault_secrets::PASSWORD).expect("read");
+            let password = vault_secrets::read("profile-1", vault_secrets::PASSWORD).expect("read");
             assert_eq!(password.as_deref().map(String::as_str), Some("  spaced  "));
 
             let text = std::fs::read_to_string(scratch.0.join("servers.json")).expect("read");

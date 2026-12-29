@@ -42,7 +42,8 @@ use crate::{
 const SHORTCUT_NAME_MAX_TEXT_BYTES: usize = 1_024;
 const TRAY_CHEVRON_SNAPSHOT_KEY: &str = "chevron";
 const TRAY_ICON_SNAPSHOT_PREFIX: &str = "icon:";
-const TRAY_NOTIFY_AREA_SUBKEY: &str = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\TrayNotify";
+const TRAY_NOTIFY_AREA_SUBKEY: &str =
+    r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\TrayNotify";
 const TRAY_ICON_SETTINGS_SUBKEY: &str = r"Control Panel\NotifyIconSettings";
 const WINDOWS_VERSION_SUBKEY: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
 
@@ -354,10 +355,7 @@ fn unsupported_state(setting_id: &str, requires_elevation: bool) -> PlatformSyst
     }
 }
 
-fn error_state(
-    definition: &SettingDefinition,
-    error: PlatformError,
-) -> PlatformSystemSettingState {
+fn error_state(definition: &SettingDefinition, error: PlatformError) -> PlatformSystemSettingState {
     log::warn!(
         "windows_system_setting_availability_failed setting_id={} code={:?}",
         definition.setting_id,
@@ -457,9 +455,7 @@ fn current_windows_build() -> Option<u32> {
         .ok()
 }
 
-fn read_value(
-    definition: &SettingDefinition,
-) -> PlatformResult<PlatformSystemSettingValue> {
+fn read_value(definition: &SettingDefinition) -> PlatformResult<PlatformSystemSettingValue> {
     match definition.native.contract {
         NativeContract::Unavailable => Err(PlatformError::new(
             PlatformErrorCode::Unsupported,
@@ -495,20 +491,16 @@ fn read_registry_value(
             }
             Err(error) => Err(registry_error("read system setting value", error)),
         },
-        RegistryValueKind::Text => {
-            match key.get_value::<String, _>(definition.native.value_name) {
-                Ok(value) if definition.native.composite_text_key.is_some() => {
-                    Ok(PlatformSystemSettingValue::Snapshot(
-                        PlatformSystemSettingSnapshot::Text(value),
-                    ))
-                }
-                Ok(value) => Ok(PlatformSystemSettingValue::Text(value)),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                    Ok(PlatformSystemSettingValue::Missing)
-                }
-                Err(error) => Err(registry_error("read system setting value", error)),
+        RegistryValueKind::Text => match key.get_value::<String, _>(definition.native.value_name) {
+            Ok(value) if definition.native.composite_text_key.is_some() => Ok(
+                PlatformSystemSettingValue::Snapshot(PlatformSystemSettingSnapshot::Text(value)),
+            ),
+            Ok(value) => Ok(PlatformSystemSettingValue::Text(value)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                Ok(PlatformSystemSettingValue::Missing)
             }
-        }
+            Err(error) => Err(registry_error("read system setting value", error)),
+        },
     }
 }
 
@@ -819,7 +811,8 @@ fn write_windows_11_tray_icons(value: &PlatformSystemSettingValue) -> PlatformRe
         .set_value("SystemTrayChevronVisibility", &u32::from(!show_all))
         .map_err(|error| registry_error("write notification area state", error))?;
 
-    let settings = match root.open_subkey_with_flags(TRAY_ICON_SETTINGS_SUBKEY, KEY_READ | KEY_SET_VALUE)
+    let settings = match root
+        .open_subkey_with_flags(TRAY_ICON_SETTINGS_SUBKEY, KEY_READ | KEY_SET_VALUE)
     {
         Ok(key) => key,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -867,20 +860,22 @@ fn restore_windows_11_tray_icons(snapshot: &BTreeMap<String, Option<i64>>) -> Pl
         .keys()
         .filter(|key| key.starts_with(TRAY_ICON_SNAPSHOT_PREFIX))
         .count();
-    let settings = match root.open_subkey_with_flags(TRAY_ICON_SETTINGS_SUBKEY, KEY_READ | KEY_SET_VALUE)
-    {
-        Ok(settings) => settings,
-        Err(error) if error.kind() == io::ErrorKind::NotFound && expected_icon_count == 0 => {
-            log::info!("windows_tray_visibility_restored restored_icon_count=0 missing_icon_count=0");
-            return Ok(());
-        }
-        Err(error) => {
-            return Err(registry_error(
-                "open notification icons for restoration",
-                error,
-            ))
-        }
-    };
+    let settings =
+        match root.open_subkey_with_flags(TRAY_ICON_SETTINGS_SUBKEY, KEY_READ | KEY_SET_VALUE) {
+            Ok(settings) => settings,
+            Err(error) if error.kind() == io::ErrorKind::NotFound && expected_icon_count == 0 => {
+                log::info!(
+                    "windows_tray_visibility_restored restored_icon_count=0 missing_icon_count=0"
+                );
+                return Ok(());
+            }
+            Err(error) => {
+                return Err(registry_error(
+                    "open notification icons for restoration",
+                    error,
+                ))
+            }
+        };
     let mut restored_count = 0_u32;
     let mut missing_count = 0_u32;
     for (key, value) in snapshot
@@ -938,9 +933,7 @@ fn valid_shortcut_name_value(value: &PlatformSystemSettingValue) -> bool {
 /// REG_EXPAND_SZ, malformed UTF-16 and embedded NULs are rejected instead of
 /// being coerced into a plausible string: the durable recovery record must be
 /// able to reproduce the original value.
-fn decode_shortcut_name(
-    value: RegValue<'_>,
-) -> PlatformResult<PlatformSystemSettingValue> {
+fn decode_shortcut_name(value: RegValue<'_>) -> PlatformResult<PlatformSystemSettingValue> {
     if value.vtype != REG_SZ
         || value.bytes.len() < 2
         || value.bytes.len() > (SHORTCUT_NAME_MAX_TEXT_BYTES + 1) * 2
@@ -1010,14 +1003,14 @@ fn write_shortcut_name_template(
                 .map_err(|error| registry_error("access shortcut naming preference", error))?;
         }
         PlatformSystemSettingValue::Missing => {
-            let key = match root.open_subkey_with_flags(shortcut_name_path(definition), KEY_SET_VALUE)
-            {
-                Ok(key) => key,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-                Err(error) => {
-                    return Err(registry_error("access shortcut naming preference", error))
-                }
-            };
+            let key =
+                match root.open_subkey_with_flags(shortcut_name_path(definition), KEY_SET_VALUE) {
+                    Ok(key) => key,
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+                    Err(error) => {
+                        return Err(registry_error("access shortcut naming preference", error))
+                    }
+                };
             match key.delete_value(definition.native.value_name) {
                 Ok(()) => {}
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -1202,8 +1195,12 @@ mod tests {
     fn composite_updates_preserve_unowned_fields() {
         let existing = "SwapEffectUpgradeEnable=0;VRROptimizeEnable=1;AutoHDREnable=1;";
         assert_eq!(
-            update_composite_text(existing, "SwapEffectUpgradeEnable", "SwapEffectUpgradeEnable=1;",)
-                .unwrap(),
+            update_composite_text(
+                existing,
+                "SwapEffectUpgradeEnable",
+                "SwapEffectUpgradeEnable=1;",
+            )
+            .unwrap(),
             "VRROptimizeEnable=1;AutoHDREnable=1;SwapEffectUpgradeEnable=1;"
         );
         assert_eq!(composite_entry(existing, "vrroptimizeenable"), Some("1"));
@@ -1278,8 +1275,16 @@ mod tests {
             })
         };
         assert_eq!(
-            decode_units(&[b'%' as u16, b's' as u16, b'.' as u16, b'l' as u16, b'n' as u16, b'k' as u16, 0])
-                .unwrap(),
+            decode_units(&[
+                b'%' as u16,
+                b's' as u16,
+                b'.' as u16,
+                b'l' as u16,
+                b'n' as u16,
+                b'k' as u16,
+                0
+            ])
+            .unwrap(),
             PlatformSystemSettingValue::Text("%s.lnk".to_owned())
         );
         // Missing the terminating NUL, embedded NULs and odd byte counts are
@@ -1291,25 +1296,17 @@ mod tests {
             bytes: vec![0, 0].into(),
         })
         .is_err());
-        assert!(!valid_shortcut_name_value(&PlatformSystemSettingValue::Text(
-            "x".repeat(SHORTCUT_NAME_MAX_TEXT_BYTES + 1)
-        )));
+        assert!(!valid_shortcut_name_value(
+            &PlatformSystemSettingValue::Text("x".repeat(SHORTCUT_NAME_MAX_TEXT_BYTES + 1))
+        ));
     }
 
     #[test]
     fn elevated_values_are_restricted_to_their_semantic_range() {
         let definition = catalog::definition("windows.services.disable-search-indexing")
             .expect("the service setting should exist");
-        assert!(validate_value(
-            definition,
-            &PlatformSystemSettingValue::Integer(4)
-        )
-        .is_ok());
-        assert!(validate_value(
-            definition,
-            &PlatformSystemSettingValue::Integer(9)
-        )
-        .is_err());
+        assert!(validate_value(definition, &PlatformSystemSettingValue::Integer(4)).is_ok());
+        assert!(validate_value(definition, &PlatformSystemSettingValue::Integer(9)).is_err());
         assert!(validate_value(
             definition,
             &PlatformSystemSettingValue::Text("4".to_owned())

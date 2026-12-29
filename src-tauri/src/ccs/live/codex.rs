@@ -162,7 +162,11 @@ mod tests {
         let config = dir.join("official-config.toml");
         let auth = dir.join("official-auth.json");
         std::fs::write(&config, "model = \"gpt-5\"\n").unwrap();
-        std::fs::write(&auth, json!({ "tokens": { "access_token": "x" } }).to_string()).unwrap();
+        std::fs::write(
+            &auth,
+            json!({ "tokens": { "access_token": "x" } }).to_string(),
+        )
+        .unwrap();
         let provider = read_default_at(&config, &auth).unwrap().unwrap();
         assert_eq!(provider.category.as_deref(), Some("official"));
         std::fs::remove_file(&config).unwrap();

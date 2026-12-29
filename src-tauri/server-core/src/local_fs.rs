@@ -35,7 +35,9 @@ pub fn home() -> ServerResult<String> {
 
     std::env::current_dir()
         .map(|directory| directory.to_string_lossy().into_owned())
-        .map_err(|error| ServerError::internal(format!("Failed to find the home directory: {error}")))
+        .map_err(|error| {
+            ServerError::internal(format!("Failed to find the home directory: {error}"))
+        })
 }
 
 /// One directory, directories first, hidden entries filtered when asked.
@@ -151,7 +153,11 @@ fn entry_from(name: String, path: PathBuf, metadata: &Metadata) -> SftpEntry {
     SftpEntry {
         name,
         path: path.to_string_lossy().into_owned(),
-        kind: if is_dir { EntryKind::Dir } else { EntryKind::File },
+        kind: if is_dir {
+            EntryKind::Dir
+        } else {
+            EntryKind::File
+        },
         size: if is_dir { 0 } else { metadata.len() },
         permissions: permissions_string(metadata),
         modified_at: metadata
@@ -231,7 +237,10 @@ fn io_error(path: &str, error: std::io::Error) -> ServerError {
         std::io::ErrorKind::NotFound => ServerError::not_found(path),
         std::io::ErrorKind::PermissionDenied => ServerError::permission_denied(path),
         std::io::ErrorKind::AlreadyExists => target_exists(path),
-        _ => ServerError::internal(format!("Local file operation failed on '{}': {}", path, error)),
+        _ => ServerError::internal(format!(
+            "Local file operation failed on '{}': {}",
+            path, error
+        )),
     }
 }
 

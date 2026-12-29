@@ -1027,7 +1027,10 @@ mod tests {
 
         engine.lock(false).expect("lock");
         assert_eq!(
-            engine.status_with_minutes(10).expect("status").idle_deadline,
+            engine
+                .status_with_minutes(10)
+                .expect("status")
+                .idle_deadline,
             None
         );
     }

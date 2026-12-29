@@ -27,9 +27,8 @@ pub(crate) fn parse_registry_path(value: &str) -> Option<PathBuf> {
         Some(quoted) => quoted.strip_suffix('"')?.trim(),
         None => value,
     };
-    let expanded = package_sources::expand_environment_variables(value, |name| {
-        std::env::var(name).ok()
-    });
+    let expanded =
+        package_sources::expand_environment_variables(value, |name| std::env::var(name).ok());
     if expanded.split('%').count() >= 3 {
         return None;
     }

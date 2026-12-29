@@ -125,7 +125,10 @@ mod tests {
     #[test]
     fn normalize_adds_https_only_when_there_is_no_scheme() {
         assert_eq!(normalize("example.com"), "https://example.com");
-        assert_eq!(normalize("  example.com/a?b=1  "), "https://example.com/a?b=1");
+        assert_eq!(
+            normalize("  example.com/a?b=1  "),
+            "https://example.com/a?b=1"
+        );
         assert_eq!(normalize("http://example.com"), "http://example.com");
         assert_eq!(normalize("https://example.com"), "https://example.com");
         assert_eq!(normalize(""), "");
@@ -163,10 +166,7 @@ mod tests {
 
     #[test]
     fn http_and_https_are_allowed_and_canonical() {
-        assert_eq!(
-            is_allowed("example.com").unwrap(),
-            "https://example.com/"
-        );
+        assert_eq!(is_allowed("example.com").unwrap(), "https://example.com/");
         assert_eq!(
             is_allowed("  http://example.com/a/b  ").unwrap(),
             "http://example.com/a/b"
@@ -232,7 +232,11 @@ mod tests {
     #[test]
     fn empty_and_unparsable_addresses_are_unparsable() {
         for address in ["", "   ", "not a url", "http://", "https://", "ht!tp://x"] {
-            assert_eq!(is_allowed(address), Err(NavError::Unparsable), "{address:?}");
+            assert_eq!(
+                is_allowed(address),
+                Err(NavError::Unparsable),
+                "{address:?}"
+            );
         }
     }
 }

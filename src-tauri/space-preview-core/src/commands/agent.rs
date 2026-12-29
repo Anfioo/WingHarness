@@ -100,7 +100,10 @@ pub fn sp_open_preview(
     paths: Vec<String>,
     text: bool,
 ) -> SpacePreviewResult<()> {
-    if app.get_webview_window(crate::agent::PREVIEW_WINDOW).is_none() {
+    if app
+        .get_webview_window(crate::agent::PREVIEW_WINDOW)
+        .is_none()
+    {
         return Err(SpacePreviewError::not_found(
             "The preview window is not available.",
         ));

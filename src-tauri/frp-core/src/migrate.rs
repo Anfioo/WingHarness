@@ -77,8 +77,13 @@ pub(crate) fn migrate_in(root: &Path) -> FrpResult<ModuleMigration> {
                 server_addr,
                 value,
             } => {
-                let written =
-                    move_secret(&profile_id, &name, Some(&server_addr), secrets::TOKEN, &value)?;
+                let written = move_secret(
+                    &profile_id,
+                    &name,
+                    Some(&server_addr),
+                    secrets::TOKEN,
+                    &value,
+                )?;
                 count(&mut report, written);
                 if let Some(profile) = workspace
                     .profiles
@@ -94,8 +99,13 @@ pub(crate) fn migrate_in(root: &Path) -> FrpResult<ModuleMigration> {
                 profile_name,
                 value,
             } => {
-                let written =
-                    move_secret(&tunnel_id, &name, Some(&profile_name), secrets::SECRET_KEY, &value)?;
+                let written = move_secret(
+                    &tunnel_id,
+                    &name,
+                    Some(&profile_name),
+                    secrets::SECRET_KEY,
+                    &value,
+                )?;
                 count(&mut report, written);
                 if let Some(tunnel) = workspace
                     .tunnels
@@ -214,8 +224,7 @@ fn legacy_entries(root: &Path) -> FrpResult<Vec<LegacyEntry>> {
             if !is_secret {
                 continue;
             }
-            let Some(secret_key) = options.and_then(|options| secret(options, "secretKey"))
-            else {
+            let Some(secret_key) = options.and_then(|options| secret(options, "secretKey")) else {
                 continue;
             };
             let profile_id = text(tunnel, "profileId").unwrap_or_default();
@@ -351,7 +360,10 @@ mod tests {
             assert!(report.errors.is_empty());
 
             assert_eq!(
-                secrets::token("p1").expect("read").as_deref().map(String::as_str),
+                secrets::token("p1")
+                    .expect("read")
+                    .as_deref()
+                    .map(String::as_str),
                 Some("secret-token")
             );
             assert_eq!(

@@ -392,14 +392,8 @@ fn parse_df(df: &str) -> (u64, u64, f64) {
         return (0, 0, 0.0);
     }
 
-    let total = fields[1]
-        .parse::<u64>()
-        .unwrap_or(0)
-        .saturating_mul(1024);
-    let used = fields[2]
-        .parse::<u64>()
-        .unwrap_or(0)
-        .saturating_mul(1024);
+    let total = fields[1].parse::<u64>().unwrap_or(0).saturating_mul(1024);
+    let used = fields[2].parse::<u64>().unwrap_or(0).saturating_mul(1024);
     (total, used, parse_percent(fields[4]))
 }
 
@@ -415,10 +409,7 @@ fn parse_df_inodes(df_inodes: &str) -> f64 {
 }
 
 fn parse_count(value: &str) -> u32 {
-    value
-        .trim()
-        .parse::<u32>()
-        .unwrap_or(0)
+    value.trim().parse::<u32>().unwrap_or(0)
 }
 
 fn ratio(delta: u64, total: f64) -> f64 {
@@ -471,10 +462,7 @@ fn build_sample_with_elapsed(
                     current.cpu_iowait.saturating_sub(counters.cpu_iowait),
                     total,
                 ),
-                ratio(
-                    current.cpu_steal.saturating_sub(counters.cpu_steal),
-                    total,
-                ),
+                ratio(current.cpu_steal.saturating_sub(counters.cpu_steal), total),
             )
         }
         None => (0.0, 0.0, 0.0, 0.0, 0.0),

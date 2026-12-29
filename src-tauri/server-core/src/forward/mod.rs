@@ -23,9 +23,7 @@ use tokio::task::JoinHandle;
 
 use crate::error::{ServerError, ServerResult};
 use crate::events;
-use crate::models::{
-    ForwardKind, ForwardMode, ForwardRule, ForwardRuleInput, ForwardStatus,
-};
+use crate::models::{ForwardKind, ForwardMode, ForwardRule, ForwardRuleInput, ForwardStatus};
 use crate::paths;
 use crate::ssh::Connection;
 use crate::store;
@@ -158,11 +156,7 @@ fn normalize_host(raw: Option<&str>, default: &str) -> ServerResult<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .unwrap_or(default);
-    if host.len() > 253
-        || host
-            .chars()
-            .any(|c| c.is_whitespace() || c.is_control())
-    {
+    if host.len() > 253 || host.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err(ServerError::invalid_input("The host is not valid."));
     }
     Ok(host.to_string())
@@ -202,9 +196,7 @@ fn reusable_rule(
             entry.rule.profile_id == profile_id
                 && entry.rule.kind == ForwardKind::Local
                 && entry.rule.target_port == target_port
-                && entry.rule
-                    .target_host
-                    .eq_ignore_ascii_case(target_host)
+                && entry.rule.target_host.eq_ignore_ascii_case(target_host)
         })
         .min_by_key(|entry| {
             let mode_rank = if entry.rule.mode == ForwardMode::Manual {
@@ -272,7 +264,10 @@ impl ForwardManager {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
             Err(error) => {
-                log::warn!("server_forwards_read_failed path={} error={error}", path.display());
+                log::warn!(
+                    "server_forwards_read_failed path={} error={error}",
+                    path.display()
+                );
                 return;
             }
         };
@@ -428,10 +423,11 @@ impl ForwardManager {
 
     /// Detach the runtime of one rule; the caller updates the status.
     async fn take_runtime(&self, rule_id: &str) -> Option<Runtime> {
-        self.rules
-            .lock()
-            .ok()
-            .and_then(|mut rules| rules.get_mut(rule_id).and_then(|entry| entry.runtime.take()))
+        self.rules.lock().ok().and_then(|mut rules| {
+            rules
+                .get_mut(rule_id)
+                .and_then(|entry| entry.runtime.take())
+        })
     }
 
     async fn stop_runtime(&self, rule_id: &str) {
@@ -496,7 +492,10 @@ impl ForwardManager {
                                 let host = target_host.clone();
                                 let profile = profile_id.clone();
                                 tokio::spawn(async move {
-                                    match connection.open_direct_tcpip(&host, target_port, origin).await {
+                                    match connection
+                                        .open_direct_tcpip(&host, target_port, origin)
+                                        .await
+                                    {
                                         Ok(channel) => {
                                             let mut remote = channel.into_stream();
                                             let mut local = stream;
@@ -612,7 +611,8 @@ impl ForwardManager {
                             registry.remove(actual_port);
                             let _ = tokio::time::timeout(
                                 CANCEL_TIMEOUT,
-                                connection.cancel_tcpip_forward(&rule.bind_host, actual_port as u32),
+                                connection
+                                    .cancel_tcpip_forward(&rule.bind_host, actual_port as u32),
                             )
                             .await;
                         }
@@ -744,7 +744,11 @@ impl ForwardManager {
         self.emit(profile_id);
     }
 
-    pub async fn add(self: &Arc<Self>, profile_id: &str, input: ForwardRuleInput) -> ServerResult<ForwardRule> {
+    pub async fn add(
+        self: &Arc<Self>,
+        profile_id: &str,
+        input: ForwardRuleInput,
+    ) -> ServerResult<ForwardRule> {
         let _guard = self.ops.lock().await;
         self.ensure_loaded();
         let (bind_host, bind_port, target_host, target_port) = rule_ports(
@@ -886,7 +890,11 @@ impl ForwardManager {
         self.snapshot(rule_id)
     }
 
-    pub async fn set_persisted(self: &Arc<Self>, rule_id: &str, persisted: bool) -> ServerResult<ForwardRule> {
+    pub async fn set_persisted(
+        self: &Arc<Self>,
+        rule_id: &str,
+        persisted: bool,
+    ) -> ServerResult<ForwardRule> {
         let _guard = self.ops.lock().await;
         self.ensure_loaded();
         let rule = self.snapshot(rule_id)?;
@@ -955,11 +963,9 @@ impl ForwardManager {
             let rule = self.snapshot(&id)?;
             self.emit(profile_id);
             return if rule.status == ForwardStatus::Failed {
-                Err(ServerError::internal(
-                    rule.error
-                        .clone()
-                        .unwrap_or_else(|| "The forward could not be started.".to_string()),
-                ))
+                Err(ServerError::internal(rule.error.clone().unwrap_or_else(
+                    || "The forward could not be started.".to_string(),
+                )))
             } else {
                 Ok(rule)
             };
@@ -1066,7 +1072,12 @@ impl ForwardManager {
             .unwrap_or_default();
         let mut removed_persisted = false;
         for id in ids {
-            if let Some(rule) = self.rules.lock().ok().and_then(|rules| rules.get(&id).map(|e| e.rule.clone())) {
+            if let Some(rule) = self
+                .rules
+                .lock()
+                .ok()
+                .and_then(|rules| rules.get(&id).map(|e| e.rule.clone()))
+            {
                 removed_persisted |= rule.persisted;
             }
             let _ = self.remove_locked(&id).await;
@@ -1152,15 +1163,18 @@ mod tests {
     fn remote_registry_maps_a_port_to_its_target() {
         let registry = RemoteRegistry::default();
         registry.insert(9000, ("127.0.0.1".to_string(), 3000));
-        assert_eq!(
-            registry.lookup(9000),
-            Some(("127.0.0.1".to_string(), 3000))
-        );
+        assert_eq!(registry.lookup(9000), Some(("127.0.0.1".to_string(), 3000)));
         registry.remove(9000);
         assert_eq!(registry.lookup(9000), None);
     }
 
-    fn test_entry(id: &str, mode: ForwardMode, status: ForwardStatus, target_port: u16, created_at: i64) -> RuleEntry {
+    fn test_entry(
+        id: &str,
+        mode: ForwardMode,
+        status: ForwardStatus,
+        target_port: u16,
+        created_at: i64,
+    ) -> RuleEntry {
         RuleEntry {
             rule: ForwardRule {
                 id: id.to_string(),
@@ -1193,16 +1207,16 @@ mod tests {
             ("other", ForwardMode::Manual, ForwardStatus::Running, 3),
         ] {
             let port = if id == "other" { 9090 } else { 8080 };
-            rules.insert(
-                id.to_string(),
-                test_entry(id, mode, status, port, created),
-            );
+            rules.insert(id.to_string(), test_entry(id, mode, status, port, created));
         }
         assert_eq!(
             reusable_rule(&rules, "p1", "127.0.0.1", 8080),
             Some(("manual".to_string(), ForwardMode::Manual))
         );
-        assert_eq!(reusable_rule(&rules, "p1", "127.0.0.1", 9090).map(|r| r.0), Some("other".to_string()));
+        assert_eq!(
+            reusable_rule(&rules, "p1", "127.0.0.1", 9090).map(|r| r.0),
+            Some("other".to_string())
+        );
         assert_eq!(reusable_rule(&rules, "p1", "127.0.0.1", 7070), None);
     }
 

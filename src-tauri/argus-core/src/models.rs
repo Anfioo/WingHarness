@@ -237,10 +237,12 @@ mod tests {
         .clamped();
         assert!(!settings.pinned_ports.contains(&0));
         assert_eq!(settings.pinned_ports.len(), MAX_PINNED_PORTS);
-        assert!(settings
-            .pinned_ports
-            .windows(2)
-            .all(|pair| pair[0] < pair[1]));
+        assert!(
+            settings
+                .pinned_ports
+                .windows(2)
+                .all(|pair| pair[0] < pair[1])
+        );
         assert_eq!(settings.pinned_ports[0], 1);
         assert_eq!(settings.pinned_ports[49], 50);
     }

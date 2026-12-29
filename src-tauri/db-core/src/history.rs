@@ -55,7 +55,13 @@ impl HistoryStore {
         let mut all = self.read();
         let entries = all.entry(source.to_owned()).or_default();
         entries.retain(|entry| entry.text != text);
-        entries.insert(0, HistoryEntry { text: text.to_owned(), time });
+        entries.insert(
+            0,
+            HistoryEntry {
+                text: text.to_owned(),
+                time,
+            },
+        );
         entries.truncate(MAX_ENTRIES);
         self.write(&all)
     }
@@ -94,7 +100,8 @@ impl HistoryStore {
             std::fs::create_dir_all(dir)?;
         }
         let temporary = self.path.with_extension("json.tmp");
-        let bytes = serde_json::to_vec(all).map_err(|error| DbError::internal(error.to_string()))?;
+        let bytes =
+            serde_json::to_vec(all).map_err(|error| DbError::internal(error.to_string()))?;
         std::fs::write(&temporary, bytes)?;
         std::fs::rename(&temporary, &self.path)?;
         Ok(())

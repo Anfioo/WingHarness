@@ -5,7 +5,7 @@ mod window;
 use serde_json::Value;
 use tauri::{
     plugin::{Builder as PluginBuilder, TauriPlugin},
-    AppHandle, Manager, Runtime
+    AppHandle, Manager, Runtime,
 };
 
 pub const WINDOW_LABEL: &str = "devdeck";
@@ -13,11 +13,11 @@ pub const WINDOW_LABEL: &str = "devdeck";
 #[derive(Clone, Copy)]
 pub(crate) struct WindowSize {
     pub size: (f64, f64),
-    pub min_size: (f64, f64)
+    pub min_size: (f64, f64),
 }
 
 pub struct Builder {
-    window: WindowSize
+    window: WindowSize,
 }
 
 impl Default for Builder {
@@ -25,8 +25,8 @@ impl Default for Builder {
         Self {
             window: WindowSize {
                 size: (1120.0, 820.0),
-                min_size: (640.0, 480.0)
-            }
+                min_size: (640.0, 480.0),
+            },
         }
     }
 }
@@ -50,7 +50,9 @@ impl Builder {
         let window = self.window;
         PluginBuilder::new("devdeck")
             .invoke_handler(tauri::generate_handler![open, report])
-            .register_uri_scheme_protocol("devdeck", |context, request| protocol::respond(context.app_handle(), &request))
+            .register_uri_scheme_protocol("devdeck", |context, request| {
+                protocol::respond(context.app_handle(), &request)
+            })
             .setup(move |app, _api| {
                 app.manage(window);
                 Ok(())

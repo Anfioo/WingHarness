@@ -320,9 +320,8 @@ fn lock() -> std::sync::MutexGuard<'static, ()> {
 /// then renamed over it. The temp file is removed on failure.
 fn write_at(target: &Path, links: &[Link]) -> Result<(), String> {
     if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            format!("Failed to create {}: {error}", parent.display())
-        })?;
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Failed to create {}: {error}", parent.display()))?;
     }
 
     let stored = StoredLinks {
@@ -434,7 +433,12 @@ mod tests {
     fn error_code(error: &str) -> String {
         serde_json::from_str::<serde_json::Value>(error)
             .ok()
-            .and_then(|value| value.get("code").and_then(|code| code.as_str()).map(str::to_string))
+            .and_then(|value| {
+                value
+                    .get("code")
+                    .and_then(|code| code.as_str())
+                    .map(str::to_string)
+            })
             .unwrap_or_default()
     }
 
@@ -450,9 +454,10 @@ mod tests {
             .expect("the temp directory is readable")
             .filter_map(Result::ok)
             .map(|entry| entry.path())
-            .filter(|path| path.file_name().is_some_and(|name| {
-                name.to_string_lossy().starts_with("links.json.bak-")
-            }))
+            .filter(|path| {
+                path.file_name()
+                    .is_some_and(|name| name.to_string_lossy().starts_with("links.json.bak-"))
+            })
             .collect()
     }
 
@@ -492,8 +497,11 @@ mod tests {
     #[test]
     fn saving_leaves_no_temp_file_behind_and_writes_no_recovered_flag() {
         let dir = temp_dir("atomic");
-        save_in(&dir, vec![link("l_aaaaaa", "https://example.com/", "Example", 1)])
-            .expect("the link is saved");
+        save_in(
+            &dir,
+            vec![link("l_aaaaaa", "https://example.com/", "Example", 1)],
+        )
+        .expect("the link is saved");
 
         assert!(!has_temp_file(&dir));
         let text = fs::read_to_string(links_path_in(&dir)).expect("the file is readable");
@@ -511,7 +519,10 @@ mod tests {
         assert!(file.recovered);
         assert_eq!(file.version, 1);
         assert!(file.links.is_empty());
-        assert!(!links_path_in(&dir).exists(), "the original was moved aside");
+        assert!(
+            !links_path_in(&dir).exists(),
+            "the original was moved aside"
+        );
         assert_eq!(backup_files(&dir).len(), 1);
 
         let _ = fs::remove_dir_all(&dir);
@@ -579,7 +590,9 @@ mod tests {
         for id in ids {
             assert!(id.starts_with("l_"));
             assert_eq!(id.len(), 8);
-            assert!(id[2..].chars().all(|ch| ch.is_ascii_hexdigit() && !ch.is_ascii_uppercase()));
+            assert!(id[2..]
+                .chars()
+                .all(|ch| ch.is_ascii_hexdigit() && !ch.is_ascii_uppercase()));
         }
 
         let _ = fs::remove_dir_all(&dir);
@@ -598,11 +611,8 @@ mod tests {
     #[test]
     fn a_blank_label_falls_back_to_the_host() {
         let dir = temp_dir("label");
-        let saved = save_in(
-            &dir,
-            vec![link("", "https://example.com/path", "   ", 0)],
-        )
-        .expect("the link is saved");
+        let saved = save_in(&dir, vec![link("", "https://example.com/path", "   ", 0)])
+            .expect("the link is saved");
         assert_eq!(saved.links[0].label, "example.com");
 
         let _ = fs::remove_dir_all(&dir);

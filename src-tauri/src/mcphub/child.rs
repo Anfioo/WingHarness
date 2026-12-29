@@ -969,4 +969,3 @@ async fn send_notification(
 
     Ok(())
 }
-

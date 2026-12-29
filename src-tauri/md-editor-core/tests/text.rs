@@ -8,10 +8,8 @@ use md_editor_core::models::{Eol, MdEncoding};
 use md_editor_core::text::{file_meta, read_text, write_text};
 
 fn scratch_dir(name: &str) -> PathBuf {
-    let directory = std::env::temp_dir().join(format!(
-        "md-editor-core-text-{}-{name}",
-        std::process::id()
-    ));
+    let directory =
+        std::env::temp_dir().join(format!("md-editor-core-text-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&directory);
     fs::create_dir_all(&directory).unwrap();
     directory

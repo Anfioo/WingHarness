@@ -122,7 +122,10 @@ pub async fn reveal_in_file_manager(path: String) -> SystoolsResult<()> {
 
 fn reveal_entry(operation: &'static str, path: &str) -> SystoolsResult<()> {
     let requested = Path::new(path);
-    log::info!("file_manager_reveal_requested path={}", diagnostic_path(requested));
+    log::info!(
+        "file_manager_reveal_requested path={}",
+        diagnostic_path(requested)
+    );
     let platform = current_platform();
     let canonical = platform
         .canonicalize_no_links(requested)

@@ -22,7 +22,10 @@ pub(crate) fn application_id_for(catalog_identifier: &str) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"systools-application-uninstall-v1");
     hasher.update(catalog_identifier.as_bytes());
-    format!("{APPLICATION_ID_PREFIX}{}", &hasher.finalize().to_hex()[..24])
+    format!(
+        "{APPLICATION_ID_PREFIX}{}",
+        &hasher.finalize().to_hex()[..24]
+    )
 }
 
 /// Cooperative cancellation shared by every cancellable application operation.
@@ -169,10 +172,18 @@ pub(crate) enum ApplicationUninstallRegistration {
 impl ApplicationUninstallRegistration {
     pub(crate) fn estimated_bytes(&self) -> u64 {
         match self {
-            Self::WindowsMsi { estimated_bytes, .. }
-            | Self::WindowsAppx { estimated_bytes, .. }
-            | Self::WindowsRegistered { estimated_bytes, .. }
-            | Self::Winget { estimated_bytes, .. } => *estimated_bytes,
+            Self::WindowsMsi {
+                estimated_bytes, ..
+            }
+            | Self::WindowsAppx {
+                estimated_bytes, ..
+            }
+            | Self::WindowsRegistered {
+                estimated_bytes, ..
+            }
+            | Self::Winget {
+                estimated_bytes, ..
+            } => *estimated_bytes,
         }
     }
 

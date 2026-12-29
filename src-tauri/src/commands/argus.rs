@@ -6,8 +6,8 @@
 //! process actions run locally first, with the service consulted only when the
 //! host's own rights fall short.
 
-use argus_core::actions::{self, ActionError, Priority, TreeKillReport};use argus_core::collector::Snapshot;
-use base64::Engine as _;
+use argus_core::actions::{self, ActionError, Priority, TreeKillReport};
+use argus_core::collector::Snapshot;
 use argus_core::connections;
 use argus_core::details::{self, ProcessDetails};
 use argus_core::filelock::{self, LockReport};
@@ -19,10 +19,11 @@ use argus_core::services::{ServiceAction, ServiceInfo, StartType};
 use argus_core::startup;
 use argus_core::{ArgusError, ArgusErrorCode};
 use argus_service::{Operation, Reply, Routed, ServiceStatus};
+use base64::Engine as _;
 use tauri::ipc::Channel;
 use tauri::{Emitter, State};
 
-use crate::argus::{ArgusState, service, store};
+use crate::argus::{service, store, ArgusState};
 
 #[tauri::command]
 pub fn argus_snapshot_start(

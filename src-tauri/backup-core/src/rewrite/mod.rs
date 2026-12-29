@@ -9,8 +9,8 @@
 //! performs the folder renames, the JSON writes and the moin database rewrite.
 //! Planning never writes; applying never decides anything.
 
-pub mod json;
 mod flags;
+pub mod json;
 mod modules;
 
 use std::collections::BTreeSet;

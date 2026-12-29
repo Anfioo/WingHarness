@@ -31,8 +31,7 @@ fn clamp(mut settings: MdEditorSettings) -> MdEditorSettings {
     settings.version = 1;
 
     settings.appearance.font_size = clamp_f64(settings.appearance.font_size, 10.0, 24.0, 14.0);
-    settings.appearance.line_height =
-        clamp_f64(settings.appearance.line_height, 1.2, 2.4, 1.7);
+    settings.appearance.line_height = clamp_f64(settings.appearance.line_height, 1.2, 2.4, 1.7);
     settings.appearance.content_width = settings.appearance.content_width.clamp(480, 1600);
 
     settings.behavior.tab_size = settings.behavior.tab_size.clamp(1, 8);

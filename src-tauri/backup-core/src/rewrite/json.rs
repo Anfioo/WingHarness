@@ -54,8 +54,9 @@ pub fn read_json(path: &Path) -> Option<Value> {
 /// Encode `value` and replace `path` atomically: stage `<name>.tmp`, flush it,
 /// then rename over the destination.
 pub fn write_json_atomic(path: &Path, value: &Value) -> BackupResult<()> {
-    let mut bytes = serde_json::to_vec_pretty(value)
-        .map_err(|error| BackupError::internal(format!("Failed to encode a JSON document: {error}")))?;
+    let mut bytes = serde_json::to_vec_pretty(value).map_err(|error| {
+        BackupError::internal(format!("Failed to encode a JSON document: {error}"))
+    })?;
     bytes.push(b'\n');
     write_bytes_atomic(path, &bytes)
 }
@@ -162,13 +163,10 @@ impl MachinePaths {
     /// Rewrite a machine path: try the data directory first, then the home
     /// directory, and return the input unchanged when neither matches.
     pub fn rewrite(&self, value: &str) -> String {
-        if let Some(rewritten) =
-            try_rewrite_path(value, &self.old_data_dir, &self.new_data_dir)
-        {
+        if let Some(rewritten) = try_rewrite_path(value, &self.old_data_dir, &self.new_data_dir) {
             return rewritten;
         }
-        try_rewrite_path(value, &self.old_home, &self.new_home)
-            .unwrap_or_else(|| value.to_string())
+        try_rewrite_path(value, &self.old_home, &self.new_home).unwrap_or_else(|| value.to_string())
     }
 
     /// Rewrite a machine path for a git pointer or config file, where written
@@ -235,7 +233,11 @@ pub fn project_folder(root: &str) -> String {
 }
 
 fn normalize_prefix(value: &str) -> String {
-    value.trim().replace('\\', "/").trim_end_matches('/').to_string()
+    value
+        .trim()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_string()
 }
 
 #[cfg(test)]
@@ -303,6 +305,9 @@ mod tests {
             paths.rewrite(r"C:\Users\Old\work\app"),
             r"C:\Users\New\work\app"
         );
-        assert_eq!(paths.rewrite("https://github.com/a/b"), "https://github.com/a/b");
+        assert_eq!(
+            paths.rewrite("https://github.com/a/b"),
+            "https://github.com/a/b"
+        );
     }
 }

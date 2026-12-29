@@ -1187,6 +1187,12 @@ export type {
   WebViewRole,
 } from "./services/task-manager/types";
 export {
+  mdAssociationAssociate,
+  mdAssociationSet,
+  mdAssociationStatus,
+} from "./services/file-association";
+export type { FileAssociationStatus } from "./services/file-association/types";
+export {
   mdEditorExportPdf,
   mdEditorFileMeta,
   mdEditorOpenFile,

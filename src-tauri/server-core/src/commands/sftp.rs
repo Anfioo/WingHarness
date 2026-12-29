@@ -44,19 +44,10 @@ pub(crate) async fn stat(
     state.connections.sftp(profile_id).await?.stat(path).await
 }
 
-pub(crate) async fn mkdir(
-    state: &ServerState,
-    profile_id: &str,
-    path: &str,
-) -> ServerResult<()> {
+pub(crate) async fn mkdir(state: &ServerState, profile_id: &str, path: &str) -> ServerResult<()> {
     require_profile(profile_id)?;
     require_path(path)?;
-    state
-        .connections
-        .sftp(profile_id)
-        .await?
-        .mkdir(path)
-        .await
+    state.connections.sftp(profile_id).await?.mkdir(path).await
 }
 
 pub(crate) async fn rename(

@@ -550,11 +550,7 @@ pub fn push_only(root: &Path) -> Result<PushOutcome> {
 /// the working tree, so the version being bumped must come from HEAD — not
 /// from the scanned working copy — or a normal edit would republish under the
 /// old version.
-pub(crate) fn read_head_meta(
-    root: &Path,
-    kind: AssetKind,
-    id: &str,
-) -> Result<Option<AssetMeta>> {
+pub(crate) fn read_head_meta(root: &Path, kind: AssetKind, id: &str) -> Result<Option<AssetMeta>> {
     if git::rev_parse(root, "HEAD").is_err() {
         return Ok(None);
     }
@@ -627,8 +623,8 @@ pub fn publish(root: &Path, state_root: &Path, request: &PublishRequest) -> Resu
             && current_set.removed.is_empty()
     });
     let snapshot_present = previous_staging.is_dir();
-    let snapshot_matches_workspace =
-        snapshot_present && staging_matches_workspace(root, request.kind, &request.id, &previous_staging)?;
+    let snapshot_matches_workspace = snapshot_present
+        && staging_matches_workspace(root, request.kind, &request.id, &previous_staging)?;
     let retry = head_pending && (workspace_matches_head || snapshot_matches_workspace);
     let version = if retry {
         previous_version.clone()

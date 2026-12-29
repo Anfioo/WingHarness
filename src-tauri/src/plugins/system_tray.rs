@@ -19,6 +19,16 @@ use tauri_plugin_dialog::DialogExt;
 /// which is exactly what this flag tells [`init`]'s hook.
 static MAIN_WINDOW_REQUESTED: AtomicBool = AtomicBool::new(false);
 
+/// Set when this cold start already opened a document window (a registered
+/// `.md` file), so the startup `main` window stays in the tray. A window
+/// rebuilt later on request still shows, because `MAIN_WINDOW_REQUESTED` wins.
+static MAIN_WINDOW_START_HIDDEN: AtomicBool = AtomicBool::new(false);
+
+/// Records that the startup `main` window should not be shown.
+pub(crate) fn mark_main_window_start_hidden() {
+    MAIN_WINDOW_START_HIDDEN.store(true, Ordering::SeqCst);
+}
+
 /// Records that the next `main` window is a user request, not the startup one.
 pub(crate) fn mark_main_window_requested() {
     MAIN_WINDOW_REQUESTED.store(true, Ordering::SeqCst);
@@ -171,7 +181,13 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                     "system-tray",
                     &[
                         &MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?,
-                        &MenuItem::with_id(app, "preview-toggle", "Space Preview", true, None::<&str>)?,
+                        &MenuItem::with_id(
+                            app,
+                            "preview-toggle",
+                            "Space Preview",
+                            true,
+                            None::<&str>,
+                        )?,
                         &MenuItem::with_id(app, "open-file", "Open File…", true, None::<&str>)?,
                         &PredefinedMenuItem::separator(app)?,
                         &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?,
@@ -229,7 +245,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             // signing in neither puts a window on screen nor steals focus. A
             // window rebuilt later at the user's request is not that startup
             // window, so it always shows.
-            if crate::autostart::launched_from_autostart()
+            if (crate::autostart::launched_from_autostart()
+                || MAIN_WINDOW_START_HIDDEN.load(Ordering::SeqCst))
                 && !MAIN_WINDOW_REQUESTED.load(Ordering::SeqCst)
             {
                 let _ = window.hide();

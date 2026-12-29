@@ -58,7 +58,9 @@ fn normalize_workspace_diff_file(workspace: &str, file: &str) -> Result<String, 
     }
 
     let relative = canonical_file.strip_prefix(&workspace_path).map_err(|e| {
-        SvnError::CommandFailed(format!("cannot resolve the working-copy-relative path: {e}"))
+        SvnError::CommandFailed(format!(
+            "cannot resolve the working-copy-relative path: {e}"
+        ))
     })?;
 
     Ok(normalize_svn_path(&relative.to_string_lossy()))
@@ -585,8 +587,9 @@ pub async fn diff(
 
     if old_rev.is_none() && new_rev.is_none() && is_unversioned_file(workspace, &diff_file).await? {
         let file_path = resolve_workspace_file_path(workspace, &diff_file)?;
-        let content = fs::read(&file_path)
-            .map_err(|e| SvnError::CommandFailed(format!("cannot read the unversioned file: {e}")))?;
+        let content = fs::read(&file_path).map_err(|e| {
+            SvnError::CommandFailed(format!("cannot read the unversioned file: {e}"))
+        })?;
         let content = String::from_utf8_lossy(&content);
         return Ok(DiffResult {
             path: diff_file.clone(),

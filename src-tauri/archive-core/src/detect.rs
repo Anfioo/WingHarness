@@ -42,9 +42,7 @@ pub fn parse_version(output: &str) -> Option<String> {
             let candidate = token.trim_end_matches(|c: char| !c.is_ascii_digit() && c != '.');
             let numeric = !candidate.is_empty()
                 && candidate.starts_with(|c: char| c.is_ascii_digit())
-                && candidate
-                    .chars()
-                    .all(|c| c.is_ascii_digit() || c == '.');
+                && candidate.chars().all(|c| c.is_ascii_digit() || c == '.');
             if numeric {
                 return Some(candidate.to_string());
             }
@@ -56,7 +54,10 @@ pub fn parse_version(output: &str) -> Option<String> {
 /// The minimum version the engine accepts (7-Zip 18).
 pub fn minimum_version_ok(version: &str) -> bool {
     let mut parts = version.trim().split('.');
-    let Some(major) = parts.next().and_then(|part| part.trim().parse::<u32>().ok()) else {
+    let Some(major) = parts
+        .next()
+        .and_then(|part| part.trim().parse::<u32>().ok())
+    else {
         return false;
     };
     let minor = parts

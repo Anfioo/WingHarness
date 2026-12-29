@@ -199,7 +199,8 @@ fn load_backfills_default_environment() {
 }
 
 #[test]
-fn names_are_validated_on_create_and_rename() {    let (_guard, _dir) = setup();
+fn names_are_validated_on_create_and_rename() {
+    let (_guard, _dir) = setup();
 
     assert!(core::create("").is_err());
     assert!(core::create("a/b").is_err());

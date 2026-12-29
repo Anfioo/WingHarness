@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use agent_sync_core::assets::{
-    install, local, meta, project, publish, repo, scan, scan_import, scan_index, tree, AssetKind,
-    AssetMeta, Bump, InstalledSelection, PublishRequest, ScanDecision, ScanIndexStatus,
+    AssetKind, AssetMeta, Bump, InstalledSelection, PublishRequest, ScanDecision, ScanIndexStatus,
+    install, local, meta, project, publish, repo, scan, scan_import, scan_index, tree,
 };
 
 fn git_output(root: &Path, args: &[&str]) -> std::process::Output {
@@ -214,7 +214,8 @@ fn project_store_is_an_orphan_branch_with_only_the_marker() {
 fn fork_writes_one_commit_with_the_source_label_and_base_version() {
     let fx = fixture();
 
-    let outcome = project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
+    let outcome =
+        project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
     assert_eq!(outcome.action, "created", "{}", outcome.message);
     assert_eq!(outcome.version.as_deref(), Some("0.0.1"));
     assert!(!outcome.pushed, "a local store has no remote to push to");
@@ -240,7 +241,8 @@ fn refork_is_noop_when_unchanged_and_updates_when_the_main_store_moved() {
     let fx = fixture();
     project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
 
-    let noop = project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
+    let noop =
+        project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
     assert_eq!(noop.action, "noop");
 
     // Publish v0.0.2 in the main store, then re-fork.
@@ -257,7 +259,8 @@ fn refork_is_noop_when_unchanged_and_updates_when_the_main_store_moved() {
         "faster search",
     );
 
-    let updated = project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
+    let updated =
+        project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
     assert_eq!(updated.action, "updated", "{}", updated.message);
     assert_eq!(updated.version.as_deref(), Some("0.0.2"));
 
@@ -283,7 +286,8 @@ fn a_project_local_change_is_not_overwritten() {
     let local_file = fx.store.join("skills/web-search/SKILL.md");
     fs::write(&local_file, b"project-local edit\n").unwrap();
 
-    let outcome = project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
+    let outcome =
+        project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
     assert_eq!(outcome.action, "skipped");
     assert!(
         outcome.message.contains("local changes"),
@@ -314,7 +318,8 @@ fn fork_stays_local_even_when_the_store_has_a_remote() {
 
     let store = project::store_path(&project_data_dir(temp.path()), "demo");
     project::ensure_project_store(&main, &store, "demo").unwrap();
-    let outcome = project::fork_asset(&main, &store, AssetKind::Skill, "web-search", "main").unwrap();
+    let outcome =
+        project::fork_asset(&main, &store, AssetKind::Skill, "web-search", "main").unwrap();
     assert!(!outcome.pushed, "a fork never pushes: {}", outcome.message);
 
     // The project branch exists locally but did not reach the remote.
@@ -472,9 +477,11 @@ fn project_scan_is_isolated_and_decisions_imports_and_publishes_stay_project_loc
     assert_eq!(subjects[0], "skill(proj-skill): project publish (v0.0.1)");
     assert_eq!(subjects[1], "meta(skill/proj-skill): v0.0.0 -> v0.0.1");
     // The publish staged the snapshot under the project state directory.
-    assert!(!project_state
-        .join("staging/skill/proj-skill-0.0.1")
-        .is_dir());
+    assert!(
+        !project_state
+            .join("staging/skill/proj-skill-0.0.1")
+            .is_dir()
+    );
     assert_eq!(
         scan_index::read_index(&project_index)
             .unwrap()
@@ -560,10 +567,7 @@ fn the_install_plan_classifies_creates_updates_and_noops() {
     )
     .unwrap();
     assert!(
-        repeated
-            .writes
-            .iter()
-            .all(|write| write.action == "noop"),
+        repeated.writes.iter().all(|write| write.action == "noop"),
         "{:?}",
         repeated
             .writes
@@ -756,7 +760,8 @@ fn uninstall_from_a_project_reads_the_project_manifest() {
 #[test]
 fn fork_metadata_matches_the_main_head_except_the_three_fork_fields() {
     let fx = fixture();
-    let outcome = project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
+    let outcome =
+        project::fork_asset(&fx.main, &fx.store, AssetKind::Skill, "web-search", "main").unwrap();
     assert_eq!(outcome.action, "created", "{}", outcome.message);
 
     let main_raw = git_ok(&fx.main, &["show", "HEAD:meta/skill/web-search.json"]);

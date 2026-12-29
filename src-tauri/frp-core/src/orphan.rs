@@ -126,7 +126,9 @@ fn cleanup_in(profiles_root: &Path) -> CleanupReport {
             continue;
         }
         if terminate_pid(record.pid) {
-            report.terminated.push((record.profile_id.clone(), record.pid));
+            report
+                .terminated
+                .push((record.profile_id.clone(), record.pid));
         }
         remove_record_at(&path);
     }
@@ -152,7 +154,10 @@ fn remove_record_at(path: &Path) {
     match fs::remove_file(path) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => log::warn!("frp_pid_remove_failed path={} error={error}", path.display()),
+        Err(error) => log::warn!(
+            "frp_pid_remove_failed path={} error={error}",
+            path.display()
+        ),
     }
 }
 

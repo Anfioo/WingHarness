@@ -59,7 +59,9 @@ fn pending() -> &'static Mutex<HashMap<String, PendingKey>> {
 }
 
 fn pending_map() -> std::sync::MutexGuard<'static, HashMap<String, PendingKey>> {
-    pending().lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    pending()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// Remember a key that was rejected because it is not trusted yet.
@@ -162,14 +164,11 @@ impl HostKeyStore {
         })
     }
 
-    pub(crate) fn trust_pending(
-        &self,
-        profile_id: &str,
-        fingerprint: &str,
-    ) -> ServerResult<()> {
-        let pending = pending_map().get(profile_id).cloned().ok_or_else(|| {
-            ServerError::internal("No host key is waiting for confirmation.")
-        })?;
+    pub(crate) fn trust_pending(&self, profile_id: &str, fingerprint: &str) -> ServerResult<()> {
+        let pending = pending_map()
+            .get(profile_id)
+            .cloned()
+            .ok_or_else(|| ServerError::internal("No host key is waiting for confirmation."))?;
         if pending.fingerprint != fingerprint {
             return Err(ServerError::internal(
                 "The confirmed fingerprint does not match the one that was presented.",
@@ -293,7 +292,9 @@ impl KnownHostsFile {
                         file.records.insert(profile_id.clone(), record);
                     }
                     Err(error) => {
-                        log::warn!("server_host_keys_record_invalid profile={profile_id} error={error}")
+                        log::warn!(
+                            "server_host_keys_record_invalid profile={profile_id} error={error}"
+                        )
                     }
                 }
             }
@@ -444,10 +445,16 @@ mod tests {
             .record(&profile, "ssh-ed25519", "host", 22, "SHA256:aaa")
             .expect("record");
         remember_pending(&profile, "SHA256:bbb", "ssh-ed25519", "host", 22);
-        let error = store.trust_pending(&profile, "SHA256:bbb").expect_err("mismatch");
+        let error = store
+            .trust_pending(&profile, "SHA256:bbb")
+            .expect_err("mismatch");
         assert_eq!(crate::error::ServerErrorCode::HostKeyMismatch, error.code);
         assert_eq!(
-            store.get(&profile).expect("get").expect("record").fingerprint,
+            store
+                .get(&profile)
+                .expect("get")
+                .expect("record")
+                .fingerprint,
             "SHA256:aaa"
         );
     }

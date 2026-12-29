@@ -36,9 +36,16 @@ pub struct CellValue {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum DbRowEdit {
-    Update { key: Vec<CellValue>, values: Vec<CellValue> },
-    Insert { values: Vec<CellValue> },
-    Delete { key: Vec<CellValue> },
+    Update {
+        key: Vec<CellValue>,
+        values: Vec<CellValue>,
+    },
+    Insert {
+        values: Vec<CellValue>,
+    },
+    Delete {
+        key: Vec<CellValue>,
+    },
 }
 
 /// One page of a table, with the metadata the editor renders it from.
@@ -106,8 +113,14 @@ pub struct QueryFile {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum TabRecord {
-    Query { file: String },
-    Table { target: String, schema: String, table: String },
+    Query {
+        file: String,
+    },
+    Table {
+        target: String,
+        schema: String,
+        table: String,
+    },
 }
 
 /// The tabs of one data source window: the whole record `windows.json` holds
@@ -131,7 +144,11 @@ pub struct DbSettings {
 
 impl Default for DbSettings {
     fn default() -> Self {
-        Self { version: 1, console_rows: 500, table_page_size: 500 }
+        Self {
+            version: 1,
+            console_rows: 500,
+            table_page_size: 500,
+        }
     }
 }
 

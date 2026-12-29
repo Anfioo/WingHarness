@@ -84,7 +84,9 @@ pub fn run_mode() -> Option<i32> {
             install::refresh,
         )),
         Some(handles::WORKER_ARG) if args.len() == 2 => Some(handles::worker(&args[1]) as i32),
-        Some(SERVICE_ARG | INSTALL_ARG | REMOVE_ARG | REFRESH_ARG | handles::WORKER_ARG) => Some(87),
+        Some(SERVICE_ARG | INSTALL_ARG | REMOVE_ARG | REFRESH_ARG | handles::WORKER_ARG) => {
+            Some(87)
+        }
         _ => None,
     }
 }

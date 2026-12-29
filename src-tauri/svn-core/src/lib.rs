@@ -43,7 +43,9 @@ pub mod test_api {
     };
     pub use crate::parser::{parse_blame_text, parse_info_xml, parse_log_xml, parse_status_xml};
     pub use crate::status_cache::cached_status;
-    pub use crate::store::{cache_dir, dir, read_json, remove_file, write_json, RecentWorkspace, CONFIG_DIR};
+    pub use crate::store::{
+        cache_dir, dir, read_json, remove_file, write_json, RecentWorkspace, CONFIG_DIR,
+    };
     pub use crate::{gitignore, unversioned};
 
     /// The disk-status snapshot's capture/read/write are `pub(crate)`; these thin

@@ -296,11 +296,9 @@ fn changed_large_file_can_be_deleted_without_rescanning() {
         .expect("the large-file candidate should reopen")
         .write_all(&[9])
         .expect("the large-file candidate should change after the scan");
-    let deleted = LargeFileService::delete_files_permanently(
-        initial.scan_id,
-        vec![selected_path.clone()],
-    )
-    .expect("explicit selection should delete the current regular file");
+    let deleted =
+        LargeFileService::delete_files_permanently(initial.scan_id, vec![selected_path.clone()])
+            .expect("explicit selection should delete the current regular file");
     assert_eq!(deleted.removed_paths, vec![selected_path.clone()]);
     assert!(deleted.failed.is_empty());
     assert!(!path.exists());
@@ -351,35 +349,34 @@ fn filter_applies_a_threshold_within_the_active_session() {
     assert_eq!(everything.total_count, 2);
     assert_eq!(everything.entries.len(), 2);
 
-    let only_largest =
-        LargeFileService::filter(scan.scan_id, LARGE_FILE_CANDIDATE_FLOOR_BYTES + 1)
-            .expect("the session should filter");
+    let only_largest = LargeFileService::filter(scan.scan_id, LARGE_FILE_CANDIDATE_FLOOR_BYTES + 1)
+        .expect("the session should filter");
     assert_eq!(only_largest.total_count, 1);
     assert_eq!(only_largest.entries[0].name, "large.bin");
 
-    let nothing = LargeFileService::filter(scan.scan_id, u64::MAX).expect("the session should filter");
+    let nothing =
+        LargeFileService::filter(scan.scan_id, u64::MAX).expect("the session should filter");
     assert!(nothing.entries.is_empty());
     assert_eq!(nothing.total_count, 0);
     assert_eq!(nothing.roots, scan.roots);
 
     // Each filtered view is itself a session, so the WebView can keep sliding
     // the threshold in either direction.
-    let restored = LargeFileService::filter(nothing.scan_id, 1).expect("the filtered view persists");
+    let restored =
+        LargeFileService::filter(nothing.scan_id, 1).expect("the filtered view persists");
     assert_eq!(restored.total_count, 2);
 
-    assert!(LargeFileService::filter(u64::MAX, 1).is_err(), "unknown scans expire");
+    assert!(
+        LargeFileService::filter(u64::MAX, 1).is_err(),
+        "unknown scans expire"
+    );
 }
 
 #[test]
 fn result_limit_truncates_only_after_global_ordering() {
     let _operation_lock = crate::shared::operation::test_operation_lock();
     let mut entries = (0..2_000)
-        .map(|index| {
-            synthetic_entry(
-                &format!("{index:04}.bin"),
-                LARGE_FILE_CANDIDATE_FLOOR_BYTES,
-            )
-        })
+        .map(|index| synthetic_entry(&format!("{index:04}.bin"), LARGE_FILE_CANDIDATE_FLOOR_BYTES))
         .collect::<Vec<_>>();
     entries.push(synthetic_entry(
         "largest.bin",
@@ -464,19 +461,14 @@ fn delete_and_open_paths_are_bound_to_the_active_scan() {
     )
     .is_err());
     assert!(
-        resolve_delete_candidates(
-            scan.scan_id,
-            vec!["/fixture/not-scanned.bin".to_string()]
-        )
-        .is_err(),
+        resolve_delete_candidates(scan.scan_id, vec!["/fixture/not-scanned.bin".to_string()])
+            .is_err(),
         "a fabricated path must not cross the permanent-delete boundary"
     );
 
-    let selection = resolve_delete_candidates(
-        scan.scan_id,
-        vec!["/fixture/sample.bin".to_string()],
-    )
-    .expect("the published file should resolve");
+    let selection =
+        resolve_delete_candidates(scan.scan_id, vec!["/fixture/sample.bin".to_string()])
+            .expect("the published file should resolve");
     assert_eq!(selection.candidates[0].expected_bytes, 12);
     assert_eq!(selection.candidates[0].expected_modified_at_ms, Some(7));
     assert_eq!(selection.expected_allocated_bytes, 4);

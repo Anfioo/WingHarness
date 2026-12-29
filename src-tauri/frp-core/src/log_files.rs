@@ -70,7 +70,10 @@ fn append_in(directory: &Path, entry: &LogEntry, prefs: &FrpPrefs) -> std::io::R
 }
 
 fn active_log_path(directory: &Path, timestamp_ms: i64) -> PathBuf {
-    directory.join(format!("{FILE_PREFIX}{}{FILE_SUFFIX}", day_key(timestamp_ms)))
+    directory.join(format!(
+        "{FILE_PREFIX}{}{FILE_SUFFIX}",
+        day_key(timestamp_ms)
+    ))
 }
 
 /// Rename the active file to `frpc.<day>.part.<stamp>.log` once it reaches the
@@ -222,8 +225,12 @@ mod tests {
     #[test]
     fn writes_a_line_into_the_daily_file() {
         let directory = temp_dir("append");
-        append_in(&directory, &entry("p1", 1_762_300_000_000, "hello"), &prefs(20, 5, 7))
-            .expect("append");
+        append_in(
+            &directory,
+            &entry("p1", 1_762_300_000_000, "hello"),
+            &prefs(20, 5, 7),
+        )
+        .expect("append");
 
         let files = file_names(&directory);
         assert_eq!(files.len(), 1, "{files:?}");
@@ -240,8 +247,12 @@ mod tests {
         let active = active_log_path(&directory, timestamp);
         fs::write(&active, vec![b'x'; 1024 * 1024 + 16]).expect("seed big file");
 
-        append_in(&directory, &entry("p1", timestamp, "after rotate"), &prefs(1, 5, 7))
-            .expect("append");
+        append_in(
+            &directory,
+            &entry("p1", timestamp, "after rotate"),
+            &prefs(1, 5, 7),
+        )
+        .expect("append");
 
         let files = file_names(&directory);
         assert!(

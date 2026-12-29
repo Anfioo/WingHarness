@@ -70,8 +70,8 @@ pub fn list() -> Result<Vec<TestSite>, String> {
     let Ok(text) = std::fs::read_to_string(store::test_sites_path()?) else {
         return Ok(defaults());
     };
-    let book: Book = serde_json::from_str(&text)
-        .map_err(|e| format!("Failed to read test sites: {e}"))?;
+    let book: Book =
+        serde_json::from_str(&text).map_err(|e| format!("Failed to read test sites: {e}"))?;
     Ok(book.items)
 }
 
@@ -107,11 +107,7 @@ pub async fn probe(url: &str) -> Result<TestResult, String> {
         .map_err(|e| format!("Failed to create HTTP client: {e}"))?;
 
     let started = Instant::now();
-    let response = client
-        .get(&target)
-        .send()
-        .await
-        .map_err(failure)?;
+    let response = client.get(&target).send().await.map_err(failure)?;
     let delay = started.elapsed().as_millis().min(u32::MAX as u128) as u32;
     Ok(TestResult {
         delay: delay.max(1),

@@ -350,12 +350,12 @@ mod platform;
 mod scan;
 mod volumes;
 
+#[cfg(not(target_os = "linux"))]
+pub(crate) use directory_aggregate::DirectoryAggregateProgress;
 pub use directory_aggregate::{
     DirectPhysicalDirectoryEnumeration, DirectoryTreeAggregate, DirectoryTreeAggregateError,
     DirectoryTreeSourceAggregate,
 };
-#[cfg(not(target_os = "linux"))]
-pub(crate) use directory_aggregate::DirectoryAggregateProgress;
 pub use file_read::{
     FileReadFailureDetail, FileReadFailureReason, FileReadFailures, FileReadStage,
     MAX_FILE_READ_FAILURE_DETAILS,

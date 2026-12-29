@@ -212,11 +212,7 @@ fn item<'a>(manifest: &'a BackupManifest, id: &str) -> &'a ManifestItem {
 }
 
 fn single_file_path(item: &ManifestItem) -> String {
-    assert!(
-        !item.files.is_empty(),
-        "item {} has no files",
-        item.id
-    );
+    assert!(!item.files.is_empty(), "item {} has no files", item.id);
     item.files[0].path.clone()
 }
 
@@ -274,7 +270,9 @@ async fn standard_create_sanitizes_credentials_and_keeps_content() {
     assert_eq!(api["headers"][0]["value"].as_str().unwrap(), "");
     assert_eq!(api["headers"][1]["value"].as_str().unwrap(), "keep");
     assert_eq!(
-        api["environments"][0]["variables"][0]["value"].as_str().unwrap(),
+        api["environments"][0]["variables"][0]["value"]
+            .as_str()
+            .unwrap(),
         ""
     );
 
@@ -285,7 +283,10 @@ async fn standard_create_sanitizes_credentials_and_keeps_content() {
 
     let notes_path = single_file_path(item(archive.manifest(), "content.notes"));
     assert_eq!(notes_path, "notes/a.md");
-    assert_eq!(archive_file(&mut archive, &notes_path), b"# note\n".to_vec());
+    assert_eq!(
+        archive_file(&mut archive, &notes_path),
+        b"# note\n".to_vec()
+    );
 
     let mail_path = single_file_path(item(archive.manifest(), "content.mailDb"));
     let mail_snapshot = root.path().join("mail-snapshot.db");
@@ -362,7 +363,9 @@ async fn full_create_keeps_every_credential() {
     );
     assert_eq!(api["headers"][0]["value"].as_str().unwrap(), "Bearer h");
     assert_eq!(
-        api["environments"][0]["variables"][0]["value"].as_str().unwrap(),
+        api["environments"][0]["variables"][0]["value"]
+            .as_str()
+            .unwrap(),
         "env-secret"
     );
 
@@ -444,7 +447,12 @@ async fn light_create_packs_settings_and_standard_carries_no_secrets() {
     .unwrap();
 
     let light = container::Archive::open(&light_output, PASSWORD).unwrap();
-    let ids: Vec<&str> = light.manifest().items.iter().map(|item| item.id.as_str()).collect();
+    let ids: Vec<&str> = light
+        .manifest()
+        .items
+        .iter()
+        .map(|item| item.id.as_str())
+        .collect();
     assert!(ids.contains(&"core.config"));
     assert!(ids.contains(&"core.uiSettings"));
     assert!(!ids.contains(&"content.notes"));
@@ -573,7 +581,10 @@ async fn cancel_removes_part_and_scratch_directory() {
     assert!(!output.exists(), "no archive is left behind");
     let mut part = output.as_os_str().to_os_string();
     part.push(".part");
-    assert!(!PathBuf::from(part).exists(), "no partial archive is left behind");
+    assert!(
+        !PathBuf::from(part).exists(),
+        "no partial archive is left behind"
+    );
 
     let scratch = paths.backup_dir.join("tmp");
     if scratch.is_dir() {

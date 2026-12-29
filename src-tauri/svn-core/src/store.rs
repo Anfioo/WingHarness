@@ -60,7 +60,8 @@ pub fn read_json<T: DeserializeOwned>(name: &str) -> SvnResult<Option<T>> {
         return Ok(None);
     }
     let raw = std::fs::read_to_string(&path)?;
-    serde_json::from_str(&raw).map_err(|error| SvnError::CommandFailed(error.to_string()))
+    serde_json::from_str(&raw)
+        .map_err(|error| SvnError::CommandFailed(error.to_string()))
         .map(Some)
 }
 
@@ -280,9 +281,15 @@ mod tests {
 
         assert_eq!(read_json::<Sample>("sample.json").unwrap(), None);
         write_json("sample.json", &Sample { a: 1 }).unwrap();
-        assert_eq!(read_json::<Sample>("sample.json").unwrap(), Some(Sample { a: 1 }));
+        assert_eq!(
+            read_json::<Sample>("sample.json").unwrap(),
+            Some(Sample { a: 1 })
+        );
         write_json("sample.json", &Sample { a: 2 }).unwrap();
-        assert_eq!(read_json::<Sample>("sample.json").unwrap(), Some(Sample { a: 2 }));
+        assert_eq!(
+            read_json::<Sample>("sample.json").unwrap(),
+            Some(Sample { a: 2 })
+        );
         remove_file("sample.json").unwrap();
         assert_eq!(read_json::<Sample>("sample.json").unwrap(), None);
 

@@ -16,19 +16,16 @@ pub const MIGRATION_FILE: &str = "migration.json";
 
 /// Resolve the vault data directory.
 pub fn dir() -> VaultResult<&'static PathBuf> {
-    CONFIG_DIR.get().ok_or_else(|| {
-        VaultError::internal("The vault data directory is unavailable.")
-    })
+    CONFIG_DIR
+        .get()
+        .ok_or_else(|| VaultError::internal("The vault data directory is unavailable."))
 }
 
 /// The vault directory itself, created on first use.
 pub fn ensure_dir() -> VaultResult<PathBuf> {
     let directory = dir()?.clone();
     std::fs::create_dir_all(&directory).map_err(|error| {
-        VaultError::io(format!(
-            "Failed to create {}: {error}",
-            directory.display()
-        ))
+        VaultError::io(format!("Failed to create {}: {error}", directory.display()))
     })?;
     Ok(directory)
 }

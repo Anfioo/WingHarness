@@ -35,7 +35,10 @@ impl ControlState {
     }
 
     fn get(&self) -> Signal {
-        self.0.lock().map(|signal| *signal).unwrap_or(Signal::Cancel)
+        self.0
+            .lock()
+            .map(|signal| *signal)
+            .unwrap_or(Signal::Cancel)
     }
 }
 

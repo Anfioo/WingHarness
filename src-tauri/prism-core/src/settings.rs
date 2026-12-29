@@ -36,8 +36,8 @@ pub fn load() -> ClashSettings {
 
 pub fn save(settings: &ClashSettings) -> Result<(), String> {
     let path = store::settings_path()?;
-    let text =
-        serde_json::to_string_pretty(settings).map_err(|e| format!("Failed to serialize settings: {e}"))?;
+    let text = serde_json::to_string_pretty(settings)
+        .map_err(|e| format!("Failed to serialize settings: {e}"))?;
     store::atomic_write(&path, &text)
 }
 

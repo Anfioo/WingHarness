@@ -13,7 +13,9 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 
 use crate::error::{AppError, AppResult};
-use crate::models::{ApiResponse, ApiResponseExample, KeyValue, MockConfig, MockStatus, RequestDef, WorkspaceTree};
+use crate::models::{
+    ApiResponse, ApiResponseExample, KeyValue, MockConfig, MockStatus, RequestDef, WorkspaceTree,
+};
 
 /// Bound on the request body read from a single connection.
 const MAX_REQUEST_BODY: usize = 1024 * 1024;
@@ -356,9 +358,7 @@ async fn read_request<R: AsyncBufReadExt + Unpin>(
         if header_count > MAX_HEADER_COUNT {
             return Err(RequestReadError::Malformed);
         }
-        let (name, value) = trimmed
-            .split_once(':')
-            .ok_or(RequestReadError::Malformed)?;
+        let (name, value) = trimmed.split_once(':').ok_or(RequestReadError::Malformed)?;
         if !is_token(name.trim()) {
             return Err(RequestReadError::Malformed);
         }
@@ -702,10 +702,7 @@ async fn write_reply<R: AsyncWriteExt + Unpin>(
     writer: &mut R,
     reply: MockReply,
 ) -> std::io::Result<()> {
-    let mut response = format!(
-        "HTTP/1.1 {} {}\r\n",
-        reply.status, reply.status_text
-    );
+    let mut response = format!("HTTP/1.1 {} {}\r\n", reply.status, reply.status_text);
     let mut has_content_type = false;
     let mut headers = reply.headers;
     headers.retain(|row| !row.key.trim().is_empty() && !row.value.contains(['\r', '\n']));

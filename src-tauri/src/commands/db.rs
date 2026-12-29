@@ -81,7 +81,10 @@ impl DbState {
             self.app.disconnect(&target).await;
         }
         let projects: Vec<Arc<ProjectDb>> = {
-            let mut slot = self.projects.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut slot = self
+                .projects
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             slot.drain().map(|(_, project)| project).collect()
         };
         for project in projects {
@@ -99,14 +102,23 @@ impl DbState {
             .ok_or_else(|| DbError::invalid("Project data sources need an open project"))?
             .to_string();
         let key = project_key(&root);
-        let mut slot = self.projects.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut slot = self
+            .projects
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(existing) = slot.get(&key) {
             return Ok(existing.clone());
         }
         let data_dir = db_core::paths::project_data_dir(&root);
-        let manager = Arc::new(DbManager::new_project(data_dir.clone(), self.secrets_path.clone()));
+        let manager = Arc::new(DbManager::new_project(
+            data_dir.clone(),
+            self.secrets_path.clone(),
+        ));
         manager.set_root(Some(root.clone()));
-        let created = Arc::new(ProjectDb { manager, workspace: Workspace::new(data_dir) });
+        let created = Arc::new(ProjectDb {
+            manager,
+            workspace: Workspace::new(data_dir),
+        });
         slot.insert(key, created.clone());
         Ok(created)
     }
@@ -197,7 +209,9 @@ pub async fn db_save_sources(
     scope: Option<DbScope>,
     root: Option<String>,
 ) -> DbResult<()> {
-    manager_for_scope(&state, scope, root.as_deref())?.save_sources(sources).await
+    manager_for_scope(&state, scope, root.as_deref())?
+        .save_sources(sources)
+        .await
 }
 
 /// Remembers the password for this session, and in the saved passwords when
@@ -222,7 +236,9 @@ pub async fn db_test(
     password: Option<String>,
     root: Option<String>,
 ) -> DbResult<String> {
-    manager_for(&state, &source.id, root.as_deref())?.test(&source, password).await
+    manager_for(&state, &source.id, root.as_deref())?
+        .test(&source, password)
+        .await
 }
 
 /// Connected targets, as `<data source id>` or `<data source id>:<database>`.
@@ -258,7 +274,9 @@ pub async fn db_disconnect(
     id: String,
     root: Option<String>,
 ) -> DbResult<()> {
-    manager_for(&state, &id, root.as_deref())?.disconnect(&id).await;
+    manager_for(&state, &id, root.as_deref())?
+        .disconnect(&id)
+        .await;
     Ok(())
 }
 
@@ -270,7 +288,9 @@ pub async fn db_databases(
     id: String,
     root: Option<String>,
 ) -> DbResult<Databases> {
-    manager_for(&state, &id, root.as_deref())?.databases(&id).await
+    manager_for(&state, &id, root.as_deref())?
+        .databases(&id)
+        .await
 }
 
 #[tauri::command]
@@ -279,7 +299,9 @@ pub async fn db_schemas(
     id: String,
     root: Option<String>,
 ) -> DbResult<Vec<String>> {
-    manager_for(&state, &id, root.as_deref())?.schemas(&id).await
+    manager_for(&state, &id, root.as_deref())?
+        .schemas(&id)
+        .await
 }
 
 #[tauri::command]
@@ -289,7 +311,9 @@ pub async fn db_tables(
     schema: String,
     root: Option<String>,
 ) -> DbResult<Vec<TableInfo>> {
-    manager_for(&state, &id, root.as_deref())?.tables(&id, &schema).await
+    manager_for(&state, &id, root.as_deref())?
+        .tables(&id, &schema)
+        .await
 }
 
 #[tauri::command]
@@ -300,7 +324,9 @@ pub async fn db_table_details(
     table: String,
     root: Option<String>,
 ) -> DbResult<TableDetails> {
-    manager_for(&state, &id, root.as_deref())?.table_details(&id, &schema, &table).await
+    manager_for(&state, &id, root.as_deref())?
+        .table_details(&id, &schema, &table)
+        .await
 }
 
 #[tauri::command]
@@ -310,7 +336,9 @@ pub async fn db_schema_objects(
     schema: String,
     root: Option<String>,
 ) -> DbResult<SchemaObjects> {
-    manager_for(&state, &id, root.as_deref())?.schema_objects(&id, &schema).await
+    manager_for(&state, &id, root.as_deref())?
+        .schema_objects(&id, &schema)
+        .await
 }
 
 /// The tables, columns and foreign keys the SQL editor completes names from.
@@ -320,7 +348,9 @@ pub async fn db_completion(
     id: String,
     root: Option<String>,
 ) -> DbResult<CompletionModel> {
-    manager_for(&state, &id, root.as_deref())?.completion(&id).await
+    manager_for(&state, &id, root.as_deref())?
+        .completion(&id)
+        .await
 }
 
 #[tauri::command]
@@ -330,7 +360,9 @@ pub async fn db_set_manual_commit(
     manual: bool,
     root: Option<String>,
 ) -> DbResult<()> {
-    manager_for(&state, &id, root.as_deref())?.set_manual_commit(&id, manual).await
+    manager_for(&state, &id, root.as_deref())?
+        .set_manual_commit(&id, manual)
+        .await
 }
 
 #[tauri::command]
@@ -340,7 +372,9 @@ pub async fn db_finish_transaction(
     commit: bool,
     root: Option<String>,
 ) -> DbResult<()> {
-    manager_for(&state, &id, root.as_deref())?.finish_transaction(&id, commit).await
+    manager_for(&state, &id, root.as_deref())?
+        .finish_transaction(&id, commit)
+        .await
 }
 
 /// One page of a table, ordered and filtered on the server. `request`
@@ -362,14 +396,20 @@ pub async fn db_table_page(
     let cancel = {
         let mut cancels = state.cancels.lock().unwrap_or_else(|p| p.into_inner());
         cancels.insert(request.clone(), CancellationToken::new());
-        cancels
-            .get(&request)
-            .cloned()
-            .expect("inserted just above")
+        cancels.get(&request).cloned().expect("inserted just above")
     };
 
     let result = manager
-        .table_page(&id, &schema, &table, filter.as_deref(), &sort, offset, limit, &cancel)
+        .table_page(
+            &id,
+            &schema,
+            &table,
+            filter.as_deref(),
+            &sort,
+            offset,
+            limit,
+            &cancel,
+        )
         .await;
 
     state
@@ -391,7 +431,9 @@ pub async fn db_apply_edits(
     edits: Vec<DbRowEdit>,
     root: Option<String>,
 ) -> DbResult<f64> {
-    manager_for(&state, &id, root.as_deref())?.apply_edits(&id, &schema, &table, &edits).await
+    manager_for(&state, &id, root.as_deref())?
+        .apply_edits(&id, &schema, &table, &edits)
+        .await
 }
 
 /// The `CREATE TABLE` statement of a table, read-only.
@@ -403,7 +445,9 @@ pub async fn db_ddl(
     table: String,
     root: Option<String>,
 ) -> DbResult<String> {
-    manager_for(&state, &id, root.as_deref())?.ddl(&id, &schema, &table).await
+    manager_for(&state, &id, root.as_deref())?
+        .ddl(&id, &schema, &table)
+        .await
 }
 
 /// The definition of a routine, trigger or sequence, read-only.
@@ -416,7 +460,9 @@ pub async fn db_object_ddl(
     name: String,
     root: Option<String>,
 ) -> DbResult<String> {
-    manager_for(&state, &id, root.as_deref())?.object_ddl(&id, &schema, kind, &name).await
+    manager_for(&state, &id, root.as_deref())?
+        .object_ddl(&id, &schema, kind, &name)
+        .await
 }
 
 /// Splits `text` into the statements the editor runs. `from` and `to` are
@@ -431,9 +477,13 @@ pub fn db_statements(
     to: u32,
     root: Option<String>,
 ) -> DbResult<Vec<SqlStatement>> {
-    let driver = manager_for(&state, &id, root.as_deref())?.source(&id)?.driver;
+    let driver = manager_for(&state, &id, root.as_deref())?
+        .source(&id)?
+        .driver;
     Ok(if from == to {
-        db_core::split::statement_at(&text, from, driver).into_iter().collect()
+        db_core::split::statement_at(&text, from, driver)
+            .into_iter()
+            .collect()
     } else {
         db_core::split::statements_in(&text, from, to, driver)
     })
@@ -455,10 +505,7 @@ pub async fn db_execute(
     let cancel = {
         let mut cancels = state.cancels.lock().unwrap_or_else(|p| p.into_inner());
         cancels.insert(request.clone(), CancellationToken::new());
-        cancels
-            .get(&request)
-            .cloned()
-            .expect("inserted just above")
+        cancels.get(&request).cloned().expect("inserted just above")
     };
 
     let result = manager
@@ -497,7 +544,9 @@ pub async fn db_history(
     id: String,
     root: Option<String>,
 ) -> DbResult<Vec<HistoryEntry>> {
-    manager_for(&state, &id, root.as_deref())?.history(&id).await
+    manager_for(&state, &id, root.as_deref())?
+        .history(&id)
+        .await
 }
 
 /// Forgets statements of a data source's history; all of them when `texts` is
@@ -509,7 +558,9 @@ pub async fn db_remove_history(
     texts: Option<Vec<String>>,
     root: Option<String>,
 ) -> DbResult<()> {
-    manager_for(&state, &id, root.as_deref())?.remove_history(&id, texts).await
+    manager_for(&state, &id, root.as_deref())?
+        .remove_history(&id, texts)
+        .await
 }
 
 /// The `.sql` files the "Open Query" list shows.
@@ -529,7 +580,9 @@ pub fn db_query_read(
     scope: Option<DbScope>,
     root: Option<String>,
 ) -> DbResult<String> {
-    state.workspace_for(scope, root.as_deref())?.read_query(&name)
+    state
+        .workspace_for(scope, root.as_deref())?
+        .read_query(&name)
 }
 
 #[tauri::command]
@@ -540,7 +593,9 @@ pub fn db_query_write(
     scope: Option<DbScope>,
     root: Option<String>,
 ) -> DbResult<()> {
-    state.workspace_for(scope, root.as_deref())?.write_query(&name, &text)
+    state
+        .workspace_for(scope, root.as_deref())?
+        .write_query(&name, &text)
 }
 
 #[tauri::command]
@@ -550,7 +605,9 @@ pub fn db_query_delete(
     scope: Option<DbScope>,
     root: Option<String>,
 ) -> DbResult<()> {
-    state.workspace_for(scope, root.as_deref())?.delete_query(&name)
+    state
+        .workspace_for(scope, root.as_deref())?
+        .delete_query(&name)
 }
 
 /// The tabs `source` had when its window was last closed.
@@ -583,7 +640,9 @@ pub async fn db_save_settings(
     scope: Option<DbScope>,
     root: Option<String>,
 ) -> DbResult<()> {
-    state.workspace_for(scope, root.as_deref())?.save_settings(settings)
+    state
+        .workspace_for(scope, root.as_deref())?
+        .save_settings(settings)
 }
 
 /// The execution plan of `statement` against data source `id`.
@@ -594,5 +653,7 @@ pub async fn db_explain(
     statement: String,
     root: Option<String>,
 ) -> DbResult<Vec<PlanNode>> {
-    manager_for(&state, &id, root.as_deref())?.explain(&id, &statement).await
+    manager_for(&state, &id, root.as_deref())?
+        .explain(&id, &statement)
+        .await
 }

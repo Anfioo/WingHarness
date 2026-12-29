@@ -135,7 +135,9 @@ fn with_existing_view<T: Send + 'static>(
 ) -> Result<Option<T>, String> {
     let tab = tab_id.to_string();
     on_main_thread(app, move || {
-        let Some(view) = VIEWS.with(|views| views.borrow().get(&tab).map(|entry| entry.view.clone())) else {
+        let Some(view) =
+            VIEWS.with(|views| views.borrow().get(&tab).map(|entry| entry.view.clone()))
+        else {
             return Ok(None);
         };
         work(&view).map(Some)
@@ -220,9 +222,12 @@ pub fn open(
 
     let target = Url::parse(&allowed).map_err(|_| gate_error(NavError::Unparsable))?;
 
-    let window_handle = app
-        .get_window(window)
-        .ok_or_else(|| error("webview-unavailable", "The browser window is not available."))?;
+    let window_handle = app.get_window(window).ok_or_else(|| {
+        error(
+            "webview-unavailable",
+            "The browser window is not available.",
+        )
+    })?;
     // `theme()` is a blocking getter, so it has to be read here on the calling
     // thread rather than inside the main-thread closure.
     #[cfg(windows)]
@@ -253,9 +258,12 @@ pub fn open(
     let app_for_build = app.clone();
 
     on_main_thread(app, move || -> Result<(), String> {
-        let window = app_for_build
-            .get_window(&window_label)
-            .ok_or_else(|| error("webview-unavailable", "The browser window is not available."))?;
+        let window = app_for_build.get_window(&window_label).ok_or_else(|| {
+            error(
+                "webview-unavailable",
+                "The browser window is not available.",
+            )
+        })?;
 
         CONTEXT.with(|slot| -> Result<(), String> {
             let mut slot = slot.borrow_mut();

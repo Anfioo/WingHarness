@@ -182,13 +182,7 @@ pub fn spawn(
 }
 
 /// [`run`], reporting a failure as an event instead of returning it.
-pub fn run_one(
-    id: &str,
-    dir: &Path,
-    persist: &Path,
-    entry: &str,
-    on_event: &Channel<OutputEvent>,
-) {
+pub fn run_one(id: &str, dir: &Path, persist: &Path, entry: &str, on_event: &Channel<OutputEvent>) {
     if let Err(message) = run(id, dir, persist, entry, on_event) {
         log::failed(id, &message);
         let _ = on_event.send(OutputEvent::Failed { message });
@@ -439,9 +433,7 @@ mod tests {
         // No process of ours and nothing declared to run, so there is nothing
         // to do — and it must not reach taskkill.
         let dir = Path::new(".");
-        assert!(
-            !stop("unit-nothing-runs-under-this", dir, dir, None, STOP_TIMEOUT).unwrap()
-        );
+        assert!(!stop("unit-nothing-runs-under-this", dir, dir, None, STOP_TIMEOUT).unwrap());
     }
 
     /// The point of the manifest-supplied stop script: a plugin can be serving

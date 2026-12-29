@@ -22,8 +22,8 @@ use crate::platform::contracts::{
 };
 
 use super::{
-    allocated_content, change_tracking, directory_aggregate, directory_entry,
-    directory_identity, directories, file_space, path_identity, volumes,
+    allocated_content, change_tracking, directories, directory_aggregate, directory_entry,
+    directory_identity, file_space, path_identity, volumes,
 };
 
 pub struct WindowsPlatform;
@@ -157,9 +157,7 @@ impl Platform for WindowsPlatform {
             Some(Component::Prefix(prefix)) => match prefix.kind() {
                 std::path::Prefix::Disk(_) => true,
                 std::path::Prefix::VerbatimDisk(_) => false,
-                std::path::Prefix::DeviceNS(drive)
-                    if matches!(drive.as_encoded_bytes(), [letter, b':'] if letter.is_ascii_alphabetic()) =>
-                {
+                std::path::Prefix::DeviceNS(drive) if matches!(drive.as_encoded_bytes(), [letter, b':'] if letter.is_ascii_alphabetic()) => {
                     false
                 }
                 _ => return false,

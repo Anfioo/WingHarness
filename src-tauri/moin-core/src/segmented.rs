@@ -138,7 +138,8 @@ pub async fn download(
         }
         drop(file);
         plan = Some(ResumePlan { total, segments });
-        if let Err(error) = save_plan(meta_path, plan.as_ref().expect("the plan was just built")).await
+        if let Err(error) =
+            save_plan(meta_path, plan.as_ref().expect("the plan was just built")).await
         {
             return Outcome::Failed(format!("Could not save the resume plan: {error}"));
         }
@@ -155,7 +156,11 @@ pub async fn download(
     let mut workers = Vec::new();
 
     for index in 0..shared.lock().map(|segments| segments.len()).unwrap_or(0) {
-        let segment = match shared.lock().ok().and_then(|segments| segments.get(index).cloned()) {
+        let segment = match shared
+            .lock()
+            .ok()
+            .and_then(|segments| segments.get(index).cloned())
+        {
             Some(segment) if !segment.complete() => segment,
             _ => continue,
         };
@@ -170,8 +175,19 @@ pub async fn download(
         let progress = progress.clone();
         workers.push(tokio::spawn(async move {
             run_segment(
-                client, headers, url, path, index, segment, total, stall_timeout, shared, received,
-                aborted, control, progress,
+                client,
+                headers,
+                url,
+                path,
+                index,
+                segment,
+                total,
+                stall_timeout,
+                shared,
+                received,
+                aborted,
+                control,
+                progress,
             )
             .await
         }));
@@ -187,17 +203,26 @@ pub async fn download(
                 hard_failure.get_or_insert(error);
             }
             Err(error) => {
-                hard_failure.get_or_insert(format!("A download segment stopped unexpectedly: {error}"));
+                hard_failure
+                    .get_or_insert(format!("A download segment stopped unexpectedly: {error}"));
             }
         }
     }
-    let snapshot = || shared.lock().map(|segments| segments.clone()).unwrap_or_default();
+    let snapshot = || {
+        shared
+            .lock()
+            .map(|segments| segments.clone())
+            .unwrap_or_default()
+    };
 
     match control.signal() {
         Signal::Pause => {
             if let Err(error) = save_plan(
                 meta_path,
-                &ResumePlan { total, segments: snapshot() },
+                &ResumePlan {
+                    total,
+                    segments: snapshot(),
+                },
             )
             .await
             {
@@ -206,18 +231,39 @@ pub async fn download(
             return Outcome::Paused;
         }
         Signal::Cancel => {
-            let _ = save_plan(meta_path, &ResumePlan { total, segments: snapshot() }).await;
+            let _ = save_plan(
+                meta_path,
+                &ResumePlan {
+                    total,
+                    segments: snapshot(),
+                },
+            )
+            .await;
             return Outcome::Canceled;
         }
         Signal::Run => {}
     }
     if let Some(error) = hard_failure {
-        let _ = save_plan(meta_path, &ResumePlan { total, segments: snapshot() }).await;
+        let _ = save_plan(
+            meta_path,
+            &ResumePlan {
+                total,
+                segments: snapshot(),
+            },
+        )
+        .await;
         return Outcome::Failed(error);
     }
     if stalled {
         // The plan survives so a retry can resume from where the data stopped.
-        let _ = save_plan(meta_path, &ResumePlan { total, segments: snapshot() }).await;
+        let _ = save_plan(
+            meta_path,
+            &ResumePlan {
+                total,
+                segments: snapshot(),
+            },
+        )
+        .await;
         return Outcome::Stalled;
     }
     let _ = tokio::fs::remove_file(meta_path).await;
@@ -250,10 +296,18 @@ async fn run_segment(
 ) -> SegmentResult {
     let mut file = match tokio::fs::OpenOptions::new().write(true).open(&path).await {
         Ok(file) => file,
-        Err(error) => return fail(&aborted, format!("Could not open the partial file: {error}")),
+        Err(error) => {
+            return fail(
+                &aborted,
+                format!("Could not open the partial file: {error}"),
+            )
+        }
     };
     if let Err(error) = file.seek(std::io::SeekFrom::Start(segment.position)).await {
-        return fail(&aborted, format!("Could not seek in the partial file: {error}"));
+        return fail(
+            &aborted,
+            format!("Could not seek in the partial file: {error}"),
+        );
     }
     let response = match client
         .get(&url)
@@ -263,12 +317,20 @@ async fn run_segment(
         .await
     {
         Ok(response) => response,
-        Err(error) => return fail(&aborted, format!("Could not fetch a download segment: {error}")),
+        Err(error) => {
+            return fail(
+                &aborted,
+                format!("Could not fetch a download segment: {error}"),
+            )
+        }
     };
     if response.status().as_u16() != 206 {
         return fail(
             &aborted,
-            format!("The server did not honour a byte-range request ({}).", response.status()),
+            format!(
+                "The server did not honour a byte-range request ({}).",
+                response.status()
+            ),
         );
     }
     let Some((range_start, range_end, range_total)) = response
@@ -277,7 +339,10 @@ async fn run_segment(
         .and_then(|header| header.to_str().ok())
         .and_then(parse_content_range)
     else {
-        return fail(&aborted, "The server returned an invalid Content-Range header.".to_string());
+        return fail(
+            &aborted,
+            "The server returned an invalid Content-Range header.".to_string(),
+        );
     };
     if range_start != segment.position || range_end != segment.end || range_total != Some(total) {
         return fail(
@@ -303,10 +368,16 @@ async fn run_segment(
         }
         match tokio::time::timeout(POLL, stream.next()).await {
             Ok(Some(Ok(bytes))) => {
-                let remaining = segment.end.saturating_add(1).saturating_sub(segment.position) as usize;
+                let remaining = segment
+                    .end
+                    .saturating_add(1)
+                    .saturating_sub(segment.position) as usize;
                 let count = bytes.len().min(remaining);
                 if let Err(error) = file.write_all(&bytes[..count]).await {
-                    return fail(&aborted, format!("Could not write a download segment: {error}"));
+                    return fail(
+                        &aborted,
+                        format!("Could not write a download segment: {error}"),
+                    );
                 }
                 segment.position = segment.position.saturating_add(count as u64);
                 idle_polls = 0;
@@ -385,7 +456,11 @@ fn parse_content_range(value: &str) -> Option<(u64, u64, Option<u64>)> {
     Some((
         start.parse().ok()?,
         end.parse().ok()?,
-        if total == "*" { None } else { total.parse().ok() },
+        if total == "*" {
+            None
+        } else {
+            total.parse().ok()
+        },
     ))
 }
 
@@ -434,21 +509,41 @@ mod tests {
         let plan = ResumePlan {
             total: 8,
             segments: vec![
-                Segment { start: 0, position: 0, end: 3 },
-                Segment { start: 4, position: 4, end: 7 },
+                Segment {
+                    start: 0,
+                    position: 0,
+                    end: 3,
+                },
+                Segment {
+                    start: 4,
+                    position: 4,
+                    end: 7,
+                },
             ],
         };
 
-        assert!(!plan_matches(meta_path, part_path, 8).await, "no plan on disk yet");
+        assert!(
+            !plan_matches(meta_path, part_path, 8).await,
+            "no plan on disk yet"
+        );
 
         save_plan(meta_path, &plan).await.unwrap();
-        assert!(!plan_matches(meta_path, part_path, 8).await, "the .part is missing");
+        assert!(
+            !plan_matches(meta_path, part_path, 8).await,
+            "the .part is missing"
+        );
 
         tokio::fs::write(&part, vec![0u8; 5]).await.unwrap();
-        assert!(!plan_matches(meta_path, part_path, 8).await, "the .part is the wrong length");
+        assert!(
+            !plan_matches(meta_path, part_path, 8).await,
+            "the .part is the wrong length"
+        );
 
         tokio::fs::write(&part, vec![0u8; 8]).await.unwrap();
-        assert!(!plan_matches(meta_path, part_path, 9).await, "the server reports another total");
+        assert!(
+            !plan_matches(meta_path, part_path, 9).await,
+            "the server reports another total"
+        );
         assert!(plan_matches(meta_path, part_path, 8).await);
     }
 
@@ -473,16 +568,32 @@ mod tests {
         let plan = ResumePlan {
             total: 10,
             segments: vec![
-                Segment { start: 0, position: 0, end: 4 },
-                Segment { start: 5, position: 5, end: 9 },
+                Segment {
+                    start: 0,
+                    position: 0,
+                    end: 4,
+                },
+                Segment {
+                    start: 5,
+                    position: 5,
+                    end: 9,
+                },
             ],
         };
         assert!(valid_plan(&plan));
         let invalid = ResumePlan {
             total: 10,
             segments: vec![
-                Segment { start: 0, position: 0, end: 4 },
-                Segment { start: 6, position: 6, end: 9 },
+                Segment {
+                    start: 0,
+                    position: 0,
+                    end: 4,
+                },
+                Segment {
+                    start: 6,
+                    position: 6,
+                    end: 9,
+                },
             ],
         };
         assert!(!valid_plan(&invalid));
@@ -504,8 +615,9 @@ mod tests {
                     let mut request = Vec::new();
                     let mut chunk = [0u8; 1024];
                     loop {
-                        let count =
-                            tokio::io::AsyncReadExt::read(&mut socket, &mut chunk).await.unwrap();
+                        let count = tokio::io::AsyncReadExt::read(&mut socket, &mut chunk)
+                            .await
+                            .unwrap();
                         if count == 0 {
                             return;
                         }
@@ -540,7 +652,9 @@ mod tests {
                     tokio::io::AsyncWriteExt::write_all(&mut socket, header.as_bytes())
                         .await
                         .unwrap();
-                    tokio::io::AsyncWriteExt::write_all(&mut socket, payload).await.unwrap();
+                    tokio::io::AsyncWriteExt::write_all(&mut socket, payload)
+                        .await
+                        .unwrap();
                 });
             }
         });

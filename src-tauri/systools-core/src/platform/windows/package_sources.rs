@@ -9,9 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::applications::contracts::{
-    ApplicationInstallScope, WindowsRegisteredUninstallKind,
-};
+use crate::applications::contracts::{ApplicationInstallScope, WindowsRegisteredUninstallKind};
 use crate::applications::running_identity;
 use crate::platform::contracts::ApplicationUninstallDiagnostic;
 
@@ -154,13 +152,14 @@ pub(crate) fn parse_uninstall_command(
         parsed.kind,
         WindowsRegisteredUninstallKind::Executable | WindowsRegisteredUninstallKind::BatchScript
     ) {
-        let metadata = std::fs::metadata(&parsed.executable).map_err(|error| match error.kind() {
-            std::io::ErrorKind::NotFound => ApplicationUninstallDiagnostic::ExecutableMissing,
-            std::io::ErrorKind::PermissionDenied => {
-                ApplicationUninstallDiagnostic::ExecutableAccessDenied
-            }
-            _ => ApplicationUninstallDiagnostic::ExecutableProbeFailed,
-        })?;
+        let metadata =
+            std::fs::metadata(&parsed.executable).map_err(|error| match error.kind() {
+                std::io::ErrorKind::NotFound => ApplicationUninstallDiagnostic::ExecutableMissing,
+                std::io::ErrorKind::PermissionDenied => {
+                    ApplicationUninstallDiagnostic::ExecutableAccessDenied
+                }
+                _ => ApplicationUninstallDiagnostic::ExecutableProbeFailed,
+            })?;
         if !metadata.is_file() {
             return Err(ApplicationUninstallDiagnostic::InvalidExecutable);
         }
@@ -200,8 +199,8 @@ fn parse_command_evidence(
             });
         }
     }
-    let (executable, arguments) = split_registered_command(command)
-        .ok_or(ApplicationUninstallDiagnostic::InvalidCommand)?;
+    let (executable, arguments) =
+        split_registered_command(command).ok_or(ApplicationUninstallDiagnostic::InvalidCommand)?;
     let expanded = expand_environment_path(&executable);
     if expanded.split('%').count() >= 3 {
         return Err(ApplicationUninstallDiagnostic::UnresolvedEnvironment);
@@ -277,8 +276,7 @@ fn split_registered_command(command: &str) -> Option<(String, String)> {
         .flat_map(|suffix| lowercase.match_indices(suffix))
         .filter_map(|(index, _)| {
             let end = index + 4;
-            (end == command.len() || command[end..].starts_with(char::is_whitespace))
-                .then_some(end)
+            (end == command.len() || command[end..].starts_with(char::is_whitespace)).then_some(end)
         })
         .min()?;
     let executable = &command[..end];
@@ -354,8 +352,8 @@ fn validate_rundll32(
     if arguments.contains(['&', '|', '<', '>', '^', '\0', '\r', '\n']) {
         return Err(ApplicationUninstallDiagnostic::InvalidCommand);
     }
-    let (library, remainder) = split_first_argument(arguments)
-        .ok_or(ApplicationUninstallDiagnostic::InvalidCommand)?;
+    let (library, remainder) =
+        split_first_argument(arguments).ok_or(ApplicationUninstallDiagnostic::InvalidCommand)?;
     let library = PathBuf::from(expand_environment_path(&library));
     if !library.is_absolute() || is_blocked_host(&library) {
         return Err(ApplicationUninstallDiagnostic::RelativeExecutable);
@@ -369,8 +367,8 @@ fn validate_rundll32(
     if !library.is_file() {
         return Err(ApplicationUninstallDiagnostic::ExecutableMissing);
     }
-    let (entry_point, parameters) = split_first_argument(&remainder)
-        .ok_or(ApplicationUninstallDiagnostic::InvalidCommand)?;
+    let (entry_point, parameters) =
+        split_first_argument(&remainder).ok_or(ApplicationUninstallDiagnostic::InvalidCommand)?;
     if !valid_entry_point(&entry_point) {
         return Err(ApplicationUninstallDiagnostic::InvalidCommand);
     }
@@ -390,8 +388,7 @@ fn valid_entry_point(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 256
         && value.chars().all(|character| {
-            character.is_ascii_alphanumeric()
-                || matches!(character, '.' | '_' | '#' | '-' | ',')
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '#' | '-' | ',')
         })
 }
 
@@ -409,7 +406,10 @@ fn split_first_argument(value: &str) -> Option<(String, String)> {
         return (!argument.is_empty()).then(|| (argument.to_string(), remainder.to_string()));
     }
     let end = value.find(char::is_whitespace).unwrap_or(value.len());
-    Some((value[..end].to_string(), value[end..].trim_start().to_string()))
+    Some((
+        value[..end].to_string(),
+        value[end..].trim_start().to_string(),
+    ))
 }
 
 fn parse_winget_product_code(command: &str) -> Option<String> {
@@ -497,15 +497,24 @@ fn valid_powershell_host_options<'a>(tokens: impl IntoIterator<Item = &'a String
         let accepted = match normalized.as_str() {
             "-noprofile" | "-noninteractive" | "-nologo" | "-noexit" => true,
             "-executionpolicy" => matches!(
-                tokens.next().map(|value| value.to_ascii_lowercase()).as_deref(),
+                tokens
+                    .next()
+                    .map(|value| value.to_ascii_lowercase())
+                    .as_deref(),
                 Some("bypass" | "unrestricted" | "remotesigned" | "allsigned" | "default")
             ),
             "-windowstyle" => matches!(
-                tokens.next().map(|value| value.to_ascii_lowercase()).as_deref(),
+                tokens
+                    .next()
+                    .map(|value| value.to_ascii_lowercase())
+                    .as_deref(),
                 Some("hidden" | "normal" | "minimized")
             ),
             "-inputformat" | "-outputformat" => matches!(
-                tokens.next().map(|value| value.to_ascii_lowercase()).as_deref(),
+                tokens
+                    .next()
+                    .map(|value| value.to_ascii_lowercase())
+                    .as_deref(),
                 Some("none" | "text")
             ),
             _ => false,
@@ -582,13 +591,15 @@ pub(crate) fn parse_winget_list(output: &str) -> Vec<WingetProduct> {
         let Some((id_column, version_column)) = columns else {
             continue;
         };
-        if line.trim().is_empty() || line.starts_with('-') || !line.contains(char::is_alphanumeric) {
+        if line.trim().is_empty() || line.starts_with('-') || !line.contains(char::is_alphanumeric)
+        {
             continue;
         }
         let Some(name) = slice_column(line, 0, Some(id_column)) else {
             continue;
         };
-        let Some(package_id) = slice_column(line, id_column, Some(version_column.unwrap_or(usize::MAX)))
+        let Some(package_id) =
+            slice_column(line, id_column, Some(version_column.unwrap_or(usize::MAX)))
         else {
             continue;
         };
@@ -651,7 +662,10 @@ mod tests {
         ] {
             let parsed = parse(&command).expect("command should parse");
             assert_eq!(parsed.executable, PathBuf::from(executable));
-            assert_eq!(parsed.arguments, r#"/remove "value with spaces & punctuation""#);
+            assert_eq!(
+                parsed.arguments,
+                r#"/remove "value with spaces & punctuation""#
+            );
             assert_eq!(parsed.kind, WindowsRegisteredUninstallKind::Executable);
         }
     }
@@ -743,16 +757,12 @@ mod tests {
 
     #[test]
     fn executable_presence_is_probed_after_parsing() {
-        let current =
-            std::env::current_exe().expect("the test executable path should be readable");
+        let current = std::env::current_exe().expect("the test executable path should be readable");
         let command = format!("\"{}\" /remove", current.display());
         let parsed = parse_uninstall_command(&command, "Example", ApplicationInstallScope::Machine)
             .expect("an existing executable is actionable");
         assert_eq!(parsed.executable, current);
-        let missing = format!(
-            "\"C:\\Missing\\uninstall-{}.exe\"",
-            std::process::id()
-        );
+        let missing = format!("\"C:\\Missing\\uninstall-{}.exe\"", std::process::id());
         assert_eq!(
             parse_uninstall_command(&missing, "Example", ApplicationInstallScope::Machine),
             Err(ApplicationUninstallDiagnostic::ExecutableMissing)

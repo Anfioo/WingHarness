@@ -833,8 +833,9 @@ fn folder_role_str(value: FolderRole) -> &'static str {
 }
 
 fn parse_folder_role(value: &str) -> OneMailResult<FolderRole> {
-    FolderRole::parse(value)
-        .ok_or_else(|| OneMailError::database(format!("The stored folder role {value} is unknown.")))
+    FolderRole::parse(value).ok_or_else(|| {
+        OneMailError::database(format!("The stored folder role {value} is unknown."))
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1003,11 +1004,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).expect("vault directory");
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            vault_core::engine::test_support::with_engine(
-                directory.clone(),
-                "test-password",
-                run,
-            )
+            vault_core::engine::test_support::with_engine(directory.clone(), "test-password", run)
         }));
         let _ = std::fs::remove_dir_all(&directory);
         match outcome {
@@ -1315,11 +1312,12 @@ mod tests {
                 assert!(!remove(&pool, created.account_id).await.unwrap());
 
                 for table in ["accounts", "folders", "messages", "message_addresses"] {
-                    let count: i64 =
-                        sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
-                            .fetch_one(&pool)
-                            .await
-                            .unwrap();
+                    let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                        "SELECT COUNT(*) FROM {table}"
+                    )))
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
                     assert_eq!(count, 0, "{table} kept a row");
                 }
                 let search_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM message_search")
@@ -1351,7 +1349,9 @@ mod tests {
                 assert!(updated.proxy_enabled);
 
                 // Omitting the field keeps the stored value.
-                let kept = update(&pool, update_input(created.account_id)).await.unwrap();
+                let kept = update(&pool, update_input(created.account_id))
+                    .await
+                    .unwrap();
                 assert!(kept.proxy_enabled);
             })
         });

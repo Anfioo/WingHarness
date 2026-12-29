@@ -94,12 +94,7 @@ pub async fn apply(
     }
 
     let mut state = ApplyState::default();
-    emit(
-        progress,
-        BackupPhase::Apply,
-        None,
-        &cursor,
-    );
+    emit(progress, BackupPhase::Apply, None, &cursor);
 
     let outcome = apply_items(
         &mut archive,
@@ -168,9 +163,7 @@ fn validate_selection(
             .iter()
             .find(|item| &item.id == id)
             .ok_or_else(|| {
-                BackupError::invalid_input(format!(
-                    "The backup does not contain the item '{id}'."
-                ))
+                BackupError::invalid_input(format!("The backup does not contain the item '{id}'."))
             })?;
         if item.restore_action != RestoreAction::Copy {
             return Err(BackupError::invalid_input(format!(
@@ -180,10 +173,7 @@ fn validate_selection(
     }
 
     for item in &manifest.items {
-        if item.required
-            && item.restore_action == RestoreAction::Copy
-            && !set.contains(&item.id)
-        {
+        if item.required && item.restore_action == RestoreAction::Copy && !set.contains(&item.id) {
             return Err(BackupError::invalid_input(format!(
                 "The required item '{}' is not selected.",
                 item.id
@@ -202,7 +192,10 @@ fn read_old_projects(
     if !selected.contains("core.projects") {
         return None;
     }
-    let item = manifest.items.iter().find(|item| item.id == "core.projects")?;
+    let item = manifest
+        .items
+        .iter()
+        .find(|item| item.id == "core.projects")?;
     let file = item.files.first()?;
     let mut bytes = Vec::new();
     if archive.read_file(&file.path, &mut bytes).is_err() {
@@ -350,10 +343,7 @@ fn apply_directory(
     }
 
     fs::create_dir_all(&target).map_err(|error| {
-        BackupError::io(format!(
-            "Failed to create {}: {error}",
-            target.display()
-        ))
+        BackupError::io(format!("Failed to create {}: {error}", target.display()))
     })?;
 
     for file in &item.files {
@@ -411,11 +401,12 @@ fn apply_files(
             }
 
             if is_sqlite_file(&target) {
-                for sidecar in sqlite_sidecars(&target)?.into_iter().filter(|path| path.exists()) {
+                for sidecar in sqlite_sidecars(&target)?
+                    .into_iter()
+                    .filter(|path| path.exists())
+                {
                     let sidecar_backup = move_sidecar_to_backup(&sidecar, &backup)?;
-                    state
-                        .backups
-                        .push(sidecar_backup.display().to_string());
+                    state.backups.push(sidecar_backup.display().to_string());
                     state.records.push(ApplyRecord {
                         target: sidecar,
                         backup: Some(sidecar_backup),
@@ -453,10 +444,7 @@ fn apply_files(
 fn write_file(archive: &mut Archive, package_path: &str, target: &Path) -> BackupResult<u64> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|error| {
-            BackupError::io(format!(
-                "Failed to create {}: {error}",
-                parent.display()
-            ))
+            BackupError::io(format!("Failed to create {}: {error}", parent.display()))
         })?;
     }
 
@@ -467,10 +455,7 @@ fn write_file(archive: &mut Archive, package_path: &str, target: &Path) -> Backu
 
     let written = (|| {
         let mut file = File::create(&temporary).map_err(|error| {
-            BackupError::io(format!(
-                "Failed to write {}: {error}",
-                temporary.display()
-            ))
+            BackupError::io(format!("Failed to write {}: {error}", temporary.display()))
         })?;
         let written = archive.read_file(package_path, &mut file)?;
         file.sync_all()?;
@@ -483,10 +468,7 @@ fn write_file(archive: &mut Archive, package_path: &str, target: &Path) -> Backu
                 fs::remove_file(target)?;
             }
             fs::rename(&temporary, target).map_err(|error| {
-                BackupError::io(format!(
-                    "Failed to finalize {}: {error}",
-                    target.display()
-                ))
+                BackupError::io(format!("Failed to finalize {}: {error}", target.display()))
             })?;
             Ok(bytes)
         }
@@ -519,9 +501,8 @@ fn write_atomic(target: &Path, bytes: &[u8]) -> BackupResult<()> {
 /// The `.whbak` name a SQLite sidecar takes: the main file's suffix, so the
 /// three files stay recognisable as one old database.
 fn move_sidecar_to_backup(sidecar: &Path, main_backup: &Path) -> BackupResult<PathBuf> {
-    let main_suffix = backup_suffix_of(main_backup).ok_or_else(|| {
-        BackupError::internal("The SQLite backup name has no suffix.")
-    })?;
+    let main_suffix = backup_suffix_of(main_backup)
+        .ok_or_else(|| BackupError::internal("The SQLite backup name has no suffix."))?;
     let parent = sidecar.parent().unwrap_or_else(|| Path::new(""));
     let name = sidecar
         .file_name()

@@ -151,7 +151,11 @@ impl SmtpSession {
     }
 
     async fn authenticate(&mut self, username: &str, password: &str) -> OneMailResult<()> {
-        if self.auth_mechanisms.iter().any(|mechanism| mechanism == "PLAIN") {
+        if self
+            .auth_mechanisms
+            .iter()
+            .any(|mechanism| mechanism == "PLAIN")
+        {
             let token = BASE64.encode(format!("\0{username}\0{password}"));
             let mut reply = self.command(&format!("AUTH PLAIN {token}")).await?;
             // A server that ignores the initial response sends an empty
@@ -166,7 +170,11 @@ impl SmtpSession {
             }
             return Err(self.reply_error("AUTH", &reply));
         }
-        if self.auth_mechanisms.iter().any(|mechanism| mechanism == "LOGIN") {
+        if self
+            .auth_mechanisms
+            .iter()
+            .any(|mechanism| mechanism == "LOGIN")
+        {
             let mut reply = self.command("AUTH LOGIN").await?;
             if reply.code == 334 {
                 reply = self.command(&BASE64.encode(username)).await?;
@@ -221,7 +229,11 @@ async fn read_reply(
         }
         let text = String::from_utf8_lossy(&raw);
         let line = text.trim_end_matches(['\r', '\n']);
-        if line.len() < 3 || !line.as_bytes()[..3].iter().all(|byte| byte.is_ascii_digit()) {
+        if line.len() < 3
+            || !line.as_bytes()[..3]
+                .iter()
+                .all(|byte| byte.is_ascii_digit())
+        {
             return Err(OneMailError::protocol(format!(
                 "The SMTP server at {host}:{port} sent an unexpected reply: {line}"
             )));
@@ -251,14 +263,11 @@ async fn tls_connect(
     stream: MailConnection,
 ) -> OneMailResult<MailConnection> {
     let connector = async_native_tls::TlsConnector::new();
-    let stream = connector
-        .connect(host, stream)
-        .await
-        .map_err(|error| {
-            OneMailError::tls(format!(
-                "TLS handshake with the SMTP server at {host}:{port} failed: {error}"
-            ))
-        })?;
+    let stream = connector.connect(host, stream).await.map_err(|error| {
+        OneMailError::tls(format!(
+            "TLS handshake with the SMTP server at {host}:{port} failed: {error}"
+        ))
+    })?;
     Ok(Box::new(stream))
 }
 
@@ -266,9 +275,7 @@ async fn tls_connect(
 /// address has no usable domain.
 fn hello_name(email: &str) -> String {
     match email.rsplit_once('@') {
-        Some((_, domain))
-            if !domain.is_empty() && domain.is_ascii() && domain.contains('.') =>
-        {
+        Some((_, domain)) if !domain.is_empty() && domain.is_ascii() && domain.contains('.') => {
             domain.to_string()
         }
         _ => "localhost".to_string(),
@@ -587,7 +594,10 @@ pub(crate) fn build_message(
         .map_err(|_| {
             OneMailError::invalid_input(
                 "attachments",
-                format!("The attachment {} has an unsupported MIME type.", attachment.filename),
+                format!(
+                    "The attachment {} has an unsupported MIME type.",
+                    attachment.filename
+                ),
             )
         })?;
         mixed = mixed
@@ -621,7 +631,10 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{build_message, default_port, deliver, dot_stuffed, hello_name, parse_address, test_connection};
+    use super::{
+        build_message, default_port, deliver, dot_stuffed, hello_name, parse_address,
+        test_connection,
+    };
     use crate::error::OneMailErrorCode;
     use crate::models::{
         AuthKind, ComposeKind, DraftAttachmentInput, MailAddress, Security, SendInput,
@@ -891,7 +904,10 @@ mod tests {
                 }
                 body.push(line);
             }
-            assert_eq!(body, vec!["Subject: hi", "", "..leading", "second", "..double"]);
+            assert_eq!(
+                body,
+                vec!["Subject: hi", "", "..leading", "second", "..double"]
+            );
             server_write(&mut reader, "250 queued\r\n").await;
             assert_eq!(server_read_line(&mut reader).await, "QUIT");
             server_write(&mut reader, "221 bye\r\n").await;

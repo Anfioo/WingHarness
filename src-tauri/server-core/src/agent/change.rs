@@ -799,11 +799,20 @@ mod tests {
         let new = old.replace("line 10\n", "line ten\n");
         let diff = make_diff("/tmp/a.txt", None, FileChangeStatus::Modified, &old, &new);
         assert_eq!(diff.hunks.len(), 1);
-        assert!(!diff.hunks[0].lines.iter().any(|line| line.content == "line 1"));
+        assert!(!diff.hunks[0]
+            .lines
+            .iter()
+            .any(|line| line.content == "line 1"));
         assert_eq!(diff.full_hunks.len(), 1);
         assert_eq!(diff.full_hunks[0].lines.len(), 21);
-        assert!(diff.full_hunks[0].lines.iter().any(|line| line.content == "line 1"));
-        assert!(diff.full_hunks[0].lines.iter().any(|line| line.content == "line 20"));
+        assert!(diff.full_hunks[0]
+            .lines
+            .iter()
+            .any(|line| line.content == "line 1"));
+        assert!(diff.full_hunks[0]
+            .lines
+            .iter()
+            .any(|line| line.content == "line 20"));
     }
 
     #[test]

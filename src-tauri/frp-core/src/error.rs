@@ -105,10 +105,7 @@ impl FrpError {
     /// The vault refused an operation because it is locked; the frontend asks
     /// for the vault password and retries.
     pub fn vault_locked() -> Self {
-        Self::new(
-            FrpErrorCode::VaultLocked,
-            "The credential vault is locked.",
-        )
+        Self::new(FrpErrorCode::VaultLocked, "The credential vault is locked.")
     }
 }
 

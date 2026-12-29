@@ -57,10 +57,9 @@ impl PreviewState {
 
 fn canonicalize(path: &Path) -> SpacePreviewResult<PathBuf> {
     fs::canonicalize(path).map_err(|error| match error.kind() {
-        std::io::ErrorKind::NotFound => SpacePreviewError::not_found(format!(
-            "The path does not exist: {}",
-            path.display()
-        )),
+        std::io::ErrorKind::NotFound => {
+            SpacePreviewError::not_found(format!("The path does not exist: {}", path.display()))
+        }
         _ => SpacePreviewError::internal(format!(
             "The path could not be resolved: {} ({error})",
             path.display()

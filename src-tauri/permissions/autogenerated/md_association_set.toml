@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-md-association-set"
+description = "Enables the md_association_set command without any pre-configured scope."
+commands.allow = ["md_association_set"]
+
+[[permission]]
+identifier = "deny-md-association-set"
+description = "Denies the md_association_set command without any pre-configured scope."
+commands.deny = ["md_association_set"]

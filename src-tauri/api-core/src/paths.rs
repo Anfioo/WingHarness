@@ -37,10 +37,19 @@ pub fn sanitize_name(name: &str) -> AppResult<String> {
             "name must be at most {MAX_NAME_CHARS} characters"
         )));
     }
-    if let Some(bad) = cleaned.chars().find(|c| c.is_control() || ILLEGAL.contains(c)) {
-        return Err(AppError::other(format!("name contains an illegal character: {bad:?}")));
+    if let Some(bad) = cleaned
+        .chars()
+        .find(|c| c.is_control() || ILLEGAL.contains(c))
+    {
+        return Err(AppError::other(format!(
+            "name contains an illegal character: {bad:?}"
+        )));
     }
-    let stem = cleaned.split('.').next().unwrap_or(cleaned).to_ascii_uppercase();
+    let stem = cleaned
+        .split('.')
+        .next()
+        .unwrap_or(cleaned)
+        .to_ascii_uppercase();
     if RESERVED.contains(&stem.as_str()) {
         return Err(AppError::other(format!(
             "name {cleaned:?} is a reserved device name on Windows"

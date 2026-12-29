@@ -4,8 +4,8 @@ use super::models::{
 use crate::{
     filesystem::metadata::{is_link_like, modified_ms},
     platform::contracts::{
-        current_platform, FileSpaceUsage, NameExclusions, Platform, ScanOmissionCounts, ScanPurpose,
-        SkipReason,
+        current_platform, FileSpaceUsage, NameExclusions, Platform, ScanOmissionCounts,
+        ScanPurpose, SkipReason,
     },
     storage::index::cache::{read_snapshot, DirectoryAggregate, IndexedFile},
 };

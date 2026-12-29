@@ -96,9 +96,11 @@ pub(crate) fn sort(workspace: &mut Workspace) {
             .cmp(&right.sort_order)
             .then_with(|| left.created_at.cmp(&right.created_at))
     });
-    workspace
-        .tunnels
-        .sort_by(|left, right| left.created_at.cmp(&right.created_at).then_with(|| left.name.cmp(&right.name)));
+    workspace.tunnels.sort_by(|left, right| {
+        left.created_at
+            .cmp(&right.created_at)
+            .then_with(|| left.name.cmp(&right.name))
+    });
 }
 
 /// The parsed file exactly as it is on disk, for the one-shot plaintext
@@ -110,7 +112,10 @@ pub(crate) fn raw_at(root: &Path) -> FrpResult<Option<serde_json::Value>> {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => {
-            log::warn!("frp_store_raw_read_failed path={} error={error}", path.display());
+            log::warn!(
+                "frp_store_raw_read_failed path={} error={error}",
+                path.display()
+            );
             return Err(FrpError::internal("The FRP workspace could not be read."));
         }
     };
@@ -155,9 +160,7 @@ pub(crate) fn load_at(root: &Path) -> FrpResult<Workspace> {
                 "frp_store_read_failed path={} error={error}",
                 path.display()
             );
-            return Err(FrpError::internal(
-                "The FRP workspace could not be read.",
-            ));
+            return Err(FrpError::internal("The FRP workspace could not be read."));
         }
     };
 
@@ -206,9 +209,7 @@ pub(crate) fn save_at(root: &Path, workspace: &Workspace) -> FrpResult<()> {
             temp.display()
         );
         let _ = std::fs::remove_file(&temp);
-        return Err(FrpError::internal(
-            "The FRP workspace could not be saved.",
-        ));
+        return Err(FrpError::internal("The FRP workspace could not be saved."));
     }
 
     if let Err(error) = std::fs::rename(&temp, workspace_file(root)) {
@@ -216,9 +217,7 @@ pub(crate) fn save_at(root: &Path, workspace: &Workspace) -> FrpResult<()> {
         // must not survive the failure.
         log::warn!("frp_store_rename_failed error={error}");
         let _ = std::fs::remove_file(&temp);
-        return Err(FrpError::internal(
-            "The FRP workspace could not be saved.",
-        ));
+        return Err(FrpError::internal("The FRP workspace could not be saved."));
     }
     Ok(())
 }
@@ -248,8 +247,8 @@ pub(crate) mod test_support {
     pub(crate) fn data_dir() -> PathBuf {
         paths::CONFIG_DIR
             .get_or_init(|| {
-                let dir = std::env::temp_dir()
-                    .join(format!("frp-core-tests-{}", std::process::id()));
+                let dir =
+                    std::env::temp_dir().join(format!("frp-core-tests-{}", std::process::id()));
                 std::fs::create_dir_all(&dir).expect("scratch data directory");
                 dir
             })

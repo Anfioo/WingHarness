@@ -175,6 +175,16 @@
       "pdfMargin": "PDF 余白（mm）"
     }
   },
+  "association": {
+    "title": "ファイル関連付け",
+    "hint": "WingHarness を Markdown ファイルの関連付けに登録します。.md ファイルをダブルクリックし、WingHarness を選んで「常に使用する」を選ぶと、専用ウィンドウで開きます。",
+    "associate": "既定のアプリに設定",
+    "openDefaultApps": "既定のアプリを開く",
+    "enabledToast": ".md ファイルの関連付けに WingHarness を登録しました。",
+    "disabledToast": ".md の登録を解除しました。",
+    "associatedToast": "Markdown ファイルを WingHarness に関連付けました。",
+    "failed": "ファイル関連付けを更新できませんでした。"
+  },
   "error": {
     "notFound": "ファイルが見つかりません: {{path}}",
     "notUtf8": "このファイルは有効な UTF-8 でも有効な GB18030 でもありません。",

@@ -115,4 +115,3 @@ fn install_panic_log() {
         previous(info);
     }));
 }
-

@@ -19,9 +19,8 @@ const MAX_UNVERSIONED_STASH_BYTES: u64 = 2 * 1024 * 1024;
 
 /// Resolve the working copy root, rejecting a path that does not exist.
 fn canonical_workspace(workspace: &str) -> Result<PathBuf, SvnError> {
-    std::fs::canonicalize(workspace).map_err(|error| {
-        SvnError::InvalidArguments(format!("invalid working copy path: {error}"))
-    })
+    std::fs::canonicalize(workspace)
+        .map_err(|error| SvnError::InvalidArguments(format!("invalid working copy path: {error}")))
 }
 
 /// Resolve `file` against `workspace` without letting it escape: absolute paths,

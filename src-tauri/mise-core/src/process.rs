@@ -204,19 +204,16 @@ pub async fn run_command(
             let exit_code = status.code().unwrap_or(-1);
             let duration_ms = started.elapsed().as_millis() as u64;
 
-            log::debug!(
-                "mise_command_finished exit_code={exit_code} duration_ms={duration_ms}"
-            );
+            log::debug!("mise_command_finished exit_code={exit_code} duration_ms={duration_ms}");
 
             if !status.success() && !allow_non_zero {
-                return Err(MiseError::new(
-                    MiseErrorCode::Internal,
-                    "The mise command failed.",
-                )
-                .with_detail(serde_json::json!({
-                    "exitCode": exit_code,
-                    "stderr": stderr,
-                })));
+                return Err(
+                    MiseError::new(MiseErrorCode::Internal, "The mise command failed.")
+                        .with_detail(serde_json::json!({
+                            "exitCode": exit_code,
+                            "stderr": stderr,
+                        })),
+                );
             }
 
             Ok(MiseCommandResult {
@@ -330,9 +327,8 @@ mod tests {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|elapsed| elapsed.as_nanos())
                 .unwrap_or_default();
-            let path = std::env::temp_dir().join(format!(
-                "mise-process-test-{label}-{stamp}-{sequence}"
-            ));
+            let path =
+                std::env::temp_dir().join(format!("mise-process-test-{label}-{stamp}-{sequence}"));
             std::fs::create_dir_all(&path).expect("failed to create scratch directory");
             Self(path)
         }

@@ -13,8 +13,8 @@ mod windows_impl {
     use tauri::webview::PlatformWebview;
     use tauri::WebviewWindow;
     use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2_2, ICoreWebView2_7, ICoreWebView2Controller2, ICoreWebView2Environment6,
-        ICoreWebView2PrintSettings, COREWEBVIEW2_COLOR,
+        ICoreWebView2Controller2, ICoreWebView2Environment6, ICoreWebView2PrintSettings,
+        ICoreWebView2_2, ICoreWebView2_7, COREWEBVIEW2_COLOR,
     };
     use webview2_com::PrintToPdfCompletedHandler;
     use windows::core::{Interface, PCWSTR};

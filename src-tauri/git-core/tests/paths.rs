@@ -96,7 +96,11 @@ fn restore_from_rev_writes_the_revision_into_index_and_worktree() {
     core::restore_from_rev(
         repo.path(),
         &base,
-        &["a.txt".to_string(), "b.txt".to_string(), "c.txt".to_string()],
+        &[
+            "a.txt".to_string(),
+            "b.txt".to_string(),
+            "c.txt".to_string(),
+        ],
     )
     .unwrap();
 
@@ -108,7 +112,11 @@ fn restore_from_rev_writes_the_revision_into_index_and_worktree() {
     assert_eq!(status.files.len(), 3);
     for file in status.files {
         assert_ne!(file.staged.as_deref(), None, "{} is not staged", file.path);
-        assert_eq!(file.unstaged, None, "{} still has an unstaged change", file.path);
+        assert_eq!(
+            file.unstaged, None,
+            "{} still has an unstaged change",
+            file.path
+        );
     }
 }
 
@@ -129,8 +137,8 @@ fn cherry_pick_paths_applies_only_the_named_files() {
     let feature = repo.commit("change both");
 
     core::checkout_branch(repo.path(), &default_branch).unwrap();
-    let outcome = core::cherry_pick_paths(repo.path(), &feature, &["a.txt".to_string()], false)
-        .unwrap();
+    let outcome =
+        core::cherry_pick_paths(repo.path(), &feature, &["a.txt".to_string()], false).unwrap();
 
     assert_eq!(outcome.status, "ok");
     assert_eq!(repo.read("a.txt"), "a2\n");

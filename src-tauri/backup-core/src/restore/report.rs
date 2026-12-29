@@ -29,10 +29,7 @@ pub(crate) fn write_report(dir: &Path, report: &BackupRestoreReport) -> BackupRe
     let bytes = serde_json::to_vec_pretty(report)?;
     {
         let mut file = std::fs::File::create(&temporary).map_err(|error| {
-            BackupError::io(format!(
-                "Failed to write {}: {error}",
-                temporary.display()
-            ))
+            BackupError::io(format!("Failed to write {}: {error}", temporary.display()))
         })?;
         file.write_all(&bytes)?;
         file.sync_all()?;
@@ -41,10 +38,7 @@ pub(crate) fn write_report(dir: &Path, report: &BackupRestoreReport) -> BackupRe
         std::fs::remove_file(&path)?;
     }
     std::fs::rename(&temporary, &path).map_err(|error| {
-        BackupError::io(format!(
-            "Failed to finalize {}: {error}",
-            path.display()
-        ))
+        BackupError::io(format!("Failed to finalize {}: {error}", path.display()))
     })?;
     Ok(())
 }

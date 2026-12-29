@@ -98,7 +98,10 @@ pub fn list() -> Result<Vec<ClashProfile>, String> {
     for id in ids()? {
         let path = dir.join(&id);
         profiles.push(ClashProfile {
-            name: id.trim_end_matches(".yaml").trim_end_matches(".yml").to_string(),
+            name: id
+                .trim_end_matches(".yaml")
+                .trim_end_matches(".yml")
+                .to_string(),
             size: std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0),
             active: active.as_deref() == Some(id.as_str()),
             id,

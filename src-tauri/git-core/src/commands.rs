@@ -2,13 +2,13 @@ use std::collections::HashMap;
 
 use tauri::{AppHandle, Emitter, State};
 
+use crate::error::{AppError, AppResult};
+use crate::terminal::TerminalState;
 use crate::types::*;
 use crate::{
     branch, commit, conflict, diff, files, history, icon, misc, remote, repo, scan, stage, store,
     worktree,
 };
-use crate::error::{AppError, AppResult};
-use crate::terminal::TerminalState;
 
 async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> AppResult<T> + Send + 'static,
@@ -479,7 +479,7 @@ pub async fn history_file(
             skip.unwrap_or(0),
         )
     })
-        .await
+    .await
 }
 
 #[tauri::command]
@@ -865,10 +865,7 @@ pub async fn diff_ref_file(
 }
 
 #[tauri::command]
-pub async fn diff_ref_workdir_files(
-    path: String,
-    rev: String,
-) -> AppResult<Vec<CommitFileInfo>> {
+pub async fn diff_ref_workdir_files(path: String, rev: String) -> AppResult<Vec<CommitFileInfo>> {
     blocking(move || diff::ref_workdir_files(&path, &rev)).await
 }
 

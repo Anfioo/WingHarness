@@ -62,10 +62,10 @@ pub(crate) async fn list(session: &SftpSession, path: &str) -> ServerResult<Vec<
     }
 
     if entries.len() > MAX_LIST_ENTRIES {
-        return Err(ServerError::internal(
-            "The directory has too many entries to list.",
-        )
-        .with_detail(serde_json::json!({ "limit": MAX_LIST_ENTRIES })));
+        return Err(
+            ServerError::internal("The directory has too many entries to list.")
+                .with_detail(serde_json::json!({ "limit": MAX_LIST_ENTRIES })),
+        );
     }
 
     sort_entries(&mut entries);
@@ -89,8 +89,14 @@ pub(crate) async fn mkdir(session: &SftpSession, path: &str) -> ServerResult<()>
     reject_root(&path)?;
     ensure_parent_directory(session, &path).await?;
 
-    if session.try_exists(path.as_str()).await.map_err(|error| map_error(error, &path))? {
-        return Err(ServerError::internal("target exists").with_detail(serde_json::json!({ "path": path })));
+    if session
+        .try_exists(path.as_str())
+        .await
+        .map_err(|error| map_error(error, &path))?
+    {
+        return Err(
+            ServerError::internal("target exists").with_detail(serde_json::json!({ "path": path }))
+        );
     }
 
     session
@@ -105,8 +111,14 @@ pub(crate) async fn rename(session: &SftpSession, from: &str, to: &str) -> Serve
     reject_root(&from)?;
     reject_root(&to)?;
 
-    if session.try_exists(to.as_str()).await.map_err(|error| map_error(error, &to))? {
-        return Err(ServerError::internal("target exists").with_detail(serde_json::json!({ "path": to })));
+    if session
+        .try_exists(to.as_str())
+        .await
+        .map_err(|error| map_error(error, &to))?
+    {
+        return Err(
+            ServerError::internal("target exists").with_detail(serde_json::json!({ "path": to }))
+        );
     }
 
     session
@@ -242,9 +254,9 @@ pub(crate) async fn open_read(
         .map_err(|error| map_error(error, &path))?;
 
     if offset > 0 {
-        file.seek(SeekFrom::Start(offset)).await.map_err(|error| {
-            ServerError::internal(format!("Failed to seek the file: {error}"))
-        })?;
+        file.seek(SeekFrom::Start(offset))
+            .await
+            .map_err(|error| ServerError::internal(format!("Failed to seek the file: {error}")))?;
     }
 
     Ok(file)
@@ -275,9 +287,9 @@ pub(crate) async fn open_write(
         .map_err(|error| map_error(error, &path))?;
 
     if offset > 0 {
-        file.seek(SeekFrom::Start(offset)).await.map_err(|error| {
-            ServerError::internal(format!("Failed to seek the file: {error}"))
-        })?;
+        file.seek(SeekFrom::Start(offset))
+            .await
+            .map_err(|error| ServerError::internal(format!("Failed to seek the file: {error}")))?;
     }
 
     Ok(file)
@@ -290,9 +302,9 @@ pub(crate) fn map_error(error: SftpError, path: &str) -> ServerError {
             StatusCode::NoSuchFile => ServerError::not_found(path),
             StatusCode::PermissionDenied => ServerError::permission_denied(path),
             StatusCode::NoConnection | StatusCode::ConnectionLost => ServerError::not_connected(),
-            StatusCode::OpUnsupported => ServerError::internal(
-                "The server does not support this file operation.",
-            ),
+            StatusCode::OpUnsupported => {
+                ServerError::internal("The server does not support this file operation.")
+            }
             _ => ServerError::internal(format!(
                 "SFTP failed on '{}': {}",
                 path, status.error_message
@@ -318,13 +330,15 @@ pub(crate) fn permission_string(mode: u32) -> String {
     ];
 
     BITS.iter()
-        .map(|(bit, character)| {
-            if mode & bit != 0 {
-                *character
-            } else {
-                '-'
-            }
-        })
+        .map(
+            |(bit, character)| {
+                if mode & bit != 0 {
+                    *character
+                } else {
+                    '-'
+                }
+            },
+        )
         .collect()
 }
 
@@ -346,7 +360,11 @@ fn entry_from(path: String, name: String, attributes: &FileAttributes) -> SftpEn
     SftpEntry {
         name,
         path,
-        kind: if is_dir { EntryKind::Dir } else { EntryKind::File },
+        kind: if is_dir {
+            EntryKind::Dir
+        } else {
+            EntryKind::File
+        },
         size: if is_dir {
             0
         } else {
@@ -389,11 +407,7 @@ async fn ensure_parent_directory(session: &SftpSession, path: &str) -> ServerRes
     }
 }
 
-async fn remove_directory(
-    session: &SftpSession,
-    path: &str,
-    depth: usize,
-) -> ServerResult<()> {
+async fn remove_directory(session: &SftpSession, path: &str, depth: usize) -> ServerResult<()> {
     if depth > MAX_DELETE_DEPTH {
         return Err(ServerError::internal(
             "The directory is nested too deeply to delete.",

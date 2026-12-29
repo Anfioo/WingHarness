@@ -107,7 +107,10 @@ impl OwnedHandle {
         )
     }
 
-    pub(in crate::platform::windows) fn open_file_by_id(volume: &Self, file_id: u64) -> io::Result<Self> {
+    pub(in crate::platform::windows) fn open_file_by_id(
+        volume: &Self,
+        file_id: u64,
+    ) -> io::Result<Self> {
         let descriptor = FILE_ID_DESCRIPTOR {
             dwSize: size_of::<FILE_ID_DESCRIPTOR>() as u32,
             Type: FileIdType,
@@ -288,9 +291,15 @@ impl AlignedBuffer {
 /// Implement only for fixed-layout types whose fields accept every bit
 /// pattern. Structure size, field order, and alignment must exactly match the
 /// Windows ABI returned by `DeviceIoControl`.
-pub(in crate::platform::windows) unsafe trait RawLayoutValue: Copy {}
+pub(in crate::platform::windows) unsafe trait RawLayoutValue:
+    Copy
+{
+}
 
-pub(in crate::platform::windows) fn read_copy<T: RawLayoutValue>(bytes: &[u8], offset: usize) -> Option<T> {
+pub(in crate::platform::windows) fn read_copy<T: RawLayoutValue>(
+    bytes: &[u8],
+    offset: usize,
+) -> Option<T> {
     let end = offset.checked_add(size_of::<T>())?;
     let source = bytes.get(offset..end)?;
     Some(unsafe { ptr::read_unaligned(source.as_ptr().cast::<T>()) })

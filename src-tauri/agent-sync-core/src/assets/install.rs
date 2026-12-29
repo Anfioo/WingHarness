@@ -1301,9 +1301,7 @@ pub fn apply_install(
 ) -> Result<InstallOutcome> {
     // The pull path follows whatever source an asset was installed from; a
     // new entry with no history falls back to the global store.
-    apply_install_with_source(
-        store_root, state_root, state_root, plan, local, None, trust,
-    )
+    apply_install_with_source(store_root, state_root, state_root, plan, local, None, trust)
 }
 
 /// The ledger source of one asset entry: the explicit request source, or the
@@ -1320,12 +1318,7 @@ pub(crate) fn resolve_entry_source(
     existing
         .iter()
         .find(|entry| entry.asset_type == kind && entry.asset_id == id)
-        .map(|entry| {
-            (
-                entry.source_scope.clone(),
-                entry.source_project_id.clone(),
-            )
-        })
+        .map(|entry| (entry.source_scope.clone(), entry.source_project_id.clone()))
         .unwrap_or_else(|| ("global".to_string(), String::new()))
 }
 

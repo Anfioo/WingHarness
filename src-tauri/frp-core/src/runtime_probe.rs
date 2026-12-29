@@ -65,7 +65,10 @@ pub fn looks_like_frpc(output: &str) -> bool {
 fn version_token(word: &str) -> Option<String> {
     // Trim surrounding punctuation: "0.70.1," and "(v0.68.1)" both appear.
     let trimmed = word.trim_matches(|character: char| {
-        !character.is_ascii_alphanumeric() && character != '.' && character != '-' && character != '+'
+        !character.is_ascii_alphanumeric()
+            && character != '.'
+            && character != '-'
+            && character != '+'
     });
     let candidate = trimmed
         .strip_prefix('v')
@@ -81,9 +84,9 @@ fn version_token(word: &str) -> Option<String> {
     if !minor.starts_with(|character: char| character.is_ascii_digit()) {
         return None;
     }
-    let shaped = candidate
-        .chars()
-        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '+' | '_'));
+    let shaped = candidate.chars().all(|character| {
+        character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '+' | '_')
+    });
     shaped.then(|| candidate.to_string())
 }
 
@@ -206,7 +209,10 @@ mod tests {
             parse_version("frpc version 0.69.0").as_deref(),
             Some("0.69.0")
         );
-        assert_eq!(parse_version("v0.68.1-custom").as_deref(), Some("0.68.1-custom"));
+        assert_eq!(
+            parse_version("v0.68.1-custom").as_deref(),
+            Some("0.68.1-custom")
+        );
         assert_eq!(parse_version("0.70.1").as_deref(), Some("0.70.1"));
         assert_eq!(
             parse_version("frpc version 0.61.0\nbuild: go1.21").as_deref(),
@@ -216,7 +222,10 @@ mod tests {
             parse_version("frpc version v0.68.1-custom").as_deref(),
             Some("0.68.1-custom")
         );
-        assert_eq!(parse_version("frpc version 0.70.1,").as_deref(), Some("0.70.1"));
+        assert_eq!(
+            parse_version("frpc version 0.70.1,").as_deref(),
+            Some("0.70.1")
+        );
     }
 
     #[test]

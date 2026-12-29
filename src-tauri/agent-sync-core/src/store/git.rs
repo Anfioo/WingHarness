@@ -596,7 +596,10 @@ pub fn rm_paths(root: &Path, paths: &[String]) -> Result<()> {
 /// are all copies of the main store's HEAD; the main store itself is never
 /// touched.
 pub fn rm_all(root: &Path) -> Result<()> {
-    run_git(root, &["rm", "-r", "-f", "-q", "--ignore-unmatch", "--", "."])?;
+    run_git(
+        root,
+        &["rm", "-r", "-f", "-q", "--ignore-unmatch", "--", "."],
+    )?;
     Ok(())
 }
 
@@ -687,12 +690,7 @@ pub fn status_paths(root: &Path, paths: &[String]) -> Result<String> {
     if paths.is_empty() {
         return Ok(String::new());
     }
-    let mut args: Vec<&str> = vec![
-        "status",
-        "--porcelain",
-        "--untracked-files=normal",
-        "--",
-    ];
+    let mut args: Vec<&str> = vec!["status", "--porcelain", "--untracked-files=normal", "--"];
     args.extend(paths.iter().map(String::as_str));
     run_git(root, &args)
 }
@@ -722,14 +720,7 @@ pub fn check_ignore_with_excludes(
         .map(|path| path.to_string_lossy().replace('\\', "/"))
         .unwrap_or_default();
     let config = format!("core.excludesFile={excludes}");
-    cmd.args([
-        "-c",
-        &config,
-        "check-ignore",
-        "--no-index",
-        "-z",
-        "--stdin",
-    ]);
+    cmd.args(["-c", &config, "check-ignore", "--no-index", "-z", "--stdin"]);
     let mut input = Vec::with_capacity(paths.iter().map(|path| path.len() + 1).sum());
     for path in paths {
         input.extend_from_slice(path.as_bytes());
@@ -844,22 +835,14 @@ fn parse_log_graph(text: &str) -> Vec<GraphCommit> {
             continue;
         }
         let mut fields = record.splitn(6, '\u{1f}');
-        let (
-            Some(hash),
-            Some(parents),
-            Some(author),
-            Some(at),
-            Some(refs),
-            Some(subject),
-        ) = (
+        let (Some(hash), Some(parents), Some(author), Some(at), Some(refs), Some(subject)) = (
             fields.next(),
             fields.next(),
             fields.next(),
             fields.next(),
             fields.next(),
             fields.next(),
-        )
-        else {
+        ) else {
             continue;
         };
         let hash = hash.trim();
@@ -937,7 +920,11 @@ pub fn worktree_add_branch(root: &Path, path: &Path, branch: &str) -> Result<()>
 pub fn remote_branches(root: &Path) -> Result<Vec<String>> {
     let output = run_git(
         root,
-        &["for-each-ref", "--format=%(refname:short)", "refs/remotes/origin"],
+        &[
+            "for-each-ref",
+            "--format=%(refname:short)",
+            "refs/remotes/origin",
+        ],
     )?;
     Ok(output
         .lines()
@@ -1038,7 +1025,15 @@ pub fn checkout_orphan(root: &Path, branch: &str) -> Result<()> {
 pub fn log_latest_subject(root: &Path, pattern: &str) -> Result<Option<String>> {
     let output = run_git(
         root,
-        &["log", "--no-color", "--format=%s", "--grep", pattern, "-n", "1"],
+        &[
+            "log",
+            "--no-color",
+            "--format=%s",
+            "--grep",
+            pattern,
+            "-n",
+            "1",
+        ],
     )?;
     let subject = output.trim();
     if subject.is_empty() {

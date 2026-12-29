@@ -158,7 +158,10 @@ fn pull_refuses_with_uncommitted_local_changes() {
 
     let result = store.pull(false);
     assert!(
-        matches!(result, Err(agent_sync_core::Error::UncommittedChanges { .. })),
+        matches!(
+            result,
+            Err(agent_sync_core::Error::UncommittedChanges { .. })
+        ),
         "expected UncommittedChanges, got {result:?}"
     );
 }

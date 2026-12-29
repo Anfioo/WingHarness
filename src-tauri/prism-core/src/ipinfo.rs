@@ -84,10 +84,7 @@ async fn lookup(client: &reqwest::Client, url: &str) -> Result<IpInfo, String> {
     if !response.status().is_success() {
         return Err(format!("{url}: HTTP {}", response.status()));
     }
-    let value: Value = response
-        .json()
-        .await
-        .map_err(|e| format!("{url}: {e}"))?;
+    let value: Value = response.json().await.map_err(|e| format!("{url}: {e}"))?;
     parse(url, &value).ok_or_else(|| format!("{url}: response has no IP"))
 }
 
@@ -156,5 +153,6 @@ fn asn(value: Option<&Value>) -> Option<u64> {
 }
 
 fn at<'a>(value: &'a Value, path: &[&str]) -> Option<&'a Value> {
-    path.iter().try_fold(value, |current, key| current.get(*key))
+    path.iter()
+        .try_fold(value, |current, key| current.get(*key))
 }

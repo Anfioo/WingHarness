@@ -942,7 +942,10 @@ mod tests {
         engine.flush_at("2026-12-27", &delta).unwrap();
         let wrote_while_paused = dir.file().exists();
         set_flush_paused(false);
-        assert!(!wrote_while_paused, "paused flushes must not write stats.json");
+        assert!(
+            !wrote_while_paused,
+            "paused flushes must not write stats.json"
+        );
 
         engine.flush_at("2026-12-27", &delta).unwrap();
         assert!(dir.file().exists(), "resumed flushes must write stats.json");

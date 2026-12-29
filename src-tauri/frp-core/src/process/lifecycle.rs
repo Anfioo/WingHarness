@@ -75,9 +75,9 @@ impl ProcessRegistry {
         let generation = {
             let mut guard = lock_guard(&self.processes);
             let generation = resolve_spawn_generation(
-                guard.get(&profile_id).map(|process| {
-                    (process.state, process.generation, process.child.is_some())
-                }),
+                guard
+                    .get(&profile_id)
+                    .map(|process| (process.state, process.generation, process.child.is_some())),
                 self.next_generation(),
             );
             guard.insert(
@@ -130,7 +130,9 @@ impl ProcessRegistry {
         let exit_profile = profile_id.clone();
         let health_profile = profile_id.clone();
         thread::spawn(move || exit_registry.watch_exit(&exit_app, &exit_profile, generation));
-        thread::spawn(move || health_registry.watch_health(&health_app, &health_profile, generation));
+        thread::spawn(move || {
+            health_registry.watch_health(&health_app, &health_profile, generation)
+        });
 
         let snapshot = ConnectionSnapshot {
             profile_id: profile_id.clone(),
@@ -233,8 +235,12 @@ impl ProcessRegistry {
                 if process.permanent_failure || is_permanent_failure_message(&exit_message) {
                     process.child = None;
                     process.state = ProcessState::Failed;
-                    process.last_error =
-                        Some(process.last_error.clone().unwrap_or_else(|| exit_message.clone()));
+                    process.last_error = Some(
+                        process
+                            .last_error
+                            .clone()
+                            .unwrap_or_else(|| exit_message.clone()),
+                    );
                     let snapshot = process.to_snapshot();
                     drop(guard);
                     events::emit_state(app, &snapshot);
@@ -270,7 +276,11 @@ impl ProcessRegistry {
                     self.push_system_log(
                         app,
                         profile_id,
-                        if failed { LogLevel::Error } else { LogLevel::Info },
+                        if failed {
+                            LogLevel::Error
+                        } else {
+                            LogLevel::Info
+                        },
                         snapshot
                             .last_error
                             .clone()
@@ -405,7 +415,12 @@ impl ProcessRegistry {
 
     /// Probe the frps control port, publish latency, and restart the child when
     /// the server stays unreachable.
-    pub(crate) fn watch_health(self: &Arc<Self>, app: &AppHandle, profile_id: &str, generation: u64) {
+    pub(crate) fn watch_health(
+        self: &Arc<Self>,
+        app: &AppHandle,
+        profile_id: &str,
+        generation: u64,
+    ) {
         thread::sleep(LATENCY_INTERVAL);
         let mut last_health = Instant::now();
         let mut last_wall = SystemTime::now();
@@ -430,7 +445,8 @@ impl ProcessRegistry {
                 ) {
                     return;
                 }
-                if process.state != ProcessState::Running || process.launch.server_endpoint.is_empty()
+                if process.state != ProcessState::Running
+                    || process.launch.server_endpoint.is_empty()
                 {
                     (None, false, false)
                 } else {

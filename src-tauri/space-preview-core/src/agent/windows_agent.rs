@@ -584,7 +584,8 @@ pub fn navigate(
             Ok(result?)
         };
         for dispatch in views {
-            let Ok(Some((folder, view))) = folder_from_browser(dispatch, foreground, desktop) else {
+            let Ok(Some((folder, view))) = folder_from_browser(dispatch, foreground, desktop)
+            else {
                 continue;
             };
             if view.0 as usize != source_view || !valid() {

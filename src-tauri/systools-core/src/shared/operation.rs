@@ -214,7 +214,8 @@ struct ActiveOperation {
     cancelled: Arc<AtomicBool>,
 }
 
-static ACTIVE: OnceLock<Mutex<BTreeMap<CoordinatedOperationKind, ActiveOperation>>> = OnceLock::new();
+static ACTIVE: OnceLock<Mutex<BTreeMap<CoordinatedOperationKind, ActiveOperation>>> =
+    OnceLock::new();
 static NEXT_OPERATION_ID: AtomicU64 = AtomicU64::new(1);
 
 fn active_operations() -> &'static Mutex<BTreeMap<CoordinatedOperationKind, ActiveOperation>> {

@@ -96,13 +96,13 @@ impl MoinState {
     /// pools on the same file.
     pub async fn engine(&self) -> MoinResult<Engine> {
         let data_dir = paths::ensure_dir()?;
-        let emitter: Arc<dyn Emitter> = Arc::new(TauriEmitter { app: self.app.clone() });
+        let emitter: Arc<dyn Emitter> = Arc::new(TauriEmitter {
+            app: self.app.clone(),
+        });
         let downloads_dir = self.downloads_dir.clone();
         let engine = self
             .engine
-            .get_or_try_init(|| async move {
-                Engine::new(data_dir, emitter, downloads_dir).await
-            })
+            .get_or_try_init(|| async move { Engine::new(data_dir, emitter, downloads_dir).await })
             .await?;
         apply_settings(&engine.settings());
         Ok(engine.clone())

@@ -429,7 +429,12 @@ pub fn bypass_list(proxy: &ProxyConfig) -> String {
         ProxyMode::System => LOOPBACK_BYPASS.join(","),
         ProxyMode::Custom => {
             let mut bypass: Vec<&str> = LOOPBACK_BYPASS.to_vec();
-            for entry in proxy.no_proxy.split(',').map(str::trim).filter(|e| !e.is_empty()) {
+            for entry in proxy
+                .no_proxy
+                .split(',')
+                .map(str::trim)
+                .filter(|e| !e.is_empty())
+            {
                 if !bypass.iter().any(|kept| kept.eq_ignore_ascii_case(entry)) {
                     bypass.push(entry);
                 }

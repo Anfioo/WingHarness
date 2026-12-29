@@ -102,14 +102,18 @@ pub fn split(text: &str, driver: DbDriver) -> Vec<SqlStatement> {
                     // `$tag$ … $tag$` (tag may be empty); `$1` parameters are not quotes.
                     let rest = &text[byte_at(i)..];
                     let tag_len = rest[1..].find('$').filter(|&n| {
-                        rest[1..1 + n].chars().all(|c| c.is_alphanumeric() || c == '_')
+                        rest[1..1 + n]
+                            .chars()
+                            .all(|c| c.is_alphanumeric() || c == '_')
                             && !rest[1..1 + n].starts_with(|c: char| c.is_ascii_digit())
                     });
                     has_code = true;
                     if let Some(n) = tag_len {
                         let tag = &rest[..n + 2];
                         let body_start = byte_at(i) + tag.len();
-                        let close = text[body_start..].find(tag).map_or(text.len(), |p| body_start + p + tag.len());
+                        let close = text[body_start..]
+                            .find(tag)
+                            .map_or(text.len(), |p| body_start + p + tag.len());
                         // Jump to the char at byte `close`.
                         while i < chars.len() && chars[i].0 < close {
                             i += 1;
@@ -177,7 +181,11 @@ pub fn statement_at(text: &str, offset: u32, driver: DbDriver) -> Option<SqlStat
     match (previous, next) {
         (Some(previous), Some(next)) => {
             let gap = utf16_slice(text, previous.to, offset);
-            if gap.matches('\n').count() <= 1 { Some(previous.clone()) } else { Some(next.clone()) }
+            if gap.matches('\n').count() <= 1 {
+                Some(previous.clone())
+            } else {
+                Some(next.clone())
+            }
         }
         (Some(previous), None) => Some(previous.clone()),
         (None, next) => next.cloned(),
@@ -190,7 +198,11 @@ pub fn statements_in(text: &str, from: u32, to: u32, driver: DbDriver) -> Vec<Sq
     let selected = utf16_slice(text, from, to);
     split(selected, driver)
         .into_iter()
-        .map(|statement| SqlStatement { from: statement.from + from, to: statement.to + from, ..statement })
+        .map(|statement| SqlStatement {
+            from: statement.from + from,
+            to: statement.to + from,
+            ..statement
+        })
         .collect()
 }
 
@@ -207,7 +219,11 @@ fn utf16_slice(text: &str, from: u32, to: u32) -> &str {
         }
         offset += c.len_utf16() as u32;
     }
-    if start > end { "" } else { &text[start..end] }
+    if start > end {
+        ""
+    } else {
+        &text[start..end]
+    }
 }
 
 #[cfg(test)]
@@ -215,12 +231,16 @@ mod tests {
     use super::*;
 
     fn texts(sql: &str, driver: DbDriver) -> Vec<String> {
-        split(sql, driver).into_iter().map(|statement| statement.text).collect()
+        split(sql, driver)
+            .into_iter()
+            .map(|statement| statement.text)
+            .collect()
     }
 
     #[test]
     fn splits_on_semicolons_outside_literals_and_comments() {
-        let sql = "select 'a;b' as x; -- c;d\nselect \"x;y\" from t /* ; */;\n\n-- only a comment;\n";
+        let sql =
+            "select 'a;b' as x; -- c;d\nselect \"x;y\" from t /* ; */;\n\n-- only a comment;\n";
         assert_eq!(
             texts(sql, DbDriver::Sqlite),
             vec!["select 'a;b' as x", "-- c;d\nselect \"x;y\" from t /* ; */"]
@@ -230,7 +250,10 @@ mod tests {
     #[test]
     fn mysql_backticks_hashes_and_backslashes() {
         let sql = "select `a;b`, 'it\\'s;' from t # x;y\n; select 2";
-        assert_eq!(texts(sql, DbDriver::Mysql), vec!["select `a;b`, 'it\\'s;' from t # x;y", "select 2"]);
+        assert_eq!(
+            texts(sql, DbDriver::Mysql),
+            vec!["select `a;b`, 'it\\'s;' from t # x;y", "select 2"]
+        );
     }
 
     #[test]
@@ -258,12 +281,17 @@ mod tests {
     #[test]
     fn statement_at_caret() {
         let sql = "select 1;\nselect 2;\n\n\nselect 3";
-        let at = |offset| statement_at(sql, offset, DbDriver::Sqlite).map(|statement| statement.text);
+        let at =
+            |offset| statement_at(sql, offset, DbDriver::Sqlite).map(|statement| statement.text);
         assert_eq!(at(0).as_deref(), Some("select 1"));
         assert_eq!(at(9).as_deref(), Some("select 1"), "right after ;");
         assert_eq!(at(12).as_deref(), Some("select 2"));
         assert_eq!(at(20).as_deref(), Some("select 2"), "end of line after ;");
-        assert_eq!(at(21).as_deref(), Some("select 3"), "after blank lines, the next one");
+        assert_eq!(
+            at(21).as_deref(),
+            Some("select 3"),
+            "after blank lines, the next one"
+        );
         assert_eq!(at(30).as_deref(), Some("select 3"));
         assert_eq!(statement_at("  ", 1, DbDriver::Sqlite), None);
     }
@@ -273,7 +301,10 @@ mod tests {
         let sql = "x; select 1; select 2; y";
         let statements = statements_in(sql, 3, 21, DbDriver::Sqlite);
         assert_eq!(
-            statements.iter().map(|statement| statement.text.as_str()).collect::<Vec<_>>(),
+            statements
+                .iter()
+                .map(|statement| statement.text.as_str())
+                .collect::<Vec<_>>(),
             vec!["select 1", "select 2"]
         );
         assert_eq!((statements[1].from, statements[1].to), (13, 21));

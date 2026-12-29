@@ -2,9 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use clash_prism_extension::{
-    ApplyOptions, CompileStats, PrismExtension, PrismStatus, TraceView,
-};
+use clash_prism_extension::{ApplyOptions, CompileStats, PrismExtension, PrismStatus, TraceView};
 use serde::Serialize;
 use tauri::State;
 
@@ -307,7 +305,10 @@ pub fn clash_preview(state: State<'_, ClashState>) -> Result<CompileView, String
 
 /// Compile, write `run/config.yaml`, and hot reload if a core is running.
 #[tauri::command]
-pub async fn clash_apply(state: State<'_, ClashState>, validate: bool) -> Result<ApplyView, String> {
+pub async fn clash_apply(
+    state: State<'_, ClashState>,
+    validate: bool,
+) -> Result<ApplyView, String> {
     // Compiling writes files and hot-reloads through a blocking HTTP client.
     // That client cannot be created or dropped on an async worker: reqwest's
     // blocking entry point probes for a runtime there and tokio panics when the
@@ -333,7 +334,12 @@ pub async fn clash_apply(state: State<'_, ClashState>, validate: bool) -> Result
         // neither the rule nor the proxy at fault. The host kept what mihomo
         // actually said; append it so the page can show a fixable problem.
         result.map_err(|error| {
-            match compiler.validation.lock().ok().and_then(|slot| slot.clone()) {
+            match compiler
+                .validation
+                .lock()
+                .ok()
+                .and_then(|slot| slot.clone())
+            {
                 Some(reason) => format!("{error}: {reason}"),
                 None => error,
             }

@@ -444,7 +444,11 @@ fn read_family_graph(project: &str, session_id: &str) -> Result<FamilyGraph, Str
         let mut copies = family.copies;
         copies.sort_by(|a, b| a.created_ms.cmp(&b.created_ms));
         for copy in &copies {
-            sessions.push(read_workflow_session(&copy.project, &copy.session_id, Some(copy)));
+            sessions.push(read_workflow_session(
+                &copy.project,
+                &copy.session_id,
+                Some(copy),
+            ));
         }
     }
 
@@ -837,15 +841,23 @@ struct Line {
 /// parent chain. A sidechain (sub-agent) or meta line yields a `Line` with no
 /// records, so the chain stays walkable while the transcript stays clean.
 fn parse_line(value: &serde_json::Value) -> Option<Line> {
-    let uuid = value.get("uuid").and_then(|value| value.as_str()).unwrap_or("");
+    let uuid = value
+        .get("uuid")
+        .and_then(|value| value.as_str())
+        .unwrap_or("");
     if uuid.is_empty() {
         return None;
     }
 
-    let kind = value.get("type").and_then(|value| value.as_str()).unwrap_or("");
+    let kind = value
+        .get("type")
+        .and_then(|value| value.as_str())
+        .unwrap_or("");
     let is_sidechain = value.get("isSidechain").and_then(|flag| flag.as_bool()) == Some(true);
     let is_meta = value.get("isMeta").and_then(|flag| flag.as_bool()) == Some(true);
-    let content = value.get("message").and_then(|message| message.get("content"));
+    let content = value
+        .get("message")
+        .and_then(|message| message.get("content"));
     let is_synthetic_user = kind == "user"
         && content
             .and_then(|content| content.as_str())
@@ -877,13 +889,19 @@ fn parse_line(value: &serde_json::Value) -> Option<Line> {
                                 }
                                 results.push((
                                     tool_use_id.to_string(),
-                                    block.get("content").cloned().unwrap_or(serde_json::Value::Null),
+                                    block
+                                        .get("content")
+                                        .cloned()
+                                        .unwrap_or(serde_json::Value::Null),
                                     block.get("is_error").and_then(|flag| flag.as_bool())
                                         == Some(true),
                                 ));
                             }
                             Some("text") => {
-                                let text = block.get("text").and_then(|value| value.as_str()).unwrap_or("");
+                                let text = block
+                                    .get("text")
+                                    .and_then(|value| value.as_str())
+                                    .unwrap_or("");
                                 if !text.is_empty() && !is_synthetic_prompt(text) {
                                     records.push(text_record("user", uuid, text, None));
                                 }
@@ -904,7 +922,10 @@ fn parse_line(value: &serde_json::Value) -> Option<Line> {
                     for block in blocks {
                         match block.get("type").and_then(|kind| kind.as_str()) {
                             Some("text") => {
-                                let text = block.get("text").and_then(|value| value.as_str()).unwrap_or("");
+                                let text = block
+                                    .get("text")
+                                    .and_then(|value| value.as_str())
+                                    .unwrap_or("");
                                 if !text.is_empty() {
                                     records.push(text_record(
                                         "assistant",
@@ -915,8 +936,10 @@ fn parse_line(value: &serde_json::Value) -> Option<Line> {
                                 }
                             }
                             Some("thinking") => {
-                                let text =
-                                    block.get("thinking").and_then(|value| value.as_str()).unwrap_or("");
+                                let text = block
+                                    .get("thinking")
+                                    .and_then(|value| value.as_str())
+                                    .unwrap_or("");
                                 if !text.is_empty() {
                                     records.push(text_record(
                                         "thinking",
@@ -940,10 +963,16 @@ fn parse_line(value: &serde_json::Value) -> Option<Line> {
                                         .to_string(),
                                 ),
                                 tool_use_id: non_empty(
-                                    block.get("id").and_then(|value| value.as_str()).unwrap_or(""),
+                                    block
+                                        .get("id")
+                                        .and_then(|value| value.as_str())
+                                        .unwrap_or(""),
                                 ),
                                 input: Some(
-                                    block.get("input").cloned().unwrap_or(serde_json::Value::Null),
+                                    block
+                                        .get("input")
+                                        .cloned()
+                                        .unwrap_or(serde_json::Value::Null),
                                 ),
                                 result_content: None,
                                 is_error: None,
@@ -986,7 +1015,9 @@ fn parse_line(value: &serde_json::Value) -> Option<Line> {
             .map(str::to_owned),
         is_sidechain,
         is_meta,
-        is_compact_summary: value.get("isCompactSummary").and_then(|flag| flag.as_bool())
+        is_compact_summary: value
+            .get("isCompactSummary")
+            .and_then(|flag| flag.as_bool())
             == Some(true),
         is_synthetic_user,
         timestamp_ms: timestamp_key(timestamp.as_deref()),
@@ -1000,11 +1031,7 @@ fn parse_line(value: &serde_json::Value) -> Option<Line> {
             .and_then(|value| value.as_str())
             .map(str::to_owned),
         preserved_uuids: preserved
-            .and_then(|messages| {
-                messages
-                    .get("allUuids")
-                    .or_else(|| messages.get("uuids"))
-            })
+            .and_then(|messages| messages.get("allUuids").or_else(|| messages.get("uuids")))
             .and_then(|value| value.as_array())
             .map(|uuids| {
                 uuids
@@ -1247,19 +1274,16 @@ fn recover_compact_history(
     chain: Vec<usize>,
 ) -> Vec<usize> {
     match find_relevant_compact_boundary(lines, &chain) {
-        Some((boundary, preserved)) => {
-            recover_compact_history_for_boundary(lines, index_of, parents, chain, boundary, &preserved)
-        }
+        Some((boundary, preserved)) => recover_compact_history_for_boundary(
+            lines, index_of, parents, chain, boundary, &preserved,
+        ),
         None => chain,
     }
 }
 
 /// The newest compaction boundary this chain actually touches, with the uuids it
 /// carried forward.
-fn find_relevant_compact_boundary(
-    lines: &[Line],
-    chain: &[usize],
-) -> Option<(usize, Vec<String>)> {
+fn find_relevant_compact_boundary(lines: &[Line], chain: &[usize]) -> Option<(usize, Vec<String>)> {
     let chain_boundary = chain
         .iter()
         .copied()
@@ -1426,7 +1450,11 @@ fn build_pre_compact_prefix(
     prefix
 }
 
-fn find_pre_compact_chain(lines: &[Line], parents: &[Option<String>], boundary: usize) -> Vec<usize> {
+fn find_pre_compact_chain(
+    lines: &[Line],
+    parents: &[Option<String>],
+    boundary: usize,
+) -> Vec<usize> {
     let scope: Vec<usize> = (0..boundary).collect();
     let scoped: HashMap<&str, usize> = scope
         .iter()
@@ -1506,7 +1534,9 @@ fn timestamp_key(value: Option<&str>) -> i64 {
 
 /// `<home>/.claude/projects` — the root every history path hangs off.
 pub(crate) fn projects_root() -> PathBuf {
-    crate::mcphub::paths::home_dir().join(".claude").join("projects")
+    crate::mcphub::paths::home_dir()
+        .join(".claude")
+        .join("projects")
 }
 
 /// One copy this app wrote, as recorded in its family's file.
@@ -1605,7 +1635,10 @@ pub(crate) fn all_copies() -> Vec<OriginRecord> {
 pub(crate) fn family_of(session_id: &str) -> Option<FamilyFile> {
     families().into_iter().find(|family| {
         family.root_session_id == session_id
-            || family.copies.iter().any(|copy| copy.session_id == session_id)
+            || family
+                .copies
+                .iter()
+                .any(|copy| copy.session_id == session_id)
     })
 }
 
@@ -1629,7 +1662,9 @@ pub(crate) fn record_origin(root_session_id: &str, root_project: &str, record: &
         root_project: root_project.to_string(),
         copies: Vec::new(),
     });
-    family.copies.retain(|kept| kept.session_id != record.session_id);
+    family
+        .copies
+        .retain(|kept| kept.session_id != record.session_id);
     family.copies.push(record.clone());
 
     let path = family_path(&family.root_session_id);
@@ -1676,7 +1711,10 @@ fn is_session_file(path: &Path) -> bool {
     if !path.is_file() {
         return false;
     }
-    let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("");
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("");
     name.ends_with(".jsonl") && !name.starts_with("agent-") && name != "journal.jsonl"
 }
 
@@ -1686,9 +1724,7 @@ fn is_session_file(path: &Path) -> bool {
 /// not the whole file — the same rule the CLI applies to a `--resume` list.
 fn is_sidechain(head: &[String]) -> bool {
     head.first()
-        .map(|line| {
-            line.contains("\"isSidechain\":true") || line.contains("\"isSidechain\": true")
-        })
+        .map(|line| line.contains("\"isSidechain\":true") || line.contains("\"isSidechain\": true"))
         .unwrap_or(false)
 }
 
@@ -1789,7 +1825,10 @@ fn first_prompt_from_head(head: &[String]) -> Option<String> {
             continue;
         }
         if value.get("isMeta").and_then(|flag| flag.as_bool()) == Some(true)
-            || value.get("isCompactSummary").and_then(|flag| flag.as_bool()) == Some(true)
+            || value
+                .get("isCompactSummary")
+                .and_then(|flag| flag.as_bool())
+                == Some(true)
         {
             continue;
         }
@@ -1843,9 +1882,9 @@ fn truncate_first_prompt(text: &str) -> String {
 /// True when a `user` record is a tool result coming back, never a typed prompt.
 fn message_is_tool_result(message: Option<&serde_json::Value>) -> bool {
     match message.and_then(|message| message.get("content")) {
-        Some(serde_json::Value::Array(blocks)) => blocks.iter().any(|block| {
-            block.get("type").and_then(|kind| kind.as_str()) == Some("tool_result")
-        }),
+        Some(serde_json::Value::Array(blocks)) => blocks
+            .iter()
+            .any(|block| block.get("type").and_then(|kind| kind.as_str()) == Some("tool_result")),
         _ => false,
     }
 }
@@ -1937,8 +1976,14 @@ mod tests {
 
     #[test]
     fn slug_replaces_every_non_alphanumeric_character() {
-        assert_eq!(slug("M:\\MaBangProjectsWorkflows-dev-skills"), "M--MaBangProjectsWorkflows-dev-skills");
-        assert_eq!(slug("C:\\Users\\Anfioo\\.claude-mem\\observer\\sessions"), "C--Users-Anfioo--claude-mem-observer-sessions");
+        assert_eq!(
+            slug("M:\\MaBangProjectsWorkflows-dev-skills"),
+            "M--MaBangProjectsWorkflows-dev-skills"
+        );
+        assert_eq!(
+            slug("C:\\Users\\Anfioo\\.claude-mem\\observer\\sessions"),
+            "C--Users-Anfioo--claude-mem-observer-sessions"
+        );
         assert_eq!(slug("M:\\dev\\app\\"), "M--dev-app");
     }
 
@@ -2022,7 +2067,10 @@ mod tests {
             .iter()
             .flat_map(|line| line.records.iter().map(|record| record.text.as_str()))
             .collect();
-        assert_eq!(texts, vec!["before", "kept", "summarised", "summary", "after"]);
+        assert_eq!(
+            texts,
+            vec!["before", "kept", "summarised", "summary", "after"]
+        );
     }
 
     #[test]
@@ -2127,7 +2175,10 @@ mod tests {
         // A conversation can open with the CLI; that reply still gets a turn.
         assert_eq!(turns[0].question_uuid, None);
         assert_eq!(turns[0].answer, "the CLI speaks first");
-        assert_eq!(turns[1].question.chars().count(), WORKFLOW_TEXT_MAX_CHARS + 1);
+        assert_eq!(
+            turns[1].question.chars().count(),
+            WORKFLOW_TEXT_MAX_CHARS + 1
+        );
         assert!(turns[1].question.ends_with('…'));
     }
 
@@ -2143,8 +2194,15 @@ mod tests {
 
     #[test]
     fn timestamps_compare_by_calendar_value() {
-        assert_eq!(timestamp_key(Some("2026-10-11T09:45:57.123Z")), 20261011094557);
-        assert_eq!(timestamp_key(Some("2026-10-11T10:00:00.000Z")) > timestamp_key(Some("2026-10-11T09:59:59.000Z")), true);
+        assert_eq!(
+            timestamp_key(Some("2026-10-11T09:45:57.123Z")),
+            20261011094557
+        );
+        assert_eq!(
+            timestamp_key(Some("2026-10-11T10:00:00.000Z"))
+                > timestamp_key(Some("2026-10-11T09:59:59.000Z")),
+            true
+        );
         assert_eq!(timestamp_key(None), 0);
     }
 
@@ -2154,7 +2212,10 @@ mod tests {
         // No custom title yet: the generated one wins over the user prompt.
         assert_eq!(
             title_from_lines(&head, &head),
-            Some(("generated title".to_string(), "build the title list".to_string()))
+            Some((
+                "generated title".to_string(),
+                "build the title list".to_string()
+            ))
         );
 
         // A custom title outranks a generated one, and the newest wins.
@@ -2182,19 +2243,27 @@ mod tests {
         let head = vec![
             meta_row("meta row"),
             tool_result_row(),
-            raw(r#"{"type":"user","message":{"content":"<local-command-caveat>noise</local-command-caveat>"}}"#),
+            raw(
+                r#"{"type":"user","message":{"content":"<local-command-caveat>noise</local-command-caveat>"}}"#,
+            ),
             user("fix the history titles"),
         ];
         assert_eq!(
             title_from_lines(&head, &head),
-            Some(("fix the history titles".to_string(), "fix the history titles".to_string()))
+            Some((
+                "fix the history titles".to_string(),
+                "fix the history titles".to_string()
+            ))
         );
     }
 
     #[test]
     fn titles_are_dropped_when_there_is_nothing_to_show() {
         // Only plumbing rows: no title, no prompt, so the session is not listed.
-        let head = vec![meta_row("meta row"), raw(r#"{"type":"system","subtype":"init"}"#)];
+        let head = vec![
+            meta_row("meta row"),
+            raw(r#"{"type":"system","subtype":"init"}"#),
+        ];
         assert_eq!(title_from_lines(&head, &head), None);
 
         // The CLI's own "nothing happened" titles are dropped too.
@@ -2206,21 +2275,33 @@ mod tests {
     fn first_prompts_report_commands_and_shell_input() {
         // A slash-command wrapper is only a fallback; a later real message wins.
         let head = vec![command("/clear"), user("real prompt")];
-        assert_eq!(first_prompt_from_head(&head), Some("real prompt".to_string()));
+        assert_eq!(
+            first_prompt_from_head(&head),
+            Some("real prompt".to_string())
+        );
 
         // Command-only history falls back to the command name.
         let head = vec![command("/clear")];
         assert_eq!(first_prompt_from_head(&head), Some("/clear".to_string()));
 
         // Shell mode is shown as the command the user ran.
-        let head = vec![raw(r#"{"type":"user","message":{"content":"<bash-input>git status</bash-input>"}}"#)];
-        assert_eq!(first_prompt_from_head(&head), Some("! git status".to_string()));
+        let head = vec![raw(
+            r#"{"type":"user","message":{"content":"<bash-input>git status</bash-input>"}}"#,
+        )];
+        assert_eq!(
+            first_prompt_from_head(&head),
+            Some("! git status".to_string())
+        );
     }
 
     #[test]
     fn sidechain_files_are_recognised_by_their_first_record() {
-        assert!(is_sidechain(&vec![raw(r#"{"type":"user","isSidechain":true}"#)]));
-        assert!(!is_sidechain(&vec![raw(r#"{"type":"user","isSidechain":false}"#)]));
+        assert!(is_sidechain(&vec![raw(
+            r#"{"type":"user","isSidechain":true}"#
+        )]));
+        assert!(!is_sidechain(&vec![raw(
+            r#"{"type":"user","isSidechain":false}"#
+        )]));
         assert!(!is_sidechain(&[]));
     }
 
@@ -2231,7 +2312,10 @@ mod tests {
 
     /// A `user` record whose content is a plain string.
     fn user(text: &str) -> String {
-        format!(r#"{{"type":"user","message":{{"content":{}}}}}"#, json_string(text))
+        format!(
+            r#"{{"type":"user","message":{{"content":{}}}}}"#,
+            json_string(text)
+        )
     }
 
     fn meta_row(text: &str) -> String {
@@ -2254,11 +2338,17 @@ mod tests {
     }
 
     fn custom_title(text: &str) -> String {
-        format!(r#"{{"type":"custom-title","customTitle":{}}}"#, json_string(text))
+        format!(
+            r#"{{"type":"custom-title","customTitle":{}}}"#,
+            json_string(text)
+        )
     }
 
     fn last_prompt(text: &str) -> String {
-        format!(r#"{{"type":"last-prompt","lastPrompt":{}}}"#, json_string(text))
+        format!(
+            r#"{{"type":"last-prompt","lastPrompt":{}}}"#,
+            json_string(text)
+        )
     }
 
     fn json_string(text: &str) -> String {

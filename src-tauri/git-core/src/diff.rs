@@ -462,7 +462,15 @@ pub fn ref_file_diff(
     ignore_whitespace: bool,
 ) -> AppResult<FileDiff> {
     let repo = super::repo::open(path)?;
-    let diff = ref_tree_diff(&repo, from, to, Some(file), old_path, context_lines, ignore_whitespace)?;
+    let diff = ref_tree_diff(
+        &repo,
+        from,
+        to,
+        Some(file),
+        old_path,
+        context_lines,
+        ignore_whitespace,
+    )?;
     file_diff_for(&repo, &diff, file, false)
 }
 

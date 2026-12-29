@@ -19,7 +19,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Position, Rect, Runtime, Size};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Position, Rect, Runtime, Size,
+};
 
 /// Label of the popup window declared in `tauri.conf.json`.
 const TRAY_MENU_LABEL: &str = "tray-menu";
@@ -111,11 +113,7 @@ fn mark_shown(anchor: Anchor) {
 fn within_focus_grace() -> bool {
     STATE
         .lock()
-        .map(|state| {
-            state
-                .shown_at
-                .is_some_and(|at| at.elapsed() < FOCUS_GRACE)
-        })
+        .map(|state| state.shown_at.is_some_and(|at| at.elapsed() < FOCUS_GRACE))
         .unwrap_or(false)
 }
 

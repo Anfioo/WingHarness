@@ -284,11 +284,9 @@ impl ProcessSnapshot {
             running_processes.extend(process_aliases(&process.executable_name));
             match process.executable_path.as_ref() {
                 Some(path) => {
-                    running_executable_paths
-                        .insert(running_identity::path_identity_key(path));
+                    running_executable_paths.insert(running_identity::path_identity_key(path));
                 }
-                None => unresolved_process_names
-                    .extend(process_aliases(&process.executable_name)),
+                None => unresolved_process_names.extend(process_aliases(&process.executable_name)),
             }
         }
         Self {
@@ -337,21 +335,22 @@ fn build_candidate(
         application_path
     };
     let (components, associated_data_complete) = summarize_components(application, application_id);
-    let total_bytes = components
-        .iter()
-        .fold(0_u64, |total, component| total.saturating_add(component.bytes));
+    let total_bytes = components.iter().fold(0_u64, |total, component| {
+        total.saturating_add(component.bytes)
+    });
     let default_selected_bytes = components
         .iter()
         .filter(|component| component.default_selected)
-        .fold(0_u64, |total, component| total.saturating_add(component.bytes));
+        .fold(0_u64, |total, component| {
+            total.saturating_add(component.bytes)
+        });
     let record_state = if running_processes.is_empty()
         && package_evidence::registration_is_orphaned(
             application.uninstall_registration.is_some(),
             application.uninstall_diagnostic,
             application.bundle_path.as_deref(),
             &application.executable_paths,
-        )
-    {
+        ) {
         ApplicationUninstallRecordState::OrphanedRegistration
     } else {
         ApplicationUninstallRecordState::Installed
@@ -375,7 +374,11 @@ fn build_candidate(
         dates: ApplicationDates {
             last_used: None,
             installed: application.installed_at_ms.and_then(|timestamp| {
-                ApplicationDate::new(timestamp, ApplicationDateSource::PlatformReported, captured_at)
+                ApplicationDate::new(
+                    timestamp,
+                    ApplicationDateSource::PlatformReported,
+                    captured_at,
+                )
             }),
             read_status: ApplicationDateReadStatus::Complete,
         },
@@ -479,9 +482,7 @@ fn apply_usage(
     let timestamp = application
         .bundle_path
         .as_ref()
-        .and_then(|path| {
-            observations.get(&(application.primary_identifier.clone(), path.clone()))
-        })
+        .and_then(|path| observations.get(&(application.primary_identifier.clone(), path.clone())))
         .or_else(|| {
             application.executable_paths.first().and_then(|path| {
                 observations.get(&(application.primary_identifier.clone(), path.clone()))
@@ -497,9 +498,11 @@ fn apply_usage(
     };
     // Observations are recorded by this application, not reported by Windows,
     // but they are still a direct timestamp rather than an estimate.
-    if let Some(date) =
-        ApplicationDate::new(*timestamp, ApplicationDateSource::PlatformReported, captured_at)
-    {
+    if let Some(date) = ApplicationDate::new(
+        *timestamp,
+        ApplicationDateSource::PlatformReported,
+        captured_at,
+    ) {
         if candidate
             .dates
             .last_used
@@ -644,10 +647,8 @@ mod tests {
 
     #[test]
     fn unresolved_names_are_only_trusted_when_no_exact_path_is_known() {
-        let snapshot = ProcessSnapshot::from_process_identities(vec![identity(
-            "Example.exe",
-            None,
-        )]);
+        let snapshot =
+            ProcessSnapshot::from_process_identities(vec![identity("Example.exe", None)]);
         assert_eq!(
             snapshot.matching_application_processes(
                 &["Example".to_string()],
@@ -684,7 +685,10 @@ mod tests {
 
     #[test]
     fn process_aliases_are_case_and_extension_insensitive() {
-        assert_eq!(process_aliases(r"C:\Apps\Example.EXE"), vec!["example.exe", "example"]);
+        assert_eq!(
+            process_aliases(r"C:\Apps\Example.EXE"),
+            vec!["example.exe", "example"]
+        );
         assert_eq!(process_aliases("bare"), vec!["bare"]);
     }
 
@@ -722,7 +726,10 @@ mod tests {
         for candidate in catalog.candidates().iter().take(10) {
             println!(
                 "  {} | {:?} | {:?} | {} bytes",
-                candidate.name, candidate.capability, candidate.system_kind, candidate.estimated_bytes
+                candidate.name,
+                candidate.capability,
+                candidate.system_kind,
+                candidate.estimated_bytes
             );
         }
         assert!(!catalog.candidates().is_empty());

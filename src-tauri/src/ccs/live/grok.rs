@@ -47,7 +47,14 @@ fn read_default_at(file: &Path) -> Result<Option<Provider>, String> {
         "default".into(),
         json!({ "config": text }),
     );
-    provider.category = Some(if has_model_table { "custom" } else { "official" }.to_string());
+    provider.category = Some(
+        if has_model_table {
+            "custom"
+        } else {
+            "official"
+        }
+        .to_string(),
+    );
     Ok(Some(provider))
 }
 

@@ -80,7 +80,10 @@ mod tests {
             parse_restart_wait_pid(&args(&["app.exe", "--restart-wait-pid=4242"])),
             Some(4242)
         );
-        assert_eq!(parse_restart_wait_pid(&args(&["--restart-wait-pid="])), None);
+        assert_eq!(
+            parse_restart_wait_pid(&args(&["--restart-wait-pid="])),
+            None
+        );
         assert_eq!(
             parse_restart_wait_pid(&args(&["--restart-wait-pid=abc"])),
             None

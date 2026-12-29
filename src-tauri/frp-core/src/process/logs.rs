@@ -65,8 +65,8 @@ impl ProcessRegistry {
             match guard.get_mut(&entry.profile_id) {
                 Some(process) => {
                     let tunnel_changed = apply_tunnel_state(process, &entry.message);
-                    let permanent = !process.permanent_failure
-                        && is_permanent_failure_message(&entry.message);
+                    let permanent =
+                        !process.permanent_failure && is_permanent_failure_message(&entry.message);
                     let mut child_to_kill = None;
                     if permanent {
                         process.permanent_failure = true;
@@ -126,7 +126,14 @@ impl ProcessRegistry {
 /// Strip ANSI escapes and redact credential-shaped values.
 pub(crate) fn sanitize_line(line: &str) -> String {
     let mut output = strip_ansi(line);
-    for key in ["auth.token", "secretkey", "secret_key", "token", "password", "secret"] {
+    for key in [
+        "auth.token",
+        "secretkey",
+        "secret_key",
+        "token",
+        "password",
+        "secret",
+    ] {
         output = redact_key_value(&output, key);
     }
     output.trim_end().to_string()
@@ -141,7 +148,10 @@ pub(crate) fn infer_level(message: &str) -> LogLevel {
         return level;
     }
     let lower = message.to_ascii_lowercase();
-    if lower.contains("error") || lower.contains("panic") || lower.contains("fatal") || lower.contains("failed")
+    if lower.contains("error")
+        || lower.contains("panic")
+        || lower.contains("fatal")
+        || lower.contains("failed")
     {
         LogLevel::Error
     } else if lower.contains("warn") {
@@ -305,7 +315,8 @@ fn strip_ansi(input: &str) -> String {
                         index += 1;
                         break;
                     }
-                    if bytes[index] == 0x1b && index + 1 < bytes.len() && bytes[index + 1] == b'\\' {
+                    if bytes[index] == 0x1b && index + 1 < bytes.len() && bytes[index + 1] == b'\\'
+                    {
                         index += 2;
                         break;
                     }
@@ -350,9 +361,15 @@ fn redact_key_value(input: &str, key: &str) -> String {
 
         let value = &output[offset..];
         let consumed = if let Some(unquoted) = value.strip_prefix('"') {
-            unquoted.find('"').map(|length| length + 2).unwrap_or(value.len())
+            unquoted
+                .find('"')
+                .map(|length| length + 2)
+                .unwrap_or(value.len())
         } else if let Some(unquoted) = value.strip_prefix('\'') {
-            unquoted.find('\'').map(|length| length + 2).unwrap_or(value.len())
+            unquoted
+                .find('\'')
+                .map(|length| length + 2)
+                .unwrap_or(value.len())
         } else {
             value
                 .find(|character: char| {
@@ -368,7 +385,11 @@ fn redact_key_value(input: &str, key: &str) -> String {
             continue;
         }
 
-        let replacement = if value.starts_with('"') { "\"***\"" } else { "***" };
+        let replacement = if value.starts_with('"') {
+            "\"***\""
+        } else {
+            "***"
+        };
         output.replace_range(offset..offset + consumed, replacement);
         search_from = offset + replacement.len();
     }
@@ -432,11 +453,26 @@ mod tests {
 
     #[test]
     fn infers_level_from_frpc_markers() {
-        assert_eq!(infer_level("2026/11/04 12:00:00 [I] [root.go:1] hi"), LogLevel::Info);
-        assert_eq!(infer_level("2026/11/04 12:00:00 [W] [root.go:1] hmm"), LogLevel::Warn);
-        assert_eq!(infer_level("2026/11/04 12:00:00 [E] [root.go:1] bad"), LogLevel::Error);
-        assert_eq!(infer_level("2026/11/04 12:00:00 [D] [root.go:1] detail"), LogLevel::Debug);
-        assert_eq!(infer_level("2026/11/04 12:00:00 [T] [root.go:1] trace"), LogLevel::Trace);
+        assert_eq!(
+            infer_level("2026/11/04 12:00:00 [I] [root.go:1] hi"),
+            LogLevel::Info
+        );
+        assert_eq!(
+            infer_level("2026/11/04 12:00:00 [W] [root.go:1] hmm"),
+            LogLevel::Warn
+        );
+        assert_eq!(
+            infer_level("2026/11/04 12:00:00 [E] [root.go:1] bad"),
+            LogLevel::Error
+        );
+        assert_eq!(
+            infer_level("2026/11/04 12:00:00 [D] [root.go:1] detail"),
+            LogLevel::Debug
+        );
+        assert_eq!(
+            infer_level("2026/11/04 12:00:00 [T] [root.go:1] trace"),
+            LogLevel::Trace
+        );
     }
 
     #[test]
@@ -450,16 +486,26 @@ mod tests {
 
     #[test]
     fn marks_tunnels_online_and_error_from_log_lines() {
-        let mut process = ManagedProcess::placeholder("p1", launch(), 1, crate::models::ProcessState::Running);
+        let mut process =
+            ManagedProcess::placeholder("p1", launch(), 1, crate::models::ProcessState::Running);
 
-        assert!(apply_tunnel_state(&mut process, "[ssh] start proxy success"));
+        assert!(apply_tunnel_state(
+            &mut process,
+            "[ssh] start proxy success"
+        ));
         let state = process.tunnel_states.get("ssh").expect("ssh tracked");
         assert_eq!(state.state, TunnelState::Online);
 
         // Repeating the same line is not a change.
-        assert!(!apply_tunnel_state(&mut process, "[ssh] start proxy success"));
+        assert!(!apply_tunnel_state(
+            &mut process,
+            "[ssh] start proxy success"
+        ));
 
-        assert!(apply_tunnel_state(&mut process, "[web] start error: port already used"));
+        assert!(apply_tunnel_state(
+            &mut process,
+            "[web] start error: port already used"
+        ));
         let web = process.tunnel_states.get("web").expect("web tracked");
         assert_eq!(web.state, TunnelState::Error);
         assert!(web.message.is_some());
@@ -470,9 +516,16 @@ mod tests {
 
     #[test]
     fn ignores_source_and_level_brackets_for_tunnel_names() {
-        let mut process = ManagedProcess::placeholder("p1", launch(), 1, crate::models::ProcessState::Running);
-        assert!(!apply_tunnel_state(&mut process, "[I] [root.go:12] start proxy success"));
-        assert!(!apply_tunnel_state(&mut process, "[sub/root.go:194] start proxy success"));
+        let mut process =
+            ManagedProcess::placeholder("p1", launch(), 1, crate::models::ProcessState::Running);
+        assert!(!apply_tunnel_state(
+            &mut process,
+            "[I] [root.go:12] start proxy success"
+        ));
+        assert!(!apply_tunnel_state(
+            &mut process,
+            "[sub/root.go:194] start proxy success"
+        ));
         assert!(process.tunnel_states.is_empty());
     }
 }

@@ -536,8 +536,7 @@ fn start_shortcut(app: &LocalApp) -> Result<(), String> {
     if result.0 as isize <= 32 {
         eprintln!(
             "browser_app_shell_open_failed id={} code={}",
-            app.id,
-            result.0 as isize
+            app.id, result.0 as isize
         );
         return Err(failure(
             CODE_SPAWN_FAILED,
@@ -570,9 +569,7 @@ impl ComGuard {
 
         let result = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         if result.is_ok() {
-            Ok(Self {
-                uninitialize: true,
-            })
+            Ok(Self { uninitialize: true })
         } else if result.0 == RPC_E_CHANGED_MODE.0 {
             Ok(Self {
                 uninitialize: false,
@@ -675,7 +672,12 @@ mod tests {
     fn error_code(error: &str) -> String {
         serde_json::from_str::<serde_json::Value>(error)
             .ok()
-            .and_then(|value| value.get("code").and_then(|code| code.as_str()).map(str::to_string))
+            .and_then(|value| {
+                value
+                    .get("code")
+                    .and_then(|code| code.as_str())
+                    .map(str::to_string)
+            })
             .unwrap_or_default()
     }
 
@@ -708,7 +710,11 @@ mod tests {
         save_in(&dir, app("", "alpha", &beta)).expect("the second app is saved");
 
         let view = load_in(&dir).expect("the file is readable");
-        let labels: Vec<&str> = view.apps.iter().map(|entry| entry.app.label.as_str()).collect();
+        let labels: Vec<&str> = view
+            .apps
+            .iter()
+            .map(|entry| entry.app.label.as_str())
+            .collect();
         assert_eq!(labels, vec!["alpha", "Zulu"]);
         assert!(view.apps.iter().all(|entry| entry.available));
         assert!(!has_temp_file(&dir));
@@ -746,12 +752,18 @@ mod tests {
         }
 
         let view = load_in(&dir).expect("the file is readable");
-        let ids: HashSet<&str> = view.apps.iter().map(|entry| entry.app.id.as_str()).collect();
+        let ids: HashSet<&str> = view
+            .apps
+            .iter()
+            .map(|entry| entry.app.id.as_str())
+            .collect();
         assert_eq!(ids.len(), 20);
         for id in ids {
             assert!(id.starts_with("a_"));
             assert_eq!(id.len(), 8);
-            assert!(id[2..].chars().all(|ch| ch.is_ascii_hexdigit() && !ch.is_ascii_uppercase()));
+            assert!(id[2..]
+                .chars()
+                .all(|ch| ch.is_ascii_hexdigit() && !ch.is_ascii_uppercase()));
         }
 
         let _ = fs::remove_dir_all(&dir);
@@ -849,13 +861,12 @@ mod tests {
         let dir = temp_dir("cap");
         for index in 0..MAX_ENTRIES {
             let path = touch(&dir, &format!("app{index}.exe"));
-            save_in(&dir, app(&format!("a_{index:06x}"), "App", &path))
-                .expect("the app is saved");
+            save_in(&dir, app(&format!("a_{index:06x}"), "App", &path)).expect("the app is saved");
         }
 
         let path = touch(&dir, "overflow.exe");
-        let error = save_in(&dir, app("a_ffffff", "Overflow", &path))
-            .expect_err("the list is too large");
+        let error =
+            save_in(&dir, app("a_ffffff", "Overflow", &path)).expect_err("the list is too large");
         assert_eq!(error_code(&error), "invalid-input");
 
         let _ = fs::remove_dir_all(&dir);
@@ -896,10 +907,7 @@ mod tests {
         assert!(split_args("").is_empty());
         assert!(split_args("   ").is_empty());
         assert_eq!(split_args("-a  b"), vec!["-a", "b"]);
-        assert_eq!(
-            split_args(r#"-a "b c" d"#),
-            vec!["-a", "b c", "d"]
-        );
+        assert_eq!(split_args(r#"-a "b c" d"#), vec!["-a", "b c", "d"]);
         assert_eq!(split_args(r#""a \"b\"" c"#), vec![r#"a "b""#, "c"]);
         assert_eq!(split_args(r#""""#), vec![""]);
         assert_eq!(split_args(r#"C:\path\to\file"#), vec![r#"C:\path\to\file"#]);

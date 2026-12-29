@@ -103,7 +103,11 @@ fn status_large_working_copy_timing() {
         write_file(&wc.join(nested_path(index)), 0, index);
     }
     for index in 0..BIG_FILES {
-        write_file(&wc.join(format!("big/blob{index}.txt")), BIG_FILE_BYTES, index);
+        write_file(
+            &wc.join(format!("big/blob{index}.txt")),
+            BIG_FILE_BYTES,
+            index,
+        );
     }
     let build_ms = build_start.elapsed().as_millis();
 

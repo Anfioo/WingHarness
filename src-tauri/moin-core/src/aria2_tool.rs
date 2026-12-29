@@ -223,7 +223,10 @@ pub async fn probe_version(bin: &Path) -> Option<String> {
             return None;
         }
         Err(_) => {
-            log::warn!("aria2c --version did not answer within {} seconds.", PROBE_TIMEOUT.as_secs());
+            log::warn!(
+                "aria2c --version did not answer within {} seconds.",
+                PROBE_TIMEOUT.as_secs()
+            );
             return None;
         }
     };
@@ -260,7 +263,10 @@ pub fn parse_version(output: &str) -> Option<String> {
 /// A version-shaped word: digits, at least one dot, and only version characters.
 fn version_token(word: &str) -> Option<String> {
     let trimmed = word.trim_matches(|character: char| {
-        !character.is_ascii_alphanumeric() && character != '.' && character != '-' && character != '+'
+        !character.is_ascii_alphanumeric()
+            && character != '.'
+            && character != '-'
+            && character != '+'
     });
     let candidate = trimmed
         .strip_prefix('v')
@@ -271,14 +277,15 @@ fn version_token(word: &str) -> Option<String> {
     if major.is_empty() || !major.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
-    if !segments.next().is_some_and(|minor| {
-        minor.starts_with(|character: char| character.is_ascii_digit())
-    }) {
+    if !segments
+        .next()
+        .is_some_and(|minor| minor.starts_with(|character: char| character.is_ascii_digit()))
+    {
         return None;
     }
-    let shaped = candidate
-        .chars()
-        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '+' | '_'));
+    let shaped = candidate.chars().all(|character| {
+        character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '+' | '_')
+    });
     shaped.then(|| candidate.to_string())
 }
 
@@ -300,9 +307,18 @@ mod tests {
                 .as_deref(),
             Some("1.37.0")
         );
-        assert_eq!(parse_version("aria2c version 1.36.0").as_deref(), Some("1.36.0"));
-        assert_eq!(parse_version("aria2 version v1.38.0").as_deref(), Some("1.38.0"));
-        assert_eq!(parse_version("\n\naria2 version 1.35.0\n").as_deref(), Some("1.35.0"));
+        assert_eq!(
+            parse_version("aria2c version 1.36.0").as_deref(),
+            Some("1.36.0")
+        );
+        assert_eq!(
+            parse_version("aria2 version v1.38.0").as_deref(),
+            Some("1.38.0")
+        );
+        assert_eq!(
+            parse_version("\n\naria2 version 1.35.0\n").as_deref(),
+            Some("1.35.0")
+        );
     }
 
     #[test]
@@ -317,7 +333,10 @@ mod tests {
     fn a_blank_override_counts_as_not_configured() {
         let tool = Aria2Tool::new(Some("   ".to_string()));
         assert!(tool.override_path().is_none());
-        assert_ne!(tool.resolve().map(|(_, source)| source), Some(ToolSource::Override));
+        assert_ne!(
+            tool.resolve().map(|(_, source)| source),
+            Some(ToolSource::Override)
+        );
     }
 
     #[test]
@@ -333,16 +352,25 @@ mod tests {
     #[test]
     fn a_missing_override_falls_through_instead_of_pinning_a_dead_path() {
         let tool = Aria2Tool::new(Some("definitely-not-here/aria2c.exe".to_string()));
-        assert_ne!(tool.resolve().map(|(_, source)| source), Some(ToolSource::Override));
+        assert_ne!(
+            tool.resolve().map(|(_, source)| source),
+            Some(ToolSource::Override)
+        );
     }
 
     #[test]
     fn clearing_the_override_drops_the_cached_resolution() {
         let (_dir, path) = temp_binary("aria2c.exe");
         let tool = Aria2Tool::new(Some(path.to_string_lossy().into_owned()));
-        assert_eq!(tool.resolve().map(|(_, source)| source), Some(ToolSource::Override));
+        assert_eq!(
+            tool.resolve().map(|(_, source)| source),
+            Some(ToolSource::Override)
+        );
         tool.set_override(None);
-        assert_ne!(tool.resolve().map(|(_, source)| source), Some(ToolSource::Override));
+        assert_ne!(
+            tool.resolve().map(|(_, source)| source),
+            Some(ToolSource::Override)
+        );
     }
 
     #[test]
@@ -351,7 +379,11 @@ mod tests {
         assert!(search_in(Some(std::ffi::OsString::from(""))).is_none());
 
         let dir = tempfile::tempdir().expect("a temporary directory");
-        let name = if cfg!(windows) { "aria2c.exe" } else { "aria2c" };
+        let name = if cfg!(windows) {
+            "aria2c.exe"
+        } else {
+            "aria2c"
+        };
         let binary = dir.path().join(name);
         std::fs::write(&binary, b"placeholder").expect("a placeholder file");
         let found = search_in(Some(dir.path().as_os_str().to_os_string()));
@@ -389,6 +421,9 @@ mod tests {
         let tool = Aria2Tool::new(std::env::var(ENV_VAR).ok());
         let status = tool.status().await;
         assert!(status.present, "aria2c was not found");
-        assert!(status.version.is_some(), "no version was parsed from the banner");
+        assert!(
+            status.version.is_some(),
+            "no version was parsed from the banner"
+        );
     }
 }

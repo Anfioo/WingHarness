@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::types::RecentRepository;
 use crate::error::{AppError, AppResult};
+use crate::types::RecentRepository;
 
 fn store_path() -> AppResult<PathBuf> {
     let dir = crate::accounts::CONFIG_DIR

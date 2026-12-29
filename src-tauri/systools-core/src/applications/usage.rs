@@ -372,11 +372,19 @@ mod tests {
             }],
         )
         .expect("the usage document should be written");
-        assert_eq!(read_document(&path, now).expect("the document should load").len(), 1);
+        assert_eq!(
+            read_document(&path, now)
+                .expect("the document should load")
+                .len(),
+            1
+        );
         let bytes = br#"{"schemaVersion":99,"observations":[]}"#;
         fs::write(&path, bytes).expect("the fixture should be written");
         assert!(read_document(&path, now).is_err());
-        assert_eq!(fs::read(&path).expect("the fixture should be readable"), bytes);
+        assert_eq!(
+            fs::read(&path).expect("the fixture should be readable"),
+            bytes
+        );
         fs::remove_dir_all(root).expect("the usage fixture should be removed");
     }
 

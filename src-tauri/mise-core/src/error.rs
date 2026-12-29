@@ -58,7 +58,8 @@ impl MiseError {
     }
 
     pub fn invalid_input(field: &str, message: impl Into<String>) -> Self {
-        Self::new(MiseErrorCode::InvalidInput, message).with_detail(serde_json::json!({ "field": field }))
+        Self::new(MiseErrorCode::InvalidInput, message)
+            .with_detail(serde_json::json!({ "field": field }))
     }
 
     pub fn not_found(message: impl Into<String>) -> Self {

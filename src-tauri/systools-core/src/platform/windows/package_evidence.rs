@@ -112,7 +112,12 @@ mod tests {
         let executable = root.join("example.exe");
         std::fs::write(&executable, b"fixture").expect("the fixture should be written");
 
-        assert!(!registration_is_orphaned(false, None, Some(&root), &[executable.clone()]));
+        assert!(!registration_is_orphaned(
+            false,
+            None,
+            Some(&root),
+            &[executable.clone()]
+        ));
         assert!(any_executable_present(&[executable]));
 
         std::fs::remove_dir_all(root).expect("the evidence fixture should be removed");

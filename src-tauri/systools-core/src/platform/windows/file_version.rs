@@ -53,9 +53,9 @@ pub(crate) fn file_version_metadata(path: &Path) -> Option<FileVersionMetadata> 
     translations.dedup();
 
     let lookup = |key: &str| {
-        translations.iter().find_map(|(language, code_page)| {
-            version_string(&buffer, *language, *code_page, key)
-        })
+        translations
+            .iter()
+            .find_map(|(language, code_page)| version_string(&buffer, *language, *code_page, key))
     };
     let metadata = FileVersionMetadata {
         product_name: lookup("ProductName"),
@@ -82,8 +82,15 @@ fn version_translations(buffer: &[u8]) -> Vec<(u16, u16)> {
     let mut byte_length = 0_u32;
     // SAFETY: the buffer comes from `GetFileVersionInfoW`; the returned pointer
     // is only read for the byte length reported by the same call.
-    if !unsafe { VerQueryValueW(buffer.as_ptr().cast(), &query, &mut pointer, &mut byte_length) }
-        .as_bool()
+    if !unsafe {
+        VerQueryValueW(
+            buffer.as_ptr().cast(),
+            &query,
+            &mut pointer,
+            &mut byte_length,
+        )
+    }
+    .as_bool()
         || pointer.is_null()
         || byte_length < 4
     {
@@ -106,8 +113,15 @@ fn version_string(buffer: &[u8], language: u16, code_page: u16, key: &str) -> Op
     let mut character_length = 0_u32;
     // SAFETY: the buffer comes from `GetFileVersionInfoW`; the returned pointer
     // is only read for the character length reported by the same call.
-    if !unsafe { VerQueryValueW(buffer.as_ptr().cast(), &query, &mut pointer, &mut character_length) }
-        .as_bool()
+    if !unsafe {
+        VerQueryValueW(
+            buffer.as_ptr().cast(),
+            &query,
+            &mut pointer,
+            &mut character_length,
+        )
+    }
+    .as_bool()
         || pointer.is_null()
         || character_length == 0
     {
@@ -131,8 +145,15 @@ fn fixed_file_version(buffer: &[u8]) -> Option<String> {
     let mut byte_length = 0_u32;
     // SAFETY: the buffer comes from `GetFileVersionInfoW`; the query returns a
     // pointer to `VS_FIXEDFILEINFO` sized by `byte_length`.
-    if !unsafe { VerQueryValueW(buffer.as_ptr().cast(), &query, &mut pointer, &mut byte_length) }
-        .as_bool()
+    if !unsafe {
+        VerQueryValueW(
+            buffer.as_ptr().cast(),
+            &query,
+            &mut pointer,
+            &mut byte_length,
+        )
+    }
+    .as_bool()
         || pointer.is_null()
         || byte_length < (VS_FIXEDFILEINFO_DWORDS * 4) as u32
     {

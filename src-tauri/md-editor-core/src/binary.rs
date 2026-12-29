@@ -22,9 +22,9 @@ pub const MAX_ASSET_BYTES: u64 = 8 * 1024 * 1024;
 /// picked in the save dialog, so creating directories behind their back would
 /// only hide a mistake.
 pub fn save_binary(path: &str, base64: &str) -> MdEditorResult<()> {
-    let bytes = STANDARD.decode(base64).map_err(|_| {
-        MdEditorError::invalid_input("base64", "The payload is not valid base64.")
-    })?;
+    let bytes = STANDARD
+        .decode(base64)
+        .map_err(|_| MdEditorError::invalid_input("base64", "The payload is not valid base64."))?;
 
     if bytes.len() > MAX_BINARY_BYTES {
         return Err(MdEditorError::new(
@@ -46,9 +46,8 @@ pub fn save_binary(path: &str, base64: &str) -> MdEditorResult<()> {
         }
     }
 
-    fs::write(path, &bytes).map_err(|error| {
-        MdEditorError::io(format!("Failed to write {}: {error}", path.display()))
-    })
+    fs::write(path, &bytes)
+        .map_err(|error| MdEditorError::io(format!("Failed to write {}: {error}", path.display())))
 }
 
 /// Inline a local image as a `data:` URL.

@@ -214,10 +214,7 @@ impl SystemSettingsService {
         Ok(public)
     }
 
-    pub(crate) fn execute_change(
-        &self,
-        plan_id: String,
-    ) -> CoreResult<SystemSettingsChangeResult> {
+    pub(crate) fn execute_change(&self, plan_id: String) -> CoreResult<SystemSettingsChangeResult> {
         validate_plan_id(&plan_id)?;
         let operation = OperationGuard::start(CoordinatedOperationKind::SystemSettingsChange)?;
         let pending = take_change_plan(&plan_id)?;
@@ -538,8 +535,7 @@ fn capture_catalog(operation: &OperationGuard) -> CoreResult<CatalogSession> {
         .iter()
         .map(catalog_view::setting_id)
         .collect::<Vec<_>>();
-    let cancellation =
-        SystemSettingsCancellation::scan_with_flag(operation.cancellation_flag());
+    let cancellation = SystemSettingsCancellation::scan_with_flag(operation.cancellation_flag());
     let states = current_platform()
         .scan_system_settings(&setting_ids, &cancellation)
         .map_err(platform_failure)?;
@@ -585,7 +581,12 @@ fn catalog_native_items(
     }
     Ok(definitions
         .iter()
-        .map(|definition| native_item(definition, indexed_states.get(catalog_view::setting_id(definition))))
+        .map(|definition| {
+            native_item(
+                definition,
+                indexed_states.get(catalog_view::setting_id(definition)),
+            )
+        })
         .collect())
 }
 
@@ -629,13 +630,11 @@ fn native_item(
     definition: &SettingDefinition,
     state: Option<&PlatformSystemSettingState>,
 ) -> CatalogNativeItem {
-    let diagnostic = state
-        .and_then(|state| state.diagnostic)
-        .or_else(|| {
-            state
-                .is_none()
-                .then_some(PlatformSystemSettingDiagnosticCode::StateUnavailable)
-        });
+    let diagnostic = state.and_then(|state| state.diagnostic).or_else(|| {
+        state
+            .is_none()
+            .then_some(PlatformSystemSettingDiagnosticCode::StateUnavailable)
+    });
     let current_value = state
         .map(|state| state.value.clone())
         .unwrap_or(PlatformSystemSettingValue::Missing);
@@ -787,10 +786,7 @@ fn skipped(
     setting_id: String,
     reason: SystemSettingChangeSkipReason,
 ) -> SystemSettingChangeSkippedItem {
-    SystemSettingChangeSkippedItem {
-        setting_id,
-        reason,
-    }
+    SystemSettingChangeSkippedItem { setting_id, reason }
 }
 
 fn skip_reason_for_diagnostic(
@@ -1133,7 +1129,10 @@ mod tests {
         }
     }
 
-    fn selection(scan_id: &str, items: &[(&str, SystemSettingTargetState)]) -> SystemSettingsChangeSelection {
+    fn selection(
+        scan_id: &str,
+        items: &[(&str, SystemSettingTargetState)],
+    ) -> SystemSettingsChangeSelection {
         SystemSettingsChangeSelection {
             scan_id: scan_id.to_string(),
             items: items
@@ -1235,10 +1234,19 @@ mod tests {
 
         assert_eq!(plan.public.items.len(), 1);
         assert_eq!(plan.public.items[0].setting_id, "windows.b.recommended");
-        assert_eq!(plan.public.items[0].target, SystemSettingTargetState::Optimized);
+        assert_eq!(
+            plan.public.items[0].target,
+            SystemSettingTargetState::Optimized
+        );
         assert!(plan.public.requires_confirmation);
-        assert_eq!(plan.items[0].desired_value, PlatformSystemSettingValue::Integer(1));
-        assert_eq!(plan.items[0].expected_value, PlatformSystemSettingValue::Integer(0));
+        assert_eq!(
+            plan.items[0].desired_value,
+            PlatformSystemSettingValue::Integer(1)
+        );
+        assert_eq!(
+            plan.items[0].expected_value,
+            PlatformSystemSettingValue::Integer(0)
+        );
 
         let reasons = plan
             .public
@@ -1307,7 +1315,11 @@ mod tests {
     #[test]
     fn selection_validation_rejects_empty_and_duplicate_input() {
         assert!(validate_selection(&selection("scan", &[])).is_err());
-        assert!(validate_selection(&selection("", &[("a", SystemSettingTargetState::Optimized)])).is_err());
+        assert!(validate_selection(&selection(
+            "",
+            &[("a", SystemSettingTargetState::Optimized)]
+        ))
+        .is_err());
         assert!(validate_selection(&selection(
             "scan",
             &[
@@ -1316,8 +1328,11 @@ mod tests {
             ]
         ))
         .is_err());
-        assert!(validate_selection(&selection("scan", &[("a", SystemSettingTargetState::Optimized)]))
-            .is_ok());
+        assert!(validate_selection(&selection(
+            "scan",
+            &[("a", SystemSettingTargetState::Optimized)]
+        ))
+        .is_ok());
     }
 
     #[test]
@@ -1331,7 +1346,13 @@ mod tests {
                 false,
             )])
         };
-        assert_eq!(build().public.catalog_revision, build().public.catalog_revision);
-        assert_eq!(stable_id("system-settings-plan", &["a"]).len(), "system-settings-plan-".len() + 24);
+        assert_eq!(
+            build().public.catalog_revision,
+            build().public.catalog_revision
+        );
+        assert_eq!(
+            stable_id("system-settings-plan", &["a"]).len(),
+            "system-settings-plan-".len() + 24
+        );
     }
 }

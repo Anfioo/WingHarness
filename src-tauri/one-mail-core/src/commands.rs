@@ -305,7 +305,12 @@ pub async fn one_mail_compose_send(
             // A failed send still leaves a row behind, marked `failed`. The
             // command layer emits here because `compose::send` returns early
             // with the error and cannot announce the row it just changed.
-            state.emit(EVENT_OUTBOX_CHANGED, OutboxChangedPayload { outbox_id: draft_id });
+            state.emit(
+                EVENT_OUTBOX_CHANGED,
+                OutboxChangedPayload {
+                    outbox_id: draft_id,
+                },
+            );
             Err(error)
         }
     }

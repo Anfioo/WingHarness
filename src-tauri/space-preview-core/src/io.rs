@@ -51,11 +51,7 @@ pub fn inspect(path: &Path, state: &PreviewState) -> SpacePreviewResult<PreviewF
 }
 
 /// The first `limit` bytes of an admitted file.
-pub fn read_prefix(
-    path: &Path,
-    limit: usize,
-    state: &PreviewState,
-) -> SpacePreviewResult<Vec<u8>> {
+pub fn read_prefix(path: &Path, limit: usize, state: &PreviewState) -> SpacePreviewResult<Vec<u8>> {
     let canonical = state.check(path)?;
     read_at(&canonical, 0, limit)
 }
@@ -79,10 +75,7 @@ pub fn read_range(
 /// Map a filesystem error onto the structured preview error.
 pub(crate) fn file_error(path: &Path, error: std::io::Error) -> SpacePreviewError {
     if error.kind() == std::io::ErrorKind::NotFound {
-        SpacePreviewError::not_found(format!(
-            "The file does not exist: {}",
-            path.display()
-        ))
+        SpacePreviewError::not_found(format!("The file does not exist: {}", path.display()))
     } else {
         SpacePreviewError::internal(format!(
             "The file could not be read: {} ({error})",

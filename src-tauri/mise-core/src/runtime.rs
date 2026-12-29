@@ -57,7 +57,9 @@ pub async fn probe_runtime() -> MiseResult<MiseRuntimeInfo> {
 
     let source = classify_source(
         &executable,
-        non_empty_env("MISE_EXECUTABLE").map(PathBuf::from).as_deref(),
+        non_empty_env("MISE_EXECUTABLE")
+            .map(PathBuf::from)
+            .as_deref(),
         &path_entries,
     );
     let shims = shim_status_for(&executable, cfg!(windows), &path_entries);
@@ -154,9 +156,7 @@ pub(crate) fn shim_status_for(
         };
     };
 
-    let present = path_entries
-        .iter()
-        .any(|entry| same_path(entry, directory));
+    let present = path_entries.iter().any(|entry| same_path(entry, directory));
     let detail = if present {
         "The mise shim directory is on PATH.".to_string()
     } else {

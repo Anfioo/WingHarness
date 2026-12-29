@@ -45,7 +45,8 @@ rules:
 pub fn list() -> Result<Vec<RuleFileInfo>, String> {
     let dir = store::prism_dir()?;
     let mut files = Vec::new();
-    let entries = std::fs::read_dir(&dir).map_err(|e| format!("Failed to read Prism directory: {e}"))?;
+    let entries =
+        std::fs::read_dir(&dir).map_err(|e| format!("Failed to read Prism directory: {e}"))?;
 
     for entry in entries.flatten() {
         if !entry.path().is_file() {
@@ -157,8 +158,8 @@ pub fn read_groups() -> Result<RuleGroups, String> {
 
 pub fn save_groups(groups: &RuleGroups) -> Result<(), String> {
     let path = store::prism_dir()?.join("groups.json");
-    let text =
-        serde_json::to_string_pretty(groups).map_err(|e| format!("Failed to serialize groups: {e}"))?;
+    let text = serde_json::to_string_pretty(groups)
+        .map_err(|e| format!("Failed to serialize groups: {e}"))?;
     store::atomic_write(&path, &text)
 }
 

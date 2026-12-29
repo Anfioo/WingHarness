@@ -59,7 +59,11 @@ pub trait Platform: Send + Sync {
     }
 
     /// Compares a known scan identity without requiring multiple links to remain.
-    fn matches_file_identity(&self, metadata: &fs::Metadata, identity: PhysicalFileIdentity) -> bool {
+    fn matches_file_identity(
+        &self,
+        metadata: &fs::Metadata,
+        identity: PhysicalFileIdentity,
+    ) -> bool {
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
@@ -212,8 +216,12 @@ pub trait Platform: Send + Sync {
         Ok(canonical)
     }
 
-    fn should_skip(&self, path: &Path, scan_root: &Path, purpose: ScanPurpose)
-        -> Option<SkipReason>;
+    fn should_skip(
+        &self,
+        path: &Path,
+        scan_root: &Path,
+        purpose: ScanPurpose,
+    ) -> Option<SkipReason>;
 
     fn validate_cleanup_root(&self, path: &Path) -> PlatformResult<()>;
 

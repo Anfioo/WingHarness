@@ -173,9 +173,9 @@ fn source_files(data_dir: &Path) -> Vec<PathBuf> {
 mod tests {
     use super::{migrate_to_vault, scan, source_files};
     use crate::error::DbErrorCode;
+    use crate::paths;
     use crate::secrets::{read, write};
     use crate::source::{self, DataSource, DbDriver};
-    use crate::paths;
     use std::collections::HashMap;
     use zeroize::Zeroizing;
 
@@ -187,11 +187,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).expect("vault directory");
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            vault_core::engine::test_support::with_engine(
-                directory.clone(),
-                "test-password",
-                run,
-            )
+            vault_core::engine::test_support::with_engine(directory.clone(), "test-password", run)
         }));
         let _ = std::fs::remove_dir_all(&directory);
         match outcome {
@@ -257,8 +253,7 @@ mod tests {
             );
             // The plaintext file is gone and the URL carries no password.
             assert!(!paths::secrets(&data_dir).exists());
-            let text =
-                std::fs::read_to_string(paths::global_sources(&data_dir)).unwrap();
+            let text = std::fs::read_to_string(paths::global_sources(&data_dir)).unwrap();
             assert!(!text.contains("url-secret"), "{text}");
             assert!(text.contains("postgres://ann@db.local/app"), "{text}");
             assert_eq!(read(&paths::secrets(&data_dir)).unwrap().len(), 0);
@@ -284,6 +279,9 @@ mod tests {
         assert_eq!(error.code, DbErrorCode::VaultLocked);
         assert!(paths::secrets(&data_dir).exists());
         let text = std::fs::read_to_string(paths::global_sources(&data_dir)).unwrap();
-        assert!(text.contains("url-secret"), "the URL must be left untouched");
+        assert!(
+            text.contains("url-secret"),
+            "the URL must be left untouched"
+        );
     }
 }

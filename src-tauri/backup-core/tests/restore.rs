@@ -59,7 +59,11 @@ impl TestItem {
         }
     }
 
-    fn directory(id: &'static str, path: &'static str, files: Vec<(&'static str, Vec<u8>)>) -> Self {
+    fn directory(
+        id: &'static str,
+        path: &'static str,
+        files: Vec<(&'static str, Vec<u8>)>,
+    ) -> Self {
         Self {
             id,
             scope: BackupScope::DataDir,
@@ -100,7 +104,10 @@ struct Pack {
 fn build_pack(options: PackOptions, items: Vec<TestItem>) -> Pack {
     let directory = tempfile::tempdir().unwrap();
     let pack = build_archive(directory.path(), options, &items).expect("write archive");
-    Pack { _dir: directory, path: pack }
+    Pack {
+        _dir: directory,
+        path: pack,
+    }
 }
 
 fn build_archive(
@@ -605,7 +612,10 @@ async fn preflight_reports_conflicts_and_space() {
     #[cfg(not(windows))]
     {
         assert_eq!(report.free_bytes, 0);
-        assert!(report.warnings.iter().any(|warning| warning.code == "space-unknown"));
+        assert!(report
+            .warnings
+            .iter()
+            .any(|warning| warning.code == "space-unknown"));
     }
 }
 
@@ -802,7 +812,10 @@ async fn generated_scoop_inventory_becomes_external_commands() {
             "scoop hold 7zip".to_string(),
         ]
     );
-    assert!(!sandbox.backup.join("restored-scoop-inventory.json").exists());
+    assert!(!sandbox
+        .backup
+        .join("restored-scoop-inventory.json")
+        .exists());
 }
 
 #[tokio::test]
@@ -835,7 +848,10 @@ async fn rewrite_notes_reach_the_restore_report() {
     .await
     .expect("apply clash settings");
 
-    assert_eq!(read(&sandbox.data.join("clash/clash.json")), br#"{"controller":9090}"#);
+    assert_eq!(
+        read(&sandbox.data.join("clash/clash.json")),
+        br#"{"controller":9090}"#
+    );
     assert!(
         report
             .notes

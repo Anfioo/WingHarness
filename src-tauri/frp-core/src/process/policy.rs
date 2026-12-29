@@ -61,7 +61,9 @@ mod tests {
         assert!(is_permanent_failure_message("authorization failed"));
         assert!(is_permanent_failure_message("invalid token"));
         assert!(!is_permanent_failure_message("connection refused"));
-        assert!(!is_permanent_failure_message("read tcp 127.0.0.1:7000: i/o timeout"));
+        assert!(!is_permanent_failure_message(
+            "read tcp 127.0.0.1:7000: i/o timeout"
+        ));
     }
 
     #[test]

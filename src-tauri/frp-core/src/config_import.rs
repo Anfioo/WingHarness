@@ -140,17 +140,14 @@ pub fn parse(content: &str) -> FrpResult<ParsedConfig> {
         ));
     }
 
-    let server_port = raw.server_port.ok_or_else(|| {
-        FrpError::invalid_input("serverPort", "The server port is required.")
-    })?;
+    let server_port = raw
+        .server_port
+        .ok_or_else(|| FrpError::invalid_input("serverPort", "The server port is required."))?;
     let server_port = u16::try_from(server_port)
         .ok()
         .filter(|port| *port != 0)
         .ok_or_else(|| {
-            FrpError::invalid_input(
-                "serverPort",
-                "The server port must be between 1 and 65535.",
-            )
+            FrpError::invalid_input("serverPort", "The server port must be between 1 and 65535.")
         })?;
 
     let mut warnings = Vec::new();
@@ -162,7 +159,11 @@ pub fn parse(content: &str) -> FrpResult<ParsedConfig> {
 
     match raw.auth.as_ref() {
         Some(auth) => {
-            if let Some(method) = auth.method.as_deref().map(str::trim).filter(|value| !value.is_empty())
+            if let Some(method) = auth
+                .method
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
             {
                 if !method.eq_ignore_ascii_case("token") {
                     warnings.push(format!(
@@ -313,9 +314,10 @@ pub fn import(
         };
         match tunnels::create(workspace, &input) {
             Ok(_) => tunnel_count += 1,
-            Err(error) => {
-                warnings.push(format!("Skipped proxy '{}': {}", tunnel.name, error.message))
-            }
+            Err(error) => warnings.push(format!(
+                "Skipped proxy '{}': {}",
+                tunnel.name, error.message
+            )),
         }
     }
 
@@ -365,10 +367,8 @@ fn parse_proxy(name: &str, item: &RawProxy) -> Result<ParsedTunnel, String> {
 
     match tunnel_type {
         TunnelType::Tcp | TunnelType::Udp => {
-            let remote_port =
-                parse_port(item.remote_port).ok_or_else(|| {
-                    format!("remotePort is required for {type_name} tunnels")
-                })?;
+            let remote_port = parse_port(item.remote_port)
+                .ok_or_else(|| format!("remotePort is required for {type_name} tunnels"))?;
             let local_port =
                 parse_port(item.local_port).ok_or_else(|| "localPort is required".to_string())?;
             Ok(ParsedTunnel {
@@ -433,8 +433,8 @@ fn parse_proxy(name: &str, item: &RawProxy) -> Result<ParsedTunnel, String> {
                     .ok_or_else(|| "bindPort is required for the visitor role".to_string())?;
                 (local_ip(item.bind_addr.as_deref()), bind_port)
             } else {
-                let local_port =
-                    parse_port(item.local_port).ok_or_else(|| "localPort is required".to_string())?;
+                let local_port = parse_port(item.local_port)
+                    .ok_or_else(|| "localPort is required".to_string())?;
                 (local_ip(item.local_ip.as_deref()), local_port)
             };
 
@@ -517,13 +517,16 @@ fn read_file(path_text: &str) -> FrpResult<String> {
         ));
     }
 
-    String::from_utf8(bytes).map_err(|_| {
-        FrpError::invalid_input("path", "The configuration file must be UTF-8 text.")
-    })
+    String::from_utf8(bytes)
+        .map_err(|_| FrpError::invalid_input("path", "The configuration file must be UTF-8 text."))
 }
 
 fn unique_profile_name(workspace: &Workspace, base: &str) -> String {
-    if !workspace.profiles.iter().any(|profile| profile.name == base) {
+    if !workspace
+        .profiles
+        .iter()
+        .any(|profile| profile.name == base)
+    {
         return base.to_string();
     }
     let mut index = 2u32;
@@ -583,11 +586,7 @@ mod tests {
     fn with_vault<R>(label: &str, run: impl FnOnce() -> R) -> R {
         let directory = crate::store::test_support::scratch(label);
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            vault_core::engine::test_support::with_engine(
-                directory.clone(),
-                "test-password",
-                run,
-            )
+            vault_core::engine::test_support::with_engine(directory.clone(), "test-password", run)
         }));
         let _ = std::fs::remove_dir_all(&directory);
         match outcome {
@@ -775,7 +774,10 @@ localPort = 22
             "{:?}",
             parsed.warnings
         );
-        assert!(parsed.warnings.iter().any(|warning| warning.contains("ssh")));
+        assert!(parsed
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("ssh")));
     }
 
     #[test]
@@ -910,9 +912,12 @@ remotePort = 6000
             let mut workspace = workspace_with_runtime();
             let first = import_text(&mut workspace, TCP_AND_HTTP, None).expect("first");
             let second = import_text(&mut workspace, TCP_AND_HTTP, None).expect("second");
-            let third =
-                import_text(&mut workspace, TCP_AND_HTTP, Some("Imported frps.example.com"))
-                    .expect("third");
+            let third = import_text(
+                &mut workspace,
+                TCP_AND_HTTP,
+                Some("Imported frps.example.com"),
+            )
+            .expect("third");
 
             assert_eq!(first.profile.name, "Imported frps.example.com");
             assert_eq!(second.profile.name, "Imported frps.example.com (2)");
@@ -964,7 +969,10 @@ localPort = 22
         let directory = crate::store::test_support::scratch("frp-import-file");
 
         let missing = load(&ConfigImportSource::File {
-            path: directory.join("missing.toml").to_string_lossy().into_owned(),
+            path: directory
+                .join("missing.toml")
+                .to_string_lossy()
+                .into_owned(),
         })
         .expect_err("missing file");
         assert_eq!(field(&missing).as_deref(), Some("path"));

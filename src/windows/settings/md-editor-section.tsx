@@ -13,6 +13,7 @@ import {
   type ViewSettings,
 } from "@/commands";
 import { FontFamilySelect } from "@/components/font-family-select";
+import { MdAssociationSection } from "@/components/md-editor/association-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -607,6 +608,8 @@ export function MdEditorSection() {
           />
         </div>
       </section>
+
+      <MdAssociationSection />
     </div>
   );
 }

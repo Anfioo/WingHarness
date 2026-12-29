@@ -224,10 +224,7 @@ fn forget_pending() {
     }
 }
 
-fn emit_preview_files(
-    window: &tauri::WebviewWindow,
-    pending: &PendingEmit,
-) -> tauri::Result<()> {
+fn emit_preview_files(window: &tauri::WebviewWindow, pending: &PendingEmit) -> tauri::Result<()> {
     window.emit(
         PREVIEW_FILES_EVENT,
         serde_json::json!({

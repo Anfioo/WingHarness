@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use agent_sync_core::assets::{
-    install, meta, publish, repo, tree, AssetKind, Bump, InstalledSelection, PublishRequest,
+    AssetKind, Bump, InstalledSelection, PublishRequest, install, meta, publish, repo, tree,
 };
 
 fn init_store() -> (tempfile::TempDir, PathBuf) {
@@ -85,8 +85,8 @@ fn assets_a1_scanned_draft_publishes_at_0_0_1_with_byte_fidelity() {
 
     assert!(meta::list(&root).unwrap().is_empty());
 
-    let outcome = publish::publish(&root, &state_root(&dir), &request(AssetKind::Skill, "demo"))
-        .unwrap();
+    let outcome =
+        publish::publish(&root, &state_root(&dir), &request(AssetKind::Skill, "demo")).unwrap();
     assert_eq!(outcome.version, "0.0.1");
     assert!(outcome.asset_commit.is_some());
 
@@ -105,7 +105,10 @@ fn assets_a1_scanned_draft_publishes_at_0_0_1_with_byte_fidelity() {
     assert_eq!(head_bytes(&root, "skills/demo/SKILL.md"), entry);
 
     let head_paths = git_ok(&root, &["show", "--name-only", "--format=", "HEAD"]);
-    assert_eq!(head_paths.trim(), "skills/demo/SKILL.md\nskills/demo/reference/blob.bin");
+    assert_eq!(
+        head_paths.trim(),
+        "skills/demo/SKILL.md\nskills/demo/reference/blob.bin"
+    );
     let meta_paths = git_ok(&root, &["show", "--name-only", "--format=", "HEAD~1"]);
     assert_eq!(meta_paths.trim(), "meta/skill/demo.json");
 }
@@ -117,13 +120,13 @@ fn assets_a1_second_publish_bumps_and_keeps_the_two_segments() {
     let (dir, root) = init_store();
     write_bytes(&root, "skills/demo/SKILL.md", b"first");
 
-    let first = publish::publish(&root, &state_root(&dir), &request(AssetKind::Skill, "demo"))
-        .unwrap();
+    let first =
+        publish::publish(&root, &state_root(&dir), &request(AssetKind::Skill, "demo")).unwrap();
     assert_eq!(first.version, "0.0.1");
 
     write_bytes(&root, "skills/demo/SKILL.md", b"second");
-    let second = publish::publish(&root, &state_root(&dir), &request(AssetKind::Skill, "demo"))
-        .unwrap();
+    let second =
+        publish::publish(&root, &state_root(&dir), &request(AssetKind::Skill, "demo")).unwrap();
     assert_eq!(second.version, "0.0.2");
 
     let stored = meta::read(&root, AssetKind::Skill, "demo")

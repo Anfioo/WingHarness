@@ -140,8 +140,15 @@ pub(crate) fn group_foreign_keys(rows: Vec<Vec<Option<String>>>) -> Vec<ForeignK
     for row in rows {
         let mut cells = row.into_iter();
         let mut next = || cells.next().flatten();
-        let (Some(schema), Some(table), Some(constraint), Some(column), ref_schema, Some(ref_table), ref_column) =
-            (next(), next(), next(), next(), next(), next(), next())
+        let (
+            Some(schema),
+            Some(table),
+            Some(constraint),
+            Some(column),
+            ref_schema,
+            Some(ref_table),
+            ref_column,
+        ) = (next(), next(), next(), next(), next(), next(), next())
         else {
             continue;
         };
@@ -180,10 +187,34 @@ mod tests {
     #[test]
     fn groups_composite_foreign_keys_by_constraint() {
         let keys = group_foreign_keys(vec![
-            row([Some("main"), Some("child"), Some("1"), Some("a"), Some("main"), Some("parent"), Some("x")]),
-            row([Some("main"), Some("child"), Some("1"), Some("b"), Some("main"), Some("parent"), Some("y")]),
+            row([
+                Some("main"),
+                Some("child"),
+                Some("1"),
+                Some("a"),
+                Some("main"),
+                Some("parent"),
+                Some("x"),
+            ]),
+            row([
+                Some("main"),
+                Some("child"),
+                Some("1"),
+                Some("b"),
+                Some("main"),
+                Some("parent"),
+                Some("y"),
+            ]),
             // SQLite's implicit reference to the primary key: no target column.
-            row([Some("main"), Some("other"), Some("2"), Some("ref"), Some("main"), Some("parent"), None]),
+            row([
+                Some("main"),
+                Some("other"),
+                Some("2"),
+                Some("ref"),
+                Some("main"),
+                Some("parent"),
+                None,
+            ]),
         ]);
         assert_eq!(keys.len(), 2);
         assert_eq!(keys[0].columns, ["a", "b"]);
@@ -205,7 +236,10 @@ mod tests {
     #[test]
     fn maps_catalog_kinds() {
         assert_eq!(DbTableKind::from_catalog(Some("view")), DbTableKind::View);
-        assert_eq!(DbTableKind::from_catalog(Some("materialized view")), DbTableKind::MaterializedView);
+        assert_eq!(
+            DbTableKind::from_catalog(Some("materialized view")),
+            DbTableKind::MaterializedView
+        );
         assert_eq!(DbTableKind::from_catalog(Some("table")), DbTableKind::Table);
         assert_eq!(DbTableKind::from_catalog(None), DbTableKind::Table);
     }

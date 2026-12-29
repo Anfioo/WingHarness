@@ -36,7 +36,10 @@ impl TaskStatus {
     }
 
     pub fn is_active(self) -> bool {
-        matches!(self, Self::Queued | Self::Connecting | Self::Downloading | Self::Moving)
+        matches!(
+            self,
+            Self::Queued | Self::Connecting | Self::Downloading | Self::Moving
+        )
     }
 
     pub(crate) fn as_str(self) -> &'static str {
@@ -333,23 +336,38 @@ mod tests {
 
     #[test]
     fn sanitizes_windows_paths_and_invalid_characters() {
-        assert_eq!(sanitize_filename("C:\\tmp\\a<b>.zip").as_deref(), Some("ab.zip"));
+        assert_eq!(
+            sanitize_filename("C:\\tmp\\a<b>.zip").as_deref(),
+            Some("ab.zip")
+        );
         assert_eq!(sanitize_filename("...."), None);
-        assert_eq!(sanitize_filename("  report.pdf.  ").as_deref(), Some("report.pdf"));
+        assert_eq!(
+            sanitize_filename("  report.pdf.  ").as_deref(),
+            Some("report.pdf")
+        );
     }
 
     #[test]
     fn extracts_file_name_from_url() {
-        assert_eq!(filename_from_url("https://example.test/a/file.zip?x=1"), "file.zip");
+        assert_eq!(
+            filename_from_url("https://example.test/a/file.zip?x=1"),
+            "file.zip"
+        );
         assert_eq!(filename_from_url("https://example.test/"), "example.test");
         assert_eq!(filename_from_url("https://example.test"), "example.test");
     }
 
     #[test]
     fn clamps_progress_interval() {
-        let settings = Settings { progress_flush_ms: 1, ..Default::default() };
+        let settings = Settings {
+            progress_flush_ms: 1,
+            ..Default::default()
+        };
         assert_eq!(settings.progress_flush_interval().as_millis(), 100);
-        let settings = Settings { progress_flush_ms: 5_001, ..Default::default() };
+        let settings = Settings {
+            progress_flush_ms: 5_001,
+            ..Default::default()
+        };
         assert_eq!(settings.progress_flush_interval().as_millis(), 5_000);
     }
 

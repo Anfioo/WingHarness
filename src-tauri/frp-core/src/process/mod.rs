@@ -103,10 +103,8 @@ impl ProcessRegistry {
 
     pub fn snapshots(&self) -> Vec<ConnectionSnapshot> {
         let guard = lock_guard(&self.processes);
-        let mut snapshots: Vec<ConnectionSnapshot> = guard
-            .values()
-            .map(ManagedProcess::to_snapshot)
-            .collect();
+        let mut snapshots: Vec<ConnectionSnapshot> =
+            guard.values().map(ManagedProcess::to_snapshot).collect();
         snapshots.sort_by(|left, right| left.profile_id.cmp(&right.profile_id));
         snapshots
     }
@@ -299,9 +297,9 @@ impl ProcessRegistry {
 
     pub fn is_runtime_in_use(&self, runtime_id: &str) -> bool {
         let guard = lock_guard(&self.processes);
-        guard.values().any(|process| {
-            process.launch.runtime_id == runtime_id && is_active(process.state)
-        })
+        guard
+            .values()
+            .any(|process| process.launch.runtime_id == runtime_id && is_active(process.state))
     }
 
     /// Idempotent: called from `RunEvent::Exit` after the window is gone.
