@@ -175,6 +175,16 @@
       "pdfMargin": "PDF 邊界 (mm)"
     }
   },
+  "association": {
+    "title": "檔案關聯",
+    "hint": "將 WingHarness 註冊為 Markdown 檔案的開啟方式。連按兩下 .md 檔案，選擇 WingHarness 並點選「一律」，即可在獨立視窗中開啟。",
+    "associate": "設為預設開啟方式",
+    "openDefaultApps": "開啟預設應用程式設定",
+    "enabledToast": "已將 WingHarness 註冊為 .md 檔案的開啟方式。",
+    "disabledToast": "已移除 .md 檔案註冊。",
+    "associatedToast": "已將 Markdown 檔案關聯到 WingHarness。",
+    "failed": "無法更新檔案關聯。"
+  },
   "error": {
     "notFound": "找不到檔案：{{path}}",
     "notUtf8": "此檔案既不是有效的 UTF-8，也不是有效的 GB18030。",

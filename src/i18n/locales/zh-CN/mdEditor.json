@@ -175,6 +175,16 @@
       "pdfMargin": "PDF 页边距（毫米）"
     }
   },
+  "association": {
+    "title": "文件关联",
+    "hint": "将 WingHarness 注册为 Markdown 文件的打开方式。双击 .md 文件，选择 WingHarness 并点击「始终」，即可在独立窗口中打开。",
+    "associate": "设为默认打开方式",
+    "openDefaultApps": "打开默认应用设置",
+    "enabledToast": "已将 WingHarness 注册为 .md 文件的打开方式。",
+    "disabledToast": "已移除 .md 文件注册。",
+    "associatedToast": "已将 Markdown 文件关联到 WingHarness。",
+    "failed": "无法更新文件关联。"
+  },
   "error": {
     "notFound": "文件不存在：{{path}}",
     "notUtf8": "无法按 UTF-8 或 GB18030 解码该文件。",

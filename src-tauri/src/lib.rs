@@ -128,6 +128,13 @@ pub fn run() {
             // notification: the plugin only reports clicks for notifications
             // shown while a listener exists.
             notifications::init(app.handle());
+            // A cold start from a registered Markdown file opens that document
+            // in its own window and leaves `main` in the tray.
+            let startup_args: Vec<String> = std::env::args().skip(1).collect();
+            let startup_md_paths = commands::file_association::md_paths_from_args(&startup_args);
+            if !startup_md_paths.is_empty() {
+                plugins::system_tray::mark_main_window_start_hidden();
+            }
             // Hand the std-only modules the real config directory, so they do
             // not have to guess at `%APPDATA%`. MCP Hub hangs its own files off
             // `config::dir()/.mcphub` on demand — no separate init.
@@ -267,10 +274,7 @@ pub fn run() {
                 app.manage(archive_core::ArchiveState::new(app.handle().clone()));
                 // A cold start through a shell verb carries the paths in argv.
                 // The plugin's own args[0] is the executable, so it is dropped.
-                archive_core::launch::accept_args(
-                    app.handle().clone(),
-                    std::env::args().skip(1).collect(),
-                );
+                archive_core::launch::accept_args(app.handle().clone(), startup_args.clone());
                 // `integrationEnabled` is the desired state: rewrite the keys on
                 // every start so an upgrade or reinstall cannot silently lose
                 // them. Best effort — a locked-down registry must not stop the
@@ -290,6 +294,8 @@ pub fn run() {
                         eprintln!("archive_integration_restore_failed error={error}");
                     }
                 }
+                // The Markdown file registration follows the same rule.
+                commands::file_association::restore_md_association_at_startup();
                 // The keyboard statistics page keeps `stats.json` and
                 // `settings.json` under `<data dir>/keyboard-view`.
                 let _ = keyboard_view_core::paths::CONFIG_DIR
@@ -399,6 +405,9 @@ pub fn run() {
             // directory and state. The call only schedules the run: it returns
             // immediately and waits out its initial delay on the async runtime.
             autostart::startup::spawn(app.handle().clone());
+            // A document launched from a registered `.md` file gets its own
+            // window; every module it may read is initialised by now.
+            commands::file_association::open_md_paths(app.handle(), &startup_md_paths);
             Ok(())
         })
         .manage(commands::backup::BackupState::default())
@@ -424,15 +433,22 @@ pub fn run() {
             if crate::autostart::args_request_autostart(&args) {
                 return;
             }
-            // A destroyed window is rebuilt here too: a second launch must
-            // bring the app up even when the tray no longer has a window to
-            // show.
-            if let Err(error) = crate::show_or_create_main_window(app) {
-                eprintln!("main_window_show_failed error={error}");
-            }
             // The shell hands every selected file its own invocation; the
             // plugin forwards argv with the executable at index 0.
-            archive_core::launch::accept_args(app.clone(), args.into_iter().skip(1).collect());
+            let forwarded: Vec<String> = args.into_iter().skip(1).collect();
+            let md_paths = commands::file_association::md_paths_from_args(&forwarded);
+            // Opening a Markdown document should only raise its own window, not
+            // pull the main window in front of it.
+            if md_paths.is_empty() {
+                // A destroyed window is rebuilt here too: a second launch must
+                // bring the app up even when the tray no longer has a window to
+                // show.
+                if let Err(error) = crate::show_or_create_main_window(app) {
+                    eprintln!("main_window_show_failed error={error}");
+                }
+            }
+            archive_core::launch::accept_args(app.clone(), forwarded);
+            commands::file_association::open_md_paths(app, &md_paths);
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())

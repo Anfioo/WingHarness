@@ -175,6 +175,16 @@
       "pdfMargin": "هامش PDF (مم)"
     }
   },
+  "association": {
+    "title": "ارتباط الملفات",
+    "hint": "يسجّل WingHarness لملفات Markdown. انقر نقرًا مزدوجًا على ملف ‎.md، واختر WingHarness ثم اختر «دائمًا» لفتحه في نافذة خاصة به.",
+    "associate": "تعيين كتطبيق افتراضي",
+    "openDefaultApps": "فتح التطبيقات الافتراضية",
+    "enabledToast": "تم تسجيل WingHarness لملفات ‎.md.",
+    "disabledToast": "تمت إزالة تسجيل ‎.md.",
+    "associatedToast": "أصبحت ملفات Markdown مرتبطة بـ WingHarness.",
+    "failed": "تعذر تحديث ارتباط الملفات."
+  },
   "error": {
     "notFound": "الملف غير موجود: {{path}}",
     "notUtf8": "الملف ليس UTF-8 صالحًا ولا GB18030 صالحًا.",

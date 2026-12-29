@@ -267,8 +267,13 @@ function PromptDialog(props: { prompt: MdPromptRequest; onAnswer(choice: MdPromp
   );
 }
 
-/** The Markdown editor page: tabs, the CodeMirror host and the reading pane. */
-export default function MdEditorPage() {
+/**
+ * The Markdown editor surface: tabs, the CodeMirror host and the reading pane.
+ * Mounted by the `/md-editor` page in the app shell and by the standalone
+ * `/md-file-window` window for a registered `.md` file; a standalone window
+ * skips the shared session restore and never writes `session.json`.
+ */
+export function MdEditorView({ standalonePath }: { standalonePath?: string | null }) {
   const tabs = useMdEditorStore((state) => state.tabs);
   const activeId = useMdEditorStore((state) => state.activeId);
   const settings = useMdEditorStore((state) => state.settings);
@@ -462,7 +467,13 @@ export default function MdEditorPage() {
   // new set, so a change reaches an already-open editor without a restart.
   useEffect(() => {
     const store = useMdEditorStore.getState();
-    void store.bootstrap().then(() => store.loadSettings());
+    if (standalonePath) {
+      // The document window opens only the file it was started for; the main
+      // page's restored session stays untouched.
+      void store.loadSettings().then(() => store.openFile(standalonePath));
+    } else {
+      void store.bootstrap().then(() => store.loadSettings());
+    }
 
     let disposed = false;
     let unlisten: (() => void) | undefined;
@@ -478,7 +489,7 @@ export default function MdEditorPage() {
       unlisten?.();
       void useMdEditorStore.getState().flushSession();
     };
-  }, []);
+  }, [standalonePath]);
 
   // Closing the window asks about every dirty tab first; cancelling any of them
   // keeps the window open with all buffers intact.
@@ -564,102 +575,109 @@ export default function MdEditorPage() {
   };
 
   return (
-    <AppShell>
-      <div className="@container flex h-full min-h-0 w-full min-w-0 flex-1 flex-col">
-        <TabBar
-          tabs={tabs}
-          activeId={activeId}
-          recent={recent}
-          onSelect={(id) => useMdEditorStore.getState().setActive(id)}
-          onClose={(id) => closeTab(id)}
-          onNew={() => useMdEditorStore.getState().newUntitled()}
-          onOpen={() => void useMdEditorStore.getState().openPicker()}
-          onOpenRecent={(path) => void openFile(path)}
-        >
-          <ViewSwitcher
-            mode={mode}
-            disabled={!activeTab}
-            onChange={(next) => {
-              if (activeTab) setViewMode(activeTab.id, next);
-            }}
-          />
-        </TabBar>
+    <div className="@container flex h-full min-h-0 w-full min-w-0 flex-1 flex-col">
+      <TabBar
+        tabs={tabs}
+        activeId={activeId}
+        recent={recent}
+        onSelect={(id) => useMdEditorStore.getState().setActive(id)}
+        onClose={(id) => closeTab(id)}
+        onNew={() => useMdEditorStore.getState().newUntitled()}
+        onOpen={() => void useMdEditorStore.getState().openPicker()}
+        onOpenRecent={(path) => void openFile(path)}
+      >
+        <ViewSwitcher
+          mode={mode}
+          disabled={!activeTab}
+          onChange={(next) => {
+            if (activeTab) setViewMode(activeTab.id, next);
+          }}
+        />
+      </TabBar>
 
-        <div className="flex shrink-0 items-stretch">
-          <div className="min-w-0 flex-1">
-            <Toolbar />
-          </div>
-          <div className="bg-background flex items-center border-b px-2">
-            <ExportMenu />
-          </div>
+      <div className="flex shrink-0 items-stretch">
+        <div className="min-w-0 flex-1">
+          <Toolbar />
         </div>
+        <div className="bg-background flex items-center border-b px-2">
+          <ExportMenu />
+        </div>
+      </div>
 
-        <div className="flex min-h-0 flex-1">
-          {activeTab && settings.view.outlineVisible && (
-            // The outline yields to the panes: clamped to the page's width, and
-            // dropped entirely once the page is too narrow to share.
-            <aside
-              className="min-w-0 shrink-0 overflow-hidden border-r @max-[720px]:hidden"
-              style={{ width: `min(${settings.view.outlineWidth}px, 40%)` }}
+      <div className="flex min-h-0 flex-1">
+        {activeTab && settings.view.outlineVisible && (
+          // The outline yields to the panes: clamped to the page's width, and
+          // dropped entirely once the page is too narrow to share.
+          <aside
+            className="min-w-0 shrink-0 overflow-hidden border-r @max-[720px]:hidden"
+            style={{ width: `min(${settings.view.outlineWidth}px, 40%)` }}
+          >
+            <OutlinePanel headings={headings} activeId={activeHeadingId} onJump={handleJump} />
+          </aside>
+        )}
+        {activeTab ? (
+          <div className="min-h-0 min-w-0 flex-1">
+            <Group
+              id="md-editor-split"
+              className="h-full"
+              groupRef={groupRef}
+              defaultLayout={initialLayoutRef.current}
+              onLayoutChanged={handleLayoutChanged}
             >
-              <OutlinePanel headings={headings} activeId={activeHeadingId} onJump={handleJump} />
-            </aside>
-          )}
-          {activeTab ? (
-            <div className="min-h-0 min-w-0 flex-1">
-              <Group
-                id="md-editor-split"
-                className="h-full"
-                groupRef={groupRef}
-                defaultLayout={initialLayoutRef.current}
-                onLayoutChanged={handleLayoutChanged}
-              >
-                <Panel id="editor" minSize="0" className="h-full min-w-0 overflow-hidden">
+              <Panel id="editor" minSize="0" className="h-full min-w-0 overflow-hidden">
+                <div
+                  className={cn("h-full min-h-0", mode === "read" && "hidden")}
+                  style={editorStyle}
+                >
+                  <EditorContextMenu>
+                    <CmHost
+                      docKey={activeTab.id}
+                      doc={activeTab.content}
+                      readOnly={mode === "read"}
+                      onChange={(value) => setContent(activeTab.id, value)}
+                      onCursor={(cursor) => setCursor(activeTab.id, cursor)}
+                      onScroll={handleEditorScroll}
+                      behavior={settings.behavior}
+                      onCommand={handleCommand}
+                    />
+                  </EditorContextMenu>
+                </div>
+              </Panel>
+              <Separator disabled={mode !== "split"} className="bg-border w-px" />
+              <Panel id="preview" minSize="0" className="h-full min-w-0 overflow-hidden">
+                <div className={cn("h-full min-h-0", mode === "source" && "hidden")}>
                   <div
-                    className={cn("h-full min-h-0", mode === "read" && "hidden")}
-                    style={editorStyle}
+                    ref={previewRef}
+                    onScroll={handlePreviewScroll}
+                    className="h-full overflow-auto"
                   >
-                    <EditorContextMenu>
-                      <CmHost
-                        docKey={activeTab.id}
-                        doc={activeTab.content}
-                        readOnly={mode === "read"}
-                        onChange={(value) => setContent(activeTab.id, value)}
-                        onCursor={(cursor) => setCursor(activeTab.id, cursor)}
-                        onScroll={handleEditorScroll}
-                        behavior={settings.behavior}
-                        onCommand={handleCommand}
-                      />
-                    </EditorContextMenu>
-                  </div>
-                </Panel>
-                <Separator disabled={mode !== "split"} className="bg-border w-px" />
-                <Panel id="preview" minSize="0" className="h-full min-w-0 overflow-hidden">
-                  <div className={cn("h-full min-h-0", mode === "source" && "hidden")}>
-                    <div
-                      ref={previewRef}
-                      onScroll={handlePreviewScroll}
-                      className="h-full overflow-auto"
-                    >
-                      <div className="mx-auto px-8 py-6" style={previewStyle}>
-                        <PreviewContextMenu>
-                          <PreviewPane html={html} docPath={docPath} tooLarge={tooLarge} />
-                        </PreviewContextMenu>
-                      </div>
+                    <div className="mx-auto px-8 py-6" style={previewStyle}>
+                      <PreviewContextMenu>
+                        <PreviewPane html={html} docPath={docPath} tooLarge={tooLarge} />
+                      </PreviewContextMenu>
                     </div>
                   </div>
-                </Panel>
-              </Group>
-            </div>
-          ) : (
-            <EmptyState />
-          )}
-        </div>
-
-        <StatusBar tab={activeTab} saving={saving} />
-
-        {prompt && <PromptDialog key={prompt.id} prompt={prompt} onAnswer={answerPrompt} />}
+                </div>
+              </Panel>
+            </Group>
+          </div>
+        ) : (
+          <EmptyState />
+        )}
       </div>
+
+      <StatusBar tab={activeTab} saving={saving} />
+
+      {prompt && <PromptDialog key={prompt.id} prompt={prompt} onAnswer={answerPrompt} />}
+    </div>
+  );
+}
+
+/** The Markdown editor page in the main window's app shell. */
+export default function MdEditorPage() {
+  return (
+    <AppShell>
+      <MdEditorView />
     </AppShell>
   );
 }

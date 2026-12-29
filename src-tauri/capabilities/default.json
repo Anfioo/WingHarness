@@ -23,7 +23,8 @@
     "vault",
     "backup",
     "preview",
-    "terminal-profile"
+    "terminal-profile",
+    "md-file-*"
   ],
   "permissions": [
     "core:default",
@@ -501,6 +502,9 @@
     "allow-mcphub-stop",
     "allow-mcphub-update-server",
     "allow-mcphub-update-settings",
+    "allow-md-association-associate",
+    "allow-md-association-set",
+    "allow-md-association-status",
     "allow-md-editor-export-pdf",
     "allow-md-editor-file-meta",
     "allow-md-editor-open-file",

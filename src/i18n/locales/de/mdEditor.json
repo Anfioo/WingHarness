@@ -175,6 +175,16 @@
       "pdfMargin": "PDF-Rand (mm)"
     }
   },
+  "association": {
+    "title": "Dateizuordnung",
+    "hint": "Registriert WingHarness für Markdown-Dateien. Doppelklicken Sie auf eine .md-Datei, wählen Sie WingHarness und dann „Immer“, um sie in einem eigenen Fenster zu öffnen.",
+    "associate": "Als Standard-App festlegen",
+    "openDefaultApps": "Standard-Apps öffnen",
+    "enabledToast": "WingHarness wurde für .md-Dateien registriert.",
+    "disabledToast": "Die .md-Registrierung wurde entfernt.",
+    "associatedToast": "Markdown-Dateien sind jetzt mit WingHarness verknüpft.",
+    "failed": "Die Dateizuordnung konnte nicht aktualisiert werden."
+  },
   "error": {
     "notFound": "Datei nicht gefunden: {{path}}",
     "notUtf8": "Die Datei ist weder gültiges UTF-8 noch gültiges GB18030.",

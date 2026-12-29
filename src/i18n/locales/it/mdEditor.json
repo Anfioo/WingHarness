@@ -175,6 +175,16 @@
       "pdfMargin": "Margine PDF (mm)"
     }
   },
+  "association": {
+    "title": "Associazione file",
+    "hint": "Registra WingHarness per i file Markdown. Fai doppio clic su un file .md, scegli WingHarness e seleziona Sempre per aprirlo in una finestra dedicata.",
+    "associate": "Imposta come app predefinita",
+    "openDefaultApps": "Apri app predefinite",
+    "enabledToast": "WingHarness è registrato per i file .md.",
+    "disabledToast": "Registrazione dei file .md rimossa.",
+    "associatedToast": "I file Markdown sono ora associati a WingHarness.",
+    "failed": "Impossibile aggiornare l'associazione file."
+  },
   "error": {
     "notFound": "File non trovato: {{path}}",
     "notUtf8": "Il file non è né UTF-8 valido né GB18030 valido.",

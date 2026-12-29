@@ -175,6 +175,16 @@
       "pdfMargin": "Поле PDF (мм)"
     }
   },
+  "association": {
+    "title": "Связь файлов",
+    "hint": "Регистрирует WingHarness для файлов Markdown. Дважды щёлкните файл .md, выберите WingHarness и нажмите «Всегда», чтобы открыть его в отдельном окне.",
+    "associate": "Сделать приложением по умолчанию",
+    "openDefaultApps": "Открыть приложения по умолчанию",
+    "enabledToast": "WingHarness зарегистрирован для файлов .md.",
+    "disabledToast": "Регистрация .md удалена.",
+    "associatedToast": "Файлы Markdown теперь связаны с WingHarness.",
+    "failed": "Не удалось обновить связь файлов."
+  },
   "error": {
     "notFound": "Файл не найден: {{path}}",
     "notUtf8": "Файл не является корректным UTF-8 или GB18030.",
