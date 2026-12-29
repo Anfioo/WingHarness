@@ -13,7 +13,18 @@ use std::time::Duration;
 use base64::engine::general_purpose::STANDARD_NO_PAD;
 use base64::Engine as _;
 use portable_pty::{CommandBuilder, MasterPty, NativePtySystem, PtySize, PtySystem};
+use serde::Serialize;
 use tauri::{AppHandle, Emitter};
+
+use crate::config::terminal::TerminalProfile;
+
+/// The profiles read from a Windows Terminal `settings.json`.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalWindowsImport {
+    pub source: String,
+    pub profiles: Vec<TerminalProfile>,
+}
 
 struct PtySession {
     writer: Mutex<Box<dyn Write + Send>>,
@@ -45,7 +56,16 @@ pub fn local_shell_start(
     command: Option<String>,
     cwd: Option<String>,
     env: Option<std::collections::HashMap<String, String>>,
+    command_line: Option<String>,
 ) -> Result<String, String> {
+    if command_line
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|line| !line.is_empty())
+    {
+        return Err("command line launching is not implemented yet".into());
+    }
+
     let pty_system = NativePtySystem::default();
     let pair = pty_system
         .openpty(PtySize {
@@ -220,4 +240,15 @@ pub fn local_shell_list_fonts() -> Vec<String> {
     font_kit::source::SystemSource::new()
         .all_families()
         .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn terminal_icon_data(path: String) -> Result<String, String> {
+    let _ = path;
+    Err("not implemented".into())
+}
+
+#[tauri::command]
+pub fn terminal_windows_import() -> Result<TerminalWindowsImport, String> {
+    Err("not implemented".into())
 }

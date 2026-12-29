@@ -28,6 +28,7 @@ pub mod runtime;
 pub mod scoop;
 pub mod scoop_icons;
 pub mod sidebar;
+pub mod terminal;
 pub mod theme;
 pub mod tray;
 pub mod tray_apps;
