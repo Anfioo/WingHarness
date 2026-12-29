@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from "react";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { ClipboardPaste, Copy, Eraser, TextSelect, X } from "lucide-react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { termCreate, termKill, termResize, termWrite } from "@/commands";
+import {
+  TERMINAL_SETTINGS_CHANGED_EVENT,
+  termCreate,
+  termKill,
+  termResize,
+  termWrite,
+  terminalGetSettings,
+  type TerminalAppearancePrefs,
+} from "@/commands";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,11 +23,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Hint } from "@/features/git/diff/diff-ui";
 import { useRepo } from "@/features/git/repository-store";
-import { monoFontStack } from "@/lib/fonts/stack";
-import { useGitSettings } from "@/features/git/settings";
+import { terminalFontStack } from "@/lib/fonts/stack";
 import { useUi } from "@/features/git/ui-store";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import i18n from "@/i18n";
+import { DEFAULT_TERMINAL_APPEARANCE, loadTerminalSettingsOnce } from "@/lib/terminal/settings";
 import { terminalThemeFromTokens } from "@/lib/terminal/theme";
 import { altArrowSequence } from "./keys";
 import {
@@ -36,13 +45,21 @@ function newRequestId(): string {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function newSession(fontFamily: string | null): TerminalSession {
+function letterSpacingFor(appearance: TerminalAppearancePrefs): number {
+  return Math.round((appearance.columnWidth - 1) * TERMINAL_FONT_SIZE * 0.6 * 10) / 10;
+}
+
+function newSession(appearance: TerminalAppearancePrefs): TerminalSession {
   const container = document.createElement("div");
   container.style.width = "100%";
   container.style.height = "100%";
   const terminal = new Terminal({
-    fontFamily: monoFontStack(fontFamily),
+    fontFamily: terminalFontStack(appearance.fontFamily, appearance.fallbackFontFamily),
     fontSize: TERMINAL_FONT_SIZE,
+    lineHeight: Math.max(1, appearance.lineHeight),
+    letterSpacing: letterSpacingFor(appearance),
+    fontWeight: appearance.fontWeight,
+    fontWeightBold: appearance.fontWeightBold,
     cursorBlink: true,
     scrollback: 5000,
     theme: terminalThemeFromTokens(),
@@ -105,7 +122,9 @@ export function TerminalPanel() {
   const { t } = useAppTranslation();
   const repoPath = useRepo((s) => s.repo?.path ?? null);
   const toggleTerminal = useUi((s) => s.toggleTerminal);
-  const codeFontFamily = useGitSettings((s) => s.codeFontFamily);
+  const [appearance, setAppearance] = useState<TerminalAppearancePrefs>(
+    DEFAULT_TERMINAL_APPEARANCE
+  );
   const hostRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; hasSelection: boolean } | null>(null);
 
@@ -142,14 +161,44 @@ export function TerminalPanel() {
     return () => observer.disconnect();
   }, []);
 
+  // The global terminal appearance is shared with the terminal and SSH pages;
+  // the settings window broadcasts a change event after saving.
   useEffect(() => {
-    const family = monoFontStack(codeFontFamily);
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    void loadTerminalSettingsOnce()
+      .then((settings) => {
+        if (!disposed) setAppearance(settings.appearance);
+      })
+      .catch(() => {});
+    void listen(TERMINAL_SETTINGS_CHANGED_EVENT, () => {
+      void terminalGetSettings()
+        .then((settings) => {
+          if (!disposed) setAppearance(settings.appearance);
+        })
+        .catch(() => {});
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    const family = terminalFontStack(appearance.fontFamily, appearance.fallbackFontFamily);
     for (const session of sessions.values()) {
       session.terminal.options.fontFamily = family;
       session.terminal.options.fontSize = TERMINAL_FONT_SIZE;
+      session.terminal.options.lineHeight = Math.max(1, appearance.lineHeight);
+      session.terminal.options.letterSpacing = letterSpacingFor(appearance);
+      session.terminal.options.fontWeight = appearance.fontWeight;
+      session.terminal.options.fontWeightBold = appearance.fontWeightBold;
     }
     if (repoPath) sessions.get(repoPath)?.fit.fit();
-  }, [codeFontFamily, repoPath]);
+  }, [appearance, repoPath]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -162,7 +211,7 @@ export function TerminalPanel() {
     }
     const fresh = !session;
     if (!session) {
-      session = newSession(codeFontFamily);
+      session = newSession(appearance);
       sessions.set(repoPath, session);
     }
     const attached = session;
@@ -193,7 +242,7 @@ export function TerminalPanel() {
       observer.disconnect();
       attached.container.remove();
     };
-  }, [repoPath, codeFontFamily]);
+  }, [repoPath, appearance]);
 
   return (
     <div className="bg-card flex h-full flex-col">

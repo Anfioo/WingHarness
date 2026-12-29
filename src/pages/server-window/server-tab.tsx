@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
   Activity,
   AlertTriangle,
@@ -15,19 +16,22 @@ import {
   type ConnectionState,
   type ServerProfile,
 } from "@/commands/services/servers/types";
+import {
+  TERMINAL_SETTINGS_CHANGED_EVENT,
+  terminalGetSettings,
+  type TerminalAppearancePrefs,
+} from "@/commands";
 import { HostKeyDialog, type HostKeyRequest } from "@/components/servers/host-key-dialog";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { errorText, formatEndpoint, serverErrorCodeKey } from "@/lib/servers/format";
+import { DEFAULT_TERMINAL_APPEARANCE, loadTerminalSettingsOnce } from "@/lib/terminal/settings";
 import { cn } from "@/lib/utils";
-import { loadTerminalPrefs, type TerminalPrefs } from "@/pages/local-terminal/prefs";
 import { SshTab, type SshTabHandle } from "./ssh-tab";
 import SftpTab from "./sftp-tab";
 import { MetricsTab } from "./metrics-tab";
 import BrowserTab from "./browser-tab";
 import ForwardTab from "./forward-tab";
-
-const TERMINAL_PREFS_KEY = "local-terminal-prefs";
 
 const STATE_DOT: Record<ConnectionState, string> = {
   idle: "bg-muted-foreground/50",
@@ -75,23 +79,37 @@ export function ServerTab({ profile, active, agentTarget, onStateChange }: Serve
   const [state, setState] = useState<ConnectionState>("idle");
   const [error, setError] = useState<unknown>(null);
   const [hostKey, setHostKey] = useState<HostKeyRequest | null>(null);
-  const [prefs, setPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
+  const [prefs, setPrefs] = useState<TerminalAppearancePrefs>(DEFAULT_TERMINAL_APPEARANCE);
   const sshRef = useRef<SshTabHandle | null>(null);
 
   useEffect(() => {
     if (agentTarget) setView("terminal");
   }, [agentTarget]);
 
-  // Settings are edited in the main window; `storage` is the cross-window
-  // signal that they changed.
+  // Settings are edited in the settings window; it broadcasts the change event
+  // after saving, which is the cross-window signal to reload them.
   useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === TERMINAL_PREFS_KEY) {
-        setPrefs(loadTerminalPrefs());
-      }
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    void loadTerminalSettingsOnce()
+      .then((settings) => {
+        if (!disposed) setPrefs(settings.appearance);
+      })
+      .catch(() => {});
+    void listen(TERMINAL_SETTINGS_CHANGED_EVENT, () => {
+      void terminalGetSettings()
+        .then((settings) => {
+          if (!disposed) setPrefs(settings.appearance);
+        })
+        .catch(() => {});
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
     };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   const handleState = useCallback(
