@@ -1,29 +1,50 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FontFamilySelect } from "@/components/font-family-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { terminalSaveSettings, type TerminalSettings } from "@/commands";
 import type { TerminalAppearancePrefs } from "@/commands";
 import { DEFAULT_TERMINAL_APPEARANCE, loadTerminalSettingsOnce } from "@/lib/terminal/settings";
+import { TerminalProfiles } from "./terminal-profiles";
 
 /** Sample text for the font preview, showing the glyphs terminals care about. */
 const PREVIEW = "C:\\Users> git status  →  ✓  λ ≠ ≥  0O 1lI";
 
-const NUMBER_MIN = 1;
-const NUMBER_MAX = 64;
+/** Delay before an appearance edit is written to disk. */
+const SAVE_DEBOUNCE_MS = 400;
+
+const FONT_WEIGHTS = [
+  { value: 400, labelKey: "settings.terminal.fontWeightNormal" },
+  { value: 500, labelKey: "settings.terminal.fontWeightMedium" },
+  { value: 600, labelKey: "settings.terminal.fontWeightSemibold" },
+  { value: 700, labelKey: "settings.terminal.fontWeightBold" },
+] as const;
 
 function NumberField({
   label,
   hint,
   unit,
   value,
+  min,
+  max,
+  step,
   onChange,
 }: {
   label: string;
   hint?: string;
   unit?: string;
   value: number;
+  min: number;
+  max: number;
+  step: number;
   onChange: (n: number) => void;
 }) {
   const id = useId();
@@ -42,7 +63,8 @@ function NumberField({
       setText(String(value));
       return;
     }
-    const next = Math.min(NUMBER_MAX, Math.max(NUMBER_MIN, parsed));
+    const clamped = Math.min(max, Math.max(min, parsed));
+    const next = Math.round(clamped * 1000) / 1000;
     setText(String(next));
     if (next !== value) onChange(next);
   };
@@ -63,11 +85,12 @@ function NumberField({
         <Input
           id={id}
           type="number"
-          inputMode="numeric"
+          inputMode={Number.isInteger(step) ? "numeric" : "decimal"}
           className="w-full tabular-nums"
           value={text}
-          min={NUMBER_MIN}
-          max={NUMBER_MAX}
+          min={min}
+          max={max}
+          step={step}
           aria-describedby={hintId}
           onChange={(event) => setText(event.target.value)}
           onBlur={commit}
@@ -128,6 +151,12 @@ export function TerminalSection() {
   const fontLabelId = useId();
   const fontSelectId = useId();
   const fontHintId = `${fontSelectId}-hint`;
+  const fallbackLabelId = useId();
+  const fallbackSelectId = useId();
+  const fallbackHintId = `${fallbackSelectId}-hint`;
+  const weightId = useId();
+  const saveTimer = useRef<number | null>(null);
+  const pendingSave = useRef<TerminalSettings | null>(null);
 
   // The settings window is the only writer of terminal.json, so it does not
   // listen for the change event; the loaded value is the initial state.
@@ -143,7 +172,31 @@ export function TerminalSection() {
     };
   }, []);
 
+  // Flush a debounced edit when the settings window closes.
+  useEffect(() => {
+    return () => {
+      if (saveTimer.current !== null) {
+        window.clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
+      const pending = pendingSave.current;
+      pendingSave.current = null;
+      if (pending) void terminalSaveSettings(pending).catch(() => {});
+    };
+  }, []);
+
   const appearance = settings?.appearance ?? DEFAULT_TERMINAL_APPEARANCE;
+
+  const saveSoon = (next: TerminalSettings) => {
+    pendingSave.current = next;
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = null;
+      const value = pendingSave.current;
+      pendingSave.current = null;
+      if (value) void terminalSaveSettings(value).catch(() => {});
+    }, SAVE_DEBOUNCE_MS);
+  };
 
   const update = (patch: Partial<TerminalAppearancePrefs>) => {
     if (!settings) return;
@@ -152,8 +205,27 @@ export function TerminalSection() {
       appearance: { ...settings.appearance, ...patch },
     };
     setSettings(next);
-    void terminalSaveSettings(next).then(setSettings);
+    saveSoon(next);
   };
+
+  const reset = () => {
+    if (!settings) return;
+    const next: TerminalSettings = {
+      ...settings,
+      appearance: { ...DEFAULT_TERMINAL_APPEARANCE },
+    };
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    pendingSave.current = null;
+    setSettings(next);
+    void terminalSaveSettings(next).catch(() => {});
+  };
+
+  const currentWeight = FONT_WEIGHTS.some((option) => option.value === appearance.fontWeight)
+    ? appearance.fontWeight
+    : FONT_WEIGHTS[0].value;
 
   return (
     <div className="space-y-4">
@@ -183,15 +255,80 @@ export function TerminalSection() {
           />
         </div>
 
+        <div className="py-2.5">
+          <label id={fallbackLabelId} htmlFor={fallbackSelectId} className="text-sm font-medium">
+            {t("settings.terminal.fallbackFont")}
+          </label>
+          <p id={fallbackHintId} className="text-muted-foreground mt-0.5 text-xs">
+            {t("settings.terminal.fallbackFontHint")}
+          </p>
+          <FontFamilySelect
+            id={fallbackSelectId}
+            aria-labelledby={fallbackLabelId}
+            aria-describedby={fallbackHintId}
+            className="mt-1.5"
+            value={appearance.fallbackFontFamily}
+            onChange={(fallbackFontFamily) => update({ fallbackFontFamily })}
+            defaultLabel={t("settings.terminal.fallbackFontNone")}
+          />
+        </div>
+
         <NumberField
           label={t("settings.terminal.fontSize")}
           unit="px"
           value={appearance.fontSize}
+          min={6}
+          max={72}
+          step={1}
           onChange={(n) => update({ fontSize: n })}
         />
         <NumberField
+          label={t("settings.terminal.lineHeight")}
+          hint={t("settings.terminal.lineHeightHint")}
+          value={appearance.lineHeight}
+          min={1}
+          max={3}
+          step={0.1}
+          onChange={(lineHeight) => update({ lineHeight })}
+        />
+        <NumberField
+          label={t("settings.terminal.columnWidth")}
+          hint={t("settings.terminal.columnWidthHint")}
+          value={appearance.columnWidth}
+          min={0.5}
+          max={2}
+          step={0.1}
+          onChange={(columnWidth) => update({ columnWidth })}
+        />
+        <div className="flex items-center justify-between gap-4 py-2.5">
+          <label htmlFor={weightId} className="text-sm font-medium">
+            {t("settings.terminal.fontWeight")}
+          </label>
+          <Select
+            value={String(currentWeight)}
+            onValueChange={(value) => {
+              const fontWeight = Number(value);
+              update({ fontWeight, fontWeightBold: fontWeight });
+            }}
+          >
+            <SelectTrigger id={weightId} className="w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FONT_WEIGHTS.map((option) => (
+                <SelectItem key={option.value} value={String(option.value)}>
+                  {t(option.labelKey)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <NumberField
           label={t("settings.terminal.tabStopWidth")}
           value={appearance.tabStopWidth}
+          min={1}
+          max={64}
+          step={1}
           onChange={(n) => update({ tabStopWidth: n })}
         />
         <ToggleRow
@@ -209,14 +346,12 @@ export function TerminalSection() {
       </div>
 
       <div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => update({ ...DEFAULT_TERMINAL_APPEARANCE })}
-        >
+        <Button variant="outline" size="sm" onClick={reset}>
           {t("settings.terminal.reset")}
         </Button>
       </div>
+
+      <TerminalProfiles settings={settings} onSaved={setSettings} />
     </div>
   );
 }
