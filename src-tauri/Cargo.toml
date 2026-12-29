@@ -1,6 +1,6 @@
 [package]
 name = "wingharness"
-version = "0.0.62"
+version = "0.0.63"
 description = "WingHarness, a local-first desktop workspace built on Tauri."
 authors = ["Anfioo"]
 license = "AGPL-3.0-only"
