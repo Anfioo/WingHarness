@@ -1091,18 +1091,19 @@ mod tests {
 
     #[test]
     fn expand_env_vars_handles_adjacent_and_dangling_placeholders() {
-        let lookup = |name: &str| {
-            match name {
-                "A" => Some("a".to_string()),
-                "B" => Some("b".to_string()),
-                _ => None,
-            }
+        let lookup = |name: &str| match name {
+            "A" => Some("a".to_string()),
+            "B" => Some("b".to_string()),
+            _ => None,
         };
         assert_eq!(expand_env_vars_with("%A%%B%", lookup), "ab");
         assert_eq!(expand_env_vars_with("%A%/%A%", lookup), "a/a");
         assert_eq!(expand_env_vars_with("50%", lookup), "50%");
         assert_eq!(expand_env_vars_with("%UNKNOWN%/x", lookup), "%UNKNOWN%/x");
-        assert_eq!(expand_env_vars_with("%A% %bad name%", lookup), "a %bad name%");
+        assert_eq!(
+            expand_env_vars_with("%A% %bad name%", lookup),
+            "a %bad name%"
+        );
     }
 
     #[test]
