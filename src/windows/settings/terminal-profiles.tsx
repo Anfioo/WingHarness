@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { FontFamilySelect } from "@/components/font-family-select";
 import { Badge } from "@/components/ui/badge";
@@ -13,17 +13,9 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import {
-  terminalSaveSettings,
-  terminalWindowsImport,
-  type TerminalProfile,
-  type TerminalSettings,
-} from "@/commands";
+import { terminalWindowsImport, type TerminalProfile, type TerminalSettings } from "@/commands";
 import { TERMINAL_SCHEMES } from "@/lib/terminal/schemes";
 import { cn } from "@/lib/utils";
-
-/** Delay before an edit in a text field is written to disk. */
-const SAVE_DEBOUNCE_MS = 400;
 
 /** Radix selects cannot carry an empty value, so "inherit" gets a sentinel. */
 const INHERIT_VALUE = "__inherit__";
@@ -448,84 +440,29 @@ function ProfileEditor({
 
 export function TerminalProfiles({
   settings,
-  onSaved,
+  getSettings,
+  onCommit,
 }: {
   settings: TerminalSettings | null;
-  onSaved: (next: TerminalSettings) => void;
+  getSettings: () => TerminalSettings | null;
+  onCommit: (next: TerminalSettings, debounced: boolean) => void;
 }) {
   const { t } = useAppTranslation();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
-  const saveTimer = useRef<number | null>(null);
-  const pendingSave = useRef<TerminalSettings | null>(null);
-  const revision = useRef(0);
-  const onSavedRef = useRef(onSaved);
-  onSavedRef.current = onSaved;
-  const latestSettings = useRef<TerminalSettings | null>(settings);
-  latestSettings.current = settings;
-
-  const cancelTimer = () => {
-    if (saveTimer.current !== null) {
-      window.clearTimeout(saveTimer.current);
-      saveTimer.current = null;
-    }
-  };
-
-  const persist = (next: TerminalSettings) => {
-    const started = revision.current;
-    void terminalSaveSettings(next)
-      .then((saved) => {
-        // Only reflect the saved value when no newer local edit happened since.
-        if (revision.current === started) onSavedRef.current(saved);
-      })
-      .catch(() => {});
-  };
-
-  // Write the latest debounced edit when the settings window closes.
-  useEffect(() => {
-    return () => {
-      if (saveTimer.current !== null) {
-        window.clearTimeout(saveTimer.current);
-        saveTimer.current = null;
-      }
-      const pending = pendingSave.current;
-      pendingSave.current = null;
-      if (pending) void terminalSaveSettings(pending).catch(() => {});
-    };
-  }, []);
 
   if (!settings) {
     return <div aria-hidden className="bg-muted h-24 animate-pulse rounded-md" />;
   }
 
-  const profileSettings = settings;
-  const profiles = profileSettings.profiles;
+  const profiles = settings.profiles;
   const selected = profiles.find((profile) => profile.id === selectedId) ?? null;
 
-  const commit = (next: TerminalSettings, debounced: boolean) => {
-    revision.current += 1;
-    onSavedRef.current(next);
-    if (debounced) {
-      pendingSave.current = next;
-      cancelTimer();
-      saveTimer.current = window.setTimeout(() => {
-        saveTimer.current = null;
-        const value = pendingSave.current;
-        pendingSave.current = null;
-        if (value) persist(value);
-      }, SAVE_DEBOUNCE_MS);
-    } else {
-      cancelTimer();
-      pendingSave.current = null;
-      persist(next);
-    }
-  };
-
   const updateProfile = (id: string, patch: Partial<TerminalProfile>, debounced = true) => {
-    const current = latestSettings.current;
+    const current = getSettings();
     if (!current) return;
-    commit(
+    onCommit(
       {
         ...current,
         profiles: current.profiles.map((profile) =>
@@ -537,6 +474,8 @@ export function TerminalProfiles({
   };
 
   const addProfile = () => {
+    const current = getSettings();
+    if (!current) return;
     const id = newId();
     const profile: TerminalProfile = {
       id,
@@ -556,22 +495,25 @@ export function TerminalProfiles({
       fontWeight: null,
       fontWeightBold: null,
     };
-    commit({ ...profileSettings, profiles: [...profiles, profile] }, false);
+    onCommit({ ...current, profiles: [...current.profiles, profile] }, false);
     setSelectedId(id);
     setConfirmDeleteId(null);
   };
 
   const setDefaultProfile = (id: string) => {
-    commit({ ...profileSettings, defaultProfileId: id }, false);
+    const current = getSettings();
+    if (!current) return;
+    onCommit({ ...current, defaultProfileId: id }, false);
   };
 
   const deleteProfile = (id: string) => {
-    commit(
+    const current = getSettings();
+    if (!current) return;
+    onCommit(
       {
-        ...profileSettings,
-        profiles: profiles.filter((profile) => profile.id !== id),
-        defaultProfileId:
-          profileSettings.defaultProfileId === id ? "" : profileSettings.defaultProfileId,
+        ...current,
+        profiles: current.profiles.filter((profile) => profile.id !== id),
+        defaultProfileId: current.defaultProfileId === id ? "" : current.defaultProfileId,
       },
       false
     );
@@ -587,7 +529,7 @@ export function TerminalProfiles({
         toast.info(t("settings.terminal.profilesImportEmpty"));
         return;
       }
-      const current = latestSettings.current;
+      const current = getSettings();
       if (!current) return;
       const taken = new Set(
         current.profiles.map((profile) => profile.name.trim().toLowerCase()).filter(Boolean)
@@ -599,7 +541,7 @@ export function TerminalProfiles({
         taken.add(key);
         additions.push({ ...profile, id: newId() });
       }
-      commit({ ...current, profiles: [...current.profiles, ...additions] }, false);
+      onCommit({ ...current, profiles: [...current.profiles, ...additions] }, false);
       toast.success(t("settings.terminal.profilesImportSuccess", { count: additions.length }));
     } catch (error) {
       toast.error(t("settings.terminal.profilesImportFailed", { error: errorText(error) }));
@@ -639,7 +581,7 @@ export function TerminalProfiles({
       ) : (
         <div className="divide-y rounded-md border">
           {profiles.map((profile) => {
-            const isDefault = profile.id === profileSettings.defaultProfileId;
+            const isDefault = profile.id === settings.defaultProfileId;
             const isSelected = profile.id === selectedId;
             const confirming = profile.id === confirmDeleteId;
             return (

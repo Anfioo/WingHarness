@@ -157,6 +157,9 @@ export function TerminalSection() {
   const weightId = useId();
   const saveTimer = useRef<number | null>(null);
   const pendingSave = useRef<TerminalSettings | null>(null);
+  // The latest committed settings, readable synchronously from event handlers.
+  const settingsRef = useRef<TerminalSettings | null>(null);
+  const revision = useRef(0);
 
   // The settings window is the only writer of terminal.json, so it does not
   // listen for the change event; the loaded value is the initial state.
@@ -164,13 +167,58 @@ export function TerminalSection() {
     let disposed = false;
     void loadTerminalSettingsOnce()
       .then((loaded) => {
-        if (!disposed) setSettings(loaded);
+        if (disposed) return;
+        settingsRef.current = loaded;
+        setSettings(loaded);
       })
       .catch(() => {});
     return () => {
       disposed = true;
     };
   }, []);
+
+  const cancelTimer = () => {
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+  };
+
+  const persist = (next: TerminalSettings) => {
+    const started = revision.current;
+    void terminalSaveSettings(next)
+      .then((saved) => {
+        // Only reflect the saved value when no newer local edit happened since.
+        if (revision.current !== started) return;
+        settingsRef.current = saved;
+        setSettings(saved);
+      })
+      .catch(() => {});
+  };
+
+  /**
+   * The single save queue for the whole section: appearance and profiles share
+   * it so one debounced write can never overwrite the other's newer value.
+   */
+  const commit = (next: TerminalSettings, debounced: boolean) => {
+    revision.current += 1;
+    settingsRef.current = next;
+    setSettings(next);
+    if (debounced) {
+      pendingSave.current = next;
+      cancelTimer();
+      saveTimer.current = window.setTimeout(() => {
+        saveTimer.current = null;
+        const value = pendingSave.current;
+        pendingSave.current = null;
+        if (value) persist(value);
+      }, SAVE_DEBOUNCE_MS);
+    } else {
+      cancelTimer();
+      pendingSave.current = null;
+      persist(next);
+    }
+  };
 
   // Flush a debounced edit when the settings window closes.
   useEffect(() => {
@@ -186,41 +234,18 @@ export function TerminalSection() {
   }, []);
 
   const appearance = settings?.appearance ?? DEFAULT_TERMINAL_APPEARANCE;
-
-  const saveSoon = (next: TerminalSettings) => {
-    pendingSave.current = next;
-    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => {
-      saveTimer.current = null;
-      const value = pendingSave.current;
-      pendingSave.current = null;
-      if (value) void terminalSaveSettings(value).catch(() => {});
-    }, SAVE_DEBOUNCE_MS);
-  };
+  const getSettings = () => settingsRef.current;
 
   const update = (patch: Partial<TerminalAppearancePrefs>) => {
-    if (!settings) return;
-    const next: TerminalSettings = {
-      ...settings,
-      appearance: { ...settings.appearance, ...patch },
-    };
-    setSettings(next);
-    saveSoon(next);
+    const current = settingsRef.current;
+    if (!current) return;
+    commit({ ...current, appearance: { ...current.appearance, ...patch } }, true);
   };
 
   const reset = () => {
-    if (!settings) return;
-    const next: TerminalSettings = {
-      ...settings,
-      appearance: { ...DEFAULT_TERMINAL_APPEARANCE },
-    };
-    if (saveTimer.current !== null) {
-      window.clearTimeout(saveTimer.current);
-      saveTimer.current = null;
-    }
-    pendingSave.current = null;
-    setSettings(next);
-    void terminalSaveSettings(next).catch(() => {});
+    const current = settingsRef.current;
+    if (!current) return;
+    commit({ ...current, appearance: { ...DEFAULT_TERMINAL_APPEARANCE } }, false);
   };
 
   const currentWeight = FONT_WEIGHTS.some((option) => option.value === appearance.fontWeight)
@@ -351,7 +376,7 @@ export function TerminalSection() {
         </Button>
       </div>
 
-      <TerminalProfiles settings={settings} onSaved={setSettings} />
+      <TerminalProfiles settings={settings} getSettings={getSettings} onCommit={commit} />
     </div>
   );
 }
