@@ -349,7 +349,16 @@
       "profilesImport": "Importar desde Windows Terminal",
       "profilesImportEmpty": "No se encontró la configuración de Windows Terminal.",
       "profilesImportSuccess": "Se importaron {{count}} perfil(es).",
-      "profilesImportFailed": "No se pudo importar: {{error}}"
+      "profilesImportFailed": "No se pudo importar: {{error}}",
+      "profileEdit": "Editar",
+      "profileEditTitle": "Editar perfil",
+      "profilePreview": "Vista previa",
+      "profileNotFound": "Este perfil ya no existe.",
+      "profileSaveFailed": "No se pudo guardar el perfil: {{error}}",
+      "profilesImportThemeTitle": "¿Adaptar al tema de la aplicación?",
+      "profilesImportThemeDescription": "Los perfiles importados de Windows Terminal suelen tener un fondo oscuro fijo que no sigue el tema de la aplicación. Se importarán {{count}} perfil(es). ¿Seguir el tema de la aplicación o conservar los colores importados?",
+      "profilesImportThemeFollow": "Seguir el tema de la aplicación",
+      "profilesImportThemeKeep": "Conservar los colores importados"
     },
     "shortcut": {
       "title": "Atajos",

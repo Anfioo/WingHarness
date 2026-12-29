@@ -355,7 +355,16 @@
       "profilesImport": "استيراد من Windows Terminal",
       "profilesImportEmpty": "لم يتم العثور على إعدادات Windows Terminal.",
       "profilesImportSuccess": "تم استيراد {{count}} ملف شخصي.",
-      "profilesImportFailed": "تعذر الاستيراد: {{error}}"
+      "profilesImportFailed": "تعذر الاستيراد: {{error}}",
+      "profileEdit": "تحرير",
+      "profileEditTitle": "تحرير الملف الشخصي",
+      "profilePreview": "معاينة",
+      "profileNotFound": "لم يعد هذا الملف الشخصي موجودًا.",
+      "profileSaveFailed": "تعذر حفظ الملف الشخصي: {{error}}",
+      "profilesImportThemeTitle": "هل تريد التكيّف مع سمة التطبيق؟",
+      "profilesImportThemeDescription": "غالبًا ما تحتوي الملفات الشخصية المستوردة من Windows Terminal على خلفية داكنة ثابتة لا تتبع سمة التطبيق. سيتم استيراد {{count}} ملف شخصي. هل تريد اتباع سمة التطبيق أم الاحتفاظ بالألوان المستوردة؟",
+      "profilesImportThemeFollow": "اتّباع سمة التطبيق",
+      "profilesImportThemeKeep": "الاحتفاظ بالألوان المستوردة"
     },
     "shortcut": {
       "title": "الاختصارات",

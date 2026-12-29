@@ -2,7 +2,7 @@
 
 use tauri::{AppHandle, Emitter};
 
-use crate::config::terminal::TerminalSettings;
+use crate::config::terminal::{TerminalProfile, TerminalSettings};
 
 pub const TERMINAL_SETTINGS_CHANGED_EVENT: &str = "terminal-settings-changed";
 
@@ -17,6 +17,17 @@ pub fn terminal_save_settings(
     settings: TerminalSettings,
 ) -> Result<TerminalSettings, String> {
     let saved = settings.save()?;
+    let _ = app.emit(TERMINAL_SETTINGS_CHANGED_EVENT, ());
+    Ok(saved)
+}
+
+/// Replaces one stored profile; the profile editor window's save path.
+#[tauri::command]
+pub fn terminal_save_profile(
+    app: AppHandle,
+    profile: TerminalProfile,
+) -> Result<TerminalSettings, String> {
+    let saved = TerminalSettings::save_profile(profile)?;
     let _ = app.emit(TERMINAL_SETTINGS_CHANGED_EVENT, ());
     Ok(saved)
 }

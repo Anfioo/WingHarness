@@ -246,6 +246,7 @@ export {
   TERMINAL_SETTINGS_CHANGED_EVENT,
   terminalGetSettings,
   terminalIconData,
+  terminalSaveProfile,
   terminalSaveSettings,
   terminalWindowsImport,
 } from "./services/terminal";

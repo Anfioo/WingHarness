@@ -345,7 +345,16 @@
       "profilesImport": "从 Windows Terminal 导入",
       "profilesImportEmpty": "未找到 Windows Terminal 设置。",
       "profilesImportSuccess": "已导入 {{count}} 个配置文件。",
-      "profilesImportFailed": "无法导入：{{error}}"
+      "profilesImportFailed": "无法导入：{{error}}",
+      "profileEdit": "编辑",
+      "profileEditTitle": "编辑配置文件",
+      "profilePreview": "预览",
+      "profileNotFound": "该配置文件已不存在。",
+      "profileSaveFailed": "无法保存配置文件：{{error}}",
+      "profilesImportThemeTitle": "适配应用主题？",
+      "profilesImportThemeDescription": "从 Windows Terminal 导入的配置文件通常带有固定的深色背景，无法跟随应用主题。将导入 {{count}} 个配置文件，是否改为跟随应用主题，还是保留导入的配色方案？",
+      "profilesImportThemeFollow": "跟随应用主题",
+      "profilesImportThemeKeep": "保留导入配色"
     },
     "shortcut": {
       "title": "快捷键",

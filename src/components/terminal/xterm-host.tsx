@@ -51,6 +51,8 @@ export type XtermHostProps = {
   active?: boolean;
   /** Paint the current-line highlight band behind the cursor row. */
   highlightCurrentLine?: boolean;
+  /** Ignore keyboard input; used by the profile preview. */
+  readOnly?: boolean;
   className?: string;
   onData?: (data: string) => void;
   /** Fires whenever the terminal's cell grid changes size, fit included. */
@@ -96,6 +98,7 @@ export function XtermHost({
   focusOnActivate = true,
   active = true,
   highlightCurrentLine = false,
+  readOnly = false,
   className,
   onData,
   onResize,
@@ -143,7 +146,8 @@ export function XtermHost({
       fontWeight,
       fontWeightBold,
       tabStopWidth,
-      cursorBlink: true,
+      cursorBlink: !readOnly,
+      disableStdin: readOnly,
       scrollback,
       theme,
     });
@@ -247,6 +251,13 @@ export function XtermHost({
     const term = termRef.current;
     if (term) term.options.tabStopWidth = tabStopWidth;
   }, [tabStopWidth]);
+
+  useEffect(() => {
+    const term = termRef.current;
+    if (!term) return;
+    term.options.disableStdin = readOnly;
+    term.options.cursorBlink = !readOnly;
+  }, [readOnly]);
 
   useEffect(() => {
     const el = highlightRef.current;

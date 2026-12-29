@@ -89,6 +89,7 @@ The tab strip has a `+` button and a `▾` menu:
 | `local_shell_list_fonts`  | —                                                          | installed family names        |
 | `terminal_get_settings`   | —                                                          | `TerminalSettings`            |
 | `terminal_save_settings`  | `settings`                                                 | normalized `TerminalSettings` |
+| `terminal_save_profile`   | `profile`                                                  | normalized `TerminalSettings` |
 | `terminal_icon_data`      | `path`                                                     | `data:` URL                   |
 | `terminal_windows_import` | —                                                          | `{ source, profiles }`        |
 
@@ -99,9 +100,13 @@ The tab strip has a `+` button and a `▾` menu:
 | `terminal-settings-changed` | none; listeners re-read `terminal_get_settings` |
 
 `terminal_save_settings` normalizes the settings, writes them atomically and
-emits `terminal-settings-changed`. The Settings window is the only writer and
-does not listen to its own event; the terminal page, SSH windows and the Git
-terminal listen and reload.
+emits `terminal-settings-changed`. `terminal_save_profile` loads the stored
+settings, replaces the profile with the same id (an unknown id fails with
+`profile not found`) and saves, so the profile editor window cannot overwrite an
+appearance edit made in the Settings window. The terminal page, SSH windows, the
+Git terminal, the Settings window and the profile editor window all listen and
+reload; the Settings window re-applies a pending debounced appearance edit on
+top of the reloaded profiles.
 
 `local_shell_list_fonts` feeds the Settings font picker through `font-kit`, so
 the terminal and the editor offer the same font list.
@@ -113,9 +118,11 @@ Global appearance and profiles share one file,
 rename. A file that cannot be parsed is moved aside to
 `terminal.json.bak-<unix seconds>` and replaced by the defaults; a UTF-8 BOM is
 tolerated and missing fields fall back one by one. The Settings → **终端** page
-is the only editor; every change is debounced 400 ms and appearance and
-profiles go through one save queue so a pending write of one can never overwrite
-the other. Reset restores the appearance defaults but keeps the profiles.
+edits the global appearance, the profile list and profile deletions; every
+change is debounced 400 ms and appearance and profiles share one save queue so a
+pending write of one can never overwrite the other. Individual profiles are
+edited in their own window (see **Profile editor window**). Reset restores the
+appearance defaults but keeps the profiles.
 
 The file has three top-level keys: `appearance`, `profiles` and
 `defaultProfileId`.
@@ -155,6 +162,21 @@ Each profile has these fields:
 | `hidden`                                                                                                    | keeps the profile out of the `▾` menu (still usable as the default)              |
 | `colorScheme`                                                                                               | built-in scheme id, or empty to follow the app theme                             |
 | `fontFamily`, `fallbackFontFamily`, `fontSize`, `lineHeight`, `columnWidth`, `fontWeight`, `fontWeightBold` | optional overrides; `null`/blank inherits `appearance`                           |
+
+### Profile editor window
+
+Each row in the Settings profile list has an **Edit** button. It opens the
+standalone `terminal-profile` window (`/terminal-profile-window?id=<profileId>`),
+with a live read-only xterm preview on top and the profile form below. Opening
+another profile while the window is up focuses it and sends the new id over the
+`terminal-profile-focus` event. The preview applies the resolved appearance
+(font stack, size, line height, cell width, weights), the selected colour scheme
+or the app theme, and draws bold text plus both rows of the 16-colour palette.
+Edits are saved through `terminal_save_profile` (debounced 400 ms; the window
+flushes a pending edit when it closes). A deleted profile shows "This profile no
+longer exists."; a save failure shows a toast and refreshes the state. **Add
+profile** creates the profile and opens this window for it. The profile list
+shows the effective colour-scheme swatch for each profile.
 
 The legacy `local-terminal-prefs` localStorage key is migrated once on the
 first load: its `fontFamily` (collapsed to the leading family when it was a CSS
@@ -210,7 +232,9 @@ default font stack through `XtermHost`.
 - **Colour schemes** come from seven built-in schemes (Campbell, One Half Dark,
   One Half Light, Solarized Dark, Solarized Light, Tango Dark, Tango Light).
   Lookup ignores case; an empty or unknown id follows the app theme, and a fixed
-  scheme is unaffected by light/dark switches.
+  scheme is unaffected by light/dark switches. The scheme picker draws each
+  option (including the app-theme entry) with a compact 16-colour swatch on its
+  background, and the picker trigger shows the selected scheme's swatch.
 - **Windows Terminal import** (`terminal_windows_import`) reads the fixed
   `LOCALAPPDATA` settings paths (packaged stable, packaged preview, unpackaged),
   strips `//` and `/* */` comments outside strings plus trailing commas, accepts
@@ -220,10 +244,14 @@ default font stack through `XtermHost`.
   their ids, anything else becomes empty) and `font.face` / `font.size` /
   `font.weight` (`normal` / `bold` or a number rounded to hundreds);
   `fontWeightBold` is imported as `null`. The result is normalized, then the
-  Settings page deduplicates by trimmed lowercase name, appends the new profiles
-  with fresh ids, and reports `Imported N profile(s).` — an empty result shows
-  `No Windows Terminal settings found.`, and a failure shows a toast with the
-  English error text.
+  Settings page deduplicates by trimmed lowercase name and assigns fresh ids.
+  Before appending, a dialog asks whether the imported profiles should follow
+  the app theme, because imported schemes carry a fixed dark background that
+  cannot follow light/dark switching: **Follow app theme** clears `colorScheme`
+  on the new profiles, **Keep imported colors** keeps the mapped schemes, and
+  Cancel imports nothing. Appending reports `Imported N profile(s).` — an empty
+  result shows `No Windows Terminal settings found.`, and a failure shows a
+  toast with the English error text.
 - **Delete** asks for inline confirmation; deleting the default profile clears
   `defaultProfileId`.
 
@@ -266,14 +294,16 @@ a token cannot be parsed.
 ## Wiring this module into another app
 
 1. Add `portable-pty`, `base64` and `font-kit` to `src-tauri/Cargo.toml`.
-2. Register the five `local_shell_*` commands and the four `terminal_*`
+2. Register the five `local_shell_*` commands and the five `terminal_*`
    commands through `invoke.rs`, `build.rs`, `capabilities/default.json` and
-   `permissions/autogenerated/*.toml`.
+   `permissions/autogenerated/*.toml`; the profile editor window label
+   `terminal-profile` must be in the capability's window list.
 3. The frontend needs `src/components/terminal/xterm-host.tsx`
    (`@xterm/xterm` + `@xterm/addon-fit`), `src/lib/fonts/stack.ts`,
-   `src/lib/terminal/{settings,schemes,profiles,theme}.ts` and the page itself.
+   `src/lib/terminal/{settings,schemes,profiles,theme,profile-window}.ts`,
+   the pages and the `windows/terminal-profile` editor window.
 4. Persisted state belongs under `config::dir()/terminal/terminal.json`; the
-   Settings window should be the only writer of that file.
+   Settings window and the profile editor window are its only writers.
 5. Windows needs no extra dependency — ConPTY ships with the OS — but the app
    must not be built for a Windows version older than 10 1809.
 

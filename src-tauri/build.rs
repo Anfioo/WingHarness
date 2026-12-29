@@ -850,6 +850,7 @@ const COMMANDS: &[&str] = &[
     "term_write",
     "terminal_get_settings",
     "terminal_icon_data",
+    "terminal_save_profile",
     "terminal_save_settings",
     "terminal_windows_import",
     "theme_fonts_css",

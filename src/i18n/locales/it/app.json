@@ -349,7 +349,16 @@
       "profilesImport": "Importa da Windows Terminal",
       "profilesImportEmpty": "Nessuna impostazione di Windows Terminal trovata.",
       "profilesImportSuccess": "Importati {{count}} profili.",
-      "profilesImportFailed": "Impossibile importare: {{error}}"
+      "profilesImportFailed": "Impossibile importare: {{error}}",
+      "profileEdit": "Modifica",
+      "profileEditTitle": "Modifica profilo",
+      "profilePreview": "Anteprima",
+      "profileNotFound": "Questo profilo non esiste più.",
+      "profileSaveFailed": "Impossibile salvare il profilo: {{error}}",
+      "profilesImportThemeTitle": "Adattare al tema dell'app?",
+      "profilesImportThemeDescription": "I profili importati da Windows Terminal hanno spesso uno sfondo scuro fisso che non segue il tema dell'app. Verranno importati {{count}} profili. Seguire il tema dell'app o mantenere i colori importati?",
+      "profilesImportThemeFollow": "Segui il tema dell'app",
+      "profilesImportThemeKeep": "Mantieni i colori importati"
     },
     "shortcut": {
       "title": "Scorciatoie",

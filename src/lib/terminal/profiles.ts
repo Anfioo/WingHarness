@@ -73,3 +73,15 @@ export function profileTabLabel(profile: TerminalProfile | null, fallback: strin
   if (name) return name;
   return fallback;
 }
+
+/**
+ * Applies the import dialog's theme choice: imported Windows Terminal schemes
+ * bring a fixed dark background, so "follow the app theme" clears them.
+ */
+export function adaptImportedProfiles(
+  profiles: TerminalProfile[],
+  followAppTheme: boolean
+): TerminalProfile[] {
+  if (!followAppTheme) return profiles;
+  return profiles.map((profile) => ({ ...profile, colorScheme: "" }));
+}

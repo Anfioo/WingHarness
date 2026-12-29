@@ -347,7 +347,16 @@
       "profilesImport": "Import from Windows Terminal",
       "profilesImportEmpty": "No Windows Terminal settings found.",
       "profilesImportSuccess": "Imported {{count}} profile(s).",
-      "profilesImportFailed": "Could not import: {{error}}"
+      "profilesImportFailed": "Could not import: {{error}}",
+      "profileEdit": "Edit",
+      "profileEditTitle": "Edit profile",
+      "profilePreview": "Preview",
+      "profileNotFound": "This profile no longer exists.",
+      "profileSaveFailed": "Could not save the profile: {{error}}",
+      "profilesImportThemeTitle": "Adapt to the app theme?",
+      "profilesImportThemeDescription": "Imported Windows Terminal profiles often use a fixed dark background that does not follow the app theme. {{count}} profile(s) will be imported. Follow the app theme or keep the imported color schemes?",
+      "profilesImportThemeFollow": "Follow app theme",
+      "profilesImportThemeKeep": "Keep imported colors"
     },
     "shortcut": {
       "title": "Shortcuts",

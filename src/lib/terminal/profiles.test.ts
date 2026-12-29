@@ -5,6 +5,7 @@ import type {
   TerminalSettings,
 } from "@/commands/services/terminal/types";
 import {
+  adaptImportedProfiles,
   defaultProfile,
   profileTabLabel,
   resolveTerminalAppearance,
@@ -132,5 +133,25 @@ describe("profileTabLabel", () => {
     expect(profileTabLabel(profile({ tabTitle: "  ", name: "Pwsh" }), "Terminal 1")).toBe("Pwsh");
     expect(profileTabLabel(profile({ name: " " }), "Terminal 1")).toBe("Terminal 1");
     expect(profileTabLabel(null, "Terminal 1")).toBe("Terminal 1");
+  });
+});
+
+describe("adaptImportedProfiles", () => {
+  const imported = [
+    profile({ id: "wt-1", name: "PowerShell", colorScheme: "one-half-dark" }),
+    profile({ id: "wt-2", name: "Ubuntu", colorScheme: "campbell" }),
+  ];
+
+  it("clears imported colour schemes when the user follows the app theme", () => {
+    const adapted = adaptImportedProfiles(imported, true);
+    expect(adapted.map((item) => item.colorScheme)).toEqual(["", ""]);
+    expect(adapted.map((item) => item.name)).toEqual(["PowerShell", "Ubuntu"]);
+    expect(imported[0].colorScheme).toBe("one-half-dark");
+  });
+
+  it("keeps imported colour schemes when the user keeps the imported colours", () => {
+    const kept = adaptImportedProfiles(imported, false);
+    expect(kept).toBe(imported);
+    expect(kept.map((item) => item.colorScheme)).toEqual(["one-half-dark", "campbell"]);
   });
 });

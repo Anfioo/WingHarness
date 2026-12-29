@@ -347,7 +347,16 @@
       "profilesImport": "從 Windows Terminal 匯入",
       "profilesImportEmpty": "找不到 Windows Terminal 設定。",
       "profilesImportSuccess": "已匯入 {{count}} 個設定檔。",
-      "profilesImportFailed": "無法匯入：{{error}}"
+      "profilesImportFailed": "無法匯入：{{error}}",
+      "profileEdit": "編輯",
+      "profileEditTitle": "編輯設定檔",
+      "profilePreview": "預覽",
+      "profileNotFound": "此設定檔已不存在。",
+      "profileSaveFailed": "無法儲存設定檔：{{error}}",
+      "profilesImportThemeTitle": "套用應用程式主題？",
+      "profilesImportThemeDescription": "從 Windows Terminal 匯入的設定檔通常帶有固定的深色背景，無法跟隨應用程式主題。將匯入 {{count}} 個設定檔，要改為跟隨應用程式主題，還是保留匯入的配色？",
+      "profilesImportThemeFollow": "跟隨應用程式主題",
+      "profilesImportThemeKeep": "保留匯入配色"
     },
     "shortcut": {
       "title": "快速鍵",

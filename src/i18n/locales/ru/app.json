@@ -351,7 +351,16 @@
       "profilesImport": "Импортировать из Windows Terminal",
       "profilesImportEmpty": "Настройки Windows Terminal не найдены.",
       "profilesImportSuccess": "Импортировано профилей: {{count}}.",
-      "profilesImportFailed": "Не удалось импортировать: {{error}}"
+      "profilesImportFailed": "Не удалось импортировать: {{error}}",
+      "profileEdit": "Изменить",
+      "profileEditTitle": "Изменить профиль",
+      "profilePreview": "Предпросмотр",
+      "profileNotFound": "Этот профиль больше не существует.",
+      "profileSaveFailed": "Не удалось сохранить профиль: {{error}}",
+      "profilesImportThemeTitle": "Адаптировать под тему приложения?",
+      "profilesImportThemeDescription": "Импортированные из Windows Terminal профили часто имеют фиксированный тёмный фон, который не следует теме приложения. Будет импортировано профилей: {{count}}. Следовать теме приложения или сохранить импортированные цвета?",
+      "profilesImportThemeFollow": "Следовать теме приложения",
+      "profilesImportThemeKeep": "Сохранить импортированные цвета"
     },
     "shortcut": {
       "title": "Сочетания клавиш",

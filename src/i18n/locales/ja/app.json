@@ -347,7 +347,16 @@
       "profilesImport": "Windows Terminal からインポート",
       "profilesImportEmpty": "Windows Terminal の設定が見つかりません。",
       "profilesImportSuccess": "{{count}} 件のプロファイルをインポートしました。",
-      "profilesImportFailed": "インポートできませんでした: {{error}}"
+      "profilesImportFailed": "インポートできませんでした: {{error}}",
+      "profileEdit": "編集",
+      "profileEditTitle": "プロファイルを編集",
+      "profilePreview": "プレビュー",
+      "profileNotFound": "このプロファイルは存在しません。",
+      "profileSaveFailed": "プロファイルを保存できませんでした: {{error}}",
+      "profilesImportThemeTitle": "アプリのテーマに合わせますか？",
+      "profilesImportThemeDescription": "Windows Terminal からインポートしたプロファイルには固定の暗い背景が付いていることが多く、アプリのテーマに追従しません。{{count}} 件のプロファイルをインポートします。アプリのテーマに合わせますか、それともインポートした配色を保持しますか？",
+      "profilesImportThemeFollow": "アプリのテーマに合わせる",
+      "profilesImportThemeKeep": "インポートした配色を保持"
     },
     "shortcut": {
       "title": "ショートカット",

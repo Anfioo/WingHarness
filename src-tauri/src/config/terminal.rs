@@ -245,6 +245,25 @@ impl TerminalSettings {
         }
     }
 
+    /// Replaces the stored profile with the same id without touching the rest
+    /// of the settings. Used by the profile editor window so an appearance edit
+    /// made in another window cannot be overwritten by a stale profile save.
+    pub fn save_profile(profile: TerminalProfile) -> Result<Self, String> {
+        Self::save_profile_to(&Self::path(), profile)
+    }
+
+    fn save_profile_to(path: &Path, profile: TerminalProfile) -> Result<Self, String> {
+        let mut settings = Self::load_from(path);
+        let id = profile.id.trim().to_string();
+        let existing = settings
+            .profiles
+            .iter_mut()
+            .find(|item| !id.is_empty() && item.id == id)
+            .ok_or_else(|| "profile not found".to_string())?;
+        *existing = profile;
+        settings.save_to(path)
+    }
+
     /// Normalizes and atomically writes `.tmp` -> `sync_all` -> `rename`.
     pub fn save(&self) -> Result<Self, String> {
         self.save_to(&Self::path())
@@ -626,6 +645,46 @@ mod tests {
         assert_eq!(settings.profiles[0].id, "profile-1");
         assert_eq!(settings.profiles[1].name, "Second");
         assert_eq!(settings.profiles[1].id, "profile-3");
+    }
+
+    #[test]
+    fn save_profile_replaces_only_the_matching_profile() {
+        let scratch = Scratch::new("save-profile");
+        let path = scratch.file();
+        let mut settings = TerminalSettings::default();
+        settings.appearance.font_size = 18.0;
+        settings.profiles.push(sample_profile("p1"));
+        let mut second = sample_profile("p2");
+        second.name = "Git Bash".to_string();
+        settings.profiles.push(second);
+        settings.default_profile_id = "p2".to_string();
+        settings.save_to(&path).unwrap();
+
+        let updated = TerminalProfile {
+            id: "p1".to_string(),
+            name: "  Windows PowerShell ".to_string(),
+            tab_color: " #AABBCC ".to_string(),
+            color_scheme: " Campbell ".to_string(),
+            font_size: Some(16.0),
+            ..TerminalProfile::default()
+        };
+        let saved = TerminalSettings::save_profile_to(&path, updated).unwrap();
+        assert_eq!(saved.appearance.font_size, 18.0);
+        assert_eq!(saved.profiles.len(), 2);
+        assert_eq!(saved.profiles[0].name, "Windows PowerShell");
+        assert_eq!(saved.profiles[0].tab_color, "#aabbcc");
+        assert_eq!(saved.profiles[0].color_scheme, "campbell");
+        assert_eq!(saved.profiles[0].font_size, Some(16.0));
+        assert_eq!(saved.profiles[1].name, "Git Bash");
+        assert_eq!(saved.default_profile_id, "p2");
+        assert_eq!(TerminalSettings::load_from(&path), saved);
+
+        let error =
+            TerminalSettings::save_profile_to(&path, sample_profile("missing")).unwrap_err();
+        assert_eq!(error, "profile not found");
+        let blank = TerminalSettings::save_profile_to(&path, sample_profile("  ")).unwrap_err();
+        assert_eq!(blank, "profile not found");
+        assert_eq!(TerminalSettings::load_from(&path), saved);
     }
 
     #[test]

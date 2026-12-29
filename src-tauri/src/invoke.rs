@@ -605,6 +605,7 @@ macro_rules! all_commands {
             crate::commands::local_shell::terminal_icon_data,
             crate::commands::local_shell::terminal_windows_import,
             crate::commands::terminal::terminal_get_settings,
+            crate::commands::terminal::terminal_save_profile,
             crate::commands::terminal::terminal_save_settings,
             crate::commands::memory::memory_status,
             crate::commands::memory::memory_trim,

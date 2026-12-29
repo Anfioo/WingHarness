@@ -1,5 +1,5 @@
 import { invokeCommand } from "../../base";
-import type { TerminalSettings, TerminalWindowsImport } from "./types";
+import type { TerminalProfile, TerminalSettings, TerminalWindowsImport } from "./types";
 
 /** Emitted by the backend after terminal_save_settings writes terminal.json. */
 export const TERMINAL_SETTINGS_CHANGED_EVENT = "terminal-settings-changed";
@@ -11,6 +11,12 @@ export function terminalGetSettings(): Promise<TerminalSettings> {
 export function terminalSaveSettings(settings: TerminalSettings): Promise<TerminalSettings> {
   return invokeCommand<{ settings: TerminalSettings }, TerminalSettings>("terminal_save_settings", {
     settings,
+  });
+}
+
+export function terminalSaveProfile(profile: TerminalProfile): Promise<TerminalSettings> {
+  return invokeCommand<{ profile: TerminalProfile }, TerminalSettings>("terminal_save_profile", {
+    profile,
   });
 }
 

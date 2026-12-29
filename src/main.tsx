@@ -89,6 +89,7 @@ const pageMap = {
   "/cc-switch": pageEntry(() => import("./pages/cc-switch/index")),
   "/about": lazy(() => import("./windows/about/index")),
   "/settings": lazy(() => import("./windows/settings/index")),
+  "/terminal-profile-window": lazy(() => import("./windows/terminal-profile/index")),
   "/plugin-config": lazy(() => import("./windows/plugin-config/index")),
   "/plugin-window": lazy(() => import("./windows/plugin-window/index")),
   "/sidebar-manager": lazy(() => import("./windows/sidebar-manager/index")),
@@ -104,6 +105,7 @@ const pageMap = {
 const standalonePaths = new Set([
   "/about",
   "/settings",
+  "/terminal-profile-window",
   "/project-window",
   "/git-repo-window",
   "/svn-workspace-window",

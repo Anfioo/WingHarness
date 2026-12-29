@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { FontFamilySelect } from "@/components/font-family-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +11,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import { terminalSaveSettings, type TerminalSettings } from "@/commands";
+import {
+  TERMINAL_SETTINGS_CHANGED_EVENT,
+  terminalGetSettings,
+  terminalSaveSettings,
+  type TerminalSettings,
+} from "@/commands";
 import type { TerminalAppearancePrefs } from "@/commands";
 import { DEFAULT_TERMINAL_APPEARANCE, loadTerminalSettingsOnce } from "@/lib/terminal/settings";
 import { TerminalProfiles } from "./terminal-profiles";
@@ -163,10 +169,11 @@ export function TerminalSection() {
   const settingsRef = useRef<TerminalSettings | null>(null);
   const revision = useRef(0);
 
-  // The settings window is the only writer of terminal.json, so it does not
-  // listen for the change event; the loaded value is the initial state.
+  // The profile editor window saves through terminal_save_profile, which
+  // broadcasts this event; reload so the profile list stays current.
   useEffect(() => {
     let disposed = false;
+    let unlisten: UnlistenFn | undefined;
     void loadTerminalSettingsOnce()
       .then((loaded) => {
         if (disposed) return;
@@ -174,8 +181,30 @@ export function TerminalSection() {
         setSettings(loaded);
       })
       .catch(() => {});
+    void listen(TERMINAL_SETTINGS_CHANGED_EVENT, () => {
+      void terminalGetSettings()
+        .then((loaded) => {
+          if (disposed) return;
+          // Keep a pending appearance edit on top of the reloaded profiles.
+          const pending = pendingSave.current;
+          if (pending) {
+            const merged = { ...loaded, appearance: pending.appearance };
+            pendingSave.current = merged;
+            settingsRef.current = merged;
+            setSettings(merged);
+          } else {
+            settingsRef.current = loaded;
+            setSettings(loaded);
+          }
+        })
+        .catch(() => {});
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
     return () => {
       disposed = true;
+      unlisten?.();
     };
   }, []);
 
