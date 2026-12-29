@@ -165,4 +165,52 @@ describe("terminal settings", () => {
     expect(await loadTerminalSettingsOnce()).toBe(loaded);
     expect(terminalSaveSettings).not.toHaveBeenCalled();
   });
+
+  it("ignores non-object legacy values and keeps defaults for missing fields", () => {
+    storage.setItem(LEGACY_TERMINAL_PREFS_KEY, JSON.stringify([1, 2, 3]));
+    expect(migrateLegacyTerminalPrefs(baseSettings()).migrated).toBe(false);
+
+    storage.setItem(LEGACY_TERMINAL_PREFS_KEY, JSON.stringify({ fontSize: 16 }));
+    const result = migrateLegacyTerminalPrefs(baseSettings());
+    expect(result.migrated).toBe(true);
+    expect(result.settings.appearance).toEqual({
+      ...DEFAULT_TERMINAL_APPEARANCE,
+      fontSize: 16,
+    });
+  });
+
+  it("rounds and clamps legacy numeric values to the documented range", () => {
+    storage.setItem(
+      LEGACY_TERMINAL_PREFS_KEY,
+      JSON.stringify({
+        fontFamily: '  "Consolas"  ',
+        fontSize: 14.6,
+        tabStopWidth: 99,
+        autoWrap: "yes",
+        highlightCurrentLine: null,
+      })
+    );
+    const result = migrateLegacyTerminalPrefs(baseSettings());
+    expect(result.migrated).toBe(true);
+    expect(result.settings.appearance.fontFamily).toBe("Consolas");
+    expect(result.settings.appearance.fontSize).toBe(15);
+    expect(result.settings.appearance.tabStopWidth).toBe(16);
+    expect(result.settings.appearance.autoWrap).toBe(true);
+    expect(result.settings.appearance.highlightCurrentLine).toBe(true);
+
+    storage.setItem(
+      LEGACY_TERMINAL_PREFS_KEY,
+      JSON.stringify({ fontSize: Number.NaN, tabStopWidth: -5, fontFamily: "   " })
+    );
+    const clamped = migrateLegacyTerminalPrefs(baseSettings());
+    expect(clamped.settings.appearance.fontSize).toBe(14);
+    expect(clamped.settings.appearance.tabStopWidth).toBe(1);
+    expect(clamped.settings.appearance.fontFamily).toBe("Consolas");
+  });
+
+  it("tolerates unavailable storage", () => {
+    vi.stubGlobal("localStorage", undefined);
+    expect(migrateLegacyTerminalPrefs(baseSettings()).migrated).toBe(false);
+    expect(() => clearLegacyTerminalPrefs()).not.toThrow();
+  });
 });

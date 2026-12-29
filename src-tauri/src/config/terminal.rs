@@ -523,4 +523,143 @@ mod tests {
         let loaded = TerminalSettings::load_from(&path);
         assert_eq!(loaded, settings);
     }
+
+    #[test]
+    fn appearance_boundaries_are_clamped_or_fall_back() {
+        let mut settings = TerminalSettings::default();
+        settings.appearance.font_family = " JetBrains Mono ".to_string();
+        settings.appearance.fallback_font_family = "  ".to_string();
+        settings.appearance.font_size = 6.0;
+        settings.appearance.line_height = 3.0;
+        settings.appearance.column_width = 0.5;
+        settings.appearance.font_weight = 900;
+        settings.appearance.font_weight_bold = 150;
+        settings.appearance.tab_stop_width = 0;
+        settings.normalize();
+        assert_eq!(settings.appearance.font_family, "JetBrains Mono");
+        assert_eq!(settings.appearance.fallback_font_family, "");
+        assert_eq!(settings.appearance.font_size, 6.0);
+        assert_eq!(settings.appearance.line_height, 3.0);
+        assert_eq!(settings.appearance.column_width, 0.5);
+        assert_eq!(settings.appearance.font_weight, 900);
+        assert_eq!(settings.appearance.font_weight_bold, 200);
+        assert_eq!(settings.appearance.tab_stop_width, 1);
+
+        settings.appearance.font_size = 73.0;
+        settings.appearance.line_height = 4.0;
+        settings.appearance.column_width = 0.4;
+        settings.appearance.font_weight = 50;
+        settings.appearance.font_weight_bold = 950;
+        settings.appearance.tab_stop_width = 17;
+        settings.normalize();
+        assert_eq!(settings.appearance.font_size, 72.0);
+        assert_eq!(settings.appearance.line_height, 3.0);
+        assert_eq!(settings.appearance.column_width, 0.5);
+        assert_eq!(settings.appearance.font_weight, 100);
+        assert_eq!(settings.appearance.font_weight_bold, 900);
+        assert_eq!(settings.appearance.tab_stop_width, 16);
+
+        settings.appearance.line_height = f64::INFINITY;
+        settings.appearance.column_width = f64::NAN;
+        settings.appearance.font_weight = 0;
+        settings.normalize();
+        assert_eq!(settings.appearance.line_height, 1.0);
+        assert_eq!(settings.appearance.column_width, 1.0);
+        assert_eq!(settings.appearance.font_weight, 100);
+    }
+
+    #[test]
+    fn profile_optional_fields_keep_boundaries_and_drop_invalid_values() {
+        let mut settings = TerminalSettings::default();
+        let mut profile = sample_profile("p1");
+        profile.font_size = Some(6.0);
+        profile.line_height = Some(3.0);
+        profile.column_width = Some(0.5);
+        profile.font_weight = Some(100);
+        profile.font_weight_bold = Some(900);
+        profile.fallback_font_family = Some("  ".to_string());
+        settings.profiles.push(profile);
+
+        let mut invalid = sample_profile("p2");
+        invalid.font_size = Some(72.1);
+        invalid.line_height = Some(f64::NAN);
+        invalid.column_width = Some(0.49);
+        invalid.font_weight = Some(99);
+        invalid.font_weight_bold = Some(901);
+        settings.profiles.push(invalid);
+        settings.normalize();
+
+        let kept = &settings.profiles[0];
+        assert_eq!(kept.font_size, Some(6.0));
+        assert_eq!(kept.line_height, Some(3.0));
+        assert_eq!(kept.column_width, Some(0.5));
+        assert_eq!(kept.font_weight, Some(100));
+        assert_eq!(kept.font_weight_bold, Some(900));
+        assert_eq!(kept.fallback_font_family, None);
+
+        let dropped = &settings.profiles[1];
+        assert_eq!(dropped.font_size, None);
+        assert_eq!(dropped.line_height, None);
+        assert_eq!(dropped.column_width, None);
+        assert_eq!(dropped.font_weight, None);
+        assert_eq!(dropped.font_weight_bold, None);
+    }
+
+    #[test]
+    fn empty_profile_ids_are_filled_and_collisions_dropped() {
+        let mut settings = TerminalSettings::default();
+        let mut blank = sample_profile("  ");
+        blank.name = "First".to_string();
+        let mut named = sample_profile("profile-1");
+        named.name = "Takeover".to_string();
+        let mut second = sample_profile("");
+        second.name = "Second".to_string();
+        settings.profiles.push(blank);
+        settings.profiles.push(named);
+        settings.profiles.push(second);
+        settings.normalize();
+
+        // The blank id becomes `profile-1`, so the later explicit `profile-1`
+        // duplicate is dropped and the following blank becomes `profile-3`.
+        assert_eq!(settings.profiles.len(), 2);
+        assert_eq!(settings.profiles[0].name, "First");
+        assert_eq!(settings.profiles[0].id, "profile-1");
+        assert_eq!(settings.profiles[1].name, "Second");
+        assert_eq!(settings.profiles[1].id, "profile-3");
+    }
+
+    #[test]
+    fn load_from_accepts_a_bom_and_fills_missing_appearance_fields() {
+        let scratch = Scratch::new("bom");
+        let path = scratch.file();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, b"\xef\xbb\xbf{\"appearance\":{\"fontSize\":20}}").unwrap();
+
+        let loaded = TerminalSettings::load_from(&path);
+        assert_eq!(loaded.appearance.font_size, 20.0);
+        assert_eq!(loaded.appearance.font_family, "Consolas");
+        assert_eq!(loaded.appearance.tab_stop_width, 4);
+        assert!(loaded.profiles.is_empty());
+    }
+
+    #[test]
+    fn save_normalizes_before_writing() {
+        let scratch = Scratch::new("normalize-save");
+        let path = scratch.file();
+        let mut settings = TerminalSettings::default();
+        settings.appearance.font_size = 100.0;
+        let mut profile = sample_profile(" p1 ");
+        profile.tab_color = " #AABBCC ".to_string();
+        settings.profiles.push(profile);
+        settings.default_profile_id = " missing ".to_string();
+
+        let saved = settings.save_to(&path).unwrap();
+        assert_eq!(saved.appearance.font_size, 72.0);
+        assert_eq!(saved.profiles[0].id, "p1");
+        assert_eq!(saved.profiles[0].tab_color, "#aabbcc");
+        assert_eq!(saved.default_profile_id, "");
+
+        let reloaded = TerminalSettings::load_from(&path);
+        assert_eq!(reloaded, saved);
+    }
 }

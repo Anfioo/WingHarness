@@ -1048,4 +1048,78 @@ mod tests {
         assert_eq!(normalized[0].font_size, None);
         assert_eq!(normalized[1].tab_color, "");
     }
+
+    #[test]
+    fn terminal_icon_data_maps_every_allowed_extension_to_its_mime() {
+        let scratch = Scratch::new("icon-mimes");
+        let cases = [
+            ("icon.png", "image/png"),
+            ("icon.JPG", "image/jpeg"),
+            ("icon.jpeg", "image/jpeg"),
+            ("icon.Gif", "image/gif"),
+            ("icon.webp", "image/webp"),
+            ("icon.bmp", "image/bmp"),
+            ("icon.ico", "image/x-icon"),
+        ];
+        for (name, mime) in cases {
+            let path = scratch.0.join(name);
+            std::fs::write(&path, b"xx").unwrap();
+            let result = terminal_icon_data(path.display().to_string()).unwrap();
+            let expected = format!("data:{mime};base64,{}", STANDARD.encode(b"xx"));
+            assert_eq!(result, expected, "file: {name}");
+        }
+    }
+
+    #[test]
+    fn terminal_icon_data_accepts_an_image_at_the_size_limit() {
+        let scratch = Scratch::new("icon-limit");
+        let path = scratch.0.join("limit.png");
+        std::fs::write(&path, vec![0u8; MAX_ICON_BYTES as usize]).unwrap();
+
+        let result = terminal_icon_data(format!("  \"{}\"  ", path.display())).unwrap();
+        assert!(result.starts_with("data:image/png;base64,"));
+    }
+
+    #[test]
+    fn jsonc_stripping_keeps_escaped_quotes_and_commas_inside_strings() {
+        let input = r#"{"a": "say \"//\" /* not a comment */ , }", "b": [1, 2,]}"#;
+        let cleaned = strip_jsonc(input);
+        let value: serde_json::Value = serde_json::from_str(&cleaned).unwrap();
+        assert_eq!(value["a"], "say \"//\" /* not a comment */ , }");
+        assert_eq!(value["b"], serde_json::json!([1, 2]));
+    }
+
+    #[test]
+    fn expand_env_vars_handles_adjacent_and_dangling_placeholders() {
+        let lookup = |name: &str| {
+            match name {
+                "A" => Some("a".to_string()),
+                "B" => Some("b".to_string()),
+                _ => None,
+            }
+        };
+        assert_eq!(expand_env_vars_with("%A%%B%", lookup), "ab");
+        assert_eq!(expand_env_vars_with("%A%/%A%", lookup), "a/a");
+        assert_eq!(expand_env_vars_with("50%", lookup), "50%");
+        assert_eq!(expand_env_vars_with("%UNKNOWN%/x", lookup), "%UNKNOWN%/x");
+        assert_eq!(expand_env_vars_with("%A% %bad name%", lookup), "a %bad name%");
+    }
+
+    #[test]
+    fn parse_command_line_handles_tabs_unicode_and_repeated_whitespace() {
+        assert_eq!(
+            parse_command_line("  pwsh.exe\t-NoLogo   -NoExit  ").unwrap(),
+            (
+                "pwsh.exe".to_string(),
+                vec!["-NoLogo".to_string(), "-NoExit".to_string()]
+            )
+        );
+        assert_eq!(
+            parse_command_line("\"C:\\工具\\app.exe\" \"标题 文件.txt\"").unwrap(),
+            (
+                "C:\\工具\\app.exe".to_string(),
+                vec!["标题 文件.txt".to_string()]
+            )
+        );
+    }
 }

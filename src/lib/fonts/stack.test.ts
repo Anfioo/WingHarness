@@ -50,4 +50,12 @@ describe("terminalFontStack", () => {
     expect(terminalFontStack(null, null).endsWith(", monospace")).toBe(true);
     expect(terminalFontStack("monospace", null).split(", ")).not.toContain('"monospace"');
   });
+
+  it("skips a case-insensitive monospace keyword and dedupes built-in fallbacks", () => {
+    const parts = terminalFontStack("Hack Nerd Font", "MONOSPACE").split(", ");
+    expect(parts[0]).toBe('"Hack Nerd Font"');
+    expect(parts.filter((part) => part.toLowerCase() === '"hack nerd font"')).toHaveLength(1);
+    expect(parts.filter((part) => part.toLowerCase() === "monospace")).toHaveLength(1);
+    expect(parts[parts.length - 1]).toBe("monospace");
+  });
 });
