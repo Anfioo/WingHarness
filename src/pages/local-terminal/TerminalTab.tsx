@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { localShellKill, localShellResize, localShellStart, localShellWrite } from "@/commands";
-import type { TerminalAppearancePrefs } from "@/commands";
+import type { TerminalAppearancePrefs, TerminalProfile } from "@/commands";
 import { base64ToBytes } from "@/commands/services/servers";
 import {
   useTerminalTheme,
@@ -11,6 +11,8 @@ import {
 } from "@/components/terminal/xterm-host";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { errorText } from "@/lib/servers/format";
+import { resolveTerminalAppearance } from "@/lib/terminal/profiles";
+import { schemeTheme } from "@/lib/terminal/schemes";
 
 type OutputPayload = { sessionId: string; data: string };
 type ExitPayload = { sessionId: string; code: number | null };
@@ -26,6 +28,7 @@ export type TerminalStatusEvent = {
 type Props = {
   sessionId: string; // stable per tab; used as React key
   active: boolean;
+  profile: TerminalProfile | null;
   prefs: TerminalAppearancePrefs;
   /** Bumped by the page to restart a failed shell in the same tab. */
   attempt?: number;
@@ -37,29 +40,46 @@ type Props = {
  * the PTY lifecycle, the output/exit events, the status report and the
  * auto-wrap preference.
  */
-export function TerminalTab({ sessionId, active, prefs, attempt = 0, onStatus }: Props) {
+export function TerminalTab({ sessionId, active, profile, prefs, attempt = 0, onStatus }: Props) {
   const { t } = useAppTranslation();
   const handleRef = useRef<XtermHostHandle | null>(null);
   const ptyIdRef = useRef<string | null>(null);
   // Bumped on every (re)attach so a shell started by a superseded generation
   // is killed instead of adopted. Also covers StrictMode's double mount.
   const bootRef = useRef(0);
-  const theme = useTerminalTheme();
+  const appTheme = useTerminalTheme();
+  const theme = (profile?.colorScheme ? schemeTheme(profile.colorScheme) : null) ?? appTheme;
+  const appearance = resolveTerminalAppearance(prefs, profile);
 
   const onStatusRef = useRef(onStatus);
   const tRef = useRef(t);
   const autoWrapRef = useRef(prefs.autoWrap);
+  // Latest profile for launch options; reading it through a ref keeps a
+  // profile change from rebuilding the start callback and restarting the shell.
+  const profileRef = useRef(profile);
   useEffect(() => {
     onStatusRef.current = onStatus;
   }, [onStatus]);
   useEffect(() => {
     tRef.current = t;
   }, [t]);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   const startShell = useCallback(async (generation: number, cols: number, rows: number) => {
     onStatusRef.current?.({ status: "starting", detail: null });
     try {
-      const id = await localShellStart(cols, rows);
+      const current = profileRef.current;
+      const options = current
+        ? {
+            commandLine: current.commandLine.trim() || undefined,
+            cwd: current.startingDirectory.trim() || undefined,
+          }
+        : undefined;
+      const id = options
+        ? await localShellStart(cols, rows, options)
+        : await localShellStart(cols, rows);
       if (generation !== bootRef.current) {
         void localShellKill(id);
         return;
@@ -157,13 +177,13 @@ export function TerminalTab({ sessionId, active, prefs, attempt = 0, onStatus }:
   return (
     <XtermHost
       theme={theme}
-      fontFamily={prefs.fontFamily}
-      fallbackFontFamily={prefs.fallbackFontFamily}
-      fontSize={prefs.fontSize}
-      lineHeight={prefs.lineHeight}
-      columnWidth={prefs.columnWidth}
-      fontWeight={prefs.fontWeight}
-      fontWeightBold={prefs.fontWeightBold}
+      fontFamily={appearance.fontFamily}
+      fallbackFontFamily={appearance.fallbackFontFamily}
+      fontSize={appearance.fontSize}
+      lineHeight={appearance.lineHeight}
+      columnWidth={appearance.columnWidth}
+      fontWeight={appearance.fontWeight}
+      fontWeightBold={appearance.fontWeightBold}
       tabStopWidth={prefs.tabStopWidth}
       highlightCurrentLine={prefs.highlightCurrentLine}
       active={active}
