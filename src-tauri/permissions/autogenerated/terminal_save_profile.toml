@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-terminal-save-profile"
+description = "Enables the terminal_save_profile command without any pre-configured scope."
+commands.allow = ["terminal_save_profile"]
+
+[[permission]]
+identifier = "deny-terminal-save-profile"
+description = "Denies the terminal_save_profile command without any pre-configured scope."
+commands.deny = ["terminal_save_profile"]

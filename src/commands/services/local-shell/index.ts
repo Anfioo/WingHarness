@@ -1,8 +1,10 @@
 import { invokeCommand } from "../../base";
 
-/** Options for a non-interactive run: command line, working directory, env. */
+/** Options for a shell run: command line, working directory, env. */
 export interface LocalShellRun {
-  command: string;
+  command?: string;
+  /** A Windows command line parsed into program + args without a shell. */
+  commandLine?: string;
   cwd?: string;
   env?: Record<string, string>;
 }
@@ -23,6 +25,7 @@ export function localShellStart(
       cols: number;
       rows: number;
       command?: string;
+      commandLine?: string;
       cwd?: string;
       env?: Record<string, string>;
     },

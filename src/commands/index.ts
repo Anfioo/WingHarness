@@ -242,6 +242,20 @@ export {
   localShellWrite,
   listLocalShellFonts,
 } from "./services/local-shell";
+export {
+  TERMINAL_SETTINGS_CHANGED_EVENT,
+  terminalGetSettings,
+  terminalIconData,
+  terminalSaveProfile,
+  terminalSaveSettings,
+  terminalWindowsImport,
+} from "./services/terminal";
+export type {
+  TerminalAppearancePrefs,
+  TerminalProfile,
+  TerminalSettings,
+  TerminalWindowsImport,
+} from "./services/terminal/types";
 export { memoryStatus, memoryTrim } from "./services/memory";
 export type { MemoryStatus, MemoryTrim } from "./services/memory";
 export { themeFontsCss } from "./services/theme";

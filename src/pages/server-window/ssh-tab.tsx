@@ -35,7 +35,7 @@ import { useAppTranslation } from "@/hooks/use-app-translation";
 import { withVaultUnlock } from "@/hooks/use-vault-unlock";
 import { errorText, serverErrorCodeKey } from "@/lib/servers/format";
 import { cn } from "@/lib/utils";
-import type { TerminalPrefs } from "@/pages/local-terminal/prefs";
+import type { TerminalAppearancePrefs } from "@/commands";
 
 const ENCODER = new TextEncoder();
 /**
@@ -117,7 +117,7 @@ export type SshTabProps = {
   profileId: string;
   /** Visible on screen: the terminal can only be measured and focused then. */
   active: boolean;
-  prefs: TerminalPrefs;
+  prefs: TerminalAppearancePrefs;
   /** A fresh object for each request, even when refocusing the same session. */
   agentTarget?: AgentTarget;
   onAgentFocus?: () => void;
@@ -644,7 +644,12 @@ export function SshTab({
               <XtermHost
                 theme={theme}
                 fontFamily={prefs.fontFamily}
+                fallbackFontFamily={prefs.fallbackFontFamily}
                 fontSize={prefs.fontSize}
+                lineHeight={prefs.lineHeight}
+                columnWidth={prefs.columnWidth}
+                fontWeight={prefs.fontWeight}
+                fontWeightBold={prefs.fontWeightBold}
                 tabStopWidth={prefs.tabStopWidth}
                 highlightCurrentLine={prefs.highlightCurrentLine}
                 active={active && visible}

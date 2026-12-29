@@ -2,7 +2,7 @@
 // terminals). Selection and closing are sibling controls (never nested), so
 // both are reachable by keyboard and can carry their own accessible names.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,8 @@ export type SessionTabItem = {
   statusTone?: "muted" | "strong";
   controlsId?: string;
   leading?: ReactNode;
+  /** Color for the active tab underline; falls back to the primary color. */
+  accentColor?: string;
 };
 
 export type SessionTabStripProps = {
@@ -29,6 +31,8 @@ export type SessionTabStripProps = {
   onAdd?: () => void;
   addLabel?: string;
   hideAdd?: boolean;
+  /** Extra control rendered after the add button (e.g. the profile menu). */
+  addMenu?: ReactNode;
   className?: string;
   heightClass?: string;
   tabHeightClass?: string;
@@ -42,6 +46,7 @@ export function SessionTabStrip({
   onAdd,
   addLabel,
   hideAdd = false,
+  addMenu,
   className,
   heightClass = "h-9",
   tabHeightClass = "h-7",
@@ -94,11 +99,19 @@ export function SessionTabStrip({
           return (
             <div
               key={item.id}
+              style={
+                item.accentColor
+                  ? ({ "--session-tab-accent": item.accentColor } as CSSProperties)
+                  : undefined
+              }
               className={cn(
                 "group relative flex shrink-0 items-center rounded text-xs",
                 tabHeightClass,
                 active
-                  ? "bg-accent text-accent-foreground after:bg-primary after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full"
+                  ? cn(
+                      "bg-accent text-accent-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full",
+                      item.accentColor ? "after:bg-(--session-tab-accent)" : "after:bg-primary"
+                    )
                   : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
               )}
             >
@@ -179,6 +192,7 @@ export function SessionTabStrip({
           <Plus />
         </Button>
       )}
+      {addMenu}
     </div>
   );
 }

@@ -16,7 +16,6 @@ export const BACKUP_UI_SETTING_KEYS = [
   "i18nextLng",
   "global-shortcut-show-main",
   "editor-prefs",
-  "local-terminal-prefs",
   "scoop-page-prefs",
   "moin.sort",
   "claude-chat-model",

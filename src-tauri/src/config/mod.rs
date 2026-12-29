@@ -13,6 +13,7 @@ use std::sync::{Mutex, OnceLock};
 use serde::{Deserialize, Serialize};
 
 pub mod autostart;
+pub mod terminal;
 
 /// Identifier of the packaged build; matches `identifier` in `tauri.conf.json`.
 ///

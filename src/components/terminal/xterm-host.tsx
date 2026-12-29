@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import "@xterm/xterm/css/xterm.css";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { terminalFontStack } from "@/lib/fonts/stack";
 import { terminalThemeFromTokens } from "@/lib/terminal/theme";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,14 @@ export type XtermHostProps = {
   theme: ITheme;
   fontFamily: string;
   fontSize: number;
+  /** Appended after the primary family before the built-in fallbacks. */
+  fallbackFontFamily?: string;
+  /** Multiple of the font size; never below 1. */
+  lineHeight?: number;
+  /** Multiple of the default cell width, applied through letter spacing. */
+  columnWidth?: number;
+  fontWeight?: number;
+  fontWeightBold?: number;
   tabStopWidth?: number;
   scrollback?: number;
   /** Focus the terminal once it is open and visible. */
@@ -42,6 +51,8 @@ export type XtermHostProps = {
   active?: boolean;
   /** Paint the current-line highlight band behind the cursor row. */
   highlightCurrentLine?: boolean;
+  /** Ignore keyboard input; used by the profile preview. */
+  readOnly?: boolean;
   className?: string;
   onData?: (data: string) => void;
   /** Fires whenever the terminal's cell grid changes size, fit included. */
@@ -76,12 +87,18 @@ export function XtermHost({
   theme,
   fontFamily,
   fontSize,
+  fallbackFontFamily = "",
+  lineHeight = 1,
+  columnWidth = 1,
+  fontWeight = 400,
+  fontWeightBold = 700,
   tabStopWidth = 8,
   scrollback = 5000,
   autoFocus = false,
   focusOnActivate = true,
   active = true,
   highlightCurrentLine = false,
+  readOnly = false,
   className,
   onData,
   onResize,
@@ -122,10 +139,15 @@ export function XtermHost({
     if (!container) return;
 
     const term = new Terminal({
-      fontFamily,
+      fontFamily: terminalFontStack(fontFamily, fallbackFontFamily),
       fontSize,
+      lineHeight: Math.max(1, lineHeight),
+      letterSpacing: Math.round((columnWidth - 1) * fontSize * 0.6 * 10) / 10,
+      fontWeight,
+      fontWeightBold,
       tabStopWidth,
-      cursorBlink: true,
+      cursorBlink: !readOnly,
+      disableStdin: readOnly,
       scrollback,
       theme,
     });
@@ -206,17 +228,36 @@ export function XtermHost({
   useEffect(() => {
     const term = termRef.current;
     if (!term) return;
-    term.options.fontFamily = fontFamily;
+    term.options.fontFamily = terminalFontStack(fontFamily, fallbackFontFamily);
     term.options.fontSize = fontSize;
+    term.options.lineHeight = Math.max(1, lineHeight);
+    term.options.letterSpacing = Math.round((columnWidth - 1) * fontSize * 0.6 * 10) / 10;
+    term.options.fontWeight = fontWeight;
+    term.options.fontWeightBold = fontWeightBold;
     // Cell metrics changed, so the grid has to be recomputed; `onResize`
     // reports the new size to the caller.
     fitRef.current?.fit();
-  }, [fontFamily, fontSize]);
+  }, [
+    fontFamily,
+    fallbackFontFamily,
+    fontSize,
+    lineHeight,
+    columnWidth,
+    fontWeight,
+    fontWeightBold,
+  ]);
 
   useEffect(() => {
     const term = termRef.current;
     if (term) term.options.tabStopWidth = tabStopWidth;
   }, [tabStopWidth]);
+
+  useEffect(() => {
+    const term = termRef.current;
+    if (!term) return;
+    term.options.disableStdin = readOnly;
+    term.options.cursorBlink = !readOnly;
+  }, [readOnly]);
 
   useEffect(() => {
     const el = highlightRef.current;

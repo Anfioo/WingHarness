@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-terminal-windows-import"
+description = "Enables the terminal_windows_import command without any pre-configured scope."
+commands.allow = ["terminal_windows_import"]
+
+[[permission]]
+identifier = "deny-terminal-windows-import"
+description = "Denies the terminal_windows_import command without any pre-configured scope."
+commands.deny = ["terminal_windows_import"]

@@ -22,7 +22,8 @@
     "browser-credentials",
     "vault",
     "backup",
-    "preview"
+    "preview",
+    "terminal-profile"
   ],
   "permissions": [
     "core:default",
@@ -897,6 +898,11 @@
     "allow-term-kill",
     "allow-term-resize",
     "allow-term-write",
+    "allow-terminal-get-settings",
+    "allow-terminal-icon-data",
+    "allow-terminal-save-profile",
+    "allow-terminal-save-settings",
+    "allow-terminal-windows-import",
     "allow-theme-fonts-css",
     "allow-tray-menu-set-expanded",
     "allow-tray-apps-list",
