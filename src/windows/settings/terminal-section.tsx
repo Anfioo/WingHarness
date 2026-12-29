@@ -36,6 +36,7 @@ function NumberField({
   min,
   max,
   step,
+  integer = false,
   onChange,
 }: {
   label: string;
@@ -45,6 +46,7 @@ function NumberField({
   min: number;
   max: number;
   step: number;
+  integer?: boolean;
   onChange: (n: number) => void;
 }) {
   const id = useId();
@@ -64,7 +66,7 @@ function NumberField({
       return;
     }
     const clamped = Math.min(max, Math.max(min, parsed));
-    const next = Math.round(clamped * 1000) / 1000;
+    const next = integer ? Math.round(clamped) : Math.round(clamped * 1000) / 1000;
     setText(String(next));
     if (next !== value) onChange(next);
   };
@@ -352,8 +354,9 @@ export function TerminalSection() {
           label={t("settings.terminal.tabStopWidth")}
           value={appearance.tabStopWidth}
           min={1}
-          max={64}
+          max={16}
           step={1}
+          integer
           onChange={(n) => update({ tabStopWidth: n })}
         />
         <ToggleRow
