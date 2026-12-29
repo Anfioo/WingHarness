@@ -3,12 +3,9 @@ import { FontFamilySelect } from "@/components/font-family-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAppTranslation } from "@/hooks/use-app-translation";
-import {
-  loadTerminalPrefs,
-  saveTerminalPrefs,
-  DEFAULT_TERMINAL_PREFS,
-  type TerminalPrefs,
-} from "@/pages/local-terminal/prefs";
+import { terminalSaveSettings, type TerminalSettings } from "@/commands";
+import type { TerminalAppearancePrefs } from "@/commands";
+import { DEFAULT_TERMINAL_APPEARANCE, loadTerminalSettingsOnce } from "@/lib/terminal/settings";
 
 /** Sample text for the font preview, showing the glyphs terminals care about. */
 const PREVIEW = "C:\\Users> git status  →  ✓  λ ≠ ≥  0O 1lI";
@@ -127,15 +124,35 @@ function ToggleRow({
 
 export function TerminalSection() {
   const { t } = useAppTranslation();
-  const [prefs, setPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
+  const [settings, setSettings] = useState<TerminalSettings | null>(null);
   const fontLabelId = useId();
   const fontSelectId = useId();
   const fontHintId = `${fontSelectId}-hint`;
 
-  const update = (patch: Partial<TerminalPrefs>) => {
-    const next = { ...prefs, ...patch };
-    setPrefs(next);
-    saveTerminalPrefs(next);
+  // The settings window is the only writer of terminal.json, so it does not
+  // listen for the change event; the loaded value is the initial state.
+  useEffect(() => {
+    let disposed = false;
+    void loadTerminalSettingsOnce()
+      .then((loaded) => {
+        if (!disposed) setSettings(loaded);
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+    };
+  }, []);
+
+  const appearance = settings?.appearance ?? DEFAULT_TERMINAL_APPEARANCE;
+
+  const update = (patch: Partial<TerminalAppearancePrefs>) => {
+    if (!settings) return;
+    const next: TerminalSettings = {
+      ...settings,
+      appearance: { ...settings.appearance, ...patch },
+    };
+    setSettings(next);
+    void terminalSaveSettings(next).then(setSettings);
   };
 
   return (
@@ -160,7 +177,7 @@ export function TerminalSection() {
             aria-labelledby={fontLabelId}
             aria-describedby={fontHintId}
             className="mt-1.5"
-            value={prefs.fontFamily}
+            value={appearance.fontFamily}
             onChange={(fontFamily) => update({ fontFamily })}
             preview={PREVIEW}
           />
@@ -169,30 +186,34 @@ export function TerminalSection() {
         <NumberField
           label={t("settings.terminal.fontSize")}
           unit="px"
-          value={prefs.fontSize}
+          value={appearance.fontSize}
           onChange={(n) => update({ fontSize: n })}
         />
         <NumberField
           label={t("settings.terminal.tabStopWidth")}
-          value={prefs.tabStopWidth}
+          value={appearance.tabStopWidth}
           onChange={(n) => update({ tabStopWidth: n })}
         />
         <ToggleRow
           label={t("settings.terminal.autoWrap")}
           hint={t("settings.terminal.autoWrapHint")}
-          checked={prefs.autoWrap}
+          checked={appearance.autoWrap}
           onChange={(v) => update({ autoWrap: v })}
         />
         <ToggleRow
           label={t("settings.terminal.highlightCurrentLine")}
           hint={t("settings.terminal.highlightCurrentLineHint")}
-          checked={prefs.highlightCurrentLine}
+          checked={appearance.highlightCurrentLine}
           onChange={(v) => update({ highlightCurrentLine: v })}
         />
       </div>
 
       <div>
-        <Button variant="outline" size="sm" onClick={() => update({ ...DEFAULT_TERMINAL_PREFS })}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => update({ ...DEFAULT_TERMINAL_APPEARANCE })}
+        >
           {t("settings.terminal.reset")}
         </Button>
       </div>

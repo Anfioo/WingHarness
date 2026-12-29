@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { localShellKill, localShellResize, localShellStart, localShellWrite } from "@/commands";
+import type { TerminalAppearancePrefs } from "@/commands";
 import { base64ToBytes } from "@/commands/services/servers";
 import {
   useTerminalTheme,
@@ -10,7 +11,6 @@ import {
 } from "@/components/terminal/xterm-host";
 import { useAppTranslation } from "@/hooks/use-app-translation";
 import { errorText } from "@/lib/servers/format";
-import type { TerminalPrefs } from "./prefs";
 
 type OutputPayload = { sessionId: string; data: string };
 type ExitPayload = { sessionId: string; code: number | null };
@@ -26,7 +26,7 @@ export type TerminalStatusEvent = {
 type Props = {
   sessionId: string; // stable per tab; used as React key
   active: boolean;
-  prefs: TerminalPrefs;
+  prefs: TerminalAppearancePrefs;
   /** Bumped by the page to restart a failed shell in the same tab. */
   attempt?: number;
   onStatus?: (event: TerminalStatusEvent) => void;
@@ -158,7 +158,12 @@ export function TerminalTab({ sessionId, active, prefs, attempt = 0, onStatus }:
     <XtermHost
       theme={theme}
       fontFamily={prefs.fontFamily}
+      fallbackFontFamily={prefs.fallbackFontFamily}
       fontSize={prefs.fontSize}
+      lineHeight={prefs.lineHeight}
+      columnWidth={prefs.columnWidth}
+      fontWeight={prefs.fontWeight}
+      fontWeightBold={prefs.fontWeightBold}
       tabStopWidth={prefs.tabStopWidth}
       highlightCurrentLine={prefs.highlightCurrentLine}
       active={active}

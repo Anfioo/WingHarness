@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { AlertTriangle, Info, Loader2, Plus } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { SessionTabStrip } from "@/components/terminal/session-tab-strip";
 import { Button } from "@/components/ui/button";
+import {
+  TERMINAL_SETTINGS_CHANGED_EVENT,
+  terminalGetSettings,
+  type TerminalSettings,
+} from "@/commands";
 import { useAppTranslation } from "@/hooks/use-app-translation";
+import { DEFAULT_TERMINAL_APPEARANCE, loadTerminalSettingsOnce } from "@/lib/terminal/settings";
 import { cn } from "@/lib/utils";
 import { TerminalTab, type TerminalStatus, type TerminalStatusEvent } from "./TerminalTab";
-import { loadTerminalPrefs, type TerminalPrefs } from "./prefs";
 
 type Tab = {
   id: string;
@@ -34,17 +40,32 @@ export default function LocalTerminalPage() {
   const seqRef = useRef(2);
   const [tabs, setTabs] = useState<Tab[]>(() => [makeTab(1, `tab-${Date.now()}-1`)]);
   const [activeTabId, setActiveTabId] = useState<string | null>(tabs[0]?.id ?? null);
-  const [prefs, setPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
+  const [settings, setSettings] = useState<TerminalSettings | null>(null);
 
-  // Settings are edited in the global settings window; sync back when they change.
+  // Settings are edited in the global settings window; reload when it broadcasts
+  // a save. The local page only reads them.
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === "local-terminal-prefs") {
-        setPrefs(loadTerminalPrefs());
-      }
+    let disposed = false;
+    let unlisten: UnlistenFn | undefined;
+    void loadTerminalSettingsOnce()
+      .then((loaded) => {
+        if (!disposed) setSettings(loaded);
+      })
+      .catch(() => {});
+    void listen(TERMINAL_SETTINGS_CHANGED_EVENT, () => {
+      void terminalGetSettings()
+        .then((loaded) => {
+          if (!disposed) setSettings(loaded);
+        })
+        .catch(() => {});
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
     };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   const closeTab = useCallback((id: string) => {
@@ -178,7 +199,7 @@ export default function LocalTerminalPage() {
                 <TerminalTab
                   sessionId={tab.id}
                   active={tab.id === activeTabId}
-                  prefs={prefs}
+                  prefs={settings?.appearance ?? DEFAULT_TERMINAL_APPEARANCE}
                   attempt={tab.attempt}
                   onStatus={(event) => updateStatus(tab.id, event)}
                 />
